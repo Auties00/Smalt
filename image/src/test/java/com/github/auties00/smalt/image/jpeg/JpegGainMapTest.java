@@ -127,7 +127,7 @@ class JpegGainMapTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), profile);
     }
 
-    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options) throws MediaException {
+    static byte[] ultraHdr(RgbaPicture base, GainMapComputeOptions options) throws MediaException, InterruptedException {
         var gainMap = GainMaps.compute(image(base, Optional.empty()), hdr(base), options);
         return JpegEncoder.encode(base, gainMap, JpegEncoderOptions.builder().quality(95)
                 .chromaFormat(ChromaFormat.YUV444).build(), JpegEncoderOptions.ofQuality(95));
@@ -787,7 +787,7 @@ class JpegGainMapTest {
     }
 
     /** A gray JPEG file whose samples rise from 0 to 255 left to right. */
-    static byte[] grayJpeg(int width, int height) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    static byte[] grayJpeg(int width, int height) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var luma = new byte[width * height];
         for (var i = 0; i < luma.length; i++) {
             luma[i] = (byte) (i % width * 255 / (width - 1));

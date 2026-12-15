@@ -440,7 +440,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("a multi-planar device describes each memory plane and its color in the multi-planar format")
-        void multiPlanar() throws CaptureException {
+        void multiPlanar() throws CaptureException, InterruptedException {
             var camera = new FakeCamera().format(V4l2PixelFormat.NV12M, new int[]{640, 480});
             camera.bufferType = V4l2.BUF_TYPE_VIDEO_CAPTURE_MPLANE;
             camera.deviceCaps = V4l2.CAP_VIDEO_CAPTURE_MPLANE | V4l2.CAP_STREAMING;
@@ -469,7 +469,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("R'G'B' frames are full range unless the driver reports limited quantization")
-        void rgbRange() throws CaptureException {
+        void rgbRange() throws CaptureException, InterruptedException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.RGB24, 16, 16, new Rational(30, 1));
             var camera = new FakeCamera().format(V4l2PixelFormat.RGB24, new int[]{16, 16});
             var white = new byte[16 * 16 * 3];
@@ -486,7 +486,7 @@ class V4l2FormatsTest {
 
         @Test
         @DisplayName("luma-only frames are full range unless the driver reports limited quantization")
-        void lumaRange() throws CaptureException {
+        void lumaRange() throws CaptureException, InterruptedException {
             var offer = new V4l2Formats.Offer(V4l2PixelFormat.GREY, 16, 16, new Rational(30, 1));
             var camera = new FakeCamera().format(V4l2PixelFormat.GREY, new int[]{16, 16});
             var frame = new byte[16 * 16];

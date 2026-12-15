@@ -47,6 +47,12 @@ final class FrameJob {
     MediaException error;
 
     /**
+     * The unchecked failure of a task of the frame, a bug, rethrown by the thread that waits for the frame, or
+     * {@code null}; guarded by the scheduler's lock.
+     */
+    Throwable bug;
+
+    /**
      * The tile whose CDFs the frame stores, or {@code -1}, known once the parsing starts.
      */
     int updateTile;
@@ -241,6 +247,7 @@ final class FrameJob {
             Arrays.fill(postDone, 0, rows, false);
         }
         error = null;
+        bug = null;
         updateTile = -1;
         parseQueued = false;
         parseEnded = false;

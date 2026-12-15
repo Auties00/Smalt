@@ -53,9 +53,11 @@ public final class IcoEncoder {
      * @throws IllegalArgumentException if the picture is larger than 256 by 256 pixels
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, IcoEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, IcoEncoderOptions.defaults());
     }
 
@@ -68,9 +70,10 @@ public final class IcoEncoder {
      * @throws IllegalArgumentException if an entry would be larger than 256 by 256 pixels
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return toBytes(entries(picture, options), options.isCursor(), options);
     }
 
@@ -129,9 +132,10 @@ public final class IcoEncoder {
      * by 256 pixels, or the options set sizes
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(List<? extends Picture> pictures, IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return toBytes(entries(pictures, options), options.isCursor(), options);
     }
 
@@ -193,10 +197,11 @@ public final class IcoEncoder {
      * larger than 256 by 256 pixels, a hotspot coordinate is negative, or the options set sizes
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
                                       IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return toBytes(cursorEntries(pictures, hotspots, options), true, options);
     }
 
@@ -337,10 +342,11 @@ public final class IcoEncoder {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws Y if the thread is interrupted while it waits for the output
+     * @throws InterruptedException if the thread is interrupted
      */
     private static <X extends Exception, Y extends Exception> void write(List<Entry> entries, boolean cursor,
                                                                          IcoEncoderOptions options, Output<X, Y> sink)
-            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y {
+            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y, InterruptedException {
         if (entries.size() > 0xFFFF) {
             throw new IllegalArgumentException("an icon file holds at most 65535 entries");
         }
@@ -410,7 +416,7 @@ public final class IcoEncoder {
      * @return the file
      */
     private static byte[] toBytes(List<Entry> entries, boolean cursor, IcoEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         write(entries, cursor, options, Output.of(sink));
         return sink.toByteArray();
@@ -422,7 +428,7 @@ public final class IcoEncoder {
      * @param picture the pixels, at most 256 by 256
      * @return the datastream
      */
-    private static byte[] png(RgbaPicture picture) throws MediaException.CapacityExceeded {
+    private static byte[] png(RgbaPicture picture) throws MediaException.CapacityExceeded, InterruptedException {
         try {
             return PngEncoder.encode(picture, PngEncoderOptions.defaults());
         } catch (MediaException.Unsupported | MediaException.LimitExceeded exception) {

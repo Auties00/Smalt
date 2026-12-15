@@ -32,7 +32,7 @@ public final class ProbeOptions {
             }
 
             @Override
-            public MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+            public MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
                 return Prober.probe(data, options);
             }
         });

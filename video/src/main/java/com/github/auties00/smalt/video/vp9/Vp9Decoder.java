@@ -186,7 +186,7 @@ public final class Vp9Decoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -201,9 +201,10 @@ public final class Vp9Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if a frame is corrupt, or is an inter frame without valid
      * references
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         if (!output.take() || coded == null) {
             return null;
         }
@@ -299,9 +300,11 @@ public final class Vp9Decoder implements VideoDecoder {
     /**
      * {@inheritDoc}
      * <p>No frame is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         output.open();
     }

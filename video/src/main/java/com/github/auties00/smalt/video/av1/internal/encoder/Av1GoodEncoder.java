@@ -648,7 +648,8 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param forceKey whether the frame must be a key frame
      * @param output the receiver of the coded temporal units
      */
-    public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output) {
+    public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output)
+            throws InterruptedException {
         encode(picture, pts, duration, forceKey, null, output);
     }
 
@@ -665,9 +666,10 @@ public final class Av1GoodEncoder implements Av1Engine {
      * signals film grain
      * @param output the receiver of the coded temporal units
      * @throws IllegalArgumentException if the grain cannot be coded in the stream's chroma format
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Av1FilmGrain grain,
-                       Consumer<Unit> output) {
+                       Consumer<Unit> output) throws InterruptedException {
         var source = new Source(SourcePlanes.copy(picture), pts, duration, forceKey, nextDisplay++);
         var seq = latestSeq;
         source.seq = seq;
@@ -684,7 +686,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param output the receiver of the coded temporal units
      */
-    public void finish(Consumer<Unit> output) {
+    public void finish(Consumer<Unit> output) throws InterruptedException {
         while (!queue.isEmpty()) {
             codeGroup(true, output);
         }
@@ -819,7 +821,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param flushing whether the lookahead is being drained
      * @param output the receiver of the coded temporal units
      */
-    private void codeGroup(boolean flushing, Consumer<Unit> output) {
+    private void codeGroup(boolean flushing, Consumer<Unit> output) throws InterruptedException {
         var head = queue.peekFirst();
         if (head.seq != frame.sequenceHeader() || !head.sized(width, height)) {
             switchSize(head);
@@ -1303,7 +1305,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param step the coding step
      * @param output the receiver of the coded temporal units
      */
-    private void codeStep(Step step, Consumer<Unit> output) {
+    private void codeStep(Step step, Consumer<Unit> output) throws InterruptedException {
         var source = sourceOf(step.display);
         var startUnit = unit.size() == 0;
         var codedOverlay = step.type == OVERLAY && !showArf;
@@ -1439,7 +1441,8 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @return the temporal delimiter when starting a unit, the sequence header OBU and the frame
      * OBU
      */
-    private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts) {
+    private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts)
+            throws InterruptedException {
         var settings = StillSettings.of(q, keyStillSpeed()).tiles(tileColsLog2, tileRowsLog2).threads(threads).forGoodKey()
                 .screenContent(screenContent == Av1ScreenContent.ALWAYS);
         StillFrameEncoder encoder;

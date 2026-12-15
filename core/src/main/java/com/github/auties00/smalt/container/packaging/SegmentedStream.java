@@ -1087,6 +1087,8 @@ final class SegmentedStream {
 
         /**
          * Finishes the target when this sink owns it, and reports the count.
+         *
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public void finish() throws IOException, InterruptedException {
@@ -1256,6 +1258,8 @@ final class SegmentedStream {
         /**
          * Writes the bytes held back while the part's header was unknown, finishes the part's file and reports the
          * size of the part.
+         *
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public void finish() throws IOException, InterruptedException {
@@ -1454,6 +1458,8 @@ final class SegmentedStream {
 
         /**
          * Writes the final padded block and finishes the target when this sink owns it.
+         *
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public void finish() throws IOException, InterruptedException {

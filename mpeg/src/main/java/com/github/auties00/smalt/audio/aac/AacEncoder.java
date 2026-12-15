@@ -300,9 +300,10 @@ public final class AacEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -329,7 +330,7 @@ public final class AacEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -337,9 +338,11 @@ public final class AacEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * <p>The encoder accepts no further input.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (finished) {
             return;
         }

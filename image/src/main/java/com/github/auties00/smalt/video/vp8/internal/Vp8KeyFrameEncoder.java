@@ -775,8 +775,9 @@ public final class Vp8KeyFrameEncoder {
      * @return the VP8 key frame: frame header, first partition, partition sizes, and token
      *         partitions
      * @throws MediaException.CapacityExceeded if a partition exceeds the size the format allows
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encode() throws MediaException.CapacityExceeded {
+    public byte[] encode() throws MediaException.CapacityExceeded, InterruptedException {
         analyze();
         var averageBytes = AVERAGE_BYTES_PER_MB[Math.min(7, baseQuantEstimate() >> 4)];
         var bytesPerPart = (int) Math.min(1 << 24, (long) mbW * mbH * averageBytes / numParts);
@@ -1316,7 +1317,7 @@ public final class Vp8KeyFrameEncoder {
      * next pass, and, with a PSNR target, measures the distortion to choose the quantizer of the
      * next pass; the last pass records the tokens that are written.
      */
-    private void tokenLoop() {
+    private void tokenLoop() throws InterruptedException {
         var maxCount = Math.max(96, (mbW * mbH) >> 3);
         var participants = tokenParticipants();
         var stats = new PassStats(quality, targetPsnr);
@@ -1495,7 +1496,7 @@ public final class Vp8KeyFrameEncoder {
          * @param participants the number of threads
          * @param search the loop filter search to feed, or {@code null}
          */
-        void run(int participants, LoopFilterSearch search) {
+        void run(int participants, LoopFilterSearch search) throws InterruptedException {
             var mbW = enc.mbW;
             var mbH = enc.mbH;
             var proba = enc.proba;

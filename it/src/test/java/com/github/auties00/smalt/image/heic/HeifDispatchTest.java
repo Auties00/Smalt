@@ -76,7 +76,7 @@ class HeifDispatchTest {
 
     /** An AVIF file of Smalt's AV1 encoder. */
     private static byte[] avif(int seed) throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return AvifEncoder.encode(pattern(48, 32, seed), AvifEncoderOptions.lossy(70));
     }
 
@@ -109,7 +109,7 @@ class HeifDispatchTest {
     }
 
     private static int jpeg(HeifBuilder builder, int seed) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return builder.item("jpeg", JpegEncoder.encode(pattern(40, 24, seed)), plain(HeifBuilder.ispe(40, 24)));
     }
 
@@ -329,7 +329,7 @@ class HeifDispatchTest {
     class Cycles {
         @Test
         @DisplayName("reject a derivation cycle through both decoders as malformed, without looping")
-        void cycle() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void cycle() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var jpeg = jpeg(builder, 1);
             builder.hidden(jpeg);

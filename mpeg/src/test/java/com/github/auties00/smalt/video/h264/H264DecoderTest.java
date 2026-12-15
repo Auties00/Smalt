@@ -93,7 +93,7 @@ class H264DecoderTest {
 
         @Test
         @DisplayName("fails calls after close, and close is idempotent")
-        void closed() throws MediaException {
+        void closed() throws MediaException, InterruptedException {
             var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.builder().threads(2).build());
             decoder.close();
             decoder.close();

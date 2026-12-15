@@ -63,7 +63,7 @@ abstract class TimedAnimationWriter implements AnimationWriter {
 
     @Override
     public final void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         writePicture(picture, durationMicros);
     }
 
@@ -77,9 +77,10 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * cannot be stored by the encoder
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     final void writePicture(Picture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (durationMicros < 0) {
             throw new IllegalArgumentException("negative frame duration " + durationMicros);
@@ -107,9 +108,10 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @throws IllegalArgumentException if the encoder cannot store the frame's delay
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     abstract void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded;
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Does nothing: the encoder holds no resource beyond memory, and an unfinished animation has

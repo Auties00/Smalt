@@ -141,7 +141,7 @@ public final class AacExtensions {
      * @return the format, or {@code null} when no AAC decoder is registered or the packet decodes to
      * no buffer
      */
-    public static Format decodeFormat(AudioTrack track, byte[] packet) {
+    public static Format decodeFormat(AudioTrack track, byte[] packet) throws InterruptedException {
         if (!AudioDecoders.isSupported(Codec.AAC)) {
             return null;
         }
@@ -167,7 +167,7 @@ public final class AacExtensions {
      * @param packet the payload of its first packet, or {@code null} when it cannot be read
      * @return the refined track, or {@code track}
      */
-    public static AudioTrack refine(AudioTrack track, byte[] packet) {
+    public static AudioTrack refine(AudioTrack track, byte[] packet) throws InterruptedException {
         if (packet == null || !mayRefine(track)) {
             return track;
         }

@@ -107,9 +107,10 @@ public final class Loudness {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #measure(MediaSource)
      */
-    public static LoudnessStats measure(byte[] data) throws MediaException {
+    public static LoudnessStats measure(byte[] data) throws MediaException, InterruptedException {
         return measure(data, LoudnessMeterOptions.defaults());
     }
 
@@ -126,8 +127,10 @@ public final class Loudness {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static LoudnessStats measure(byte[] data, LoudnessMeterOptions options) throws MediaException {
+    public static LoudnessStats measure(byte[] data, LoudnessMeterOptions options) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         InMemory.requireSelfContained(data, "a loudness measurement");
@@ -145,8 +148,10 @@ public final class Loudness {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static double normalizationGainDb(byte[] data, LoudnessNormalization normalization) throws MediaException {
+    public static double normalizationGainDb(byte[] data, LoudnessNormalization normalization) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(normalization, "normalization");
         return normalization.gainDb(measure(data));
     }
@@ -264,9 +269,10 @@ public final class Loudness {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #detectSilence(MediaSource)
      */
-    public static List<SilenceRange> detectSilence(byte[] data) throws MediaException {
+    public static List<SilenceRange> detectSilence(byte[] data) throws MediaException, InterruptedException {
         return detectSilence(data, SilenceDetectorOptions.defaults());
     }
 
@@ -281,9 +287,10 @@ public final class Loudness {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<SilenceRange> detectSilence(byte[] data, SilenceDetectorOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         InMemory.requireSelfContained(data, "a silence detection");

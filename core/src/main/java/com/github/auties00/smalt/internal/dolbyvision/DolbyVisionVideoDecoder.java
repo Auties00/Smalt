@@ -11,7 +11,6 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
 import com.github.auties00.smalt.track.Codec;
@@ -59,7 +58,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     /**
      * Creates the base layer decoders.
      */
-    private final CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory;
+    private final DecoderFactory factory;
 
     /**
      * The options the caller gave.
@@ -214,14 +213,14 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param factory creates a base layer decoder for options
      */
     public DolbyVisionVideoDecoder(Codec codec, byte[] config, boolean declared, VideoDecoderOptions options,
-                                   CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory)
-            throws MediaException {
+                                   DecoderFactory factory)
+            throws MediaException, InterruptedException {
         this.options = options;
         this.factory = factory;
         this.reader = new DolbyVisionRpuReader(codec, config);
         this.reconstructing = declared;
         this.checking = !declared;
-        this.decoder = factory.apply(declared ? baseLayerOptions() : options.toBuilder().dolbyVisionBaseLayer(true).build());
+        this.decoder = factory.create(declared ? baseLayerOptions() : options.toBuilder().dolbyVisionBaseLayer(true).build());
     }
 
     /**
@@ -232,7 +231,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         output.requireDrained();
         finishing = false;
         failure = null;
@@ -263,7 +262,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         if (!output.take()) {
             return null;
         }
@@ -293,7 +292,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      *
      * @return the frame, or {@code null} when the decoder was replaced or the stream ends with it
      */
-    private VideoFrame pollReplaced() throws MediaException {
+    private VideoFrame pollReplaced() throws MediaException, InterruptedException {
         try {
             var frame = decoder.poll();
             if (frame != null) {
@@ -303,7 +302,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             fail(exception);
         }
         if (deferred != null) {
-            var replacement = factory.apply(baseLayerOptions());
+            var replacement = factory.create(baseLayerOptions());
             decoder.close();
             decoder = replacement;
             replacing = false;
@@ -318,7 +317,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * {@return the next frame of the decoder, reconstructed when it is a base layer picture, or {@code null} when none
      * is due}
      */
-    private VideoFrame pollDecoder() throws MediaException {
+    private VideoFrame pollDecoder() throws MediaException, InterruptedException {
         for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
             var result = reconstructing && !replacing ? reconstruct(frame) : frame;
             if (result != null) {
@@ -341,7 +340,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         finishing = true;
         failure = null;
@@ -559,5 +558,21 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
                 ? Yuv16Picture.allocate(base.width(), base.height(), ChromaFormat.YUV444, outputDepth, false, description)
                 : YuvPicture.allocate(base.width(), base.height(), ChromaFormat.YUV444, false, description);
         return picture;
+    }
+
+    /**
+     * Creates a base layer decoder for options.
+     */
+    @FunctionalInterface
+    public interface DecoderFactory {
+        /**
+         * Creates the decoder.
+         *
+         * @param options the options of the base layer decoder
+         * @return the decoder
+         * @throws MediaException if the track cannot be decoded
+         * @throws InterruptedException if the thread is interrupted while the decoder decodes its configuration
+         */
+        VideoDecoder create(VideoDecoderOptions options) throws MediaException, InterruptedException;
     }
 }

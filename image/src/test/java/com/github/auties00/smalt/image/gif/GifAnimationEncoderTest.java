@@ -35,7 +35,7 @@ class GifAnimationEncoderTest {
         return picture;
     }
 
-    static byte[] native3(int... delays) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    static byte[] native3(int... delays) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var encoder = new GifAnimationEncoder(8, 8);
         var colors = new int[]{0xFF0000, 0x00FF00, 0x0000FF};
         for (var i = 0; i < delays.length; i++) {
@@ -49,7 +49,7 @@ class GifAnimationEncoderTest {
     class DurationFrames {
         @Test
         @DisplayName("rounds the running end time to hundredths, so 33, 33 and 34 ms become 3, 4 and 3")
-        void cumulativeRounding() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void cumulativeRounding() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new GifAnimationEncoder(8, 8);
             encoder.addFrame(solid(8, 8, 0xFF0000), Duration.ofMillis(33));
             encoder.addFrame(solid(8, 8, 0x00FF00), Duration.ofMillis(33));
@@ -59,7 +59,7 @@ class GifAnimationEncoderTest {
 
         @Test
         @DisplayName("converts a non-RGBA picture to RGBA")
-        void convertsYuv() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void convertsYuv() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var yuv = YuvPicture.allocate(8, 8, ChromaFormat.YUV420, false, ColorInfo.JPEG);
             var expected = new GifAnimationEncoder(8, 8);
             expected.addFrame(ImageOps.toRgba(yuv), 10);
@@ -70,7 +70,7 @@ class GifAnimationEncoderTest {
 
         @Test
         @DisplayName("rejects a negative duration, a delay over 65535 hundredths and a finished encoder")
-        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new GifAnimationEncoder(8, 8);
             assertThrows(IllegalArgumentException.class,
                     () -> encoder.addFrame(solid(8, 8, 0), Duration.ofMillis(-1)));

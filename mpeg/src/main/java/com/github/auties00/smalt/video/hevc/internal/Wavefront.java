@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.RowProgress;
 
 /**
@@ -63,9 +64,13 @@ final class Wavefront {
      * @param row the row of the block
      * @param x the column of the block
      * @throws MediaException.Malformed if a row of the batch failed
+     * @throws InterruptedException if a row of the batch stopped, since the decoding was stopped
      */
-    void awaitAbove(int row, int x) throws MediaException.Malformed {
+    void awaitAbove(int row, int x) throws MediaException.Malformed, InterruptedException {
         if (row != firstRow && !progress.await(row - 1 - firstRow, Math.min(x + 2, width))) {
+            if (ParallelBands.stopRequested()) {
+                throw new InterruptedException("the decoding was stopped");
+            }
             throw new MediaException.Malformed("an earlier wavefront row of the slice segment is corrupt");
         }
     }

@@ -248,7 +248,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet.data();
@@ -256,7 +256,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
         if (!output.take()) {
             return null;
         }
@@ -325,9 +325,10 @@ public final class PcmDecoder implements AudioDecoder {
      *
      * @return {@code samples}, the span being produced exactly
      * @throws IllegalArgumentException {@inheritDoc}
+     * @throws InterruptedException {@inheritDoc}
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
         Checks.positive("samples", samples);
         output.requireDrained();
         var block = Math.max(1, sampleRate / 50);
@@ -339,9 +340,12 @@ public final class PcmDecoder implements AudioDecoder {
         return samples;
     }
 
-    /** @throws UnsupportedOperationException if the format has no integer output */
+    /**
+     * @throws UnsupportedOperationException if the format has no integer output
+     * @throws InterruptedException if the thread is interrupted
+     */
     @Override
-    public IntegerAudioBuffer pollIntegers() throws MediaException {
+    public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
         if (integerBits == 0) {
             throw new UnsupportedOperationException(codec + " has no integer output");
         }
@@ -367,7 +371,7 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public DoubleAudioBuffer pollDoubles() throws MediaException {
+    public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
         var data = takeExact();
         if (data == null) {
             return null;
@@ -389,9 +393,11 @@ public final class PcmDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>No block is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         output.open();
     }

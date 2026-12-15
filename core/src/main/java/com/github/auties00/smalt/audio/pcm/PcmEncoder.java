@@ -252,7 +252,7 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
         encodePlanes(input.planes(), null, null, 0, input.frames());
@@ -269,7 +269,7 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(IntegerAudioBuffer input) {
+    public void encode(IntegerAudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
         encodePlanes(null, input.planes(), null, input.bitsPerSample(), input.frames());
@@ -286,7 +286,7 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public void encode(DoubleAudioBuffer input) {
+    public void encode(DoubleAudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
         encodePlanes(null, null, input.planes(), 0, input.frames());
@@ -609,7 +609,7 @@ public final class PcmEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -617,9 +617,11 @@ public final class PcmEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * <p>The frames left over become a final packet that is not padded.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (pendingFrames > 0) {
             emit(Arrays.copyOf(pending, pendingFrames * frameBytes));
         }

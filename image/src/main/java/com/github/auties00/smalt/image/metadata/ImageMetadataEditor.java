@@ -97,8 +97,9 @@ public final class ImageMetadataEditor {
      * edit
      * @throws MediaException.CapacityExceeded if the edited image exceeds what the format or an array stores
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws MediaException {
+    public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws MediaException, InterruptedException {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(edit, "edit");
         var file = ImageFiles.open(image, edit.limits());
@@ -174,8 +175,9 @@ public final class ImageMetadataEditor {
      * @throws MediaException.Malformed if the image structure is corrupt or ends early
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] stripLocation(byte[] image) throws MediaException {
+    public static byte[] stripLocation(byte[] image) throws MediaException, InterruptedException {
         return apply(image, ImageMetadataEdit.stripLocation());
     }
 
@@ -188,8 +190,9 @@ public final class ImageMetadataEditor {
      * @throws MediaException.Malformed if the image structure is corrupt or ends early
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] stripAll(byte[] image) throws MediaException {
+    public static byte[] stripAll(byte[] image) throws MediaException, InterruptedException {
         return apply(image, ImageMetadataEdit.stripAll());
     }
 

@@ -37,7 +37,7 @@ public final class WebpAnimationWriter extends TimedAnimationWriter {
 
     @Override
     void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var millis = roundToMillis(endMicros) - roundToMillis(startMicros);
         if (millis >= AnimationEncoderCore.MAX_DURATION) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what WebP stores");

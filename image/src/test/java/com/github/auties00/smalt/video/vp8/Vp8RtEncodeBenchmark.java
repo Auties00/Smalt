@@ -65,7 +65,7 @@ public class Vp8RtEncodeBenchmark {
     }
 
     @Benchmark
-    public Object encodeFrame() {
+    public Object encodeFrame() throws InterruptedException {
         var period = 2 * frames.size() - 2;
         var phase = (int) (pts % period);
         var picture = frames.get(phase < frames.size() ? phase : period - phase);

@@ -416,9 +416,10 @@ public final class OpusEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -498,7 +499,7 @@ public final class OpusEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         var complete = packets.poll();
         if (complete == null) {
             return null;
@@ -513,9 +514,11 @@ public final class OpusEncoder implements AudioEncoder {
      * <p>Encodes silence-padded packets until every input sample lies before the end of the coded
      * stream minus the look-ahead, so a decoder reproduces the whole input once it drops the
      * pre-skip. An encoder that received no input completes no packet. Later calls do nothing.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (finished) {
             return;
         }
@@ -553,8 +556,10 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
      * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int encode(short[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
+    public int encode(short[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes)
+            throws InterruptedException {
         Objects.requireNonNull(pcm, "pcm");
         checkFrame(pcm.length, offset, frameSize, packet, packetOffset, maxPacketBytes);
         if (encoder != null) {
@@ -601,8 +606,10 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
      * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int encode(float[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
+    public int encode(float[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes)
+            throws InterruptedException {
         Objects.requireNonNull(pcm, "pcm");
         checkFrame(pcm.length, offset, frameSize, packet, packetOffset, maxPacketBytes);
         if (encoder != null) {
@@ -647,8 +654,10 @@ public final class OpusEncoder implements AudioEncoder {
      * @throws IllegalStateException if buffered input waits for a full packet, the encoder was
      * finished, or the encoder fails internally
      * @throws IndexOutOfBoundsException if the frame or the packet space lies outside its array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int encode(int[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes) {
+    public int encode(int[] pcm, int offset, int frameSize, byte[] packet, int packetOffset, int maxPacketBytes)
+            throws InterruptedException {
         Objects.requireNonNull(pcm, "pcm");
         checkFrame(pcm.length, offset, frameSize, packet, packetOffset, maxPacketBytes);
         var count = frameSize * channels;

@@ -20,7 +20,7 @@ import java.util.Queue;
  * the same engine started before it, and the engine waits for its jobs in start order, so every
  * wait ends: see {@link ParallelBands#submit}.
  */
-final class PictureJob implements ParallelBands.Action<RuntimeException> {
+final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeException> {
     /**
      * One slice segment of the picture, owning a copy of its payload.
      *
@@ -109,7 +109,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * The handle of the started job, or {@code null} when it was not started on the pool.
      */
-    private ParallelBands.Pending<Void, RuntimeException> pending;
+    private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
 
     /**
      * The first failure of the picture, read after {@link HevcFrame#awaitDone()}.
@@ -166,7 +166,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * Starts decoding the picture on the shared pool.
      */
     void start() {
-        pending = ParallelBands.start(this);
+        pending = ParallelBands.startInterruptibly(this);
     }
 
     /**
@@ -182,10 +182,23 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * Waits until the picture is decoded, decoding it on the calling thread if no other thread has
      * started it; the engine calls it only once every job started before this one has finished or
      * been claimed.
+     *
+     * @throws InterruptedException if the decoding of the picture was stopped
      */
-    void join() {
+    void join() throws InterruptedException {
         if (pending != null) {
             pending.join();
+        }
+        frame.awaitDone();
+    }
+
+    /**
+     * Asks the decoding of the picture to stop at its next unit and waits until no thread runs it, ignoring its
+     * failure; a release that cannot report an interrupt waits this way.
+     */
+    void abandon() {
+        if (pending != null) {
+            pending.cancel();
         }
         frame.awaitDone();
     }
@@ -209,7 +222,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     }
 
     @Override
-    public void run() {
+    public void run() throws InterruptedException {
         var decoder = borrow();
         try {
             deriveInterLayers();

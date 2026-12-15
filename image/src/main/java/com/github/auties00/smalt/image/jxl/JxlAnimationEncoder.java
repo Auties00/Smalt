@@ -343,8 +343,9 @@ public final class JxlAnimationEncoder {
      *
      * @return the JPEG XL file
      * @throws IllegalStateException if no frame was added or the animation is finished
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() {
+    public byte[] finish() throws InterruptedException {
         if (finished) {
             throw new IllegalStateException("the animation is finished");
         }

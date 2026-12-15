@@ -57,12 +57,13 @@ public final class PngCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return PngDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         return PngDecoder.decode(source, options);
     }
 
@@ -79,7 +80,8 @@ public final class PngCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, PngCodecProvider::records);
         var builder = PngEncoderOptions.builder();
         if (prepared.profile() != null) {

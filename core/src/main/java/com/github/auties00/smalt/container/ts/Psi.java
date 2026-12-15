@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container.ts;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.tags.TsDescriptors;
 import com.github.auties00.smalt.track.DolbyVision;
@@ -682,6 +682,21 @@ final class Psi {
     }
 
     /**
+     * Receives the complete sections of a {@link SectionAssembler}.
+     */
+    @FunctionalInterface
+    interface SectionSink {
+        /**
+         * Receives a complete section.
+         *
+         * @param section the section, its {@code CRC_32} verified
+         * @throws MediaException if the section is corrupt, unsupported or over a limit
+         * @throws InterruptedException if the thread is interrupted while the section is handled
+         */
+        void accept(byte[] section) throws MediaException, InterruptedException;
+    }
+
+    /**
      * Reassembles the sections carried on one PID (ISO/IEC 13818-1 clause 2.4.4.1).
      *
      * <p>A section starts at the {@code pointer_field} of a packet with the payload unit start
@@ -736,11 +751,11 @@ final class Psi {
          * @param unitStart whether the payload unit start indicator is set
          * @param continuous whether the packet follows the previous one without a continuity error
          * @param sections receives every complete section whose CRC holds
-         * @param <X> the checked exception {@code sections} may throw
-         * @throws X if {@code sections} throws it
+         * @throws MediaException if {@code sections} throws one
+         * @throws InterruptedException if {@code sections} throws one
          */
-        <X extends Exception> void accept(byte[] data, int offset, int end, boolean unitStart, boolean continuous,
-                                          CheckedConsumer<byte[], X> sections) throws X {
+        void accept(byte[] data, int offset, int end, boolean unitStart, boolean continuous, SectionSink sections)
+                throws MediaException, InterruptedException {
             if (!continuous) {
                 collecting = false;
             }
@@ -784,12 +799,12 @@ final class Psi {
          * @param from the index of the first byte
          * @param end the index after the last available byte
          * @param sections receives the section when complete
-         * @param <X> the checked exception {@code sections} may throw
          * @return the index after the bytes consumed
-         * @throws X if {@code sections} throws it
+         * @throws MediaException if {@code sections} throws one
+         * @throws InterruptedException if {@code sections} throws one
          */
-        private <X extends Exception> int append(byte[] data, int from, int end, CheckedConsumer<byte[], X> sections)
-                throws X {
+        private int append(byte[] data, int from, int end, SectionSink sections)
+                throws MediaException, InterruptedException {
             var position = from;
             while (position < end) {
                 var target = length < 3 ? 3 : 3 + ((buffer[1] & 0x0F) << 8 | (buffer[2] & 0xFF));

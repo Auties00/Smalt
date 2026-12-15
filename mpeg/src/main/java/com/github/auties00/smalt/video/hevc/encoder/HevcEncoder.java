@@ -215,15 +215,16 @@ public final class HevcEncoder implements VideoEncoder {
      * {@link HevcEncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or the profile is a still picture profile and
      * the stream already holds its picture
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData(), packets::add);
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -232,9 +233,11 @@ public final class HevcEncoder implements VideoEncoder {
      *
      * <p>Codes the frames still held for a group of B pictures, the last of them as a P picture. Without B
      * pictures the encoder holds none. Later frames continue the stream.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         engine.finish(packets::add);
     }
 

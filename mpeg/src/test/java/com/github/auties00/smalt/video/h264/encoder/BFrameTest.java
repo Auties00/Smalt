@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BFrameTest {
     /** Encodes pictures through the core, capturing the reconstruction of every coded picture by display index. */
     private static EncoderHarness.Encoded encode(H264Setup setup, int frames, int threads)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var pictures = EncoderHarness.sequence(setup.width(), setup.height(), frames, 7L * setup.width(), 2.0);
         var packets = new ArrayList<Packet>();
         var byDisplay = new TreeMap<Long, byte[]>();
@@ -87,7 +87,7 @@ class BFrameTest {
     @MethodSource("streams")
     @DisplayName("ffmpeg decodes B pictures to exactly the encoder's reconstruction")
     void bitExact(H264Profile profile, H264EncoderSpeed speed, int width, int height, int frames, int bFrames, int threads,
-                  H264RateControl rc) throws IOException, MediaException.LimitExceeded {
+                  H264RateControl rc) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var encoded = encode(setup(width, height, profile, speed, rc, bFrames + 6, bFrames), frames, threads);
         var name = "bframes-" + profile + "-" + speed + "-" + width + "x" + height + "-b" + bFrames + "-t" + threads + "-" + rc;
         assertEquals(frames, encoded.packets().size());
@@ -101,7 +101,7 @@ class BFrameTest {
     @ParameterizedTest(name = "{0} frames")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4, 5, 6, 9})
     @DisplayName("streams shorter than the look-ahead decode to exactly the encoder's reconstruction")
-    void shortStreams(int frames) throws IOException, MediaException.LimitExceeded {
+    void shortStreams(int frames) throws IOException, MediaException.LimitExceeded, InterruptedException {
         var encoded = encode(setup(48, 32, H264Profile.MAIN, H264EncoderSpeed.BALANCED, H264RateControl.CONSTANT_QUALITY,
                 10, 3), frames, 1);
         assertEquals(frames, encoded.packets().size());
@@ -112,7 +112,7 @@ class BFrameTest {
     @MethodSource("lookaheadOnlyStreams")
     @DisplayName("a look-ahead without B pictures decodes to exactly the encoder's reconstruction, with either entropy coder")
     void lookaheadOnly(H264Profile profile, H264EncoderSpeed speed, int threads) throws IOException,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         var encoded = encode(setup(176, 144, profile, speed, H264RateControl.AVERAGE_BITRATE, 12, 0), 26, threads);
         assertEquals(26, encoded.packets().size());
         EncoderHarness.assertBitExact("lookahead-" + profile + "-" + speed + "-t" + threads, encoded);

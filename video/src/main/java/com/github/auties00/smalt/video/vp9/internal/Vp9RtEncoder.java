@@ -1830,7 +1830,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1846,7 +1846,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey) throws InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1932,7 +1932,7 @@ public final class Vp9RtEncoder {
      * this layer's size in each direction, or {@code null} for the base layer
      * @return the coded frame
      */
-    public byte[] codeLayer(Vp9EncPicture below) {
+    public byte[] codeLayer(Vp9EncPicture below) throws InterruptedException {
         interLayerSource = below;
         var size = encodeFrameToDataRate();
         lastFrameDropped = false;
@@ -1993,7 +1993,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    private byte[] encodeSource(long start, long end, boolean forceKey) {
+    private byte[] encodeSource(long start, long end, boolean forceKey) throws InterruptedException {
         adjustFrameRate(start, end);
         refreshLast = true;
         refreshGolden = false;
@@ -2119,7 +2119,7 @@ public final class Vp9RtEncoder {
      *
      * @return the frame size in bytes, or -1 if the frame was dropped
      */
-    private int encodeFrameToDataRate() {
+    private int encodeFrameToDataRate() throws InterruptedException {
         lfDeltaUpdate = false;
         if (keyFrame) {
             disableSegmentation();
@@ -2215,7 +2215,7 @@ public final class Vp9RtEncoder {
      *
      * @return whether the frame was coded, {@code false} if it was dropped
      */
-    private boolean encodeWithoutRecodeLoop() {
+    private boolean encodeWithoutRecodeLoop() throws InterruptedException {
         filteredInLoop = false;
         computeSourceSad = lastSource != null;
         if (temporalLayers > 1 && (temporalLayerId < temporalLayers - 1 || currentSuperframe < 1)) {
@@ -2499,7 +2499,7 @@ public final class Vp9RtEncoder {
      * @param finalPass whether the frame will not be coded again, so its reconstruction can be
      * filtered as soon as it is coded
      */
-    private void encodeFrame(boolean finalPass) {
+    private void encodeFrame(boolean finalPass) throws InterruptedException {
         frameCounts.clear();
         lossless = baseQindex == 0;
         if (lossless) {
@@ -3123,7 +3123,7 @@ public final class Vp9RtEncoder {
      * @param qindex the quantizer index, from 0 to 255
      * @return the frame size in bytes
      */
-    int codeGoodFrame(int qindex) {
+    int codeGoodFrame(int qindex) throws InterruptedException {
         System.arraycopy(goodRefDeltas, 0, lfLastRefDeltas, 0, 4);
         System.arraycopy(goodModeDeltas, 0, lfLastModeDeltas, 0, 2);
         lfDeltaUpdate = false;

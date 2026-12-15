@@ -561,7 +561,7 @@ final class AvTranscode {
      * @param fanOuts receives the fan-outs created
      * @return the receivers
      */
-    private List<TrackReceiver> receivers(List<VideoFanOut> fanOuts) throws MediaException {
+    private List<TrackReceiver> receivers(List<VideoFanOut> fanOuts) throws MediaException, InterruptedException {
         var receivers = new ArrayList<TrackReceiver>();
         var sharing = new LinkedHashMap<Integer, List<VideoEncodeStage>>();
         var sources = new HashMap<Integer, VideoTrack>();

@@ -39,7 +39,7 @@ class OpusUnifiedApiTest {
         return out;
     }
 
-    private static List<byte[]> encodeFrames(OpusEncoder encoder, float[] input, int frameSize) {
+    private static List<byte[]> encodeFrames(OpusEncoder encoder, float[] input, int frameSize) throws InterruptedException {
         var packets = new ArrayList<byte[]>();
         var packet = new byte[OpusEncoder.maxPacketBytes()];
         for (var position = 0; position + frameSize <= input.length; position += frameSize) {
@@ -134,7 +134,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("emits packets of one size at a constant bitrate")
-        void constantBitrate() throws IOException {
+        void constantBitrate() throws IOException, InterruptedException {
             var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(RATE, 1));
             encoder.setBitrate(24_000);
             encoder.setBitrateMode(OpusBitrateMode.CBR);
@@ -144,7 +144,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("forces and frees the coded channel count and bandwidth")
-        void forcedControls() {
+        void forcedControls() throws InterruptedException {
             var encoder = new OpusEncoder(OpusEncoderOptions.forRealtime());
             assertThrows(IllegalArgumentException.class, () -> encoder.setForcedChannels(3));
             encoder.setForcedChannels(1);
@@ -206,7 +206,7 @@ class OpusUnifiedApiTest {
 
         @Test
         @DisplayName("decodes multistream tracks packet by packet and mixes them down on request")
-        void multistream() throws MediaException {
+        void multistream() throws MediaException, InterruptedException {
             var head = new OpusHead(1, 3, 0, 48000, 0, 255, 2, 0, new int[]{1, 255, 0}).toBytes();
             var decoder = new OpusDecoder(track(head));
             assertEquals(3, decoder.layout().channels());

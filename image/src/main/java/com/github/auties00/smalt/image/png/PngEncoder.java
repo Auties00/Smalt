@@ -105,10 +105,12 @@ public final class PngEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, PngEncoderOptions)
      */
     public static byte[] encode(Picture picture)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, PngEncoderOptions.defaults());
     }
 
@@ -154,9 +156,11 @@ public final class PngEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         return encodePicture(picture, options);
     }
 

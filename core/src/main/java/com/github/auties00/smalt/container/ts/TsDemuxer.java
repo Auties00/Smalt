@@ -790,7 +790,7 @@ public final class TsDemuxer implements Demuxer {
          */
         Mapper(Tables tables, int programNumber, MapVersion version,
                CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider, VersionListener versions)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             this.scanner = tables.scanner;
             this.tables = tables;
             this.provider = provider;
@@ -812,7 +812,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink the sink of the scan
          */
         private void table(int pid, byte[] bytes, long offset, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             var table = bytes[0] & 0xFF;
             if (pid == 0 && table == Psi.PAT_TABLE) {
                 if (!Psi.isCurrent(bytes)) {
@@ -879,7 +879,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink receives what the dropped parsers still held, or {@code null} at the start of the scan
          */
         private void install(Psi.PmtSection pmt, List<Psi.StreamEntry> entries, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             var kept = new HashSet<Integer>();
             var unchanged = new HashSet<Long>();
             for (var entry : entries) {
@@ -1160,7 +1160,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink the sink of the scan
          */
         private void section(int pid, byte[] section, long offset, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             if (!Psi.isCurrent(section)) {
                 return;
             }
@@ -1194,7 +1194,7 @@ public final class TsDemuxer implements Demuxer {
          * Selects the programs once their map tables are known: the requested program, every program with an
          * exposed stream once every map table was read, or the first program with an exposed stream.
          */
-        private void select() throws MediaException {
+        private void select() throws MediaException, InterruptedException {
             if (!patSeen) {
                 return;
             }
@@ -1236,7 +1236,7 @@ public final class TsDemuxer implements Demuxer {
          *
          * @param tables the PSI PIDs of the scan whose parsers follow the programs
          */
-        private void chooseAll(Tables tables) throws MediaException {
+        private void chooseAll(Tables tables) throws MediaException, InterruptedException {
             for (var number : pmtPids.keySet()) {
                 var pmt = pmts.get(number);
                 if (pmt != null && hasParsers(pmt)) {
@@ -1332,7 +1332,7 @@ public final class TsDemuxer implements Demuxer {
          * @param number the program number
          * @param tables the PSI PIDs of the scan
          */
-        private void choose(int number, Tables tables) throws MediaException {
+        private void choose(int number, Tables tables) throws MediaException, InterruptedException {
             var pmt = pmts.get(number);
             var pmtPid = pmtPids.get(number);
             var first = new MapVersion(geometry.first(), pmtPid, pmt, assign(List.of(), pmt, used));
@@ -1779,7 +1779,7 @@ public final class TsDemuxer implements Demuxer {
      * @param reference the absolute time the first timestamps are unwrapped against, or
      * {@link TsClock#NONE}
      */
-    private void restart(long position, long reference) throws MediaException {
+    private void restart(long position, long reference) throws MediaException, InterruptedException {
         scanner = newScanner(position, Long.MAX_VALUE, reference);
         queue.clear();
         ended = false;
@@ -1794,7 +1794,7 @@ public final class TsDemuxer implements Demuxer {
      * {@link TsClock#NONE}
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference) throws MediaException {
+    private TsScanner newScanner(long position, long end, long reference) throws MediaException, InterruptedException {
         return newScanner(position, end, reference, false);
     }
 
@@ -1808,7 +1808,8 @@ public final class TsDemuxer implements Demuxer {
      * @param search whether the parsers also emit the units before a stream's first key frame
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference, boolean search) throws MediaException {
+    private TsScanner newScanner(long position, long end, long reference, boolean search)
+            throws MediaException, InterruptedException {
         var created = new TsScanner(source, geometry, position, end, limits, new TsClock(origin, reference));
         var tables = new Tables(created);
         CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider = entry -> {

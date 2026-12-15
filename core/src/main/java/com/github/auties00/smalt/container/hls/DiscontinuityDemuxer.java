@@ -620,6 +620,8 @@ final class DiscontinuityDemuxer implements Demuxer {
      *
      * <p>The duration is the end of the last section on the stream's timeline, or -1 when its demuxer reports none
      * or the demuxer is live.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {

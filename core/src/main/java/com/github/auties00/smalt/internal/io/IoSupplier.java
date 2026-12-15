@@ -18,7 +18,8 @@ public interface IoSupplier<T, X extends Exception> {
      * @return the result
      * @throws IOException if reading the source or writing the sink fails
      * @throws X if the computation fails otherwise
-     * @throws InterruptedException if the thread is interrupted while it waits for the source or sink
+     * @throws InterruptedException if the thread is interrupted while it waits for the source or sink, or while the
+     * computation runs
      */
     T get() throws IOException, X, InterruptedException;
 }

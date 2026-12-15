@@ -151,7 +151,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
 
     @Override
     public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (done) {
             throw new IllegalStateException("the writer is finished");
@@ -233,7 +233,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      * Keeps the complete packets of the color sequence, each the temporal unit of one color frame, as samples without
      * their temporal delimiters.
      */
-    private void colorPackets() {
+    private void colorPackets() throws InterruptedException {
         for (var packet = video.poll(); packet != null; packet = video.poll()) {
             var data = packet.data();
             if (data.length >= 2 && ((data[0] >> 3) & 15) == Obu.OBU_TD) {
@@ -249,7 +249,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      *
      * @return the frame
      */
-    private AvifStillEncoder.Coded opaque() throws MediaException.LimitExceeded {
+    private AvifStillEncoder.Coded opaque() throws MediaException.LimitExceeded, InterruptedException {
         if (opaque == null) {
             var depth = first.bitDepth();
             var plane = new short[width * height];
@@ -288,7 +288,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      *
      * @return the file
      */
-    private byte[] build() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    private byte[] build() throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var samples = new ByteWriter(4096);
         var colorSizes = new int[color.size()];
         for (var i = 0; i < color.size(); i++) {

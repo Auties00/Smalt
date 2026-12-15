@@ -121,8 +121,9 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the headers are invalid or truncated
      * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return JxlImages.probe(SourceBytes.readAll(source, MediaLimits.DEFAULT));
@@ -192,9 +193,10 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -210,8 +212,10 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -271,9 +275,11 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodePreview(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<DecodedImage> decodePreview(MemoryMediaSource source) throws MediaException {
+    public static Optional<DecodedImage> decodePreview(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return decodePreview(source, ImageDecoderOptions.defaults());
     }
 
@@ -289,9 +295,10 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<DecodedImage> decodePreview(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -370,9 +377,11 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<JxlGainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+    public static Optional<JxlGainMap> decodeGainMap(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -388,9 +397,10 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<JxlGainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -488,9 +498,10 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the default byte limit
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #readBoxes(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static List<JxlBox> readBoxes(MemoryMediaSource source) throws MediaException {
+    public static List<JxlBox> readBoxes(MemoryMediaSource source) throws MediaException, InterruptedException {
         return readBoxes(source, ImageDecoderOptions.defaults());
     }
 
@@ -503,8 +514,10 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the byte limit
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<JxlBox> readBoxes(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static List<JxlBox> readBoxes(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -578,9 +591,10 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeFloat(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static JxlFloatImage decodeFloat(MemoryMediaSource source) throws MediaException {
+    public static JxlFloatImage decodeFloat(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decodeFloat(source, ImageDecoderOptions.defaults());
     }
 
@@ -594,9 +608,10 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static JxlFloatImage decodeFloat(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -732,9 +747,11 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #reconstructJpeg(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<byte[]> reconstructJpeg(MemoryMediaSource source) throws MediaException {
+    public static Optional<byte[]> reconstructJpeg(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return reconstructJpeg(source, ImageDecoderOptions.defaults());
     }
 
@@ -748,9 +765,10 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<byte[]> reconstructJpeg(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

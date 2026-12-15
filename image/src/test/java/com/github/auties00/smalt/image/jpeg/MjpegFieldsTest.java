@@ -50,7 +50,7 @@ class MjpegFieldsTest {
     private static final JpegEncoderOptions OPTIONS = JpegEncoderOptions.ofQuality(90);
 
     private static byte[] field(int width, int height, ChromaFormat format, int frame)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return JpegEncoder.encode(MotionJpegTesting.yuvPattern(width, height, format, frame),
                 OPTIONS.toBuilder().chromaFormat(format).build());
     }
@@ -305,7 +305,7 @@ class MjpegFieldsTest {
     class Damaged {
         @Test
         @DisplayName("raise nothing but MediaException")
-        void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var a = field(32, 16, ChromaFormat.YUV420, 1);
             var b = field(32, 16, ChromaFormat.YUV420, 2);
             var frames = List.of(MotionJpegTesting.concat(MotionJpegTesting.withAvi1(a, 1, a.length),

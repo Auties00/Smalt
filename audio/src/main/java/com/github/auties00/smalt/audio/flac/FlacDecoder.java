@@ -396,9 +396,11 @@ public final class FlacDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>Every packet yields one block, and packets may follow {@link #finish()}.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -440,9 +442,10 @@ public final class FlacDecoder implements AudioDecoder {
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
         if (!output.take()) {
             return null;
         }
@@ -481,9 +484,10 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @return {@code samples}, the span being produced exactly
      * @throws IllegalArgumentException if {@code samples} is not positive
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
         Checks.positive("samples", samples);
         output.requireDrained();
         var silent = concealer == null;
@@ -540,9 +544,10 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @throws MediaException.Malformed if the stream fails the integrity check that
      * {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         checkSignature();
         output.open();
@@ -582,9 +587,10 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public IntegerAudioBuffer pollIntegers() throws MediaException {
+    public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
         if (!takeExact()) {
             return null;
         }
@@ -615,9 +621,10 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public DoubleAudioBuffer pollDoubles() throws MediaException {
+    public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
         if (!takeExact()) {
             return null;
         }

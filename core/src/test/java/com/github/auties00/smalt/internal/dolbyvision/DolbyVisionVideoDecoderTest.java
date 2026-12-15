@@ -97,7 +97,7 @@ class DolbyVisionVideoDecoderTest {
     }
 
     private DolbyVisionVideoDecoder decoder(boolean declared, int delay, VideoDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return new DolbyVisionVideoDecoder(Codec.HEVC, null, declared, options, decoderOptions -> {
             var scripted = new ScriptedDecoder(delay, DolbyVisionVideoDecoderTest::base, decoderOptions);
             created.add(scripted);
@@ -313,7 +313,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("refuses an enhancement layer found in band, before the base layer decoder sees the packet")
-        void enhancementLayer() throws MediaException {
+        void enhancementLayer() throws MediaException, InterruptedException {
             var layer = DolbyVisionRpus.appendNal(unit(profile5(0, 1.0)), new byte[]{0x7E, 0x01, 0x55, 0x55});
             var declared = decoder(true, 0, highBitDepth());
             var frames = new ArrayList<Output>();
@@ -440,7 +440,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("refuses a base layer that is not 10-bit 4:2:0")
-        void wrongBase() throws MediaException {
+        void wrongBase() throws MediaException, InterruptedException {
             var eight = new DolbyVisionVideoDecoder(Codec.HEVC, null, true, highBitDepth(),
                     options -> new ScriptedDecoder(0, pts -> YuvPicture.allocate(16, 8, ChromaFormat.YUV420, false,
                             BASE_COLOR), options));
@@ -468,7 +468,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("checks its allocation against the limits")
-        void limits() throws MediaException {
+        void limits() throws MediaException, InterruptedException {
             var limits = MediaLimits.builder().maxBytes(1024).build();
             var decoder = decoder(true, 0, VideoDecoderOptions.builder().limits(limits).highBitDepth(true).build());
             assertThrows(MediaException.LimitExceeded.class, () -> run(decoder, packet(0, unit(profile5(0, 1.0)), true)));
@@ -476,7 +476,7 @@ class DolbyVisionVideoDecoderTest {
 
         @Test
         @DisplayName("closes its base layer decoder")
-        void close() throws MediaException {
+        void close() throws MediaException, InterruptedException {
             var decoder = decoder(true, 0, highBitDepth());
             decoder.close();
             assertTrue(created.getFirst().closed);

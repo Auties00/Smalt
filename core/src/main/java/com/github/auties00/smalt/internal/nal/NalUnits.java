@@ -32,9 +32,12 @@ public final class NalUnits {
 
     /**
      * Receives one NAL unit found by a walk over a byte stream or an access unit.
+     *
+     * @param <X> the checked exception the sink may throw besides a media exception, such as the
+     * {@link InterruptedException} of a decoder that decodes the unit, or {@link RuntimeException} for none
      */
     @FunctionalInterface
-    public interface Sink {
+    public interface Sink<X extends Exception> {
         /**
          * Receives a unit, valid only during the call.
          *
@@ -45,8 +48,9 @@ public final class NalUnits {
          * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.LimitExceeded if the data exceeds the limits
          * @throws MediaException if the content cannot be handled for another reason
+         * @throws X if the sink fails otherwise
          */
-        void unit(byte[] data, int offset, int length) throws MediaException;
+        void unit(byte[] data, int offset, int length) throws MediaException, X;
     }
 
     /**
@@ -105,8 +109,11 @@ public final class NalUnits {
      *
      * @param data the byte stream
      * @param sink receives each unit
+     * @param <X> the checked exception the sink may throw besides a media exception
+     * @throws MediaException if the sink throws one
+     * @throws X if the sink throws it
      */
-    public static void forEachAnnexB(byte[] data, Sink sink) throws MediaException {
+    public static <X extends Exception> void forEachAnnexB(byte[] data, Sink<X> sink) throws MediaException, X {
         var position = findStartCode(data, 0, data.length);
         while (position >= 0) {
             var start = position + 3;
@@ -167,10 +174,14 @@ public final class NalUnits {
      * @param data the access unit
      * @param lengthSize the prefix size, from 1 to 4 bytes
      * @param sink receives each unit
+     * @param <X> the checked exception the sink may throw besides a media exception
      * @return {@code data.length} when every unit reached the sink, otherwise the index of the
      * prefix that broke the framing
+     * @throws MediaException if the sink throws one
+     * @throws X if the sink throws it
      */
-    public static int forEachLengthPrefixed(byte[] data, int lengthSize, Sink sink) throws MediaException {
+    public static <X extends Exception> int forEachLengthPrefixed(byte[] data, int lengthSize, Sink<X> sink)
+            throws MediaException, X {
         var position = 0;
         while (position < data.length) {
             if (position + lengthSize > data.length) {

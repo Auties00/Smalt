@@ -206,8 +206,9 @@ public final class Images {
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the headers exceed the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(byte[] data) throws MediaException {
+    public static ImageInfo probe(byte[] data) throws MediaException, InterruptedException {
         var source = MediaSource.of(data);
         return decoderOf(format(source)).probe(source);
     }
@@ -282,8 +283,9 @@ public final class Images {
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(byte[] data) throws MediaException {
+    public static DecodedImage decode(byte[] data) throws MediaException, InterruptedException {
         return decode(data, ImageDecoderOptions.defaults());
     }
 
@@ -301,8 +303,10 @@ public final class Images {
      * @throws MediaException.Unsupported if the format is unknown or not decodable
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(byte[] data, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         var source = MediaSource.of(data);
         var format = format(source);
@@ -481,9 +485,11 @@ public final class Images {
      * @throws MediaException.Unsupported if the format is not encodable
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, ImageFormat format)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         return encode(picture, format, ImageEncoderOptions.defaults());
     }
 
@@ -506,9 +512,11 @@ public final class Images {
      *                                    8-bit picture)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");

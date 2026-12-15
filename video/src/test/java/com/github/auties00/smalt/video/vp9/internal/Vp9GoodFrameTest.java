@@ -88,7 +88,7 @@ class Vp9GoodFrameTest {
     }
 
     static Coded code(int width, int height, int ssX, int ssY, int bitDepth, int speed, int qindex, int threads,
-                      boolean optimize) throws MediaException {
+                      boolean optimize) throws MediaException, InterruptedException {
         var enc = new Vp9RtEncoder(width, height, ssX, ssY, bitDepth, 1, 0, threads, MediaLimits.DEFAULT);
         enc.good = true;
         enc.optimizeCoefficients = optimize;

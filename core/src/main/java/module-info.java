@@ -29,8 +29,8 @@
  * {@code MediaSink}. Bytes already in memory are a {@code MemoryMediaSource}, whose reads neither fail nor wait: the
  * {@code byte[]} methods of {@code Images}, {@code Media.probe}, {@code TagEditor}, {@code Containers.detect} and the
  * other entry points that read their whole input within the call ({@code Loudness}, {@code Waveform},
- * {@code Thumbnails}, {@code Subtitles}), and the {@code MemoryMediaSource} overloads of the codec classes, declare
- * neither {@code IOException} nor {@code InterruptedException}. The {@code transcode}
+ * {@code Thumbnails}, {@code Subtitles}), and the {@code MemoryMediaSource} overloads of the codec classes, never
+ * declare {@code IOException}. The {@code transcode}
  * package converts files on top of them: remuxing, re-encoding, trimming, scaling and resampling;
  * the {@code container.packaging} package segments them into HLS and DASH presentations, which the
  * {@code container.hls} and {@code container.dash} demuxers read back.
@@ -38,6 +38,22 @@
  * files without touching their streams, and models XMP packets. The {@code subtitle} package reads,
  * writes and converts text subtitles, and {@code audio.loudness} measures loudness (EBU R128),
  * detects silence and computes normalization gains.
+ *
+ * <p>Codec work answers interrupts. Every codec call (the {@code decode}, {@code poll} and {@code finish} of the
+ * decoders, the {@code encode}, {@code poll} and {@code finish} of the encoders, and the calls of the codec classes
+ * that code, such as {@code conceal} or {@code encodeFrame}), every {@code byte[]} and {@code MemoryMediaSource}
+ * method that reads a whole input, and every method that reads a source or writes a sink declares
+ * {@code InterruptedException}, the forms in memory included. Such a call checks the interrupt status of its thread
+ * when it starts and at every unit of work inside it (a row or tile of a picture, a band, a picture of a group, a
+ * block of samples), not only while it waits for a source, a sink or a device; once it sees the interrupt, its
+ * helper threads stop at their next unit, the call waits for them and throws {@code InterruptedException} with the
+ * interrupt status clear, so nothing Smalt started for the call still runs when it returns. An interrupted codec
+ * call has no effect: the codec is as it was before the call, so the caller may make the same call again, which
+ * gives the same output as an uninterrupted one, go on with other calls or close the codec; an interrupted
+ * {@code finish} of an encoder keeps the packets it completed queued, and calling it again goes on with the rest. An
+ * interrupt that arrives after the last check of a call lets it complete with the interrupt status still set. Pure
+ * processing over pictures and samples already decoded ({@code ImageOps}, {@code ColorTransform}, resampling,
+ * loudness over samples) declares no {@code InterruptedException} and runs to its end.
  *
  * <p>Smalt's exceptions are serializable, but their serialized forms are not compatible across
  * releases.

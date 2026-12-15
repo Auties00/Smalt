@@ -340,6 +340,8 @@ public final class LowLatencyPlaylists implements PackageOutput {
 
         /**
          * Writes the playlist to the wrapped output and publishes it.
+         *
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public void finish() throws IOException, InterruptedException {

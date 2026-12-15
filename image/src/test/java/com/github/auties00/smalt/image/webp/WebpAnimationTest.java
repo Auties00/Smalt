@@ -240,7 +240,7 @@ class WebpAnimationTest {
 
         @Test
         @DisplayName("is accepted by webpmux")
-        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var source = sourceFrames("testsrc2=size=64x48:rate=5,format=rgba", 6);
             var encoder = new WebpAnimationEncoder(W, H, WebpAnimationEncoderOptions.lossless().toBuilder()
                     .loopCount(3).build());

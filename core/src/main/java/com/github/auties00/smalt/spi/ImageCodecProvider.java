@@ -39,10 +39,17 @@ import java.util.ServiceLoader;
  *
  * <p>Every decoding method receives the whole input, positioned at its first byte, and reads it
  * with the positional reads of {@link MediaSource}. The summary and the decode exist in two forms: over
- * a {@link MemoryMediaSource}, for the {@code byte[]} methods of {@link Images}, which declare neither
- * {@link IOException} nor {@link InterruptedException}, and over any {@link MediaSource}, which by
- * default reads the whole input into memory and calls the first form. An input in memory that ends
- * before its structure says it does is {@link MediaException.Malformed}.
+ * a {@link MemoryMediaSource}, for the {@code byte[]} methods of {@link Images}, which never declare
+ * {@link IOException}, and over any {@link MediaSource}, which by default reads the whole input into memory
+ * and calls the first form. An input in memory that ends before its structure says it does is
+ * {@link MediaException.Malformed}.
+ *
+ * <p>Every method that decodes or encodes declares {@link InterruptedException}, the forms in memory included: a
+ * decode or an encode checks the interrupt status of its thread when it starts and at every unit of work inside it
+ * (a row, a tile, a band, a frame), stops its worker threads at their next unit, waits for them and throws with the
+ * interrupt status clear, so nothing it started still runs when it returns. An interrupted method returns nothing
+ * and leaves its input unchanged; an interrupt that arrives after its last check lets it complete with the interrupt
+ * status still set.
  *
  * @implSpec Implementations must be thread-safe, since one instance serves every caller of the
  * JVM, and must have a public no-argument constructor that does no work: every provider is
@@ -60,7 +67,9 @@ import java.util.ServiceLoader;
  * {@link #openAnimationWriter(ImageFormat, int, int, ImageEncoderOptions, MediaSink)}), the page
  * encoding pair ({@link #encodesPages(ImageFormat)} and
  * {@link #openPageWriter(ImageFormat, ImageEncoderOptions, MediaSink)}), or any combination of
- * them.
+ * them. Implementations must check the interrupt status at the start of every method that declares
+ * {@link InterruptedException} and at every unit of work, and have no thread of theirs running for the call when
+ * they throw it.
  */
 public interface ImageCodecProvider {
     /**
@@ -87,8 +96,9 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the headers exceed the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    default ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    default ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -107,7 +117,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         if (source instanceof MemoryMediaSource memory) {
@@ -133,8 +143,10 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    default DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    default DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
     }
 
@@ -153,7 +165,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -272,9 +284,11 @@ public interface ImageCodecProvider {
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format or an array
      * stores
+     * @throws InterruptedException if the thread is interrupted
      */
     default byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
     }
 
@@ -297,7 +311,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,

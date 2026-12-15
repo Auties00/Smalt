@@ -35,28 +35,28 @@ class InMemoryEncodeTest {
         return picture;
     }
 
-    private static byte[] bmp(Picture picture, BmpEncoderOptions options) throws MediaException {
+    private static byte[] bmp(Picture picture, BmpEncoderOptions options) throws MediaException, InterruptedException {
         return BmpEncoder.encode(picture, options);
     }
 
-    private static byte[] bmp(Picture picture) throws MediaException {
+    private static byte[] bmp(Picture picture) throws MediaException, InterruptedException {
         return BmpEncoder.encode(picture);
     }
 
-    private static byte[] ico(Picture picture, IcoEncoderOptions options) throws MediaException {
+    private static byte[] ico(Picture picture, IcoEncoderOptions options) throws MediaException, InterruptedException {
         return IcoEncoder.encode(picture, options);
     }
 
-    private static byte[] ico(Picture picture) throws MediaException {
+    private static byte[] ico(Picture picture) throws MediaException, InterruptedException {
         return IcoEncoder.encode(picture);
     }
 
-    private static byte[] ico(List<? extends Picture> pictures, IcoEncoderOptions options) throws MediaException {
+    private static byte[] ico(List<? extends Picture> pictures, IcoEncoderOptions options) throws MediaException, InterruptedException {
         return IcoEncoder.encode(pictures, options);
     }
 
     private static byte[] cursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return IcoEncoder.encodeCursor(pictures, hotspots, IcoEncoderOptions.defaults());
     }
 

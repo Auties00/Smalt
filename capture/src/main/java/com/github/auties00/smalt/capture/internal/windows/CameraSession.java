@@ -472,7 +472,7 @@ final class CameraSession implements CameraCaptureSession {
          *
          * @param arena the arena of the capture thread
          */
-        private void capture(Arena arena) throws CaptureException {
+        private void capture(Arena arena) throws CaptureException, InterruptedException {
             var stream = arena.allocate(JAVA_INT);
             var flags = arena.allocate(JAVA_INT);
             var time = arena.allocate(JAVA_LONG);
@@ -527,9 +527,10 @@ final class CameraSession implements CameraCaptureSession {
          * @param sampleTime the sample time in 100-nanosecond units
          * @param buffers the buffer access helper of the capture thread
          * @throws CaptureException if too many consecutive frames failed to convert
+         * @throws InterruptedException if the thread is interrupted
          */
         private void deliver(MemorySegment sample, long sampleTime, Buffers buffers)
-                throws CaptureException {
+                throws CaptureException, InterruptedException {
             var out = exchange.acquire();
             var sameSize = converter.width() == out.width() && converter.height() == out.height();
             YuvPicture target;
@@ -699,9 +700,10 @@ final class CameraSession implements CameraCaptureSession {
          * @throws IndexOutOfBoundsException if the buffer is smaller than its media type requires
          * @throws MediaException if a Motion-JPEG sample cannot be decoded
          * @throws CaptureException if the sample cannot be read
+         * @throws InterruptedException if the thread is interrupted
          */
         void convert(MemorySegment sample, CameraConverter converter, YuvPicture out)
-                throws MediaException, CaptureException {
+                throws MediaException, CaptureException, InterruptedException {
             Com.check(Com.call(sample, MediaFoundation.SAMPLE_GET_BUFFER_COUNT, count), "IMFSample::GetBufferCount");
             int hr;
             if (count.get(JAVA_INT, 0) == 1) {
@@ -791,7 +793,7 @@ final class CameraSession implements CameraCaptureSession {
          * @param out the picture receiving the frame
          */
         private void convertContiguous(MemorySegment buffer, CameraConverter converter, YuvPicture out)
-                throws MediaException, CaptureException {
+                throws MediaException, CaptureException, InterruptedException {
             Com.check(Com.call(buffer, MediaFoundation.BUFFER_LOCK, scanline, count, length), "IMFMediaBuffer::Lock");
             try {
                 var memory = scanline.get(ADDRESS, 0).reinterpret(Integer.toUnsignedLong(length.get(JAVA_INT, 0)));

@@ -174,7 +174,7 @@ final class AdtsParser extends FrameParser {
     }
 
     @Override
-    void frame(byte[] data, int offset, int length, boolean first, FrameOutput output) {
+    void frame(byte[] data, int offset, int length, boolean first, FrameOutput output) throws InterruptedException {
         var header = AdtsHeader.parse(data, offset);
         var payload = Arrays.copyOfRange(data, offset + header.headerSize(), offset + length);
         var shared = ((data[offset + 1] & 0xFF) << 8 | (data[offset + 2] & 0xFF)) & STREAM_MASK;
@@ -195,7 +195,7 @@ final class AdtsParser extends FrameParser {
      * @param shared the stream bits of the frame's header
      * @param payload the frame's raw data block
      */
-    private void reconfigure(AdtsHeader header, int shared, byte[] payload) {
+    private void reconfigure(AdtsHeader header, int shared, byte[] payload) throws InterruptedException {
         reference = shared;
         channels = header.channelConfiguration();
         rate = header.sampleRate();
@@ -219,7 +219,7 @@ final class AdtsParser extends FrameParser {
      * @param offset the index of the first header in {@code data}
      * @param payload the first raw data block
      */
-    private void configure(AdtsHeader header, byte[] data, int offset, byte[] payload) {
+    private void configure(AdtsHeader header, byte[] data, int offset, byte[] payload) throws InterruptedException {
         var rate = header.sampleRate();
         var channelConfiguration = header.channelConfiguration();
         var count = channelConfiguration == 7 ? 8 : channelConfiguration;

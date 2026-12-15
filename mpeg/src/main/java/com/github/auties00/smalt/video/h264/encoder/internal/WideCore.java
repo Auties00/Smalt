@@ -865,7 +865,7 @@ public final class WideCore implements EncoderEngine {
     }
 
     @Override
-    public Packet flush() {
+    public Packet flush() throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -884,7 +884,7 @@ public final class WideCore implements EncoderEngine {
     }
 
     @Override
-    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) {
+    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -1110,7 +1110,7 @@ public final class WideCore implements EncoderEngine {
      *
      * @return the packet of the frame
      */
-    private Packet codeNext() {
+    private Packet codeNext() throws InterruptedException {
         if (plan.isEmpty()) {
             buildPlan();
         }
@@ -1130,7 +1130,7 @@ public final class WideCore implements EncoderEngine {
      * @param entry the frame
      * @return its packet
      */
-    private Packet codeAnchor(Entry entry) {
+    private Packet codeAnchor(Entry entry) throws InterruptedException {
         var idr = entry.idr;
         var pts = entry.pts;
         var duration = entry.duration;
@@ -1196,7 +1196,7 @@ public final class WideCore implements EncoderEngine {
      * @param entry the frame
      * @return its packet
      */
-    private Packet codeBidirectional(Entry entry) {
+    private Packet codeBidirectional(Entry entry) throws InterruptedException {
         temporalLayer = 0;
         treeActive = false;
         int qp;
@@ -1248,7 +1248,7 @@ public final class WideCore implements EncoderEngine {
      * {@link #codedQp} receives the final quantizer
      */
     private long codePicture(boolean idr, boolean unreferenced, int qp, int refreshStart, int refreshEnd,
-                             long complexity, long pts, long duration) {
+                             long complexity, long pts, long duration) throws InterruptedException {
         long bits;
         if (settings.fieldPictures()) {
             bits = codeFieldPair(idr, unreferenced, qp, refreshStart, refreshEnd, pts, duration);
@@ -1936,7 +1936,7 @@ public final class WideCore implements EncoderEngine {
      * decoder; {@link #pairQp} receives the fields' mean quantizer
      */
     private long codeFieldPair(boolean idr, boolean unreferenced, int qp, int refreshStart, int refreshEnd, long pts,
-                               long duration) {
+                               long duration) throws InterruptedException {
         nal.clear();
         var fillerBytes = 0;
         var bottomFirst = settings.bottomFirst();
@@ -2148,7 +2148,7 @@ public final class WideCore implements EncoderEngine {
      * @param idr whether the frame is an IDR frame
      */
     private void decodePicture(int firstUnit, long pts, long duration, int structure, boolean first, boolean last,
-                               boolean unreferenced, boolean idr) {
+                               boolean unreferenced, boolean idr) throws InterruptedException {
         try {
             if (!parametersFed) {
                 decoder.decodeNal(sps, 0, sps.length);

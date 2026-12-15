@@ -37,19 +37,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("image metadata in memory")
 class InMemoryMetadataTest {
-    private static ImageMetadata readInMemory(byte[] image) throws MediaException {
+    private static ImageMetadata readInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadata.read(image);
     }
 
-    private static byte[] applyInMemory(byte[] image, ImageMetadataEdit edit) throws MediaException {
+    private static byte[] applyInMemory(byte[] image, ImageMetadataEdit edit) throws MediaException, InterruptedException {
         return ImageMetadataEditor.apply(image, edit);
     }
 
-    private static byte[] stripLocationInMemory(byte[] image) throws MediaException {
+    private static byte[] stripLocationInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadataEditor.stripLocation(image);
     }
 
-    private static byte[] stripAllInMemory(byte[] image) throws MediaException {
+    private static byte[] stripAllInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadataEditor.stripAll(image);
     }
 

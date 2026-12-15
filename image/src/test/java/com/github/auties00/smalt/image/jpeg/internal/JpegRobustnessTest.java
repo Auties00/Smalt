@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * within a time bound. The mutation sequence is deterministic.
  */
 class JpegRobustnessTest {
-    private static List<byte[]> seeds() throws IOException, MediaException {
+    private static List<byte[]> seeds() throws IOException, MediaException, InterruptedException {
         var seeds = new ArrayList<byte[]>();
         var picture = RgbaPicture.allocate(80, 56, false);
         var random = new Random(11);
@@ -153,7 +153,7 @@ class JpegRobustnessTest {
 
     @Test
     @DisplayName("every mutated stream decodes or fails with a MediaException, in bounded time")
-    void mutations() throws IOException, MediaException {
+    void mutations() throws IOException, MediaException, InterruptedException {
         var seeds = seeds();
         var random = new Random(20260928L);
         var outcomes = new LinkedHashMap<String, Integer>();

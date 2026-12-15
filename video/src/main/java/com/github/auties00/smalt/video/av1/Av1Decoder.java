@@ -251,9 +251,10 @@ public final class Av1Decoder implements VideoDecoder {
      * earlier units whose decoding completed.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -272,9 +273,10 @@ public final class Av1Decoder implements VideoDecoder {
      * frame of an earlier unit that became due is corrupt, or a tile list of the unit uses an anchor
      * frame whose size, chroma format or bit depth differs from the camera frame's
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         checkOpen();
         if (!output.take()) {
             return null;
@@ -300,9 +302,10 @@ public final class Av1Decoder implements VideoDecoder {
      * <p>With a frame delay above 1 the frames of the last units become due, which this call finishes decoding.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         checkOpen();
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {

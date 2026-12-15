@@ -59,12 +59,13 @@ public final class AvifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return AvifDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         return AvifDecoder.decode(source, options);
     }
 
@@ -92,7 +93,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var page = page(picture, options);
         return AvifEncoder.encode(page.picture(), page.options());
     }

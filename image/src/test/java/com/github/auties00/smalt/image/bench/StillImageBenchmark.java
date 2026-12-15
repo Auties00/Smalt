@@ -48,7 +48,7 @@ public class StillImageBenchmark {
     private PngEncoderOptions pngOptions;
 
     @Setup(Level.Trial)
-    public void setup() throws IOException, MediaException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         if (!MediaRuntime.isVectorized()) {
             throw new IllegalStateException("the Vector API kernels are off: add --add-modules jdk.incubator.vector"
                     + " (and -Dsmalt.simd=true on Windows)");
@@ -59,23 +59,23 @@ public class StillImageBenchmark {
     }
 
     @Benchmark
-    public byte[] webpLossy() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] webpLossy() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return WebpEncoder.encode(picture, LOSSY);
     }
 
     @Benchmark
-    public byte[] webpLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] webpLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return WebpEncoder.encode(picture, LOSSLESS);
     }
 
     @Benchmark
     public byte[] pngEncode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return PngEncoder.encode(picture, pngOptions);
     }
 
     @Benchmark
-    public DecodedImage pngDecode() throws MediaException {
+    public DecodedImage pngDecode() throws MediaException, InterruptedException {
         return PngDecoder.decode(MediaSource.of(png));
     }
 }

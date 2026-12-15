@@ -1331,7 +1331,7 @@ public final class H264DecoderEngine {
             inFlight.pollLast();
         }
         while (!inFlight.isEmpty()) {
-            inFlight.pollFirst().join();
+            inFlight.pollFirst().abandon();
         }
     }
 
@@ -1381,8 +1381,9 @@ public final class H264DecoderEngine {
      * in low-delay mode in any case, and rethrows the first failure of the packet.
      *
      * @throws MediaException the first failure raised while processing the packet
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void endPacket() throws MediaException {
+    public void endPacket() throws MediaException, InterruptedException {
         try {
             if (lowDelay) {
                 finishPicture();
@@ -1422,7 +1423,7 @@ public final class H264DecoderEngine {
      * marked damaged, and in low-delay mode finished, failures of the packet are forgotten and a
      * key frame becomes needed.
      */
-    public void abandonPacket() {
+    public void abandonPacket() throws InterruptedException {
         if (auxEngine != null) {
             auxEngine.abandonPacket();
         }
@@ -1462,9 +1463,10 @@ public final class H264DecoderEngine {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the NAL unit uses an unsupported coding tool
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     public void decodeNal(byte[] data, int offset, int length) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length <= 0) {
             return;
         }
@@ -1498,7 +1500,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeDepthSlice(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length < 3 || length < 4 && (data[offset + 1] & 0x80) == 0) {
             noteDamage();
             recordError(new MediaException.Malformed("truncated NAL unit header extension"));
@@ -1597,7 +1599,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeDepthUnit(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var threeDimensional = (data[offset + 1] & 0x80) != 0;
         if (threeDimensional) {
             read3dHeader(data, offset + 1);
@@ -1646,7 +1648,8 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeAuxiliarySlice(byte[] data, int offset, int length, int nalRefIdc)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+                    InterruptedException {
         if (auxEngine == null || auxOpenKey < 0) {
             return;
         }
@@ -1665,7 +1668,8 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeUnit(byte[] data, int offset, int length, int type, int nalRefIdc)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+                    InterruptedException {
         if (type == H264Nal.PREFIX) {
             readPrefix(data, offset, length);
             return;
@@ -1774,7 +1778,7 @@ public final class H264DecoderEngine {
     /**
      * Finishes the picture of the auxiliary engine, for an access unit that ends.
      */
-    private void finishAuxiliary() {
+    private void finishAuxiliary() throws InterruptedException {
         if (auxEngine != null) {
             auxEngine.finishPicture();
         }
@@ -1872,7 +1876,7 @@ public final class H264DecoderEngine {
      * @param poc the picture order count
      * @return the frame, or {@code null} when no such depth view component was decoded
      */
-    private DecoderFrame toolDepth(int viewId, int frameNum, int poc) {
+    private DecoderFrame toolDepth(int viewId, int frameNum, int poc) throws InterruptedException {
         if (current != null && current.viewId == viewId && current.frameNum == frameNum && current.poc == poc) {
             finishPicture();
         }
@@ -1908,7 +1912,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @return the state, or {@code null} outside the texture views of 3D-AVC streams
      */
-    private Avc3dTexture prepareAvc3d(H264SliceHeader slice) throws MediaException.Malformed {
+    private Avc3dTexture prepareAvc3d(H264SliceHeader slice) throws MediaException.Malformed, InterruptedException {
         if (!avc3dContext.active || depth) {
             return null;
         }
@@ -2236,7 +2240,8 @@ public final class H264DecoderEngine {
      * @param voIdx the view order index of the slice's view
      * @return the {@code view_id}, or -1 when no view qualifies
      */
-    private int synthesisReference(H264SliceHeader slice, H264MvcExtension views, int voIdx) {
+    private int synthesisReference(H264SliceHeader slice, H264MvcExtension views, int voIdx)
+            throws InterruptedException {
         var dps = slice.dpsId == 0 ? null : avc3dContext.depthParameterSets[slice.dpsId];
         var acquisition = dps != null ? dps.acquisition() : avc3dContext.sequence;
         var left = -1;
@@ -2438,7 +2443,7 @@ public final class H264DecoderEngine {
      * Hands the decoding to the scalable decoder: the pictures of the base layer decoded so far
      * are output first.
      */
-    private void engageSvc() {
+    private void engageSvc() throws InterruptedException {
         finishPicture();
         endAccessUnit();
         if (parallel) {
@@ -2455,7 +2460,7 @@ public final class H264DecoderEngine {
      * Decodes the access unit the scalable decoder collected; a coding the scalable decoder does
      * not support hands the decoding back to the base layer.
      */
-    private void endScalableAccessUnit() {
+    private void endScalableAccessUnit() throws InterruptedException {
         if (svc == null) {
             return;
         }
@@ -2474,7 +2479,7 @@ public final class H264DecoderEngine {
      * Stops the scalable decoder after an unsupported coding: its pictures are output and the
      * base layer is decoded from the next IDR picture on.
      */
-    private void disengageSvc() {
+    private void disengageSvc() throws InterruptedException {
         svc.flush();
         svc = null;
         svcFailed = true;
@@ -2493,7 +2498,7 @@ public final class H264DecoderEngine {
      * @param offset the index of its header byte
      */
     private void handleScalableSlice(int size, int nalType, int nalRefIdc, byte[] data, int offset)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         var slice = svc.obtainSlice();
         var header = slice.header;
         if (nalType == H264Nal.SLICE_EXTENSION) {
@@ -2699,7 +2704,7 @@ public final class H264DecoderEngine {
      * references are released and, in a multiview stream, the frames that became due are output
      * view by view.
      */
-    private void endAccessUnit() {
+    private void endAccessUnit() throws InterruptedException {
         if (!multiview || baseView.activeSps == null) {
             return;
         }
@@ -2898,7 +2903,7 @@ public final class H264DecoderEngine {
      *
      * @param size the payload size in {@link #rbsp}
      */
-    private void handleSei(int size) throws MediaException.Malformed {
+    private void handleSei(int size) throws MediaException.Malformed, InterruptedException {
         finishPicture();
         var position = 0;
         while (position < size - 1) {
@@ -3068,7 +3073,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void handleSlice(int size, int nalType, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var slice = header;
@@ -3349,8 +3354,9 @@ public final class H264DecoderEngine {
      * @param size the payload size in {@link #rbsp}
      * @param nalType {@link H264Nal#SLICE_PARTITION_B} or {@link H264Nal#SLICE_PARTITION_C}
      * @throws MediaException.Malformed if the partition header is corrupt
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void handlePartition(int size, int nalType) throws MediaException.Malformed {
+    private void handlePartition(int size, int nalType) throws MediaException.Malformed, InterruptedException {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var sliceId = reader.readUe();
@@ -3474,7 +3480,7 @@ public final class H264DecoderEngine {
      * @param sps the sequence parameter set
      */
     private void startPicture(H264SliceHeader slice, H264Sps sps) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         clearDroppedPartitions();
         activateSps(sps, slice.idr);
         var structure = slice.fieldPic ? (slice.bottomField ? DecoderFrame.BOTTOM : DecoderFrame.TOP)
@@ -3793,7 +3799,7 @@ public final class H264DecoderEngine {
      * <p>Jobs are started in decoding order and waited for oldest first, so a job run here only
      * waits for older jobs that have finished or are running on other threads.
      */
-    private void joinOldest() {
+    private void joinOldest() throws InterruptedException {
         inFlight.peekFirst().join();
         retireFinishedJobs();
     }
@@ -3806,7 +3812,7 @@ public final class H264DecoderEngine {
      *
      * @param frame the picture whose decoding to wait for
      */
-    private void awaitFrame(DecoderFrame frame) {
+    private void awaitFrame(DecoderFrame frame) throws InterruptedException {
         while (!frame.isDone() && !inFlight.isEmpty()) {
             joinOldest();
         }
@@ -3822,7 +3828,7 @@ public final class H264DecoderEngine {
      *           busy set of helpers, not the load of other operations, is a reason for the caller
      *           to stop parsing ahead and decode it itself.
      */
-    private void startCurrentJob() {
+    private void startCurrentJob() throws InterruptedException {
         currentJob.start();
         currentJob = null;
         while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
@@ -3850,7 +3856,7 @@ public final class H264DecoderEngine {
     /**
      * Waits for every started job to finish, oldest first.
      */
-    private void awaitAllJobs() {
+    private void awaitAllJobs() throws InterruptedException {
         while (!inFlight.isEmpty()) {
             joinOldest();
         }
@@ -3864,8 +3870,10 @@ public final class H264DecoderEngine {
      * @param idr whether the new picture is an IDR picture
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void activateSps(H264Sps sps, boolean idr) throws MediaException.Malformed, MediaException.LimitExceeded {
+    private void activateSps(H264Sps sps, boolean idr)
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (view != baseView) {
             // checked for every picture: the base view may have changed its format since the last one
             var base = baseView.activeSps;
@@ -4137,7 +4145,7 @@ public final class H264DecoderEngine {
      * @param slice the first slice header of the new picture
      * @param sps the sequence parameter set
      */
-    private void handleFrameNumGap(H264SliceHeader slice, H264Sps sps) {
+    private void handleFrameNumGap(H264SliceHeader slice, H264Sps sps) throws InterruptedException {
         var maxFrameNum = 1 << sps.log2MaxFrameNum;
         if (slice.frameNum == view.prevRefFrameNum || slice.frameNum == (view.prevRefFrameNum + 1) % maxFrameNum) {
             return;
@@ -4216,7 +4224,8 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @param size the payload size in {@link #rbsp}
      */
-    private void decodeSliceData(H264SliceHeader slice, int size) throws MediaException.Malformed {
+    private void decodeSliceData(H264SliceHeader slice, int size)
+            throws MediaException.Malformed, InterruptedException {
         var sps = view.activeSps;
         var pps = slice.pps;
         if (pps.sps.widthInMbs != sps.widthInMbs || pps.sps.frameHeightInMbs != sps.frameHeightInMbs) {
@@ -4291,7 +4300,7 @@ public final class H264DecoderEngine {
      * Completes the current picture: conceals missing macroblocks, finishes deblocking and
      * border extension, marks references and stores the picture in the buffer.
      */
-    private void finishPicture() {
+    private void finishPicture() throws InterruptedException {
         var frame = current;
         if (frame == null) {
             return;
@@ -4738,7 +4747,7 @@ public final class H264DecoderEngine {
      *
      * @param frame the decoded picture to store
      */
-    private void insertIntoDpb(DecoderFrame frame) {
+    private void insertIntoDpb(DecoderFrame frame) throws InterruptedException {
         removeUnused();
         if (multiview && view != baseView) {
             // the frames of non-base views leave the buffer with their base view frame
@@ -4808,7 +4817,7 @@ public final class H264DecoderEngine {
      *
      * @param frame the finished picture
      */
-    private void storePicture(DecoderFrame frame) {
+    private void storePicture(DecoderFrame frame) throws InterruptedException {
         if (frame.discard) {
             frame.outputNeeded = false;
         }
@@ -4841,7 +4850,7 @@ public final class H264DecoderEngine {
     /**
      * Outputs frames while more are waiting than the sequence's reordering allows.
      */
-    private void outputDue() {
+    private void outputDue() throws InterruptedException {
         if (multiview && (view != baseView || !auEnding)) {
             return;
         }
@@ -4876,7 +4885,7 @@ public final class H264DecoderEngine {
      *
      * @return whether a frame was output
      */
-    private boolean bump() {
+    private boolean bump() throws InterruptedException {
         DecoderFrame first = null;
         for (var frame : view.dpb) {
             if (frame.outputNeeded && frame != view.pendingPair && (first == null || frame.sequence < first.sequence
@@ -4907,7 +4916,7 @@ public final class H264DecoderEngine {
      *
      * @param key the key of the access unit
      */
-    private void emitPartners(long key) {
+    private void emitPartners(long key) throws InterruptedException {
         for (var k = 1; k < views.length; k++) {
             var state = views[k];
             if (state == null) {
@@ -4970,7 +4979,7 @@ public final class H264DecoderEngine {
      *
      * @param empty whether to remove every frame afterwards
      */
-    private void flushOutput(boolean empty) {
+    private void flushOutput(boolean empty) throws InterruptedException {
         while (bump()) {
             // bump until no frame waits for output
         }
@@ -4991,7 +5000,7 @@ public final class H264DecoderEngine {
      *
      * @param frame the picture due for output
      */
-    private void emit(DecoderFrame frame) {
+    private void emit(DecoderFrame frame) throws InterruptedException {
         if (!parallel) {
             deliver(frame);
             return;
@@ -5007,7 +5016,7 @@ public final class H264DecoderEngine {
      *
      * @param wait whether to wait for every queued frame
      */
-    private void drainOutput(boolean wait) {
+    private void drainOutput(boolean wait) throws InterruptedException {
         while (!outputQueue.isEmpty()) {
             var frame = outputQueue.peekFirst();
             if (!wait && !frame.isDone()) {
@@ -5028,7 +5037,7 @@ public final class H264DecoderEngine {
      *
      * @param frame the picture to output
      */
-    private void deliver(DecoderFrame frame) {
+    private void deliver(DecoderFrame frame) throws InterruptedException {
         awaitFrame(frame);
         var job = frame.job;
         frame.job = null;
@@ -5093,8 +5102,9 @@ public final class H264DecoderEngine {
      * of the slice coded as partitions that the end of the stream completed.
      *
      * @throws MediaException if a failure was recorded since the last packet ended: the first one
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void flush() throws MediaException {
+    public void flush() throws MediaException, InterruptedException {
         if (svc != null) {
             endScalableAccessUnit();
             if (svc != null) {
@@ -5169,7 +5179,7 @@ public final class H264DecoderEngine {
      *
      * @param slice the slice header
      */
-    private void buildLists(H264SliceHeader slice) throws MediaException.Malformed {
+    private void buildLists(H264SliceHeader slice) throws MediaException.Malformed, InterruptedException {
         var maxFrameNum = 1 << view.activeSps.log2MaxFrameNum;
         updateFrameNumWrap(slice.frameNum, maxFrameNum);
         Arrays.fill(listStructures[0], (byte) currentStructure);
@@ -5438,7 +5448,8 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @param maxFrameNum the {@code MaxFrameNum}
      */
-    private void modifyList(int list, H264SliceHeader slice, int maxFrameNum) throws MediaException.Malformed {
+    private void modifyList(int list, H264SliceHeader slice, int maxFrameNum)
+            throws MediaException.Malformed, InterruptedException {
         var target = lists[list];
         var structures = listStructures[list];
         var active = slice.numRefIdxActive[list];
@@ -5558,7 +5569,7 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      * @param list the list index
      */
-    private void appendInterView(H264SliceHeader slice, int list) {
+    private void appendInterView(H264SliceHeader slice, int list) throws InterruptedException {
         if (viewExtension == null) {
             return;
         }
@@ -5586,7 +5597,7 @@ public final class H264DecoderEngine {
      * @param viewId the {@code view_id}
      * @return the frame, or {@code null} when there is no such reference
      */
-    private DecoderFrame interViewReference(int viewId) {
+    private DecoderFrame interViewReference(int viewId) throws InterruptedException {
         var voIdx = viewExtension.voIdxOf(viewId);
         if (voIdx < 0 || voIdx >= views.length || views[voIdx] == null || views[voIdx] == view) {
             return null;
@@ -5614,7 +5625,7 @@ public final class H264DecoderEngine {
      * @param frame the frame of the reference's view component
      * @return the processed reference, held until the access unit ends
      */
-    private DecoderFrame processedReference(View state, DecoderFrame frame) {
+    private DecoderFrame processedReference(View state, DecoderFrame frame) throws InterruptedException {
         if (state.rpuFrame == null || state.rpuKey != auKey || state.rpuSource != frame) {
             releaseProcessed(state);
             var target = obtainFrame();

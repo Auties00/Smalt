@@ -297,9 +297,10 @@ public final class Vp8Encoder implements VideoEncoder {
      * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         if (good == null) {
             encodeFrame(frame).ifPresent(packets::add);
             return;
@@ -331,7 +332,7 @@ public final class Vp8Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -340,7 +341,7 @@ public final class Vp8Encoder implements VideoEncoder {
      *
      * @param packet the loop's packet
      */
-    private void complete(GoodEncoder.Packet packet) {
+    private void complete(GoodEncoder.Packet packet) throws InterruptedException {
         if (packet.hidden()) {
             hiddenBytes += packet.data().length;
             packets.add(new Packet(0, packet.data(), packet.pts(), packet.pts(), 0, HIDDEN, PacketSideData.NONE));
@@ -367,8 +368,9 @@ public final class Vp8Encoder implements VideoEncoder {
      * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose lookahead holds pictures back; use {@link #encode(VideoFrame)} and {@link #poll()} there
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) {
+    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             if (closed) {
@@ -446,9 +448,10 @@ public final class Vp8Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the coded frame of a held picture exceeds the 512 KiB first
      * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }

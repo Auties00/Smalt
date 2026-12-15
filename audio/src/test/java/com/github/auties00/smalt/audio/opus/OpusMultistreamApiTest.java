@@ -401,7 +401,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("16-bit frames equal float frames of the same samples at a 16-bit depth")
-        void shortEqualsFloatAt16Bits() {
+        void shortEqualsFloatAt16Bits() throws InterruptedException {
             var options = OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_7_1).bitrate(256000).build();
             var floats = new OpusEncoder(options);
             floats.setLsbDepth(16);
@@ -504,7 +504,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("rejects a packet space smaller than one byte per stream framing")
-        void smallPacket() {
+        void smallPacket() throws InterruptedException {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1).build());
             assertThrows(IllegalArgumentException.class, () -> encoder.encode(new float[960 * 6], 0, 960, new byte[6],
                     0, 6));
@@ -542,7 +542,7 @@ class OpusMultistreamApiTest {
         @CsvSource({"1, 20000", "2, 20000", "2, 60000", "2, 120000", "6, 20000", "6, 60000", "8, 120000",
                 "3, 10000", "6, 40000"})
         @DisplayName("keeps per-frame packets within the bound maxPacketBytes documents")
-        void perFramePacketBound(int channels, int micros) {
+        void perFramePacketBound(int channels, int micros) throws InterruptedException {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, channels)
                     .frameDurationMicros(micros).bitrate(300_000 * channels).build());
             var frame = 48 * micros / 1000;
@@ -567,7 +567,7 @@ class OpusMultistreamApiTest {
 
         @Test
         @DisplayName("checks the bounds of a multichannel per-frame call against the channel count")
-        void perFrameBounds() {
+        void perFrameBounds() throws InterruptedException {
             var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1).build());
             var packet = new byte[8000];
             assertThrows(IndexOutOfBoundsException.class, () -> encoder.encode(new float[960 * 6 - 1], 0, 960, packet,

@@ -1170,7 +1170,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] encode(Picture in, FrameParams p) {
+    byte[] encode(Picture in, FrameParams p) throws InterruptedException {
         load(in);
         analyze(Integer.MAX_VALUE);
         return encode(p);
@@ -1407,7 +1407,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] encode(FrameParams p) {
+    byte[] encode(FrameParams p) throws InterruptedException {
         var data = code(p);
         commit();
         return data;
@@ -1421,7 +1421,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] code(FrameParams p) {
+    byte[] code(FrameParams p) throws InterruptedException {
         if (pending != null) {
             discard();
         }
@@ -1461,41 +1461,53 @@ final class FrameEncoder implements FilterTarget {
         var rows = hdr.tilingRows;
         var bands = Math.min(cols, threads);
         rowParallel = hdr.isInterOrSwitch() && (good || (threads > 1 && f.sbh > 1));
-        ParallelBands.Pending<Void, RuntimeException> replay = null;
+        ParallelBands.InterruptiblePending<Void, RuntimeException> replay = null;
         deblockedInLoop = false;
         deferCdef = good;
         if (good) {
             encodeGood(hdr, threads, sizes, data);
         } else if (rowParallel) {
             replay = encodeRows(hdr, threads, sizes, data);
-        } else if (bands <= 1) {
-            for (var i = 0; i < nTiles; i++) {
-                sizes[i] = tiles[i].encode(i / cols, i % cols);
-                data[i] = tiles[i].ec.buffer();
-            }
-        } else {
-            ParallelBands.run(bands, band -> {
-                for (var col = band; col < cols; col += bands) {
-                    for (var row = 0; row < rows; row++) {
-                        var i = row * cols + col;
-                        sizes[i] = tiles[i].encode(row, col);
+        }
+        var replayed = replay == null;
+        try {
+            if (!good && !rowParallel) {
+                if (bands <= 1) {
+                    for (var i = 0; i < nTiles; i++) {
+                        sizes[i] = tiles[i].encode(i / cols, i % cols);
                         data[i] = tiles[i].ec.buffer();
                     }
+                } else {
+                    ParallelBands.run(bands, band -> {
+                        for (var col = band; col < cols; col += bands) {
+                            for (var row = 0; row < rows; row++) {
+                                var i = row * cols + col;
+                                sizes[i] = tiles[i].encode(row, col);
+                                data[i] = tiles[i].ec.buffer();
+                            }
+                        }
+                    });
                 }
-            });
-        }
-        filterTask.f = f;
-        if (good) {
-            deferCdef = false;
-        } else if (f.haveTt) {
-            filterRows(threads);
-        } else {
-            for (var sby = 0; sby < f.sbh; sby++) {
-                EncoderBridge.filterSbrow(filterTask, f, sby);
             }
-        }
-        if (replay != null) {
-            replay.join();
+            filterTask.f = f;
+            if (good) {
+                deferCdef = false;
+            } else if (f.haveTt) {
+                filterRows(threads);
+            } else {
+                for (var sby = 0; sby < f.sbh; sby++) {
+                    EncoderBridge.filterSbrow(filterTask, f, sby);
+                }
+            }
+            if (replay != null) {
+                replay.join();
+                replayed = true;
+            }
+        } finally {
+            if (!replayed) {
+                // a failure before the join leaves the follower coding the symbols of the rows: stop and join it
+                replay.cancel();
+            }
         }
         if (f.resized()) {
             EncoderBridge.superres(f);
@@ -1566,7 +1578,9 @@ final class FrameEncoder implements FilterTarget {
      * @param data receives the coded bytes of each tile
      * @return the handle of the follower
      */
-    private ParallelBands.Pending<Void, RuntimeException> encodeRows(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
+    private ParallelBands.InterruptiblePending<Void, RuntimeException> encodeRows(FrameHeader hdr, int threads,
+                                                                          int[] sizes, byte[][] data)
+                                                                                  throws InterruptedException {
         var cols = hdr.tilingCols;
         var units = 0;
         for (var tileRow = 0; tileRow < hdr.tilingRows; tileRow++) {
@@ -1650,7 +1664,7 @@ final class FrameEncoder implements FilterTarget {
      * @param sizes receives the coded size of each tile
      * @param data receives the coded bytes of each tile
      */
-    private void encodeGood(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
+    private void encodeGood(FrameHeader hdr, int threads, int[] sizes, byte[][] data) throws InterruptedException {
         var cols = hdr.tilingCols;
         var units = layoutUnits(hdr);
         var participants = Math.min(threads, units);

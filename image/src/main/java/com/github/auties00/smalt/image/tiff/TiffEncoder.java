@@ -236,8 +236,10 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, TiffEncoderOptions.defaults());
     }
 
@@ -253,9 +255,10 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, TiffEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return encode(List.of(Objects.requireNonNull(picture, "picture")), options);
     }
 
@@ -292,9 +295,10 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(List<? extends Picture> pictures)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return encode(pictures, TiffEncoderOptions.defaults());
     }
 
@@ -310,9 +314,10 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");

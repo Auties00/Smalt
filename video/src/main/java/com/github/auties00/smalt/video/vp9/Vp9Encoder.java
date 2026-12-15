@@ -350,9 +350,10 @@ public final class Vp9Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         if (good == null) {
             encodeFrame(frame).ifPresent(packets::add);
             return;
@@ -379,7 +380,7 @@ public final class Vp9Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -388,7 +389,7 @@ public final class Vp9Encoder implements VideoEncoder {
      *
      * @param packet the loop's packet
      */
-    private void complete(Vp9GoodEncoder.Packet packet) {
+    private void complete(Vp9GoodEncoder.Packet packet) throws InterruptedException {
         var delivered = state.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
                 packet.key());
         packets.add(alpha != null ? alpha.attach(delivered) : delivered);
@@ -410,8 +411,9 @@ public final class Vp9Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage
      * below the constant bitrate, whose lookahead holds pictures back; use
      * {@link #encode(VideoFrame)} and {@link #poll()} there
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) {
+    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -478,9 +480,10 @@ public final class Vp9Encoder implements VideoEncoder {
      * encoder stays usable, later pictures continuing the stream.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         checkOpen();
         if (good == null) {
             return;

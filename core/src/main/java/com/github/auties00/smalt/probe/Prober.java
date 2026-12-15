@@ -109,8 +109,9 @@ final class Prober {
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+    static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         var input = Input.of(MediaSource.of(data));

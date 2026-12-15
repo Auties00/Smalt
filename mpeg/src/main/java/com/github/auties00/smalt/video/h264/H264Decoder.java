@@ -399,8 +399,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track) throws MediaException {
+    public H264Decoder(VideoTrack track) throws MediaException, InterruptedException {
         this(track, H264DecoderOptions.defaults());
     }
 
@@ -413,8 +414,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException {
+    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.H264) {
@@ -470,9 +472,10 @@ public final class H264Decoder implements VideoDecoder {
      * {@link VideoFrame#damaged()} set. A receiver that conceals losses uses {@link #decodeTolerant(Packet)} instead.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         submit(packet, false, false);
     }
 
@@ -490,8 +493,9 @@ public final class H264Decoder implements VideoDecoder {
      * @param packet the packet, whose data must stay unchanged until its output is drained; in low-delay mode one whole
      * access unit
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeTolerant(Packet packet) {
+    public void decodeTolerant(Packet packet) throws InterruptedException {
         submit(packet, true, false);
     }
 
@@ -506,8 +510,9 @@ public final class H264Decoder implements VideoDecoder {
      *
      * @param packet the data that arrived of the packet, which must stay unchanged until its output is drained
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeIncomplete(Packet packet) {
+    public void decodeIncomplete(Packet packet) throws InterruptedException {
         submit(packet, true, true);
     }
 
@@ -518,7 +523,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param tolerant whether corrupt data is reported only as damage
      * @param incomplete whether the transport lost part of the packet's data
      */
-    private void submit(Packet packet, boolean tolerant, boolean incomplete) {
+    private void submit(Packet packet, boolean tolerant, boolean incomplete) throws InterruptedException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
@@ -548,9 +553,10 @@ public final class H264Decoder implements VideoDecoder {
      * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
         if (!output.take()) {
             return null;
@@ -638,9 +644,10 @@ public final class H264Decoder implements VideoDecoder {
      * <p>Packets may follow.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         finish(false);
     }
 
@@ -651,12 +658,13 @@ public final class H264Decoder implements VideoDecoder {
      * <p>A low-delay decoder holds no frames, so this makes none due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finishTolerant() {
+    public void finishTolerant() throws InterruptedException {
         finish(true);
     }
 
-    private void finish(boolean tolerant) {
+    private void finish(boolean tolerant) throws InterruptedException {
         ensureOpen();
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
@@ -704,8 +712,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if a length prefix is cut off or its unit runs past the end
      * of the packet
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void feed(byte[] data) throws MediaException {
+    private void feed(byte[] data) throws MediaException, InterruptedException {
         if (lengthSize == 0 || (NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
             NalUnits.forEachAnnexB(data, engine::decodeNal);
             return;
@@ -730,7 +739,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param length the unit length in bytes
      */
     private void feedUnit(byte[] data, int offset, int length) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length > 4 && (data[offset] & 0x1F) == AGGREGATOR) {
             var position = offset + 4;
             var end = offset + length;

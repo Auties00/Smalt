@@ -171,9 +171,10 @@ public final class Thumbnails {
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #at(MediaSource, long)
      */
-    public static Thumbnail at(byte[] data, long micros) throws MediaException {
+    public static Thumbnail at(byte[] data, long micros) throws MediaException, InterruptedException {
         return at(data, micros, ThumbnailOptions.defaults());
     }
 
@@ -190,8 +191,10 @@ public final class Thumbnails {
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static Thumbnail at(byte[] data, long micros, ThumbnailOptions options) throws MediaException {
+    public static Thumbnail at(byte[] data, long micros, ThumbnailOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         InMemory.requireSelfContained(data, "a thumbnail");
@@ -387,9 +390,10 @@ public final class Thumbnails {
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #evenly(MediaSource, int)
      */
-    public static List<Thumbnail> evenly(byte[] data, int count) throws MediaException {
+    public static List<Thumbnail> evenly(byte[] data, int count) throws MediaException, InterruptedException {
         return evenly(data, count, ThumbnailOptions.defaults());
     }
 
@@ -407,8 +411,10 @@ public final class Thumbnails {
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<Thumbnail> evenly(byte[] data, int count, ThumbnailOptions options) throws MediaException {
+    public static List<Thumbnail> evenly(byte[] data, int count, ThumbnailOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         if (count <= 0) {

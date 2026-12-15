@@ -629,7 +629,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param forceKey whether the frame must be a key frame
      * @return the temporal unit, or {@code null} when the rate control dropped the frame
      */
-    public byte[] encode(Picture picture, boolean forceKey) {
+    public byte[] encode(Picture picture, boolean forceKey) throws InterruptedException {
         return encode(picture, forceKey, null, 0);
     }
 
@@ -645,8 +645,9 @@ public final class Av1RtEncoder implements Av1Engine {
      * header
      * @return the temporal unit, or {@code null} when the rate control dropped the frame
      * @throws IllegalArgumentException if the grain cannot be coded in the stream's chroma format
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) throws InterruptedException {
         var key = !started || forceKey || resizeKey || (keyInterval > 0 && framesToKey <= 0);
         var position = pictures++;
         var switchFrame = !key && switchInterval > 0 && position > 0 && position % switchInterval == 0;
@@ -669,7 +670,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @return the frame's OBUs, or {@code null} when the rate control dropped the frame
      */
     byte[] code(Picture picture, boolean key, boolean switchFrame, boolean restart, int interLayerSlot,
-                boolean temporalDelimiter, Av1FilmGrain grain, long pts) {
+                boolean temporalDelimiter, Av1FilmGrain grain, long pts) throws InterruptedException {
         params.grain = grain == null || !frame.seq.filmGrainPresent ? null : FilmGrains.toData(grain, frame.seq);
         params.pts = pts;
         params.temporalDelimiter = temporalDelimiter;

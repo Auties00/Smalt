@@ -176,7 +176,7 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) throws InterruptedException {
         var out = new ByteArrayOutputStream();
         var base = layers[0];
         var interLayerSlot = -1;

@@ -31,7 +31,7 @@ import com.github.auties00.smalt.image.heic.HeicDecoder;
 import com.github.auties00.smalt.image.heic.HeicEncoder;
 import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
 import com.github.auties00.smalt.internal.function.CheckedConsumer;
-import com.github.auties00.smalt.internal.function.CheckedSupplier;
+import com.github.auties00.smalt.internal.function.InterruptibleSupplier;
 import com.github.auties00.smalt.track.DolbyVision;
 import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.io.MediaSink;
@@ -333,7 +333,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload hevcDecode(int threads, boolean realtime)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var encoder = new HevcEncoder(WIDTH, HEIGHT, hevcFileOptions(HevcEncoderSpeed.FASTEST, 2).toBuilder()
                 .bFrames(realtime ? 0 : 3).pictureHash(HevcPictureHash.MD5).build());
         var codecConfig = encoder.codecConfig();
@@ -352,7 +352,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload dolbyVisionReconstruct(int threads)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var encoder = new HevcEncoder(WIDTH, HEIGHT, hevcFileOptions(HevcEncoderSpeed.FASTEST, 2).toBuilder()
                 .profile(HevcProfile.MAIN_10).bitDepth(10).build());
         var codecConfig = encoder.codecConfig();
@@ -389,10 +389,10 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264TuningEncode() throws MediaException {
+    private static TrainingWorkload h264TuningEncode() throws MediaException, InterruptedException {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.ENCODED_FRAMES);
         var file = fileOptions(H264Profile.MAIN, H264EncoderSpeed.FAST, 1);
-        CheckedSupplier<H264FirstPassStats, MediaException> firstPass = () -> {
+        InterruptibleSupplier<H264FirstPassStats, MediaException> firstPass = () -> {
             var pass = new H264FirstPass(WIDTH, HEIGHT, file);
             for (var i = 0; i < pictures.size(); i++) {
                 pass.add(new VideoFrame(pictures.get(i), i, 1, false));
@@ -492,7 +492,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264ExtendedDecode() throws MediaException {
+    private static TrainingWorkload h264ExtendedDecode() throws MediaException, InterruptedException {
         var rounds = new ArrayList<TrainingRound>();
         for (var options : extendedOptions()) {
             var stream = extendedStream(options);
@@ -533,7 +533,8 @@ final class MpegWorkloads {
      * @param options the encoder options, one of {@link #extendedOptions()}
      * @return the stream
      */
-    static ExtendedStream extendedStream(H264EncoderOptions options) throws MediaException.LimitExceeded {
+    static ExtendedStream extendedStream(H264EncoderOptions options)
+            throws MediaException.LimitExceeded, InterruptedException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, options);
         var codecConfig = encoder.codecConfig().orElse(null);
         var packets = VideoStreams.encodeAll(encoder, trainingInput(options, EXTENDED_DECODED_FRAMES));
@@ -548,7 +549,7 @@ final class MpegWorkloads {
      *                    parameter sets in band
      * @return the decoder
      */
-    static H264Decoder extendedDecoder(byte[] codecConfig) throws MediaException {
+    static H264Decoder extendedDecoder(byte[] codecConfig) throws MediaException, InterruptedException {
         return new H264Decoder(VideoStreams.track(Codec.H264, codecConfig),
                 H264DecoderOptions.builder().highBitDepth(true).build());
     }
@@ -591,7 +592,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264SeparatePlanesDecode() throws MediaException {
+    private static TrainingWorkload h264SeparatePlanesDecode() throws MediaException, InterruptedException {
         var rounds = new ArrayList<TrainingRound>();
         for (var options : separatePlaneOptions()) {
             var encoder = new H264Encoder(WIDTH, HEIGHT, options);
@@ -610,7 +611,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264Decode(int threads, boolean realtime)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, fileOptions(H264Profile.HIGH, H264EncoderSpeed.FAST, 2));
         var codecConfig = encoder.codecConfig();
         var packets = VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES / 2));
@@ -637,7 +638,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264ScalableDecode() throws MediaException {
+    private static TrainingWorkload h264ScalableDecode() throws MediaException, InterruptedException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : SCALABLE_STREAMS) {
             byte[] stream;
@@ -669,7 +670,7 @@ final class MpegWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264Avc3dDecode() throws MediaException {
+    private static TrainingWorkload h264Avc3dDecode() throws MediaException, InterruptedException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : List.of("syntax", "atm-tools-texture-first")) {
             byte[] stream;
@@ -705,7 +706,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload h264FilmGrainDecode(int threads)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, fileOptions(H264Profile.HIGH, H264EncoderSpeed.FASTEST, 2));
         var codecConfig = encoder.codecConfig().orElse(null);
         // an avcC record means length-prefixed NAL units of its length size, otherwise Annex B
@@ -808,7 +809,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload aacDecode(String name, boolean sbr, boolean ps, double seconds)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var rate = 44100;
         var layout = ChannelLayout.STEREO;
         var options = !sbr ? AacEncoderOptions.of(rate, layout, 128000) : AacEncoderOptions.builder()
@@ -843,7 +844,8 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacLossyDecode(String name, boolean sbr, double seconds) throws MediaException {
+    private static TrainingWorkload aacLossyDecode(String name, boolean sbr, double seconds)
+            throws MediaException, InterruptedException {
         var rate = sbr ? 22050 : 44100;
         var encoder = new AacEncoder(AacEncoderOptions.of(rate, ChannelLayout.STEREO, sbr ? 48000 : 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(rate, seconds), ChannelLayout.STEREO, rate);
@@ -864,7 +866,8 @@ final class MpegWorkloads {
      * @param seconds the speech coded per mode, in seconds
      * @return the workload
      */
-    private static TrainingWorkload amrLossyDecode(double seconds) throws MediaException.Unsupported {
+    private static TrainingWorkload amrLossyDecode(double seconds)
+            throws MediaException.Unsupported, InterruptedException {
         var speech = SyntheticAudio.speech(8000, seconds);
         var block = new AudioBuffer(ChannelLayout.MONO, 8000, 160);
         var encoder = new AmrEncoder(AmrEncoderOptions.narrowband());
@@ -886,7 +889,7 @@ final class MpegWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload ac3LossyDecode(double seconds) {
+    private static TrainingWorkload ac3LossyDecode(double seconds) throws InterruptedException {
         var encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         encoder.close();
@@ -910,7 +913,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload aacDynamicRangeDecode(String name, boolean sbr, AacCompression compression,
-                                                          double seconds) throws MediaException {
+                                                          double seconds) throws MediaException, InterruptedException {
         var rate = sbr ? 22050 : 44100;
         var encoder = new AacEncoder(AacEncoderOptions.of(rate, ChannelLayout.STEREO, sbr ? 48000 : 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(rate, seconds), ChannelLayout.STEREO, rate);
@@ -1031,7 +1034,7 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.AC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, Exception> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of("ac3", () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
                 buffer, output)));
     }
@@ -1065,7 +1068,7 @@ final class MpegWorkloads {
         var decoder = new Ac3Decoder(AudioStreams.track(Codec.EAC3, 48000, ChannelLayout.STEREO, null));
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, Exception> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of(name, () -> SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder,
                 buffer, output)));
     }
@@ -1086,7 +1089,7 @@ final class MpegWorkloads {
                 Ac3DecoderOptions.builder().preNoiseHoldback(true).build());
         var block = new AudioBuffer(ChannelLayout.STEREO, 48000, AudioStreams.BLOCK_FRAMES);
         Consumer<AudioBuffer> decoded = AudioStreams::consume;
-        CheckedConsumer<Packet, MediaException> output = packet -> Codecs.decode(decoder, packet, decoded);
+        CheckedConsumer<Packet, Exception> output = packet -> Codecs.decode(decoder, packet, decoded);
         return TrainingWorkload.of("eac3-tpnp-holdback", () -> {
             SyntheticAudio.feed(music, block, buffer -> Codecs.encode(encoder, buffer, output));
             Codecs.finish(decoder, decoded);
@@ -1100,7 +1103,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload iec61937(double seconds) {
+    private static TrainingWorkload iec61937(double seconds) throws InterruptedException {
         var music = SyntheticAudio.music(48000, seconds);
         var ac3 = new ArrayList<Packet>();
         var ac3Encoder = new Ac3Encoder(Ac3EncoderOptions.of(48000, ChannelLayout.STEREO).toBuilder().bitrate(192000)
@@ -1138,7 +1141,7 @@ final class MpegWorkloads {
      * @param seconds the music coded in each file, in seconds
      * @return the workload
      */
-    private static TrainingWorkload aacWave(double seconds) {
+    private static TrainingWorkload aacWave(double seconds) throws InterruptedException {
         var encoder = new AacEncoder(AacEncoderOptions.of(48000, ChannelLayout.STEREO, 128000));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         var config = encoder.codecConfig().orElseThrow();
@@ -1276,7 +1279,7 @@ final class MpegWorkloads {
      * @return the workload
      */
     private static TrainingWorkload amrDecode(String name, Codec codec, double seconds)
-            throws MediaException.Unsupported {
+            throws MediaException.Unsupported, InterruptedException {
         var wide = codec == Codec.AMR_WB;
         var rate = wide ? 16000 : 8000;
         var speech = SyntheticAudio.speech(rate, seconds);

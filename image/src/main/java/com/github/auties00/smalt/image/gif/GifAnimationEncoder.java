@@ -186,9 +186,10 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot be coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -224,8 +225,9 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");

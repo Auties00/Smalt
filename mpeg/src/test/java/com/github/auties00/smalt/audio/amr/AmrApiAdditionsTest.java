@@ -95,7 +95,7 @@ class AmrApiAdditionsTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(AmrMode.class)
     @DisplayName("encodeFrame needs room for mode().frameBytes() bytes only and writes what a larger buffer receives")
-    void encodeFrameRoom(AmrMode mode) {
+    void encodeFrameRoom(AmrMode mode) throws InterruptedException {
         var pcm = AmrTestSupport.signal(mode.sampleRate());
         try (var exact = new AmrEncoder(AmrEncoderOptions.of(mode));
              var roomy = new AmrEncoder(AmrEncoderOptions.of(mode))) {

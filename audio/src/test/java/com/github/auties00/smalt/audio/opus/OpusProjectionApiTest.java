@@ -102,7 +102,7 @@ class OpusProjectionApiTest {
 
     @Test
     @DisplayName("the 16-bit and float per-frame paths agree, and reset restarts every stream")
-    void perFrame() {
+    void perFrame() throws InterruptedException {
         var channels = 9;
         var input = OpusMultistreamApiTest.tones(unknown(channels), 48000, 960 * 20);
         var floats = new float[960 * channels];

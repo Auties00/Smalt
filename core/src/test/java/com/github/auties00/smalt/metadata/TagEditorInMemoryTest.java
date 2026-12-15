@@ -31,19 +31,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TagEditorInMemoryTest {
     private static final Path SAMPLES = Path.of("src", "test", "resources", "samples");
 
-    private static MediaTags readInMemory(byte[] file) throws MediaException {
+    private static MediaTags readInMemory(byte[] file) throws MediaException, InterruptedException {
         return TagEditor.read(file);
     }
 
-    private static MediaTags readInMemory(byte[] file, TagReadOptions options) throws MediaException {
+    private static MediaTags readInMemory(byte[] file, TagReadOptions options) throws MediaException, InterruptedException {
         return TagEditor.read(file, options);
     }
 
-    private static byte[] writeInMemory(byte[] file, MediaTags tags) throws MediaException {
+    private static byte[] writeInMemory(byte[] file, MediaTags tags) throws MediaException, InterruptedException {
         return TagEditor.write(file, tags, TagWriteOptions.defaults());
     }
 
-    private static byte[] stripInMemory(byte[] file) throws MediaException {
+    private static byte[] stripInMemory(byte[] file) throws MediaException, InterruptedException {
         return TagEditor.stripLocation(file, TagWriteOptions.defaults());
     }
 

@@ -524,7 +524,7 @@ final class AudioEncodeStage implements Stage {
     }
 
     @Override
-    public void startSegment(Track track, long startMicros) throws MediaException {
+    public void startSegment(Track track, long startMicros) throws MediaException, InterruptedException {
         if (done) {
             return;
         }

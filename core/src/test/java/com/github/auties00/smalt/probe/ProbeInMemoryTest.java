@@ -40,11 +40,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProbeInMemoryTest {
     private static final Path SAMPLES = Path.of("src", "test", "resources", "samples");
 
-    private static MediaInfo probeInMemory(byte[] data) throws MediaException {
+    private static MediaInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Media.probe(data);
     }
 
-    private static MediaInfo probeInMemory(byte[] data, ProbeOptions options) throws MediaException {
+    private static MediaInfo probeInMemory(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         return Media.probe(data, options);
     }
 

@@ -149,8 +149,8 @@ import java.util.Objects;
  * {@link TagWriteOptions#apeMode()} and {@link TagWriteOptions#id3v1Mode()} decide; the APE and
  * ID3v1 tags store what their format can hold.
  *
- * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they declare neither
- * {@link IOException} nor {@link InterruptedException}.
+ * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they never declare
+ * {@link IOException}, and declare {@link InterruptedException} as every entry point over a whole input does.
  *
  * <p>The class is stateless and thread-safe; editing the same file from several threads at once
  * is not.
@@ -246,9 +246,10 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #read(byte[], TagReadOptions)
      */
-    public static MediaTags read(byte[] file) throws MediaException {
+    public static MediaTags read(byte[] file) throws MediaException, InterruptedException {
         return read(file, TagReadOptions.defaults());
     }
 
@@ -263,8 +264,9 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException {
+    public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         var limits = options.limits();
         return InMemory.run(() -> TagFiles.open(MediaSource.of(file), limits).read());
@@ -443,8 +445,10 @@ public final class TagEditor {
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws MediaException {
+    public static byte[] stripLocation(byte[] file, TagWriteOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var tags = read(file, TagReadOptions.builder().limits(options.limits()).build());
@@ -467,8 +471,10 @@ public final class TagEditor {
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws MediaException {
+    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");

@@ -1301,7 +1301,7 @@ public final class RtEncoder {
      * @return the coded frame, or {@code null} when the frame was dropped
      */
     public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(picture);
         updateFramerate(start, end);
         var forcedKey = forceKey || frameCount == 0
@@ -1500,7 +1500,7 @@ public final class RtEncoder {
      * @param forced whether the frame is a key frame the caller requested
      * @return the coded frame, or {@code null} when the frame was dropped
      */
-    private byte[] encodeFrame(boolean forced) throws MediaException.CapacityExceeded {
+    private byte[] encodeFrame(boolean forced) throws MediaException.CapacityExceeded, InterruptedException {
         copyToAlt = 0;
         if (keyFrame) {
             refFrameFlags = 0;
@@ -2255,7 +2255,7 @@ public final class RtEncoder {
      * Codes every macroblock of the current frame, libvpx's {@code vp8_encode_frame}, on the
      * calling thread or in a wavefront with helpers of the module's shared pool.
      */
-    private void encodeMacroblocks() {
+    private void encodeMacroblocks() throws InterruptedException {
         initializeRdConsts();
         filterLevelPicked = false;
         earlyFilterRow = fullFilterSearch ? -1
@@ -2477,7 +2477,7 @@ public final class RtEncoder {
      * borders. With more than one thread the other threads filter rows in a wavefront while the
      * calling thread packs.
      */
-    private void finishFrame() throws MediaException.CapacityExceeded {
+    private void finishFrame() throws MediaException.CapacityExceeded, InterruptedException {
         var updatesReference = refreshLast || refreshGolden || refreshAlt || copyToAlt != 0;
         var filter = filterLevel > 0 && (updatesReference || keepReconstruction);
         if (filter) {
@@ -2514,7 +2514,7 @@ public final class RtEncoder {
      * it, the order in which the filter of each macroblock sees exactly the samples the raster
      * order gives it.
      */
-    private void filterWhilePacking() {
+    private void filterWhilePacking() throws InterruptedException {
         var helpers = helpers();
         if (helpers == 0) {
             try {
@@ -2850,7 +2850,7 @@ public final class RtEncoder {
      * @param zbinOverQuant the zero-bin over-quantization, {@link #goodZbinOverQuant}
      * @return the size of the packed frame in bytes
      */
-    int codeGoodFrame(int q, int zbinOverQuant) throws MediaException.CapacityExceeded {
+    int codeGoodFrame(int q, int zbinOverQuant) throws MediaException.CapacityExceeded, InterruptedException {
         goodZbinOverQuant = zbinOverQuant;
         System.arraycopy(goodCoefProbs, 0, coefProbs, 0, 1056);
         System.arraycopy(goodYmodeProbs, 0, ymodeProbs, 0, 4);

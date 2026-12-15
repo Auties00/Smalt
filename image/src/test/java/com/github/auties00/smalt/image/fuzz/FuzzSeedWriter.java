@@ -383,7 +383,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL, HEIF sequence and extended EXIF metadata layouts")
-    void extendedMetadata() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+    void extendedMetadata() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-big-endian.tiff",
                 MetadataSeeds.extendedExif(ByteOrder.BIG_ENDIAN));
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-little-endian.tiff",
@@ -478,7 +478,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG gain map target: Ultra HDR files Smalt writes")
-    void gainMaps() throws IOException, MediaException {
+    void gainMaps() throws IOException, MediaException, InterruptedException {
         var base = seedPicture(24, 1);
         var hdr = com.github.auties00.smalt.image.ops.ImageOps.toSixteenBit(seedPicture(24, 2));
         var pq = com.github.auties00.smalt.image.color.ColorProfile.of(new com.github.auties00.smalt.image.ColorInfo(
@@ -512,7 +512,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the PNG ancillary chunks, 16-bit APNG frames and GIF plain text and aspect ratio")
-    void ancillaryChunks() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+    void ancillaryChunks() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var png = new ByteArrayOutputStream();
         png.writeBytes(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
         pngChunk(png, "IHDR", new byte[]{0, 0, 0, 4, 0, 0, 0, 4, 8, 3, 0, 0, 0});

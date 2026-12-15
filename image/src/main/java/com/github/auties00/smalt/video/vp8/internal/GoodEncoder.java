@@ -4,11 +4,11 @@ package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP8 encoding loop: a lookahead of source pictures, golden frame groups
@@ -288,9 +288,11 @@ public final class GoodEncoder {
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) throws MediaException.CapacityExceeded {
+                       CheckedConsumer<Packet, InterruptedException> output)
+                               throws MediaException.CapacityExceeded, InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
                     + " pictures; the second pass received more");
@@ -369,7 +371,8 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void finish(Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    public void finish(CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);
@@ -381,7 +384,8 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    private void codeNext(CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         if (rc.nextIsArf()) {
             var offset = rc.arfSourceOffset();
             if (offset < queue.size()) {
@@ -407,7 +411,8 @@ public final class GoodEncoder {
      * @param offset the distance
      * @param output the receiver of the packets
      */
-    private void codeAltRef(int offset, Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    private void codeAltRef(int offset, CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         rc.beginAltRef(showIdx + offset);
         var picture = queued(offset);
         if (settings.filterFrames() > 0) {
@@ -452,7 +457,8 @@ public final class GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      */
-    private byte[] codeFrame(FrameBuffer picture, boolean show) throws MediaException.CapacityExceeded {
+    private byte[] codeFrame(FrameBuffer picture, boolean show)
+            throws MediaException.CapacityExceeded, InterruptedException {
         enc.showFrame = show;
         enc.signBiasAlt = rc.altRefActive();
         enc.srcFrameAltRef = rc.srcFrameAltRef();
