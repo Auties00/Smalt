@@ -408,7 +408,7 @@ class WebpEncoderModesTest {
     @DisplayName("target PSNR")
     class TargetPsnr {
         static double yuvPsnr(YuvPicture source, byte[] file) throws MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
             var frame = java.util.Arrays.copyOfRange(file, 20, file.length);
             var decoded = Vp8.decodeKeyFrame(frame, 0, frame.length, MediaLimits.DEFAULT);
             var expected = planes(source);

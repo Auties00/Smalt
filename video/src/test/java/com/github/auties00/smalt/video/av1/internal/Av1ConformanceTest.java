@@ -341,7 +341,7 @@ class Av1ConformanceTest {
     }
 
     private static List<String> decodeIvf(Path file, Av1Context.Threading threading, int frameDelay)
-            throws IOException, MediaException {
+            throws IOException, MediaException, InterruptedException {
         var data = Files.readAllBytes(file);
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.threading(threading);

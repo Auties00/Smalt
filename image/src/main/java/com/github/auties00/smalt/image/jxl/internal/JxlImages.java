@@ -56,8 +56,10 @@ public final class JxlImages {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var limits = options.limits();
         var region = options.region().orElse(null);
         if (region == null) {
@@ -82,7 +84,7 @@ public final class JxlImages {
      */
     public static DecodedImage decodeImage(JxlCodestream codestream, ImageDecoderOptions options)
             throws MediaException
-            {
+, InterruptedException {
         codestream.setRenderSpotColors(!keepsChannels(options));
         FrameImage canvas = null;
         if (options.minWidth() > 0 || options.minHeight() > 0) {
@@ -108,7 +110,7 @@ public final class JxlImages {
      */
     private static FrameImage reducedCanvas(JxlCodestream codestream, ImageDecoderOptions options)
             throws MediaException
-            {
+, InterruptedException {
         var header = codestream.header();
         var minWidth = options.minWidth();
         var minHeight = options.minHeight();

@@ -313,7 +313,8 @@ public final class JxlDecoder {
      * @param options the decoding settings
      * @return the preview, or empty when the file has none
      */
-    private static Optional<DecodedImage> preview(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<DecodedImage> preview(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var limits = options.limits();
         var codestream = JxlCodestream.open(data, limits);
         if (!codestream.hasPreview()) {
@@ -415,7 +416,8 @@ public final class JxlDecoder {
      * @param options the decoding settings
      * @return the gain map, or empty when the file has no {@code jhgm} box
      */
-    private static Optional<JxlGainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<JxlGainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var limits = options.limits();
         var container = JxlContainer.parse(data, limits);
         var box = container.box("jhgm");
@@ -626,7 +628,8 @@ public final class JxlDecoder {
      * @param options the decoding settings
      * @return the image of the first displayed frame
      */
-    private static JxlFloatImage floatImage(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static JxlFloatImage floatImage(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var limits = options.limits();
         var codestream = JxlCodestream.open(data, limits);
         var keyframe = codestream.nextKeyframe();
@@ -783,7 +786,8 @@ public final class JxlDecoder {
      * @param options the decoding settings
      * @return the JPEG file, or empty when the file carries none
      */
-    private static Optional<byte[]> reconstruct(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<byte[]> reconstruct(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var limits = options.limits();
         var codestream = JxlCodestream.open(data, limits);
         if (codestream.container().jbrd() == null) {

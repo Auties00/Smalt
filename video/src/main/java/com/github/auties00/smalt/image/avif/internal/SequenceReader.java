@@ -312,7 +312,7 @@ public final class SequenceReader implements AnimationReader {
      * @param alpha the alpha sample, or {@code null} without an alpha track
      * @return the frame
      */
-    private AnimationFrame frame(Packet color, Packet alpha) throws MediaException {
+    private AnimationFrame frame(Packet color, Packet alpha) throws MediaException, InterruptedException {
         var picture = decode(color, alpha, highBitDepth);
         var start = relative(color.pts());
         var end = relative(color.pts() + Math.max(0, color.duration()));
@@ -510,7 +510,8 @@ public final class SequenceReader implements AnimationReader {
      * @param track the track the sample belongs to
      * @param sample the sample decoded and dropped
      */
-    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) throws MediaException {
+    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) throws MediaException,
+            InterruptedException {
         var picture = decoder.decodeSample(track.codecConfig().orElse(null), sample.data());
         if (picture != null) {
             picture.release();
@@ -553,7 +554,7 @@ public final class SequenceReader implements AnimationReader {
      * regardless (see {@link Colors#reducesToRgb})
      * @return the picture
      */
-    private Picture decode(Packet color, Packet alpha, boolean wide) throws MediaException {
+    private Picture decode(Packet color, Packet alpha, boolean wide) throws MediaException, InterruptedException {
         var colorFrame = colorDecoder.decodeSample(colorTrack.codecConfig().orElse(null), color.data());
         if (colorFrame == null) {
             throw new MediaException.Malformed("avif: a color sample shows no frame");

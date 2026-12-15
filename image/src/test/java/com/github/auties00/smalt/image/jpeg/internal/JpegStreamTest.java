@@ -58,7 +58,7 @@ class JpegStreamTest {
         return JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
     }
 
-    static JpegPlanes planes(byte[] jpeg) throws MediaException {
+    static JpegPlanes planes(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodePlanes(0);
     }
 
@@ -519,7 +519,7 @@ class JpegStreamTest {
 
     @Test
     @DisplayName("PSNR of CMYK decoding against the source stays high")
-    void cmykFidelity() throws MediaException {
+    void cmykFidelity() throws MediaException, InterruptedException {
         var writer = fourComponents(new int[]{1, 2, 3, 4});
         writer.jfif = false;
         writer.adobeTransform = 0;

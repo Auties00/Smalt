@@ -17,7 +17,7 @@ public final class Djpeg12Support {
         throw new AssertionError();
     }
 
-    public static byte[] emulate(byte[] jpeg, int scaleShift) throws MediaException {
+    public static byte[] emulate(byte[] jpeg, int scaleShift) throws MediaException, InterruptedException {
         return DjpegEmulator.decode(jpeg, scaleShift);
     }
 

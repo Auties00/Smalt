@@ -89,7 +89,7 @@ public class Vp9DecoderBenchmark {
     }
 
     @Benchmark
-    public int decode() throws MediaException {
+    public int decode() throws MediaException, InterruptedException {
         var shown = 0;
         for (var packet : packets) {
             decoder.decodePacket(packet, 0, packet.length);

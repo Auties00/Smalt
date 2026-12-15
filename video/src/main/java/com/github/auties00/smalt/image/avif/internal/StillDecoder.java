@@ -572,7 +572,7 @@ final class StillDecoder {
      * @return the decoded frame, which the caller releases
      */
     private static <X extends Exception, Y extends Exception> Av1Picture decodeSingle(Input<X, Y, ?> source,
-            HeifFile file, HeifItem item, MediaLimits limits) throws X, MediaException, Y {
+            HeifFile file, HeifItem item, MediaLimits limits) throws X, MediaException, Y, InterruptedException {
         var payload = file.readItem(source, item, limits);
         return new ItemDecoder(limits, true).decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
                 StillPlan.operatingPoint(item), StillPlan.layer(item));

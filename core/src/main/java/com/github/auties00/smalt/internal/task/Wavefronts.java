@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.task;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 /**
  * Runs the participants of a wavefront: the calling thread and helpers of {@link ParallelBands}, which claim rows in
  * order and wait for one another's progress, and stop together when one of them fails or the call is interrupted.
@@ -11,9 +13,12 @@ package com.github.auties00.smalt.internal.task;
  * then waits for every participant, uninterruptibly, so that nothing it started runs after it returns, and reports one
  * failure: the first unchecked failure of a participant, a bug, as itself; otherwise the {@link InterruptedException}
  * of a stop; an abort without either is an {@link AssertionError}, since only a failure aborts. A failure reported in
- * place of a stop leaves the interrupt status set, since the stop consumed it. The helpers run as interruptible work of
- * the call ({@link ParallelBands#startInterruptibly}), so the stop of the call reaches them at their next row boundary,
- * and an interrupt of the calling thread while it waits for them requests it. The wavefront's state is the caller's: a
+ * place of a stop leaves the interrupt status set, since the stop consumed it. The wavefront is interruptible work of
+ * its own ({@link ParallelBands#captureInterruptibly}) and its helpers are nested in it
+ * ({@link ParallelBands#startInterruptibly}), so an interrupt of the calling thread, seen at a row boundary, by a wait
+ * of the wavefront ({@link ParallelBands#stopOnInterrupt()}) or while the call waits for the helpers, stops every
+ * participant at its next row boundary; a wait that gives up on the stop throws the abort signal, which the stop then
+ * reports as an {@link InterruptedException}. The wavefront's state is the caller's: a
  * caller that keeps it across calls resets it before the next run, whether the run ended normally or not.
  */
 public final class Wavefronts {
@@ -62,7 +67,7 @@ public final class Wavefronts {
                                                  Runnable abort, Class<A> signal,
                                                  ParallelBands.InterruptiblePending<Void, A>[] slots)
             throws InterruptedException {
-        var failure = ParallelBands.capture(() -> {
+        var failure = ParallelBands.captureInterruptibly(() -> {
             for (var i = 0; i < helpers; i++) {
                 var index = i + 1;
                 slots[i] = ParallelBands.startInterruptibly(() -> {
@@ -119,19 +124,31 @@ public final class Wavefronts {
     }
 
     /**
-     * Returns the failure of a wavefront to report of two: an unchecked failure before an
-     * {@link InterruptedException}, which comes before an abort signal.
+     * Returns the failure of a wavefront to report of two: an unchecked failure, a bug, before an
+     * {@link InterruptedException}, which comes before any other failure of a participant's own (such as a corrupt
+     * input), which comes before an abort signal; of two failures of the same rank, the first.
+     *
+     * <p>An {@link InterruptedException} dropped for a bug is suppressed in the bug, so that its report sets the
+     * interrupt status again (the stop consumed it); a failure of a participant's own dropped for an
+     * {@link InterruptedException} is suppressed in it, as {@link ParallelBands} reports a stopped batch.
      *
      * @param current the failure chosen so far, or {@code null}
-     * @param other another failure
+     * @param other another failure, or {@code null}
      * @param signal the class of the wavefront's abort signal
-     * @return the failure to report
+     * @return the failure to report, or {@code null} when both are
      */
-    private static Throwable prefer(Throwable current, Throwable other, Class<?> signal) {
+    public static Throwable prefer(Throwable current, Throwable other, Class<?> signal) {
+        if (other == null || other == current) {
+            return current;
+        }
+        if (current == null) {
+            return other;
+        }
         var chosen = rank(other, signal) > rank(current, signal) ? other : current;
         var dropped = chosen == other ? current : other;
-        if (rank(chosen, signal) == 3 && dropped instanceof InterruptedException) {
-            // the interrupt was consumed by the stop it requested: the report keeps it visible
+        var chosenRank = rank(chosen, signal);
+        if (chosenRank == 4 && dropped instanceof InterruptedException
+                || chosenRank == 3 && rank(dropped, signal) == 2) {
             chosen.addSuppressed(dropped);
         }
         return chosen;
@@ -142,17 +159,16 @@ public final class Wavefronts {
      *
      * @param failure the failure, or {@code null}
      * @param signal the class of the wavefront's abort signal
-     * @return 3 for an unchecked failure or any other own failure, 2 for an {@link InterruptedException}, 1 for the
-     * abort signal, 0 for none
+     * @return 4 for an unchecked failure, 3 for an {@link InterruptedException}, 2 for any other failure of a
+     * participant's own, 1 for the abort signal, 0 for none
      */
     private static int rank(Throwable failure, Class<?> signal) {
-        if (failure == null) {
-            return 0;
-        }
-        if (signal.isInstance(failure)) {
-            return 1;
-        }
-        return failure instanceof InterruptedException ? 2 : 3;
+        return switch (failure) {
+            case null -> 0;
+            case RuntimeException _, Error _ -> 4;
+            case InterruptedException _ -> 3;
+            default -> signal.isInstance(failure) ? 1 : 2;
+        };
     }
 
     /**
@@ -166,14 +182,7 @@ public final class Wavefronts {
      * @throws InterruptedException if {@code failure} is one
      */
     public static void report(Throwable failure, Class<?> signal) throws InterruptedException {
-        if (failure != null && !(failure instanceof InterruptedException)) {
-            for (var suppressed : failure.getSuppressed()) {
-                if (suppressed instanceof InterruptedException) {
-                    Uninterruptible.restore(true);
-                    break;
-                }
-            }
-        }
+        restoreIfStopped(failure);
         switch (failure) {
             case null -> {
             }
@@ -183,6 +192,49 @@ public final class Wavefronts {
             default -> throw new AssertionError(signal.isInstance(failure)
                     ? "a wavefront aborted without a failure" : "a wavefront failed with an undeclared exception",
                     failure);
+        }
+    }
+
+    /**
+     * Reports the failure of a wavefront whose participants may find the input corrupt or unsupported.
+     *
+     * @param failure the failure, or {@code null} for none
+     * @param signal the class of the wavefront's abort signal
+     * @throws MediaException if {@code failure} is one
+     * @throws RuntimeException if {@code failure} is one, with the interrupt status set when an interrupt is
+     * suppressed in it
+     * @throws Error if {@code failure} is one, likewise
+     * @throws InterruptedException if {@code failure} is one
+     */
+    public static void reportMedia(Throwable failure, Class<?> signal) throws MediaException, InterruptedException {
+        restoreIfStopped(failure);
+        switch (failure) {
+            case null -> {
+            }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            case InterruptedException interrupted -> throw interrupted;
+            case MediaException media -> throw media;
+            default -> throw new AssertionError(signal.isInstance(failure)
+                    ? "a wavefront aborted without a failure" : "a wavefront failed with an undeclared exception",
+                    failure);
+        }
+    }
+
+    /**
+     * Sets the interrupt status of the calling thread again before an unchecked failure is reported in place of a
+     * stop, which consumed it: when an {@link InterruptedException} is suppressed in the failure.
+     *
+     * @param failure the failure to report, or {@code null}
+     */
+    private static void restoreIfStopped(Throwable failure) {
+        if (failure instanceof RuntimeException || failure instanceof Error) {
+            for (var suppressed : failure.getSuppressed()) {
+                if (suppressed instanceof InterruptedException) {
+                    Uninterruptible.restore(true);
+                    return;
+                }
+            }
         }
     }
 }

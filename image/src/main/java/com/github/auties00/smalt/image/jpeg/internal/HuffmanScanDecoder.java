@@ -337,7 +337,7 @@ final class HuffmanScanDecoder {
      * @return the number of MCUs decoded entirely from data of the scan
      */
     long decode(JpegScan scan, HuffmanDecodingTable[] dc, HuffmanDecodingTable[] ac, int restartInterval,
-                DecodeTarget target, boolean progressive) throws MediaException {
+                DecodeTarget target, boolean progressive) throws MediaException, InterruptedException {
         var components = scan.components.length;
         this.dcTables = dc;
         this.acTables = ac;
@@ -500,7 +500,7 @@ final class HuffmanScanDecoder {
      */
     private long decodeSpeculative(JpegScan scan, int scaleShift, int runCount, int[] window)
             throws MediaException
-            {
+, InterruptedException {
         var speculative = new SpeculativeScanDecoder(data, segments.start(0), segments.end(0), scan, dcTables, acTables,
                 limits);
         var mcus = (long) scan.mcusWide * scan.mcusHigh;
@@ -533,7 +533,7 @@ final class HuffmanScanDecoder {
             var stopBit = last ? Long.MAX_VALUE : endBit;
             List<SpeculativeScanDecoder.Piece> pieces;
             try {
-                ParallelBands.run(count, w -> runs[w] = speculative.decode(runs[w], starts[w], w == 0 ? phase : 0,
+                ParallelBands.runInterruptibly(count, w -> runs[w] = speculative.decode(runs[w], starts[w], w == 0 ? phase : 0,
                         w == count - 1 ? stopBit : starts[w + 1] + SpeculativeScanDecoder.OVERLAP_BITS,
                         w == count - 1 && last, remaining));
                 pieces = speculative.stitch(runs, starts, count, remaining, stopBit, last);
@@ -579,7 +579,7 @@ final class HuffmanScanDecoder {
             var first = done;
             var values = dcValues;
             var bands = ParallelBands.bands(Math.max(1, usable / perMcu), (long) usable * BLOCK_WORK);
-            ParallelBands.run(bands, band -> worker(workers, band, scan).transformStored(scan, scaleShift, pieces,
+            ParallelBands.runInterruptibly(bands, band -> worker(workers, band, scan).transformStored(scan, scaleShift, pieces,
                     pieceStarts, values, first, ParallelBands.start(band, bands, usable),
                     ParallelBands.start(band + 1, bands, usable), window));
             done += block;
@@ -776,7 +776,8 @@ final class HuffmanScanDecoder {
      * @param window the MCUs the planes hold, or {@code null} for every MCU
      * @return the number of MCUs decoded entirely from data of the scan
      */
-    private long decodeIntervals(JpegScan scan, int restartInterval, int scaleShift, int bands, int[] window) {
+    private long decodeIntervals(JpegScan scan, int restartInterval, int scaleShift, int bands, int[] window)
+            throws InterruptedException {
         var mcusWide = scan.mcusWide;
         var mcus = (long) mcusWide * scan.mcusHigh;
         var intervals = (int) ((mcus + restartInterval - 1) / restartInterval);
@@ -789,7 +790,7 @@ final class HuffmanScanDecoder {
         }
         var selectedCount = held;
         var decoded = new long[bands];
-        ParallelBands.run(bands, band -> decoded[band] = new HuffmanScanDecoder(this).decodeIntervalRange(scan,
+        ParallelBands.runInterruptibly(bands, band -> decoded[band] = new HuffmanScanDecoder(this).decodeIntervalRange(scan,
                 restartInterval, scaleShift, selected, ParallelBands.start(band, bands, selectedCount),
                 ParallelBands.start(band + 1, bands, selectedCount), window));
         var total = 0L;

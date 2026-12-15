@@ -53,9 +53,11 @@ public final class Vp8 {
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
      * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(data, "data");
             Objects.requireNonNull(limits, "limits");

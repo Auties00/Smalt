@@ -682,10 +682,11 @@ public final class Vp8FrameDecoder {
      *                                      corrupt
      * @throws MediaException.Unsupported.Feature   if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
                                             boolean parallel) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return decodeKeyFrame(data, offset, length, limits, parallel, Integer.MAX_VALUE);
     }
 
@@ -708,10 +709,11 @@ public final class Vp8FrameDecoder {
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
      * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
                                             boolean parallel, int rows) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         return decodeKeyFrame(data, offset, length, limits, parallel, rows, true);
     }
 
@@ -733,10 +735,12 @@ public final class Vp8FrameDecoder {
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
      * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
                                             boolean parallel, int rows, boolean loopFilter)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (length == 0) {
             throw new MediaException.Malformed("empty vp8 frame");
         }
@@ -811,9 +815,10 @@ public final class Vp8FrameDecoder {
      *                                      without valid references
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a key frame's size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     public void decode(byte[] data, int offset, int length) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         Objects.checkFromIndexSize(offset, length, data.length);
         ParallelBands.checkpoint();
         showFrame = false;
@@ -967,7 +972,8 @@ public final class Vp8FrameDecoder {
      * @return the index of the buffer holding the reconstructed frame
      */
     private int decodeFrame(byte[] data, int offset, int length)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (length < 3) {
             throw new MediaException.Malformed("vp8 frame tag truncated");
         }
@@ -1498,7 +1504,7 @@ public final class Vp8FrameDecoder {
      *
      * @param frame the frame being decoded
      */
-    private void decodeMacroblocks(FrameBuffer frame) throws MediaException.Malformed {
+    private void decodeMacroblocks(FrameBuffer frame) throws MediaException.Malformed, InterruptedException {
         var filtering = loopFilter && filterLevel != 0;
         if (filtering) {
             setupFilterLevels();
@@ -1606,10 +1612,17 @@ public final class Vp8FrameDecoder {
      * checked, at {@code 4k + 3}; every stage stops at the first failure any of them records, and
      * the earliest position recorded is thrown.
      *
+     * <p>The pipeline is interruptible work ({@link ParallelBands#pipelineInterruptibly}): once its stop is
+     * requested, by an interrupt of the calling thread while it waits for the workers or at a unit boundary
+     * ({@link ParallelBands#checkStop()}), every stage gives up its waits and stops at its next row, the calling
+     * thread waits for every worker, and the call throws {@link InterruptedException}.
+     *
      * @param frame  the frame being decoded
      * @param extend whether the borders are extended for inter prediction
+     * @throws InterruptedException if the decoding was stopped
      */
-    private void decodePipelined(FrameBuffer frame, boolean extend) throws MediaException.Malformed {
+    private void decodePipelined(FrameBuffer frame, boolean extend) throws MediaException.Malformed,
+            InterruptedException {
         prepareBlockStore();
         var workerCount = Math.max(1, Math.min(Math.min(ParallelBands.available(), MAX_WORKERS), mbRows / ROWS_PER_WORKER));
         if (threads > 1) {
@@ -1624,13 +1637,19 @@ public final class Vp8FrameDecoder {
         }
         var wave = new Wave(mbRows);
         var crew = workers;
-        ParallelBands.pipeline(1 + workerCount, stage -> {
-            if (stage == 0) {
-                parseRows(wave);
-            } else {
-                crew[stage - 1].work(frame, extend, wave);
-            }
-        });
+        try {
+            ParallelBands.pipelineInterruptibly(1 + workerCount, stage -> {
+                if (stage == 0) {
+                    parseRows(wave);
+                } else {
+                    crew[stage - 1].work(frame, extend, wave);
+                }
+            });
+        } catch (InterruptedException stopped) {
+            // every stage ended at a row boundary; the next frame clears what the stopped one left in the store
+            blockStoreDirty = true;
+            throw stopped;
+        }
         if (wave.failures.failed()) {
             blockStoreDirty = true;
             wave.failures.rethrow();
@@ -1728,7 +1747,11 @@ public final class Vp8FrameDecoder {
                 wave.parsed[row].publish(mbCols);
             }
         } catch (Throwable failure) {
-            wave.fail(rowEnd ? 4L * mb - 2 : 4L * mb, failure);
+            if (failure instanceof InterruptedException) {
+                wave.stop();
+            } else {
+                wave.fail(rowEnd ? 4L * mb - 2 : 4L * mb, failure);
+            }
         } finally {
             for (var row = 0; row < mbRows; row++) {
                 wave.parsed[row].finish();
@@ -1783,6 +1806,19 @@ public final class Vp8FrameDecoder {
                 parsed[row] = new StageProgress();
                 reconstructed[row] = new StageProgress();
                 filtered[row] = new StageProgress();
+            }
+        }
+
+        /**
+         * Stops every stage after the stop of the decoding was requested, waking the threads that wait; the join
+         * of the pipeline reports the stop.
+         */
+        void stop() {
+            aborted = true;
+            for (var row = 0; row < parsed.length; row++) {
+                parsed[row].finish();
+                reconstructed[row].finish();
+                filtered[row].finish();
             }
         }
 
@@ -1859,8 +1895,13 @@ public final class Vp8FrameDecoder {
         /**
          * Waits until at least {@code needed} units are completed.
          *
+         * <p>The wait gives up once the stop of the decoding was requested ({@link ParallelBands#stopRequested()}),
+         * which an interrupt of the thread that made the call, waiting here, requests
+         * ({@link ParallelBands#stopOnInterrupt()}); any other interrupt leaves it waiting and stays set.
+         *
          * @param needed the number of units needed
-         * @return {@code true} when they are, {@code false} when the stage stopped before
+         * @return {@code true} when they are, {@code false} when the stage stopped before or the decoding was
+         * asked to stop
          */
         boolean await(int needed) {
             if (count >= needed) {
@@ -1879,10 +1920,12 @@ public final class Vp8FrameDecoder {
                     if (count >= needed) {
                         return true;
                     }
-                    if (finished) {
+                    if (finished || ParallelBands.stopRequested()) {
                         return count >= needed;
                     }
-                    interrupted |= Uninterruptible.parkNanos(this, WAIT_NANOS);
+                    if (Uninterruptible.parkNanos(this, WAIT_NANOS)) {
+                        interrupted |= !ParallelBands.stopOnInterrupt();
+                    }
                 }
             } finally {
                 Uninterruptible.restore(interrupted);
@@ -2437,7 +2480,8 @@ public final class Vp8FrameDecoder {
 
         /**
          * Reconstructs and filters macroblock rows of a pipelined frame, claiming rows in order
-         * until none is left or a stage fails; see {@link Vp8FrameDecoder#decodePipelined}.
+         * until none is left, a stage fails or the decoding is asked to stop; see
+         * {@link Vp8FrameDecoder#decodePipelined}.
          *
          * @param frame  the frame being decoded
          * @param extend whether the borders are extended for inter prediction
@@ -2445,7 +2489,7 @@ public final class Vp8FrameDecoder {
          */
         void work(FrameBuffer frame, boolean extend, Wave wave) {
             var filtering = loopFilter && filterLevel != 0;
-            while (!wave.aborted) {
+            while (!wave.aborted && !ParallelBands.stopRequested()) {
                 var row = wave.next.getAndIncrement();
                 if (row >= mbRows) {
                     return;
@@ -2454,7 +2498,11 @@ public final class Vp8FrameDecoder {
                 try {
                     workRow(frame, extend, filtering, wave, row);
                 } catch (Throwable failure) {
-                    wave.fail(step, failure);
+                    if (failure instanceof InterruptedException) {
+                        wave.stop();
+                    } else {
+                        wave.fail(step, failure);
+                    }
                     return;
                 }
             }

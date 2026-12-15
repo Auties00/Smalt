@@ -323,7 +323,7 @@ class Vp9EncoderScalabilityTest {
 
         @Test
         @DisplayName("the settings of the lookahead loop and of real time are told apart")
-        void validation() throws MediaException.LimitExceeded {
+        void validation() throws MediaException.LimitExceeded, InterruptedException {
             var stats = Vp9GoodQualityTest.firstPass(Vp9EncoderOptions.ofBitrate(300_000),
                     Vp9GoodQualityTest.clip(3));
             assertThrows(IllegalArgumentException.class, () -> goodCbr(300_000, Vp9EncoderSpeed.SPEED_2)

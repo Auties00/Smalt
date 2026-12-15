@@ -17,7 +17,7 @@ final class DjpegEmulator {
         throw new AssertionError();
     }
 
-    static byte[] decode(byte[] jpeg, int scaleShift) throws MediaException {
+    static byte[] decode(byte[] jpeg, int scaleShift) throws MediaException, InterruptedException {
         var reader = new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT);
         var coefficients = reader.decodeCoefficients();
         if (coefficients.frame().precision() == 12) {

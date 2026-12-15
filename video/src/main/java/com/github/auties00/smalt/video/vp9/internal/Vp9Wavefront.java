@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicIntegerArray;
@@ -18,8 +19,11 @@ import java.util.concurrent.locks.ReentrantLock;
  * module's shared pool with {@link ParallelBands#beginBlocking()}, so another helper may run
  * posted work meanwhile.
  *
- * <p>A wait is part of a bounded computation, so an interrupt does not end it: the worker keeps waiting and
- * returns with the interrupt status still set, for the caller's next blocking call to see.
+ * <p>A wait gives up, as for an abort, once the stop of the interruptible work the worker runs was requested
+ * ({@link ParallelBands#stopRequested()}); the worker then aborts the wavefront as for a failure, and the join of
+ * the workers reports the stop. An interrupt of the thread that made the call, blocked here inside interruptible
+ * work, requests that stop ({@link ParallelBands#stopOnInterrupt()}); any other interrupt does not end the wait,
+ * which returns with the interrupt status still set, for the caller's next blocking call to see.
  *
  * @implNote This implementation keeps every row's counter on its own 64-byte cache line, so a
  * worker publishing its row does not invalidate the line the other workers poll. A waiting worker
@@ -46,6 +50,12 @@ final class Vp9Wavefront {
      * The busy-wait iterations before a waiting worker blocks, when the constructor names none.
      */
     private static final int DEFAULT_SPINS = 512;
+
+    /**
+     * How long a blocked worker waits before it looks for a stop again, in nanoseconds; a publication of its row,
+     * or an abort, wakes it earlier.
+     */
+    private static final long STOP_POLL_NANOS = 1_000_000;
 
     /**
      * The distance in {@code int}s between the counters of consecutive rows: one cache line.
@@ -158,7 +168,7 @@ final class Vp9Wavefront {
      * @param row the row, from 0 to the capacity minus one
      * @param needed the progress to wait for
      * @return the row's progress, at least {@code needed}
-     * @throws Aborted if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted, or the work the worker runs was asked to stop
      */
     int awaitProgress(int row, int needed) throws Aborted {
         var index = row * STRIDE;
@@ -183,26 +193,32 @@ final class Vp9Wavefront {
      * @param row the row, from 0 to the capacity minus one
      * @param needed the progress to wait for
      * @return the row's progress
-     * @throws Aborted if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted, or the work the worker runs was asked to stop
      */
     private int block(int row, int needed) throws Aborted {
         var index = row * STRIDE;
         ParallelBands.beginBlocking();
         progress.incrementAndGet(index + 1);
+        var interrupted = false;
         lock.lock();
         try {
             int value;
             while ((value = progress.get(index)) < needed) {
-                if (aborted.get()) {
+                if (aborted.get() || ParallelBands.stopRequested()) {
                     throw abortSignal;
                 }
-                published[row].awaitUninterruptibly();
+                try {
+                    published[row].awaitNanos(STOP_POLL_NANOS);
+                } catch (InterruptedException interrupt) {
+                    interrupted |= !ParallelBands.stopOnInterrupt();
+                }
             }
             return value;
         } finally {
             lock.unlock();
             progress.decrementAndGet(index + 1);
             ParallelBands.endBlocking();
+            Uninterruptible.restore(interrupted);
         }
     }
 

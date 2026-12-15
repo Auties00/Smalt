@@ -2,8 +2,10 @@ package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
@@ -38,6 +40,15 @@ import java.util.concurrent.locks.ReentrantLock;
  * and for the parsing of its own superblocks, which queued it and is therefore running.
  * Tasks therefore may run in any thread, nested in any wait of the module's pool, without risk
  * of deadlock. Every output depends only on the frames, never on the scheduling.
+ *
+ * <p>The frames in flight outlive the call that submitted them, so a task is never stopped halfway: tasks run
+ * outside any interruptible work ({@link ParallelBands#capture}, {@link ParallelBands#startDetached}), and an
+ * interrupt of the decoding thread is observed between tasks. A thread waiting for a frame in
+ * {@link #await(FrameJob)} that sees it stops the worker loops at their next task boundary, joins them, and
+ * throws {@link InterruptedException}: no task runs once it returns, every running task ended at a row boundary,
+ * and the tasks not yet run stay queued, so the next {@link #submit} or {@link #await} resumes the frames in
+ * flight exactly where they stopped. A waiting reconstruction never waits for a task that a stop could keep queued,
+ * since it only waits for tasks that started before it.
  *
  * @implNote This implementation follows the task threading of dav1d ({@code src/thread_task.c}):
  * the task types, their dependencies, the priority of entropy decoding and the
@@ -77,6 +88,33 @@ final class FrameScheduler {
      * The task that post-filters a superblock row.
      */
     private static final int POST = 3;
+
+    /**
+     * One worker loop, run on a helper thread of the module's pool.
+     */
+    private final class Loop implements ParallelBands.Action<RuntimeException> {
+        /**
+         * The handle of the loop on the pool, set right after the loop is posted.
+         */
+        volatile ParallelBands.Pending<Void, RuntimeException> pending;
+
+        /**
+         * Whether the loop ended, or will never run; guarded by the scheduler's lock, read without it by a thread
+         * stopping the loops.
+         */
+        volatile boolean ended;
+
+        /**
+         * Creates a loop.
+         */
+        Loop() {
+        }
+
+        @Override
+        public void run() {
+            work(this);
+        }
+    }
 
     /**
      * One queued task.
@@ -139,6 +177,16 @@ final class FrameScheduler {
     private int workers;
 
     /**
+     * The worker loops started and not yet ended, including those about to be posted.
+     */
+    private final ArrayList<Loop> loops = new ArrayList<>();
+
+    /**
+     * Whether a thread stops the worker loops: a loop takes no task and none starts until it is done.
+     */
+    private boolean stopping;
+
+    /**
      * The number of worker loops running a task, which take no queued task until it ends.
      */
     private int busy;
@@ -149,9 +197,9 @@ final class FrameScheduler {
     private final int maxWorkers = ParallelBands.enabled() ? ParallelBands.THREADS - 1 : 0;
 
     /**
-     * The worker loops to start once the lock is released.
+     * The worker loops to post on the pool once the lock is released.
      */
-    private int toStart;
+    private final ArrayDeque<Loop> toStart = new ArrayDeque<>();
 
     /**
      * The number of threads waiting in {@link #await(FrameJob)}.
@@ -159,9 +207,10 @@ final class FrameScheduler {
     private int waiting;
 
     /**
-     * The worker loop.
+     * How long a thread waiting for a frame waits for a task to end before it looks for a stop again, in
+     * nanoseconds; a task's end, or a frame's, wakes it earlier.
      */
-    private final Runnable workLoop = this::work;
+    private static final long STOP_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     /**
      * Creates a scheduler with no frame.
@@ -178,6 +227,7 @@ final class FrameScheduler {
     void submit(FrameJob job) {
         lock.lock();
         try {
+            resume();
             jobs.addLast(job);
             queueParse(job);
         } finally {
@@ -189,16 +239,58 @@ final class FrameScheduler {
      * Waits until a frame is done, running queued tasks meanwhile.
      *
      * <p>Every task of the frame has ended when this returns: a frame is done only once each task it queued ran,
-     * whether it completed or failed.
+     * whether it completed or failed. An interrupt of the calling thread, seen between tasks
+     * ({@link ParallelBands#checkStop()}), stops the worker loops at their next task boundary and waits for them;
+     * the frames in flight then stay as they were, with their remaining tasks queued, and the next call resumes
+     * them.
+     *
+     * @param job the frame
+     * @throws RuntimeException if a task of the frame failed with one, a bug
+     * @throws Error if a task of the frame failed with one
+     * @throws InterruptedException if the calling thread was interrupted; no task runs any more
+     */
+    void await(FrameJob job) throws InterruptedException {
+        try {
+            awaitDone(job, true);
+        } catch (InterruptedException interrupted) {
+            stopWorkers();
+            throw interrupted;
+        }
+        rethrowBug(job);
+    }
+
+    /**
+     * Waits until a frame is done, running queued tasks meanwhile, as {@link #await(FrameJob)} does, but without
+     * stopping on an interrupt, which stays set; for releasing the frames in flight.
      *
      * @param job the frame
      * @throws RuntimeException if a task of the frame failed with one, a bug
      * @throws Error if a task of the frame failed with one
      */
-    void await(FrameJob job) {
+    void awaitUninterruptibly(FrameJob job) {
+        try {
+            awaitDone(job, false);
+        } catch (InterruptedException impossible) {
+            throw new AssertionError("an uninterruptible wait threw", impossible);
+        }
+        rethrowBug(job);
+    }
+
+    /**
+     * Waits until a frame is done, running queued tasks meanwhile.
+     *
+     * @param job the frame
+     * @param interruptible whether an interrupt of the calling thread ends the wait
+     * @throws InterruptedException if {@code interruptible} and the calling thread was interrupted
+     */
+    private void awaitDone(FrameJob job, boolean interruptible) throws InterruptedException {
         lock.lock();
         try {
+            resume();
             while (!job.done) {
+                if (interruptible) {
+                    ParallelBands.checkStop();
+                }
                 var task = poll();
                 if (task != null) {
                     lock.unlock();
@@ -210,12 +302,32 @@ final class FrameScheduler {
                     continue;
                 }
                 waiting++;
-                changed.awaitUninterruptibly();
-                waiting--;
+                try {
+                    if (interruptible) {
+                        changed.awaitNanos(STOP_POLL_NANOS);
+                    } else {
+                        changed.awaitUninterruptibly();
+                    }
+                } catch (InterruptedException interrupted) {
+                    // seen by the check at the top of the loop, which requests the stop of the call's work
+                    Uninterruptible.restore(true);
+                } finally {
+                    waiting--;
+                }
             }
         } finally {
             unlockAndStart();
         }
+    }
+
+    /**
+     * Rethrows the failure of a task of a done frame, which only a bug causes.
+     *
+     * @param job the frame
+     * @throws RuntimeException if a task of the frame failed with one
+     * @throws Error if a task of the frame failed with one
+     */
+    private static void rethrowBug(FrameJob job) {
         switch (job.bug) {
             case null -> {
             }
@@ -226,23 +338,103 @@ final class FrameScheduler {
     }
 
     /**
-     * Runs queued tasks until none is left or {@link #WORKER_SLICE_NANOS} have passed, then, if
-     * tasks are left, posts the loop again behind the work queued on the module's pool meanwhile;
-     * the body of the worker loops.
+     * Stops the worker loops at their next task boundary and waits for each to end, uninterruptibly; the queued
+     * tasks stay queued. Called by the decoding thread, without the lock, while it runs no task.
+     */
+    private void stopWorkers() {
+        Loop[] running;
+        lock.lock();
+        try {
+            stopping = true;
+            for (Loop loop; (loop = toStart.poll()) != null; ) {
+                endLoop(loop);
+            }
+            running = loops.toArray(new Loop[0]);
+        } finally {
+            lock.unlock();
+        }
+        try {
+            for (var loop : running) {
+                ParallelBands.Pending<Void, RuntimeException> pending;
+                // a loop another thread is posting right now gets its handle in a moment
+                while ((pending = loop.pending) == null && !loop.ended) {
+                    Thread.onSpinWait();
+                }
+                if (pending != null) {
+                    // never runs if no thread claimed it, otherwise ends at its next task boundary
+                    pending.cancel();
+                }
+                lock.lock();
+                try {
+                    if (!loop.ended) {
+                        endLoop(loop);
+                    }
+                } finally {
+                    lock.unlock();
+                }
+            }
+        } finally {
+            lock.lock();
+            try {
+                stopping = false;
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Starts the worker loops the queued tasks ask for, after a stop left tasks queued with no loop to run them;
+     * called with the lock held.
+     */
+    private void resume() {
+        while (workers < maxWorkers && workers - busy + waiting < size) {
+            startLoop();
+        }
+    }
+
+    /**
+     * Counts a new worker loop, posted on the pool once the lock is released; called with the lock held.
+     */
+    private void startLoop() {
+        // a new loop each time: a loop is posted once, so its handle is never confused with an earlier posting's
+        var loop = new Loop();
+        workers++;
+        loops.add(loop);
+        toStart.add(loop);
+    }
+
+    /**
+     * Records the end of a worker loop, or that it will never run; called with the lock held.
+     *
+     * @param loop the loop
+     */
+    private void endLoop(Loop loop) {
+        loop.ended = true;
+        workers--;
+        loops.remove(loop);
+    }
+
+    /**
+     * Runs queued tasks until none is left, {@link #WORKER_SLICE_NANOS} have passed, or a thread stops the loops,
+     * then, if tasks are left and no thread stops the loops, posts a loop again behind the work queued on the
+     * module's pool meanwhile; the body of the worker loops.
      *
      * <p>Frames in flight keep tasks queued for as long as a stream decodes, so a loop that ran
      * until the queue is empty would hold its helper thread for the whole stream, and the work
      * that other codecs and decoders post on the pool would wait for it.
+     *
+     * @param loop the loop
      */
-    private void work() {
+    private void work(Loop loop) {
         var start = System.nanoTime();
         while (true) {
             Task task;
             lock.lock();
             try {
-                task = poll();
+                task = stopping ? null : poll();
                 if (task == null) {
-                    workers--;
+                    endLoop(loop);
                     return;
                 }
                 busy++;
@@ -252,10 +444,9 @@ final class FrameScheduler {
             run(task, true);
             if (System.nanoTime() - start >= WORKER_SLICE_NANOS) {
                 lock.lock();
-                if (size > 0) {
-                    toStart++;
-                } else {
-                    workers--;
+                endLoop(loop);
+                if (size > 0 && !stopping) {
+                    startLoop();
                 }
                 unlockAndStart();
                 return;
@@ -264,14 +455,25 @@ final class FrameScheduler {
     }
 
     /**
-     * Releases the lock and starts the worker loops queued tasks asked for.
+     * Releases the lock and posts the worker loops queued tasks asked for, outside any interruptible work, since
+     * they outlive the call that starts them.
      */
     private void unlockAndStart() {
-        var n = toStart;
-        toStart = 0;
+        if (toStart.isEmpty()) {
+            lock.unlock();
+            return;
+        }
+        if (toStart.size() == 1) {
+            var loop = toStart.poll();
+            lock.unlock();
+            loop.pending = ParallelBands.startDetached(loop);
+            return;
+        }
+        var started = toStart.toArray(new Loop[0]);
+        toStart.clear();
         lock.unlock();
-        for (var i = 0; i < n; i++) {
-            ParallelBands.start(workLoop::run);
+        for (var loop : started) {
+            loop.pending = ParallelBands.startDetached(loop);
         }
     }
 
@@ -785,9 +987,8 @@ final class FrameScheduler {
         if (waiting > 0) {
             changed.signal();
         }
-        if (workers < maxWorkers && workers - busy + waiting < size) {
-            workers++;
-            toStart++;
+        if (!stopping && workers < maxWorkers && workers - busy + waiting < size) {
+            startLoop();
         }
     }
 

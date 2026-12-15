@@ -226,7 +226,7 @@ class Av1LargeScaleTileTest {
     class Anchors {
         @Test
         @DisplayName("more than 128 frames, non-planar or 4:4:0 frames are rejected when set")
-        void rejected() throws MediaException {
+        void rejected() throws MediaException, InterruptedException {
             try (var decoder = new Av1Decoder(Av1Streams.bareTrack())) {
                 var gray = YuvPicture.allocate(64, 64, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
                 assertThrows(IllegalArgumentException.class, () -> decoder.setAnchorFrames(
@@ -271,7 +271,7 @@ class Av1LargeScaleTileTest {
 
         @Test
         @DisplayName("a closed decoder rejects anchor frames")
-        void closed() throws MediaException {
+        void closed() throws MediaException, InterruptedException {
             var decoder = new Av1Decoder(Av1Streams.bareTrack());
             decoder.close();
             assertThrows(IllegalStateException.class, () -> decoder.setAnchorFrames(List.of()));

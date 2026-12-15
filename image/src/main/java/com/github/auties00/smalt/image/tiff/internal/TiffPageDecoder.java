@@ -1278,7 +1278,8 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param context the band's buffers
      * @param target the destination
      */
-    private void decodeChunk(int index, Context context, Target target) throws X, MediaException, Y {
+    private void decodeChunk(int index, Context context, Target target) throws X, MediaException, Y,
+            InterruptedException {
         var perPlane = across * down;
         var plane = index / perPlane;
         var within = index % perPlane;
@@ -1498,7 +1499,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param y0 the top edge of the strip or tile
      */
     private void decodeJpegChunk(byte[] raw, int length, byte[] chunk, int rowBytes, int rows, int plane,
-            Context context, Target target, int x0, int y0) throws X, MediaException, Y {
+            Context context, Target target, int x0, int y0) throws X, MediaException, Y, InterruptedException {
         byte[] stream;
         if (compression == OLD_JPEG) {
             stream = rebuildOldJpeg(raw, length, rows);
@@ -1606,7 +1607,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return whether the stream decoded; {@code false} when it is absent, incomplete or does not
      * match the image, so that the strips or tiles are decoded instead
      */
-    private boolean decodeOldJpegStream(Target target) throws X, MediaException, Y {
+    private boolean decodeOldJpegStream(Target target) throws X, MediaException, Y, InterruptedException {
         var start = directory.longValue(TiffTags.JPEG_INTERCHANGE_FORMAT, -1);
         if (start <= 0) {
             return false;

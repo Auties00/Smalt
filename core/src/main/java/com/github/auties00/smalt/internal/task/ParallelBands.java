@@ -75,6 +75,15 @@ import java.util.concurrent.locks.LockSupport;
  * {@link InterruptedException}, so a pure computation (a resampling, a color conversion) runs to its
  * end and an interrupt that wakes a wait for it is kept in the status.
  *
+ * <p>A wait of a codec's own inside interruptible work that cannot throw, such as a wavefront row waiting
+ * for the row above, gives up once {@link #stopRequested()} is {@code true}, and turns an interrupt of the
+ * thread that made the call into a stop request with {@link #stopOnInterrupt()}; the participant then aborts
+ * the computation as for a failure, and the join reports the stop. {@link #captureInterruptibly} runs the
+ * calling thread's own part of such a computation as interruptible work, so that the work it starts is
+ * nested in it and stops with it. Work shared by several calls, which must never stop halfway, such as the
+ * frames a decoder keeps in flight across its calls, runs outside any interruptible work
+ * ({@link #capture}, {@link #startDetached}); its owner stops it between its units by its own means.
+ *
  * @implNote This implementation keeps one process-wide set of at most {@link #THREADS} minus one
  * daemon platform threads (the caller being the remaining participant), started on
  * demand and stopped after {@link #IDLE_NANOS} without work, so an idle library holds
@@ -497,6 +506,24 @@ public final class ParallelBands {
     public static boolean stopRequested() {
         var stop = LOCAL.get().stop;
         return stop != null && stop.requested();
+    }
+
+    /**
+     * Handles an interrupt that woke a wait of the calling thread inside work of the module, such as a wavefront
+     * waiting for the row above: on the thread that made the call, inside interruptible work, the interrupt
+     * requests the stop of the outermost interruptible work of the call, as {@link #checkStop()} does, and is
+     * consumed by it.
+     *
+     * <p>A wait that cannot throw parks, clears the interrupt status when a park returns with it set, and calls
+     * this: when it returns {@code true} the wait sees {@link #stopRequested()} and gives up, and the computation
+     * then reaches {@link #checkStop()} or the join of the work, which throws; when it returns {@code false} (a
+     * helper, a thread running another call's work, or a thread outside interruptible work) the wait goes on and
+     * sets the interrupt status again once it is over, as {@link Uninterruptible} describes.
+     *
+     * @return {@code true} when the interrupt was consumed by a stop request, {@code false} when the caller keeps it
+     */
+    public static boolean stopOnInterrupt() {
+        return stopOnInterrupt(null);
     }
 
     /**
@@ -1223,15 +1250,115 @@ public final class ParallelBands {
     }
 
     /**
-     * Runs a computation on the calling thread and returns its failure instead of throwing it, for code that must
-     * act on any failure (abort a wavefront, join its helpers) before it reports one.
+     * Runs a computation on the calling thread outside any interruptible work and returns its failure instead of
+     * throwing it, for work shared by several calls that must never stop halfway, such as a task of the frames a
+     * decoder keeps in flight across its calls.
+     *
+     * <p>The computation does not see the stop of the work the calling thread runs: {@link #stopRequested()} is
+     * {@code false} inside it, and a wait of it keeps an interrupt in the status ({@link #stopOnInterrupt()}
+     * returns {@code false}). The caller observes the interrupt between such computations.
      *
      * @param body the computation
      * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
      * @return what the computation threw, or {@code null} if it completed
      */
     public static <X extends Exception> Throwable capture(InterruptibleAction<X> body) {
-        return runInline(1, index -> body.run(), false);
+        var local = LOCAL.get();
+        var outer = local.stop;
+        local.stop = null;
+        try {
+            return runInline(1, index -> body.run(), false);
+        } finally {
+            local.stop = outer;
+        }
+    }
+
+    /**
+     * Starts a computation without a result outside any interruptible work, as {@link #start(Action)} does, for
+     * work shared by several calls that outlives the call that starts it, such as the worker loop of the frames a
+     * decoder keeps in flight across its calls.
+     *
+     * <p>The computation does not see the stop of the work the starting thread runs, as {@link #capture} describes;
+     * its owner stops it by its own means and waits for it with {@link Pending#cancel()} or {@link Pending#join()}.
+     *
+     * @param body the computation
+     * @param <X> the checked exception the computation may throw
+     * @return the handle to wait for the computation with
+     */
+    public static <X extends Exception> Pending<Void, X> startDetached(Action<? extends X> body) {
+        checkpoint();
+        return post(new Pending<Void, X>(() -> {
+            body.run();
+            return null;
+        }, false, true));
+    }
+
+    /**
+     * Runs a computation on the calling thread as interruptible work of its own, and returns its failure instead
+     * of throwing it, as {@link InterruptiblePending#awaitFailure()} reports it, for code that must act on any
+     * failure (abort a wavefront, join its helpers) before it reports one.
+     *
+     * <p>The interruptible work the computation starts ({@link #startInterruptibly}, {@link #runInterruptibly},
+     * ...) is nested in it, so an interrupt of the calling thread seen by {@link #checkStop()} or by a wait of the
+     * computation ({@link #stopOnInterrupt()}) stops that work too, even when the call runs outside any other
+     * interruptible work. Once the stop was requested, the computation's failure is reported as
+     * {@link InterruptiblePending#awaitFailure()} describes: an {@link InterruptedException}, the checked failure
+     * suppressed in it, or an unchecked failure with one suppressed in it.
+     *
+     * @param body the computation
+     * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
+     * @return what the computation threw, as described, an {@link InterruptedException} if its stop was requested
+     * and it completed, or {@code null} if it completed
+     */
+    public static <X extends Exception> Throwable captureInterruptibly(InterruptibleAction<X> body) {
+        var local = LOCAL.get();
+        var outer = local.stop;
+        var stop = new Stop(outer);
+        local.stop = stop;
+        Throwable failure;
+        try {
+            failure = runInline(1, index -> body.run(), false);
+        } finally {
+            local.stop = outer;
+        }
+        return stopped(failure, stop);
+    }
+
+    /**
+     * Returns the failure of interruptible work to report once its wait is over: once the stop of the work was
+     * requested, an {@link InterruptedException} (the work's own, or a new one in which the checked failure of
+     * the work is suppressed) or an unchecked failure, a bug, with a new {@link InterruptedException} suppressed
+     * in it so that its report sets the interrupt status again; otherwise the failure as it is.
+     *
+     * @param failure what the work threw, or {@code null}
+     * @param stop the stop request of the work
+     * @return the failure to report, or {@code null}
+     */
+    private static Throwable stopped(Throwable failure, Stop stop) {
+        if (!stop.requested()) {
+            return failure;
+        }
+        switch (failure) {
+            case InterruptedException interrupted -> {
+                return interrupted;
+            }
+            case RuntimeException exception -> {
+                exception.addSuppressed(new InterruptedException("the computation was stopped"));
+                return exception;
+            }
+            case Error error -> {
+                error.addSuppressed(new InterruptedException("the computation was stopped"));
+                return error;
+            }
+            case null -> {
+                return new InterruptedException("the computation was stopped");
+            }
+            default -> {
+                var interrupted = new InterruptedException("the computation was stopped");
+                interrupted.addSuppressed(failure);
+                return interrupted;
+            }
+        }
     }
 
     /**
@@ -2125,10 +2252,22 @@ public final class ParallelBands {
          * @param interruptible whether the computation stops when its call is interrupted or it is canceled
          */
         private Pending(Task<? extends T, ?> task, boolean interruptible) {
+            this(task, interruptible, false);
+        }
+
+        /**
+         * Creates the handle of a computation started by the calling thread, possibly outside any interruptible
+         * work.
+         *
+         * @param task the computation
+         * @param interruptible whether the computation stops when its call is interrupted or it is canceled
+         * @param detached whether the computation runs outside the interruptible work the calling thread runs
+         */
+        private Pending(Task<? extends T, ?> task, boolean interruptible, boolean detached) {
             this.task = task;
             this.owner = Thread.currentThread();
             this.sequence = SEQUENCE.incrementAndGet();
-            this.context = LOCAL.get().stop;
+            this.context = detached ? null : LOCAL.get().stop;
             this.stop = interruptible ? new Stop(context) : null;
         }
 
@@ -2345,16 +2484,17 @@ public final class ParallelBands {
          *
          * <p>An interrupt of the calling thread while it waits asks the computation to stop, as in {@link #join()}.
          *
-         * @return what the computation threw, an {@link InterruptedException} if its stop was requested and it
-         * completed, or {@code null} if it completed
+         * <p>Once the stop of the computation was requested, the failure is reported as the stop: the
+         * computation's own {@link InterruptedException}, a new one in which its checked failure is suppressed, or
+         * a new one when it completed; an unchecked failure, a bug, is returned with a new
+         * {@link InterruptedException} suppressed in it, so that whoever reports it sets the interrupt status
+         * again, since the stop request consumed it.
+         *
+         * @return what the computation threw, as described, or {@code null} if it completed and was not stopped
          * @throws IllegalStateException if the computation was canceled
          */
         public Throwable awaitFailure() {
-            var failure = pending.finish();
-            if (failure == null && pending.stop.requested()) {
-                return new InterruptedException("the computation was stopped");
-            }
-            return failure;
+            return stopped(pending.finish(), pending.stop);
         }
 
         /**

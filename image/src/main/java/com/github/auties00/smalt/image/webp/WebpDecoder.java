@@ -360,7 +360,8 @@ public final class WebpDecoder {
      * when its header hints it or an output pixel is not opaque
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeScaled(SourceReader<X, Y> in,
-            WebpParser.Layout layout, MediaLimits limits, int width, int height) throws X, MediaException, Y {
+            WebpParser.Layout layout, MediaLimits limits, int width, int height) throws X, MediaException, Y,
+            InterruptedException {
         if (layout.lossless) {
             var payload = FrameDecoder.read(in, layout.image, limits);
             var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, Integer.MAX_VALUE);

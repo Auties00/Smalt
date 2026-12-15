@@ -73,9 +73,10 @@ public final class JpegImages {
      * @throws MediaException.Unsupported if the stream uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(byte[] data, int offset, int length, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var reader = new JpegReader(data, offset, length, options.limits());
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -103,10 +104,11 @@ public final class JpegImages {
      * @return the decoded region, without its pixel density
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the thread is interrupted
      */
     private static DecodedImage decodeRegion(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
                                              Region region)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var whole = options.toBuilder().wholeImage().build();
         if (!reader.windowable() || frame.height() == 0) {
             // the size of a frame whose height a DNL segment gives is known once decoded
@@ -138,7 +140,7 @@ public final class JpegImages {
      */
     private static DecodedImage decodeImage(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
                                             Region rectangle)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var reversible = LosslessOutput.reversibleRgb(reader);
         var colorSpace = reversible ? JpegColorSpace.RGB : reader.colorSpace();
         if (colorSpace == JpegColorSpace.UNKNOWN) {
@@ -212,7 +214,7 @@ public final class JpegImages {
      */
     private static DecodedImage decodeChannels(JpegReader reader, ImageDecoderOptions options, Region rectangle)
             throws MediaException
-            {
+, InterruptedException {
         var frame = reader.frame();
         var count = frame.components().size();
         var limits = options.limits();

@@ -77,7 +77,7 @@ class ParallelScanTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("parallel decoding equals the sequential coefficient decode at every size")
-    void equalsSequential(String name, byte[] jpeg) throws MediaException {
+    void equalsSequential(String name, byte[] jpeg) throws MediaException, InterruptedException {
         for (var shift = 0; shift <= 3; shift++) {
             JpegPlanes planes;
             try {

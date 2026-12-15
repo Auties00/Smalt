@@ -265,9 +265,10 @@ public final class JpegXt {
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of a profile or part other than profile B
      * @throws MediaException.LimitExceeded if a layer exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Hdr decode(byte[] data, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var segments = new ArrayList<Segment>();
         var scanData = headerSegments(data, segments);
         byte[] header = null;
@@ -480,7 +481,7 @@ public final class JpegXt {
      */
     private static Layer layer(byte[] data, int offset, int length, boolean rgb, MediaLimits limits)
             throws MediaException
-            {
+, InterruptedException {
         var reader = new JpegReader(data, offset, length, limits);
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -532,7 +533,7 @@ public final class JpegXt {
      */
     private static Hdr decodeJpegHdr(byte[] data, byte[] residualImage, String header, MediaLimits limits)
             throws MediaException
-            {
+, InterruptedException {
         var values = parseHeader(header);
         var lnMin = values[Field.LN0.ordinal()][0];
         var lnMax = values[Field.LN1.ordinal()][0];
@@ -854,7 +855,7 @@ public final class JpegXt {
      */
     private static Hdr decodeProfileB(byte[] data, Map<Long, List<Part>> boxes, int scanData, MediaLimits limits)
             throws MediaException
-            {
+, InterruptedException {
         var checksum = box(data, boxes, LCHK);
         if (checksum != null) {
             if (checksum.length < 4) {

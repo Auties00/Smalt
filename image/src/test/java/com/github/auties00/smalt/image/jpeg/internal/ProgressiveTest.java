@@ -60,7 +60,7 @@ class ProgressiveTest {
         return vector("ljt-testorig.ppm");
     }
 
-    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodeCoefficients();
     }
 

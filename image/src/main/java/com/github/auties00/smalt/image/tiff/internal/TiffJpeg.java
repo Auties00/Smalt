@@ -171,10 +171,11 @@ public final class TiffJpeg {
      * subsampled components
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Samples decode(byte[] stream, int offset, int length, MediaLimits limits, boolean ycbcrToRgb,
                                  YCbCrTables tiffTables, boolean little)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var reader = new JpegReader(stream, offset, length, limits);
         var frame = reader.readHeaders();
         reader.checkSupported();

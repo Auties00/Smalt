@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.internal.task.Wavefronts;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,6 +35,12 @@ final class SbRowWavefront {
     /**
      * The number of busy-wait iterations before a waiting participant blocks.
      */
+    /**
+     * How long a blocked participant waits before it looks for a stop again, in nanoseconds; a publication of its
+     * unit, or an abort, wakes it earlier.
+     */
+    private static final long STOP_POLL_NANOS = 1_000_000;
+
     private static final int SPINS = 256;
 
     /**
@@ -316,26 +323,37 @@ final class SbRowWavefront {
     /**
      * Blocks until a unit has published at least the given progress.
      *
+     * <p>The wait gives up, as for an abort, once the stop of the work the thread runs was requested
+     * ({@link ParallelBands#stopRequested()}), which it looks for at least every {@link #STOP_POLL_NANOS}; an
+     * interrupt of the thread that made the call, blocked here, requests that stop
+     * ({@link ParallelBands#stopOnInterrupt()}), any other interrupt stays set once the wait is over.
+     *
      * @param unit the unit index
      * @param needed the progress to wait for
-     * @throws Aborted if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted or its work was asked to stop
      */
     private void block(int unit, int needed) throws Aborted {
         var index = unit * STRIDE;
         ParallelBands.beginBlocking();
         progress.incrementAndGet(index + 1);
+        var interrupted = false;
         lock.lock();
         try {
             while (progress.get(index) < needed) {
-                if (aborted.get()) {
+                if (aborted.get() || ParallelBands.stopRequested()) {
                     throw Aborted.INSTANCE;
                 }
-                published[unit].awaitUninterruptibly();
+                try {
+                    published[unit].awaitNanos(STOP_POLL_NANOS);
+                } catch (InterruptedException interrupt) {
+                    interrupted |= !ParallelBands.stopOnInterrupt();
+                }
             }
         } finally {
             lock.unlock();
             progress.decrementAndGet(index + 1);
             ParallelBands.endBlocking();
+            Uninterruptible.restore(interrupted);
         }
     }
 
