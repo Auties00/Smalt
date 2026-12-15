@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FilterbankTest {
     @ParameterizedTest(name = "shape pattern {0}, {1}-sample frames")
     @CsvSource({"0, 1024", "1, 1024", "2, 1024", "3, 1024", "0, 960", "1, 960", "2, 960", "3, 960"})
-    @DisplayName("reconstructs the input through long, start, short and stop windows")
+    @DisplayName("reconstructs the input through long, start, short and stop windows, in either precision")
     void perfectReconstruction(int shapePattern, int length) {
         int[] sequences = {0, 0, 1, 2, 2, 3, 0, 1, 2, 3, 1, 2, 3, 0, 0};
         var frames = sequences.length;
@@ -24,7 +24,9 @@ class FilterbankTest {
         for (var i = length; i < frames * length; i++) {
             input[i] = (float) (random.nextGaussian() * 0.2);
         }
-        for (var kernel : new AacKernel[]{AacKernels.scalar(), AacKernels.vector()}) {
+        for (var run = 0; run < 4; run++) {
+            var kernel = run % 2 == 0 ? AacKernels.scalar() : AacKernels.vector();
+            var precise = run >= 2;
             var forward = new ForwardMdct(length, kernel);
             var synthesis = new Synthesis(length, kernel);
             var spectrum = new float[length];
@@ -39,7 +41,8 @@ class FilterbankTest {
                     default -> sequences[frame] == 0 || sequences[frame] == 3 ? 1 : 0;
                 };
                 forward.transform(input, frame * length, sequences[frame], previousShape, shape, spectrum);
-                synthesis.synthesize(spectrum, sequences[frame], previousShape, shape, overlap, output, frame * length);
+                synthesis.synthesize(spectrum, sequences[frame], previousShape, shape, overlap, output, frame * length,
+                        precise);
                 previousShape = shape;
             }
             double error = 0;
@@ -51,7 +54,7 @@ class FilterbankTest {
                 error += d * d;
             }
             var snr = 10 * Math.log10(signal / error);
-            assertTrue(snr > 120, "reconstruction SNR " + snr);
+            assertTrue(snr > 120, "reconstruction SNR " + snr + (precise ? " in double precision" : ""));
         }
     }
 }

@@ -293,13 +293,15 @@ public final class CouplingChannel {
      * Synthesizes the time signal of an independently switched coupling channel.
      *
      * @param synthesis the filterbank
+     * @param precise whether the inverse transforms run in double precision, as they do for a core that spectral band
+     * replication extends
      */
-    public void synthesize(Synthesis synthesis) {
+    public void synthesize(Synthesis synthesis, boolean precise) {
         if (previousShape < 0) {
             previousShape = stream.windowShape();
         }
         synthesis.synthesize(stream.spectrum(), stream.windowSequence(), previousShape, stream.windowShape(),
-                overlap, timeSignal, 0);
+                overlap, timeSignal, 0, precise);
         previousShape = stream.windowShape();
     }
 
