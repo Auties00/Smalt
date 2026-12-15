@@ -75,6 +75,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @param durationMicros the frame duration in microseconds
      * @throws IllegalArgumentException if the duration is negative, overflows the animation time or
      * cannot be stored by the encoder
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     final void writePicture(Picture picture, long durationMicros) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
@@ -103,6 +105,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @param startMicros the end time of the frames written before, in microseconds
      * @param endMicros {@code startMicros + durationMicros}
      * @throws IllegalArgumentException if the encoder cannot store the frame's delay
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     abstract void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
             throws MediaException.Unsupported, MediaException.CapacityExceeded;

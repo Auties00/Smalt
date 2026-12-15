@@ -142,6 +142,7 @@ public final class JumbfBox {
      * @throws MediaException.Malformed if the bytes are not one well-formed JUMBF superbox
      * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default
      * limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static JumbfBox parse(byte[] box) throws MediaException {
         return parse(box, MediaLimits.DEFAULT);
@@ -156,6 +157,7 @@ public final class JumbfBox {
      * @throws MediaException.Malformed if the bytes are not one well-formed JUMBF superbox
      * @throws MediaException.LimitExceeded if superboxes nest deeper than {@link MediaLimits#maxDepth()}, or the
      * superbox holds more than {@link MediaLimits#maxEntries()} boxes in all
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static JumbfBox parse(byte[] box, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(limits, "limits");

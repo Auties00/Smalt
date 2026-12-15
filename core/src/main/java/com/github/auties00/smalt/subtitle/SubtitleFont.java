@@ -47,6 +47,7 @@ public final class SubtitleFont {
      * @throws MediaException.Malformed if the data is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static SubtitleFont of(byte[] data) throws MediaException {
         return of(data, MediaLimits.DEFAULT);
@@ -65,6 +66,7 @@ public final class SubtitleFont {
      * @throws MediaException.Malformed if the data is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static SubtitleFont of(byte[] data, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -81,6 +83,7 @@ public final class SubtitleFont {
      * @throws MediaException.Malformed if the data is not a font or a collection, or a font is damaged
      * @throws MediaException.Unsupported if PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the fonts exceed the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<SubtitleFont> allOf(byte[] data) throws MediaException {
         return allOf(data, MediaLimits.DEFAULT);
@@ -96,6 +99,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the collection holds more than {@link MediaLimits#maxEntries()} fonts, or
      * the fonts together need more than {@link MediaLimits#maxBytes()} of memory besides the file
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<SubtitleFont> allOf(byte[] data, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -122,6 +126,7 @@ public final class SubtitleFont {
      * @throws MediaException.Malformed if the source is not a font or its tables are damaged
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static SubtitleFont read(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -140,6 +145,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the source is longer than {@link MediaLimits#maxBytes()} or the font
      * exceeds another limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static SubtitleFont read(MediaSource source, MediaLimits limits) throws IOException, MediaException,

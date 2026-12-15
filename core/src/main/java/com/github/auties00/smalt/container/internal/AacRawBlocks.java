@@ -198,7 +198,7 @@ public final class AacRawBlocks {
      * mapped by {@link #samplingIndexFor(int)}
      * @param frameLength the number of samples of a frame, 1024 or 960
      * @throws MediaException.Malformed if the sampling frequency index or frame length is invalid
-     * @throws MediaException.Unsupported if the object type has no {@code raw_data_block} element syntax
+     * @throws MediaException.Unsupported.Feature if the object type has no {@code raw_data_block} element syntax
      */
     public AacRawBlocks(int objectType, int samplingIndex, int frameLength)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

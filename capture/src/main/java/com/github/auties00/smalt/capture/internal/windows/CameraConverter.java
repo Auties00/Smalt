@@ -305,6 +305,7 @@ final class CameraConverter {
      * @throws MediaException.Malformed if the frame is not a decodable JPEG image
      * @throws MediaException.Unsupported if the frame uses a JPEG feature the decoder lacks
      * @throws MediaException.LimitExceeded if the frame exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     void convertJpeg(MemorySegment memory, long length, YuvPicture out) throws MediaException {
         LimitChecks.checkAllocation(MediaLimits.DEFAULT, length);

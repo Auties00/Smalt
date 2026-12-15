@@ -287,6 +287,7 @@ public final class AlacDecoder implements AudioDecoder {
      * count is not supported
      * @throws MediaException.LimitExceeded if the channel count or the frame or concealment buffers exceed
      * {@link MediaLimits#DEFAULT}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public AlacDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
@@ -307,6 +308,7 @@ public final class AlacDecoder implements AudioDecoder {
      * count is not supported
      * @throws MediaException.LimitExceeded if the channel count or the frame or concealment buffers exceed the
      * options' limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public AlacDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits());
@@ -611,7 +613,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @param packet the packet to decode, one frame
      * @throws MediaException.Malformed if the packet is corrupt
-     * @throws MediaException.Unsupported if it holds a 33-bit channel pair
+     * @throws MediaException.Unsupported.Feature if it holds a 33-bit channel pair
      */
     private void decodePacket(Packet packet) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         decodeFrame(packet.data());
@@ -643,7 +645,7 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @param data the packet
      * @throws MediaException.Malformed if the packet is corrupt
-     * @throws MediaException.Unsupported if it holds a 33-bit channel pair
+     * @throws MediaException.Unsupported.Feature if it holds a 33-bit channel pair
      */
     private void decodeFrame(byte[] data) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var bits = reader;

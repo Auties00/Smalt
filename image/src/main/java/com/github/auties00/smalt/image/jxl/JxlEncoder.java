@@ -340,6 +340,7 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      */
@@ -370,6 +371,7 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) throws IOException, MediaException,
@@ -390,6 +392,7 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
@@ -412,6 +415,7 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #recompressJpeg(MemoryMediaSource, JxlEncoderOptions)
      */
     public static byte[] recompressJpeg(MemoryMediaSource jpeg) throws MediaException {
@@ -429,6 +433,7 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options) throws MediaException {
         return recompressJpeg(jpeg, options, MediaLimits.DEFAULT);
@@ -446,6 +451,7 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the JPEG file uses a coding process or a table layout that JPEG XL
      * cannot hold
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
             throws MediaException {

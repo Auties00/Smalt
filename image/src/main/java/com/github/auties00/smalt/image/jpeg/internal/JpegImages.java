@@ -46,8 +46,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Decodes the image of a JPEG stream held in memory, the core of {@link com.github.auties00.smalt.image.jpeg.JpegDecoder}
- * that its readers of a source and the in-memory path of the image provider share.
+ * Decodes the image of a JPEG stream held in memory, the core of
+ * {@link com.github.auties00.smalt.image.jpeg.JpegDecoder} that its readers of a source and the in-memory path of
+ * the image provider share.
  */
 public final class JpegImages {
     /**
@@ -71,6 +72,7 @@ public final class JpegImages {
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(byte[] data, int offset, int length, ImageDecoderOptions options)
             throws MediaException {
@@ -100,6 +102,7 @@ public final class JpegImages {
      * @param region the region, in pixels of the full-size image
      * @return the decoded region, without its pixel density
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException if the content cannot be handled
      */
     private static DecodedImage decodeRegion(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
                                              Region region)

@@ -210,6 +210,7 @@ final class AudioEncodeStage implements Stage {
      * a speed change that does not keep the pitch takes the pitch out of range
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the codec cannot be decoded or encoded
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     AudioEncodeStage(AudioTrack source, Codec codec, AudioTranscodeOptions options, Timing timing, int outputId,
@@ -333,6 +334,7 @@ final class AudioEncodeStage implements Stage {
      * @throws IllegalArgumentException if a filter's frequency is not below half the sampling rate, a fade-out at
      * the end has no known output duration, or a speed change that does not keep the pitch multiplies the pitch
      * factor out of range
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a tempo or pitch change needs buffers larger than the limits allow
      */
     private AudioChain createChain(MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -367,6 +369,7 @@ final class AudioEncodeStage implements Stage {
      * @param bits the source's sample size, which a lossless codec keeps, or 0 when unknown
      * @return the encoder
      * @throws IllegalArgumentException if the codec rejects every candidate format
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      */
     private static AudioEncoder createEncoder(Codec codec, int rate, ChannelLayout layout, AudioTranscodeOptions options,
                                               int bits) throws MediaException.Unsupported {
@@ -401,6 +404,7 @@ final class AudioEncodeStage implements Stage {
      * is the latest seek target this stage accepts
      * @throws UnsupportedOperationException if the demuxer cannot seek
      * @throws IOException if writing the sink fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     AudioStreamDecoder.Timing measure(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
@@ -432,7 +436,9 @@ final class AudioEncodeStage implements Stage {
      * @param cancellation the cancellation of the job, checked between packets
      * @throws IllegalArgumentException if the encoder's sampling rate is below 8 kHz
      * @throws IOException if writing the sink fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws Cancellation.Canceled if cancellation was requested
      */
     void normalize(Demuxer demuxer, LoudnessNormalization normalization, Cancellation cancellation)
             throws IOException, MediaException, Cancellation.Canceled, InterruptedException {

@@ -374,6 +374,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no logical stream is found or a header is invalid
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public OggDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -389,6 +390,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no logical stream is found or a header is invalid
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public OggDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -1280,7 +1282,7 @@ public final class OggDemuxer implements Demuxer {
      * Seeks a source of unknown size, or one that reads its input once, by reading.
      *
      * @param micros the target
-     * @throws MediaException.Unsupported if the source reads its input once and the target precedes
+     * @throws MediaException.Unsupported.Feature if the source reads its input once and the target precedes
      *                                    the end of the packets read
      */
     private void seekByReading(long micros) throws MediaException.Unsupported.Feature {

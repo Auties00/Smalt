@@ -165,6 +165,7 @@ public final class VarDctFrame {
      * @param globals the VarDCT globals
      * @param lfDequant the LF dequantization weights
      * @param limits the resource bounds
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the planes exceed the limits
      */
     public VarDctFrame(ImageHeader image, FrameHeader frame, LfGlobalVarDct globals, float[] lfDequant,
@@ -239,6 +240,7 @@ public final class VarDctFrame {
      * @param lfGroup the LF group index
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the data is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void readLfCoefficients(JxlBitReader br, int lfGroup, MaTree globalTree) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -297,6 +299,7 @@ public final class VarDctFrame {
      * @param lfGroup the LF group index
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the metadata is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void readHfMetadata(JxlBitReader br, int lfGroup, MaTree globalTree) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -517,6 +520,7 @@ public final class VarDctFrame {
      * @param br the bitstream
      * @param globalTree the global MA tree, or {@code null}
      * @throws MediaException.Malformed if the section is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void readHfGlobal(JxlBitReader br, MaTree globalTree) throws MediaException.Malformed,
             MediaException.LimitExceeded {

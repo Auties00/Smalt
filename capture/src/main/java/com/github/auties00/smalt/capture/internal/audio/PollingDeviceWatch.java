@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.audio;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.exception.CaptureException;
@@ -110,18 +111,7 @@ public final class PollingDeviceWatch implements AudioBackend.DeviceWatch {
             lock.notifyAll();
         }
         if (Thread.currentThread() != thread) {
-            var interrupted = false;
-            while (thread.isAlive()) {
-                try {
-                    thread.join(2_000);
-                    break;
-                } catch (InterruptedException exception) {
-                    interrupted = true;
-                }
-            }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.join(thread, Duration.ofSeconds(2));
         }
     }
 

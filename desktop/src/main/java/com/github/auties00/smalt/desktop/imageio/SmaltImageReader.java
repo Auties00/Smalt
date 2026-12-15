@@ -640,6 +640,7 @@ public final class SmaltImageReader extends ImageReader {
      * @param param the read parameters, or {@code null}
      * @return the picture, its types and its coordinates
      * @throws IOException if the input cannot be read
+     * @throws MediaException if the content cannot be handled
      */
     private Selection select(int imageIndex, ImageReadParam param) throws IOException, MediaException {
         try {
@@ -721,6 +722,7 @@ public final class SmaltImageReader extends ImageReader {
      * @param yStep the vertical subsampling
      * @return the picture, at least {@code ceil(width / xStep)} by {@code ceil(height / yStep)}
      * @throws IOException if the input cannot be read
+     * @throws MediaException if the content cannot be handled
      */
     private Picture decode(int width, int height, int xStep, int yStep) throws IOException, MediaException {
         try {

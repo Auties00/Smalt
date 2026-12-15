@@ -97,7 +97,8 @@ final class SampleAesDecryptor {
      * @param length the carried length of the NAL unit
      * @param fileOffset the offset of the transport packet that started the PES packet holding the slice
      * @return the length of the decrypted slice in {@link #slice()}
-     * @throws MediaException.Unsupported if no key is known for the PES packet
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if no key is known for the PES packet
      */
     int slice(byte[] data, int offset, int length, long fileOffset) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -149,7 +150,7 @@ final class SampleAesDecryptor {
      * @param length the frame length, header included
      * @param header the header length, 7 or 9 bytes
      * @param fileOffset the offset of the transport packet that started the PES packet holding the frame
-     * @throws MediaException.Unsupported if no key is known for the PES packet
+     * @throws MediaException.Unsupported.Feature if no key is known for the PES packet
      */
     void adts(byte[] data, int offset, int length, int header, long fileOffset)
             throws MediaException.Unsupported.Feature {
@@ -170,7 +171,7 @@ final class SampleAesDecryptor {
      * @param fileOffset the offset of the transport packet that started the PES packet holding the frame
      * @param corrupt whether a damaged PES packet contributed to the frame, which then does not check the key
      * @throws MediaException.Malformed if the first syncframe the key decrypts fails its CRC
-     * @throws MediaException.Unsupported if no key is known for the PES packet
+     * @throws MediaException.Unsupported.Feature if no key is known for the PES packet
      */
     void ac3(byte[] data, int offset, int length, long fileOffset, boolean corrupt) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {

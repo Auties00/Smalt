@@ -69,6 +69,7 @@ final class BlackPreservingIntents {
      * @return the pipeline
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline kOnly(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);
@@ -109,6 +110,7 @@ final class BlackPreservingIntents {
      * @return the pipeline
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline kPlane(Linker.Node[] nodes) throws MediaException {
         var last = lastPreserved(nodes);
@@ -230,6 +232,7 @@ final class BlackPreservingIntents {
      * @param table the CMYK to CMYK samples
      * @return the pipeline
      * @throws MediaException.Malformed if a device link lacks its table
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private static Pipeline finish(Linker.Node[] nodes, int last, int[] table) throws MediaException {
         var grid = new int[]{GRID_POINTS, GRID_POINTS, GRID_POINTS, GRID_POINTS};

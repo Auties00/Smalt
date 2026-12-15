@@ -65,7 +65,7 @@ public record OpusHeader(int version, int channels, int preSkip, long inputSampl
      * @return the header
      * @throws MediaException.Malformed if the header is truncated, lacks its signature or is
      * inconsistent
-     * @throws MediaException.Unsupported if the major version is not 0
+     * @throws MediaException.Unsupported.Feature if the major version is not 0
      * @throws MediaException.LimitExceeded if the channel count exceeds
      * {@link MediaLimits#maxChannels()}
      */
@@ -107,7 +107,7 @@ public record OpusHeader(int version, int channels, int preSkip, long inputSampl
      * @return the header
      * @throws MediaException.Malformed if the header is truncated, lacks its signature or
      * declares zero channels
-     * @throws MediaException.Unsupported if the major version is not 0
+     * @throws MediaException.Unsupported.Feature if the major version is not 0
      */
     public static OpusHeader parseLenient(byte[] data)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

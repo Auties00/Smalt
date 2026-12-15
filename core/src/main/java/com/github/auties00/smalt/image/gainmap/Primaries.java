@@ -70,6 +70,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      * @return the primaries
      * @throws MediaException.Malformed if the profile is damaged
      * @throws MediaException.Unsupported if the profile is not an RGB profile
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Primaries of(ColorProfile profile) throws MediaException {
         if (profile == null || profile.isSrgb()) {
@@ -287,7 +288,7 @@ record Primaries(double[] xy, ColorPrimaries cicp) {
      *
      * @param m the matrix, row-major
      * @return the inverse
-     * @throws MediaException.Unsupported if the matrix is singular, as primaries that span no color space
+     * @throws MediaException.Unsupported.Feature if the matrix is singular, as primaries that span no color space
      */
     static double[] invert(double[] m) throws MediaException.Unsupported.Feature {
         var c00 = m[4] * m[8] - m[5] * m[7];

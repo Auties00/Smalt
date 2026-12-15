@@ -90,6 +90,7 @@ final class ChannelSplit {
      * @return the merged picture
      * @throws IllegalArgumentException if the number of pictures differs from the layout's channel count, or a
      * picture is not a single-channel {@link ChannelPicture} of the size and sample type of the first one
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static ChannelPicture merge(PixelLayout layout, List<? extends Picture> channels)
             throws MediaException.CapacityExceeded {
@@ -159,6 +160,8 @@ final class ChannelSplit {
      * @param height the height the picture must have
      * @return the values, row after row, at the returned depth
      * @throws IllegalArgumentException if the picture is not {@code width} by {@code height}
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static Values alphaValues(Picture alpha, int width, int height) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
@@ -193,6 +196,7 @@ final class ChannelSplit {
      * @param alpha the alpha values, row after row
      * @return the picture with the alpha, as {@link ImageOps#putAlpha(Picture, Picture)} describes
      * @throws MediaException.Unsupported if the picture is a channel picture with premultiplied alpha
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static Picture putAlpha(Picture picture, Values alpha)
             throws MediaException.Unsupported, MediaException.CapacityExceeded {
@@ -246,7 +250,8 @@ final class ChannelSplit {
      * @param picture the channel picture
      * @param alpha the alpha values
      * @return the new picture, of the same sample type
-     * @throws MediaException.Unsupported if the picture has premultiplied alpha
+     * @throws MediaException.Unsupported.Feature if the picture has premultiplied alpha
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static ChannelPicture putAlpha(ChannelPicture picture, Values alpha)
             throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {

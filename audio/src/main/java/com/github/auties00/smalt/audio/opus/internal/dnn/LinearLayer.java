@@ -88,7 +88,7 @@ final class LinearLayer {
      * @param nbInputs the number of inputs
      * @param nbOutputs the number of outputs
      * @return the layer
-     * @throws IllegalStateException if a named array is missing or has the wrong size
+     * @throws InternalError if a named array is missing or has the wrong size (a broken bundled model)
      */
     static LinearLayer of(WeightBlob blob, String bias, String subias, String weights, String floatWeights,
                           String weightsIdx, String diag, String scale, int nbInputs, int nbOutputs) {
@@ -125,11 +125,12 @@ final class LinearLayer {
      * Checks a sparse block index and counts its blocks ({@code find_idx_check}).
      *
      * @return the total number of 4-input blocks
-     * @throws IllegalStateException if the index is missing or does not cover the outputs in groups of 8
+     * @throws InternalError if the index is missing or does not cover the outputs in groups of 8 (a broken bundled
+     * model)
      */
     private static int checkIndex(int[] idx, int nbIn, int nbOut, String name) {
         if (idx == null) {
-            throw new IllegalStateException("missing DNN weight array " + name);
+            throw new InternalError("missing DNN weight array " + name);
         }
         var total = 0;
         var pos = 0;
@@ -137,12 +138,12 @@ final class LinearLayer {
         while (remain > 0) {
             var blocks = idx[pos++];
             if (blocks < 0 || remain < blocks + 1) {
-                throw new IllegalStateException("malformed DNN sparse index " + name);
+                throw new InternalError("malformed DNN sparse index " + name);
             }
             for (var i = 0; i < blocks; i++) {
                 var p = idx[pos++];
                 if (p + 3 >= nbIn || (p & 3) != 0) {
-                    throw new IllegalStateException("malformed DNN sparse index " + name);
+                    throw new InternalError("malformed DNN sparse index " + name);
                 }
             }
             nbOut -= 8;
@@ -150,7 +151,7 @@ final class LinearLayer {
             total += blocks;
         }
         if (nbOut != 0) {
-            throw new IllegalStateException("malformed DNN sparse index " + name);
+            throw new InternalError("malformed DNN sparse index " + name);
         }
         return total;
     }

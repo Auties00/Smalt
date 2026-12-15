@@ -22,7 +22,6 @@ import com.github.auties00.smalt.internal.heif.HeifStills;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
-import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 
@@ -59,6 +58,7 @@ final class StillDecoder {
          * @throws MediaException.Malformed if the data is corrupt
          * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.LimitExceeded if the data exceeds the limits
+         * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
          */
         void accept(int index, Av1Picture frame)
                 throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -86,6 +86,7 @@ final class StillDecoder {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -96,7 +97,7 @@ final class StillDecoder {
     /**
      * Reconstructs a region of a coded image item after its clean aperture.
      *
-     * <p>The picture equals the region of the picture {@link #decode(MediaSource, HeifFile, StillPlan, MediaLimits,
+     * <p>The picture equals the region of the picture {@link #decode(Input, HeifFile, StillPlan, MediaLimits,
      * boolean)} returns, as {@link ImageOps#crop(Picture, Region)} crops it. A grid decodes only the grid images
      * that intersect the region, and the alpha images that cover them, and the limits bound those rather than the
      * whole grid; a single coded item decodes whole and is cropped.
@@ -113,6 +114,7 @@ final class StillDecoder {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -135,6 +137,7 @@ final class StillDecoder {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> Picture reconstruct(Input<X, Y, ?> source, HeifFile file,
@@ -274,6 +277,7 @@ final class StillDecoder {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tile is corrupt or does not match the grid
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> Canvas decodeGrid(Input<X, Y, ?> source, HeifFile file,
@@ -484,6 +488,7 @@ final class StillDecoder {
      * @param limits the bounds
      * @param width the width of the whole image
      * @param height the height of the whole image
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the plane exceeds the limits
      */
     private static void checkResampled(MediaLimits limits, int width, int height)
@@ -502,7 +507,10 @@ final class StillDecoder {
      * @param width the width of the whole image
      * @param height the height of the whole image
      * @param limits the bounds of the resampled alpha plane
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the alpha plane resampled to the whole image exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static void writeAlphaWindow(Canvas canvas, Av1Picture frame, HeifRegions.Window window, int width,
             int height, MediaLimits limits)

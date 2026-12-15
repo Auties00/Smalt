@@ -22,6 +22,7 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * @return the tags
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     MediaTags read() throws IOException, MediaException, InterruptedException;
@@ -35,6 +36,7 @@ public sealed interface TagFile permits CafTagFile, FlacTagFile, Id3StreamTagFil
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     EditPlan plan(MediaTags tags, TagWriteOptions options) throws IOException, MediaException, InterruptedException;

@@ -98,6 +98,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the configuration is missing or a header is invalid
      * @throws MediaException.Unsupported if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public VorbisDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
@@ -118,6 +119,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the configuration is missing or a header is invalid
      * @throws MediaException.Unsupported if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds the options' limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public VorbisDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits(), VorbisKernel.INSTANCE);
@@ -132,7 +134,7 @@ public final class VorbisDecoder implements AudioDecoder {
      * @param kernel the DSP kernel
      * @throws IllegalArgumentException if the track's codec is not {@link Codec#VORBIS}
      * @throws MediaException.Malformed if the configuration is missing or a header is invalid
-     * @throws MediaException.Unsupported if a header uses a reserved type value
+     * @throws MediaException.Unsupported.Feature if a header uses a reserved type value
      * @throws MediaException.LimitExceeded if the stream exceeds {@code limits}
      */
     VorbisDecoder(AudioTrack track, MediaLimits limits, VorbisKernel kernel) throws MediaException.Malformed,

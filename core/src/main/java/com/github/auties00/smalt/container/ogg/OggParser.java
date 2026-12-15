@@ -788,6 +788,7 @@ final class OggParser {
          * appending segment by segment would grow or reject it.
          *
          * @param needed the packet size up to the end of the current segment
+         * @throws MediaException.Malformed if the input is corrupt
          * @throws MediaException.LimitExceeded if a larger buffer exceeds the limits
          */
         private void reserve(long needed) throws MediaException.Malformed, MediaException.LimitExceeded {

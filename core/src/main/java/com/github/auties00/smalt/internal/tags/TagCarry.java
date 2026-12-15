@@ -102,6 +102,7 @@ public final class TagCarry {
      * @param limits the bounds of the read
      * @return the tags, keyed by the input's track identifiers
      * @throws IOException if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(MediaSource input, Demuxer demuxer, MediaLimits limits) throws IOException,
@@ -382,7 +383,6 @@ public final class TagCarry {
      * @throws IllegalArgumentException if the muxer rejects a value that must be written as invalid
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the muxer rejects a value that must be written
-     * @throws MediaException.LimitExceeded if a value that must be written exceeds a limit
      * @throws MediaException.CapacityExceeded if a value that must be written outgrows what the container holds
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */

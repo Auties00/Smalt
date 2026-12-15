@@ -34,7 +34,6 @@ import com.github.auties00.smalt.internal.heif.HeifUncompressed;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
-import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 
 import java.util.ArrayList;
@@ -189,6 +188,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -199,7 +199,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
     /**
      * Reconstructs a region of an image item after its clean aperture.
      *
-     * <p>The picture equals the region of the picture {@link #decode(MediaSource, HeifFile, HeifItem, MediaLimits,
+     * <p>The picture equals the region of the picture {@link #decode(Input, HeifFile, HeifItem, MediaLimits,
      * boolean)} returns, as {@link com.github.auties00.smalt.image.ops.ImageOps#crop(Picture, Region)} crops it. A
      * grid of coded images decodes only the grid images that intersect the region, and the limits bound those
      * rather than the whole grid; any other item is reconstructed whole and cropped.
@@ -217,6 +217,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -265,6 +266,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if the item is corrupt
      * @throws MediaException.Unsupported if the item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source,
@@ -301,7 +303,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * Rejects an item with an essential property this decoder does not implement.
      *
      * @param item the item to check
-     * @throws MediaException.Unsupported if such a property is associated, or an {@code rref}
+     * @throws MediaException.Unsupported.Feature if such a property is associated, or an {@code rref}
      * property requires references this decoder does not follow
      */
     static void requireSupported(HeifItem item) throws MediaException.Unsupported.Feature {
@@ -327,7 +329,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * essential property this decoder does not implement.
      *
      * @param item the item to check
-     * @throws MediaException.Unsupported if the item cannot be reconstructed
+     * @throws MediaException.Unsupported.Feature if the item cannot be reconstructed
      */
     static void requireDecodable(HeifItem item) throws MediaException.Unsupported.Feature {
         if (!CODED_TYPES.contains(item.type()) && !isDerived(item)) {
@@ -391,6 +393,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * derivation and has only supported essential properties, or else the first one coded with AV1
      * that the AVIF {@link HeifImageCodec} at hand reconstructs, or {@code null}
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifItem alphaOf(Input<X, Y, ?> source, HeifFile file,
@@ -953,6 +956,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * grid
      * @return the window of the grid images that intersect the rectangle, or the whole grid
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws ChannelTiles if a tile decodes to a channel picture, which the grid stitches as derived inputs
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -1112,6 +1116,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
          * @param hasAlpha whether the canvas needs an alpha plane
          * @return the canvas
          * @throws MediaException.Malformed if the tile differs from the others in layout or depth
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
          */
         private HeifCanvas canvas(CodedFrame frame, int width, int height, boolean wide, boolean hasAlpha)
                 throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -1345,6 +1350,8 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @param w the region width
      * @param h the region height
      * @throws MediaException.Malformed if the input has another layout than the canvas
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static void place(HeifItem item, ChannelPicture canvas, ChannelPicture input, int x, int y, int w, int h)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
@@ -1446,6 +1453,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @return the output image of its input
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item does not have exactly one input
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private Picture identity(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {

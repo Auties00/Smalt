@@ -163,6 +163,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static VideoReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -182,6 +183,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static VideoReader open(MediaSource source, VideoDecoderOptions options) throws IOException, MediaException,
@@ -254,6 +256,7 @@ public final class VideoReader implements AutoCloseable {
      * {@code null} at the end of the track
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if {@value #MAX_CONSECUTIVE_FAILURES} consecutive packets are corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public VideoFrame read() throws IOException, MediaException, InterruptedException {
@@ -303,6 +306,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is {@code false})
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt or the track's configuration is
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
@@ -332,6 +336,7 @@ public final class VideoReader implements AutoCloseable {
      * @return the next frame that is due, or {@code null} when none is
      * @throws MediaException.Malformed if too many consecutive packets are corrupt, or the frames left at the end of
      * a stream are
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private VideoFrame poll() throws MediaException {
         try {

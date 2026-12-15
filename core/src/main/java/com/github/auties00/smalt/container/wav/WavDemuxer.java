@@ -366,6 +366,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a valid WAVE file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public WavDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -381,6 +382,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a valid WAVE file
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public WavDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -893,8 +895,8 @@ public final class WavDemuxer implements Demuxer {
      * @param format the parsed {@code fmt } chunk
      * @param bytes the {@code fmt } chunk body as stored
      * @param header receives the codec, the configuration and the block size
-     * @throws MediaException.Unsupported if the format declares no average byte rate, without which the data cannot
-     * be timed
+     * @throws MediaException.Unsupported.Feature if the format declares no average byte rate, without which the data
+     * cannot be timed
      */
     private static void parseOpaque(WaveFormat format, byte[] bytes, Header header)
             throws MediaException.Unsupported.Feature {
@@ -971,9 +973,9 @@ public final class WavDemuxer implements Demuxer {
      * @param header receives the codec, the frame layout and the configuration
      * @throws MediaException.Malformed if the format has no channels, or its block alignment or G.726 code size is
      * invalid
-     * @throws MediaException.Unsupported if the format uses a variant that is not readable: IMA ADPCM of other than 2
-     * to 5 bits per sample, Microsoft or Yamaha ADPCM of other than 4, GSM 06.10 in blocks of other than 65 bytes,
-     * G.722, G.726 or GSM 06.10 of more than one channel, Yamaha ADPCM of more than two
+     * @throws MediaException.Unsupported.Feature if the format uses a variant that is not readable: IMA ADPCM of other
+     * than 2 to 5 bits per sample, Microsoft or Yamaha ADPCM of other than 4, GSM 06.10 in blocks of other than 65
+     * bytes, G.722, G.726 or GSM 06.10 of more than one channel, Yamaha ADPCM of more than two
      */
     private static void parseAdpcm(WaveFormat format, Header header)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -1343,7 +1345,8 @@ public final class WavDemuxer implements Demuxer {
      * @param tag the format tag
      * @param containerBytes the sample container size in bytes
      * @return the codec
-     * @throws MediaException.Unsupported if the combination is not decodable
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the combination is not decodable
      */
     private static Codec codec(int tag, int containerBytes) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {

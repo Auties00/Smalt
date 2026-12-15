@@ -589,6 +589,7 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Malformed if the NAL unit is corrupt
      * @throws MediaException.Unsupported if the stream uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void decodeNal(byte[] data, int offset, int length) throws MediaException {
         if (length < 2) {
@@ -664,7 +665,7 @@ public final class HevcDecoderEngine {
      * @param data the buffer holding the NAL unit
      * @param offset the index of the NAL unit header
      * @param length the NAL unit length in bytes
-     * @throws MediaException.Unsupported if the stream carries profile 5 reference processing units
+     * @throws MediaException.Unsupported.Feature if the stream carries profile 5 reference processing units
      */
     private void checkDolbyVision(int type, byte[] data, int offset, int length)
             throws MediaException.Unsupported.Feature {
@@ -733,7 +734,7 @@ public final class HevcDecoderEngine {
     /**
      * Throws the failure {@link #finishPictureDeferred()} kept, if any.
      *
-     * @throws MediaException the kept failure
+     * @throws MediaException if {@link #finishPictureDeferred()} kept one
      */
     private void throwDeferred() throws MediaException {
         var failure = deferred;
@@ -2154,6 +2155,7 @@ public final class HevcDecoderEngine {
      * @param frame the current picture
      * @throws MediaException.Malformed if an active reference layer has no picture in the access
      * unit
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void buildInterLayerSet(LayerState state, HevcSliceHeader header, HevcFrame frame)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -3164,6 +3166,7 @@ public final class HevcDecoderEngine {
      * unit.
      *
      * @throws MediaException.Malformed if a slice of the picture was corrupt or its hash mismatched
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void finishPicture() throws MediaException {
         var frame = current;

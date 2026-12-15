@@ -41,7 +41,7 @@ public final class StreamMerge implements AutoCloseable {
          *
          * @return {@code true} when the demuxer has more packets to read, {@code false} when the stream has ended
          * @throws IOException if reading the source fails
-         * @throws com.github.auties00.smalt.exception.MediaException if loading fails
+         * @throws MediaException if loading fails
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         boolean refill() throws IOException, MediaException, InterruptedException;
@@ -290,6 +290,7 @@ public final class StreamMerge implements AutoCloseable {
     /**
      * {@return the duration of the longest stream, in microseconds, or -1 when none reports one}
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
@@ -308,6 +309,7 @@ public final class StreamMerge implements AutoCloseable {
      *
      * @return the packet, with its renumbered track identifier and moved timestamps, or {@code null} at the end
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet read() throws IOException, MediaException, InterruptedException {
@@ -431,6 +433,7 @@ public final class StreamMerge implements AutoCloseable {
      * @param micros the presentation time
      * @throws UnsupportedOperationException if a stream cannot seek
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

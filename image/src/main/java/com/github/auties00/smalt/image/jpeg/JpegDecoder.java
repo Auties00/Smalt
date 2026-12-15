@@ -122,6 +122,7 @@ public final class JpegDecoder {
      * @return the summary; a JPEG has one frame and no alpha
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -140,6 +141,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header, or ends before
      * its frame header
      * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -157,6 +159,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -265,6 +268,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
@@ -285,6 +289,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
@@ -301,6 +306,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the stream is invalid or holds no decodable data
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -320,6 +326,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
@@ -351,6 +358,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its gain map image is invalid
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
@@ -370,6 +378,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its gain map image is invalid
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
@@ -387,6 +396,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its gain map image is invalid
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
@@ -441,6 +451,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeHdr(MediaSource, ImageDecoderOptions)
      */
@@ -487,6 +498,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of another profile or part, or a layer
      * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<DecodedImage> decodeHdr(MediaSource source, ImageDecoderOptions options)
@@ -507,6 +519,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or its extension layer is invalid
      * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodeHdr(MemoryMediaSource, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source) throws MediaException {
@@ -525,6 +538,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of another profile or part, or a layer
      * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
@@ -564,6 +578,7 @@ public final class JpegDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws IOException, MediaException,
@@ -588,6 +603,7 @@ public final class JpegDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
@@ -607,6 +623,7 @@ public final class JpegDecoder {
      * @return the images, as {@link #auxiliaryImages(MediaSource, MediaLimits)} describes
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
@@ -621,6 +638,7 @@ public final class JpegDecoder {
      * @return the images in file order, indexed from 0; empty for a file of one image
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
             throws MediaException {
@@ -654,6 +672,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
@@ -676,6 +695,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or the image is invalid
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
@@ -698,6 +718,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or the image is invalid
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
@@ -717,6 +738,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the file or the image is invalid
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
                                                     ImageDecoderOptions options) throws MediaException {

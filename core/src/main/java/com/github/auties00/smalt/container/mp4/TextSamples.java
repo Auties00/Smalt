@@ -50,8 +50,10 @@ final class TextSamples {
          * @param time the sample time in track time-base units
          * @param duration the sample duration in track time-base units, positive
          * @param subsamples the sizes of the sample's sub-samples, or {@code null} when it has none
+         * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the data is corrupt
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
                 throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException;
@@ -145,6 +147,8 @@ final class TextSamples {
      * @throws IllegalArgumentException if the packet of a TTML track starts before zero or before
      * the previous one ends
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void offer(Packet packet) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
@@ -216,6 +220,8 @@ final class TextSamples {
      * @throws IllegalArgumentException if the document starts before zero or before the previous
      * sample ends
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void addDocument(Packet packet, long start, long end) throws IOException, MediaException.Malformed,

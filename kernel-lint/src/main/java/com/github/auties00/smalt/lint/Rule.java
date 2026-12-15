@@ -56,6 +56,19 @@ public enum Rule {
     /** A transcendental {@code java.lang.Math} method, in a method whose suppression does not name this rule. */
     STRICT_MATH("strict-math", "calls a Math method whose result may depend on the platform",
             "call the StrictMath method of the same name"),
+    /**
+     * A {@code try} block (an exception table entry) in a method of a {@code Vector*} class other than a constructor,
+     * a class initializer or a {@code KernelSetup} method.
+     */
+    KERNEL_HANDLER("kernel-handler", "has an exception handler, which adds an exit edge to the kernel's loops and "
+            + "counts toward the bytecode C2 inlines; guards belong at the entry point that calls the kernel",
+            "validate before the kernel and move the try block to its caller"),
+    /**
+     * An {@code athrow} in a method of a {@code Vector*} class other than a constructor, a class initializer or a
+     * {@code KernelSetup} method.
+     */
+    KERNEL_THROW("kernel-throw", "throws, so it checks its input inside the kernel instead of at the entry point that "
+            + "calls it", "check the arguments and the input before the kernel runs"),
     /** A suppression without a reason, or naming an unknown rule. */
     BAD_SUPPRESSION("bad-suppression", "carries a KernelLintSuppress that names no known rule or gives no reason",
             "name a rule id and say why the rule does not apply"),

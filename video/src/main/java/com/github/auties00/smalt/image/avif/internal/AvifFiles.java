@@ -99,6 +99,8 @@ public final class AvifFiles {
      * fails and the image the file shows has a coding of that family
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file breaks a rule of the AVIF container
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifFile parse(Input<X, Y, ?> source, MediaLimits limits,
@@ -131,7 +133,8 @@ public final class AvifFiles {
      * @return the HEIC codec when the image the file shows has a coding of that family, or {@code null} to decode
      * the file here
      * @throws X if reading the input fails
-     * @throws MediaException.Unsupported if the image has such a coding and the HEIC decoder is not at hand
+     * @throws MediaException.Unsupported.MissingProvider if the image has such a coding and the HEIC decoder is not at
+     * hand
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifImageCodec foreign(Input<X, Y, ?> source,
@@ -186,6 +189,7 @@ public final class AvifFiles {
      * thumbnail and that this decoder reconstructs, or {@code primary}
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if such a sample transform item is malformed
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifItem shown(Input<X, Y, ?> source, HeifFile file,
@@ -216,6 +220,7 @@ public final class AvifFiles {
      * orientation, which comes from the transformative properties of the shown item or
      * from the track matrix of a sequence
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
@@ -264,6 +269,7 @@ public final class AvifFiles {
      * @throws MediaException.Malformed if the item declares no valid size or is inconsistent
      * @throws MediaException.Unsupported if the item cannot be reconstructed
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> ImageInfo probeItem(Input<X, Y, ?> source, HeifFile file,
@@ -283,6 +289,7 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item is missing or inconsistent
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> void requireDecodable(Input<X, Y, ?> source, HeifFile file,
@@ -304,6 +311,7 @@ public final class AvifFiles {
      * @param depth the number of derived images reconstructed on the way to the item
      * @return the picture
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source,
@@ -325,6 +333,7 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item declares no valid size or is inconsistent
      * @throws MediaException.Unsupported if the item cannot be reconstructed
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> ImageInfo stillInfo(Input<X, Y, ?> source, HeifFile file,
@@ -347,6 +356,8 @@ public final class AvifFiles {
      * @return the geometry
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item declares no valid size
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifGeometry geometry(Input<X, Y, ?> source,
@@ -370,6 +381,7 @@ public final class AvifFiles {
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
@@ -417,6 +429,7 @@ public final class AvifFiles {
      * @return the decoded image with the item's own metadata
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeItem(Input<X, Y, ?> source,
@@ -441,6 +454,7 @@ public final class AvifFiles {
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodeStill(Input<X, Y, ?> source,
@@ -672,6 +686,7 @@ public final class AvifFiles {
      * @param options the limits and the bit depth choice
      * @return the gain map, or empty when the file shows a sequence or has no tone map item that counts
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
@@ -703,6 +718,7 @@ public final class AvifFiles {
      * @param limits the bounds
      * @return the images, empty for a file that shows a sequence
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(
@@ -726,6 +742,7 @@ public final class AvifFiles {
      * @return the image, with the orientation of its own transformative properties and the color of its own
      * {@code colr} property, or {@code null} when the file lists no image of that index
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
@@ -800,6 +817,7 @@ public final class AvifFiles {
      * @return the reader: the sequence when the file has one, otherwise the shown still image as
      * one frame shown for zero microseconds and played once; both can seek
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)

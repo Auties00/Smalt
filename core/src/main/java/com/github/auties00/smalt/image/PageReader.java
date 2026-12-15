@@ -38,6 +38,7 @@ public interface PageReader extends AutoCloseable {
      * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the page headers are corrupt
      * @throws MediaException.Unsupported if the page uses a feature the decoder lacks
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     ImageInfo probe(int index) throws IOException, MediaException, InterruptedException;
@@ -52,6 +53,7 @@ public interface PageReader extends AutoCloseable {
      * @throws MediaException.Malformed     if the page is corrupt
      * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     DecodedImage read(int index) throws IOException, MediaException, InterruptedException;

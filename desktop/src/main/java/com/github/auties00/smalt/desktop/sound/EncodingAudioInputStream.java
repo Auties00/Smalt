@@ -57,6 +57,8 @@ final class EncodingAudioInputStream extends AudioInputStream {
      * for
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if no encoder of the codec is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static EncodingAudioInputStream open(AudioInputStream source, EncodedFiles.Target target, int outputRate,
                                          int outputChannels) throws IOException, MediaException.Unsupported,

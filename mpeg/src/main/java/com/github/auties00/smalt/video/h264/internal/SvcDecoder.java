@@ -290,7 +290,8 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * that fails to decode counts as a loss of stream data for the pictures after it.
      *
      * @throws MediaException.Malformed if the access unit cannot be decoded
-     * @throws MediaException.Unsupported if a layer uses a coding the decoder does not support
+     * @throws MediaException.Unsupported.Feature if a layer uses a coding the decoder does not support
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void endAccessUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
@@ -664,7 +665,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * Rejects a layer representation coded in a way the decoder does not support.
      *
      * @param rep the layer representation
-     * @throws MediaException.Unsupported if the layer is not a 4:2:0 8-bit layer
+     * @throws MediaException.Unsupported.Feature if the layer is not a 4:2:0 8-bit layer
      */
     private static void checkSupported(SvcRepresentation rep) throws MediaException.Unsupported.Feature {
         var sps = rep.sps;

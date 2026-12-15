@@ -146,6 +146,7 @@ public final class HeicStillEncoder {
      * @return the prepared image
      * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
      * the identity matrix on an image that is not 4:4:4 or, with automatic chroma, not lossless
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static EncodeImage prepare(Picture picture, HeicEncoderOptions options) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
@@ -334,6 +335,7 @@ public final class HeicStillEncoder {
      * @param options the encoder settings
      * @return the file
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
      * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
      */
@@ -354,6 +356,7 @@ public final class HeicStillEncoder {
      * @return the file
      * @throws IllegalArgumentException if a gain map metadata value is too large for a 32-bit fraction
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
      * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
      */

@@ -172,8 +172,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param x11 the bindings
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws CaptureException if the X server cannot be reached or the screen lies
-     * outside the root window
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached or a call to it fails
+     * @throws CaptureException.DeviceUnavailable if the screen lies outside the root window
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
@@ -189,8 +189,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param name the display name, or {@code null} for the one {@code DISPLAY} names
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws CaptureException if the X server cannot be reached or the screen lies
-     * outside the root window
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached or a call to it fails
+     * @throws CaptureException.DeviceUnavailable if the screen lies outside the root window
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
@@ -207,8 +207,8 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param options the region and pointer settings
      * @param shm whether to grab through MIT-SHM when the server offers it
      * @return the grabber
-     * @throws CaptureException if the X server cannot be reached or the screen lies
-     * outside the root window
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached or a call to it fails
+     * @throws CaptureException.DeviceUnavailable if the screen lies outside the root window
      * @throws CaptureException.Unsupported if the screen's pixel format is not a TrueColor format of
      * 16, 24 or 32 bits per pixel, or the screen or the part of the region on it is smaller than 2x2
      */
@@ -398,7 +398,7 @@ final class X11ScreenGrabber implements ScreenGrabber {
      * @param request the failed request
      * @param error the recorded X error code, or {@code 0}
      * @return {@code null} when the screen no longer exists
-     * @throws CaptureException when the screen still exists
+     * @throws CaptureException.DeviceFailure when the screen still exists
      */
     private YuvPicture failed(String request, int error) throws CaptureException.DeviceFailure {
         if (X11ErrorTrap.broken(display)) {

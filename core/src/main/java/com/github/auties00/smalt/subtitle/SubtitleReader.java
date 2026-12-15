@@ -125,6 +125,7 @@ public final class SubtitleReader implements AutoCloseable {
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no text
      *                                    subtitle track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static SubtitleReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -142,6 +143,7 @@ public final class SubtitleReader implements AutoCloseable {
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      *                                    selected text subtitle track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static SubtitleReader open(MediaSource source, SubtitleReaderOptions options) throws IOException,
@@ -249,6 +251,7 @@ public final class SubtitleReader implements AutoCloseable {
      * @return the cue, or {@code null} after the last one
      * @throws IOException        if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SubtitleCue read() throws IOException, MediaException, InterruptedException {
@@ -306,6 +309,7 @@ public final class SubtitleReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Unsupported if seeking to this target needs data the container can no longer read
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

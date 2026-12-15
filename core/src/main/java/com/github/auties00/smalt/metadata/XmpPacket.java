@@ -191,6 +191,7 @@ public final class XmpPacket {
      * @throws MediaException.Malformed if the bytes are not well-formed XML, hold a character reference to a character
      * XML cannot hold, or hold no {@code rdf:RDF} element
      * @throws MediaException.LimitExceeded if the packet exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static XmpPacket parse(byte[] xml) throws MediaException {
         return parse(xml, MediaLimits.DEFAULT);
@@ -208,6 +209,7 @@ public final class XmpPacket {
      * XML cannot hold, or hold no {@code rdf:RDF} element
      * @throws MediaException.LimitExceeded if the elements of the packet nest deeper than
      * {@link MediaLimits#maxDepth()} or number more than {@link MediaLimits#maxEntries()}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static XmpPacket parse(byte[] xml, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(xml, "xml");
@@ -225,6 +227,7 @@ public final class XmpPacket {
      * @throws MediaException.Malformed if the text is not well-formed XML, holds a character reference to a character
      * XML cannot hold, or holds no {@code rdf:RDF} element
      * @throws MediaException.LimitExceeded if the packet exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static XmpPacket parse(String xml) throws MediaException {
         return parse(xml, MediaLimits.DEFAULT);
@@ -242,6 +245,7 @@ public final class XmpPacket {
      * XML cannot hold, or holds no {@code rdf:RDF} element
      * @throws MediaException.LimitExceeded if the elements of the packet nest deeper than
      * {@link MediaLimits#maxDepth()} or number more than {@link MediaLimits#maxEntries()}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static XmpPacket parse(String xml, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(xml, "xml");

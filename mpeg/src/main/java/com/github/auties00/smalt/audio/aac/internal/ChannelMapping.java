@@ -106,6 +106,7 @@ public final class ChannelMapping {
      * @param slotTags the instance tag of each slot, {@code -1} to match by order
      * @param speakers the loudspeaker of each coded channel
      * @param limits the resource limits
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
     private ChannelMapping(int[] slotTypes, int[] slotTags, Speaker[] speakers, MediaLimits limits)
@@ -169,6 +170,7 @@ public final class ChannelMapping {
      * @param config the program configuration
      * @param limits the resource limits
      * @return the mapping
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
     public static ChannelMapping ofProgram(ProgramConfig config, MediaLimits limits) throws MediaException.Malformed,
@@ -352,6 +354,7 @@ public final class ChannelMapping {
      * @param types the element types in coding order
      * @param limits the resource limits
      * @return the mapping
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      */
     public static ChannelMapping infer(int[] types, MediaLimits limits) throws MediaException.Malformed,

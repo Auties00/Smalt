@@ -81,6 +81,7 @@ public final class LocationInformation {
      * @param coordinates the ISO 6709 coordinates
      * @return the box, header included
      * @throws IllegalArgumentException if the coordinates are not ISO 6709 coordinates in range
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static byte[] box(byte[] template, int payload, int end, String coordinates)
             throws MediaException.CapacityExceeded {

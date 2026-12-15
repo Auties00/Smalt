@@ -57,7 +57,7 @@ final class BmpFile<X extends Exception, Y extends Exception> implements ImageFi
      * @param limits the resource bounds
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the headers are invalid
-     * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws MediaException.Unsupported.Feature if the file uses an unknown compression
      * @throws Y if the thread is interrupted while it waits for the input
      */
     BmpFile(Input<X, Y, ?> source, MediaLimits limits)

@@ -85,6 +85,7 @@ public final class OpusPackets {
      * @throws IllegalArgumentException if {@code length} is zero
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if a code 3 packet lacks its frame count byte
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static int frames(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
@@ -108,6 +109,7 @@ public final class OpusPackets {
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if a code 3 packet lacks its frame count byte or the packet
      * is longer than 120 ms
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static int samples(byte[] packet, int offset, int length, int sampleRate) throws MediaException {
         checkPacket(packet, offset, length);
@@ -135,6 +137,7 @@ public final class OpusPackets {
      * @throws IllegalArgumentException if {@code length} is zero
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet framing is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static boolean hasInbandFec(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
@@ -156,6 +159,7 @@ public final class OpusPackets {
      * @throws IllegalArgumentException if {@code length} is zero
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet framing or its padding extensions are invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static boolean hasDred(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);
@@ -179,6 +183,7 @@ public final class OpusPackets {
      * @throws IllegalArgumentException if {@code packets} is empty
      * @throws MediaException.Malformed if a packet is invalid, differs in configuration from the
      * first, or the frames exceed 120 ms
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] merge(List<byte[]> packets) throws MediaException {
         Objects.requireNonNull(packets, "packets");
@@ -248,6 +253,7 @@ public final class OpusPackets {
      * @throws IllegalArgumentException if {@code length} is zero
      * @throws IndexOutOfBoundsException if the packet lies outside {@code packet}
      * @throws MediaException.Malformed if the packet is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<byte[]> split(byte[] packet, int offset, int length) throws MediaException {
         checkPacket(packet, offset, length);

@@ -190,6 +190,7 @@ final class MatroskaTagFile implements TagFile {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the EBML header or the segment is missing
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     MatroskaTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
@@ -819,6 +820,7 @@ final class MatroskaTagFile implements TagFile {
      * @param options the write options
      * @return the plan
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the cues exceed the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */

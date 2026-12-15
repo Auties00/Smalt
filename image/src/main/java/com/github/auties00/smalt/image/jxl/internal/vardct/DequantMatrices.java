@@ -144,6 +144,7 @@ public final class DequantMatrices {
      * @param limits the resource bounds
      * @return the matrices
      * @throws MediaException.Malformed if a set is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static DequantMatrices read(JxlBitReader br, int bitDepth, int numLfGroups, MaTree globalTree,
                                        MediaLimits limits) throws MediaException.Malformed,
@@ -192,6 +193,7 @@ public final class DequantMatrices {
      * @param limits the resource bounds
      * @return the parameters
      * @throws MediaException.Malformed if the encoding does not suit the set
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static Params readParams(JxlBitReader br, int set, int bitDepth, int streamIndex, MaTree globalTree,
                                      MediaLimits limits) throws MediaException.Malformed, MediaException.LimitExceeded {

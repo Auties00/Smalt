@@ -69,6 +69,7 @@ public final class SeekableAnimationReader implements AnimationReader {
      * @return the reader
      * @throws NullPointerException if {@code opener} is {@code null} or returns {@code null}
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AnimationReader of(IoSupplier<AnimationReader, MediaException> opener) throws IOException,

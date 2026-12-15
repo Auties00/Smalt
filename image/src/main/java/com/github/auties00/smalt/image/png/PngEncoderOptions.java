@@ -268,7 +268,7 @@ public final class PngEncoderOptions {
      * Checks that a color profile can be written to a PNG datastream.
      *
      * @param colorProfile the profile, or {@code null}
-     * @throws MediaException.Unsupported if it is an ICC profile of a color space other than RGB
+     * @throws MediaException.Unsupported.Feature if it is an ICC profile of a color space other than RGB
      * and gray
      */
     static void checkProfile(ColorProfile colorProfile) throws MediaException.Unsupported.Feature {

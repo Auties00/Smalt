@@ -366,7 +366,8 @@ final class MatroskaTrackEntry {
      * @param limits the limits bounding the codec private data after decompression
      * @return the entry
      * @throws MediaException.Malformed if a child element is corrupt
-     * @throws MediaException.Unsupported if the track is encrypted or uses an unsupported compression
+     * @throws MediaException.Unsupported.Feature if the track is encrypted or uses an unsupported compression
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     static MatroskaTrackEntry parse(EbmlCursor entry, MediaLimits limits) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded {

@@ -174,6 +174,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * maximum is less than its minimum, or bytes follow a version 0 structure
      * @throws MediaException.Unsupported if {@code minimum_version} is not 0, or the backward direction flag is
      * set with a base headroom below the alternate one
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static GainMapMetadata parse(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -262,6 +263,7 @@ public record GainMapMetadata(double baseHeadroom, double alternateHeadroom, Lis
      * {@code hdrgm:GainMapMax}, as the XMP of the primary image of an Ultra HDR file
      * @throws MediaException.Malformed if a property is not a number, a per-channel property has another count
      * than 1 or 3, {@code hdrgm:HDRCapacityMax} is missing, or the values are out of range
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<GainMapMetadata> fromXmp(XmpPacket xmp) throws MediaException {
         Objects.requireNonNull(xmp, "xmp");

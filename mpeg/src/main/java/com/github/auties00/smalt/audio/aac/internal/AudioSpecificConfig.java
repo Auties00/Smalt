@@ -69,8 +69,8 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @param data the configuration bytes
      * @return the configuration
      * @throws MediaException.Malformed if the configuration is truncated or invalid
-     * @throws MediaException.Unsupported if it describes an object type other than AAC Low Complexity (possibly with
-     * SBR or PS)
+     * @throws MediaException.Unsupported.Feature if it describes an object type other than AAC Low Complexity (possibly
+     * with SBR or PS)
      */
     public static AudioSpecificConfig parse(byte[] data) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -171,8 +171,8 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      * @param frameLength the samples per frame, 1024 or 960
      * @param programConfig the program config element of channel configuration 0, or {@code null}
      * @return the configuration bytes
-     * @throws IllegalArgumentException if the rate has no sampling frequency index, or the program config
-     * element is missing for configuration 0 or given for another one
+     * @throws IllegalArgumentException if the rate has no sampling frequency index, or the program config element is
+     * missing for configuration 0 or given for another one
      */
     public static byte[] lowComplexity(int sampleRate, int channelConfiguration, int frameLength,
                                        ProgramConfig programConfig) {
@@ -389,7 +389,7 @@ public record AudioSpecificConfig(int objectType, int sampleRate, int tableIndex
      *
      * @param objectType the core audio object type
      * @throws MediaException.Malformed if the object type is zero or nests another extension
-     * @throws MediaException.Unsupported if the object type is another one
+     * @throws MediaException.Unsupported.Feature if the object type is another one
      */
     private static void checkObjectType(int objectType)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

@@ -1813,6 +1813,7 @@ public final class ImageOps {
      * @throws MediaException.Malformed if a profile is damaged
      * @throws MediaException.Unsupported if a profile cannot be used as source or target
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      * @see ColorTransform
      */
     public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target)
@@ -1833,6 +1834,7 @@ public final class ImageOps {
      * @throws MediaException.Malformed if a profile is damaged
      * @throws MediaException.Unsupported if a profile cannot be used as source or target
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Picture convertColor(Picture picture, ColorProfile source, ColorProfile target,
                                        ColorTransformOptions options) throws MediaException {
@@ -1905,6 +1907,7 @@ public final class ImageOps {
      * @return the sRGB picture; the picture itself if it is an {@link RgbaPicture}
      * @throws MediaException.Unsupported if the picture's color description is not supported
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static RgbaPicture toSrgb(Picture picture)
             throws MediaException {
@@ -1919,6 +1922,7 @@ public final class ImageOps {
      * @return the sRGB picture; the picture itself if it is an {@link RgbaPicture}
      * @throws MediaException.Unsupported if the picture's color description is not supported
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static RgbaPicture toSrgb(Picture picture, ColorTransformOptions options)
             throws MediaException {
@@ -1952,6 +1956,7 @@ public final class ImageOps {
      * @return the sRGB image, or {@code image} itself
      * @throws MediaException.Unsupported if the picture holds ink separations its profile cannot convert
      * @throws MediaException.CapacityExceeded if the RGBA form of the picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      * @see ImageDecoderOptions#convertToSrgb()
      */
     public static DecodedImage toSrgb(DecodedImage image)

@@ -47,6 +47,7 @@ public final class FileEdits {
      * @param planner builds the plan from the opened original
      * @return how the file was changed
      * @throws IOException if reading or writing the file fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Outcome apply(Path file, boolean allowInPlace, IoFunction<MediaSource, EditPlan, MediaException> planner)
@@ -127,6 +128,8 @@ public final class FileEdits {
      * @param source the opened original, closed before the move
      * @param plan the edits to apply
      * @throws IOException if writing or moving fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static void rewrite(Path file, MediaSource source, EditPlan plan) throws IOException,

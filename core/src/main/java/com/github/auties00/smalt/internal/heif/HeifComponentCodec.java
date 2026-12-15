@@ -33,9 +33,6 @@ public interface HeifComponentCodec {
      * @param item the item, with its properties
      * @param limits the bounds of the decoded planes
      * @return the components
-     * @throws MediaException.Malformed if the data is corrupt
-     * @throws MediaException.Unsupported if the item uses a feature the codec lacks
-     * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     HeifComponents decode(String name, byte[] payload, HeifItem item, MediaLimits limits);
 

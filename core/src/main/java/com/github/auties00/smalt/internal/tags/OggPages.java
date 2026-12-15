@@ -318,7 +318,6 @@ final class OggPages {
      *
      * @param message the reason
      * @return never returns
-     * @throws MediaException.Unsupported always
      */
     static MediaException.Unsupported unsupported(String message) {
         return new MediaException.Unsupported.Feature("ogg", message);

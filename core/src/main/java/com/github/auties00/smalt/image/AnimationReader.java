@@ -65,6 +65,7 @@ public interface AnimationReader extends AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed     if the frame is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     AnimationFrame read() throws IOException, MediaException, InterruptedException;
@@ -95,6 +96,7 @@ public interface AnimationReader extends AutoCloseable {
      * @throws UnsupportedOperationException if the reader cannot seek ({@link #isSeekable()} is {@code false})
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a frame decoded while seeking is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default void seek(long micros) throws IOException, MediaException, InterruptedException {

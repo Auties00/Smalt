@@ -282,6 +282,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public MpegAudioDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -295,6 +296,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @param options the demuxing options
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

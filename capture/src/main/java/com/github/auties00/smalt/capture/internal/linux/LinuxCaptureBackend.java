@@ -370,7 +370,7 @@ public final class LinuxCaptureBackend implements CaptureBackend {
      * Returns the Xlib bindings when an X11 display is configured.
      *
      * @param what the capture, named in the failure
-     * @throws CaptureException.Unsupported without {@code DISPLAY} or {@code libX11.so.6}
+     * @throws CaptureException.Unsupported if {@code DISPLAY} is not set or {@code libX11.so.6} is missing
      */
     private static X11 requireDisplay(String what) throws CaptureException.Unsupported {
         var display = System.getenv("DISPLAY");

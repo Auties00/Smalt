@@ -97,7 +97,7 @@ public final class IcoEncoder {
     /**
      * Returns the entries of a picture: the picture, or its scaled copies at the sizes of the options.
      *
-     * @param picture the picture
+     * @param picture the picture to encode
      * @param options the entry sizes and the cursor hotspot
      * @return the entries
      */
@@ -160,7 +160,7 @@ public final class IcoEncoder {
     /**
      * Returns the entries of pictures, one each.
      *
-     * @param pictures the pictures
+     * @param pictures the pictures to encode, one per entry
      * @param options the cursor hotspot; the sizes must be empty
      * @return the entries
      */
@@ -227,7 +227,7 @@ public final class IcoEncoder {
     /**
      * Returns the entries of the pictures of a cursor, with their hotspots.
      *
-     * @param pictures the pictures
+     * @param pictures the pictures to encode, one per entry
      * @param hotspots the hotspot of each picture
      * @param options the entry encoding; the sizes must be empty
      * @return the entries
@@ -333,8 +333,10 @@ public final class IcoEncoder {
      * @param sink the output
      * @throws IllegalArgumentException if an entry is larger than 256 by 256 pixels or there are
      * more than 65535 entries
-     * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws X if writing the output fails
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws Y if the thread is interrupted while it waits for the output
      */
     private static <X extends Exception, Y extends Exception> void write(List<Entry> entries, boolean cursor,
                                                                          IcoEncoderOptions options, Output<X, Y> sink)

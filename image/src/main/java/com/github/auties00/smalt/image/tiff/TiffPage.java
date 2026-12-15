@@ -167,6 +167,7 @@ public final class TiffPage {
      * @param directory the directory of the page
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private <X extends Exception, Y extends Exception> TiffPage(int index, TiffDirectory<X, Y> directory)
@@ -217,6 +218,7 @@ public final class TiffPage {
      * @return the page
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tag has an invalid type or truncated values
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> TiffPage of(int index, TiffDirectory<X, Y> directory)

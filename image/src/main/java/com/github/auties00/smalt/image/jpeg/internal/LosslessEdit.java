@@ -126,7 +126,7 @@ final class LosslessEdit {
      * @param requantize whether the dropped coefficients are requantized to the source's tables
      * rather than both images dequantized to common tables
      * @throws IllegalArgumentException if the dropped frame does not fit the source at the offset
-     * @throws MediaException.Unsupported if a component of the dropped frame is sampled unlike the
+     * @throws MediaException.Unsupported.Feature if a component of the dropped frame is sampled unlike the
      * source's
      */
     static void drop(Image source, Image drop, LosslessTransform plan, int[][] slotTables, int x, int y,

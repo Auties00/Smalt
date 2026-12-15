@@ -31,8 +31,8 @@ public final class JpegRecompressor {
      * components use, and a decoder fills each other one with the table before it.
      *
      * @param reader the parsed JPEG file
-     * @throws MediaException.Unsupported if the first table is unused or another unused table differs from the one
-     * before it
+     * @throws MediaException.Unsupported.Feature if the first table is unused or another unused table differs from the
+     * one before it
      */
     private static void checkQuantTables(JpegReader reader) throws MediaException.Unsupported.Feature {
         var used = new boolean[reader.quant.size()];
@@ -55,7 +55,7 @@ public final class JpegRecompressor {
      * @param limits the bounds of the image size and memory
      * @return the JPEG XL container
      * @throws MediaException.Malformed if the JPEG file is invalid
-     * @throws MediaException.Unsupported if the JPEG file uses a process JPEG XL cannot hold
+     * @throws MediaException.Unsupported.Feature if the JPEG file uses a process JPEG XL cannot hold
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits)

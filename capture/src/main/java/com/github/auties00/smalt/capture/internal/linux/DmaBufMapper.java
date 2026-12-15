@@ -78,7 +78,7 @@ final class DmaBufMapper implements AutoCloseable {
      * @param fd the descriptor
      * @param expectedSize the size to assume when the descriptor cannot report one, or {@code 0} for none
      * @return the whole file
-     * @throws CaptureException if the descriptor cannot be mapped
+     * @throws CaptureException.DeviceFailure if the descriptor cannot be mapped
      */
     MemorySegment map(long key, int fd, long expectedSize) throws CaptureException.DeviceFailure {
         for (var index = 0; index < count; index++) {

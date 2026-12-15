@@ -38,7 +38,7 @@ final class X11Screens {
      * Lists the screens.
      *
      * @return the screens, the primary one first; empty without {@code DISPLAY} or libX11
-     * @throws CaptureException if {@code DISPLAY} is set but the X server cannot be reached
+     * @throws CaptureException.DeviceFailure if {@code DISPLAY} is set but the X server cannot be reached
      */
     static List<CaptureDevice.Screen> list() throws CaptureException.DeviceFailure {
         var name = System.getenv("DISPLAY");

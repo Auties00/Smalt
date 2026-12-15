@@ -106,7 +106,6 @@ final class Displays {
      * (see {@link Gdi#usePhysicalPixels()}).
      *
      * @return the screens, the primary one first, then from left to right and top to bottom
-     * @throws CaptureException if both DXGI and GDI enumeration fail
      */
     static List<CaptureDevice.Screen> list() {
         try (var arena = Arena.ofConfined()) {

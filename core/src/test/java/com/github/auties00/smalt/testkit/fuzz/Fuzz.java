@@ -9,8 +9,9 @@ import java.util.Optional;
  * The contract every fuzz target checks, and the record of the last run on each thread.
  *
  * <p>A fuzz target hands an arbitrary input to one Smalt entry point through {@link FuzzRun#step}. The only
- * exception the entry point may throw is a {@link com.github.auties00.smalt.exception.MediaException} (or, for a
- * parser of another channel, the family its run names); anything else
+ * exceptions the entry point may throw are a {@link com.github.auties00.smalt.exception.MediaException} (or, for a
+ * parser of another channel, the family its run names) and an {@link java.io.IOException}, the
+ * {@link java.io.EOFException} of a read past the end of the input; anything else
  * (an unchecked exception, an {@link Error} such as {@link OutOfMemoryError} or {@link StackOverflowError})
  * propagates out of the target and is a finding. Smalt reports bad input only through explicit validation and never
  * translates an internal failure into a {@code MediaException}, so a rejection whose cause is such a failure is a

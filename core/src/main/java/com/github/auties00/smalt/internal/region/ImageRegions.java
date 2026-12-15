@@ -41,6 +41,7 @@ public final class ImageRegions {
      * @return the decoded image
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo, MediaException> probe,
@@ -126,6 +127,7 @@ public final class ImageRegions {
      * @param region the region, in the stored pixels of the full-size image
      * @return the image holding the rectangle of its picture that covers the region
      * @throws IllegalArgumentException if the region does not lie inside the image
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static DecodedImage crop(DecodedImage image, Region region) throws MediaException.CapacityExceeded {
         check(region, image.sourceWidth(), image.sourceHeight());

@@ -243,6 +243,9 @@ public final class HeifPictures {
      * @param height the color height, positive
      * @return the resampled picture, whose luma is the alpha plane
      * @throws MediaException.Malformed if the picture is not planar
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static Picture resampleAlpha(Picture alpha, int width, int height)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

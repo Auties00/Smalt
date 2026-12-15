@@ -105,6 +105,7 @@ public final class JxlDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are invalid or truncated
      * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -119,6 +120,7 @@ public final class JxlDecoder {
      * @return the summary
      * @throws MediaException.Malformed if the headers are invalid or truncated
      * @throws MediaException.LimitExceeded if the file exceeds the default byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -136,6 +138,7 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -170,6 +173,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
@@ -187,6 +191,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
@@ -204,6 +209,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -222,6 +228,7 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodePreview(MediaSource, ImageDecoderOptions)
      */
@@ -245,6 +252,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its preview frame is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<DecodedImage> decodePreview(MediaSource source, ImageDecoderOptions options)
@@ -262,6 +270,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its preview frame is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodePreview(MemoryMediaSource, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodePreview(MemoryMediaSource source) throws MediaException {
@@ -279,6 +288,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its preview frame is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<DecodedImage> decodePreview(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
@@ -316,6 +326,7 @@ public final class JxlDecoder {
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
@@ -339,6 +350,7 @@ public final class JxlDecoder {
      * corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<JxlGainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
@@ -357,6 +369,7 @@ public final class JxlDecoder {
      * corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
     public static Optional<JxlGainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
@@ -374,6 +387,7 @@ public final class JxlDecoder {
      * corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile of the gain map cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<JxlGainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
@@ -434,6 +448,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the default byte limit
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #readBoxes(MediaSource, ImageDecoderOptions)
      */
@@ -455,6 +470,7 @@ public final class JxlDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<JxlBox> readBoxes(MediaSource source, ImageDecoderOptions options) throws IOException,
@@ -471,6 +487,7 @@ public final class JxlDecoder {
      * @return the boxes in file order
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the default byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #readBoxes(MemoryMediaSource, ImageDecoderOptions)
      */
     public static List<JxlBox> readBoxes(MemoryMediaSource source) throws MediaException {
@@ -485,6 +502,7 @@ public final class JxlDecoder {
      * @return the boxes in file order
      * @throws MediaException.Malformed if the box structure is invalid or a {@code brob} box is corrupt
      * @throws MediaException.LimitExceeded if the file or a decompressed box exceeds the byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<JxlBox> readBoxes(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -501,7 +519,8 @@ public final class JxlDecoder {
      * @param options the decoding settings
      * @return the boxes in file order
      */
-    private static List<JxlBox> boxes(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static List<JxlBox> boxes(byte[] data, ImageDecoderOptions options) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
         var limits = options.limits();
         var container = JxlContainer.parse(data, limits);
         var boxes = new ArrayList<JxlBox>();
@@ -520,6 +539,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decodeFloat(MediaSource, ImageDecoderOptions)
      */
@@ -540,6 +560,7 @@ public final class JxlDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static JxlFloatImage decodeFloat(MediaSource source, ImageDecoderOptions options) throws IOException,
@@ -556,6 +577,7 @@ public final class JxlDecoder {
      * @return the planes of every channel
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decodeFloat(MemoryMediaSource, ImageDecoderOptions)
      */
     public static JxlFloatImage decodeFloat(MemoryMediaSource source) throws MediaException {
@@ -571,6 +593,7 @@ public final class JxlDecoder {
      * @return the planes of every channel
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static JxlFloatImage decodeFloat(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {
@@ -615,6 +638,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the headers are invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
@@ -638,6 +662,7 @@ public final class JxlDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the headers are invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
@@ -668,6 +693,7 @@ public final class JxlDecoder {
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #reconstructJpeg(MediaSource, ImageDecoderOptions)
      */
@@ -688,6 +714,7 @@ public final class JxlDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Optional<byte[]> reconstructJpeg(MediaSource source, ImageDecoderOptions options)
@@ -704,6 +731,7 @@ public final class JxlDecoder {
      * @return the original JPEG file, or empty when the file is not a recompressed JPEG
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #reconstructJpeg(MemoryMediaSource, ImageDecoderOptions)
      */
     public static Optional<byte[]> reconstructJpeg(MemoryMediaSource source) throws MediaException {
@@ -719,6 +747,7 @@ public final class JxlDecoder {
      * @return the original JPEG file, or empty when the file is not a recompressed JPEG
      * @throws MediaException.Malformed if the file or its reconstruction data is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<byte[]> reconstructJpeg(MemoryMediaSource source, ImageDecoderOptions options)
             throws MediaException {

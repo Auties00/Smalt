@@ -219,6 +219,7 @@ public final class JpegWriter {
      * @param huffmanTables whether the DHT segments are written
      * @param threads the most threads one call uses, or 0 for the shared pool's default share
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     private JpegWriter(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, int restartInterval,
@@ -306,6 +307,7 @@ public final class JpegWriter {
      * segment, or {@code null} for none
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     public static byte[] encode(Picture picture, int quality, ChromaFormat format, boolean optimize, int restartInterval,
@@ -331,6 +333,7 @@ public final class JpegWriter {
      * @param app0 the payload of the {@code APP0} segment after SOI
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
@@ -355,6 +358,7 @@ public final class JpegWriter {
      * @param app0 the payload of the {@code APP0} segment after SOI
      * @return the JPEG file
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
@@ -383,6 +387,8 @@ public final class JpegWriter {
      * output does not depend on it
      * @return the JPEG stream
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static byte[] encodeMotion(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                       int restartInterval, byte[] app0, boolean huffmanTables, int threads)
@@ -405,6 +411,8 @@ public final class JpegWriter {
      * @param restartInterval the restart interval in MCUs, or zero
      * @return the JPEG stream
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static byte[] encodeAbbreviated(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                            int restartInterval) throws MediaException.Unsupported,

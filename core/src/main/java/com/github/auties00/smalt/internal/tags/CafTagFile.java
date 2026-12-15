@@ -90,7 +90,8 @@ final class CafTagFile implements TagFile {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or a chunk is corrupt
-     * @throws MediaException.Unsupported if the file is not CAF version 1
+     * @throws MediaException.Unsupported.Feature if the file is not CAF version 1
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     CafTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,

@@ -204,7 +204,7 @@ final class ColorMatrix {
      *
      * @param color the color description
      * @return the coefficients
-     * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
+     * @throws MediaException.Unsupported.Feature if {@link CicpColor#handles} the matrix
      */
     static ColorMatrix of(ColorInfo color) throws MediaException.Unsupported.Feature {
         return of(color.matrix(), color.range());
@@ -216,7 +216,7 @@ final class ColorMatrix {
      * @param matrix the matrix coefficients, resolved with {@link MatrixCoefficients#effective()}
      * @param range the quantization range
      * @return the coefficients
-     * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
+     * @throws MediaException.Unsupported.Feature if {@link CicpColor#handles} the matrix
      */
     static ColorMatrix of(MatrixCoefficients matrix, ColorRange range) throws MediaException.Unsupported.Feature {
         var index = matrix.ordinal() * RANGES + range.ordinal();
@@ -234,7 +234,7 @@ final class ColorMatrix {
      * @param matrix the matrix coefficients, resolved with {@link MatrixCoefficients#effective()}
      * @param range the quantization range
      * @return the coefficients
-     * @throws MediaException.Unsupported if {@link CicpColor#handles} the matrix
+     * @throws MediaException.Unsupported.Feature if {@link CicpColor#handles} the matrix
      */
     private static ColorMatrix build(MatrixCoefficients matrix, ColorRange range)
             throws MediaException.Unsupported.Feature {

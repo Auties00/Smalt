@@ -344,6 +344,7 @@ public final class Id3v2Tag {
      * @param limits the resource bounds for decompression
      * @return the tag
      * @throws MediaException.Malformed if the header is not an ID3v2 header
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static Id3v2Tag parse(byte[] tag, MediaLimits limits) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -361,6 +362,7 @@ public final class Id3v2Tag {
      * @param keep accepts the identifiers, as stored, of the frames to keep
      * @return the tag
      * @throws MediaException.Malformed if the header is not an ID3v2 header
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static Id3v2Tag parse(byte[] tag, MediaLimits limits, Predicate<String> keep)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -539,6 +541,7 @@ public final class Id3v2Tag {
      * @param data the compressed bytes
      * @param limits the resource bounds
      * @return the decompressed bytes, or {@code null} when they are corrupt
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the output exceeds the allocation limit
      */
     private static byte[] inflate(byte[] data, MediaLimits limits) throws MediaException.Malformed,

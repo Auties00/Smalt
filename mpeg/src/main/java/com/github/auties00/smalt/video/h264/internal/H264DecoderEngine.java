@@ -1459,7 +1459,9 @@ public final class H264DecoderEngine {
      * @param data the buffer holding the escaped NAL unit, starting with its header byte
      * @param offset the index of the header byte
      * @param length the NAL unit length in bytes
-     * @throws MediaException.Unsupported if the NAL unit uses an unsupported coding tool
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the NAL unit uses an unsupported coding tool
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void decodeNal(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -3860,6 +3862,7 @@ public final class H264DecoderEngine {
      *
      * @param sps the sequence parameter set of the new picture
      * @param idr whether the new picture is an IDR picture
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      */
     private void activateSps(H264Sps sps, boolean idr) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -5089,7 +5092,7 @@ public final class H264DecoderEngine {
      * stream, then rethrows the first failure recorded since the last packet ended, such as one
      * of the slice coded as partitions that the end of the stream completed.
      *
-     * @throws MediaException the first failure recorded since the last packet ended
+     * @throws MediaException if a failure was recorded since the last packet ended: the first one
      */
     public void flush() throws MediaException {
         if (svc != null) {

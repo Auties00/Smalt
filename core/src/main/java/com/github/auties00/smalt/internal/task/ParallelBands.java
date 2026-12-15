@@ -728,8 +728,8 @@ public final class ParallelBands {
      * @param band the computation of one band
      * @param <X> the checked exception a band may throw
      * @throws X if a band throws it, and it is the failure of the first failing band
-     * @throws RuntimeException the unchecked exception of the first failing band
-     * @throws Error the error of the first failing band
+     * @throws RuntimeException if the first failing band threw one
+     * @throws Error if the first failing band threw one
      */
     public static <X extends Exception> void run(int bands, Band<X> band) throws X {
         checkpoint();
@@ -749,8 +749,8 @@ public final class ParallelBands {
      * @param <Y> the exception of an interrupted wait
      * @throws X if reading the input fails, and it is the failure of the first failing band
      * @throws MediaException if a band throws one, and it is the failure of the first failing band
-     * @throws RuntimeException the unchecked exception of the first failing band
-     * @throws Error the error of the first failing band
+     * @throws RuntimeException if the first failing band threw one
+     * @throws Error if the first failing band threw one
      * @throws Y if a band is interrupted while it waits for the input, and that is the failure of the first
      * failing band
      */
@@ -777,8 +777,8 @@ public final class ParallelBands {
      * @param <X> the checked exception a stage may throw
      * @throws IllegalArgumentException if {@code stages} is out of range
      * @throws X if a stage throws it, and it is the failure of the first failing stage
-     * @throws RuntimeException the unchecked exception of the first failing stage
-     * @throws Error the error of the first failing stage
+     * @throws RuntimeException if the first failing stage threw one
+     * @throws Error if the first failing stage threw one
      */
     public static <X extends Exception> void pipeline(int stages, Band<X> stage) throws X {
         if (stages < 1 || stages > MAX_STAGES) {
@@ -804,8 +804,8 @@ public final class ParallelBands {
      * @param <X> the checked exception a computation may throw
      * @return the results, index for index, in an unmodifiable list that may hold {@code null}
      * @throws X if a computation throws it, and it is the failure of the first failing computation
-     * @throws RuntimeException the unchecked exception of the first failing computation
-     * @throws Error the error of the first failing computation
+     * @throws RuntimeException if the first failing computation threw one
+     * @throws Error if the first failing computation threw one
      */
     @SuppressWarnings("unchecked")
     public static <T, X extends Exception> List<T> invokeAll(List<? extends Task<? extends T, ? extends X>> tasks)
@@ -1497,9 +1497,7 @@ public final class ParallelBands {
                     interrupted = true;
                 }
             }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.restore(interrupted);
         }
 
         /**
@@ -1530,9 +1528,7 @@ public final class ParallelBands {
                     interrupted = true;
                 }
             }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.restore(interrupted);
         }
     }
 
@@ -1722,8 +1718,8 @@ public final class ParallelBands {
          * @return the result
          * @throws IllegalStateException if the computation was canceled
          * @throws X if the computation threw it
-         * @throws RuntimeException the unchecked exception the computation threw
-         * @throws Error the error the computation threw
+         * @throws RuntimeException if the computation threw one
+         * @throws Error if the computation threw one
          */
         public T join() throws X {
             ParallelBands.<X>rethrow(finish());
@@ -1816,9 +1812,7 @@ public final class ParallelBands {
                 }
             }
             waiter = null;
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.restore(interrupted);
         }
     }
 

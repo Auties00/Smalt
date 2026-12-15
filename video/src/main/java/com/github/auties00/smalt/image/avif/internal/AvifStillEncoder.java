@@ -386,6 +386,7 @@ public final class AvifStillEncoder {
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds its limits, or
      * {@link #encode(List, GainMap, AvifEncoderOptions)} throws it
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static byte[] encodePages(List<Page> pages)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
@@ -416,6 +417,7 @@ public final class AvifStillEncoder {
      * @return the file
      * @throws MediaException.Unsupported if a picture's color description cannot be coded, or a 16-bit or layered
      * picture is given a gain map
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if a grid needs more than 256 images per side, a layered picture is wider
      * or taller than 8192 samples, or the file would exceed 2 GiB
      */

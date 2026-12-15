@@ -150,7 +150,7 @@ final class RdovaeDecModel {
      * Initializes the layers from a weight blob ({@code init_rdovaedec}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     RdovaeDecModel(WeightBlob blob) {
         dec_dense1 = LinearLayer.of(blob, "dec_dense1_bias", null, null, "dec_dense1_weights_float", null, null,

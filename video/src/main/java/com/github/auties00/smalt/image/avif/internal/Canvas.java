@@ -82,6 +82,7 @@ final class Canvas {
      * @param bitDepth the source bit depth
      * @param wide whether to keep the source bit depth
      * @param hasAlpha whether to allocate an alpha plane
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     Canvas(MediaLimits limits, int width, int height, ChromaFormat format, int bitDepth, boolean wide, boolean hasAlpha)

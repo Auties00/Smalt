@@ -78,6 +78,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the track has no size or no valid configuration
      * @throws MediaException.Unsupported if the configuration names an unknown pixel format
      * @throws MediaException.LimitExceeded if the picture size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public RawVideoDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
@@ -119,6 +120,7 @@ public final class RawVideoDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the track has no size or no valid configuration
      * @throws MediaException.Unsupported if the configuration names an unknown pixel format
      * @throws MediaException.LimitExceeded if the picture size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public RawVideoDecoder(VideoTrack track) throws MediaException {
         this(track, VideoDecoderOptions.defaults());

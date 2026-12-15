@@ -1961,6 +1961,8 @@ public final class MatroskaMuxer implements Muxer {
          * Validates the track and derives its codec private data and audio parameters.
          *
          * @throws IllegalArgumentException if the track lacks what its codec needs
+         * @throws MediaException.Malformed if the input is corrupt
+         * @throws MediaException.Unsupported if the input uses a feature that is not supported
          */
         void configure() throws MediaException.Malformed, MediaException.Unsupported {
             var codec = track.codec();
@@ -2225,6 +2227,7 @@ public final class MatroskaMuxer implements Muxer {
          * @param config the configuration
          * @throws IllegalArgumentException if the configuration is truncated or uses a reserved sampling frequency
          * index
+         * @throws MediaException.Malformed if the input is corrupt
          */
         private void aacParameters(byte[] config) throws MediaException.Malformed {
             var parsed = AudioConfigs.parseAac(config);

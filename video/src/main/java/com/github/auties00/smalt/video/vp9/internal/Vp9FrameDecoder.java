@@ -571,6 +571,7 @@ public final class Vp9FrameDecoder {
      * @throws MediaException.Malformed if a frame is corrupt or needs references the decoder lacks
      * @throws MediaException.Unsupported if a frame uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void decodePacket(byte[] data, int offset, int length) throws MediaException {
         showResult = false;
@@ -757,7 +758,8 @@ public final class Vp9FrameDecoder {
      * @param rb the header reader
      * @return the size of the compressed header, or 0 for a frame that shows an earlier frame
      * @throws MediaException.Malformed if the header is invalid
-     * @throws MediaException.Unsupported if the profile is unknown
+     * @throws MediaException.Unsupported.Feature if the profile is unknown
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private int readUncompressedHeader(Vp9BitReader rb)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -937,6 +939,7 @@ public final class Vp9FrameDecoder {
      * @param rb the header reader
      * @throws MediaException.Malformed if no reference has a usable size or a reference has
      * another format
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void setupFrameSizeWithRefs(Vp9BitReader rb) throws MediaException.Malformed, MediaException.LimitExceeded {
         var w = 0;
@@ -1027,6 +1030,7 @@ public final class Vp9FrameDecoder {
      *
      * @param w the frame width
      * @param h the frame height
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     private void resizeContextBuffers(int w, int h) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -1565,6 +1569,7 @@ public final class Vp9FrameDecoder {
      * @param end the index one past the frame's last byte
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile size is corrupt or a tile is
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private int decodeTiles(byte[] data, int start, int end) throws MediaException {
         var tileCols = 1 << log2TileCols;
@@ -1698,6 +1703,7 @@ public final class Vp9FrameDecoder {
      * threads
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private int decodePipelined(byte[] data, int tileCols, int workers) throws MediaException {
         var sbRows = (miRows + 7) >> 3;
@@ -1944,6 +1950,7 @@ public final class Vp9FrameDecoder {
      * @param first the first tile column of the decoder
      * @param workers the number of tile decoders, the distance between their columns
      * @throws MediaException.Malformed if a tile is corrupt
+     * @throws Vp9Wavefront.Aborted if another participant failed
      */
     private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers)
             throws MediaException.Malformed, Vp9Wavefront.Aborted {
@@ -2054,8 +2061,9 @@ public final class Vp9FrameDecoder {
      * failed.
      *
      * @param failure the failure of the calling thread's own part, or {@code null}
-     * @throws RuntimeException the failure to report
-     * @throws Error the failure to report
+     * @throws MediaException if the content cannot be handled
+     * @throws RuntimeException if the failure to report is one
+     * @throws Error if the failure to report is one
      */
     private void joinFilterWorkers(Throwable failure) throws MediaException {
         for (var worker : filterWorkers) {

@@ -303,6 +303,7 @@ final class PictureDecoder implements IntConsumer {
      * @param slice the slice segment, which starts at the beginning of a tile
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * tiles
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void decodeTiles(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();
@@ -342,6 +343,7 @@ final class PictureDecoder implements IntConsumer {
      * @param slice the slice segment, which starts at the beginning of a row
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * rows
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void decodeWavefront(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();

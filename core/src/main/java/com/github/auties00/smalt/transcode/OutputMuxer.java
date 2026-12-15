@@ -148,6 +148,7 @@ final class OutputMuxer implements AutoCloseable {
      * @throws IllegalArgumentException if the muxer rejects a track
      * @throws IllegalStateException if the track was already declared
      * @throws IOException if writing the sink fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void declare(Track track) throws IOException, MediaException, InterruptedException {
@@ -204,8 +205,11 @@ final class OutputMuxer implements AutoCloseable {
      *
      * @param packet the packet, addressed to its output track
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxBytes()} bytes are held
      * before every track is declared
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
@@ -245,6 +249,9 @@ final class OutputMuxer implements AutoCloseable {
      *
      * @throws IllegalStateException if a reserved track was never declared
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,

@@ -63,6 +63,8 @@ public final class HeifStills {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the payload holds more than {@value #MAX_GRID_PAYLOAD}
      * bytes or is not a valid image grid
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> HeifGrid readGrid(String format, Input<X, Y, ?> source,

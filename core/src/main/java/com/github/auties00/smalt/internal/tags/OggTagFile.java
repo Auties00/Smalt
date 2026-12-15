@@ -219,6 +219,7 @@ final class OggTagFile implements TagFile {
      * @throws MediaException.Malformed if the pages are corrupt
      * @throws MediaException.Unsupported if no link has a Vorbis, Opus or FLAC stream, or the last header packet of
      * an edited stream shares a page with audio
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     OggTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
@@ -282,6 +283,7 @@ final class OggTagFile implements TagFile {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the pages are corrupt
      * @throws MediaException.Unsupported if the last header packet shares a page with audio
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Link parseLink(long start, long beginningsEnd, MediaLimits limits) throws IOException,

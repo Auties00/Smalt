@@ -122,8 +122,8 @@ public final class Packager {
      * @return the description of what was written
      * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if the file is corrupt
-     * @throws MediaException.Unsupported if the file has no video or audio track the segment format
-     * carries
+     * @throws MediaException.Unsupported if the file has no video or audio track the segment format carries
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackagingResult pack(Path input, Path directory, PackagingOptions options) throws IOException,
@@ -147,13 +147,14 @@ public final class Packager {
      * @param options the packaging options
      * @return the description of what was written
      * @throws IllegalArgumentException if there is no variant or audio rendition, two renditions share a name, two
-     * audio or two subtitle renditions share a label, a rendition declares its tracks instead of reading a file, or
-     * two streams of the presentation would have the same file names
+     * audio or two subtitle renditions share a label, a rendition declares its tracks instead of reading a file, or two
+     * streams of the presentation would have the same file names
      * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if an input is corrupt
-     * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
-     * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
+     * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries, a
+     * variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static PackagingResult pack(List<Rendition> renditions, PackageOutput output, PackagingOptions options)
@@ -216,8 +217,8 @@ public final class Packager {
      * @throws IOException if writing the key file fails
      * @throws MediaException.Malformed if the codec configuration of a rendition's track, which a segment muxer reads
      * to write it, is corrupt
-     * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries,
-     * a variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
+     * @throws MediaException.Unsupported if a rendition has no track of its kind that the segment format carries, a
+     * variant has no video track next to audio renditions, or a track's configuration cannot be expressed in the
      * segment format
      * @throws MediaException.LimitExceeded if a codec configuration or packet the muxers read exceeds the default
      * limits
@@ -249,8 +250,8 @@ public final class Packager {
      *
      * @param renditions the renditions as the caller gave them
      * @return the name of each rendition, in order
-     * @throws IllegalArgumentException if there is no variant or audio rendition, or two renditions share a name,
-     * or two audio or two subtitle renditions share a label
+     * @throws IllegalArgumentException if there is no variant or audio rendition, or two renditions share a name, or
+     * two audio or two subtitle renditions share a label
      */
     private static List<String> names(List<Rendition> renditions) {
         Objects.requireNonNull(renditions, "renditions");
@@ -304,8 +305,8 @@ public final class Packager {
      * @param options the packaging options
      * @param alternateAudio whether the presentation has audio renditions
      * @return the member of the presentation
-     * @throws MediaException.Unsupported if the rendition has no track of its kind that the segment format carries,
-     * or a variant has no video track next to audio renditions
+     * @throws MediaException.Unsupported.Feature if the rendition has no track of its kind that the segment format
+     * carries, or a variant has no video track next to audio renditions
      */
     private static Presentation.Member resolve(int index, String name, Rendition rendition, List<Track> tracks,
                                                IntFunction<Set<TrackDisposition>> dispositions, MediaTags tags,
@@ -378,7 +379,7 @@ public final class Packager {
      * @param kind the kind of track, for the message
      * @return the track of the rendition's identifier, or else the first audio track of an audio rendition and
      * the first text subtitle track of a subtitle rendition, or {@code null}
-     * @throws MediaException.Unsupported if the rendition names a track that does not exist
+     * @throws MediaException.Unsupported.Feature if the rendition names a track that does not exist
      */
     private static Track select(Rendition rendition, List<Track> tracks, String name, String kind)
             throws MediaException.Unsupported.Feature {

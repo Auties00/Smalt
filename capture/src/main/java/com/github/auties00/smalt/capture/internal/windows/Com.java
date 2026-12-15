@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
@@ -365,11 +366,7 @@ final class Com {
                 LockSupport.park();
             }
         });
-        try {
-            joined.await();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        }
+        Uninterruptible.await(joined);
     }
 
     /**

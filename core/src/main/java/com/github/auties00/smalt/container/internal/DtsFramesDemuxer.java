@@ -467,6 +467,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @return the stored length of the frame, read from the buffer at {@link #position}, or {@code -1} at the end of
      * the stream
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a frame needs a larger buffer than the limits allow
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -586,7 +587,6 @@ public final class DtsFramesDemuxer implements Demuxer {
      * with its exact timestamp.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the end of the data is unknown
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override

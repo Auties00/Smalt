@@ -62,6 +62,7 @@ public final class SubtitlePng {
      * @param limits the bounds of the picture
      * @return the picture, 8-bit RGBA with alpha
      * @throws MediaException.Malformed if the datastream is not a valid PNG image
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     public static RgbaPicture decode(byte[] data, MediaLimits limits)

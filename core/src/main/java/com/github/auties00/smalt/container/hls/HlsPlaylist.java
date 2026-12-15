@@ -282,7 +282,7 @@ final class HlsPlaylist {
      * @param variables the variables it defines
      * @return the playlist
      * @throws MediaException.Malformed if a tag is malformed
-     * @throws MediaException.Unsupported if a session key has a method other than {@code AES-128},
+     * @throws MediaException.Unsupported.Feature if a session key has a method other than {@code AES-128},
      * {@code SAMPLE-AES} or {@code SAMPLE-AES-CTR}
      */
     static Master master(List<String> lines, String base, Map<String, String> variables)
@@ -567,6 +567,7 @@ final class HlsPlaylist {
      * @param limits bounds the entries of the playlist
      * @return the playlist
      * @throws MediaException.Malformed if a tag or a byte range is malformed
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the playlist lists too many segments or parts
      */
     static MediaPlaylist media(List<String> lines, String base, MediaLimits limits) throws MediaException.Malformed,
@@ -839,7 +840,7 @@ final class HlsPlaylist {
      * @param base the location of the playlist
      * @return the key, or {@code null} for {@code METHOD=NONE}
      * @throws MediaException.Malformed if the initialization vector is malformed
-     * @throws MediaException.Unsupported if the method is not {@code AES-128}, {@code SAMPLE-AES} or
+     * @throws MediaException.Unsupported.Feature if the method is not {@code AES-128}, {@code SAMPLE-AES} or
      * {@code SAMPLE-AES-CTR}
      */
     private static Key key(Map<String, String> attributes, String base)

@@ -60,6 +60,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
@@ -77,6 +78,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, ImageDecoderOptions options)
@@ -92,6 +94,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
@@ -107,6 +110,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the file uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
@@ -124,6 +128,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the gain map uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
@@ -141,6 +146,7 @@ public interface HeifImageCodec {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> List<AuxiliaryImage> auxiliaryImages(Input<X, Y, ?> source,
@@ -160,6 +166,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the file is invalid
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source, int index,
@@ -186,6 +193,7 @@ public interface HeifImageCodec {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item is inconsistent
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> void requireDecodable(Input<X, Y, ?> source, HeifFile file,
@@ -206,6 +214,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the item declares no valid size
      * @throws MediaException.Unsupported if the item cannot be reconstructed
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, HeifFile file, HeifItem item,
@@ -229,6 +238,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the item is corrupt
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, HeifFile file, HeifItem item,
@@ -255,6 +265,7 @@ public interface HeifImageCodec {
      * @throws MediaException.Malformed if the item is corrupt or nested too deep
      * @throws MediaException.Unsupported if the item uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
@@ -373,6 +384,7 @@ public interface HeifImageCodec {
      * @param own the family of the decoder asking, whose own alpha images it finds itself
      * @return the first such candidate in item order, or {@code null}
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifItem foreignAlpha(Input<X, Y, ?> source, HeifFile file,
@@ -419,7 +431,7 @@ public interface HeifImageCodec {
      *
      * @param format {@link ImageFormat#HEIC} or {@link ImageFormat#AVIF}
      * @return the codec
-     * @throws MediaException.Unsupported naming the artifact to add when no artifact provides it
+     * @throws MediaException.Unsupported.MissingProvider naming the artifact to add when no artifact provides it
      */
     static HeifImageCodec require(ImageFormat format) throws MediaException.Unsupported.MissingProvider {
         var codec = find(format);

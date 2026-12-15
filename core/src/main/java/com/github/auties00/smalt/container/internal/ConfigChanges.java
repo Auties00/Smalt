@@ -23,7 +23,7 @@ public final class ConfigChanges {
      * @param packet the packet whose side data may carry a new configuration
      * @param current the configuration in use, or {@code null} when there is none
      * @return the new configuration, or {@code null} when the packet keeps {@code current}
-     * @throws MediaException.Unsupported if the packet switches its track to another codec
+     * @throws MediaException.Unsupported.Feature if the packet switches its track to another codec
      * ({@link com.github.auties00.smalt.track.PacketSideData#newTrack()}), which a consumer of one configuration
      * cannot follow
      */
@@ -51,7 +51,7 @@ public final class ConfigChanges {
      * sample descriptions differ in their codec does.
      *
      * @param packet the packet about to be consumed
-     * @throws MediaException.Unsupported if the packet carries a new track description
+     * @throws MediaException.Unsupported.Feature if the packet carries a new track description
      */
     public static void rejectSwitch(Packet packet) throws MediaException.Unsupported.Feature {
         var track = packet.sideData().newTrack().orElse(null);

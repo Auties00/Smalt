@@ -98,6 +98,8 @@ public final class CueSegmenter<T> {
      * segments, is ignored
      * @param value the value the cue carries
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void offer(long start, long end, T value) throws IOException, MediaException.Malformed,
@@ -117,6 +119,8 @@ public final class CueSegmenter<T> {
     /**
      * Emits the segments up to the end of the last cue shown.
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,

@@ -73,6 +73,8 @@ final class ManagedColor {
      * {@link ChannelPicture} of the transform's target color model for a channel picture or a CMYK or multi-ink
      * target
      * @throws IllegalArgumentException if a profile of the transform does not fit the picture
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static Picture convert(Picture picture, ColorTransform transform) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
@@ -369,6 +371,7 @@ final class ManagedColor {
      * them
      * @return the picture of the target model, followed by the extra channels the transform does not read
      * @throws IllegalArgumentException if the target is not gray, RGB, CMYK or multi-ink
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static ChannelPicture convertChannels(ChannelPicture picture, ColorTransform transform,
                                                   ColorModel model, boolean straight, int[] inputs)

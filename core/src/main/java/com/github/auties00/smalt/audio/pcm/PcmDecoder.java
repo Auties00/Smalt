@@ -150,6 +150,7 @@ public final class PcmDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.LimitExceeded if the channel count or the buffers its sampling rate needs exceed the
      * default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public PcmDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
@@ -166,6 +167,7 @@ public final class PcmDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the track's codec is G.711 A-law or mu-law
      * @throws MediaException.LimitExceeded if the channel count or the buffers its sampling rate needs exceed the
      * options' limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public PcmDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");

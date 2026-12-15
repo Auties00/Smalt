@@ -50,6 +50,7 @@ public final class Media {
      * @throws MediaException.Unsupported   if the input is neither a recognized image nor a
      *                                      recognized container
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -69,6 +70,7 @@ public final class Media {
      *                                      recognized container
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of
      *                                      {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
@@ -85,6 +87,7 @@ public final class Media {
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #probe(byte[], ProbeOptions)
      */
     public static MediaInfo probe(byte[] data) throws MediaException {
@@ -104,6 +107,7 @@ public final class Media {
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
         return ProbeAccess.probe(data, options);
@@ -120,6 +124,7 @@ public final class Media {
      * @throws MediaException.Unsupported if the file is neither a recognized image nor a recognized
      *     container
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaInfo probe(Path file) throws IOException, MediaException, InterruptedException {
@@ -137,6 +142,7 @@ public final class Media {
      * @throws MediaException.Unsupported if the file is neither a recognized image nor a recognized
      *     container
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaInfo probe(Path file, ProbeOptions options) throws IOException, MediaException,

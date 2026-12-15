@@ -44,6 +44,7 @@ final class ImageFiles {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> ImageFile<X, Y> open(Optional<ImageFormat> format,
@@ -74,6 +75,7 @@ final class ImageFiles {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static ImageFile<IOException, InterruptedException> open(MediaSource source, MediaLimits limits)
@@ -89,6 +91,7 @@ final class ImageFiles {
      * @return the image file
      * @throws MediaException.Malformed if the structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static ImageFile<RuntimeException, RuntimeException> open(byte[] image, MediaLimits limits)
             throws MediaException {
@@ -243,7 +246,7 @@ final class ImageFiles {
      * @param source the image file
      * @param target the metadata to write
      * @return the plan that copies the file, when the edit changes nothing
-     * @throws MediaException.Unsupported if the edit changes anything
+     * @throws MediaException.Unsupported.Feature if the edit changes anything
      */
     static EditPlan readOnly(ImageFormat format, Input<?, ?, ?> source, Resolved target)
             throws MediaException.Unsupported.Feature {
@@ -260,7 +263,6 @@ final class ImageFiles {
      * @param format the detected image format
      * @param what what cannot be stored
      * @return never returns
-     * @throws MediaException.Unsupported always
      */
     static MediaException.Unsupported unsupported(ImageFormat format, String what) {
         var name = format.name().toLowerCase(Locale.ROOT);

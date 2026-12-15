@@ -72,6 +72,7 @@ final class HevcItemDecoder extends ItemDecoder {
      * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks, or
      * codes its base layer outside it and {@code base} is {@code null}
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     CodedFrame decodeLayered(List<byte[]> configurations, List<byte[]> payloads, int outputLayerSet, int layer,
                              HevcDecoderEngine.ExternalBaseLayer base) throws MediaException {

@@ -396,6 +396,62 @@ jdk.incubator.vector.**
                             </signaturesFiles>
                         </configuration>
                     </execution>
+                    <!--
+                        The exception model (CLAUDE.md, Rules): an I/O failure is the IOException it is, never an
+                        UncheckedIOException, and an interrupt is InterruptedException, never a CancellationException;
+                        banned in the main and the test code alike (tools/lint/forbidden-exceptions.txt).
+                    -->
+                    <execution>
+                        <id>exception-model</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                            <goal>testCheck</goal>
+                        </goals>
+                        <configuration>
+                            <signaturesFiles>
+                                <signaturesFile>${maven.multiModuleProjectDirectory}/tools/lint/forbidden-exceptions.txt</signaturesFile>
+                            </signaturesFiles>
+                        </configuration>
+                    </execution>
+                    <!--
+                        Thread#interrupt in the main code only where an interrupt is kept rather than propagated, each
+                        class for its reason: the uninterruptible waits (internal.task.Uninterruptible); desktop's JDK
+                        SPI implementations, whose methods cannot declare InterruptedException (internal.Interruptions,
+                        sound.CaptureLine), and core's response-body InputStream for the same reason
+                        (HttpMediaSource$TimedBody); the run loops of threads Smalt starts (capture's Native, which
+                        forwards the caller's interrupt to the platform thread it started, PictureExchange, which paces
+                        a capture thread, and the training run of aot); a capture read that returns the frames it
+                        already copied and leaves the interrupt to the next read (AudioRing); and the releases inside
+                        close(), which cannot rethrow (ScreenCastPortal, MacStreamSession, CoreAudioHog).
+                    -->
+                    <execution>
+                        <id>thread-interrupt</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <signatures><![CDATA[
+@defaultMessage [thread-interrupt] a method that waits declares InterruptedException and propagates it; a wait that cannot report it goes through internal.task.Uninterruptible (CLAUDE.md, Rules)
+java.lang.Thread#interrupt()
+]]></signatures>
+                            <excludes>
+                                <exclude>**/smalt/internal/task/Uninterruptible.class</exclude>
+                                <exclude>**/smalt/desktop/internal/Interruptions.class</exclude>
+                                <exclude>**/smalt/desktop/sound/CaptureLine.class</exclude>
+                                <exclude>**/smalt/io/HttpMediaSource$TimedBody.class</exclude>
+                                <exclude>**/smalt/capture/internal/Native.class</exclude>
+                                <exclude>**/smalt/capture/internal/PictureExchange.class</exclude>
+                                <exclude>**/smalt/capture/internal/audio/AudioRing.class</exclude>
+                                <exclude>**/smalt/capture/internal/linux/ScreenCastPortal.class</exclude>
+                                <exclude>**/smalt/capture/internal/macos/MacStreamSession.class</exclude>
+                                <exclude>**/smalt/capture/internal/macos/CoreAudioHog.class</exclude>
+                                <exclude>**/smalt/aot/SmaltTraining.class</exclude>
+                                <exclude>**/smalt/aot/internal/CompilationWatch.class</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>
@@ -427,7 +483,9 @@ jdk.incubator.vector.**
             </properties>
         </profile>
         <!--
-            Javadoc lints, two runs of the javadoc tool (CLAUDE.md, Documentation section 11):
+            Javadoc lints, three runs of the javadoc tool (CLAUDE.md, Documentation section 11):
+            - throws-agreement, bound to compile: kernel-lint's ThrowsDoclet on every member, private included; fails
+              on a @throws tag that disagrees with the throws clause.
             - javadoc:javadoc-no-fork (default-cli): doclint "reference" on every member, private included; fails on
               a {@link}, @see, @param or @throws that does not resolve.
             - javadoc:javadoc-no-fork@doclint-all: doclint "all" on the exported API (protected and public members
@@ -502,6 +560,28 @@ jdk.incubator.vector.**
                                     <outputDirectory>${project.build.directory}/doclint-all</outputDirectory>
                                     <!-- The exported API only: internal packages are exported to Smalt modules at most -->
                                     <excludePackageNames>*.internal:*.internal.*</excludePackageNames>
+                                </configuration>
+                            </execution>
+                            <!--
+                                The @throws agreement of every documented method and constructor, private members and
+                                internal packages included (kernel-lint's ThrowsDoclet): a checked exception of the
+                                throws clause without its @throws tag, a @throws tag of a checked exception the clause
+                                does not declare, and a @throws tag without an "if" clause fail the build. Bound to
+                                compile, so every run of the profile checks it; the doclet comes from kernel-lint's
+                                classes, which the reactor compiles first.
+                            -->
+                            <execution>
+                                <id>throws-agreement</id>
+                                <phase>compile</phase>
+                                <goals>
+                                    <goal>javadoc-no-fork</goal>
+                                </goals>
+                                <configuration>
+                                    <doclet>com.github.auties00.smalt.lint.ThrowsDoclet</doclet>
+                                    <docletPath>${maven.multiModuleProjectDirectory}/kernel-lint/target/classes</docletPath>
+                                    <useStandardDocletOptions>false</useStandardDocletOptions>
+                                    <quiet>false</quiet>
+                                    <outputDirectory>${project.build.directory}/throws-agreement</outputDirectory>
                                 </configuration>
                             </execution>
                         </executions>

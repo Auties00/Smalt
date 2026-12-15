@@ -416,6 +416,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return the time in microseconds, zero for a section whose first packets carry no timestamp
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the section is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     long startMicros(int section) throws IOException, MediaException, InterruptedException {
@@ -662,7 +663,6 @@ final class DiscontinuityDemuxer implements Demuxer {
      * Closes a section of a live demuxer once it has been read.
      *
      * @param section the section index
-     * @throws MediaException if closing the section fails
      */
     private void release(int section) {
         var closed = sections.set(section, null);
@@ -748,6 +748,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return the moved timestamp
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if it does not fit in a {@code long}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private long outerTime(Packet packet, int outer, long time) throws IOException, MediaException,
@@ -770,6 +771,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return the moved packet
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a timestamp does not fit in a {@code long}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Packet move(Packet packet, int outer) throws IOException, MediaException, InterruptedException {

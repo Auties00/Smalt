@@ -314,6 +314,7 @@ final class ExifThumbnails {
      * Locates the thumbnail directory and reads its thumbnail.
      *
      * @return the thumbnail, or empty
+     * @throws IOException if reading the source fails
      * @throws Outside if a directory or a value lies outside the block
      */
     private Optional<ImageThumbnail> thumbnail() throws IOException, Outside {

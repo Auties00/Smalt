@@ -70,6 +70,7 @@ public final class TimedId3 {
      * @param data the sample: one or more ID3v2 tags back to back, then possibly padding
      * @return the sample, without a presentation time
      * @throws MediaException.Malformed if the data does not start with an ID3v2 tag
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static TimedId3 parse(byte[] data) throws MediaException {
         return parse(data, MediaLimits.DEFAULT);
@@ -86,6 +87,7 @@ public final class TimedId3 {
      * @param limits the resource bounds of the decompression of compressed frames
      * @return the sample, without a presentation time
      * @throws MediaException.Malformed if the data does not start with an ID3v2 tag
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static TimedId3 parse(byte[] data, MediaLimits limits) throws MediaException {
         return decode(Objects.requireNonNull(data, "data"), Objects.requireNonNull(limits, "limits"),
@@ -100,6 +102,7 @@ public final class TimedId3 {
      * @return the sample
      * @throws IllegalArgumentException if the packet is not one of the track
      * @throws MediaException.Malformed if the packet does not start with an ID3v2 tag
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static TimedId3 of(Packet packet, Track track) throws MediaException {
         Objects.requireNonNull(packet, "packet");

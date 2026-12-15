@@ -65,6 +65,7 @@ public final class VideoDecoders {
      * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable, or the track is a Dolby Vision track without
      * a backward compatible base layer that cannot be reconstructed
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static VideoDecoder create(VideoTrack track) throws MediaException {
         return create(track, VideoDecoderOptions.defaults());
@@ -86,6 +87,7 @@ public final class VideoDecoders {
      * @throws MediaException.Unsupported if the codec is not decodable, or the track is a Dolby Vision track without
      * a backward compatible base layer that cannot be reconstructed: its codec is neither HEVC nor AV1, it carries no
      * reference processing units, it has an enhancement layer or an alpha plane
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static VideoDecoder create(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");

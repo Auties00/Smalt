@@ -223,6 +223,7 @@ public final class AmrDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if the file does not start with an AMR magic, or a
      * multichannel file declares no channels
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AmrDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -238,6 +239,7 @@ public final class AmrDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file does not start with an AMR magic, or a
      * multichannel file declares no channels
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AmrDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

@@ -283,7 +283,6 @@ final class PictureDecoder {
      * slice of the picture decoded is skipped.
      *
      * @param task the slice
-     * @throws MediaException.Unsupported if the slice uses an unsupported coding tool
      */
     void decodeSlice(SliceTask task) {
         if (separatePlanes) {

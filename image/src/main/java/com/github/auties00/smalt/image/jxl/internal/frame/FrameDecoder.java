@@ -41,6 +41,7 @@ public final class FrameDecoder {
      * @return the decoded planes
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits) throws MediaException {
@@ -65,6 +66,7 @@ public final class FrameDecoder {
      * @return the decoded frame
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly)
@@ -92,6 +94,7 @@ public final class FrameDecoder {
      * @return the decoded frame, with the number of passes actually decoded
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly,

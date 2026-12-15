@@ -251,6 +251,7 @@ public final class ColorProfile {
      * @throws MediaException.Malformed if the header or the tag directory is invalid
      * @throws MediaException.LimitExceeded if the directory holds more tags than the
      * {@link com.github.auties00.smalt.MediaLimits#maxEntries()} of the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorProfile parse(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -575,6 +576,7 @@ public final class ColorProfile {
      * @return the profile
      * @throws MediaException.Malformed if a colorant table or the media white point of a profile of the transform,
      * which the link copies, is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorProfile deviceLink(ColorTransform transform) throws MediaException {
         Objects.requireNonNull(transform, "transform");
@@ -866,6 +868,7 @@ public final class ColorProfile {
      * profile
      * @throws MediaException.Malformed if the profile is a named color profile whose {@code ncl2} tag is missing or
      * damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<NamedColor> namedColors() throws MediaException {
         var colors = namedColors;
@@ -898,6 +901,7 @@ public final class ColorProfile {
      *
      * @return the colorants, an unmodifiable list; empty when the profile has no colorant table
      * @throws MediaException.Malformed if the {@code clrt} tag is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<Colorant> colorants() throws MediaException {
         return colorants(IccReader.signature("clrt"), icc.pcs == IccReader.signature("XYZ ")
@@ -913,6 +917,7 @@ public final class ColorProfile {
      * @return the colorants, with L*a*b* values, an unmodifiable list; empty unless the profile is a
      * {@link ProfileClass#DEVICE_LINK} with a colorant table for its output
      * @throws MediaException.Malformed if the {@code clot} tag is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<Colorant> outputColorants() throws MediaException {
         if (icc.deviceClass != IccReader.signature("link")) {
@@ -951,6 +956,7 @@ public final class ColorProfile {
      * @return the color, or empty when no color matches or the profile is not a named color profile
      * @throws MediaException.Malformed if the profile is a named color profile whose {@code ncl2} tag is missing or
      * damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Optional<NamedColor> namedColor(String name) throws MediaException {
         Objects.requireNonNull(name, "name");

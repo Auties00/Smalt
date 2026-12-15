@@ -152,6 +152,7 @@ final class PacketDecoder {
      * @param setup  the stream configuration
      * @param kernel the DSP kernel
      * @param budget the allocation budget of the stream
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the buffers exceed the allocation budget
      */
     PacketDecoder(VorbisSetup setup, VorbisKernel kernel, AllocationBudget budget) throws MediaException.Malformed,

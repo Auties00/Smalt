@@ -252,6 +252,8 @@ final class Tone {
      * @param height the height the mask must have
      * @return whether each pixel is selected, row after row
      * @throws IllegalArgumentException if the mask is not {@code width} by {@code height}
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static boolean[] selection(Picture mask, int width, int height) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {

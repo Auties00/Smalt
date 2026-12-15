@@ -196,6 +196,7 @@ final class JpegFile<X extends Exception, Y extends Exception> implements ImageF
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file does not start with a start-of-image marker or a
      * segment is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     JpegFile(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {

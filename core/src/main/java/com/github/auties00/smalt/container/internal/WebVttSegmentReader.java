@@ -49,6 +49,7 @@ public final class WebVttSegmentReader {
      * @throws MediaException.Malformed if a segment is not a WebVTT file or its timestamp map is invalid
      * @throws MediaException.Unsupported if a segment file cannot be resolved
      * @throws MediaException.LimitExceeded if the cues exceed the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,
@@ -75,6 +76,7 @@ public final class WebVttSegmentReader {
      * @throws MediaException.Malformed if a segment is not a WebVTT file or its timestamp map is invalid
      * @throws MediaException.Unsupported if a segment file cannot be resolved
      * @throws MediaException.LimitExceeded if the cues exceed the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Demuxer open(List<SegmentSource.Part> segments, DataReferenceResolver resolver,

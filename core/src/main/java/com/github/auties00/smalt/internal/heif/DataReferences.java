@@ -180,7 +180,7 @@ public final class DataReferences implements AutoCloseable {
      * @param format the format of the failure
      * @param what the data that uses it, for the failure
      * @return the reference
-     * @throws MediaException.Unsupported if the entry is of a kind Smalt does not read
+     * @throws MediaException.Unsupported.Feature if the entry is of a kind Smalt does not read
      */
     public static DataReference reference(Entry entry, String format, String what)
             throws MediaException.Unsupported.Feature {
@@ -195,7 +195,7 @@ public final class DataReferences implements AutoCloseable {
     /**
      * Returns the failure of a reference that is not resolved.
      *
-     * @param reference the reference
+     * @param reference the data reference that names the file
      * @param format the format of the failure
      * @param what the data that uses it, for the failure
      * @return the failure

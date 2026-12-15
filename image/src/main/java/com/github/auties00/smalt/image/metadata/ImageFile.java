@@ -30,6 +30,7 @@ interface ImageFile<X extends Exception, Y extends Exception> {
      * @throws MediaException.Unsupported   if the format cannot store the metadata or cannot be
      *                                      edited
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     EditPlan plan(Resolved target) throws X, MediaException, Y;

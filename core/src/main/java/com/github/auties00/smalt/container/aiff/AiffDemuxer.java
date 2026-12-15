@@ -155,6 +155,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a valid AIFF file
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AiffDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -170,6 +171,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not a valid AIFF file
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AiffDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -378,7 +380,7 @@ public final class AiffDemuxer implements Demuxer {
      * @param compression the AIFF-C compression type, {@code NONE} for plain AIFF
      * @param bits the declared sample size
      * @return the codec
-     * @throws MediaException.Unsupported if the combination is not decodable
+     * @throws MediaException.Unsupported.Feature if the combination is not decodable
      */
     private static Codec codec(int compression, int bits) throws MediaException.Unsupported.Feature {
         return switch (compression) {

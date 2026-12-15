@@ -309,8 +309,8 @@ public final class SmaltTraining {
      * @param args the command-line arguments
      * @throws IllegalArgumentException if an option is unknown, is missing its value, or names no
      * family or mode
-     * @throws Throwable what the {@code main} method named by {@code --then} throws, or
-     * the failure to find it
+     * @throws Throwable if the {@code main} method named by {@code --then} throws, or cannot
+     * be found
      */
     public static void main(String[] args) throws Throwable {
         var builder = TrainingOptions.builder();

@@ -222,6 +222,7 @@ public final class ColorTransform {
      * @param proofing the proofing options, or {@code null} when {@code proof} is
      * @throws IllegalArgumentException if a high-dynamic-range profile is in a chain that is not a pair, or in a
      * proofing transform
+     * @throws MediaException if a profile's tags are damaged or of a kind that cannot be linked
      */
     private ColorTransform(List<ColorProfile> profiles, ColorProfile proof, ColorTransformOptions options,
                            ProofingOptions proofing) throws MediaException {
@@ -315,6 +316,7 @@ public final class ColorTransform {
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile, which only
      * {@link #create(List, ColorTransformOptions)} chains
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #create(ColorProfile, ColorProfile, ColorTransformOptions)
      */
     public static ColorTransform create(ColorProfile source, ColorProfile target) throws MediaException {
@@ -338,6 +340,7 @@ public final class ColorTransform {
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile, which only
      * {@link #create(List, ColorTransformOptions)} chains
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorTransform create(ColorProfile source, ColorProfile target, ColorTransformOptions options)
             throws MediaException {
@@ -352,7 +355,7 @@ public final class ColorTransform {
      * Rejects the profile classes that do not convert between device values and the connection space.
      *
      * @param profile the profile of a source-target pair
-     * @throws MediaException.Unsupported if the profile is a device link, abstract or named color profile
+     * @throws MediaException.Unsupported.Feature if the profile is a device link, abstract or named color profile
      */
     private static void requireDeviceProfile(ColorProfile profile) throws MediaException.Unsupported.Feature {
         switch (profile.deviceClass()) {
@@ -377,6 +380,7 @@ public final class ColorTransform {
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if consecutive profiles do not connect, or a named color profile is not
      * the first
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #create(List, ColorTransformOptions)
      */
     public static ColorTransform create(List<ColorProfile> profiles) throws MediaException {
@@ -404,6 +408,7 @@ public final class ColorTransform {
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if consecutive profiles do not connect, or a named color profile is not
      * the first
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorTransform create(List<ColorProfile> profiles, ColorTransformOptions options)
             throws MediaException {
@@ -426,6 +431,7 @@ public final class ColorTransform {
      * @throws IllegalArgumentException if a profile is high-dynamic-range
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #createProofing(ColorProfile, ColorProfile, ColorProfile, ColorTransformOptions, ProofingOptions)
      */
     public static ColorTransform createProofing(ColorProfile source, ColorProfile proof, ColorProfile target)
@@ -459,6 +465,7 @@ public final class ColorTransform {
      * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if a profile is a device link, abstract or named color profile, or the
      * profiles do not connect
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorTransform createProofing(ColorProfile source, ColorProfile proof, ColorProfile target,
                                                 ColorTransformOptions options, ProofingOptions proofing)
@@ -593,6 +600,7 @@ public final class ColorTransform {
      * @return the colorants, one per source channel, an unmodifiable list; empty when the source profile has no
      * colorant table of {@link #inputChannels()} colorants
      * @throws MediaException.Malformed if the colorant table is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<Colorant> inputColorants() throws MediaException {
         if (named) {
@@ -610,6 +618,7 @@ public final class ColorTransform {
      * @return the colorants, one per target channel, an unmodifiable list; empty when the chain ends in the
      * connection space or the target profile has no colorant table of {@link #outputChannels()} colorants
      * @throws MediaException.Malformed if the colorant table is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<Colorant> outputColorants() throws MediaException {
         if (exitSpace == IccReader.signature("Lab ") || exitSpace == IccReader.signature("XYZ ")) {

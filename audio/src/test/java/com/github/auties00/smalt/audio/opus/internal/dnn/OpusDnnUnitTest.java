@@ -278,9 +278,9 @@ class OpusDnnUnitTest {
         assertNotNull(RdovaeDecModel.get());
         assertNotNull(LaceModel.get());
         assertNotNull(NolaceModel.get());
-        assertThrows(IllegalStateException.class, () -> new WeightBlob(new byte[]{'D', 'N', 'N', 'w', 0}));
+        assertThrows(InternalError.class, () -> new WeightBlob(new byte[]{'D', 'N', 'N', 'w', 0}));
         var blob = new WeightBlob(new byte[0]);
-        assertThrows(IllegalStateException.class, () -> LinearLayer.of(blob, "missing", null, null, null, null,
+        assertThrows(InternalError.class, () -> LinearLayer.of(blob, "missing", null, null, null, null,
                 null, null, 4, 8));
     }
 }

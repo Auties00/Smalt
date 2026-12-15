@@ -371,6 +371,7 @@ final class IccReader {
      * @param tag the tag signature
      * @return the stages of the table in evaluation order, or {@code null} when the tag is absent
      * @throws MediaException.Malformed if the tag is not a valid lookup table
+     * @throws MediaException if the content cannot be handled for another reason
      */
     Pipeline lut(int tag) throws MediaException {
         var entry = tags.get(tag);
@@ -389,6 +390,7 @@ final class IccReader {
      * @param length the length of the tag
      * @return the pipeline
      * @throws MediaException.Malformed if the tag is invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     private Pipeline readLut(int tag, int at, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -420,7 +422,8 @@ final class IccReader {
      * @param at the offset of the tag
      * @param end the end of the tag
      * @return the pipeline
-     * @throws MediaException.Unsupported if an element type is unknown
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if an element type is unknown
      */
     private Pipeline readMultiProcess(int at, int end)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

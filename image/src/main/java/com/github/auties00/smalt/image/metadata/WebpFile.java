@@ -48,6 +48,7 @@ final class WebpFile<X extends Exception, Y extends Exception> implements ImageF
      * @param limits the resource bounds
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the RIFF structure is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     WebpFile(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {

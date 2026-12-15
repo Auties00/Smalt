@@ -55,6 +55,8 @@ final class HeifImageFile<X extends Exception, Y extends Exception> implements I
      * @param format the format detected
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the boxes are corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     HeifImageFile(Input<X, Y, ?> source, MediaLimits limits, ImageFormat format)

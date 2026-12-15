@@ -186,6 +186,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @param serial the serial to send it with, positive
      * @return the wire bytes
      * @throws IllegalArgumentException if a value does not match the signature
+     * @throws CaptureException.DeviceFailure if a call to the device fails
      */
     byte[] encode(long serial) throws CaptureException.DeviceFailure {
         var writer = new Writer();
@@ -299,6 +300,7 @@ record DBusMessage(int type, int flags, long serial, String path, String iface, 
      * @param fds supplies the descriptors received with the message, given the count its header names
      * @return the message, its {@code h} values replaced by the descriptors
      * @throws CaptureException.DeviceFailure if the message is malformed or names a missing descriptor
+     * @throws CaptureException if the device fails
      */
     static DBusMessage decode(byte[] buffer, int offset, int length, Descriptors fds)
             throws CaptureException {

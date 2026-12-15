@@ -783,7 +783,7 @@ public final class OpusStreamEncoder {
      *
      * @param value the duration in 10 ms frames, 0 (off) to {@value DredEncoder#MAX_FRAMES}
      * @throws IllegalArgumentException if the value is out of range
-     * @throws IllegalStateException if a neural model cannot be loaded
+     * @throws InternalError if a bundled neural model is broken
      */
     public void setDredDuration(int value) {
         if (value < 0 || value > DredEncoder.MAX_FRAMES) {

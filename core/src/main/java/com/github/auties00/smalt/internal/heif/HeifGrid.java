@@ -22,7 +22,7 @@ public record HeifGrid(int rows, int columns, long outputWidth, long outputHeigh
      * @return the grid
      * @throws MediaException.Malformed if the payload is truncated, has trailing bytes or declares
      * an empty output
-     * @throws MediaException.Unsupported if the version is not {@code 0}
+     * @throws MediaException.Unsupported.Feature if the version is not {@code 0}
      */
     public static HeifGrid parse(byte[] payload) throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var box = BoxCursor.strict(payload, FourCc.of("grid"));

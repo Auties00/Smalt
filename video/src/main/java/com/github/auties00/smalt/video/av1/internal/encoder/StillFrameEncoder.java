@@ -204,6 +204,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param limits the allocation limits
      * @throws IllegalArgumentException if a dimension is out of range or the bit depth is not 8,
      * 10 or 12
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public StillFrameEncoder(int width, int height, int layout, int bitDepth, ColorInfo color, StillSettings settings,
                              MediaLimits limits) throws MediaException.LimitExceeded {
@@ -223,6 +224,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param settings the quantizer and search settings
      * @param limits the allocation limits
      * @throws IllegalArgumentException if a dimension is out of range
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public StillFrameEncoder(int width, int height, SequenceHeader seq, StillSettings settings, MediaLimits limits)
             throws MediaException.LimitExceeded {
@@ -258,6 +260,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param limits the allocation limits
      * @throws IllegalArgumentException if a dimension is out of range or the bit depth is not 8,
      * 10 or 12
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private StillFrameEncoder(int width, int height, int layout, int bitDepth, SequenceHeader seq,
                               StillSettings settings, MediaLimits limits) throws MediaException.LimitExceeded {

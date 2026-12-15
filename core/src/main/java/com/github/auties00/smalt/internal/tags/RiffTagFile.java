@@ -177,6 +177,7 @@ final class RiffTagFile implements TagFile {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the chunk list is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     RiffTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,

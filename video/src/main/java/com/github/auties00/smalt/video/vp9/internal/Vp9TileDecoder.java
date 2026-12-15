@@ -308,6 +308,7 @@ final class Vp9TileDecoder {
      * @param tileRow the tile row
      * @param tileCol the tile column
      * @throws MediaException.Malformed if the tile is corrupt
+     * @throws Vp9Wavefront.Aborted if another participant failed
      */
     void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws MediaException.Malformed,
             Vp9Wavefront.Aborted {

@@ -246,6 +246,7 @@ public final class TiffDirectory<X extends Exception, Y extends Exception> {
      * @return the value
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag has a non-numeric type or truncated values
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public double doubleValue(int tag, double fallback)
@@ -261,6 +262,7 @@ public final class TiffDirectory<X extends Exception, Y extends Exception> {
      * @return the text decoded as UTF-8, or {@code null} when the tag is absent or not text
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the values are truncated
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public String string(int tag) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {

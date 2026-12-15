@@ -103,7 +103,7 @@ public final class BmpCodecProvider implements ImageCodecProvider {
     /**
      * Prepares a picture for the BMP encoder: its color, its orientation and its depth.
      *
-     * @param picture the picture
+     * @param picture the picture to encode
      * @param options the encoding options
      * @return the picture and the settings to encode it with
      */

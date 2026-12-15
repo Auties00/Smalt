@@ -29,7 +29,8 @@ interface ScreenGrabber extends AutoCloseable {
      *
      * @return the planar 4:2:0 picture, valid until the next grab, or {@code null} when the screen
      *         no longer exists
-     * @throws CaptureException if the grab fails
+     * @throws CaptureException.Unsupported if the device lacks the capability
+     * @throws CaptureException.DeviceFailure if the grab fails
      */
     YuvPicture grab() throws CaptureException.Unsupported, CaptureException.DeviceFailure;
 

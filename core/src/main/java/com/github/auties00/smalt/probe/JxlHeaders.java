@@ -82,6 +82,7 @@ final class JxlHeaders {
      * @return the header
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the headers are corrupt or truncated
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> ImageHeaders.Header read(Input<X, Y, ?> source)
@@ -100,6 +101,7 @@ final class JxlHeaders {
      * @return up to {@link #HEADER_BYTES} codestream bytes
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the container is invalid or has no codestream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> byte[] codestream(Input<X, Y, ?> source)

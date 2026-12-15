@@ -301,7 +301,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param mode {@link #RGBA_MODE}, {@link #RAW_CMYK_MODE} or {@link #CHANNELS_MODE}
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
-     * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -525,7 +525,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
     /**
      * Rejects stored sample sizes this decoder lacks.
      *
-     * @throws MediaException.Unsupported if a sample size does not suit the sample format
+     * @throws MediaException.Unsupported.Feature if a sample size does not suit the sample format
      */
     private void checkStoredBits() throws MediaException.Unsupported.Feature {
         for (var value : storedBits) {
@@ -551,7 +551,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
     /**
      * Rejects predictors this decoder cannot reverse on the stored samples.
      *
-     * @throws MediaException.Unsupported if the predictor is unknown or does not suit the samples
+     * @throws MediaException.Unsupported.Feature if the predictor is unknown or does not suit the samples
      */
     private void checkPredictor() throws MediaException.Unsupported.Feature {
         if (predictor == 2) {
@@ -619,6 +619,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the layout
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a tag it reads is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private PixelLayout channelLayout(TiffDirectory<X, Y> directory, int colors, int inks, int alpha,
@@ -652,6 +653,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return one name per ink, empty for an ink {@code InkNames} does not name
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag's values are truncated
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> String[] inkNames(TiffDirectory<X, Y> directory, int inks)
@@ -682,7 +684,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the decoder
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
-     * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -702,7 +704,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the decoder
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
-     * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -732,7 +734,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the decoder
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a required tag is missing or invalid
-     * @throws MediaException.Unsupported if the directory uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the directory uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -809,6 +811,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public Picture decode(boolean highBitDepth) throws X, MediaException, Y {
@@ -831,6 +834,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the rectangle exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom) throws X, MediaException, Y {
@@ -853,6 +857,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param right the right edge of the rectangle (exclusive)
      * @param bottom the bottom edge of the rectangle (exclusive)
      * @return the window
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the window exceeds the limits
      */
     private Window window(int left, int top, int right, int bottom)
@@ -991,6 +996,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the compressed data is invalid
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private ChannelPicture decodeChannels(boolean highBitDepth, Window window) throws X, MediaException, Y {
@@ -1529,6 +1535,8 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the interchange stream
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a table tag is missing or truncated
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private byte[] rebuildOldJpeg(byte[] raw, int length, int rows)
@@ -1558,6 +1566,8 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return the tables
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the tag is missing or a table is truncated
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private byte[][] tables(int tag, int components, int size)
@@ -1876,7 +1886,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
     /**
      * Rejects compression schemes this decoder lacks.
      *
-     * @throws MediaException.Unsupported if the compression is not supported
+     * @throws MediaException.Unsupported.Feature if the compression is not supported
      */
     private void checkCompression() throws MediaException.Unsupported.Feature {
         if (normalizer != null && compression != NONE && compression != LZW && compression != PACKBITS
@@ -1930,7 +1940,8 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param fallback the value when the tag is absent
      * @param name the tag name
      * @return the common value
-     * @throws MediaException.Unsupported if the values differ
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the values differ
      */
     private static int uniform(long[] values, int fallback, String name)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

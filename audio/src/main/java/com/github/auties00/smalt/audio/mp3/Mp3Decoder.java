@@ -398,7 +398,9 @@ public final class Mp3Decoder implements AudioDecoder {
      *
      * @return the frame's samples, before de-emphasis, or {@code null} when no frame is left
      * @throws MediaException.Malformed if the payload does not start with a valid frame header
-     * @throws MediaException.Unsupported if the payload starts with a Layer I or Layer II frame
+     * @throws MediaException.Unsupported.MissingProvider if the payload starts with a Layer II frame
+     * @throws MediaException.Unsupported.Feature if the payload starts with a Layer I frame
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private AudioBuffer nextFrame()
             throws MediaException.Malformed, MediaException.Unsupported.MissingProvider,
@@ -505,6 +507,7 @@ public final class Mp3Decoder implements AudioDecoder {
      * @param length the number of frame bytes available
      * @param corrupt whether the frame is concealed whatever its CRC
      * @return the frame's samples
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the frame has more channels than the limits allow
      */
     private AudioBuffer decodeFrame(int header, byte[] data, int offset, int length, boolean corrupt)

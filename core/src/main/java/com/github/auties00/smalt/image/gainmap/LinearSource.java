@@ -120,9 +120,10 @@ final class LinearSource {
      * @param image the decoded image
      * @param referenceWhite the luminance of linear 1, in candelas per square meter
      * @return the source
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the color profile is neither RGB nor
+     * @throws MediaException.Unsupported if the color profile is neither RGB nor
      * gray, or the picture holds ink separations
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if the color profile is damaged
+     * @throws MediaException.Malformed if the color profile is damaged
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static LinearSource of(DecodedImage image, double referenceWhite)
             throws MediaException {

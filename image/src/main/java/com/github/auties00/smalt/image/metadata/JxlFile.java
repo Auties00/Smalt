@@ -283,8 +283,9 @@ final class JxlFile<X extends Exception, Y extends Exception> implements ImageFi
      * @param exifBox the new EXIF box, or {@code null} when removed or unchanged
      * @param changeXmp whether the XMP box changes
      * @param xmpBox the new XMP box, or {@code null} when removed or unchanged
-     * @throws MediaException.Unsupported if a changed payload would no longer have the length
+     * @throws MediaException.Unsupported.Feature if a changed payload would no longer have the length
      * the reconstruction data records
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void checkReconstruction(boolean changeExif, byte[] exifBox, boolean changeXmp, byte[] xmpBox)
             throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {

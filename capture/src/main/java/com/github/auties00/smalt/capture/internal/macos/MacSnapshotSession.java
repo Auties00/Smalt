@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.CaptureDevice;
 import com.github.auties00.smalt.capture.ScreenCaptureOptions;
@@ -151,8 +152,8 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
      *
      * @param options the frame rate and region; the pointer is never drawn
      * @return the running session
-     * @throws CaptureException if the permission is missing or the drawing context cannot
-     * be created
+     * @throws CaptureException.AccessDenied if the permission is missing
+     * @throws CaptureException.DeviceFailure if the drawing context cannot be created
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels
      */
     static MacSnapshotSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
@@ -175,7 +176,7 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
     /**
      * Creates the drawing context and starts the capture thread.
      *
-     * @throws CaptureException if the context cannot be created
+     * @throws CaptureException.DeviceFailure if the context cannot be created
      */
     private void start() throws CaptureException.DeviceFailure {
         colorSpace = CoreGraphics.createSrgb();
@@ -255,18 +256,7 @@ final class MacSnapshotSession extends MacCaptureSession<YuvPicture, VideoCaptur
         running = false;
         if (thread != null) {
             LockSupport.unpark(thread);
-            var interrupted = false;
-            while (true) {
-                try {
-                    thread.join();
-                    break;
-                } catch (InterruptedException interruption) {
-                    interrupted = true;
-                }
-            }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.join(thread);
         }
         CoreGraphics.releaseContext(context);
         CoreGraphics.releaseColorSpace(colorSpace);

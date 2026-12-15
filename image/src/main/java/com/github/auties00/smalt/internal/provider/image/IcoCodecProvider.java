@@ -95,7 +95,7 @@ public final class IcoCodecProvider implements ImageCodecProvider {
     /**
      * Prepares a picture for the ICO encoder: its color, its orientation and its depth.
      *
-     * @param picture the picture
+     * @param picture the picture to encode
      * @param options the encoding options
      * @return the picture to encode
      */

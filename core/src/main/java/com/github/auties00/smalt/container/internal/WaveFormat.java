@@ -658,7 +658,7 @@ public record WaveFormat(int tag, int channels, long sampleRate, long byteRate, 
      *
      * @param codec {@link Codec#ATRAC3} or {@link Codec#ATRAC3PLUS}
      * @return 1024 for ATRAC3, 2048 for ATRAC3plus
-     * @throws IllegalArgumentException for another codec
+     * @throws IllegalArgumentException if {@code codec} is another codec
      */
     public static int atracFrameSamples(Codec codec) {
         return switch (codec) {

@@ -45,6 +45,7 @@ public final class MjpegReducer {
      * 2x2
      * @throws MediaException.Unsupported if the frame uses a JPEG feature the decoder lacks
      * @throws MediaException.LimitExceeded if the frame exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public YuvPicture decode(byte[] data, int offset, int length)
             throws MediaException {

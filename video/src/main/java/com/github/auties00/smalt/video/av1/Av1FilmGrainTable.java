@@ -382,7 +382,7 @@ public final class Av1FilmGrainTable {
          * Returns the next word.
          *
          * @return the word
-         * @throws IllegalArgumentException at the end of the text
+         * @throws IllegalArgumentException if no word is left
          */
         String next() {
             if (!hasNext()) {

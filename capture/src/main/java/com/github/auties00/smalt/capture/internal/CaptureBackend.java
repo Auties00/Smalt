@@ -124,7 +124,6 @@ public interface CaptureBackend {
      *
      * @param sink receives the events, on a thread of the watch
      * @return what stops the watch
-     * @throws CaptureException if the watch cannot be started
      * @throws InterruptedException if the thread is interrupted while it waits for the first listing of the cameras
      */
     default AutoCloseable watch(Consumer<VideoDeviceEvent> sink) throws InterruptedException {
@@ -136,8 +135,8 @@ public interface CaptureBackend {
      *
      * @param mode the requested mode, or {@code null} for the camera's default
      * @return the session
-     * @throws CaptureException if the camera cannot be opened
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if the camera cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
     CameraCaptureSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
@@ -148,8 +147,8 @@ public interface CaptureBackend {
      *
      * @param mode the requested mode, whose format is Motion-JPEG, H.264 or HEVC
      * @return the session
-     * @throws CaptureException if the camera cannot be opened
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if the camera cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the camera or the user
      */
     CompressedCaptureSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException,
@@ -161,8 +160,8 @@ public interface CaptureBackend {
      * @param options the frame rate, region and pointer settings; a region was checked to overlap the
      * screen's listed size
      * @return the session
-     * @throws CaptureException if the screen cannot be captured
      * @throws CaptureException.Unsupported if screen capture is unavailable, as in a pure Wayland session
+     * @throws CaptureException if the screen cannot be captured
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
     VideoCaptureSession open(CaptureDevice.Screen screen, ScreenCaptureOptions options)
@@ -176,8 +175,8 @@ public interface CaptureBackend {
      * @param options the frame rate, region, output size, pointer, window and sound settings; a region was
      * checked to overlap the screen's listed size
      * @return the session
-     * @throws CaptureException if the screen cannot be captured
      * @throws CaptureException.Unsupported if HDR screen capture is unavailable
+     * @throws CaptureException if the screen cannot be captured
      * @throws InterruptedException if the thread is interrupted while it waits for the screen or the user
      */
     default HdrCaptureSession openHdr(CaptureDevice.Screen screen, ScreenCaptureOptions options)
@@ -194,8 +193,8 @@ public interface CaptureBackend {
      * @param options the frame rate, region and pointer settings; a region was checked to overlap the
      * window's listed size
      * @return the session
-     * @throws CaptureException if the window no longer exists or cannot be captured
      * @throws CaptureException.Unsupported if window capture is unavailable
+     * @throws CaptureException if the window no longer exists or cannot be captured
      * @throws InterruptedException if the thread is interrupted while it waits for the window
      */
     default VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions options)
@@ -210,8 +209,8 @@ public interface CaptureBackend {
      *
      * @param options the frame rate, region, pointer and persistence settings
      * @return the session
-     * @throws CaptureException if the user dismisses the dialog or the share fails
      * @throws CaptureException.Unsupported if the platform has no window picker
+     * @throws CaptureException if the user dismisses the dialog or the share fails
      * @throws InterruptedException if the thread is interrupted while it waits for the user to pick a window
      */
     default VideoCaptureSession openPickedWindow(ScreenCaptureOptions options) throws CaptureException,
@@ -243,9 +242,9 @@ public interface CaptureBackend {
      * @param height the picture height, positive and even
      * @param frameRate the frame rate announced to the readers
      * @return the session
-     * @throws CaptureException if the device cannot be opened
      * @throws CaptureException.Unsupported if the platform has no virtual camera, or the device does not take
      * pictures of that size
+     * @throws CaptureException if the device cannot be opened
      */
     default VirtualCameraSession openVirtualCamera(VirtualCamera camera, int width, int height, Rational frameRate)
             throws CaptureException {

@@ -299,7 +299,9 @@ public final class ObjectAudioDecoder {
      * @param bed the decoded channel bed of the access unit
      * @return the output, valid until the next access unit, or {@code null} when the filter bank delay swallows all of
      * it
-     * @throws MediaException.Unsupported if the program carries intermediate spatial format objects
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the program carries intermediate spatial format objects
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public AudioBuffer process(AudioBuffer bed) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {

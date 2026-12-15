@@ -129,6 +129,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @param files the demuxers, in playing order, each at its start
      * @throws IllegalArgumentException if a file's tracks do not match the first file's
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     ConcatDemuxer(List<Demuxer> files) throws IOException, MediaException, InterruptedException {

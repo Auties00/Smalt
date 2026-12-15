@@ -189,7 +189,7 @@ final class CoreAudioHog {
      * @param playback whether the stream plays
      * @param rate the rate of the stream in hertz, one the device offers
      * @return the stream's share, which {@link #release(Hold)} gives back
-     * @throws CaptureException if another process owns the device, or another stream of this
+     * @throws CaptureException.DeviceBusy if another process owns the device, or another stream of this
      * process owns it in the same direction
      * @throws CaptureException.Unsupported if the device refuses the hog mode or the rate
      * @throws InterruptedException if the thread is interrupted while it waits for the device to apply the rate

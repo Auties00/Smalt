@@ -138,6 +138,7 @@ final class ProfileLuts {
      * @return the pipeline
      * @throws MediaException.Malformed if a needed tag is missing or invalid
      * @throws MediaException.Unsupported if the profile class cannot be used as input
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline input(IccReader profile, int intent)
             throws MediaException {
@@ -182,6 +183,7 @@ final class ProfileLuts {
      * @return the pipeline
      * @throws MediaException.Malformed if a needed tag is missing or invalid
      * @throws MediaException.Unsupported if the profile class cannot be used as output
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline output(IccReader profile, int intent)
             throws MediaException {
@@ -233,6 +235,7 @@ final class ProfileLuts {
      * @param intent the intent code, {@code 0..3}
      * @return the pipeline
      * @throws MediaException.Malformed if the profile has no table or a tag is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline deviceLink(IccReader profile, int intent) throws MediaException {
         if (profile.deviceClass == IccReader.signature("nmcl")) {
@@ -329,6 +332,7 @@ final class ProfileLuts {
      * @param outputs the expected outputs
      * @return the pipeline, on natural XYZ and L*a*b* values
      * @throws MediaException.Malformed if the tag is not a {@code multiProcessElementType} or its channels differ
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private static Pipeline floatLut(IccReader profile, int tag, int inputs, int outputs)
             throws MediaException {
@@ -375,7 +379,7 @@ final class ProfileLuts {
      *
      * @param profile the parsed ICC profile
      * @param input {@code true} for the input direction
-     * @throws MediaException.Unsupported for those classes
+     * @throws MediaException.Unsupported.Feature if the profile is of one of those classes
      */
     private static void checkClass(IccReader profile, boolean input) throws MediaException.Unsupported.Feature {
         var deviceClass = profile.deviceClass;

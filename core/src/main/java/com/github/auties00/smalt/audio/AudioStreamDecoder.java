@@ -485,7 +485,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @param decoderOptions the options {@code decoder} was created with
      * @param options the output rate, layout and sample format
      * @throws IllegalArgumentException if an exact sample format is combined with a conversion
-     * @throws MediaException.Unsupported if the output is integer and the codec has no integer
+     * @throws MediaException.Unsupported.Feature if the output is integer and the codec has no integer
      * output
      */
     private AudioStreamDecoder(AudioTrack track, AudioDecoder decoder, AudioDecoderOptions decoderOptions,
@@ -653,7 +653,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * Rejects a codec decoder without integer output when the output is integer.
      *
      * @param codec the codec decoder
-     * @throws MediaException.Unsupported if the output is integer and the codec has no integer
+     * @throws MediaException.Unsupported.Feature if the output is integer and the codec has no integer
      * output
      */
     private void requireIntegers(AudioDecoder codec) throws MediaException.Unsupported.Feature {
@@ -672,6 +672,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws NullPointerException       if {@code track} is {@code null}
      * @throws MediaException.Malformed   if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static AudioStreamDecoder create(AudioTrack track) throws MediaException {
         return create(track, AudioStreamDecoderOptions.defaults());
@@ -690,6 +691,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable, or the sample format is
      * {@link SampleFormat#INTEGER} and the codec has no integer output
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static AudioStreamDecoder create(AudioTrack track, AudioStreamDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
@@ -739,6 +741,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container or too many consecutive packets are corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options)
@@ -916,6 +919,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      *                                  corrupt
      * @throws MediaException.LimitExceeded if the silence filling a gap before a packet needs more bytes
      *                                  than {@link AudioStreamDecoderOptions#limits()} allow
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void decode(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");
@@ -1096,6 +1100,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * {@link AudioStreamDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.LimitExceeded if the silence filling a gap before the last packet needs more
      * bytes than {@link AudioStreamDecoderOptions#limits()} allow
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void finish() throws MediaException {
         if (finished) {
@@ -1211,6 +1216,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      *
      * @throws MediaException.LimitExceeded if the silence filling a gap exceeds the byte limit; the codec's
      * remaining blocks are then dropped, so that it takes the next packet
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void receive() throws MediaException {
         try {
@@ -1294,6 +1300,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the configuration is corrupt
      * @throws MediaException.Unsupported if the codec cannot be created for the configuration, or
      * has no integer output when the output is integer
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void reconfigure(byte[] newConfig) throws MediaException {
         var builder = track.toBuilder().codecConfig(newConfig);

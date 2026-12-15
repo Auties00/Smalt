@@ -167,7 +167,8 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first packet is invalid or the {@code OpusHead} is malformed
-     * @throws MediaException.Unsupported if the channel count is above 8 and the format holds no {@code OpusHead}
+     * @throws MediaException.Unsupported.Feature if the channel count is above 8 and the format holds no {@code
+     * OpusHead}
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -438,7 +439,6 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * presented at {@code micros}, with its exact timestamp.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the end of the data is unknown
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override

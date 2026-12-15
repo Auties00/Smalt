@@ -142,10 +142,10 @@ final class PackedAudioSource implements MediaSource {
      * segment is encrypted with {@code SAMPLE-AES}
      * @param limits the limits of a segment read whole
      * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if an ID3 tag is truncated, the audio setup information of an encrypted
-     * segment names a codec other than its frames', or the first syncframe a key decrypts fails its CRC check
-     * @throws MediaException.Unsupported if an encrypted segment is MP3 or another codec {@code SAMPLE-AES} does not
-     * define
+     * @throws MediaException.Malformed if an ID3 tag is truncated, the audio setup information of an encrypted segment
+     * names a codec other than its frames', or the first syncframe a key decrypts fails its CRC check
+     * @throws MediaException.Unsupported.Feature if an encrypted segment is MP3 or another codec {@code SAMPLE-AES}
+     * does not define
      * @throws MediaException.LimitExceeded if an encrypted segment, which is read whole, exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -451,7 +451,8 @@ final class PackedAudioSource implements MediaSource {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the audio setup information is truncated or names a codec other than the
      * frames', or the segment starts with no frame
-     * @throws MediaException.Unsupported if the segment is MP3 or another codec {@code SAMPLE-AES} does not define
+     * @throws MediaException.Unsupported.Feature if the segment is MP3 or another codec {@code SAMPLE-AES} does not
+     * define
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Framing framing(int index, byte[] data) throws IOException, MediaException.Malformed,

@@ -71,6 +71,7 @@ public final class Vp9FirstPassStats {
      * @return the statistics
      * @throws MediaException.Malformed if {@code data} is not the serialized form of first-pass
      * statistics of this version
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Vp9FirstPassStats fromByteArray(byte[] data) throws MediaException {
         if (data.length < HEADER) {

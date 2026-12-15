@@ -355,6 +355,8 @@ final class ApngAnimationReader implements AnimationReader {
      * @return the frame control, or {@code null} at {@code IEND} or the end of the input
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a chunk is misplaced, corrupt or out of sequence
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private ApngFrameControl nextFrameControl()

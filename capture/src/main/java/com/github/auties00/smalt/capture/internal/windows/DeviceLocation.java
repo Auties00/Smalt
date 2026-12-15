@@ -321,7 +321,7 @@ final class DeviceLocation {
          *
          * @param size the buffer and its size slot
          * @return the {@code CONFIGRET}
-         * @throws Throwable what the downcall throws
+         * @throws Throwable if the downcall throws
          */
         int invoke(PropertyBuffer size) throws Throwable;
     }

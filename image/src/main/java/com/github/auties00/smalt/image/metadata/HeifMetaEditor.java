@@ -134,6 +134,7 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
      * file without tracks
      * @throws MediaException.Unsupported if the file is an image sequence without a {@code meta}
      * box
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     HeifMetaEditor(Input<X, Y, ?> source, MediaLimits limits) throws X, MediaException, Y {
@@ -272,9 +273,10 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
      * @return the plan
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item box or a track box is corrupt
-     * @throws MediaException.Unsupported if the file has no primary item, or a track holds item
+     * @throws MediaException.Unsupported.Feature if the file has no primary item, or a track holds item
      * locations of its own
      * @throws MediaException.LimitExceeded if a moved offset no longer fits its field
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws Y if the thread is interrupted while it waits for the input
      */
     EditPlan plan(boolean replaceExif, byte[] exif, boolean replaceXmp, byte[] xmp, boolean replaceIcc, byte[] icc,
@@ -544,6 +546,7 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
      * @param limits the bounds of the box
      * @return the entries
      * @throws MediaException.Malformed if the box is missing or corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static List<Info> parseInfos(byte[] iinf, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -643,6 +646,7 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
      * @param wide whether identifiers need 32 bits
      * @param limits the bounds of the box
      * @throws MediaException.Malformed if the old box is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static void encodeReferences(ByteWriter out, byte[] iref, Set<Long> removed, List<Object[]> added,
                                          long primary, boolean wide, MediaLimits limits)
@@ -809,6 +813,8 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
          * @param limits the bounds of the item count
          * @return the parsed box
          * @throws MediaException.Malformed if the box is missing or corrupt
+         * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
          */
         static Iloc parse(byte[] iloc, MediaLimits limits)
                 throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -882,7 +888,7 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
          * @param added the new items: identifier, type, content type and data
          * @param moved the new position of each original absolute offset
          * @param dataStart the offset of the new items' data
-         * @throws MediaException.LimitExceeded if a shifted offset does not fit its field
+         * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
          */
         void encode(ByteWriter out, Set<Long> removed, List<Object[]> added, LongUnaryOperator moved,
                     long dataStart) throws MediaException.CapacityExceeded {

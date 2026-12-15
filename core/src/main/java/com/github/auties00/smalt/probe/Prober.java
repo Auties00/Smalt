@@ -75,6 +75,7 @@ final class Prober {
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a
      * recognized container
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static MediaInfo probe(MediaSource source, ProbeOptions options)
@@ -107,6 +108,7 @@ final class Prober {
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a recognized container, or
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");

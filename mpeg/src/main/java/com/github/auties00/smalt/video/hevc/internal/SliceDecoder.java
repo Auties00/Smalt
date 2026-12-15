@@ -598,6 +598,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param end the index one past the last payload byte
      * @param ctbDone receives the raster address of every coding tree block once it is decoded
      * @throws MediaException.Malformed if the slice segment data is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public void decode(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList, int sliceIndex,
                        byte[] data, int end, IntConsumer ctbDone) throws MediaException.Malformed,
@@ -662,6 +663,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param wavefront the progress of the rows decoded concurrently
      * @return whether the slice segment ended with the row
      * @throws MediaException.Malformed if the substream is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public boolean decodeRow(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
                              int sliceIndex, byte[] data, int start, int end, int row, boolean first,
@@ -709,6 +711,7 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param ctbDone receives the raster address of every coding tree block once it is decoded
      * @return whether the slice segment ended within the tile
      * @throws MediaException.Malformed if the substream is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public boolean decodeTile(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList,
                               int sliceIndex, byte[] data, int start, int end, int tile, boolean first,
@@ -788,7 +791,7 @@ public final class SliceDecoder implements NeighborAvailability {
      *
      * @param tools the 3D-HEVC part of the slice segment header
      * @param sps the active sequence parameter set
-     * @throws MediaException.Unsupported if the slice enables such a tool on such a layer
+     * @throws MediaException.Unsupported.Feature if the slice enables such a tool on such a layer
      */
     private static void check3dTools(Hevc3dSlice tools, HevcSps sps) throws MediaException.Unsupported.Feature {
         if (tools.depth && sps.chromaArrayType != 0 && (tools.intraContour || tools.intraDcOnlyWedge

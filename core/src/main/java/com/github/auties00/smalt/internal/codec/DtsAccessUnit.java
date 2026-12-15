@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 
 import java.util.ArrayList;
@@ -111,10 +112,10 @@ public record DtsAccessUnit(Core core, List<Substream> substreams) {
      *
      * @param unit the access unit, or its leading bytes holding the headers
      * @return the description
-     * @throws IllegalArgumentException if the unit does not start with a DTS core or extension substream sync word,
+     * @throws MediaException.Malformed if the unit does not start with a DTS core or extension substream sync word,
      * or a header it holds is truncated
      */
-    public static DtsAccessUnit of(byte[] unit) {
+    public static DtsAccessUnit of(byte[] unit) throws MediaException.Malformed {
         var position = 0;
         Core core = null;
         if (unit.length >= DtsConfigs.HEADER_SIZE + 2 && DtsConfigs.isSync(unit, 0)) {
@@ -132,7 +133,7 @@ public record DtsAccessUnit(Core core, List<Substream> substreams) {
             position += size;
         }
         if (core == null && substreams.isEmpty()) {
-            throw new IllegalArgumentException("the DTS access unit starts with no DTS sync word");
+            throw new MediaException.Malformed("the DTS access unit starts with no DTS sync word");
         }
         return new DtsAccessUnit(core, substreams);
     }
@@ -268,9 +269,9 @@ public record DtsAccessUnit(Core core, List<Substream> substreams) {
          *
          * @param unit the access unit
          * @return the header fields
-         * @throws IllegalArgumentException if the header is truncated
+         * @throws MediaException.Malformed if the header is truncated
          */
-        static Core read(byte[] unit) {
+        static Core read(byte[] unit) throws MediaException.Malformed {
             var reader = new MsbBitReader(unit, 0, unit.length);
             reader.skip(32 + 1 + 5);
             var crc = reader.readFlag();
@@ -291,7 +292,7 @@ public record DtsAccessUnit(Core core, List<Substream> substreams) {
             reader.skip(1 + 4 + 2);
             var resolution = reader.read(3);
             if (reader.overrun()) {
-                throw new IllegalArgumentException("truncated DTS core header");
+                throw new MediaException.Malformed("truncated DTS core header");
             }
             return new Core(frameSize, blocks, amode, sfreq, DtsConfigs.sampleRate(unit, 0), rate,
                     extension ? extensionType : -1, lfe, resolution);

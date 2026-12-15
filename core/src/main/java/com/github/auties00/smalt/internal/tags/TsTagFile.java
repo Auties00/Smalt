@@ -136,6 +136,7 @@ final class TsTagFile implements TagFile {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream has no program or packet layout
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     TsTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException, InterruptedException {
@@ -295,6 +296,7 @@ final class TsTagFile implements TagFile {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if PID {@code 0x11} carries a stream or the stream has no service
      * description table
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private List<Rewrite> serviceRewrites(String name, String provider, List<byte[]> rebuilt) throws IOException,
@@ -501,6 +503,7 @@ final class TsTagFile implements TagFile {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if a section shares its packets with another one, does not start at the
      * start of a packet payload, or is cut by the end of the stream or a damaged packet
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private List<Occurrence> scan(int tablePid) throws IOException, MediaException, InterruptedException {
@@ -587,7 +590,7 @@ final class TsTagFile implements TagFile {
      *
      * @param buffer the packets
      * @param packet the index of the packet
-     * @throws MediaException.Unsupported if the parity bytes hold a code
+     * @throws MediaException.Unsupported.Feature if the parity bytes hold a code
      */
     private void checkParity(byte[] buffer, int packet) throws MediaException.Unsupported.Feature {
         if (packetSize != 204) {

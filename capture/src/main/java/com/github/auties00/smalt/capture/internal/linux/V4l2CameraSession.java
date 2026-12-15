@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.linux;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.capture.CameraCaptureSession;
 import com.github.auties00.smalt.capture.CameraControls;
@@ -261,8 +262,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      *
      * @param mode the mode, or {@code null} for the default mode of {@link V4l2Formats#select}
      * @return the session
-     * @throws CaptureException if the camera cannot be opened, is in use, or fails
      * @throws CaptureException.Unsupported if the camera cannot capture {@code mode}
+     * @throws CaptureException if the camera cannot be opened, is in use, or fails
      */
     static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException {
         return open(camera, mode, null, V4l2.FIELD_ANY);
@@ -275,8 +276,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param format the pixel format, or {@code null} for the one {@link V4l2Formats#select} prefers
      * @param field the requested {@code field}, {@link V4l2#FIELD_ANY} to let the driver choose
      * @return the session
-     * @throws CaptureException if the camera cannot be opened, is in use, or fails
      * @throws CaptureException.Unsupported if the camera cannot capture {@code mode} in {@code format}
+     * @throws CaptureException if the camera cannot be opened, is in use, or fails
      */
     static V4l2CameraSession open(CaptureDevice.Camera camera, CaptureMode mode, V4l2PixelFormat format, int field)
             throws CaptureException {
@@ -288,9 +289,9 @@ final class V4l2CameraSession implements CameraCaptureSession {
      *
      * @param mode the requested mode, whose format is compressed
      * @return the session, whose frames {@link #packets()} queues
-     * @throws CaptureException if the device cannot be opened or a request fails
      * @throws CaptureException.Unsupported if the device is not a streaming capture device or
      * cannot capture {@code mode}
+     * @throws CaptureException if the device cannot be opened or a request fails
      */
     static V4l2CameraSession openCompressed(CaptureDevice.Camera camera, CaptureMode mode) throws CaptureException {
         return open(camera, mode, null, V4l2.FIELD_ANY, true);
@@ -441,7 +442,7 @@ final class V4l2CameraSession implements CameraCaptureSession {
      * @param offset the offset to pass to {@code mmap}
      * @param length the length in bytes
      * @return the location
-     * @throws CaptureException if the length is not usable
+     * @throws CaptureException.DeviceFailure if the length is not usable
      */
     private static BufferLocation location(int index, long offset, long length) throws CaptureException.DeviceFailure {
         if (length == 0 || length > Math.min(MediaLimits.DEFAULT.maxBytes(), Integer.MAX_VALUE - 16)) {
@@ -594,19 +595,8 @@ final class V4l2CameraSession implements CameraCaptureSession {
         controls.close();
         var control = new Posix();
         control.signal(wakeup);
-        var interrupted = false;
-        while (true) {
-            try {
-                pump.join();
-                break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
-        }
+        Uninterruptible.join(pump);
         release(control, fd, bufferType, wakeup, buffers);
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     /**

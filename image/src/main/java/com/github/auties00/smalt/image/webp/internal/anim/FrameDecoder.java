@@ -76,6 +76,7 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the
      *                                  decoded size differs from the declared size
      *
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits)
             throws MediaException {
@@ -97,6 +98,7 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture, with an alpha plane when {@code alph} is given
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossyStill(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
                                               boolean loopFilter) throws MediaException {
@@ -118,6 +120,7 @@ public final class FrameDecoder {
      * {@link #decodeLossy(byte[], byte[], int, int, MediaLimits, boolean, int)} returns it
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the
      *                                  decoded size differs from the declared size
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossyRows(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
                                              int rows) throws MediaException {
@@ -144,6 +147,7 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture, with an alpha plane when {@code alph} is given
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the
      *                                  decoded size differs from the declared size
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
                                          boolean parallel) throws MediaException {
@@ -168,6 +172,7 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture of the rows, with an alpha plane when {@code alph} is given
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
                                          boolean parallel, int rows) throws MediaException {
@@ -191,6 +196,7 @@ public final class FrameDecoder {
      * @return the 4:2:0 picture of the rows, with an alpha plane when {@code alph} is given
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
                                          boolean parallel, int rows, boolean loopFilter) throws MediaException {
@@ -274,6 +280,7 @@ public final class FrameDecoder {
      * @param stride   the distance in bytes between destination rows
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the frame is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,
@@ -300,6 +307,7 @@ public final class FrameDecoder {
      *                 still image is
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the frame is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,

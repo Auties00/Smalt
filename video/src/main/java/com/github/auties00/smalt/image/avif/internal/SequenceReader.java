@@ -152,6 +152,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Malformed if the file has no AV1 color track or its tracks are
      * corrupt
      * @throws MediaException.LimitExceeded if the canvas or the sample count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SequenceReader(MediaSource source, HeifFile file, MediaLimits limits, boolean highBitDepth)
@@ -463,6 +464,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the sample
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the color track has no such sample after where it restarted
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Packet colorSample(long index) throws IOException, MediaException, InterruptedException {
@@ -485,6 +487,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the sample
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the alpha track has no such sample
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Packet alphaSample(long index) throws IOException, MediaException, InterruptedException {
@@ -524,6 +527,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the picture of the first frame
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sequence has no frame
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Picture readFirstPicture(boolean highBitDepth) throws IOException, MediaException, InterruptedException {

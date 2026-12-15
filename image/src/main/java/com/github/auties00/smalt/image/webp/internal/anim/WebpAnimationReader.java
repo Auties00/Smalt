@@ -104,6 +104,7 @@ public final class WebpAnimationReader implements AnimationReader {
      * @param source the file
      * @param layout the parsed structure, an animation
      * @param limits the resource bounds
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the canvas exceeds {@code limits}
      */
     public WebpAnimationReader(MediaSource source, WebpParser.Layout layout, MediaLimits limits)
@@ -261,6 +262,7 @@ public final class WebpAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if the animation holds no frame or the frame is invalid
      * @throws MediaException.Unsupported if the frame uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> RgbaPicture firstFrame(SourceReader<X, Y> in,

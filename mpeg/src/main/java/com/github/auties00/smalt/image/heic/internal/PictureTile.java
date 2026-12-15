@@ -64,7 +64,7 @@ final class PictureTile implements CodedFrame {
      * {@link Rgba16Picture}
      * @param premultiplied whether the color is premultiplied by the alpha
      * @return the frame
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the picture is of another kind
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     static PictureTile of(Picture picture, boolean premultiplied) throws MediaException.Unsupported.Feature {
         return switch (picture) {

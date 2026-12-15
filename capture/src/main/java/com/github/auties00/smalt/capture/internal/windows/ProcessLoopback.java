@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import java.time.Duration;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Native;
 
@@ -12,7 +14,6 @@ import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -182,27 +183,13 @@ final class ProcessLoopback {
      * Waits until an activation completes.
      *
      * @param operation the {@code IActivateAudioInterfaceAsyncOperation}
-     * @throws CaptureException if it does not complete in time
+     * @throws CaptureException.DeviceFailure if it does not complete in time
      */
     private static void await(MemorySegment operation) throws CaptureException.DeviceFailure {
         var latch = PENDING.computeIfAbsent(operation.address(), _ -> new CountDownLatch(1));
-        var interrupted = false;
-        try {
-            while (true) {
-                try {
-                    if (!latch.await(ACTIVATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                        throw new CaptureException.DeviceFailure("ActivateAudioInterfaceAsync",
-                                "timed out activating the sound capture of a process");
-                    }
-                    return;
-                } catch (InterruptedException exception) {
-                    interrupted = true;
-                }
-            }
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+        if (!Uninterruptible.await(latch, Duration.ofSeconds(ACTIVATION_TIMEOUT_SECONDS))) {
+            throw new CaptureException.DeviceFailure("ActivateAudioInterfaceAsync",
+                    "timed out activating the sound capture of a process");
         }
     }
 

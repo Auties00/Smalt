@@ -29,7 +29,7 @@ final class DeferredTrainingWorkload implements TrainingWorkload {
      * Runs the setup unless it already ran, and returns the workload it created.
      *
      * @return the workload the setup returned
-     * @throws Exception what the setup threw, on this and every later call; a
+     * @throws Exception if the setup threw one, on this and every later call; a
      * {@link NullPointerException} if it returned {@code null}
      */
     TrainingWorkload create() throws Exception {

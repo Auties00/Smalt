@@ -141,7 +141,7 @@ public final class DredEncoder {
      *
      * @param fs the input sampling rate: 8000, 12000, 16000, 24000, 48000 or 96000 Hz
      * @param channels the number of interleaved input channels, 1 or 2
-     * @throws IllegalStateException if a model cannot be loaded
+     * @throws InternalError if the bundled model is broken
      */
     public DredEncoder(int fs, int channels) {
         var m = RdovaeEncModel.get();

@@ -171,8 +171,10 @@ final class GdiGrabber implements ScreenGrabber {
      * @param deviceName the monitor's GDI device name
      * @param fallback the rectangle to capture when the device has no readable mode, or
      * {@code null} to fail instead
-     * @throws CaptureException if GDI is unavailable, the device has no readable mode and no
-     * fallback is given, or the bitmap cannot be created
+     * @throws CaptureException.Unsupported if GDI is unavailable, or the device has no readable mode and no
+     * fallback is given
+     * @throws CaptureException.DeviceUnavailable if the device is gone
+     * @throws CaptureException.DeviceFailure if the bitmap cannot be created
      */
     GdiGrabber(String deviceName, Displays.Bounds fallback)
             throws CaptureException.Unsupported, CaptureException.DeviceUnavailable, CaptureException.DeviceFailure {
@@ -219,7 +221,7 @@ final class GdiGrabber implements ScreenGrabber {
     /**
      * Replaces the bitmap with one of a new size.
      *
-     * @throws CaptureException if the bitmap cannot be created
+     * @throws CaptureException.DeviceFailure if the bitmap cannot be created
      */
     private void createBitmap(int width, int height) throws CaptureException.DeviceFailure {
         releaseBitmap();

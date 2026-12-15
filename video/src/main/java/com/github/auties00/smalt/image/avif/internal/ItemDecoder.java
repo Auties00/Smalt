@@ -63,6 +63,7 @@ final class ItemDecoder {
      * @throws MediaException.Malformed     if the payload is corrupt or shows no frame of the
      *                                      requested layer
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     Av1Picture decodeItem(HeifProperty.Av1Configuration config, byte[] payload, int operatingPoint, int layer)
             throws MediaException
@@ -109,6 +110,7 @@ final class ItemDecoder {
      *         sample shows none
      * @throws MediaException.Malformed     if the sample is corrupt
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     Av1Picture decodeSample(byte[] config, byte[] payload) throws MediaException {
         if (!configured) {

@@ -31,6 +31,7 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with the WebVTT signature
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public WebVttDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -45,6 +46,7 @@ public final class WebVttDemuxer extends CueFileDemuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with the WebVTT signature
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public WebVttDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

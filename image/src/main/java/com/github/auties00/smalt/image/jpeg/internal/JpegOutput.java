@@ -169,7 +169,9 @@ public final class JpegOutput {
      * @param rgb whether a YCbCr frame is converted to RGB rather than returned as Y'CbCr
      * @param limits the resource bounds checked before every allocation
      * @return one sample per pixel for a gray frame, three otherwise, rows top first with a tight stride
-     * @throws MediaException.Unsupported if the color space is another one
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the color space is another one
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static byte[] interleaved(JpegPlanes planes, JpegColorSpace colorSpace, boolean rgb, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -243,6 +245,8 @@ public final class JpegOutput {
      * @param limits the resource bounds checked before every allocation
      * @return the picture
      * @throws IllegalArgumentException if the layout's channel count is not the component count
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static Channel8Picture toChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -279,6 +283,8 @@ public final class JpegOutput {
      * @param limits the resource bounds checked before every allocation
      * @return the picture
      * @throws IllegalArgumentException if the layout's channel count is not the component count
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static Channel16Picture toWideChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -322,7 +328,9 @@ public final class JpegOutput {
      * @param colorSpace the frame's color space
      * @param limits the resource bounds checked before every allocation
      * @return the picture
-     * @throws MediaException.Unsupported if the color space is CMYK or YCCK
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the color space is CMYK or YCCK
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static Picture toWidePicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -410,7 +418,9 @@ public final class JpegOutput {
      * @param colorSpace {@link JpegColorSpace#GRAY} or {@link JpegColorSpace#YCBCR}
      * @param limits the resource bounds checked before every allocation
      * @return the picture
-     * @throws MediaException.Unsupported if the color space is neither gray nor YCbCr
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the color space is neither gray nor YCbCr
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static YuvPicture toYuv(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -637,7 +647,9 @@ public final class JpegOutput {
      * @param colorSpace {@link JpegColorSpace#CMYK} or {@link JpegColorSpace#YCCK}
      * @param limits the resource bounds checked before every allocation
      * @return the samples
-     * @throws MediaException.Unsupported if the frame is neither CMYK nor YCCK
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the frame is neither CMYK nor YCCK
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {

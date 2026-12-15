@@ -212,7 +212,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
     /**
      * Constructs a reader positioned at the start of the datastream.
      *
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @param limits the limits bounding frame data buffers
      */
     GifReader(Input<X, Y, ?> input, MediaLimits limits) {
@@ -325,6 +325,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
      * @param withData whether the data sub-blocks are stored; when {@code false} they are skipped
      * @return {@code true} when an image was read, {@code false} at the end of the datastream
      * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the image data exceeds the allocation limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -422,6 +423,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
      *
      * @param frame the frame whose compressed data grows
      * @param extra the number of bytes about to be appended
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the buffer would exceed the allocation limit
      */
     private void ensureData(GifFrame frame, int extra) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -507,6 +509,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
      *
      * @return {@code false} when the input ends inside the extension, which is then not added
      * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the text exceeds the allocation limit
      * @throws Y if the thread is interrupted while it waits for the input
      */

@@ -222,8 +222,9 @@ public final class JpegReader {
      * @return the frame
      * @throws MediaException.Malformed if the input does not start with SOI, a segment is truncated
      * or invalid, or the input has no frame or no scan
-     * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image, or uses the JPG
+     * @throws MediaException.Unsupported.Feature if the input is a hierarchical or JPEG-LS image, or uses the JPG
      * extension marker
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public JpegFrame readHeaders() throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
@@ -252,6 +253,7 @@ public final class JpegReader {
      * Reads the DNL segment after the first scan to define the frame height.
      *
      * @throws MediaException.Malformed if the first scan is not followed by a valid DNL segment
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void resolveDnl() throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = segmentLength(position);
@@ -651,7 +653,7 @@ public final class JpegReader {
      *
      * @throws MediaException.Malformed if the precision is not a valid precision of the process, or the frame is
      * a differential frame without a DHP segment
-     * @throws MediaException.Unsupported if it does not
+     * @throws MediaException.Unsupported.Feature if it does not
      */
     public void checkSupported() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var marker = frame.marker;
@@ -679,7 +681,7 @@ public final class JpegReader {
      * Checks that the frame is supported and coded with a DCT process.
      *
      * @throws MediaException.Malformed if the precision is not a valid JPEG precision
-     * @throws MediaException.Unsupported if the frame is unsupported or lossless
+     * @throws MediaException.Unsupported.Feature if the frame is unsupported or lossless
      */
     private void checkDct() throws MediaException.Malformed, MediaException.Unsupported.Feature {
         checkSupported();
@@ -703,7 +705,7 @@ public final class JpegReader {
      * none
      * @throws IllegalStateException if the frame is not lossless
      * @throws MediaException.Malformed if a header is invalid
-     * @throws MediaException.Unsupported if the frame uses an unsupported feature
+     * @throws MediaException.Unsupported.Feature if the frame uses an unsupported feature
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     LosslessSamples openLossless() throws MediaException.Malformed, MediaException.Unsupported.Feature,
@@ -782,6 +784,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if a header is invalid or no MCU could be decoded
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public JpegPlanes decodePlanes(int scaleShift) throws MediaException {
         return decodePlanes(scaleShift, null);
@@ -897,6 +900,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if a header is invalid or no MCU could be decoded
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public JpegPlanes decodePlanes(int scaleShift, Region rectangle)
             throws MediaException {
@@ -936,6 +940,7 @@ public final class JpegReader {
      * @param scaleShift the binary logarithm of the size reduction
      * @param rectangle the rectangle, or {@code null} for the whole frame
      * @return the window, or {@code null} for the whole frame
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the frame or the window exceeds the limits
      */
     private int[] prepareWindow(int scaleShift, Region rectangle) throws MediaException.Malformed,
@@ -966,6 +971,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if a header is invalid or no MCU could be decoded
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public JpegPlanes decodeWidePlanes(int scaleShift) throws MediaException {
         return decodeWidePlanes(scaleShift, null);
@@ -983,6 +989,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if a header is invalid or no MCU could be decoded
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public JpegPlanes decodeWidePlanes(int scaleShift, Region rectangle)
             throws MediaException {
@@ -1108,6 +1115,7 @@ public final class JpegReader {
      * @throws MediaException.Malformed if a header is invalid or no MCU could be decoded
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public JpegCoefficients decodeCoefficients() throws MediaException {
         readHeaders();
@@ -1204,6 +1212,7 @@ public final class JpegReader {
      * @param target where decoded blocks go
      * @return which frame components appeared in at least one scan
      * @throws MediaException.Malformed if a scan header is invalid or no MCU could be decoded
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private boolean[] decodeScans(DecodeTarget target) throws MediaException {
         var seen = new boolean[frame.components.length];

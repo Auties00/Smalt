@@ -131,6 +131,7 @@ final class SampleEntryWriter {
      * @param index the zero-based sample description
      * @throws MediaException.Malformed if the configuration is invalid
      * @throws MediaException.Unsupported.Feature if the configuration uses a feature that is not supported
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      */
     private static void writeEntry(BoxWriter writer, Mp4Muxer.TrackPlan plan, int index)
             throws MediaException.Malformed, MediaException.Unsupported {

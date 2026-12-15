@@ -47,6 +47,7 @@ public final class AudioDecoders {
      * @throws NullPointerException       if {@code track} is {@code null}
      * @throws MediaException.Malformed   if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static AudioDecoder create(AudioTrack track) throws MediaException {
         return create(track, AudioDecoderOptions.defaults());
@@ -64,6 +65,7 @@ public final class AudioDecoders {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws MediaException.Malformed   if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static AudioDecoder create(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");

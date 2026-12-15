@@ -378,6 +378,7 @@ public final class TsDemuxer implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -391,6 +392,7 @@ public final class TsDemuxer implements Demuxer {
      * @param options the demuxing options
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -407,6 +409,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is
      * found
      * @throws MediaException.Unsupported if the requested program does not exist
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws IOException, MediaException,
@@ -1068,6 +1071,7 @@ public final class TsDemuxer implements Demuxer {
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if no program is found
          * @throws MediaException.Unsupported if the requested program does not exist
+         * @throws MediaException if the content cannot be handled for another reason
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         void run() throws IOException, MediaException, InterruptedException {

@@ -150,7 +150,7 @@ final class Manifests {
      * @param durations the durations, in microseconds
      * @param from the index of the first duration listed
      * @param kind what the durations are, for the message
-     * @throws MediaException.Unsupported if a duration exceeds the target
+     * @throws MediaException.Unsupported.Feature if a duration exceeds the target
      */
     private static void checkTarget(SegmentedStream stream, long target, long[] durations, int from, String kind)
             throws MediaException.Unsupported.Feature {
@@ -191,7 +191,7 @@ final class Manifests {
      * @param presentation the packaged presentation, its options and streams
      * @param output the output the playlist describes
      * @return the playlist text
-     * @throws MediaException.Unsupported if a segment listed lasts longer than the target duration, or a part
+     * @throws MediaException.Unsupported.Feature if a segment listed lasts longer than the target duration, or a part
      * listed longer than the part target or, before the last part of its segment, shorter than 85% of it
      */
     static String mediaPlaylist(Presentation presentation, Presentation.Output output)
@@ -308,7 +308,7 @@ final class Manifests {
      * @param stream the low-latency stream
      * @param partTarget the part target in microseconds
      * @param from the index of the first segment whose parts are listed
-     * @throws MediaException.Unsupported if a part breaks either rule
+     * @throws MediaException.Unsupported.Feature if a part breaks either rule
      */
     private static void checkParts(SegmentedStream stream, long partTarget, int from)
             throws MediaException.Unsupported.Feature {
@@ -521,7 +521,7 @@ final class Manifests {
      * @param presentation the packaged presentation, its options and streams
      * @param output the output whose key frames the playlist addresses
      * @return the playlist text
-     * @throws MediaException.Unsupported if a key frame listed lasts longer than the target duration
+     * @throws MediaException.Unsupported.Feature if a key frame listed lasts longer than the target duration
      */
     static String iFramePlaylist(Presentation presentation, Presentation.Output output)
             throws MediaException.Unsupported.Feature {

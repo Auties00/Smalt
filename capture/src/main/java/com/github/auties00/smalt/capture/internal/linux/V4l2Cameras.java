@@ -67,7 +67,7 @@ final class V4l2Cameras {
      * Lists the identifiers of the cameras without enumerating their modes.
      *
      * @return the identifiers in node order
-     * @throws CaptureException if {@code /dev} cannot be listed
+     * @throws CaptureException.DeviceFailure if {@code /dev} cannot be listed
      */
     static List<String> ids() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
@@ -84,7 +84,7 @@ final class V4l2Cameras {
      * Lists the cameras.
      *
      * @return the cameras in node order
-     * @throws CaptureException if {@code /dev} cannot be listed
+     * @throws CaptureException.DeviceFailure if {@code /dev} cannot be listed
      */
     static List<CaptureDevice.Camera> list() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
@@ -100,7 +100,7 @@ final class V4l2Cameras {
      * Returns the first camera in node order, querying the nodes before it but none after it.
      *
      * @return the camera, or empty when there is none
-     * @throws CaptureException if {@code /dev} cannot be listed
+     * @throws CaptureException.DeviceFailure if {@code /dev} cannot be listed
      */
     static Optional<CaptureDevice.Camera> first() throws CaptureException.DeviceFailure {
         var stableIds = stableIds();
@@ -137,7 +137,7 @@ final class V4l2Cameras {
      * Lists the capture node candidates.
      *
      * @return the {@code /dev/videoN} paths in node order; empty when {@code /dev} does not exist
-     * @throws CaptureException if {@code /dev} cannot be listed
+     * @throws CaptureException.DeviceFailure if {@code /dev} cannot be listed
      */
     static List<Path> nodes() throws CaptureException.DeviceFailure {
         if (!Files.isDirectory(DEV)) {
@@ -195,7 +195,9 @@ final class V4l2Cameras {
      *
      * @param id the identifier, a node path or a link to one
      * @return the real path of the node
-     * @throws CaptureException          if the identifier does not exist
+     * @throws CaptureException.DeviceUnavailable if the identifier does not exist
+     * @throws CaptureException.AccessDenied if access to the device is denied
+     * @throws CaptureException.DeviceFailure if a call to the device fails
      * @throws CaptureException.Unsupported if the identifier is not a Video4Linux2 capture node
      */
     static String nodePath(String id)

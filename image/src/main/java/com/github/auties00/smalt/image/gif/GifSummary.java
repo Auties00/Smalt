@@ -32,11 +32,12 @@ record GifSummary(int width, int height, int frames, int loopCount, boolean hasA
      *
      * @param <X> the exception of a failed read
      * @param <Y> the exception of an interrupted wait
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @param limits the limits applied to the scan
      * @return the summary
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> GifSummary scan(Input<X, Y, ?> input, MediaLimits limits)

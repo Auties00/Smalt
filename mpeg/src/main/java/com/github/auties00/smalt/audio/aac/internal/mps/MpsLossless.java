@@ -77,6 +77,7 @@ public final class MpsLossless {
      * @param residual whether residual coding is enabled
      * @param independent the frame's independency flag
      * @throws MediaException.Malformed if the data is invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public void read(AacBitReader reader, Modes modes, int[][] data, int[] history, int type, int startBand, int stopBand,
               int defaultValue, int sets, boolean residual, boolean independent) throws MediaException.Malformed,

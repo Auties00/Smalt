@@ -108,6 +108,7 @@ final class SampleTable {
      *
      * @param limits the limits bounding the sample count
      * @param capacity the initial capacity; non-negative
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
     SampleTable(MediaLimits limits, int capacity) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -122,6 +123,7 @@ final class SampleTable {
      * @param framesBounded whether {@link MediaLimits#maxFrames()} bounds the sample count: true for the frames of a
      * video or an animation, which it is defined for, false for audio and data samples, which only the memory limits
      * bound
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if {@code capacity} exceeds the limits
      */
     SampleTable(MediaLimits limits, int capacity, boolean framesBounded) throws MediaException.Malformed,
@@ -141,6 +143,7 @@ final class SampleTable {
      * Checks that a table of the given capacity is within the limits.
      *
      * @param capacity the number of samples
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the count or the memory it needs exceeds the limits
      */
     private void checkCapacity(long capacity) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -160,6 +163,7 @@ final class SampleTable {
      * Ensures room for {@code extra} more samples.
      *
      * @param extra the number of samples about to be appended
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the resulting count exceeds the limits
      */
     void ensureCapacity(long extra) throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -197,6 +201,7 @@ final class SampleTable {
      * @param duration the duration as an unsigned 32-bit value
      * @param ctsOffset the composition offset
      * @param keyframe whether the sample is a sync sample
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the table is full
      */
     void add(long offset, int size, long dts, int duration, int ctsOffset, boolean keyframe)

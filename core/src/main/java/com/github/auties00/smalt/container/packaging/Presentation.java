@@ -74,6 +74,7 @@ final class Presentation implements AutoCloseable {
          * @throws IOException if writing a file of the package fails
          * @throws MediaException.Malformed if a muxer reads the data of a packet it writes and that data is corrupt
          * @throws MediaException.Unsupported if a muxer cannot store a packet it writes
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
          * @throws MediaException.CapacityExceeded if a file of the package exceeds what its container can represent
          * @throws InterruptedException if the thread is interrupted while it waits for the output
          */
@@ -546,7 +547,10 @@ final class Presentation implements AutoCloseable {
      * @param output the destination of the files
      * @param options the packaging options
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if a muxer rejects a track
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     Presentation(List<Member> members, PackageOutput output, PackagingOptions options) throws IOException,
@@ -713,6 +717,10 @@ final class Presentation implements AutoCloseable {
      * @param member the rendition
      * @throws IllegalArgumentException if the rendition declares closed captions without video that carries them
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void plan(Member member) throws IOException, MediaException.Malformed, MediaException.Unsupported,
@@ -1047,7 +1055,7 @@ final class Presentation implements AutoCloseable {
      * Decodes the cues of a packet of a text subtitle track other than WebVTT and TTML, in WebVTT markup.
      *
      * @param decoder the decoder of the track
-     * @param packet the packet
+     * @param packet the packet to write
      * @return the cues
      * @throws MediaException.Malformed if the packet's subtitle data is corrupt
      */
@@ -1397,6 +1405,9 @@ final class Presentation implements AutoCloseable {
      * @param packet the packet, carrying the track identifier of the rendition
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if a muxer rejects the packet
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void write(int member, Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
@@ -1510,6 +1521,9 @@ final class Presentation implements AutoCloseable {
      * @return the description of what was written
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if a muxer rejects what was written
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     PackagingResult finish() throws IOException, MediaException.Malformed, MediaException.Unsupported,
@@ -1658,6 +1672,9 @@ final class Presentation implements AutoCloseable {
      * @param packet the packet to write
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the muxer rejects the packet
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void writeTo(Muxer muxer, Packet packet) throws IOException, MediaException.Malformed,
@@ -1706,8 +1723,10 @@ final class Presentation implements AutoCloseable {
      * @param track the track to declare
      * @param rendition the rendition name, for the message
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the muxer rejects the track, for example an AAC configuration ADTS
      * cannot express
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static void declare(Muxer muxer, Track track, String rendition) throws IOException,

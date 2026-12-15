@@ -32,7 +32,7 @@ final class JpegSecondaries {
         /**
          * Transforms an image.
          *
-         * @param image the image
+         * @param image the JPEG file to transform
          * @return the transformed image, or {@code null} when it cannot be carried
          * @throws MediaException if the image cannot be transformed
          */
@@ -95,8 +95,10 @@ final class JpegSecondaries {
      * @param transform transforms one image, given as a file of its own, or returns {@code null} when it cannot
      * transform it as the primary image is
      * @return the transformed images, or {@code null} when the output carries none
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if {@link JpegTransformOptions#perfect()} is set and the transform is not
      * perfect for an image
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     static JpegSecondaries transform(byte[] data, JpegTransformOptions options, Transform transform)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
@@ -226,6 +228,7 @@ final class JpegSecondaries {
      *
      * @param primary the transformed primary image, holding the source's index segment unchanged
      * @return the file
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the file exceeds the limits
      */
     byte[] assemble(byte[] primary) throws MediaException.Malformed, MediaException.LimitExceeded {

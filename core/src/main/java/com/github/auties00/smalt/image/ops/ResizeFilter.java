@@ -118,8 +118,8 @@ public enum ResizeFilter {
      * @param x the distance from the kernel's center, in (possibly stretched) source pixels;
      *          non-negative
      * @return the kernel value, {@code 0} outside the support
-     * @throws IllegalStateException for {@link #NEAREST} and {@link #AREA}, which are not point
-     *                               evaluated
+     * @throws IllegalStateException if this filter is {@link #NEAREST} or {@link #AREA}, which are not
+     * evaluated at points
      */
     double kernel(double x) {
         return switch (this) {

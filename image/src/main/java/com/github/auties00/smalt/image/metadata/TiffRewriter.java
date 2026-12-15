@@ -234,6 +234,7 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
      * TIFF offsets address
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     EditPlan plan() throws X, MediaException, Y {
@@ -335,8 +336,8 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
         for (var index = 0; index < page.count(); index++) {
             var tag = page.tag(index);
             var resolved = page.find(tag);
-            // an entry the first one of its tag shadows is left out of a rebuilt page, but does not make the page change:
-            // only metadata the edit removes does
+            // an entry the first one of its tag shadows is left out of a rebuilt page, but does not make the page
+            // change: only metadata the edit removes does
             var shadowed = resolved >= 0 ? resolved != index : !seen.add(tag);
             var drop = switch (tag) {
                 case TiffFile.XMP -> target.xmp() instanceof Change.Remove;
@@ -923,6 +924,7 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * @return the plan
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a rebuilt page has a directory that shares bytes with data the file keeps
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
      * @throws Y if the thread is interrupted while it waits for the input
      */

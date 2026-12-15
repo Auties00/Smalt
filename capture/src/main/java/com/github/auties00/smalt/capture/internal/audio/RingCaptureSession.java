@@ -317,6 +317,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
      *
      * @param frames the number of frames
      * @return the frames read, or {@code -1} at the end
+     * @throws CaptureException if the device fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     private int readFrames(int frames) throws CaptureException, InterruptedException {

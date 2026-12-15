@@ -81,6 +81,7 @@ public final class Waveform {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Waveform measure(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -101,6 +102,7 @@ public final class Waveform {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Waveform measure(MediaSource source, WaveformOptions options) throws IOException, MediaException,
@@ -129,6 +131,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #measure(MediaSource)
      */
     public static Waveform measure(byte[] data) throws MediaException {
@@ -146,6 +149,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Waveform measure(byte[] data, WaveformOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -164,6 +168,7 @@ public final class Waveform {
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Waveform measure(Path file) throws IOException, MediaException, InterruptedException {
@@ -182,6 +187,7 @@ public final class Waveform {
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Waveform measure(Path file, WaveformOptions options) throws IOException, MediaException,

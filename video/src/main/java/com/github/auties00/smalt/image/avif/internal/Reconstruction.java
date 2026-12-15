@@ -27,7 +27,6 @@ import com.github.auties00.smalt.internal.heif.HeifStill;
 import com.github.auties00.smalt.internal.heif.HeifStills;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
-import com.github.auties00.smalt.io.MediaSource;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -134,6 +133,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -144,7 +144,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
     /**
      * Reconstructs a region of an image item after its clean aperture.
      *
-     * <p>The picture equals the region of the picture {@link #decode(MediaSource, HeifFile, HeifItem, MediaLimits,
+     * <p>The picture equals the region of the picture {@link #decode(Input, HeifFile, HeifItem, MediaLimits,
      * boolean)} returns, as {@link ImageOps#crop(Picture, Region)} crops it; a grid of coded items decodes only the
      * grid images that intersect the region, and any other item is reconstructed whole and cropped.
      *
@@ -161,6 +161,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if an item is corrupt or the items do not fit together
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
@@ -200,6 +201,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if an item is corrupt
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
@@ -223,6 +225,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if an item is missing or inconsistent
      * @throws MediaException.Unsupported if an item uses a feature this decoder lacks
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> void requireDecodable(Input<X, Y, ?> source, HeifFile file,
@@ -294,6 +297,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @return the width and the height
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item declares no valid size
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the images it is derived from nest too deeply
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -602,6 +606,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * data when coded and only supported essential properties, or else the first one of the other
      * family that the HEIC {@link HeifImageCodec} at hand reconstructs, or {@code null}
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifItem alphaOf(Input<X, Y, ?> source, HeifFile file,
@@ -729,6 +734,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @return the output image of its input
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the item does not have exactly one input
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private Picture identity(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
@@ -784,6 +790,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * than {@value HeifSampleTransform#MAX_INPUTS}, or an invalid expression
      * @throws MediaException.Unsupported if the expression has a version or a token this decoder
      * does not know
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> HeifSampleTransform sampleTransformOf(Input<X, Y,
@@ -807,7 +814,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @return the depth of its {@code pixi} property
      * @throws MediaException.Malformed if the item has no {@code pixi} property or its channels
      * differ in depth
-     * @throws MediaException.Unsupported if the depth is outside 8 to 16
+     * @throws MediaException.Unsupported.Feature if the depth is outside 8 to 16
      */
     private static int sampleTransformDepth(HeifItem item)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -839,6 +846,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the inputs do not fit the item
      * @throws MediaException.Unsupported if an input is packed or the inputs differ in alpha
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private Picture sampleTransform(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {

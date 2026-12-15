@@ -55,6 +55,17 @@
             <artifactId>smalt-capture</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Read as class files only, by ExceptionModelTest and the kernel lint: no test here uses ImageIO or Java Sound -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>smalt-desktop</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>smalt-aot</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>smalt-core</artifactId>

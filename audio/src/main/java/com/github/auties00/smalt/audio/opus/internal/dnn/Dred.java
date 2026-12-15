@@ -459,7 +459,7 @@ public final class Dred {
         /**
          * Constructs a decoder, loading its network on first use.
          *
-         * @throws IllegalStateException if the model cannot be loaded
+         * @throws InternalError if the bundled model is broken
          */
         public RdovaeDecoder() {
             var m = RdovaeDecModel.get();

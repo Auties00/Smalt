@@ -175,7 +175,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      *
      * @param pixelBuffer the pixel buffer
      * @param picture the picture, checked
-     * @throws CaptureException if the buffer cannot be locked or has no memory
+     * @throws CaptureException.DeviceFailure if the buffer cannot be locked or has no memory
      */
     private void fill(MemorySegment pixelBuffer, YuvPicture picture) throws CaptureException.DeviceFailure {
         if (!CoreMediaIo.lockForWriting(pixelBuffer)) {
@@ -243,7 +243,7 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
      *
      * @param plane the plane to check
      * @return the plane
-     * @throws CaptureException if it has no memory
+     * @throws CaptureException.DeviceFailure if it has no memory
      */
     private static CoreVideo.Plane writable(CoreVideo.Plane plane) throws CaptureException.DeviceFailure {
         if (!plane.readable()) {

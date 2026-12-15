@@ -195,6 +195,7 @@ public final class CafDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read, or a stream holds a
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public CafDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -211,6 +212,7 @@ public final class CafDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read, or a stream holds a
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public CafDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -675,7 +677,7 @@ public final class CafDemuxer implements Demuxer {
      *
      * @param description the {@code desc} chunk
      * @return the codec
-     * @throws MediaException.Unsupported if the format is not one the class description lists
+     * @throws MediaException.Unsupported.Feature if the format is not one the class description lists
      */
     private static Codec codec(Description description) throws MediaException.Unsupported.Feature {
         var bits = description.bitsPerChannel;
@@ -734,6 +736,7 @@ public final class CafDemuxer implements Demuxer {
      * @param priming the priming frames of the packet table
      * @return the configuration, or {@code null} for a codec that has none
      * @throws MediaException.Malformed if the configuration the codec needs is missing or invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     private static byte[] config(Codec codec, Description description, byte[] cookie, int priming)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

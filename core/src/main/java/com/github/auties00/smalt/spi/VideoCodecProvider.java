@@ -66,6 +66,7 @@ public interface VideoCodecProvider {
      * @return the decoder, which the caller closes
      * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
+     * @throws MediaException if the content cannot be handled for another reason
      */
     default VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no codec");

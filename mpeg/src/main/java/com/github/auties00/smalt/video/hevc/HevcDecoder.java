@@ -459,6 +459,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public HevcDecoder(VideoTrack track) throws MediaException {
         this(track, HevcDecoderOptions.defaults());
@@ -473,6 +474,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer and {@link HevcDecoderOptions#dolbyVisionBaseLayer()} is clear
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
@@ -514,6 +516,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @param config the codec configuration, or {@code null}
      * @return the NAL unit length prefix size of the packets, or 0 for Annex B packets
      * @throws MediaException.Malformed if the configuration record is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private int loadConfiguration(byte[] config) throws MediaException {
         if (config == null || config.length == 0) {
@@ -676,6 +679,7 @@ public final class HevcDecoder implements VideoDecoder {
      *
      * @param data the packet payload
      * @throws MediaException.Malformed if a length prefix runs past the end of the packet
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void feedLengthPrefixed(byte[] data) throws MediaException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, engine::decodeNal);

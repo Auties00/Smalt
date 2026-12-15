@@ -52,9 +52,10 @@ public final class JpegTranscoder {
      * @return the transformed file
      * @throws IllegalArgumentException if the crop, wipe or drop region does not fit the image
      * @throws MediaException.Malformed if the file or the dropped image is not a valid JPEG stream
-     * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the
-     * decoder does not support, or the transformation is impossible for it
+     * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the decoder does not
+     * support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] transcode(byte[] data, JpegTransformOptions options) throws MediaException {
         return transcode(data, options, false);
@@ -68,13 +69,13 @@ public final class JpegTranscoder {
      * @param data the file
      * @param options the other settings of the transformation
      * @return the upright file
-     * @throws IllegalArgumentException if the crop region neither fits nor extends the upright image,
-     * the wipe region or the dropped image does not fit it, or a wipe or a drop is asked of an image
-     * that is not upright
+     * @throws IllegalArgumentException if the crop region neither fits nor extends the upright image, the wipe region
+     * or the dropped image does not fit it, or a wipe or a drop is asked of an image that is not upright
      * @throws MediaException.Malformed if the file or the dropped image is not a valid JPEG stream
-     * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the
-     * decoder does not support, or the transformation is impossible for it
+     * @throws MediaException.Unsupported if the file or the dropped image uses a coding feature the decoder does not
+     * support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws MediaException {
         return transcode(data, options, true);
@@ -197,8 +198,9 @@ public final class JpegTranscoder {
      * @param options the transformation
      * @return the plan
      * @throws IllegalArgumentException if the crop region does not fit the image
-     * @throws MediaException.Unsupported if a grayscale conversion is asked of an image that cannot be converted
-     * losslessly, or {@link JpegTransformOptions#perfect()} is set and the transform is not perfect for the image
+     * @throws MediaException.Unsupported.Feature if a grayscale conversion is asked of an image that cannot be
+     * converted losslessly, or {@link JpegTransformOptions#perfect()} is set and the transform is not perfect for the
+     * image
      */
     private static LosslessTransform plan(JpegReader reader, JpegCoefficients coefficients,
                                           JpegTransformOptions options) throws MediaException.Unsupported.Feature {

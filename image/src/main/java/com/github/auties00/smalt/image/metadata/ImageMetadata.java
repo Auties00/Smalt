@@ -184,6 +184,7 @@ public final class ImageMetadata {
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageMetadata read(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -205,6 +206,7 @@ public final class ImageMetadata {
      * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageMetadata read(MediaSource source, MediaLimits limits)
@@ -224,6 +226,7 @@ public final class ImageMetadata {
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #read(byte[], MediaLimits)
      */
     public static ImageMetadata read(byte[] image) throws MediaException {
@@ -241,6 +244,7 @@ public final class ImageMetadata {
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ImageMetadata read(byte[] image, MediaLimits limits) throws MediaException {
         Objects.requireNonNull(image, "image");
@@ -258,6 +262,7 @@ public final class ImageMetadata {
      * @throws MediaException.Malformed if the file structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageMetadata read(Path file) throws IOException, MediaException, InterruptedException {
@@ -397,6 +402,7 @@ public final class ImageMetadata {
      * superbox of type {@link C2paManifestStore#TYPE}; empty when the file has none}
      * @throws MediaException.Malformed if that superbox is not a well-formed manifest store
      * @throws MediaException.LimitExceeded if it exceeds the {@linkplain MediaLimits#defaults() default limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Optional<C2paManifestStore> c2pa() throws MediaException {
         for (var box : jumbf) {

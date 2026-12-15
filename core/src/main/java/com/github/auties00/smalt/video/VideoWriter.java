@@ -520,6 +520,9 @@ public final class VideoWriter implements AutoCloseable {
      * @param picture the next picture
      * @throws IllegalArgumentException if the picture size differs from the coded size
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void prepare(Picture picture) throws IOException, MediaException.Unsupported,

@@ -26,7 +26,9 @@ final class AudioChain {
          *
          * @param planes the samples, one plane per channel, from index zero, valid during the call
          * @param frames the number of frames
+         * @throws IOException if reading the source fails
          * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         void accept(float[][] planes, int frames) throws IOException, MediaException, InterruptedException;
     }

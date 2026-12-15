@@ -166,7 +166,7 @@ public final class TrueTypeFont {
      * @param limits the bounds of the collection and of the glyphs outlined and shaped
      * @return the font
      * @throws MediaException.Malformed if the file is not a font or is damaged
-     * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.Unsupported.Feature if the PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
     public static TrueTypeFont read(byte[] data, MediaLimits limits) throws MediaException.Malformed,
@@ -205,7 +205,7 @@ public final class TrueTypeFont {
      * @param limits the bounds of the collection and of the glyphs outlined and shaped
      * @return the font
      * @throws MediaException.Malformed if the file is not a font, is damaged or has no such font
-     * @throws MediaException.Unsupported if the PostScript outlines use charstrings other than Type 2
+     * @throws MediaException.Unsupported.Feature if the PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the collection holds too many fonts
      */
     public static TrueTypeFont read(byte[] data, int face, MediaLimits limits) throws MediaException.Malformed,
@@ -912,6 +912,7 @@ public final class TrueTypeFont {
      * @param glyph the glyph index, below {@link #glyphCount()}
      * @return the x bearing, the y bearing (the top), the width and the height (negative, downwards)
      * @throws MediaException.Malformed if the glyph data is damaged
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public int[] extents(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= numGlyphs) {
@@ -990,6 +991,7 @@ public final class TrueTypeFont {
      * @return the outline in design units, y up; empty for a glyph without contours
      * @throws IllegalStateException if the font has PostScript outlines; see {@link #path(int)}
      * @throws MediaException.Malformed if the glyph data is damaged
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public GlyphOutline outline(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (cff != null) {
@@ -1006,6 +1008,7 @@ public final class TrueTypeFont {
      * @param glyph the glyph index, below {@link #glyphCount()}
      * @return the outline in design units, y up; empty for a glyph without contours
      * @throws MediaException.Malformed if the glyph data is damaged
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public GlyphPath path(int glyph) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (glyph < 0 || glyph >= numGlyphs) {

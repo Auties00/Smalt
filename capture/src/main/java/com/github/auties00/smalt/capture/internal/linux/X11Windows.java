@@ -42,7 +42,7 @@ final class X11Windows {
      * Lists the windows of the display named by {@code DISPLAY}.
      *
      * @return the windows, front to back; empty without a display or Xlib
-     * @throws CaptureException if the X server cannot be reached
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached
      */
     static List<CaptureDevice.Window> list() throws CaptureException.DeviceFailure {
         var name = System.getenv("DISPLAY");
@@ -69,7 +69,7 @@ final class X11Windows {
      *
      * @param id the identifier
      * @return the window, or empty when it is not a listed window
-     * @throws CaptureException if the X server cannot be reached
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached
      */
     static Optional<CaptureDevice.Window> find(String id) throws CaptureException.DeviceFailure {
         return list().stream().filter(window -> window.id().equals(id)).findFirst();

@@ -210,6 +210,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -226,6 +227,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(MediaSource source, TagReadOptions options) throws IOException, MediaException,
@@ -243,6 +245,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #read(byte[], TagReadOptions)
      */
     public static MediaTags read(byte[] file) throws MediaException {
@@ -259,6 +262,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt or ends early
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");
@@ -275,6 +279,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(Path file) throws IOException, MediaException, InterruptedException {
@@ -291,6 +296,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaTags read(Path file, TagReadOptions options) throws IOException, MediaException,
@@ -312,6 +318,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TagWriteResult write(Path file, MediaTags tags) throws IOException, MediaException,
@@ -335,6 +342,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static TagWriteResult write(Path file, MediaTags tags, TagWriteOptions options) throws IOException,
@@ -365,6 +373,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void write(MediaSource source, MediaSink sink, MediaTags tags, TagWriteOptions options)
@@ -385,6 +394,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws IOException if reading or writing fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #stripLocation(Path, TagWriteOptions)
      */
@@ -407,6 +417,7 @@ public final class TagEditor {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static TagWriteResult stripLocation(Path file, TagWriteOptions options) throws IOException, MediaException,
@@ -431,6 +442,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");
@@ -454,6 +466,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws MediaException {
         Objects.requireNonNull(file, "file");

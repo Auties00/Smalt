@@ -11,7 +11,7 @@
     <artifactId>smalt-kernel-lint</artifactId>
     <packaging>jar</packaging>
     <name>${project.groupId}:${project.artifactId}</name>
-    <description>Smalt kernel lint: the static checks of the Vector API kernels, run by the it module in verify (not published)</description>
+    <description>Smalt kernel lint: the static checks of the Vector API kernels, run by the it module in verify, and the @throws agreement doclet of the javadoc-check profile (not published)</description>
 
     <!-- Not published: a build tool of this repository -->
     <properties>

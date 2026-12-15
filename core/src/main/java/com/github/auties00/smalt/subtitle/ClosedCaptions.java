@@ -58,6 +58,7 @@ public final class ClosedCaptions {
      * @return the {@code cc_data} constructs, three bytes each as {@link Codec#CEA_708} packets hold them; empty
      * when the packet carries no captions or the codec cannot
      * @throws MediaException.Malformed if the packet's structure is corrupt beyond what the reader skips
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] ccData(Track track, Packet packet) throws MediaException {
         Objects.requireNonNull(track, "track");

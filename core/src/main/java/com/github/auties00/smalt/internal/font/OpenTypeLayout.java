@@ -362,6 +362,7 @@ public final class OpenTypeLayout {
      * @param plan the compiled plan whose stages are applied
      * @param buffer the glyphs
      * @throws MediaException.Malformed if a layout table is damaged
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void substitute(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed, MediaException.LimitExceeded {
         var context = new Context(buffer, 0, plan.rightToLeft);
@@ -383,6 +384,7 @@ public final class OpenTypeLayout {
      * @param plan the compiled plan whose lookups are applied
      * @param buffer the glyphs, with their advances
      * @throws MediaException.Malformed if a layout table is damaged
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void position(ShapePlan plan, ShapeBuffer buffer) throws MediaException.Malformed, MediaException.LimitExceeded {
         if (gpos == null) {

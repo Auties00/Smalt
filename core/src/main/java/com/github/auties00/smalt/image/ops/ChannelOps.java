@@ -46,7 +46,8 @@ final class ChannelOps {
      * @param sixteen whether to produce 16-bit samples
      * @return the {@link RgbaPicture} or {@link Rgba16Picture}, reporting alpha exactly when the layout has an
      * alpha channel
-     * @throws MediaException.Unsupported if the layout's color model is {@link ColorModel#INK}
+     * @throws MediaException.Unsupported.Feature if the layout's color model is {@link ColorModel#INK}
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static Picture toPacked(ChannelPicture picture, boolean sixteen) throws MediaException.Unsupported.Feature,
             MediaException.CapacityExceeded {

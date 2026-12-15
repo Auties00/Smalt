@@ -564,6 +564,9 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @param partsUsable whether parts are read
      * @return {@code false} when the playlist has stayed unchanged for the stall timeout
      * @throws IOException if the wait is interrupted or reading fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private boolean reload(boolean partsUsable) throws IOException, MediaException.Malformed,
