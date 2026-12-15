@@ -12,6 +12,8 @@
 core/src/test/resources/samples/** -text
 image/src/test/resources/samples/** -text
 *.dump text eol=lf
+# The TTML profile goldens are compared with the writer's output byte for byte, LF line endings included.
+core/src/test/resources/subtitle/ttml-profiles/*.ttml text eol=lf
 # Fuzz seeds and saved findings are byte-exact inputs, text-looking ones (subtitles, XMP) included.
 **/src/test/resources/**/*Inputs/** -text -diff
 **/src/test/resources/fuzz-regressions/** -text -diff
