@@ -1,0 +1,99 @@
+# Measures four still image rows of the README's Performance section against FFmpeg on a hosted runner
+# (tools/readme/stillimage_bench.py): lossy WebP encode of a 12 MP photo (q75, method 4), lossless WebP encode of a
+# 2.5 MP photo, PNG encode of the 12 MP photo (zlib level 6) and PNG decode of it. Each runs with every thread of
+# the runner, the figure the README publishes for these rows, naming the runner, and with one thread, a cross-check
+# against the desktop's single-threaded ratios that is reported, not published.
+# The runners are shared virtual machines whose speed drifts from run to run and with the CPU model a job lands on,
+# so Smalt and FFmpeg run in this one job, round by round, alternating which goes first, and each row's ratio is
+# formed from the medians of the rounds measured here: a time from another job, or from the desktop, never enters a
+# ratio. FFmpeg is 7.1, the version of the README's rows, with libwebp 1.6.0 and zlib 1.3.1, built from pinned
+# sources by tools/readme/ffmpeg-7.1.sh (the test oracle of tools/testdata/oracles.tsv is 8.0.3) and cached under
+# that script's hash. The inputs are made in the job from one photo of the hosted test data (the images area of
+# tools/testdata/artifacts.tsv). Run it by hand only: a round takes about ten minutes, so the default seven rounds
+# hold the runner for about an hour and a half with the builds.
+name: README still image benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The ref or commit to measure, one with this workflow's tools (default the run's branch)
+        default: ''
+      rounds:
+        description: Rounds of every case; each row takes the median of the rounds
+        default: '7'
+
+concurrency:
+  group: readme-bench-${{ github.ref }}
+
+permissions:
+  contents: read
+  # the hosted test data on GHCR (.github/actions/testdata)
+  packages: read
+
+env:
+  JAVA_VERSION: '26'
+
+jobs:
+  measure:
+    name: still images against FFmpeg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      # Values reach the scripts through the environment, never spliced into their text.
+      ROUNDS: ${{ inputs.rounds || '7' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: ./.github/actions/testdata
+        with:
+          areas: images
+
+      - name: Restore the FFmpeg build
+        id: ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.smalt/readme-ffmpeg-7.1
+          key: readme-bench-ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/readme/ffmpeg-7.1.sh') }}
+
+      - name: Build FFmpeg 7.1
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q nasm pkg-config
+          bash tools/readme/ffmpeg-7.1.sh "$HOME/.smalt/readme-ffmpeg-7.1"
+
+      - name: Build Smalt
+        run: python tools/bench/bench.py classpath --modules image --maven-args='-T 1C'
+
+      - name: Measure
+        shell: bash
+        run: |
+          lscpu
+          python tools/readme/stillimage_bench.py --out target/stillimage --rounds "$ROUNDS" \
+            --ffmpeg "$HOME/.smalt/readme-ffmpeg-7.1/bin/ffmpeg" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-stillimage
+          path: |
+            target/stillimage/stillimage.tsv
+            target/stillimage/stillimage.md
+            target/stillimage/rounds.json
+            target/stillimage/jmh/
+          retention-days: 90
