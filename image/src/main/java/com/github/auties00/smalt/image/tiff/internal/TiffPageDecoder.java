@@ -979,6 +979,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
                 var first = ParallelBands.start(band, bands, count);
                 var last = ParallelBands.start(band + 1, bands, count);
                 for (var k = first; k < last; k++) {
+                    ParallelBands.checkStop();
                     var plane = k / perPlane;
                     var within = k % perPlane;
                     var row = window.firstRow() + within / columns;

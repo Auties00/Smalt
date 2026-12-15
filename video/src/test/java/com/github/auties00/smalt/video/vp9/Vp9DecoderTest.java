@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -389,56 +390,84 @@ class Vp9DecoderTest {
     }
 
     @Test
-    @DisplayName("a multithreaded decode on an interrupted thread completes keeping the status or throws with it clear")
+    @DisplayName("an interrupted call of a tiled decode on several threads has no effect: retried, it decodes the same "
+            + "frames")
     void interrupted() throws Exception {
         var packets = packets("vp90-2-08-tile_1x8.webm");
-        List<VideoFrame> expected;
-        try (var decoder = new Vp9Decoder(track(Optional.empty()),
-                VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(1).build())) {
-            expected = decodeAll(decoder, packets);
+        var expected = interruptedRun(packets, 1, 0);
+        var counted = interruptedRun(packets, 4, 0);
+        assertEquals(expected.frames(), counted.frames());
+        assertTrue(counted.checks() > 3 * packets.size(), "checks at every superblock row: " + counted.checks());
+        for (var point = 1; point < counted.checks(); point += Math.max(1, counted.checks() / 60)) {
+            var run = interruptedRun(packets, 4, point);
+            assertTrue(run.interrupts() <= 1);
+            assertEquals(expected.frames(), run.frames(), "interrupted at check " + point);
         }
-        // the decoder state after a stopped frame is only defined once I2 makes the calls failure-atomic: each call
-        // here is checked for a clean exit, on a decoder of its own
-        var stopped = 0;
-        for (var i = 0; i < Math.min(packets.size(), 6); i++) {
-            try (var decoder = new Vp9Decoder(track(Optional.empty()),
-                    VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(4).build())) {
-                for (var k = 0; k < i; k++) {
-                    Codecs.decode(decoder, new Packet(1, packets.get(k), 1000L * k, 1000L * k, 1000, false),
-                            frame -> {
-                            });
+        Thread.currentThread().interrupt();
+        try (var decoder = new Vp9Decoder(track(Optional.empty()))) {
+            assertThrows(InterruptedException.class, () -> decoder.decode(
+                    new Packet(1, packets.getFirst(), 0, 0, 1000, true)));
+            assertFalse(Thread.currentThread().isInterrupted());
+        }
+    }
+
+    /**
+     * The frames of a run, as checksums, the unit checks of the calling thread and the interrupts it answered.
+     */
+    private record InterruptedRun(List<Long> frames, int checks, int interrupts) {
+    }
+
+    /**
+     * Decodes packets, the calling thread armed to be interrupted at its {@code point}-th unit check, or counting its
+     * checks when {@code point} is 0, calling each interrupted call again.
+     */
+    private static InterruptedRun interruptedRun(List<byte[]> packets, int threads, int point) throws Exception {
+        var frames = new ArrayList<Long>();
+        var interrupts = 0;
+        int left;
+        try (var decoder = new Vp9Decoder(track(Optional.empty()),
+                VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(threads).build())) {
+            ParallelBands.interruptAt(point == 0 ? Integer.MAX_VALUE : point);
+            try {
+                for (var i = 0; i < packets.size(); i++) {
+                    var packet = new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false);
+                    while (true) {
+                        try {
+                            decoder.decode(packet);
+                            break;
+                        } catch (InterruptedException interrupted) {
+                            interrupts++;
+                        }
+                    }
+                    while (true) {
+                        VideoFrame frame;
+                        try {
+                            frame = decoder.poll();
+                        } catch (InterruptedException interrupted) {
+                            interrupts++;
+                            assertFalse(Thread.currentThread().isInterrupted());
+                            continue;
+                        }
+                        if (frame == null) {
+                            break;
+                        }
+                        var picture = (YuvPicture) frame.picture();
+                        var crc = new java.util.zip.CRC32();
+                        for (var row = 0; row < picture.height(); row++) {
+                            crc.update(picture.y(), row * picture.yStride(), picture.width());
+                        }
+                        for (var row = 0; row < picture.chromaHeight(); row++) {
+                            crc.update(picture.u(), row * picture.uvStride(), picture.chromaWidth());
+                            crc.update(picture.v(), row * picture.uvStride(), picture.chromaWidth());
+                        }
+                        frames.add(crc.getValue());
+                    }
                 }
-                Thread.currentThread().interrupt();
-                try {
-                    Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false),
-                            frame -> {
-                            });
-                    assertTrue(Thread.currentThread().isInterrupted(), "packet " + i + " cleared the interrupt");
-                } catch (InterruptedException expectedStop) {
-                    stopped++;
-                    assertFalse(Thread.currentThread().isInterrupted(), "packet " + i + " kept the interrupt");
-                } finally {
-                    Thread.interrupted();
-                }
+            } finally {
+                left = ParallelBands.disarm();
             }
         }
-        var actual = new ArrayList<VideoFrame>();
-        try (var decoder = new Vp9Decoder(track(Optional.empty()),
-                VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(4).build())) {
-            for (var i = 0; i < packets.size(); i++) {
-                Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false),
-                        frame -> actual.add(new VideoFrame(copy((YuvPicture) frame.picture()), frame.pts(),
-                                frame.duration(), frame.keyframe())));
-            }
-        }
-        assertEquals(expected.size(), actual.size(), stopped + " calls stopped");
-        for (var i = 0; i < expected.size(); i++) {
-            var want = (YuvPicture) expected.get(i).picture();
-            var got = (YuvPicture) actual.get(i).picture();
-            assertArrayEquals(want.y(), got.y(), "frame " + i);
-            assertArrayEquals(want.u(), got.u(), "frame " + i);
-            assertArrayEquals(want.v(), got.v(), "frame " + i);
-        }
+        return new InterruptedRun(frames, point == 0 ? Integer.MAX_VALUE - left : 0, interrupts);
     }
 
     @Test

@@ -3,6 +3,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
 
@@ -309,12 +310,14 @@ final class Vp9TileDecoder {
      * @param tileCol the tile column
      * @throws MediaException.Malformed if the tile is corrupt
      * @throws Vp9Wavefront.Aborted if another participant failed
+     * @throws InterruptedException if the decoding was stopped, checked at every superblock row
      */
     void decodeTile(byte[] data, int offset, int size, int tileRow, int tileCol) throws MediaException.Malformed,
-            Vp9Wavefront.Aborted {
+            Vp9Wavefront.Aborted, InterruptedException {
         startTile(data, offset, size, tileRow, tileCol);
         var rows = queue;
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
+            ParallelBands.checkStop();
             if (rows != null) {
                 rows.beginRow();
             }
@@ -347,9 +350,12 @@ final class Vp9TileDecoder {
      * each to the progress wavefront if the decoder has one.
      *
      * @param rows the queue the parsing decoder fills
+     * @throws InterruptedException if the decoding was stopped, checked at every superblock row
      */
-    void reconstructTile(Vp9ReconQueue rows) throws MediaException.Malformed, Vp9Wavefront.Aborted {
+    void reconstructTile(Vp9ReconQueue rows) throws MediaException.Malformed, Vp9Wavefront.Aborted,
+            InterruptedException {
         for (var miRow = miRowStart; miRow < miRowEnd; miRow += 8) {
+            ParallelBands.checkStop();
             var slab = rows.awaitRow();
             reconstructRow(rows.blocks(slab), rows.blockLength(slab), rows.coefficients(slab));
             rows.endReconstruction();

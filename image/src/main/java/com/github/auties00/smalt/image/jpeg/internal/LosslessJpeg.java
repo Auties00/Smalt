@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
 
@@ -737,8 +738,9 @@ public final class LosslessJpeg implements LosslessSamples {
      * @throws MediaException.Unsupported.Feature if the frame is arithmetic coded or coded in several scans,
      * or the scan uses another predictor, a point transform or restart intervals, none of which
      * Canon's convention defines
+     * @throws InterruptedException if the decoding was stopped
      */
-    public void decodeUnits(RowSink sink) throws MediaException.Unsupported.Feature {
+    public void decodeUnits(RowSink sink) throws MediaException.Unsupported.Feature, InterruptedException {
         if (arithmetic || first.components().length != components) {
             throw new MediaException.Unsupported.Feature("jpeg lossless", "Canon's unit convention defines no "
                     + (arithmetic ? "arithmetic coding" : "multi-scan frame"));
@@ -772,6 +774,7 @@ public final class LosslessJpeg implements LosslessSamples {
         var last = new int[components];
         var reader = new BitReader(data, first.start(), end);
         for (var row = 0; row < rows; row++) {
+            ParallelBands.checkStop();
             var index = 0;
             for (var unit = 0; unit < units; unit++) {
                 for (var k = 0; k < perUnit; k++) {

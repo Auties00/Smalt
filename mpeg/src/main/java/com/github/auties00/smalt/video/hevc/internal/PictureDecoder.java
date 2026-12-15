@@ -125,7 +125,7 @@ final class PictureDecoder implements IntConsumer {
      * @param job the picture
      * @return the first failure of the picture, or {@code null}
      */
-    MediaException decode(PictureJob job) throws MediaException, InterruptedException {
+    MediaException decode(PictureJob job) throws MediaException {
         var picture = job.frame;
         var sps = job.states[0].sps;
         MediaException failure = null;
@@ -137,7 +137,7 @@ final class PictureDecoder implements IntConsumer {
                 // the planes do not depend on one another; a plane waits only for the rows of its references
                 var helpers = new PictureDecoder[]{this, job.borrow(), job.borrow()};
                 try {
-                    ParallelBands.<MediaException>pipelineInterruptibly(results.length,
+                    ParallelBands.<MediaException>pipeline(results.length,
                             k -> results[k] = helpers[k].colorPlane(job, k));
                 } finally {
                     job.release(helpers[1]);
@@ -170,7 +170,7 @@ final class PictureDecoder implements IntConsumer {
      * @param plane the {@code colour_plane_id}
      * @return the first failure of the plane, or {@code null}
      */
-    private MediaException colorPlane(PictureJob job, int plane) throws MediaException, InterruptedException {
+    private MediaException colorPlane(PictureJob job, int plane) throws MediaException {
         var target = job.frame.planes[plane];
         try {
             return hasPlane(job, plane) ? decodePlane(target, job.states[plane], job, plane)
@@ -230,7 +230,7 @@ final class PictureDecoder implements IntConsumer {
      * @return the first failure, or {@code null}
      */
     private MediaException decodePlane(HevcFrame target, PictureState state, PictureJob job, int plane)
-            throws MediaException, InterruptedException {
+            throws MediaException {
         frame = target;
         pic = state;
         var sps = pic.sps;
@@ -305,9 +305,8 @@ final class PictureDecoder implements IntConsumer {
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * tiles
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    private void decodeTiles(PictureJob.Slice slice) throws MediaException, InterruptedException {
+    private void decodeTiles(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();
         var pps = header.pps;
         var firstTile = pps.tileId[pps.ctbAddrRsToTs[header.segmentAddress]];
@@ -317,7 +316,7 @@ final class PictureDecoder implements IntConsumer {
             var first = batch;
             // A pipeline rather than independent bands: a tile waits for the rows of its reference
             // pictures, which the threads that would otherwise run it may be decoding.
-            ParallelBands.<MediaException>pipelineInterruptibly(Math.min(MAX_STAGES, count - batch), stage -> {
+            ParallelBands.<MediaException>pipeline(Math.min(MAX_STAGES, count - batch), stage -> {
                 var k = first + stage;
                 var decoder = rowDecoders.poll();
                 if (decoder == null) {
@@ -346,9 +345,8 @@ final class PictureDecoder implements IntConsumer {
      * @throws MediaException.Malformed if a substream is corrupt or the substreams do not match the
      * rows
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    private void decodeWavefront(PictureJob.Slice slice) throws MediaException, InterruptedException {
+    private void decodeWavefront(PictureJob.Slice slice) throws MediaException {
         var header = slice.header();
         var widthCtbs = header.sps.widthInCtbs;
         var firstRow = header.segmentAddress / widthCtbs;
@@ -367,7 +365,7 @@ final class PictureDecoder implements IntConsumer {
             var first = batch;
             var stages = Math.min(MAX_STAGES, count - batch);
             tracker.begin(firstRow + first, stages);
-            ParallelBands.<MediaException>pipelineInterruptibly(stages, stage -> {
+            ParallelBands.<MediaException>pipeline(stages, stage -> {
                 var k = first + stage;
                 var decoder = rowDecoders.poll();
                 if (decoder == null) {

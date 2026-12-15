@@ -19,8 +19,12 @@ import java.util.Queue;
  * consecutive pictures overlap safely (frame-level parallelism). A job only ever waits for jobs of
  * the same engine started before it, and the engine waits for its jobs in start order, so every
  * wait ends: see {@link ParallelBands#submit}.
+ *
+ * <p>A job is detached work ({@link ParallelBands#startDetached}): it belongs to the decoder, not to the call that
+ * started it, and an interrupt never stops it part way, so that a picture is decoded whole whichever call waits for
+ * it; a call answers an interrupt between the NAL units it feeds the engine.
  */
-final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeException> {
+final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * One slice segment of the picture, owning a copy of its payload.
      *
@@ -109,7 +113,7 @@ final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeExcep
     /**
      * The handle of the started job, or {@code null} when it was not started on the pool.
      */
-    private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
+    private ParallelBands.Pending<Void, RuntimeException> pending;
 
     /**
      * The first failure of the picture, read after {@link HevcFrame#awaitDone()}.
@@ -166,7 +170,7 @@ final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeExcep
      * Starts decoding the picture on the shared pool.
      */
     void start() {
-        pending = ParallelBands.startInterruptibly(this);
+        pending = ParallelBands.startDetached(this);
     }
 
     /**
@@ -181,11 +185,9 @@ final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeExcep
     /**
      * Waits until the picture is decoded, decoding it on the calling thread if no other thread has
      * started it; the engine calls it only once every job started before this one has finished or
-     * been claimed.
-     *
-     * @throws InterruptedException if the decoding of the picture was stopped
+     * been claimed. The wait is not interrupted: the picture is decoded whole.
      */
-    void join() throws InterruptedException {
+    void join() {
         if (pending != null) {
             pending.join();
         }
@@ -193,8 +195,8 @@ final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeExcep
     }
 
     /**
-     * Asks the decoding of the picture to stop at its next unit and waits until no thread runs it, ignoring its
-     * failure; a release that cannot report an interrupt waits this way.
+     * Prevents the job from running if no thread has started it, and otherwise waits until no thread runs it,
+     * ignoring its failure.
      */
     void abandon() {
         if (pending != null) {
@@ -222,7 +224,7 @@ final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeExcep
     }
 
     @Override
-    public void run() throws InterruptedException {
+    public void run() {
         var decoder = borrow();
         try {
             deriveInterLayers();

@@ -202,6 +202,7 @@ public final class MjpegDecoder implements VideoDecoder {
     public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
+        ParallelBands.checkStop();
         var config = packet.sideData().newCodecConfig();
         if (config.isPresent()) {
             defaultTables = MotionJpegFields.defaultTables(config.get());
@@ -223,13 +224,22 @@ public final class MjpegDecoder implements VideoDecoder {
      */
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take() || coded == null) {
             return null;
         }
         var packet = coded;
         coded = null;
         var data = packet.data();
-        var picture = decodeFrame(data, 0, data.length);
+        Picture picture;
+        try {
+            picture = decodeFrame(data, 0, data.length);
+        } catch (InterruptedException exception) {
+            // each field decodes into pictures of its own: the packet stays due for the next poll
+            coded = packet;
+            output.open();
+            throw exception;
+        }
         output.open();
         return new VideoFrame(picture, packet.pts(),
                 packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, true);
@@ -442,6 +452,7 @@ public final class MjpegDecoder implements VideoDecoder {
     @Override
     public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         output.open();
     }
 }

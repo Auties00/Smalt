@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -401,6 +402,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -446,6 +448,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
@@ -488,6 +491,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         var silent = concealer == null;
@@ -548,6 +552,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         checkSignature();
         output.open();
@@ -591,6 +596,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!takeExact()) {
             return null;
         }
@@ -625,6 +631,7 @@ public final class FlacDecoder implements AudioDecoder {
      */
     @Override
     public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!takeExact()) {
             return null;
         }

@@ -223,7 +223,7 @@ public final class GifDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodeWhole(Input<X, Y, ?> input,
                                                                                      ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
             var reader = new GifReader<>(input, limits);

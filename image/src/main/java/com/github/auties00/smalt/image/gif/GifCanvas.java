@@ -127,8 +127,9 @@ final class GifCanvas {
      * @throws MediaException.LimitExceeded if the image's index
      *                                                                       buffer exceeds the
      *                                                                       limits
+     * @throws InterruptedException if the decoding was stopped
      */
-    boolean draw(GifFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded {
+    boolean draw(GifFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var total = begin(frame);
         if (total == 0) {
             return true;
@@ -137,7 +138,8 @@ final class GifCanvas {
             LimitChecks.checkAllocation(limits, total);
             indices = new byte[(int) total];
         }
-        var decoded = lzw.decode(frame.data, frame.dataLength, frame.minimumCodeSize, indices, (int) total);
+        var decoded = lzw.decodeInterruptibly(frame.data, frame.dataLength, frame.minimumCodeSize, indices,
+                (int) total);
         draw(frame, indices, decoded);
         return decoded == total;
     }

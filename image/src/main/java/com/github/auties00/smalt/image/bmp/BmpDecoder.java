@@ -30,6 +30,7 @@ import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.MemoryMediaSource;
 
@@ -701,10 +702,11 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if no pixel data is present
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the decoding was stopped, checked at every row
      */
     private static <X extends Exception, Y extends Exception> boolean decodeRows(Input<X, Y, ?> source,
             BmpHeader header, byte[] pixels, MediaLimits limits)
-            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -715,6 +717,7 @@ public final class BmpDecoder {
         var decodedPixels = 0L;
         var nonZeroAlpha = 0;
         for (var stored = 0; stored < height; stored++) {
+            ParallelBands.checkStop();
             var read = SourceBytes.readAvailable(source, header.dataOffset() + stored * stride, row, 0, row.length);
             if (read <= 0) {
                 if (stored == 0) {
@@ -753,10 +756,11 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if no pixel data is present
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the decoding was stopped, checked at every row
      */
     private static <X extends Exception, Y extends Exception> boolean decodeWideRows(Input<X, Y, ?> source,
             BmpHeader header, short[] pixels, MediaLimits limits)
-            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         var width = header.width();
         var height = header.height();
         var stride = header.rowStride();
@@ -767,6 +771,7 @@ public final class BmpDecoder {
         var decodedPixels = 0L;
         var nonZeroAlpha = 0;
         for (var stored = 0; stored < height; stored++) {
+            ParallelBands.checkStop();
             var read = SourceBytes.readAvailable(source, header.dataOffset() + stored * stride, row, 0, row.length);
             if (read <= 0) {
                 if (stored == 0) {

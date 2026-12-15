@@ -181,6 +181,16 @@ public final class Av1Decoder implements VideoDecoder {
     private boolean closed;
 
     /**
+     * The packet the decoding context is still to take, or {@code null}.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the end of the stream is still to be passed on to the decoding context.
+     */
+    private boolean ending;
+
+    /**
      * The information of the frame polled last, or {@code null} before the first.
      */
     private Av1FrameInfo frameInfo;
@@ -260,11 +270,28 @@ public final class Av1Decoder implements VideoDecoder {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
-        try (var _ = ParallelBands.operation(operation)) {
-            var data = packet.data();
-            context.submit(data, 0, data.length, packet.pts(), packet.duration());
-        }
+        ParallelBands.checkStop();
+        submitted = packet;
         output.open();
+    }
+
+    /**
+     * Passes the packet or the end of the stream that is due on to the decoding context: the first poll after
+     * {@link #decode(Packet)} or {@link #finish()} does it, so that an interrupt of the work leaves it due for the
+     * next poll, which resumes it where it stopped.
+     *
+     * @throws InterruptedException if the thread is interrupted; what is not passed on stays due
+     */
+    private void feed() throws InterruptedException {
+        if (submitted != null) {
+            var data = submitted.data();
+            context.submit(data, 0, data.length, submitted.pts(), submitted.duration());
+            submitted = null;
+        }
+        if (ending) {
+            context.finish();
+            ending = false;
+        }
     }
 
     /**
@@ -280,10 +307,17 @@ public final class Av1Decoder implements VideoDecoder {
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
         checkOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
         try (var _ = ParallelBands.operation(operation)) {
+            try {
+                feed();
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
             var decoded = context.next();
             if (decoded == null) {
                 return null;
@@ -310,9 +344,8 @@ public final class Av1Decoder implements VideoDecoder {
     public void finish() throws MediaException, InterruptedException {
         checkOpen();
         output.requireDrained();
-        try (var _ = ParallelBands.operation(operation)) {
-            context.finish();
-        }
+        ParallelBands.checkStop();
+        ending = true;
         output.open();
     }
 

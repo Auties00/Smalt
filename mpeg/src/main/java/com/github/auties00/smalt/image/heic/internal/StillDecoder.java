@@ -580,6 +580,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
      * @return the decoded picture, valid until the next call on {@code decoders}
      */
     private CodedFrame decodeCoded(Decoders decoders, HeifItem item) throws X, MediaException, Y, InterruptedException {
+        ParallelBands.checkStop();
         if (!isNal(item)) {
             var frame = PictureItems.decode(source, file, item, limits);
             charge((long) frame.width() * frame.height());
@@ -1184,6 +1185,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
         ParallelBands.<X, Y>runInput(workers, worker -> {
             var tileDecoders = new Decoders(1);
             for (var k = next.getAndIncrement(); k < count && !ended.get(); k = next.getAndIncrement()) {
+                ParallelBands.checkStop();
                 var index = (int) indices.get(k);
                 var frame = decodeCoded(tileDecoders, tiles.get(index));
                 if (!sink.accept(index, tileDecoders, frame)) {

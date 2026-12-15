@@ -531,6 +531,319 @@ public final class Vp9FrameDecoder {
     private int frameEnd;
 
     /**
+     * The packet an interrupt stopped, by identity, or {@code null}: the next {@link #decodePacket} of the same
+     * packet resumes at the frame that was stopped.
+     */
+    private byte[] resumeData;
+
+    /**
+     * The offset of the stopped packet.
+     */
+    private int resumeOffset;
+
+    /**
+     * The length of the stopped packet.
+     */
+    private int resumeLength;
+
+    /**
+     * The number of frames of the stopped packet that were decoded before the frame that was stopped.
+     */
+    private int resumeFrames;
+
+    /**
+     * The index of the first byte of the frame that was stopped.
+     */
+    private int resumeStart;
+
+    /**
+     * The state of the stream saved before each frame.
+     */
+    private final Saved saved = new Saved();
+
+    /**
+     * The state of a stream that a frame changes before it is complete, saved before each frame and put back when an
+     * interrupt stops the frame: every header field (the decoder keeps the loop filter, quantizer and segmentation
+     * parameters across frames), the saved probability contexts, the references and their counts, the segment map
+     * of the previous frame and the arrays sized for the frame. The frame being decoded is taken from the free
+     * buffers, so the references it reads are never written.
+     */
+    private final class Saved {
+        private int profile;
+        private int bitDepth;
+        private int ssX;
+        private int ssY;
+        private int colorSpace;
+        private boolean fullRange;
+        private boolean keyFrame;
+        private boolean intraOnly;
+        private boolean showFrame;
+        private boolean errorResilient;
+        private int width;
+        private int height;
+        private int renderWidth;
+        private int renderHeight;
+        private int miRows;
+        private int miCols;
+        private int interpFilter;
+        private boolean allowHighPrecisionMv;
+        private int referenceMode;
+        private int compFixedRef;
+        private final int[] compVarRef = new int[2];
+        private final int[] refFrameSignBias = new int[4];
+        private int txMode;
+        private boolean lossless;
+        private int log2TileCols;
+        private int log2TileRows;
+        private boolean refreshFrameContext;
+        private boolean frameParallelDecodingMode;
+        private int frameContextIdx;
+        private int resetFrameContext;
+        private boolean usePrevFrameMvs;
+        private int refreshFrameFlags;
+        private boolean segEnabled;
+        private boolean segUpdateMap;
+        private boolean segAbsDelta;
+        private boolean segTemporalUpdate;
+        private final int[] segTreeProbs = new int[7];
+        private final int[] segPredProbs = new int[3];
+        private final int[] segFeatureData = new int[8 * 4];
+        private final int[] segFeatureMask = new int[8];
+        private int filterLevel;
+        private int sharpnessLevel;
+        private boolean modeRefDeltaEnabled;
+        private final int[] refDeltas = new int[4];
+        private final int[] modeDeltas = new int[2];
+        private int baseQindex;
+        private int yDcDeltaQ;
+        private int uvDcDeltaQ;
+        private int uvAcDeltaQ;
+        private final int[] yDequant = new int[16];
+        private final int[] uvDequant = new int[16];
+        private final Vp9FrameContext[] frameContexts = {new Vp9FrameContext(), new Vp9FrameContext(),
+                new Vp9FrameContext(), new Vp9FrameContext()};
+        private ModeInfo[] miPool;
+        private ModeInfo[] miGrid;
+        private byte[] currentSegMap;
+        private byte[] lastSegMap;
+        private byte[] lastSegments = new byte[0];
+        private final byte[][] aboveContext = new byte[3][];
+        private byte[] aboveSegContext;
+        private Vp9Frame curFrame;
+        private final Vp9Frame[] refFrameMap = new Vp9Frame[8];
+        private final Vp9Frame[] activeRefs = new Vp9Frame[3];
+        private final int[] refXScale = new int[3];
+        private final int[] refYScale = new int[3];
+        private final int[] refXStep = new int[3];
+        private final int[] refYStep = new int[3];
+        private Vp9Frame prevFrame;
+        private int[] refCounts = new int[0];
+        private int poolSize;
+        private int lastWidth;
+        private int lastHeight;
+        private boolean lastShowFrame;
+        private boolean lastKeyFrame;
+        private boolean lastIntraOnly;
+        private boolean needResync;
+        private Vp9Frame frameToShow;
+        private Vp9Frame refFrameShown;
+        private boolean showResult;
+        private boolean shownKeyFrame;
+
+        /**
+         * Saves the state before a frame.
+         */
+        void save() {
+            var d = Vp9FrameDecoder.this;
+            profile = d.profile;
+            bitDepth = d.bitDepth;
+            ssX = d.ssX;
+            ssY = d.ssY;
+            colorSpace = d.colorSpace;
+            fullRange = d.fullRange;
+            keyFrame = d.keyFrame;
+            intraOnly = d.intraOnly;
+            showFrame = d.showFrame;
+            errorResilient = d.errorResilient;
+            width = d.width;
+            height = d.height;
+            renderWidth = d.renderWidth;
+            renderHeight = d.renderHeight;
+            miRows = d.miRows;
+            miCols = d.miCols;
+            interpFilter = d.interpFilter;
+            allowHighPrecisionMv = d.allowHighPrecisionMv;
+            referenceMode = d.referenceMode;
+            compFixedRef = d.compFixedRef;
+            System.arraycopy(d.compVarRef, 0, compVarRef, 0, compVarRef.length);
+            System.arraycopy(d.refFrameSignBias, 0, refFrameSignBias, 0, refFrameSignBias.length);
+            txMode = d.txMode;
+            lossless = d.lossless;
+            log2TileCols = d.log2TileCols;
+            log2TileRows = d.log2TileRows;
+            refreshFrameContext = d.refreshFrameContext;
+            frameParallelDecodingMode = d.frameParallelDecodingMode;
+            frameContextIdx = d.frameContextIdx;
+            resetFrameContext = d.resetFrameContext;
+            usePrevFrameMvs = d.usePrevFrameMvs;
+            refreshFrameFlags = d.refreshFrameFlags;
+            segEnabled = d.segEnabled;
+            segUpdateMap = d.segUpdateMap;
+            segAbsDelta = d.segAbsDelta;
+            segTemporalUpdate = d.segTemporalUpdate;
+            System.arraycopy(d.segTreeProbs, 0, segTreeProbs, 0, segTreeProbs.length);
+            System.arraycopy(d.segPredProbs, 0, segPredProbs, 0, segPredProbs.length);
+            System.arraycopy(d.segFeatureData, 0, segFeatureData, 0, segFeatureData.length);
+            System.arraycopy(d.segFeatureMask, 0, segFeatureMask, 0, segFeatureMask.length);
+            filterLevel = d.filterLevel;
+            sharpnessLevel = d.sharpnessLevel;
+            modeRefDeltaEnabled = d.modeRefDeltaEnabled;
+            System.arraycopy(d.refDeltas, 0, refDeltas, 0, refDeltas.length);
+            System.arraycopy(d.modeDeltas, 0, modeDeltas, 0, modeDeltas.length);
+            baseQindex = d.baseQindex;
+            yDcDeltaQ = d.yDcDeltaQ;
+            uvDcDeltaQ = d.uvDcDeltaQ;
+            uvAcDeltaQ = d.uvAcDeltaQ;
+            System.arraycopy(d.yDequant, 0, yDequant, 0, yDequant.length);
+            System.arraycopy(d.uvDequant, 0, uvDequant, 0, uvDequant.length);
+            for (var i = 0; i < frameContexts.length; i++) {
+                frameContexts[i].copyFrom(d.frameContexts[i]);
+            }
+            miPool = d.miPool;
+            miGrid = d.miGrid;
+            currentSegMap = d.currentSegMap;
+            lastSegMap = d.lastSegMap;
+            var units = Math.min(d.lastSegMap.length, d.miRows * d.miCols);
+            if (lastSegments.length < units) {
+                lastSegments = new byte[units];
+            }
+            System.arraycopy(d.lastSegMap, 0, lastSegments, 0, units);
+            for (var plane = 0; plane < 3; plane++) {
+                aboveContext[plane] = d.aboveContext[plane];
+            }
+            aboveSegContext = d.aboveSegContext;
+            curFrame = d.curFrame;
+            System.arraycopy(d.refFrameMap, 0, refFrameMap, 0, refFrameMap.length);
+            System.arraycopy(d.activeRefs, 0, activeRefs, 0, activeRefs.length);
+            System.arraycopy(d.refXScale, 0, refXScale, 0, 3);
+            System.arraycopy(d.refYScale, 0, refYScale, 0, 3);
+            System.arraycopy(d.refXStep, 0, refXStep, 0, 3);
+            System.arraycopy(d.refYStep, 0, refYStep, 0, 3);
+            prevFrame = d.prevFrame;
+            if (refCounts.length < d.pool.size()) {
+                refCounts = new int[d.pool.size() + 4];
+            }
+            poolSize = d.pool.size();
+            for (var i = 0; i < poolSize; i++) {
+                refCounts[i] = d.pool.get(i).refCount;
+            }
+            lastWidth = d.lastWidth;
+            lastHeight = d.lastHeight;
+            lastShowFrame = d.lastShowFrame;
+            lastKeyFrame = d.lastKeyFrame;
+            lastIntraOnly = d.lastIntraOnly;
+            needResync = d.needResync;
+            frameToShow = d.frameToShow;
+            refFrameShown = d.refFrameShown;
+            showResult = d.showResult;
+            shownKeyFrame = d.shownKeyFrame;
+        }
+
+        /**
+         * Puts back the state saved before the frame that was stopped.
+         */
+        void restore() {
+            var d = Vp9FrameDecoder.this;
+            d.profile = profile;
+            d.bitDepth = bitDepth;
+            d.ssX = ssX;
+            d.ssY = ssY;
+            d.colorSpace = colorSpace;
+            d.fullRange = fullRange;
+            d.keyFrame = keyFrame;
+            d.intraOnly = intraOnly;
+            d.showFrame = showFrame;
+            d.errorResilient = errorResilient;
+            d.width = width;
+            d.height = height;
+            d.renderWidth = renderWidth;
+            d.renderHeight = renderHeight;
+            d.miRows = miRows;
+            d.miCols = miCols;
+            d.interpFilter = interpFilter;
+            d.allowHighPrecisionMv = allowHighPrecisionMv;
+            d.referenceMode = referenceMode;
+            d.compFixedRef = compFixedRef;
+            System.arraycopy(compVarRef, 0, d.compVarRef, 0, compVarRef.length);
+            System.arraycopy(refFrameSignBias, 0, d.refFrameSignBias, 0, refFrameSignBias.length);
+            d.txMode = txMode;
+            d.lossless = lossless;
+            d.log2TileCols = log2TileCols;
+            d.log2TileRows = log2TileRows;
+            d.refreshFrameContext = refreshFrameContext;
+            d.frameParallelDecodingMode = frameParallelDecodingMode;
+            d.frameContextIdx = frameContextIdx;
+            d.resetFrameContext = resetFrameContext;
+            d.usePrevFrameMvs = usePrevFrameMvs;
+            d.refreshFrameFlags = refreshFrameFlags;
+            d.segEnabled = segEnabled;
+            d.segUpdateMap = segUpdateMap;
+            d.segAbsDelta = segAbsDelta;
+            d.segTemporalUpdate = segTemporalUpdate;
+            System.arraycopy(segTreeProbs, 0, d.segTreeProbs, 0, segTreeProbs.length);
+            System.arraycopy(segPredProbs, 0, d.segPredProbs, 0, segPredProbs.length);
+            System.arraycopy(segFeatureData, 0, d.segFeatureData, 0, segFeatureData.length);
+            System.arraycopy(segFeatureMask, 0, d.segFeatureMask, 0, segFeatureMask.length);
+            d.filterLevel = filterLevel;
+            d.sharpnessLevel = sharpnessLevel;
+            d.modeRefDeltaEnabled = modeRefDeltaEnabled;
+            System.arraycopy(refDeltas, 0, d.refDeltas, 0, refDeltas.length);
+            System.arraycopy(modeDeltas, 0, d.modeDeltas, 0, modeDeltas.length);
+            d.baseQindex = baseQindex;
+            d.yDcDeltaQ = yDcDeltaQ;
+            d.uvDcDeltaQ = uvDcDeltaQ;
+            d.uvAcDeltaQ = uvAcDeltaQ;
+            System.arraycopy(yDequant, 0, d.yDequant, 0, yDequant.length);
+            System.arraycopy(uvDequant, 0, d.uvDequant, 0, uvDequant.length);
+            for (var i = 0; i < frameContexts.length; i++) {
+                d.frameContexts[i].copyFrom(frameContexts[i]);
+            }
+            d.miPool = miPool;
+            d.miGrid = miGrid;
+            d.currentSegMap = currentSegMap;
+            d.lastSegMap = lastSegMap;
+            System.arraycopy(lastSegments, 0, lastSegMap, 0, Math.min(lastSegMap.length, miRows * miCols));
+            for (var plane = 0; plane < 3; plane++) {
+                d.aboveContext[plane] = aboveContext[plane];
+            }
+            d.aboveSegContext = aboveSegContext;
+            d.curFrame = curFrame;
+            System.arraycopy(refFrameMap, 0, d.refFrameMap, 0, refFrameMap.length);
+            System.arraycopy(activeRefs, 0, d.activeRefs, 0, activeRefs.length);
+            System.arraycopy(refXScale, 0, d.refXScale, 0, 3);
+            System.arraycopy(refYScale, 0, d.refYScale, 0, 3);
+            System.arraycopy(refXStep, 0, d.refXStep, 0, 3);
+            System.arraycopy(refYStep, 0, d.refYStep, 0, 3);
+            d.prevFrame = prevFrame;
+            for (var i = 0; i < d.pool.size(); i++) {
+                d.pool.get(i).refCount = i < poolSize ? refCounts[i] : 0;
+            }
+            d.lastWidth = lastWidth;
+            d.lastHeight = lastHeight;
+            d.lastShowFrame = lastShowFrame;
+            d.lastKeyFrame = lastKeyFrame;
+            d.lastIntraOnly = lastIntraOnly;
+            d.needResync = needResync;
+            d.frameToShow = frameToShow;
+            d.refFrameShown = refFrameShown;
+            d.showResult = showResult;
+            d.shownKeyFrame = shownKeyFrame;
+            d.lf.setGrid(miGrid, miRows, miCols);
+            d.lf.resetSharpness();
+        }
+    }
+
+    /**
      * Creates a frame decoder.
      *
      * @param limits the limits checked before allocating
@@ -577,12 +890,20 @@ public final class Vp9FrameDecoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public void decodePacket(byte[] data, int offset, int length) throws MediaException, InterruptedException {
+        var done = 0;
+        var resume = -1;
+        if (data == resumeData && offset == resumeOffset && length == resumeLength) {
+            done = resumeFrames;
+            resume = resumeStart;
+        }
+        resumeData = null;
         showResult = false;
         if (length <= 0) {
             return;
         }
         var end = offset + length;
         var marker = data[end - 1] & 0xFF;
+        var index = 0;
         if ((marker & 0xE0) == 0xC0) {
             var frames = (marker & 7) + 1;
             var mag = ((marker >> 3) & 3) + 1;
@@ -603,18 +924,48 @@ public final class Vp9FrameDecoder {
                 if (size > end - start) {
                     throw new MediaException.Malformed("invalid vp9 frame size in superframe index");
                 }
-                decodeOne(data, start, (int) size);
+                if (i >= done) {
+                    decodeResumable(data, offset, length, start, (int) size, i);
+                }
                 start += (int) size;
             }
             return;
         }
-        var start = offset;
+        var start = resume >= 0 ? resume : offset;
+        index = done;
         while (start < end) {
-            var next = decodeOne(data, start, end - start);
+            var next = decodeResumable(data, offset, length, start, end - start, index++);
             start = Math.max(next, start + 1);
             while (start < end && data[start] == 0) {
                 start++;
             }
+        }
+    }
+
+    /**
+     * Decodes one frame of a packet, recording where the packet resumes when an interrupt stops the frame: the
+     * decoder is then as it was before the frame, and the next {@link #decodePacket} of the same packet starts with
+     * that frame instead of decoding the frames before it again.
+     *
+     * @param data the packet
+     * @param offset the index of the packet's first byte
+     * @param length the packet length
+     * @param start the index of the frame's first byte
+     * @param size the frame's size in bytes, or what is left of the packet
+     * @param index the index of the frame in the packet
+     * @return the index of the first byte after the frame's data
+     */
+    private int decodeResumable(byte[] data, int offset, int length, int start, int size, int index)
+            throws MediaException, InterruptedException {
+        try {
+            return decodeOne(data, start, size);
+        } catch (InterruptedException exception) {
+            resumeData = data;
+            resumeOffset = offset;
+            resumeLength = length;
+            resumeFrames = index;
+            resumeStart = start;
+            throw exception;
         }
     }
 
@@ -628,10 +979,15 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the frame's data
      */
     private int decodeOne(byte[] data, int offset, int size) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
+        saved.save();
         try {
             var result = decodeFrame(data, offset, offset + size);
             showResult = showFrame;
             return result;
+        } catch (InterruptedException stopped) {
+            saved.restore();
+            throw stopped;
         } catch (MediaException failure) {
             needResync = true;
             showResult = false;
@@ -1790,9 +2146,10 @@ public final class Vp9FrameDecoder {
      * @param first the first tile column of the decoder
      * @param workers the number of parsing decoders, the distance between their columns
      * @param filter the loop filter wavefront, or {@code null} when the frame is not filtered
+     * @throws InterruptedException if the decoding was stopped
      */
     private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter)
-            throws MediaException.Malformed, Vp9Wavefront.Aborted {
+            throws MediaException.Malformed, Vp9Wavefront.Aborted, InterruptedException {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1818,10 +2175,11 @@ public final class Vp9FrameDecoder {
      * @param frame the frame being reconstructed
      * @param sbRows the number of superblock rows
      * @param rows the loop filter wavefront, or {@code null} when the frame is not filtered
+     * @throws InterruptedException if the decoding was stopped
      */
     private void reconstructColumns(Vp9TileDecoder parser, int first, int workers, Vp9LoopFilter filter,
                                     Vp9Frame frame, int sbRows, Vp9Wavefront rows) throws MediaException.Malformed,
-            Vp9Wavefront.Aborted {
+            Vp9Wavefront.Aborted, InterruptedException {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         var reconstructor = parser.recon;
@@ -1850,9 +2208,10 @@ public final class Vp9FrameDecoder {
      * @param frame the frame being filtered
      * @param sbRows the number of superblock rows
      * @param rows the loop filter wavefront
+     * @throws InterruptedException if the decoding was stopped
      */
     private void joinFilter(Vp9TileDecoder parser, Vp9LoopFilter filter, Vp9Frame frame, int sbRows,
-                            Vp9Wavefront rows) throws Vp9Wavefront.Aborted {
+                            Vp9Wavefront rows) throws Vp9Wavefront.Aborted, InterruptedException {
         try {
             filterRows(filter, frame, sbRows, rows, true);
         } catch (Throwable exception) {
@@ -1889,8 +2248,10 @@ public final class Vp9FrameDecoder {
      * @param tileRows the number of tile rows
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile is corrupt
+     * @throws InterruptedException if the decoding was stopped
      */
-    private int decodeRowByRow(byte[] data, int tileCols, int tileRows) throws MediaException.Malformed {
+    private int decodeRowByRow(byte[] data, int tileCols, int tileRows) throws MediaException.Malformed,
+            InterruptedException {
         while (tileDecoders.size() < tileCols) {
             var decoder = new Vp9TileDecoder(this);
             decoder.counts.clear();
@@ -1907,6 +2268,7 @@ public final class Vp9FrameDecoder {
             var rowStart = tileOffset(row, miRows, log2TileRows);
             var rowEnd = tileOffset(row + 1, miRows, log2TileRows);
             for (var miRow = rowStart; miRow < rowEnd; miRow += 8) {
+                ParallelBands.checkStop();
                 for (var col = 0; col < tileCols; col++) {
                     tileDecoders.get(col).decodeRow(miRow);
                 }
@@ -1932,9 +2294,10 @@ public final class Vp9FrameDecoder {
      * @param workers the number of tile decoders, the distance between their columns
      * @throws MediaException.Malformed if a tile is corrupt
      * @throws Vp9Wavefront.Aborted if another participant failed
+     * @throws InterruptedException if the decoding was stopped
      */
     private void decodeTileColumns(Vp9TileDecoder decoder, byte[] data, int first, int workers)
-            throws MediaException.Malformed, Vp9Wavefront.Aborted {
+            throws MediaException.Malformed, Vp9Wavefront.Aborted, InterruptedException {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         try {
@@ -1972,6 +2335,7 @@ public final class Vp9FrameDecoder {
         if (filteredSbRows > 0 || filterWorkers.isEmpty() && !startFilterWorkers(false)) {
             var filter = loopFilters.getFirst();
             for (var miRow = filteredSbRows << 3; miRow < miRows; miRow += 8) {
+                ParallelBands.checkStop();
                 filter.filterRow(frame, miRow);
             }
             return;
@@ -2110,12 +2474,14 @@ public final class Vp9FrameDecoder {
      * @param front the wavefront
      * @param afterDecode whether to wait for the tile decoders to publish each row
      * @throws Vp9Wavefront.Aborted if another worker or a tile decoder failed
+     * @throws InterruptedException if the decoding was stopped
      */
     private void filterRows(Vp9LoopFilter filter, Vp9Frame frame, int sbRows, Vp9Wavefront front,
-                            boolean afterDecode) throws Vp9Wavefront.Aborted {
+                            boolean afterDecode) throws Vp9Wavefront.Aborted, InterruptedException {
         var tileCols = 1 << log2TileCols;
         try {
             for (var row = filterTickets.getAndIncrement(); row < sbRows; row = filterTickets.getAndIncrement()) {
+                ParallelBands.checkStop();
                 if (afterDecode) {
                     var needed = Math.min(row + 2, sbRows);
                     for (var col = 0; col < tileCols; col++) {

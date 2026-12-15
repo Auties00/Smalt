@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.video.VideoDecoder;
@@ -56,6 +57,31 @@ public final class AlphaVideoDecoder implements VideoDecoder {
      * The alpha plane of the frame returned last, or {@code null}.
      */
     private AlphaPlane lent;
+
+    /**
+     * The packet the color decoder is still to take, or {@code null}.
+     */
+    private Packet colorPacket;
+
+    /**
+     * The alpha frame the alpha decoder is still to take, or {@code null}.
+     */
+    private Packet alphaPacket;
+
+    /**
+     * Whether the alpha decoder may have frames due whose planes are still to be kept.
+     */
+    private boolean alphaDue;
+
+    /**
+     * Whether the end of the stream is still to be passed on to the alpha decoder.
+     */
+    private boolean alphaEnd;
+
+    /**
+     * Whether the end of the stream is still to be passed on to the color decoder.
+     */
+    private boolean colorEnd;
 
     /**
      * Whether the stream ended, so that the alpha planes left once the output is drained belong to no frame.
@@ -120,39 +146,48 @@ public final class AlphaVideoDecoder implements VideoDecoder {
 
     @Override
     public void decode(Packet packet) throws MediaException, InterruptedException {
+        Objects.requireNonNull(packet, "packet");
         output.requireDrained();
+        ParallelBands.checkStop();
         release();
         finishing = false;
         var coded = packet.sideData().alphaFrame().orElse(null);
-        if (coded != null) {
-            try {
-                alpha.decode(new Packet(packet.trackId(), coded, packet.pts(), packet.dts(), packet.duration(),
-                        packet.flags(), PacketSideData.NONE));
-                keepAlpha();
-            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
-                // the frame is shown opaque, as players show a frame whose alpha is lost
-            }
-        }
-        color.decode(packet);
+        alphaPacket = coded == null ? null : new Packet(packet.trackId(), coded, packet.pts(), packet.dts(),
+                packet.duration(), packet.flags(), PacketSideData.NONE);
+        colorPacket = packet;
         output.open();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The first poll after a packet or the end of the stream passes it on to both decoders, so that an interrupt
+     * of the work they do leaves it due for the next poll.
+     */
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         release();
         if (!output.take()) {
             return null;
         }
         VideoFrame merged = null;
+        var interrupted = false;
         try {
+            feed();
             var frame = color.poll();
             if (frame != null) {
                 merged = merge(frame);
                 output.open();
             }
             return merged;
+        } catch (InterruptedException exception) {
+            // every stage not complete stays due, and both decoders are as they were before their call
+            interrupted = true;
+            output.open();
+            throw exception;
         } finally {
-            if (merged == null && finishing) {
+            if (merged == null && finishing && !interrupted) {
                 free.addAll(pending);
                 pending.clear();
             }
@@ -162,16 +197,68 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     @Override
     public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         release();
         finishing = true;
-        try {
-            alpha.finish();
-            keepAlpha();
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
-            // the frames still held are shown opaque
-        }
-        color.finish();
+        alphaEnd = true;
+        colorEnd = true;
         output.open();
+    }
+
+    /**
+     * Passes the packet or the end of the stream that is due on to the decoders: the alpha frame first, keeping the
+     * alpha planes it completes, then the packet. A stage that completes is not run again; an alpha frame the alpha
+     * decoder rejects leaves its frame opaque.
+     *
+     * @throws MediaException if the color decoder rejects the packet or the end of the stream
+     * @throws InterruptedException if the thread is interrupted; the stages not complete stay due
+     */
+    private void feed() throws MediaException, InterruptedException {
+        if (alphaPacket != null) {
+            try {
+                alpha.decode(alphaPacket);
+                alphaDue = true;
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+                // the frame is shown opaque, as players show a frame whose alpha is lost
+            }
+            alphaPacket = null;
+        }
+        if (alphaEnd) {
+            try {
+                alpha.finish();
+                alphaDue = true;
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+                // the frames still held are shown opaque
+            }
+            alphaEnd = false;
+        }
+        if (alphaDue) {
+            try {
+                keepAlpha();
+            } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
+                // the frames whose alpha is lost are shown opaque
+            }
+            alphaDue = false;
+        }
+        if (colorPacket != null) {
+            var packet = colorPacket;
+            try {
+                color.decode(packet);
+            } catch (MediaException exception) {
+                colorPacket = null;
+                throw exception;
+            }
+            colorPacket = null;
+        }
+        if (colorEnd) {
+            try {
+                color.finish();
+            } catch (MediaException exception) {
+                colorEnd = false;
+                throw exception;
+            }
+            colorEnd = false;
+        }
     }
 
     /**

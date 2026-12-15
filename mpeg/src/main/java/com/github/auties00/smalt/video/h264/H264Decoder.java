@@ -213,6 +213,43 @@ public final class H264Decoder implements VideoDecoder {
     private final ArrayDeque<VideoFrame> ready = new ArrayDeque<>();
 
     /**
+     * The packet the engine is still to take, or {@code null}: a packet is fed to the engine at the first poll after
+     * it, so that an interrupt between two of its NAL units leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether {@link #submitted} reports corrupt data only as damage.
+     */
+    private boolean submittedTolerant;
+
+    /**
+     * Whether the transport lost part of {@link #submitted}.
+     */
+    private boolean submittedIncomplete;
+
+    /**
+     * Whether the engine began {@link #submitted}.
+     */
+    private boolean begun;
+
+    /**
+     * The number of NAL units of {@link #submitted} the engine has taken.
+     */
+    private int fed;
+
+    /**
+     * The number of NAL units of the packet being fed reached so far.
+     */
+    private int reached;
+
+    /**
+     * Whether {@link #reportLoss()} was called after {@link #submitted} was taken, so that the engine notes the loss
+     * once it decoded the packet.
+     */
+    private boolean lossReported;
+
+    /**
      * The failure of the last call, raised once the frames it made due are polled, or {@code null}.
      */
     private MediaException failure;
@@ -517,7 +554,7 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
-     * Decodes one packet, keeping the failure for the poll after the frames it makes due.
+     * Takes one packet, which the next poll decodes.
      *
      * @param packet the packet, or what arrived of it
      * @param tolerant whether corrupt data is reported only as damage
@@ -527,9 +564,33 @@ public final class H264Decoder implements VideoDecoder {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        submitted = packet;
+        submittedTolerant = tolerant;
+        submittedIncomplete = incomplete;
+        begun = false;
+        fed = 0;
+        output.open();
+    }
+
+    /**
+     * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
+     *
+     * <p>Each NAL unit is a unit of work: the interrupt status is checked before each and before the end of the
+     * packet, and an interrupt leaves the units not taken due, with the engine as it was after the last unit it took.
+     *
+     * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
+     */
+    private void decodeSubmitted() throws InterruptedException {
+        var packet = submitted;
+        var tolerant = submittedTolerant;
         try (var _ = ParallelBands.operation(operation)) {
-            engine.beginPacket(packet.pts(), packet.duration(), incomplete);
+            if (!begun) {
+                engine.beginPacket(packet.pts(), packet.duration(), submittedIncomplete);
+                begun = true;
+            }
             feed(packet.data());
+            ParallelBands.checkStop();
             engine.endPacket();
         } catch (MediaException exception) {
             if (!tolerant) {
@@ -542,7 +603,13 @@ public final class H264Decoder implements VideoDecoder {
                 failure = exception instanceof MediaException media ? media : null;
             }
         }
-        output.open();
+        submitted = null;
+        begun = false;
+        fed = 0;
+        if (lossReported) {
+            lossReported = false;
+            engine.noteLoss();
+        }
     }
 
     /**
@@ -558,8 +625,17 @@ public final class H264Decoder implements VideoDecoder {
     @Override
     public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
+        }
+        if (submitted != null) {
+            try {
+                decodeSubmitted();
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
         }
         while (ready.isEmpty()) {
             try (var _ = ParallelBands.operation(operation)) {
@@ -616,7 +692,7 @@ public final class H264Decoder implements VideoDecoder {
      * @return whether a key frame is needed
      */
     public boolean keyframeNeeded() {
-        return engine.keyframeNeeded();
+        return lossReported || engine.keyframeNeeded();
     }
 
     /**
@@ -635,6 +711,11 @@ public final class H264Decoder implements VideoDecoder {
      */
     public void reportLoss() {
         ensureOpen();
+        if (submitted != null) {
+            // the packet taken last is decoded at the next poll: the loss follows it
+            lossReported = true;
+            return;
+        }
         engine.noteLoss();
     }
 
@@ -667,6 +748,7 @@ public final class H264Decoder implements VideoDecoder {
     private void finish(boolean tolerant) throws InterruptedException {
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
         } catch (MediaException exception) {
@@ -715,8 +797,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws InterruptedException if the thread is interrupted
      */
     private void feed(byte[] data) throws MediaException, InterruptedException {
+        reached = 0;
         if (lengthSize == 0 || (NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
-            NalUnits.forEachAnnexB(data, engine::decodeNal);
+            NalUnits.forEachAnnexB(data, this::feedNal);
             return;
         }
         var end = NalUnits.forEachLengthPrefixed(data, lengthSize, this::feedUnit);
@@ -750,13 +833,31 @@ public final class H264Decoder implements VideoDecoder {
                     throw new MediaException.Malformed("NAL unit length " + size + " exceeds its aggregator");
                 }
                 if (size > 0 && (data[position] & 0x1F) != AGGREGATOR) {
-                    engine.decodeNal(data, position, (int) size);
+                    feedNal(data, position, (int) size);
                 }
                 position += (int) size;
             }
             return;
         }
+        feedNal(data, offset, length);
+    }
+
+    /**
+     * Feeds one NAL unit of the packet being decoded to the engine, unless the engine took it before an interrupt.
+     *
+     * @param data the packet payload
+     * @param offset the index of the unit's header byte
+     * @param length the unit length in bytes
+     * @throws InterruptedException if the thread is interrupted before the unit
+     */
+    private void feedNal(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        if (reached++ < fed) {
+            return;
+        }
+        ParallelBands.checkStop();
         engine.decodeNal(data, offset, length);
+        fed = reached;
     }
 
     /**

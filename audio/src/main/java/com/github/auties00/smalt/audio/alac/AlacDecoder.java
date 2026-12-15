@@ -15,6 +15,7 @@ import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -434,6 +435,7 @@ public final class AlacDecoder implements AudioDecoder {
 
     @Override
     public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -475,6 +477,7 @@ public final class AlacDecoder implements AudioDecoder {
      */
     @Override
     public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (concealing > 0 && output.take()) {
             var frames = Math.min(concealing, buffer.capacity());
             concealer.synthesize(buffer.planes(), 0, frames);
@@ -520,6 +523,7 @@ public final class AlacDecoder implements AudioDecoder {
      */
     @Override
     public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         concealing = samples;
@@ -536,6 +540,7 @@ public final class AlacDecoder implements AudioDecoder {
      */
     @Override
     public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         output.open();
     }
@@ -568,6 +573,7 @@ public final class AlacDecoder implements AudioDecoder {
      */
     @Override
     public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         requireCoded();
         if (!takeBlock()) {
             return null;
@@ -594,6 +600,7 @@ public final class AlacDecoder implements AudioDecoder {
      */
     @Override
     public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         requireCoded();
         if (!takeBlock()) {
             return null;

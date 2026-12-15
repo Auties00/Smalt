@@ -126,7 +126,7 @@ class WebpAlphaTest {
         @ParameterizedTest(name = "filter mode {0} effort {1}")
         @CsvSource({"0,0", "0,4", "1,0", "1,3", "1,4", "1,6", "2,2", "2,6"})
         @DisplayName("round-trips alpha exactly at quality 100")
-        void lossless(int filterMode, int effort) throws MediaException.Malformed, MediaException.LimitExceeded {
+        void lossless(int filterMode, int effort) throws Exception {
             for (var plane : List.of(discPlane(61, 47), randomPlane(33, 21, 9, 7), randomPlane(40, 40, 3, 256), randomPlane(1, 1, 1, 256))) {
                 var payload = AlphaEncoder.encode(plane.samples(), plane.width(), plane.height(), 100, filterMode, effort);
                 assertEquals(0, (payload[0] >> 4) & 3, "no pre-processing flag at quality 100");
@@ -139,7 +139,7 @@ class WebpAlphaTest {
         @ParameterizedTest(name = "quality {0}")
         @ValueSource(ints = {0, 20, 50, 70, 90, 99})
         @DisplayName("quantize to at most the documented number of levels below quality 100, keeping the extremes")
-        void quantized(int quality) throws MediaException.Malformed, MediaException.LimitExceeded {
+        void quantized(int quality) throws Exception {
             var plane = discPlane(64, 64);
             var payload = AlphaEncoder.encode(plane.samples(), 64, 64, quality, AlphaEncoder.FILTER_FAST, 4);
             assertEquals(1, (payload[0] >> 4) & 3, "pre-processing flag");
@@ -155,7 +155,7 @@ class WebpAlphaTest {
 
         @Test
         @DisplayName("decode raw payloads")
-        void raw() throws MediaException.Malformed, MediaException.LimitExceeded {
+        void raw() throws Exception {
             var plane = randomPlane(8, 8, 1, 256);
             var payload = new byte[65];
             System.arraycopy(plane.samples(), 0, payload, 1, 64);
@@ -236,14 +236,14 @@ class WebpAlphaTest {
             "alpha_no_compression.webp", "lossy_alpha1.webp", "lossy_alpha2.webp", "lossy_alpha3.webp",
             "lossy_alpha4.webp", "big_endian_bug_393.webp"})
     @DisplayName("decodes the corpus ALPH chunks to dwebp's alpha planes")
-    void corpus(String name) throws IOException, MediaException {
+    void corpus(String name) throws Exception {
         assertAlphaMatchesDwebp(LibwebpTestData.vector(name));
     }
 
     @ParameterizedTest(name = "-alpha_filter {0} -m {1} -alpha_q {2}")
     @MethodSource("cwebpSettings")
     @DisplayName("decodes cwebp's raw and lossless ALPH chunks to dwebp's alpha planes")
-    void cwebpFiles(String filter, int method, int quality) throws IOException, MediaException {
+    void cwebpFiles(String filter, int method, int quality) throws Exception {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = stickerPng();
         var out = WebpTestSupport.scratchPath("alphd-" + filter + "-" + method + "-" + quality + ".webp");
@@ -253,7 +253,7 @@ class WebpAlphaTest {
         assertAlphaMatchesDwebp(out);
     }
 
-    static void assertAlphaMatchesDwebp(Path path) throws IOException, MediaException {
+    static void assertAlphaMatchesDwebp(Path path) throws Exception {
         Oracle.assume(Oracle.Tool.DWEBP);
         var file = WebpTestSupport.readFile(path);
         var alph = chunk(file, "ALPH");
