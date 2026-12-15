@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Benchmarks the AAC decoder and encoder on 60 seconds of 48 kHz stereo, the HE-AAC decoder on
- * about 60 seconds of looped conformance streams, and the synthesis filterbank with both kernels.
+ * about 60 seconds of looped conformance streams, and the synthesis filterbank with both kernels and both precisions
+ * of its inverse transform.
  *
  * <p>Run with {@code org.openjdk.jmh.Main AacBenchmark} from the sandbox directory; the setup
  * writes the benchmark input as {@code target/aac-bench/input.wav} and the ffmpeg-coded stream as
@@ -121,11 +122,14 @@ public class AacBenchmark {
         }
     }
 
-    /** One long-window synthesis state per kernel. */
+    /** One long-window synthesis state per kernel and precision of the inverse transform. */
     @State(Scope.Thread)
     public static class Filterbank {
         @Param({"scalar", "vector"})
         public String kernel;
+
+        @Param({"false", "true"})
+        public boolean precise;
 
         Synthesis synthesis;
         float[] spectrum = new float[1024];
@@ -146,7 +150,7 @@ public class AacBenchmark {
     @Benchmark
     @OutputTimeUnit(TimeUnit.NANOSECONDS)
     public float synthesizeLong(Filterbank state) {
-        state.synthesis.synthesize(state.spectrum, 0, 1, 1, state.overlap, state.out, 0);
+        state.synthesis.synthesize(state.spectrum, 0, 1, 1, state.overlap, state.out, 0, state.precise);
         return state.out[17];
     }
 }

@@ -42,6 +42,16 @@ public final class Synthesis {
     private final Dct4 shortDct;
 
     /**
+     * The long-window DCT-IV in double precision.
+     */
+    private final DoubleDct4 preciseLongDct;
+
+    /**
+     * The short-window DCT-IV in double precision.
+     */
+    private final DoubleDct4 preciseShortDct;
+
+    /**
      * The long windows, indexed by shape.
      */
     private final float[][] longWindows;
@@ -79,6 +89,8 @@ public final class Synthesis {
         this.kernel = kernel;
         this.longDct = new Dct4(length, OUTPUT_SCALE / length, kernel);
         this.shortDct = new Dct4(shortLength, OUTPUT_SCALE / shortLength, kernel);
+        this.preciseLongDct = new DoubleDct4(length, OUTPUT_SCALE / length);
+        this.preciseShortDct = new DoubleDct4(shortLength, OUTPUT_SCALE / shortLength);
         this.longWindows = new float[][]{Windows.of(Windows.SINE, 2 * length), Windows.of(Windows.KBD, 2 * length)};
         this.shortWindows = new float[][]{Windows.of(Windows.SINE, 2 * shortLength), Windows.of(Windows.KBD, 2 * shortLength)};
         this.dctOutput = new float[length];
@@ -88,36 +100,46 @@ public final class Synthesis {
     /**
      * Synthesizes one frame of one channel.
      *
-     * @param spectrum      the spectral values
-     * @param sequence      the window sequence
+     * <p>With {@code precise} set, the inverse transforms run in double precision and only their outputs are
+     * rounded to float ({@link DoubleDct4}), for a core that spectral band replication extends; the windowing and the
+     * overlap-add are the same either way.
+     *
+     * @param spectrum the spectral values
+     * @param sequence the window sequence
      * @param previousShape the window shape of the previous frame
-     * @param shape         the window shape of this frame
-     * @param overlap       the overlap memory of the channel, {@code length} samples, in place
-     * @param out           the output samples
-     * @param outOffset     the index of the first output sample
+     * @param shape the window shape of this frame
+     * @param overlap the overlap memory of the channel, {@code length} samples, in place
+     * @param out the output samples
+     * @param outOffset the index of the first output sample
+     * @param precise whether to compute the inverse transforms in double precision
      */
     public void synthesize(float[] spectrum, int sequence, int previousShape, int shape, float[] overlap,
-                           float[] out, int outOffset) {
+                           float[] out, int outOffset, boolean precise) {
         if (sequence == ChannelStream.EIGHT_SHORT_SEQUENCE) {
-            synthesizeShort(spectrum, previousShape, shape, overlap, out, outOffset);
+            synthesizeShort(spectrum, previousShape, shape, overlap, out, outOffset, precise);
             return;
         }
-        longDct.transform(spectrum, 0, dctOutput, 0);
+        if (precise) {
+            preciseLongDct.transform(spectrum, 0, dctOutput, 0);
+        } else {
+            longDct.transform(spectrum, 0, dctOutput, 0);
+        }
         kernel.overlapLong(dctOutput, length, composite(sequence, previousShape, shape), overlap, out, outOffset);
     }
 
     /**
      * Synthesizes an eight-short-window frame.
      *
-     * @param spectrum      the spectral values, window after window
+     * @param spectrum the spectral values, window after window
      * @param previousShape the window shape of the previous frame
-     * @param shape         the window shape of this frame
-     * @param overlap       the overlap memory, in place
-     * @param out           the output samples
-     * @param outOffset     the index of the first output sample
+     * @param shape the window shape of this frame
+     * @param overlap the overlap memory, in place
+     * @param out the output samples
+     * @param outOffset the index of the first output sample
+     * @param precise whether to compute the inverse transforms in double precision
      */
     private void synthesizeShort(float[] spectrum, int previousShape, int shape, float[] overlap,
-                                 float[] out, int outOffset) {
+                                 float[] out, int outOffset, boolean precise) {
         var buffer = shortBuffer;
         Arrays.fill(buffer, 0);
         var m = shortLength;
@@ -126,7 +148,11 @@ public final class Synthesis {
         var u = dctOutput;
         var falling = shortWindows[shape];
         for (var window = 0; window < 8; window++) {
-            shortDct.transform(spectrum, window * m, u, 0);
+            if (precise) {
+                preciseShortDct.transform(spectrum, window * m, u, 0);
+            } else {
+                shortDct.transform(spectrum, window * m, u, 0);
+            }
             var rising = shortWindows[window == 0 ? previousShape : shape];
             var base = start + window * m;
             for (var n = 0; n < h; n++) {

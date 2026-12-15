@@ -632,7 +632,7 @@ public final class FrameDecoder {
             System.arraycopy(stream.spectrum(), 0, lastSpectra[channel], 0, frameLength);
             lastSequences[channel] = stream.windowSequence();
             var plane = sbr ? coreSamples[channel] : output.plane(mapping.outputIndex(channel));
-            synthesizeChannel(channel, stream, plane);
+            synthesizeChannel(channel, stream, plane, sbr);
             if (couplingCount != 0) {
                 coupleTime(stream, plane);
             }
@@ -651,10 +651,12 @@ public final class FrameDecoder {
      * @param channel the coded channel
      * @param stream the channel's stream
      * @param plane receives the channel's core samples
+     * @param sbr whether spectral band replication extends the core, which then takes the inverse transforms in
+     * double precision
      */
-    private void synthesizeChannel(int channel, ChannelStream stream, float[] plane) {
+    private void synthesizeChannel(int channel, ChannelStream stream, float[] plane, boolean sbr) {
         synthesis.synthesize(stream.spectrum(), stream.windowSequence(), previousShapes[channel],
-                stream.windowShape(), overlaps[channel], plane, 0);
+                stream.windowShape(), overlaps[channel], plane, 0, sbr);
         previousShapes[channel] = stream.windowShape();
     }
 
@@ -732,7 +734,7 @@ public final class FrameDecoder {
         var sbr = sbrActive();
         for (var channel = 0; channel < channelStreams.length; channel++) {
             var plane = sbr ? coreSamples[channel] : output.plane(mapping.outputIndex(channel));
-            synthesizeChannel(channel, channelStreams[channel], plane);
+            synthesizeChannel(channel, channelStreams[channel], plane, sbr);
         }
         if (sbr) {
             for (var element = 0; element < elementCount; element++) {
@@ -1186,7 +1188,7 @@ public final class FrameDecoder {
                     dynamicRange.applySpectrum(independentChannel, coupling.stream().spectrum());
                 }
                 independentChannel++;
-                coupling.synthesize(synthesis);
+                coupling.synthesize(synthesis, sbrActive());
             }
             var targets = couplingTargets[i];
             var lists = couplingLists[i];

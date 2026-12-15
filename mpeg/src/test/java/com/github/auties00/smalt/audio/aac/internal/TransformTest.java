@@ -90,4 +90,63 @@ class TransformTest {
             }
         }
     }
+
+    @Nested
+    @DisplayName("double precision")
+    class DoubleTests {
+        @ParameterizedTest(name = "n = {0}")
+        @ValueSource(ints = {8, 16, 32, 64, 128, 256, 512, 1024, 60, 480, 30, 12})
+        @DisplayName("the FFT matches the direct DFT to double rounding")
+        void fft(int n) {
+            var random = new Random(n);
+            var re = new double[n];
+            var im = new double[n];
+            for (var i = 0; i < n; i++) {
+                re[i] = random.nextGaussian();
+                im[i] = random.nextGaussian();
+            }
+            var expectedRe = new double[n];
+            var expectedIm = new double[n];
+            for (var k = 0; k < n; k++) {
+                for (var j = 0; j < n; j++) {
+                    var angle = -2 * Math.PI * ((long) j * k % n) / n;
+                    expectedRe[k] += re[j] * StrictMath.cos(angle) - im[j] * StrictMath.sin(angle);
+                    expectedIm[k] += re[j] * StrictMath.sin(angle) + im[j] * StrictMath.cos(angle);
+                }
+            }
+            var fft = new DoubleFft(n);
+            fft.transform(re, im);
+            double peak = 0;
+            double error = 0;
+            for (var k = 0; k < n; k++) {
+                peak = Math.max(peak, StrictMath.hypot(expectedRe[k], expectedIm[k]));
+                error = Math.max(error, StrictMath.hypot(expectedRe[k] - re[fft.position(k)],
+                        expectedIm[k] - im[fft.position(k)]));
+            }
+            assertTrue(error / peak < 1e-13, "error " + error / peak);
+        }
+
+        @ParameterizedTest(name = "M = {0}")
+        @ValueSource(ints = {1024, 128, 960, 120, 256, 64})
+        @DisplayName("the DCT-IV rounds the direct definition to the nearest float or the next one")
+        void dct4(int m) {
+            var random = new Random(m);
+            var in = new float[m];
+            for (var i = 0; i < m; i++) {
+                in[i] = (float) (random.nextGaussian() * 1000);
+            }
+            var out = new float[m + 3];
+            new DoubleDct4(m, 1.0 / (32768.0 * m)).transform(in, 0, out, 3);
+            for (var o = 0; o < m; o++) {
+                double expected = 0;
+                for (var k = 0; k < m; k++) {
+                    expected += in[k] * StrictMath.cos(Math.PI / m * (o + 0.5) * (k + 0.5));
+                }
+                expected /= 32768.0 * m;
+                var error = Math.abs(out[o + 3] - expected);
+                assertTrue(error <= Math.ulp((float) expected), "output " + o + " is " + out[o + 3] + ", expected "
+                        + expected);
+            }
+        }
+    }
 }
