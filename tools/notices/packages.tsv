@@ -39,6 +39,7 @@ audio.vorbis	audio
 audio.vorbis.internal	audio
 capture	capture
 capture.audio	capture
+capture.exception	capture
 capture.internal	capture
 capture.internal.audio	capture
 capture.internal.convert	capture
@@ -65,7 +66,9 @@ container.subtitle	core
 container.ts	core
 container.wav	core
 desktop.imageio	desktop
+desktop.internal	desktop
 desktop.sound	desktop
+exception	core
 image	core
 image.avif	video
 image.avif.internal	video
@@ -119,6 +122,7 @@ internal.dolbyvision	core
 internal.edit	core
 internal.field	core
 internal.font	core
+internal.function	core
 internal.gainmap	core
 internal.header	core
 internal.heif	core

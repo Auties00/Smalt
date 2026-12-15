@@ -32,9 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Holds the built artifacts to the exception model, read from their class files: the throwable types Smalt declares,
  * their shape and place, and the clauses of the exported API that the compiler alone does not keep in shape.
  *
- * <p>The artifacts are the Smalt jars and class directories of the test class path (every published artifact, the
- * test kit and the test classes left out). Exported means public or protected, in public or protected types, of a
- * package its module exports to every module.
+ * <p>The artifacts are the Smalt jars and class directories of the test class path and of the
+ * {@code smalt.it.classFiles} system property (every published artifact, the test kit and the test classes left
+ * out): the build passes {@code smalt-desktop} and {@code smalt-aot} through the property, since it keeps them off
+ * the test class path. Exported means public or protected, in public or protected types, of a package its module
+ * exports to every module.
  */
 @DisplayName("Exception model")
 class ExceptionModelTest {
@@ -55,7 +57,12 @@ class ExceptionModelTest {
 
     @BeforeAll
     static void read() throws IOException {
-        for (var entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
+        var entries = new ArrayList<String>(List.of(System.getProperty("java.class.path").split(File.pathSeparator)));
+        entries.addAll(List.of(System.getProperty("smalt.it.classFiles", "").split(File.pathSeparator)));
+        for (var entry : entries) {
+            if (entry.isBlank()) {
+                continue;
+            }
             var path = Path.of(entry);
             var artifact = artifact(path);
             if (artifact == null) {
@@ -113,7 +120,7 @@ class ExceptionModelTest {
     @Test
     @DisplayName("every artifact was read")
     void everyArtifact() {
-        assertEquals(ARTIFACTS, READ, "the artifacts on the test class path");
+        assertEquals(ARTIFACTS, READ, "the artifacts on the test class path and in smalt.it.classFiles");
         assertTrue(CLASSES.containsKey(MEDIA) && CLASSES.containsKey(CAPTURE), "the two families were read");
     }
 
