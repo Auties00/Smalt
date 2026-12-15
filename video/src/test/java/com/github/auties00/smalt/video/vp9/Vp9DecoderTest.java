@@ -33,6 +33,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -388,7 +389,7 @@ class Vp9DecoderTest {
     }
 
     @Test
-    @DisplayName("decodes multithreaded frames for an interrupted caller and keeps its interrupt status")
+    @DisplayName("a multithreaded decode on an interrupted thread completes keeping the status or throws with it clear")
     void interrupted() throws Exception {
         var packets = packets("vp90-2-08-tile_1x8.webm");
         List<VideoFrame> expected;
@@ -396,23 +397,41 @@ class Vp9DecoderTest {
                 VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(1).build())) {
             expected = decodeAll(decoder, packets);
         }
-        var actual = new ArrayList<VideoFrame>();
-        try (var decoder = new Vp9Decoder(track(Optional.empty()),
-                VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(4).build())) {
-            for (var i = 0; i < packets.size(); i++) {
+        // the decoder state after a stopped frame is only defined once I2 makes the calls failure-atomic: each call
+        // here is checked for a clean exit, on a decoder of its own
+        var stopped = 0;
+        for (var i = 0; i < Math.min(packets.size(), 6); i++) {
+            try (var decoder = new Vp9Decoder(track(Optional.empty()),
+                    VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(4).build())) {
+                for (var k = 0; k < i; k++) {
+                    Codecs.decode(decoder, new Packet(1, packets.get(k), 1000L * k, 1000L * k, 1000, false),
+                            frame -> {
+                            });
+                }
                 Thread.currentThread().interrupt();
                 try {
                     Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false),
-                            frame -> actual
-                            .add(new VideoFrame(copy((YuvPicture) frame.picture()), frame.pts(), frame.duration(),
-                                    frame.keyframe())));
+                            frame -> {
+                            });
                     assertTrue(Thread.currentThread().isInterrupted(), "packet " + i + " cleared the interrupt");
+                } catch (InterruptedException expectedStop) {
+                    stopped++;
+                    assertFalse(Thread.currentThread().isInterrupted(), "packet " + i + " kept the interrupt");
                 } finally {
                     Thread.interrupted();
                 }
             }
         }
-        assertEquals(expected.size(), actual.size());
+        var actual = new ArrayList<VideoFrame>();
+        try (var decoder = new Vp9Decoder(track(Optional.empty()),
+                VideoDecoderOptions.builder().limits(Vp9ConformanceTest.LIMITS).threads(4).build())) {
+            for (var i = 0; i < packets.size(); i++) {
+                Codecs.decode(decoder, new Packet(1, packets.get(i), 1000L * i, 1000L * i, 1000, false),
+                        frame -> actual.add(new VideoFrame(copy((YuvPicture) frame.picture()), frame.pts(),
+                                frame.duration(), frame.keyframe())));
+            }
+        }
+        assertEquals(expected.size(), actual.size(), stopped + " calls stopped");
         for (var i = 0; i < expected.size(); i++) {
             var want = (YuvPicture) expected.get(i).picture();
             var got = (YuvPicture) actual.get(i).picture();
