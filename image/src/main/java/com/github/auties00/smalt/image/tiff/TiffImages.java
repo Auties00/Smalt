@@ -144,12 +144,18 @@ final class TiffImages<X extends Exception, Y extends Exception> {
     }
 
     /**
-     * {@inheritDoc}
+     * Summarizes a page from its headers without decoding its pixels.
      *
      * <p>{@link ImageInfo#hasAlpha()} follows {@link TiffPage#hasAlpha()}, and is also {@code true}
      * when a transparency mask the decoder supports applies to the page (see {@link #read(int)});
      * {@link ImageInfo#animated()} is always {@code false}: TIFF pages are not frames.
+     *
+     * @param index the page index, from zero to {@link #pageCount()} minus one
+     * @return the summary; its {@link ImageInfo#frameCount()} is the page count of the file
+     * @throws IndexOutOfBoundsException if {@code index} is out of range
      * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the page headers are corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public ImageInfo probe(int index) throws X, MediaException, Y {
@@ -163,7 +169,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
     }
 
     /**
-     * {@inheritDoc}
+     * Decodes a page.
      *
      * <p>The picture is an {@link RgbaPicture}, or an
      * {@link com.github.auties00.smalt.image.Rgba16Picture} for samples wider than 8 bits when
@@ -217,6 +223,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      *                                      page of an ink set other than CMYK has no embedded ICC profile
      *                                      with one channel per ink that converts to sRGB
      * @throws MediaException.LimitExceeded if the page exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public DecodedImage read(int index) throws X, MediaException, Y {

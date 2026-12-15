@@ -55,7 +55,11 @@
             <artifactId>smalt-capture</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Read as class files only, by ExceptionModelTest and the kernel lint: no test here uses ImageIO or Java Sound -->
+        <!--
+            Read as class files only, by ExceptionModelTest and the kernel lint: surefire leaves both off the test
+            class path (see its configuration below), so no test JVM here registers desktop's ImageIO and Java Sound
+            providers or runs smalt-aot's training.
+        -->
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>smalt-desktop</artifactId>
@@ -119,15 +123,39 @@
 
     <build>
         <plugins>
+            <!-- The paths of the desktop and aot artifacts, as the com.github.auties00:smalt-<artifact>:jar properties -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>artifact-paths</id>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <!--
                 One JVM, whatever smalt.test.forks says: the JIT stress test and the guard self-test measure their
                 child JVMs' compilation and allocation, which other test JVMs on the same cores would disturb.
+                smalt-desktop and smalt-aot stay off the test class path: ExceptionModelTest reads their class files
+                from the paths in smalt.it.classFiles. On the class path, smalt-aot would make the kernel guard's AOT
+                scenario run the whole SmaltTraining in its training child (KernelGuard trains with it whenever it is
+                present), which is not what the guard's fixtures or kernel families measure.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <forkCount>1</forkCount>
+                    <classpathDependencyExcludes>
+                        <classpathDependencyExclude>com.github.auties00:smalt-desktop</classpathDependencyExclude>
+                        <classpathDependencyExclude>com.github.auties00:smalt-aot</classpathDependencyExclude>
+                    </classpathDependencyExcludes>
+                    <systemPropertyVariables combine.children="append">
+                        <smalt.it.classFiles>${com.github.auties00:smalt-desktop:jar}${path.separator}${com.github.auties00:smalt-aot:jar}</smalt.it.classFiles>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <!--
