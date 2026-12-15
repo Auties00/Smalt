@@ -52,13 +52,13 @@ images	TIFF encode, 2048x1536 RGB, LZW	LibTIFF 4.7 (tiffcp, libdeflate)	0.8	0.8	
 images	TIFF encode, 2048x1536 RGB, Deflate with predictor	LibTIFF 4.7 (tiffcp, libdeflate)	2.7	2.7	2.7x	
 images	GIF encode with a palette search and dithering	FFmpeg (palettegen, paletteuse)	0.4	0.4	about 0.4x	8% smaller, 1.6 dB better
 images	Lossy WebP encode, 12 MP (q75, method 4), 1 thread	FFmpeg 7.1 (libwebp)	1.7	1.7	1.7x	byte-identical to libwebp
-images	Lossy WebP encode, 12 MP (q75, method 4), 8 threads	FFmpeg 7.1 (libwebp)	0.4	0.4	0.4x	byte-identical to libwebp; see the eight-thread caveat
+images	Lossy WebP encode, 12 MP (q75, method 4), all threads (CI runner)	FFmpeg 7.1 (libwebp)	0.57	0.58	0.6x	byte-identical to libwebp; 4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread
 images	Lossless WebP encode, 2.5 MP, 1 thread	FFmpeg 7.1 (libwebp)	1.1	1.1	about 1.1x	
-images	Lossless WebP encode, 2.5 MP, 8 threads	FFmpeg 7.1 (libwebp)	0.8	0.8	0.8x	see the eight-thread caveat
+images	Lossless WebP encode, 2.5 MP, all threads (CI runner)	FFmpeg 7.1 (libwebp)	0.70	0.72	0.7x	4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread
 images	PNG encode, 12 MP (zlib level 6), 1 thread	FFmpeg 7.1 (zlib)	0.6	0.6	about 0.6x	Smalt's own deflate compressor, 0.4x of the JDK zlib's time at level 6
-images	PNG encode, 12 MP (zlib level 6), 8 threads	FFmpeg 7.1 (zlib)	0.3	0.3	0.3x	the PNG split into independently deflated bands of about 1 MiB; see the eight-thread caveat
+images	PNG encode, 12 MP (zlib level 6), all threads (CI runner)	FFmpeg 7.1 (zlib)	0.25	0.25	0.25x	the PNG split into independently deflated bands of about 1 MiB; 4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread
 images	PNG decode, 12 MP, 1 thread	FFmpeg 7.1 (zlib)	0.6	0.6	0.6x	
-images	PNG decode, 12 MP, 8 threads	FFmpeg 7.1 (zlib)	0.5	0.5	0.5x	see the eight-thread caveat
+images	PNG decode, 12 MP, all threads (CI runner)	FFmpeg 7.1 (zlib)	0.42	0.43	0.4x	4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread
 processing	ICC transforms, 12 MP: Display P3 to sRGB	Little CMS 2.17	0.3	0.3	0.3x	
 processing	ICC transforms, 12 MP: RGB lookup table	Little CMS 2.17	0.9	0.9	0.9x	
 processing	ICC transforms, 12 MP: CMYK to sRGB, 8-bit	Little CMS 2.17	0.7	0.7	0.7x	

@@ -459,13 +459,13 @@ Decoding and encoding of whole images.
 - TIFF encode, 2048x1536 RGB, Deflate with predictor, against LibTIFF 4.7 (tiffcp, libdeflate): **2.7x**
 - GIF encode with a palette search and dithering, against FFmpeg (palettegen, paletteuse): **about 0.4x** (8% smaller, 1.6 dB better)
 - Lossy WebP encode, 12 MP (q75, method 4), 1 thread, against FFmpeg 7.1 (libwebp): **1.7x** (byte-identical to libwebp)
-- Lossy WebP encode, 12 MP (q75, method 4), 8 threads, against FFmpeg 7.1 (libwebp): **0.4x** (byte-identical to libwebp; see the eight-thread caveat)
+- Lossy WebP encode, 12 MP (q75, method 4), all threads (CI runner), against FFmpeg 7.1 (libwebp): **0.6x** (byte-identical to libwebp; 4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread)
 - Lossless WebP encode, 2.5 MP, 1 thread, against FFmpeg 7.1 (libwebp): **about 1.1x**
-- Lossless WebP encode, 2.5 MP, 8 threads, against FFmpeg 7.1 (libwebp): **0.8x** (see the eight-thread caveat)
+- Lossless WebP encode, 2.5 MP, all threads (CI runner), against FFmpeg 7.1 (libwebp): **0.7x** (4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread)
 - PNG encode, 12 MP (zlib level 6), 1 thread, against FFmpeg 7.1 (zlib): **about 0.6x** (Smalt's own deflate compressor, 0.4x of the JDK zlib's time at level 6)
-- PNG encode, 12 MP (zlib level 6), 8 threads, against FFmpeg 7.1 (zlib): **0.3x** (the PNG split into independently deflated bands of about 1 MiB; see the eight-thread caveat)
+- PNG encode, 12 MP (zlib level 6), all threads (CI runner), against FFmpeg 7.1 (zlib): **0.25x** (the PNG split into independently deflated bands of about 1 MiB; 4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread)
 - PNG decode, 12 MP, 1 thread, against FFmpeg 7.1 (zlib): **0.6x**
-- PNG decode, 12 MP, 8 threads, against FFmpeg 7.1 (zlib): **0.5x** (see the eight-thread caveat)
+- PNG decode, 12 MP, all threads (CI runner), against FFmpeg 7.1 (zlib): **0.4x** (4-vCPU CI runner, against FFmpeg in the same job (readme-bench.yml); FFmpeg codes one image on one thread)
 
 </details>
 
@@ -498,14 +498,6 @@ Color transforms, picture operations and container reading.
 <!-- perf:end -->
 
 <details>
-<summary><b>The eight-thread caveat</b></summary>
-
-The eight-thread still image rows come from same-JVM interleaved comparisons, combined with the FFmpeg times
-of the quiet machine. They carry the noise of a shared machine.
-
-</details>
-
-<details>
 <summary><b>What CI measures</b></summary>
 
 CI runners are shared virtual machines whose speed drifts between runs, so CI compares only within one job
@@ -516,7 +508,8 @@ CI runners are shared virtual machines whose speed drifts between runs, so CI co
 | Every pull request | Bytes allocated per operation, base against head | The head allocates over 1% + 256 B more, unless labeled `allocation-accepted` |
 | Weekly and on demand | Time of the hot paths, base and head forks interleaved | A case is 20% or more slower |
 
-The figures above come from the desktop, not from CI. The numbers live in
+The figures above come from the desktop, not from CI, except the four all-threads still image rows, which
+[readme-bench.yml](.github/workflows/readme-bench.yml) measures against FFmpeg in one job on a hosted runner. The numbers live in
 [tools/readme/performance.tsv](tools/readme/performance.tsv), and `python tools/readme/charts.py` redraws the charts.
 
 </details>
