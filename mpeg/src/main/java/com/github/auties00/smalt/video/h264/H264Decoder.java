@@ -522,11 +522,14 @@ public final class H264Decoder implements VideoDecoder {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
+        var taken = false;
         try (var _ = ParallelBands.operation(operation)) {
             engine.beginPacket(packet.pts(), packet.duration(), incomplete);
             feed(packet.data());
             engine.endPacket();
+            taken = true;
         } catch (MediaException exception) {
+            taken = true;
             if (!tolerant) {
                 failure = exception;
             } else if (exception instanceof MediaException.Malformed) {
@@ -536,8 +539,24 @@ public final class H264Decoder implements VideoDecoder {
                 // a failure that is not a MediaException only damages the stream
                 failure = exception instanceof MediaException media ? media : null;
             }
+        } finally {
+            if (!taken) {
+                discardDue();
+            }
         }
         output.open();
+    }
+
+    /**
+     * Gives up the frames that became due during a call that ends with an unchecked exception or an error, so that
+     * the output stays drained and the polls after the next packet return only frames of that packet or later.
+     */
+    private void discardDue() {
+        while (engine.next() != null) {
+            // returns the frames still due to the engine
+        }
+        ready.clear();
+        failure = null;
     }
 
     /**
@@ -659,14 +678,21 @@ public final class H264Decoder implements VideoDecoder {
     private void finish(boolean tolerant) {
         ensureOpen();
         output.requireDrained();
+        var flushed = false;
         try (var _ = ParallelBands.operation(operation)) {
             engine.flush();
+            flushed = true;
         } catch (MediaException exception) {
+            flushed = true;
             var media = exception;
             if (tolerant && media instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
                 failure = media;
+            }
+        } finally {
+            if (!flushed) {
+                discardDue();
             }
         }
         finishing = true;

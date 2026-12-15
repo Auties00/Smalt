@@ -935,8 +935,6 @@ public final class EncoderCore implements EncoderEngine {
      * anchor picture, or an unreferenced picture after {@link #setReconstructUnreferenced}.
      *
      * @return the reconstruction, or an empty array before the first frame
-     * @throws IllegalStateException if a thread is interrupted while waiting for another
-     * participant
      */
     public byte[] lastReconstructionI420() {
         if (lastReconstruction == null) {
@@ -1414,8 +1412,6 @@ public final class EncoderCore implements EncoderEngine {
      * number of participants or the scheduling.
      *
      * @param searchInter whether the analysis runs the inter search
-     * @throws IllegalStateException if a thread is interrupted while waiting for another
-     * participant
      */
     private void prepare(boolean searchInter) {
         var finishing = pending;
@@ -1432,8 +1428,6 @@ public final class EncoderCore implements EncoderEngine {
      * @param finishing the reconstruction to deblock, pad and interpolate, or {@code null}
      * @param analyze whether to analyze the current source picture, after
      * {@link FrameAnalyzer#start}
-     * @throws IllegalStateException if the calling thread is interrupted while waiting for a
-     * participant
      */
     private void runPreparation(Frame finishing, boolean analyze) {
         if (finishing != null) {

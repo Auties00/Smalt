@@ -1485,17 +1485,27 @@ final class FrameEncoder implements FilterTarget {
             });
         }
         filterTask.f = f;
-        if (good) {
-            deferCdef = false;
-        } else if (f.haveTt) {
-            filterRows(threads);
-        } else {
-            for (var sby = 0; sby < f.sbh; sby++) {
-                EncoderBridge.filterSbrow(filterTask, f, sby);
+        var filtered = false;
+        try {
+            if (good) {
+                deferCdef = false;
+            } else if (f.haveTt) {
+                filterRows(threads);
+            } else {
+                for (var sby = 0; sby < f.sbh; sby++) {
+                    EncoderBridge.filterSbrow(filterTask, f, sby);
+                }
             }
-        }
-        if (replay != null) {
-            replay.join();
+            filtered = true;
+        } finally {
+            if (replay != null) {
+                // a failure of the filters propagates; the follower only has to end before the frame is given up
+                if (filtered) {
+                    replay.join();
+                } else {
+                    replay.cancel();
+                }
+            }
         }
         if (f.resized()) {
             EncoderBridge.superres(f);

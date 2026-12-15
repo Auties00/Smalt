@@ -87,6 +87,12 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     private volatile MediaException error;
 
     /**
+     * Whether the job ended with an unchecked exception or an error, which {@link #join()} rethrows; written before
+     * the frame is published as done.
+     */
+    private volatile boolean broken;
+
+    /**
      * Constructs a job.
      *
      * @param frame the frame to decode into
@@ -148,6 +154,28 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     }
 
     /**
+     * Waits until the picture is decoded as {@link #join()} does, except that the unchecked exception or error of a
+     * job another thread started does not propagate from this call: {@link #join()} rethrows it later.
+     */
+    void await() {
+        if (pending.started()) {
+            // a started computation is not canceled: this waits for it to end and ignores its failure
+            pending.cancel();
+        } else {
+            pending.join();
+        }
+    }
+
+    /**
+     * Returns whether the job ended with an unchecked exception or an error; valid once the frame is done.
+     *
+     * @return {@code true} when {@link #join()} rethrows such a failure
+     */
+    boolean broken() {
+        return broken;
+    }
+
+    /**
      * Prevents the job from running if no thread has started it.
      *
      * @return {@code true} if the job will never run, {@code false} if a thread started it
@@ -180,13 +208,20 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
         if (decoder == null) {
             decoder = new PictureDecoder();
         }
+        var completed = false;
         try {
             decoder.start(frame, structure, mbaff, firstSliceNum, concealSliceNum, concealSource, dsp);
             for (var task : tasks) {
                 decoder.decodeSlice(task);
             }
             error = decoder.finish();
+            completed = true;
         } finally {
+            if (!completed) {
+                // an unchecked exception or an error, which join() rethrows, leaves the samples unfinished
+                frame.damaged = true;
+                broken = true;
+            }
             tasks.clear();
             frame.publishDone(structure);
             decoders.add(decoder);
