@@ -33,8 +33,9 @@ public final class JxlImages {
      * @param data the file
      * @return the summary
      * @throws MediaException.Malformed if the headers are invalid or truncated
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
-    public static ImageInfo probe(byte[] data) throws MediaException {
+    public static ImageInfo probe(byte[] data) throws MediaException.Malformed, MediaException.LimitExceeded {
         var codestream = JxlCodestream.open(data, LimitChecks.UNLIMITED);
         var header = codestream.header();
         var frames = JxlAnimationReader.countKeyframes(codestream, LimitChecks.UNLIMITED);
@@ -54,6 +55,7 @@ public final class JxlImages {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if a CMYK profile cannot be applied
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(byte[] data, ImageDecoderOptions options) throws MediaException {
         var limits = options.limits();

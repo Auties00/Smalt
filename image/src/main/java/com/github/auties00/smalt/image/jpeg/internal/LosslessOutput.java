@@ -38,9 +38,9 @@ public final class LosslessOutput {
      * @param reader the reader, its headers read, of a frame for which {@link JpegReader#lossless()} holds
      * @return the samples
      * @throws IllegalStateException if the frame is DCT coded
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static LosslessSamples open(JpegReader reader) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -104,8 +104,9 @@ public final class LosslessOutput {
      * @param reader the reader of the frame
      * @param limits the resource bounds checked before the allocation
      * @return the picture
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static RgbaPicture decodeReversibleRgb(JpegReader reader, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -139,9 +140,9 @@ public final class LosslessOutput {
      * @param reader the reader of a lossless frame
      * @param limits the resource bounds checked before every allocation
      * @return the planes, at full size
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static JpegPlanes decodePlanes(JpegReader reader, MediaLimits limits) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -202,9 +203,9 @@ public final class LosslessOutput {
      * @param inverted whether the samples are stored inverted (Adobe convention)
      * @param limits the resource bounds checked before every allocation
      * @return the picture of the {@link PixelLayout#CMYK} layout
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static Channel16Picture decodeCmyk(JpegReader reader, boolean inverted, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -238,9 +239,9 @@ public final class LosslessOutput {
      * @param colorSpace the color space of the frame
      * @param limits the resource bounds checked before every allocation
      * @return the picture
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static Picture decodePicture(JpegReader reader, JpegColorSpace colorSpace, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -338,9 +339,9 @@ public final class LosslessOutput {
      * @param layout the layout of the result, with one channel per component
      * @param limits the resource bounds checked before every allocation
      * @return the picture
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a header is invalid
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the frame uses an unsupported feature
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if a header is invalid
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static Channel16Picture decodeChannels(JpegReader reader, PixelLayout layout, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {

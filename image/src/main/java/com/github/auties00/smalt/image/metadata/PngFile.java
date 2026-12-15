@@ -109,6 +109,7 @@ final class PngFile<X extends Exception, Y extends Exception> implements ImageFi
      * @param limits the resource bounds
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the signature is missing or a chunk runs past the file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     PngFile(Input<X, Y, ?> source, MediaLimits limits)
@@ -365,6 +366,7 @@ final class PngFile<X extends Exception, Y extends Exception> implements ImageFi
      * @param length the length of the compressed data
      * @param limits the resource bounds
      * @return the decompressed bytes, or {@code null} when they are corrupt
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the output exceeds the allocation limit
      */
     static byte[] inflate(byte[] data, int offset, int length, MediaLimits limits)

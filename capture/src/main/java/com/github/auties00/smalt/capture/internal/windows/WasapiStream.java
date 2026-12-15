@@ -250,8 +250,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param device the endpoint
      * @param options the stream options
      * @return the session
-     * @throws CaptureException if the endpoint cannot be opened
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
+     * @throws CaptureException if the endpoint cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
@@ -265,8 +265,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param device the endpoint
      * @param options the stream options
      * @return the session
-     * @throws CaptureException if the endpoint cannot be opened
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
+     * @throws CaptureException if the endpoint cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
@@ -280,8 +280,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param device the endpoint
      * @param options the stream options
      * @return the session
-     * @throws CaptureException if the endpoint cannot be opened
      * @throws CaptureException.Unsupported if the options ask for the exclusive mode
+     * @throws CaptureException if the endpoint cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioCaptureSession openLoopback(AudioDevice.Output device, AudioStreamOptions options)
@@ -303,9 +303,9 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * every process but that tree
      * @param options the stream options, in the shared mode
      * @return the session
-     * @throws CaptureException if the loopback cannot be opened
      * @throws CaptureException.Unsupported if the system has no process loopback, or the options ask for the
      * exclusive mode
+     * @throws CaptureException if the loopback cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioCaptureSession openProcessLoopback(long processId, boolean includeTree, AudioStreamOptions options)
@@ -400,8 +400,8 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * Opens the endpoint, initializes the audio client and creates the session.
      *
      * @param arena the arena of the stream thread
-     * @throws CaptureException if a WASAPI call fails
      * @throws CaptureException.Unsupported if the share mode or format cannot be honored
+     * @throws CaptureException if a WASAPI call fails
      */
     private void openEndpoint(Arena arena) throws CaptureException {
         if (kind == Kind.PROCESS_LOOPBACK) {
@@ -616,6 +616,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * @param minimumPeriod the device's minimum period in 100-nanosecond units
      * @throws CaptureException.Unsupported if the device refuses the exclusive mode or every
      * encoding at the caller's format
+     * @throws CaptureException if the device fails
      */
     private void initializeExclusive(Arena arena, long minimumPeriod) throws CaptureException {
         if (kind == Kind.LOOPBACK) {

@@ -155,6 +155,7 @@ public final class JxlAnimationReader implements AnimationReader {
      * @return the frame, or {@code null} after the last one
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private AnimationFrame decodeNext()
             throws MediaException {

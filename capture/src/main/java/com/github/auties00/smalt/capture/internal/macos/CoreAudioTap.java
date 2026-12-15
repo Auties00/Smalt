@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import java.time.Duration;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
@@ -494,11 +496,7 @@ final class CoreAudioTap implements DeviceEngine {
             return;
         }
         var teardown = Thread.ofPlatform().daemon().name("smalt-tap-teardown").start(this::release);
-        try {
-            teardown.join(TEARDOWN_WAIT_MILLIS);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        }
+        Uninterruptible.join(teardown, Duration.ofMillis(TEARDOWN_WAIT_MILLIS));
     }
 
     /**

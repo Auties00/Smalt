@@ -147,6 +147,7 @@ final class FlacTagFile implements TagFile {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the marker or the first block is missing, or a block runs past the end of the
      * file
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     FlacTagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,

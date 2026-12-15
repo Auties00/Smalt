@@ -310,6 +310,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AdtsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -323,6 +324,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @param options the demuxing options
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

@@ -164,6 +164,7 @@ public final class AacDecoder implements AudioDecoder {
      * channel configuration
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the
      * default limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public AacDecoder(AudioTrack track) throws MediaException {
         this(track, AacDecoderOptions.defaults());
@@ -183,6 +184,7 @@ public final class AacDecoder implements AudioDecoder {
      * @throws MediaException.Unsupported if the configuration uses an unsupported feature
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the
      * options' limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public AacDecoder(AudioTrack track, AacDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");

@@ -108,6 +108,7 @@ final class CffOutlines {
      * @param limits the bounds of the charstrings run
      * @return the outlines
      * @throws MediaException.Malformed if the table is damaged
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     static CffOutlines read(byte[] data, int offset, int length, boolean cff2, int glyphCount, int unitsPerEm,
                             MediaLimits limits) throws MediaException.Malformed, MediaException.Unsupported.Feature {

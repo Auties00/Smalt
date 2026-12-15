@@ -386,6 +386,8 @@ final class Mp4TagFile implements TagFile {
      * @param limits the resource bounds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box structure is corrupt or {@code moov} is missing
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     Mp4TagFile(MediaSource source, MediaLimits limits) throws IOException, MediaException.Malformed,
@@ -787,6 +789,7 @@ final class Mp4TagFile implements TagFile {
      * @return the size
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a compressed box is not a gzip stream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private long virtualSize(int index) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
@@ -1027,7 +1030,7 @@ final class Mp4TagFile implements TagFile {
      * @param movie the {@code moov} box, header included
      * @return the {@code moov} box to read and rewrite
      * @throws MediaException.Malformed if the compressed movie is damaged
-     * @throws MediaException.Unsupported if the movie is compressed with another algorithm than zlib
+     * @throws MediaException.Unsupported.Feature if the movie is compressed with another algorithm than zlib
      * @throws MediaException.LimitExceeded if the uncompressed movie is larger than the byte limit
      */
     private byte[] quickTimeMovie(byte[] movie) throws MediaException.Malformed, MediaException.Unsupported.Feature,
@@ -1109,6 +1112,7 @@ final class Mp4TagFile implements TagFile {
      * @param threshold the first offset that moves
      * @param limits the bounds of the boxes
      * @throws MediaException.Malformed if a moved offset is negative
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static void relocateChunks(byte[] movie, Mp4Boxes.Box trak, long shift, long threshold,
                                        MediaLimits limits) throws MediaException.Malformed,
@@ -1830,9 +1834,10 @@ final class Mp4TagFile implements TagFile {
      * @return the splices, each replacing a whole compressed fragment or a box inside a fragment
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a compressed fragment is not a gzip stream
-     * @throws MediaException.Unsupported if a recompressed fragment outgrows the old one and precedes the movie box
-     * or media data the movie box addresses, or a movie fragment is too large to correct
+     * @throws MediaException.Unsupported.Feature if a recompressed fragment outgrows the old one and precedes the movie
+     * box or media data the movie box addresses, or a movie fragment is too large to correct
      * @throws MediaException.LimitExceeded if a decompressed fragment exceeds the byte limit
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private List<Splice> fragmentSplices(int from, int to, long delta, Set<Long> neutralized) throws IOException,
@@ -1913,9 +1918,11 @@ final class Mp4TagFile implements TagFile {
      * @param tracks the identifiers of the removed tracks
      * @return the offset in {@code fragment} and the size of each changed box: the turned track fragments and the
      * corrected track runs
-     * @throws MediaException.Unsupported if a kept track fragment that follows a turned one counts from the end of
-     * its data and its first track run states no data offset, or a data offset no longer fits 32 bits, or a truncated
-     * track run hides where the track fragments after a turned one start
+     * @throws MediaException.Unsupported.Feature if a kept track fragment that follows a turned one counts from the end
+     * of its data and its first track run states no data offset, or a data offset no longer fits 32 bits, or a
+     * truncated track run hides where the track fragments after a turned one start
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private List<int[]> neutralizeFragments(byte[] fragment, int from, long start, Set<Long> tracks)
             throws MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded {
@@ -1969,8 +1976,9 @@ final class Mp4TagFile implements TagFile {
      * @param shift the distance
      * @param limits the bounds of the boxes
      * @return the offset in {@code fragment} and the size of each changed {@code trun} box
-     * @throws MediaException.Unsupported if a track run that starts the data of the track fragment states no data
-     * offset
+     * @throws MediaException.Unsupported.Feature if a track run that starts the data of the track fragment states no
+     * data offset
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if an offset no longer fits 32 bits
      */
     private static List<int[]> shiftRuns(byte[] fragment, Mp4Boxes.Box traf, long shift, MediaLimits limits)
@@ -2044,7 +2052,8 @@ final class Mp4TagFile implements TagFile {
      * chunk offsets it would move.
      *
      * @param offset the offset of the fragment
-     * @throws MediaException.Unsupported if a chunk offset points past the fragment
+     * @throws MediaException.Unsupported.Feature if a chunk offset points past the fragment
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void checkNoChunksAfter(long offset) throws MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
@@ -2399,8 +2408,11 @@ final class Mp4TagFile implements TagFile {
          * @param newTags the tags
          * @param options the write options
          * @throws IOException if reading the source fails
-         * @throws MediaException.Unsupported if an integer atom holds a value it cannot store, the timecode is no
-         * time address the file's timecode track or video can count
+         * @throws MediaException.Malformed if the input is corrupt
+         * @throws MediaException.Unsupported.Feature if an integer atom holds a value it cannot store, the timecode is
+         * no time address the file's timecode track or video can count
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+         * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         Rewrite(MediaTags newTags, TagWriteOptions options) throws IOException, MediaException.Malformed,
@@ -2572,8 +2584,8 @@ final class Mp4TagFile implements TagFile {
          * @param text the tag value
          * @param track the timecode track
          * @return the timecode
-         * @throws MediaException.Unsupported if the value is no valid address at the track's rate, or the sample of
-         * the track cannot be located
+         * @throws MediaException.Unsupported.Feature if the value is no valid address at the track's rate, or the
+         * sample of the track cannot be located
          */
         private Timecode timecodeAt(String text, TimecodeInfo track) throws MediaException.Unsupported.Feature {
             if (track.sampleOffset() < 0) {
@@ -2600,8 +2612,8 @@ final class Mp4TagFile implements TagFile {
          * @param text the tag value
          * @return the layout
          * @throws IOException if reading the source fails
-         * @throws MediaException.Unsupported if the value is no valid address at that rate, or there is no video
-         * track with a frame rate and the address is not a drop-frame one
+         * @throws MediaException.Unsupported.Feature if the value is no valid address at that rate, or there is no
+         * video track with a frame rate and the address is not a drop-frame one
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         private Mp4TimecodeTrack timecodeLayout(String text) throws IOException, MediaException.Unsupported.Feature,
@@ -3312,6 +3324,8 @@ final class Mp4TagFile implements TagFile {
      * @param limits the bounds of the boxes
      * @return the rebuilt children
      * @throws MediaException.Malformed if a shifted offset is negative
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static byte[] relocate(byte[] data, int start, int end, long delta, long threshold, int depth, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
@@ -3342,6 +3356,7 @@ final class Mp4TagFile implements TagFile {
      * @param threshold the first old offset that moves
      * @return the shifted box, a {@code co64} box when a {@code stco} offset no longer fits 32 bits
      * @throws MediaException.Malformed if a shifted offset is negative
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static byte[] relocateTable(byte[] data, Mp4Boxes.Box table, long delta, long threshold)
             throws MediaException.Malformed, MediaException.CapacityExceeded {
@@ -3385,7 +3400,8 @@ final class Mp4TagFile implements TagFile {
      *
      * @param newTags the tags
      * @return where each entry goes
-     * @throws MediaException.Unsupported if a value of the {@code loci} key is not ISO 6709 coordinates in range
+     * @throws MediaException.Unsupported.Feature if a value of the {@code loci} key is not ISO 6709 coordinates in
+     * range
      */
     private Routing route(MediaTags newTags) throws MediaException.Unsupported.Feature {
         var grouped = new LinkedHashMap<String, List<String>>();
@@ -3460,7 +3476,9 @@ final class Mp4TagFile implements TagFile {
      * @param kept the {@code ilst} items kept whatever the options, each a complete box
      * @param options the write options
      * @return the box
-     * @throws MediaException.Unsupported if an integer atom holds a value it cannot store
+     * @throws MediaException.Unsupported.Feature if an integer atom holds a value it cannot store
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private byte[] buildUdta(Mp4Boxes.Box old, Routing routing, List<Chapter> chapters, byte[][] keyedBoxes,
                              boolean xmpChanged, byte[] xmpData, List<byte[]> kept, TagWriteOptions options)
@@ -3562,8 +3580,9 @@ final class Mp4TagFile implements TagFile {
      * @param quickTime whether the movie is a QuickTime movie, whose keyed metadata box is a plain atom and whose XMP
      * packet goes in {@code udta}
      * @return the boxes, or an empty array when there is nothing to store
-     * @throws MediaException.Unsupported if a value of an iTunes integer atom is not an integer the atom holds, or a
-     * value of the {@code loci} key is not ISO 6709 coordinates in range
+     * @throws MediaException.Unsupported.Feature if a value of an iTunes integer atom is not an integer the atom holds,
+     * or a value of the {@code loci} key is not ISO 6709 coordinates in range
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static byte[] movieBoxes(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
             MediaException.CapacityExceeded {
@@ -3697,8 +3716,9 @@ final class Mp4TagFile implements TagFile {
      * @param forms the integer form of other atoms, by atom code
      * @param written receives the lower-case keys written
      * @return the box
-     * @throws MediaException.Unsupported if a value of an atom of {@link #INTEGER_ATOMS} the file
-     * does not store as text is not an integer its form holds
+     * @throws MediaException.Unsupported.Feature if a value of an atom of {@link #INTEGER_ATOMS} the file does not
+     * store as text is not an integer its form holds
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static byte[] ilst(MediaTags newTags, List<byte[]> opaque, Map<String, IntegerForm> forms, Set<String> written)
             throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {

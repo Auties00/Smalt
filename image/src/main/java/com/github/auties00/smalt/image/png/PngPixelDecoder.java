@@ -160,6 +160,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the data is truncated, corrupt, uses an invalid filter
      *                                  type, or refers past the palette
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> void decode(PngReader<X, Y> reader, int width, int height, byte[] target,
@@ -181,6 +182,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the data is truncated, corrupt or uses an invalid filter
      *                                  type
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> void decodeWide(PngReader<X, Y> reader, int width, int height,
@@ -438,6 +440,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the stream ends early, is corrupt, needs a dictionary,
      *                                  or makes no progress
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private <X extends Exception, Y extends Exception> void inflateFully(PngReader<X, Y> reader, byte[] buffer,
@@ -486,6 +489,7 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param reader the data source
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the stream holds more data than the image, or is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws Y if the thread is interrupted while it waits for the input
      */
     <X extends Exception, Y extends Exception> void checkEnd(PngReader<X, Y> reader)

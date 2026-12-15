@@ -278,7 +278,7 @@ public final class VorbisSetupData {
     private VorbisSetupData(byte[] data) {
         var in = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
         if (in.getInt() != MAGIC) {
-            throw new IllegalStateException("corrupt Vorbis setup data");
+            throw new InternalError("corrupt Vorbis setup data");
         }
         var bookCount = in.getInt();
         books = new StaticCodebook[bookCount];

@@ -32,7 +32,7 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
     /**
      * Returns the input of a source.
      *
-     * @param source the source
+     * @param source the source to read
      * @return the input, failing as the source fails
      */
     static Input<IOException, InterruptedException, EOFException> of(MediaSource source) {
@@ -143,7 +143,7 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
      * it is given.
      *
      * @param resolver the resolver of the files data references name
-     * @param reference the reference
+     * @param reference the data reference that names the file
      * @return the input of the file, which the caller releases by closing its {@link #source()}, or {@code null}
      * when the reference is not resolved
      * @throws X if opening the file fails
@@ -174,7 +174,7 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
     /**
      * Reads a {@link MediaSource}.
      *
-     * @param source the source
+     * @param source the source to read
      */
     record Source(MediaSource source) implements Input<IOException, InterruptedException, EOFException> {
         @Override

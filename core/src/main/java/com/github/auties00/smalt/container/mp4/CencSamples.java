@@ -167,6 +167,7 @@ final class CencSamples {
      * @param ivSize the size of its initialization vector
      * @param withSubsamples whether a subsample map follows the initialization vector
      * @throws MediaException.Malformed if the information is truncated
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void readInfo(int record, BoxCursor info, int ivSize, boolean withSubsamples) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -206,6 +207,7 @@ final class CencSamples {
      * @param info the cursor at the sample's information
      * @param params the sample's multi-key protection
      * @throws MediaException.Malformed if the information is truncated or names a key the group does not have
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void readMultiKeyIvs(int record, BoxCursor info, CencParams params) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -243,6 +245,7 @@ final class CencSamples {
      * @param params the sample's multi-key protection
      * @param withSubsamples whether a subsample map follows, {@code false} for a sample protected whole
      * @throws MediaException.Malformed if the map is truncated or names a key the group does not have
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void readMultiKeySubsamples(int record, BoxCursor info, CencParams params, boolean withSubsamples)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -345,6 +348,7 @@ final class CencSamples {
      * @param fragmentGroups the index in {@link #groups} of the first group of the enclosing track fragment, or
      * {@code -1} in a {@code moov}
      * @throws MediaException.Malformed if the box names a group that does not exist
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void assignGroups(BoxCursor sbgp, SampleTable table, int first, int end, int fragmentGroups)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -391,6 +395,7 @@ final class CencSamples {
      * @param first the index in the track's samples of the first sample the box describes
      * @param end the index after the last such sample
      * @throws MediaException.Malformed if the box is truncated or describes more samples than the run holds
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     void readSampleEncryption(BoxCursor senc, Mp4Track track, int first, int end) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -431,6 +436,8 @@ final class CencSamples {
      * @param scheme the protection scheme of the track
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the boxes are inconsistent or the information cannot be read
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void readAuxiliaryInfo(BoxCursor saiz, BoxCursor saio, Mp4Track track, int[] runs, long base, AuxSource source,
@@ -519,7 +526,8 @@ final class CencSamples {
      * Returns whether an auxiliary information type names Common Encryption information, reading its parameter: 0,
      * or 1 for the multi-key layout, which the samples' groups announce too.
      *
-     * @throws MediaException.Unsupported if the parameter has another value
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the parameter has another value
      */
     private static boolean isCencInfo(int type, CencScheme scheme, BoxCursor box)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

@@ -177,6 +177,7 @@ public final class HeifFile {
      * @param limits the bounds of the {@code meta} box
      * @return the parsed file
      * @throws MediaException.Malformed if the file is not a valid HEIF file
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted while it waits for the source
@@ -207,6 +208,7 @@ public final class HeifFile {
      * @return the parsed file
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -231,6 +233,7 @@ public final class HeifFile {
      * @return the parsed file
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -253,6 +256,7 @@ public final class HeifFile {
      * @return the parsed file
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file, a box running past its end included
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -275,6 +279,7 @@ public final class HeifFile {
      * @return the parsed file
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is not a valid HEIF file, a box running past its end included
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the {@code meta} box exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -1228,6 +1233,7 @@ public final class HeifFile {
      * @throws X if reading the input or the referenced file fails
      * @throws MediaException.Malformed if the index names no entry of the {@code dref} box
      * @throws MediaException.Unsupported if the item is stored in a file the resolver does not supply
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input or the resolver
      */
     private <X extends Exception, Y extends Exception> byte[] readReferencedItem(Input<X, Y, ?> source,
@@ -1289,7 +1295,9 @@ public final class HeifFile {
      * @param at the index in {@code target} of the extent
      * @param length the extent length
      * @param item the item, for error messages
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the input ends inside the extent
+     * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> void readExtent(Input<X, Y, ?> source, long offset,
                                                                               byte[] target, int at, int length,
@@ -1453,7 +1461,7 @@ public final class HeifFile {
      * @param limits the bound of the decoded size
      * @return the decoded data
      * @throws MediaException.Malformed if the compressed data is corrupt or truncated
-     * @throws MediaException.Unsupported if the encoding is not none, {@code deflate} or {@code gzip}
+     * @throws MediaException.Unsupported.Feature if the encoding is not none, {@code deflate} or {@code gzip}
      * @throws MediaException.LimitExceeded if the decoded data exceeds the limits
      */
     static byte[] decodeContent(byte[] data, String encoding, MediaLimits limits)

@@ -173,6 +173,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public HlsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -191,6 +192,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public HlsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -215,6 +217,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) throws IOException,
@@ -854,6 +857,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(Path playlist) throws IOException, MediaException, InterruptedException {
@@ -874,6 +878,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(Path playlist, DemuxerOptions options) throws IOException, MediaException,
@@ -898,6 +903,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(Path playlist, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
@@ -941,6 +947,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a segment is encrypted with a key that the options do not give and that
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static HlsDemuxer open(String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
@@ -1251,6 +1258,8 @@ public final class HlsDemuxer implements Demuxer {
      * @return the 16-byte key
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the key is not 16 bytes
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options)
@@ -1281,9 +1290,11 @@ public final class HlsDemuxer implements Demuxer {
      * @return the key
      * @throws IllegalStateException if the keys of the options return a key that is not 16 bytes long
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the method is not {@code SAMPLE-AES}
      * @throws MediaException.MissingKey if the options give no key and the key format is not {@code identity} or
      * the key has no URI
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,

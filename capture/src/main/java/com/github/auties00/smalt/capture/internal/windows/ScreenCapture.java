@@ -138,9 +138,9 @@ final class ScreenCapture<P extends Picture, F> {
      * @param grab converts the source's image into a picture
      * @param exchanges creates the exchange of the pictures
      * @return the open capture
-     * @throws CaptureException if the source or its sound cannot be captured
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the options
      * leave out windows or ask for sound the system cannot honor
+     * @throws CaptureException if the source or its sound cannot be captured
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static <P extends Picture, F> ScreenCapture<P, F> start(CaptureDevice device, MemorySegment window,
@@ -220,6 +220,7 @@ final class ScreenCapture<P extends Picture, F> {
      * Takes the next frame; see {@link PictureExchange#take()}.
      *
      * @return the frame, or {@code null} at the end
+     * @throws CaptureException if the device fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     F take() throws CaptureException, InterruptedException {

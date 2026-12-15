@@ -235,8 +235,9 @@ public final class GifEncoderCore {
      * @param stride   the distance in bytes between rows
      * @param hasAlpha whether the alpha samples are meaningful
      * @param delay    the delay in hundredths of a second, from 0 to {@link #MAX_DELAY}
-     * @throws MediaException.Unsupported if lossless coding is requested and the frame has
+     * @throws MediaException.Unsupported.Feature if lossless coding is requested and the frame has
      *                                    translucent pixels or too many colors
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public void add(byte[] pixels, int stride, boolean hasAlpha, int delay) throws MediaException.Unsupported.Feature,
             MediaException.CapacityExceeded {
@@ -263,8 +264,9 @@ public final class GifEncoderCore {
      *
      * @return the GIF datastream
      * @throws IllegalStateException      if no frame was added
-     * @throws MediaException.Unsupported if lossless coding is requested and the last frame
+     * @throws MediaException.Unsupported.Feature if lossless coding is requested and the last frame
      *                                    cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public byte[] finish() throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
         if (!hasPending) {
@@ -426,7 +428,7 @@ public final class GifEncoderCore {
      * @param hasAlpha whether the alpha samples are meaningful
      * @param target   the canvas: a color with alpha byte 255 for each opaque pixel, 0 for each
      *                 transparent one
-     * @throws MediaException.Unsupported if lossless coding is requested and a pixel is translucent
+     * @throws MediaException.Unsupported.Feature if lossless coding is requested and a pixel is translucent
      */
     private void classify(byte[] pixels, int stride, boolean hasAlpha, int[] target)
             throws MediaException.Unsupported.Feature {

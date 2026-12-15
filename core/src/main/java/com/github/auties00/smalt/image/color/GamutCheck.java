@@ -87,8 +87,9 @@ final class GamutCheck {
      * @param source the source node of the proofing chain, with its intent and black point compensation
      * @param proof the proofing profile
      * @return the gamut check
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a profile lacks the tags its role needs
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if a profile cannot be linked to L*a*b*
+     * @throws MediaException.Malformed if a profile lacks the tags its role needs
+     * @throws MediaException.Unsupported if a profile cannot be linked to L*a*b*
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static GamutCheck of(Linker.Node source, IccReader proof) throws MediaException {
         var lab = Linker.Node.lab(4, Linker.RELATIVE);

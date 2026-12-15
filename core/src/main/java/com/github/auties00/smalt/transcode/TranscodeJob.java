@@ -103,6 +103,7 @@ public final class TranscodeJob {
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public TranscodeOutcome<TranscodeResult> run() throws IOException, MediaException, InterruptedException {
@@ -131,6 +132,7 @@ public final class TranscodeJob {
      *                                      but cannot be, or a needed decoder or encoder is
      *                                      missing (the exception names the artifact to add)
      * @throws MediaException.LimitExceeded if an input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public TranscodeOutcome<List<TranscodeResult>> runAll() throws IOException, MediaException, InterruptedException {

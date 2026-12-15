@@ -680,7 +680,7 @@ public final class Vp8FrameDecoder {
      * @return the picture, cropped to the frame size
      * @throws MediaException.Malformed     if the frame is not a key frame, is truncated, or is
      *                                      corrupt
-     * @throws MediaException.Unsupported   if the frame is flagged as not displayable
+     * @throws MediaException.Unsupported.Feature   if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
@@ -706,7 +706,7 @@ public final class Vp8FrameDecoder {
      * @param rows the number of pixel rows to decode, positive
      * @return the picture of the rows
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
-     * @throws MediaException.Unsupported if the frame is flagged as not displayable
+     * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
@@ -731,7 +731,7 @@ public final class Vp8FrameDecoder {
      * @param loopFilter whether the loop filter runs
      * @return the picture of the rows
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
-     * @throws MediaException.Unsupported if the frame is flagged as not displayable
+     * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the rows exceed {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits,
@@ -809,6 +809,7 @@ public final class Vp8FrameDecoder {
      * @param length the frame size in bytes
      * @throws MediaException.Malformed     if the frame is corrupt, truncated, or an inter frame
      *                                      without valid references
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a key frame's size exceeds the limits
      */
     public void decode(byte[] data, int offset, int length) throws MediaException.Malformed,
@@ -934,6 +935,8 @@ public final class Vp8FrameDecoder {
      * @param reuse a picture of the display size to overwrite, or {@code null} to allocate one
      * @return the picture holding the frame, in limited-range BT.601
      * @throws IllegalStateException if no frame has been decoded
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public YuvPicture copyPicture(YuvPicture reuse) throws MediaException.Malformed, MediaException.LimitExceeded {
         var frame = buffers[refIndex[0]];

@@ -180,7 +180,9 @@ public final class TtmlImageStream implements BitmapStream {
      *
      * @param bytes the encoded image
      * @return the picture
-     * @throws MediaException.Unsupported if the image is not a PNG datastream
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the image is not a PNG datastream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private RgbaPicture decodePicture(byte[] bytes) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {

@@ -282,6 +282,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @param external the opener of the referenced files
      * @return the source, or {@code null} when the samples are in the file itself
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the samples are stored in another file that no resolver supplies
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */

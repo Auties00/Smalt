@@ -287,6 +287,7 @@ public final class GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
                        Consumer<Packet> output) throws MediaException.CapacityExceeded {

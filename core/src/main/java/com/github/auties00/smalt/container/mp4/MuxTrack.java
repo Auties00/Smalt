@@ -489,6 +489,8 @@ final class MuxTrack {
      * @param data the sample bytes, or {@code null} when the muxer only plans the layout
      * @throws IllegalArgumentException if the decoding timestamps decrease or the timestamps are
      * missing when the track needs them
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     void addSample(int size, long packetPts, long packetDts, long packetDuration, boolean keyframe, byte[] data)
             throws MediaException.Malformed, MediaException.CapacityExceeded {

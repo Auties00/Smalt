@@ -668,6 +668,7 @@ public final class Av1Context {
      *
      * @param config the record
      * @throws MediaException.Malformed if the configuration OBUs are corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void decodeConfig(byte[] config) throws MediaException {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
@@ -701,6 +702,7 @@ public final class Av1Context {
      * @throws MediaException.Malformed if the data is corrupt, or a frame submitted earlier that
      * would be returned now is
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out)
             throws MediaException {
@@ -773,6 +775,7 @@ public final class Av1Context {
      * due is corrupt
      * @throws MediaException.LimitExceeded once the frames due are returned, if a frame of the last unit exceeds the
      * limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Av1Picture next() throws MediaException {
         var picture = shown.poll();
@@ -804,6 +807,7 @@ public final class Av1Context {
      *
      * @param out receives the shown pictures, which the caller releases, also those received before a failure
      * @throws MediaException.Malformed if a frame in flight is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public void flush(List<Av1Picture> out) throws MediaException {
         finish();
@@ -2144,6 +2148,7 @@ public final class Av1Context {
      * meanwhile, and retires it.
      *
      * @throws MediaException.Malformed if the frame is corrupt or predicts from a corrupt frame
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void retireOldest() throws MediaException {
         var job = inFlight.pollFirst();

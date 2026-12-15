@@ -230,7 +230,7 @@ public final class JpegXmp {
      *
      * @param packet the XMP packet
      * @return the payloads, the main one first
-     * @throws MediaException.LimitExceeded if the packet cannot be split to fit
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static List<byte[]> payloads(XmpPacket packet) throws MediaException.CapacityExceeded {
         return payloads(packet, XmpPacket::toBytes);

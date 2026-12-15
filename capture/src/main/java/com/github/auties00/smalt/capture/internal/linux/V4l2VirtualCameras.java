@@ -44,7 +44,7 @@ final class V4l2VirtualCameras {
      * Lists the loopback nodes that take a producer.
      *
      * @return the virtual cameras in node order
-     * @throws CaptureException if {@code /dev} cannot be listed
+     * @throws CaptureException.DeviceFailure if {@code /dev} cannot be listed
      */
     static List<VirtualCamera> list() throws CaptureException.DeviceFailure {
         var stableIds = V4l2Cameras.stableIds();
@@ -107,8 +107,8 @@ final class V4l2VirtualCameras {
      * @param height the picture height, positive and even
      * @param frameRate the frame rate to announce
      * @return the session
-     * @throws CaptureException if the node cannot be opened, or another process feeds it
      * @throws CaptureException.Unsupported if the node is not a loopback output or refuses the format
+     * @throws CaptureException if the node cannot be opened, or another process feeds it
      */
     static VirtualCameraSession open(VirtualCamera camera, int width, int height, Rational frameRate)
             throws CaptureException {

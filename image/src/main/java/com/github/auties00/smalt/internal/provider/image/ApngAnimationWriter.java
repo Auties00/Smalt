@@ -88,6 +88,8 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
      * @param durationMicros the frame duration in microseconds, not negative
      * @throws IllegalArgumentException if the frame size differs from the canvas size, or the
      * duration is negative or cannot be stored
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public void writePacked(Picture picture, long durationMicros) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {

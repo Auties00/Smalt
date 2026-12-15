@@ -437,7 +437,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
     /**
      * Copies a buffer into the exchange or the packet queue.
      *
-     * @throws CaptureException if the buffer's layout changed since the first buffer
+     * @throws CaptureException.DeviceFailure if a call to the device fails
+     * @throws CaptureException.Unsupported if the buffer's layout changed since the first buffer
      */
     private void take(MemorySegment buffer) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var spa = buffer.reinterpret(8).get(ADDRESS, 0).reinterpret(PipeWire.SPA_BUFFER.byteSize());
@@ -500,7 +501,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * @param strides their strides
      * @param maxSize the size of the first block, the capacity of a compressed frame
      * @return the frames
-     * @throws CaptureException if the buffer's planes do not match the format
+     * @throws CaptureException.Unsupported if the buffer's planes do not match the format
      */
     private Frames frames(int planes, int[] strides, long maxSize) throws CaptureException.Unsupported {
         var format = PipeWireCameraFormats.pixelFormat(offer.subtype(), offer.format(), planes);

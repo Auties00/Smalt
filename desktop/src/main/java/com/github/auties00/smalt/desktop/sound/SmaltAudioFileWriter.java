@@ -249,6 +249,9 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @param sink the output
      * @return the number of bytes written, capped at {@link Integer#MAX_VALUE}
      * @throws IOException if reading the input fails
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static int encode(AudioInputStream input, EncodedFiles.Target target, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -278,6 +281,9 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @param out the output
      * @return the number of bytes written, capped at {@link Integer#MAX_VALUE}
      * @throws IOException if reading the input, the temporary file or writing the output fails
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static int spool(AudioInputStream input, EncodedFiles.Target target, OutputStream out)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,

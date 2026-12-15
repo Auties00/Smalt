@@ -70,6 +70,7 @@ public final class TagFiles {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the container structure is corrupt
      * @throws MediaException.Unsupported if the container is not recognized or holds no tags Smalt can edit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static TagFile open(MediaSource source, MediaLimits limits) throws IOException, MediaException,

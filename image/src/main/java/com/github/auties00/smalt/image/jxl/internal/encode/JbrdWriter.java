@@ -117,7 +117,8 @@ final class JbrdWriter {
      * APP segments, the COM segments, the bytes between markers and the bytes after EOI.
      *
      * @return the payload
-     * @throws MediaException.Unsupported if the JPEG file has fewer than 2 or more than 89 Huffman table definitions
+     * @throws MediaException.Unsupported.Feature if the JPEG file has fewer than 2 or more than 89 Huffman table
+     * definitions
      */
     byte[] payload() throws MediaException.Unsupported.Feature {
         var w = new JxlBitWriter(1024);

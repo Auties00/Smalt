@@ -100,7 +100,7 @@ final class FarganModel {
      * Initializes the layers from a weight blob ({@code init_fargan}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     FarganModel(WeightBlob blob) {
         cond_net_pembed = LinearLayer.of(blob, "cond_net_pembed_bias", null, null,

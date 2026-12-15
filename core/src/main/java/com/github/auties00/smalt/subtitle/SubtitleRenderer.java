@@ -231,9 +231,10 @@ public final class SubtitleRenderer {
      * @param height the height of the picture the cues are placed on, in pixels, positive
      * @return the drawn cues in drawing order, with their positions on the picture
      * @throws IllegalArgumentException if the width or the height is not positive
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a font is damaged
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if a mask, a drawing or an outline
+     * @throws MediaException.Malformed if a font is damaged
+     * @throws MediaException.LimitExceeded if a mask, a drawing or an outline
      * exceeds the limits of the renderer, or a glyph those of its font
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<SubtitleBitmap> render(List<SubtitleCue> cues, long timeMicros, int width, int height)
             throws MediaException {
@@ -333,9 +334,10 @@ public final class SubtitleRenderer {
      * @param height the height of the picture the cue is placed on, in pixels, positive
      * @return the drawn cue, or empty when its text shows nothing (no characters, or only spaces)
      * @throws IllegalArgumentException if the width or the height is not positive
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if a glyph of the font is damaged
-     * @throws com.github.auties00.smalt.exception.MediaException.LimitExceeded if what is drawn exceeds the
+     * @throws MediaException.Malformed if a glyph of the font is damaged
+     * @throws MediaException.LimitExceeded if what is drawn exceeds the
      * {@linkplain MediaLimits#defaults() default limits}, or a glyph the limits of its font
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<SubtitleBitmap> render(SubtitleCue cue, SubtitleMarkup markup, SubtitleStyle style,
                                                   int width, int height) throws MediaException {

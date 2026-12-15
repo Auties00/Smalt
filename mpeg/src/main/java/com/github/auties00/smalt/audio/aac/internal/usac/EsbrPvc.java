@@ -73,7 +73,8 @@ final class EsbrPvc {
      * @param reader the bit source
      * @param pvcMode the header's {@code bs_pvc_mode}
      * @param independent the frame's {@code usacIndependencyFlag}
-     * @throws MediaException.Unsupported if the frame uses the reserved mode 3
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the frame uses the reserved mode 3
      */
     void read(AacBitReader reader, int pvcMode, boolean independent)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

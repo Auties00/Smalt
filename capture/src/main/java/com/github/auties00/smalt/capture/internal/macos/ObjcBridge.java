@@ -165,6 +165,7 @@ final class ObjcBridge {
      * Creates the bridge, registering the delegate class and the block stubs.
      *
      * @throws IllegalStateException if the Objective-C runtime refuses the delegate class
+     * @throws CaptureException.DeviceFailure if a call to the device fails
      */
     ObjcBridge() throws CaptureException.DeviceFailure {
         this.registry = new CallbackRegistry();
@@ -218,7 +219,7 @@ final class ObjcBridge {
      * @param streamOutput the implementation of the stream output callback
      * @param streamStopped the implementation of the stream delegate callback
      * @return the class
-     * @throws CaptureException if the runtime refuses the class, its variable or a method
+     * @throws CaptureException.DeviceFailure if the runtime refuses the class, its variable or a method
      */
     private MemorySegment createDelegateClass(MemorySegment captureOutput, MemorySegment streamOutput,
                                               MemorySegment streamStopped) throws CaptureException.DeviceFailure {
@@ -287,7 +288,7 @@ final class ObjcBridge {
      *
      * @param key the sink's key
      * @return the instance, owned by the caller
-     * @throws CaptureException if the instance cannot be created
+     * @throws CaptureException.DeviceFailure if the instance cannot be created
      */
     MemorySegment newDelegate(long key) throws CaptureException.DeviceFailure {
         var instance = ObjC.newInstance(delegateClass);
@@ -329,7 +330,7 @@ final class ObjcBridge {
      * @param action what is being done, in words, for failure messages
      * @param call sends the message, given the block literal
      * @return the resolved completion
-     * @throws CaptureException if the handler is not called in time
+     * @throws CaptureException.DeviceFailure if the handler is not called in time
      * @throws InterruptedException if the thread is interrupted while it waits for the handler
      */
     BlockCompletion await(Handler handler, long timeoutMillis, String action, Consumer<MemorySegment> call)

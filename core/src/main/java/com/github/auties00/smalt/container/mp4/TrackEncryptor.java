@@ -234,7 +234,8 @@ final class TrackEncryptor {
      * @param random the source of random initialization vectors
      * @param progressive whether the file is progressive, its encryption described by the sample table
      * @return the encryptor, or {@code null} for a text or data track
-     * @throws MediaException.Unsupported if the track is H.264 or HEVC video without its decoder configuration
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the track is H.264 or HEVC video without its decoder configuration
      */
     static TrackEncryptor of(CommonEncryption options, MuxTrack track, SecureRandom random, boolean progressive)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

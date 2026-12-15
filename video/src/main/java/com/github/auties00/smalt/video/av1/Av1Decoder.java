@@ -191,6 +191,7 @@ public final class Av1Decoder implements VideoDecoder {
      * @param track the track description, whose codec must be {@link Codec#AV1}
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Av1Decoder(VideoTrack track) throws MediaException {
         this(track, Av1DecoderOptions.defaults());
@@ -204,6 +205,7 @@ public final class Av1Decoder implements VideoDecoder {
      * allocating
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");

@@ -473,7 +473,7 @@ public final class HeifUncompressed {
      * @return the decoded components
      * @throws MediaException.Malformed if a property is missing or inconsistent, the data is too
      * short for the layout, or a palette index has no entry
-     * @throws MediaException.Unsupported if the layout uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the layout uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static HeifComponents decode(String name, byte[] payload, HeifItem item, int width, int height,
@@ -498,7 +498,7 @@ public final class HeifUncompressed {
      * @param limits the bounds of the planes and of the decompressed data
      * @return the decoder, which the caller closes
      * @throws MediaException.Malformed if a box is truncated, missing or inconsistent
-     * @throws MediaException.Unsupported if the layout uses a feature this decoder lacks
+     * @throws MediaException.Unsupported.Feature if the layout uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      */
     public static HeifUncompressed forTrack(String name, byte[] boxes, int width, int height, MediaLimits limits)
@@ -741,7 +741,7 @@ public final class HeifUncompressed {
      * @param depth the bits per value
      * @throws MediaException.Malformed if a floating-point or complex depth is not one of those
      * IEEE 754 defines
-     * @throws MediaException.Unsupported if the format is reserved
+     * @throws MediaException.Unsupported.Feature if the format is reserved
      */
     private static void checkFormat(String name, String what, int format, int depth)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

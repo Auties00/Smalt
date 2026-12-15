@@ -154,6 +154,7 @@ public final class Subtitles {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no
      * subtitle track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SubtitleCue> read(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -170,6 +171,7 @@ public final class Subtitles {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      * selected subtitle track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws IOException,
@@ -192,6 +194,7 @@ public final class Subtitles {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input is not a recognized container or has no subtitle track, or is
      * an HLS playlist or a DASH manifest
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #read(MediaSource)
      */
     public static List<SubtitleCue> read(byte[] data) throws MediaException {
@@ -209,6 +212,7 @@ public final class Subtitles {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected subtitle
      * track, or is an HLS playlist or a DASH manifest
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -229,6 +233,7 @@ public final class Subtitles {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<BitmapCue> readBitmaps(MediaSource source) throws IOException, MediaException,
@@ -254,6 +259,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected bitmap
      * subtitle track, or a TTML image is neither in the input nor supplied by the resolver, or is not a PNG image
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws IOException,
@@ -307,6 +313,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track,
      * a TTML image is not in the input, or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #readBitmaps(MediaSource)
      */
     public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException {
@@ -326,6 +333,7 @@ public final class Subtitles {
      * subtitle track, a TTML image is not in the input or is not a PNG image, or the input is an HLS playlist or a
      * DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");

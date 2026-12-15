@@ -459,7 +459,6 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * sample presented at {@code micros}, with its exact timestamp.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the end of the data is unknown
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override

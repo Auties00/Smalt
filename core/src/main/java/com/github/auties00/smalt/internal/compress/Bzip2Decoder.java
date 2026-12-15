@@ -489,6 +489,7 @@ public final class Bzip2Decoder {
      * Grows the output to take more bytes, within the allocation limit.
      *
      * @param more the number of bytes to add
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the output would exceed the allocation limit
      */
     private void ensureOutput(int more) throws MediaException.Malformed, MediaException.LimitExceeded {

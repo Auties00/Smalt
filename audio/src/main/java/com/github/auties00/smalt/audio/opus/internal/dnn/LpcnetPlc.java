@@ -89,7 +89,7 @@ public final class LpcnetPlc {
     /**
      * Constructs a concealer with a cleared state ({@code lpcnet_plc_init}).
      *
-     * @throws IllegalStateException if a model cannot be loaded
+     * @throws InternalError if the bundled model is broken
      */
     public LpcnetPlc() {
         this.model = PlcModel.get();

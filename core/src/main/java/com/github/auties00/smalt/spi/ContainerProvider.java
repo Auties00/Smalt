@@ -141,6 +141,7 @@ public interface ContainerProvider {
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException.Unsupported if the file uses a feature the demuxer lacks
      * @throws MediaException.LimitExceeded if a size the container declares exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -212,6 +213,7 @@ public interface ContainerProvider {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default MediaTags readTags(MediaSource source, MediaLimits limits) throws IOException, MediaException,
@@ -238,6 +240,7 @@ public interface ContainerProvider {
      * @throws MediaException.Malformed if the metadata structure is corrupt
      * @throws MediaException.Unsupported if the format cannot store the tags this way
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default TagRewrite planTags(MediaSource source, MediaTags tags, TagWriteOptions options) throws IOException,

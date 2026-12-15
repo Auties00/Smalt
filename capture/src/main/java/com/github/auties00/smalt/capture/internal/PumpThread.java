@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.time.Duration;
@@ -73,8 +74,8 @@ public final class PumpThread {
      * @param timeout the longest wait
      * @param device the device, as named in failure messages (for example "the camera Front")
      * @param abandon makes the work give up and release the device
-     * @throws CaptureException the failure the work recorded with {@link #failOpen(Throwable)}, or a
-     * {@link CaptureException.DeviceFailure} if the wait times out
+     * @throws CaptureException if the work recorded a failure with {@link #failOpen(Throwable)}, which is
+     * thrown, or a {@link CaptureException.DeviceFailure} if the wait times out
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     public void awaitOpen(Duration timeout, String device, Runnable abandon) throws CaptureException,
@@ -124,21 +125,6 @@ public final class PumpThread {
      * @param timeout the longest wait
      */
     public static void join(Thread thread, Duration timeout) {
-        var interrupted = false;
-        var deadline = System.nanoTime() + timeout.toNanos();
-        while (thread.isAlive()) {
-            var remaining = deadline - System.nanoTime();
-            if (remaining <= 0) {
-                break;
-            }
-            try {
-                thread.join(Duration.ofNanos(remaining));
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
-        }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
+        Uninterruptible.join(thread, timeout);
     }
 }

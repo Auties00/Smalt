@@ -449,6 +449,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @return the description
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private Description describe() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,

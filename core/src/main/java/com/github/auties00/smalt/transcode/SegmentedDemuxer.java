@@ -20,7 +20,9 @@ interface SegmentedDemuxer extends Demuxer {
          * @param trackId the identifier of the track, as {@link #tracks()} numbers it
          * @param track the file's track, with that identifier and the time base of the track
          * @param startMicros the start of the file on the demuxer's timeline, in microseconds
+         * @throws IOException if reading the source fails
          * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+         * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         void segmentStarted(int trackId, Track track, long startMicros)
                 throws IOException, MediaException, InterruptedException;

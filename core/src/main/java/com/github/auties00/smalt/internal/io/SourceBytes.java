@@ -66,7 +66,7 @@ public final class SourceBytes {
      *
      * @param <X> the exception of a failed read
      * @param <Y> the exception of an interrupted wait
-     * @param input the input
+     * @param input the input the bytes are read from
      * @param position the absolute offset of the first byte
      * @param target the destination
      * @param offset the index in {@code target} of the first byte stored

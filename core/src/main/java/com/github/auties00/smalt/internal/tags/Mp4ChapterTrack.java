@@ -296,6 +296,7 @@ public final class Mp4ChapterTrack {
      * @param co64 whether the chunk offset is written as a {@code co64} box rather than {@code stco}
      * @return the box
      * @throws IllegalArgumentException if {@code co64} is {@code false} and the offset does not fit 32 bits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public byte[] trak(long trackId, long movieTimescale, long chunkOffset, boolean co64)
             throws MediaException.CapacityExceeded {

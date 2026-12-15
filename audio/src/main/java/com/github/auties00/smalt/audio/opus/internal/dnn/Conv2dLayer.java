@@ -63,14 +63,14 @@ final class Conv2dLayer {
      * @param ktime the kernel length along time
      * @param kheight the kernel length along frequency
      * @return the layer
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     static Conv2dLayer of(WeightBlob blob, String bias, String floatWeights, int inChannels, int outChannels,
                           int ktime, int kheight) {
         var b = bias == null ? null : blob.floats(bias, outChannels);
         var w = blob.optionalFloats(floatWeights, inChannels * outChannels * ktime * kheight);
         if (w == null) {
-            throw new IllegalStateException("missing DNN weight array " + floatWeights);
+            throw new InternalError("missing DNN weight array " + floatWeights);
         }
         return new Conv2dLayer(b, w, inChannels, outChannels, ktime, kheight);
     }

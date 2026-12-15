@@ -107,6 +107,7 @@ public final class Transcoder {
      *                                      but cannot be, or a needed decoder or encoder is missing
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException            if reading the input or writing the output fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      * @see TranscodeJob#run()
      */
@@ -132,6 +133,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(Path input, Path output) throws IOException, MediaException,
@@ -161,6 +163,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is
      *                                      missing
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(Path input, Path output, TranscodeOptions options) throws IOException,
@@ -218,6 +221,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.LimitExceeded if an input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult transcode(List<TranscodeInput> inputs, MediaSink output, TranscodeOptions options)
@@ -241,6 +245,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static List<TranscodeResult> transcode(MediaSource input, List<TranscodeOutput> outputs)
@@ -263,6 +268,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if an input is not recognized, a stream must be copied but cannot be, or
      *                                      a needed decoder or encoder is missing
      * @throws MediaException.LimitExceeded if an input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static List<TranscodeResult> transcode(List<TranscodeInput> inputs, List<TranscodeOutput> outputs)
@@ -314,6 +320,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.LimitExceeded if a file exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult concat(List<MediaSource> inputs, MediaSink output, TranscodeOptions options)
@@ -338,6 +345,7 @@ public final class Transcoder {
      * @throws MediaException.Unsupported   if a file is not recognized, a stream must be copied but its files differ
      *                                      in codec or codec configuration, or a needed codec is missing
      * @throws MediaException.LimitExceeded if a file exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while the transcode runs
      */
     public static TranscodeResult concatFiles(List<Path> inputs, Path output, TranscodeOptions options)
@@ -390,6 +398,7 @@ public final class Transcoder {
      *                                      artifact to add)
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options)
@@ -416,6 +425,7 @@ public final class Transcoder {
      *     is not encodable (the exception names the artifact to add)
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options)

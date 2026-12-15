@@ -410,6 +410,7 @@ final class Mp4Track {
      *
      * @throws MediaException.Malformed if that description failed to parse as malformed
      * @throws MediaException.Unsupported if that description failed to parse as unsupported
+     * @throws MediaException if the content cannot be handled for another reason
      */
     void selectBaseEntry() throws MediaException {
         baseDescription = samples.count > 0 ? samples.description(0) : defaultDescription;
@@ -424,6 +425,7 @@ final class Mp4Track {
      * @throws MediaException.Malformed if the description failed to parse as malformed
      * @throws MediaException.Unsupported if the description failed to parse as unsupported, or
      * describes media of another kind than the track's base description
+     * @throws MediaException if the content cannot be handled for another reason
      */
     SampleEntry description(int index)
             throws MediaException {
@@ -455,6 +457,7 @@ final class Mp4Track {
      * @throws MediaException.Malformed if a description failed to parse as malformed
      * @throws MediaException.Unsupported if a description failed to parse as unsupported, or describes media of
      * another kind than the track's base description
+     * @throws MediaException if the content cannot be handled for another reason
      */
     boolean continues(int from, int to) throws MediaException {
         return from == to || description(from).canSwitchTo(description(to));
@@ -470,6 +473,7 @@ final class Mp4Track {
      * @throws MediaException.Malformed if the description failed to parse as malformed
      * @throws MediaException.Unsupported if the description failed to parse as unsupported, or describes media of
      * another kind than the track's base description
+     * @throws MediaException if the content cannot be handled for another reason
      */
     Track trackOf(int index) throws MediaException {
         var found = description(index);
@@ -489,6 +493,7 @@ final class Mp4Track {
      * @throws MediaException.Malformed if the description failed to parse as malformed
      * @throws MediaException.Unsupported if the description failed to parse as unsupported, or
      * cannot follow the track's base description
+     * @throws MediaException if the content cannot be handled for another reason
      */
     byte[] configOf(int index) throws MediaException {
         var found = description(index);
@@ -503,6 +508,7 @@ final class Mp4Track {
      * @param movieTimescale the movie timescale that edit durations use
      * @param gapless the iTunes gapless tag of the movie, or {@code null}
      * @param limits the limits bounding the size of a presentation index
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the presentation index exceeds the limits
      */
     void resolveTiming(long movieTimescale, String gapless, MediaLimits limits) throws MediaException.Malformed,
@@ -586,6 +592,7 @@ final class Mp4Track {
      *
      * @param movieTimescale the movie timescale that edit durations use
      * @param limits the limits bounding the size of the index
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the index exceeds the limits
      */
     private void expand(long movieTimescale, MediaLimits limits) throws MediaException.Malformed,

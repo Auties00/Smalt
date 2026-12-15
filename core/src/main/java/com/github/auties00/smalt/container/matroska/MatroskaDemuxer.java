@@ -562,6 +562,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public MatroskaDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -579,6 +580,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public MatroskaDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -597,6 +599,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if opening or reading a file fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #open(Path, DemuxerOptions)
      */
@@ -619,6 +622,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * track is encrypted or compressed with an unsupported algorithm
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MatroskaDemuxer open(Path file, DemuxerOptions options) throws IOException, MediaException,

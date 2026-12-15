@@ -113,11 +113,6 @@ public final class BmpDecoder {
     private static final int MAX_ICC_PROFILE = 32 << 20;
 
     /**
-     * The description used by {@link Guards}.
-     */
-    private static final String WHAT = "BMP file";
-
-    /**
      * The D65 white point, assumed by a calibrated color space given in chromaticity coordinates.
      */
     private static final Chromaticity D65 = new Chromaticity(0.3127, 0.3290);
@@ -147,6 +142,7 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if a bitmap array holds more bitmaps than the default frame
      * limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -163,6 +159,7 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if a bitmap array holds more bitmaps than the default frame
      * limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
@@ -193,6 +190,7 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -219,6 +217,7 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
@@ -237,6 +236,7 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
@@ -255,6 +255,7 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file uses an unknown compression, or is a bitmap array
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -298,6 +299,7 @@ public final class BmpDecoder {
      * @throws MediaException.Malformed if the file or array headers are invalid
      * @throws MediaException.Unsupported if the file is a bitmap array without bitmaps
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the frame limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static PageReader openPages(MediaSource source, ImageDecoderOptions options)
@@ -340,6 +342,7 @@ public final class BmpDecoder {
      * @throws MediaException.Unsupported if the file is a bitmap array without bitmaps
      * @throws MediaException.LimitExceeded if the bitmap count exceeds the default frame limit
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
@@ -365,7 +368,7 @@ public final class BmpDecoder {
      * @return the bitmaps, at least one
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the file is too short or the array chain is invalid
-     * @throws MediaException.Unsupported if the array holds no bitmap
+     * @throws MediaException.Unsupported.Feature if the array holds no bitmap
      * @throws MediaException.LimitExceeded if the array holds more bitmaps than the frame limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -692,6 +695,7 @@ public final class BmpDecoder {
      * @return whether the decoded picture carries transparency
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> boolean decodeRows(Input<X, Y, ?> source,
@@ -743,6 +747,7 @@ public final class BmpDecoder {
      * @return whether the decoded picture carries transparency
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> boolean decodeWideRows(Input<X, Y, ?> source,
@@ -813,6 +818,7 @@ public final class BmpDecoder {
      * @param useful the longest data that can still set pixels
      * @return the data, of which only the bytes read are valid; its length is at least 1
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static byte[] compressed(Input<?, ?, ?> source, BmpHeader header, MediaLimits limits, long useful)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -836,6 +842,7 @@ public final class BmpDecoder {
      * @return whether the decoded picture carries transparency (some pixel was not set)
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> boolean decodeRunLength(Input<X, Y, ?> source,
@@ -863,6 +870,7 @@ public final class BmpDecoder {
      * @return whether the decoded picture carries transparency (some row was not decoded)
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if no pixel data is present
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> boolean decodeHuffman(Input<X, Y, ?> source,

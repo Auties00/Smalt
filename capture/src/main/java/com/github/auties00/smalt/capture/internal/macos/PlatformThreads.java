@@ -37,8 +37,8 @@ final class PlatformThreads {
      * @param <T> the type of the result
      * @param <X> what the work throws besides {@link CaptureException}
      * @return the result
-     * @throws CaptureException the capture failure of the work
-     * @throws X the other failure of the work
+     * @throws CaptureException if the work fails with one
+     * @throws X if the work fails with one
      */
     static <T, X extends Exception> T call(CaptureTask<T, X> work) throws CaptureException, X {
         return call(work, PlatformThreads::<T, X>inPool);
@@ -54,8 +54,8 @@ final class PlatformThreads {
      * @param <T> the type of the result
      * @param <X> what the work throws besides {@link CaptureException}
      * @return the result
-     * @throws CaptureException the capture failure of the work
-     * @throws X the other failure of the work
+     * @throws CaptureException if the work fails with one
+     * @throws X if the work fails with one
      */
     static <T, X extends Exception> T call(CaptureTask<T, X> work, Runner<T, X> runner) throws CaptureException, X {
         Objects.requireNonNull(work, "work");
@@ -80,8 +80,8 @@ final class PlatformThreads {
          *
          * @param work runs to its end before this method returns
          * @return the result
-         * @throws CaptureException the capture failure of the work
-         * @throws X the other failure of the work
+         * @throws CaptureException if the work fails with one
+         * @throws X if the work fails with one
          */
         T run(CaptureTask<T, X> work) throws CaptureException, X;
     }

@@ -456,7 +456,7 @@ final class NolaceModel {
      * Initializes the layers from a weight blob ({@code init_nolacelayers}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     NolaceModel(WeightBlob blob) {
         nolace_pitch_embedding = LinearLayer.of(blob, "nolace_pitch_embedding_bias", null, null,

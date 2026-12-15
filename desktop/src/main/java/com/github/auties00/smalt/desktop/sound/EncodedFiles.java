@@ -283,6 +283,9 @@ final class EncodedFiles {
          * @return the encoder, which the caller finishes and closes
          * @throws IllegalArgumentException if the codec cannot code the input, or the coded format asked for
          * @throws IOException if writing the sink fails
+         * @throws MediaException.Unsupported if the input uses a feature that is not supported
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+         * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
          */
         PcmEncoder open(AudioFormat input, int outputRate, int outputChannels, MediaSink sink) throws IOException,
                 MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {

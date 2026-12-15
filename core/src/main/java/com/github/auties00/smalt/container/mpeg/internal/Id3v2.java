@@ -105,6 +105,8 @@ public final class Id3v2 {
      * @param metadata receives the text frames, or {@code null} to skip decoding
      * @return the offset of the first byte after the tags, or {@code position} when none starts there
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static long skip(MediaSource source, long position, long end, Map<String, String> metadata)
@@ -123,6 +125,8 @@ public final class Id3v2 {
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @return the offset of the first byte after the tags, or {@code position} when none starts there
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #read(MediaSource, long, long, Map, Annotations)
      */
@@ -150,6 +154,8 @@ public final class Id3v2 {
      * @param annotations receives the pictures and chapters, or {@code null} to skip them
      * @return the end of the tags and the {@code SEEK} target
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Leading read(MediaSource source, long position, long end, Map<String, String> metadata,

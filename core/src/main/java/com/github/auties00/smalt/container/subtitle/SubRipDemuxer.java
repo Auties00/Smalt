@@ -28,6 +28,7 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      * @param source the input
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SubRipDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -41,6 +42,7 @@ public final class SubRipDemuxer extends CueFileDemuxer {
      * @param options the limits and the text encoding
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SubRipDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

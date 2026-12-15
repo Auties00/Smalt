@@ -83,6 +83,7 @@ public final class WebpDecoder {
      * @return the summary
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid or truncated
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -95,6 +96,7 @@ public final class WebpDecoder {
      * @param source the input
      * @return the summary
      * @throws MediaException.Malformed if the structure is invalid or truncated
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
@@ -109,7 +111,7 @@ public final class WebpDecoder {
      * @return the summary
      */
     private static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source)
-            throws X, MediaException, Y {
+            throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         try (var _ = ParallelBands.operation()) {
             var layout = WebpParser.parse(source, LimitChecks.UNLIMITED);
             var orientation = Orientation.NORMAL;
@@ -131,6 +133,7 @@ public final class WebpDecoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
@@ -168,6 +171,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file is invalid, corrupt or truncated
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
@@ -185,6 +189,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file is invalid or truncated
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
@@ -201,6 +206,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file is invalid or truncated
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         Objects.requireNonNull(source, "source");
@@ -274,6 +280,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
@@ -294,6 +301,7 @@ public final class WebpDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)

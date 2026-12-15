@@ -61,7 +61,7 @@ record OpusHead(int version, int channels, int preSkip, long inputSampleRate, in
      * @return the header
      * @throws MediaException.Malformed if the header is truncated or inconsistent, or declares more than eight
      * channels in family 1
-     * @throws MediaException.Unsupported if the major version is not 0
+     * @throws MediaException.Unsupported.Feature if the major version is not 0
      * @throws MediaException.LimitExceeded if the channel count exceeds {@link MediaLimits#maxChannels()}
      */
     static OpusHead parse(byte[] data, MediaLimits limits) throws MediaException.Malformed,

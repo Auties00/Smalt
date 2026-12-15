@@ -96,6 +96,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @throws MediaException.Malformed if the items are inconsistent
      * @throws MediaException.Unsupported if the item is not AV1-coded or carries an essential
      * property this decoder does not implement
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> StillPlan of(Input<X, Y, ?> source, HeifFile file, HeifItem item,
@@ -177,7 +178,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * Rejects an item with an essential property this decoder does not implement.
      *
      * @param item the item to check
-     * @throws MediaException.Unsupported if such a property is associated
+     * @throws MediaException.Unsupported.Feature if such a property is associated
      */
     static void requireSupported(HeifItem item) throws MediaException.Unsupported.Feature {
         var unsupported = item.unsupportedEssential(SUPPORTED_PROPERTIES);
@@ -206,7 +207,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
      * @return the coded input items in row-major order
      * @throws MediaException.Malformed if the inputs do not match the grid or are not coded
      * AV1 items with data
-     * @throws MediaException.Unsupported if an input carries an unsupported essential property
+     * @throws MediaException.Unsupported.Feature if an input carries an unsupported essential property
      */
     private static List<HeifItem> inputs(HeifFile file, HeifItem item, HeifGrid grid)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

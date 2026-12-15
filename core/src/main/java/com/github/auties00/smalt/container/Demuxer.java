@@ -187,6 +187,7 @@ public interface Demuxer extends AutoCloseable {
      * @return the packet, or {@code null} at the end of the input
      * @throws IOException        if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     Packet read() throws IOException, MediaException, InterruptedException;
@@ -221,6 +222,7 @@ public interface Demuxer extends AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default void seek(long micros) throws IOException, MediaException, InterruptedException {

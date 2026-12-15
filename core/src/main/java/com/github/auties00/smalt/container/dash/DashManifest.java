@@ -314,7 +314,8 @@ final class DashManifest {
      * @param text the manifest text
      * @return the manifest
      * @throws MediaException.Malformed if the manifest is not an MPD or its addressing is malformed
-     * @throws MediaException.Unsupported if a live manifest addresses segments by duration without a publish time
+     * @throws MediaException.Unsupported.Feature if a live manifest addresses segments by duration without a publish
+     * time
      * @throws MediaException.LimitExceeded if a representation lists too many segments
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -330,10 +331,10 @@ final class DashManifest {
      * @param context the location, the resolver of remote elements and the time of the listing
      * @return the manifest
      * @throws MediaException.Malformed if the manifest is not an MPD or its addressing is malformed
-     * @throws MediaException.Unsupported if a live manifest addresses segments by duration without a time to list
-     * them at
-     * @throws MediaException.LimitExceeded if a representation lists too many segments, the manifest too many
-     * remote elements, or a document nests too deeply or holds too many elements
+     * @throws MediaException.Unsupported.Feature if a live manifest addresses segments by duration without a time to
+     * list them at
+     * @throws MediaException.LimitExceeded if a representation lists too many segments, the manifest too many remote
+     * elements, or a document nests too deeply or holds too many elements
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Manifest parse(String text, Context context) throws MediaException.Malformed,
@@ -364,6 +365,7 @@ final class DashManifest {
      * @param depth how many links led to the element
      * @param count the number of links resolved so far, updated
      * @return the elements that take its place
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the manifest resolves too many links
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -415,6 +417,7 @@ final class DashManifest {
      * @param name the local name of the linking element
      * @param context the resolver and the limits
      * @return the elements, empty when the link cannot be resolved or its entity is not well formed
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the entity exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -1124,7 +1127,7 @@ final class DashManifest {
      * @param limits bounds the segments listed
      * @return the entries
      * @throws MediaException.Malformed if an entry has no positive duration
-     * @throws MediaException.Unsupported if an entry repeats to the end of a period of unknown length
+     * @throws MediaException.Unsupported.Feature if an entry repeats to the end of a period of unknown length
      * @throws MediaException.LimitExceeded if the timeline lists too many segments
      */
     private static List<Entry> timeline(XmlReader.Element timeline, long end, MediaLimits limits)
@@ -1229,8 +1232,8 @@ final class DashManifest {
      * @param time the segment time, of the segment sequence for a segment of one
      * @param sub the number of the segment in its segment sequence, from 1, or 0 outside a segment sequence
      * @return the URL
-     * @throws MediaException.Malformed if the template names {@code $Bandwidth$} of a representation without one,
-     * or {@code $SubNumber$} outside a segment sequence
+     * @throws MediaException.Malformed if the template names {@code $Bandwidth$} of a representation without one, or
+     * {@code $SubNumber$} outside a segment sequence
      */
     private static String substitute(String template, XmlReader.Element representation, long number, long time,
                                      long sub) throws MediaException.Malformed {

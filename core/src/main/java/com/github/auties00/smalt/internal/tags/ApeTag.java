@@ -216,6 +216,7 @@ public final class ApeTag {
      * @param limits the bounds of the tag
      * @return the tag
      * @throws MediaException.Malformed if the footer is missing or declares a size larger than {@code tag}
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static ApeTag parse(byte[] tag, MediaLimits limits) throws MediaException.Malformed,
             MediaException.LimitExceeded {

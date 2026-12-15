@@ -168,6 +168,7 @@ public final class EditPlan {
      * @param sink the destination, written from its current position
      * @throws IOException if reading or writing fails
      * @throws MediaException.Malformed if a copied range runs past the end of the original
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void writeTo(MediaSource source, MediaSink sink) throws IOException, MediaException.Malformed,

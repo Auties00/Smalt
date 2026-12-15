@@ -30,7 +30,8 @@ final class Canvas {
      * @param picture the picture to convert
      * @return the picture itself if it is packed, an {@link RgbaPicture} for an 8-bit planar picture, or an
      * {@link Rgba16Picture} for a {@link Yuv16Picture}
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if the picture is a {@link ChannelPicture}
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws MediaException.Unsupported if the picture is a {@link ChannelPicture}
      */
     static Picture toPacked(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
         return switch (picture) {

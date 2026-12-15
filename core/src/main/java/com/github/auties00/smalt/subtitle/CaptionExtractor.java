@@ -71,6 +71,7 @@ public final class CaptionExtractor {
      * @param packet the next packet of the video track, in decoding order
      * @return the caption packets now known to be in presentation order, often empty
      * @throws MediaException.Malformed if the packet's structure is corrupt beyond what the reader skips
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<Packet> extract(Packet packet) throws MediaException {
         Objects.requireNonNull(packet, "packet");

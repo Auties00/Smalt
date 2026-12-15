@@ -29,6 +29,7 @@ public final class LosslessDepth {
      * @param format the format, lowercase, for the message
      * @return {@code picture} when its depth fits, otherwise its exact 8-bit RGBA conversion
      * @throws MediaException.Unsupported if the picture is deeper than {@code maxBits} and not exactly 8-bit
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static Picture fit(Picture picture, int maxBits, String format)
             throws MediaException.Unsupported, MediaException.CapacityExceeded {

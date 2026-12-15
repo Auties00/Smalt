@@ -14,6 +14,7 @@
 - Adjust 18 camera controls, such as exposure, focus, zoom, iris and the privacy shutter, take photos, see where a camera sits, and listen for devices coming and going.
 - Runs on Windows 10+, macOS 12+ (audio from 11) and Linux on x86-64, AArch64 or RISC-V 64. No native library is bundled.
 - Depends on [smalt-core](../core/README.md#at-a-glance), which supplies `YuvPicture` and `AudioBuffer`, and [smalt-image](../image/README.md#at-a-glance), which decodes MJPEG cameras.
+- Device failures are the checked, sealed `CaptureException`: `DeviceUnavailable`, `DeviceBusy`, `AccessDenied`, `Unsupported` and `DeviceFailure` (with the OS call and its error code). A method that waits for a device or a permission prompt declares `InterruptedException`.
 - The only Smalt module that calls native code: launch with `--enable-native-access=com.github.auties00.smalt.capture` (see [Install](#install)).
 
 ## Install

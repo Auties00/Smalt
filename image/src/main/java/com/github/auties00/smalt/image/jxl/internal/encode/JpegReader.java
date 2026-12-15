@@ -166,7 +166,7 @@ final class JpegReader {
      * @param limits the bounds of the image size and of the coefficient memory
      * @return the parsed file
      * @throws MediaException.Malformed if the file is invalid or truncated
-     * @throws MediaException.Unsupported if the file uses a process JPEG XL cannot hold
+     * @throws MediaException.Unsupported.Feature if the file uses a process JPEG XL cannot hold
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     static JpegReader read(byte[] data, MediaLimits limits) throws MediaException.Malformed,

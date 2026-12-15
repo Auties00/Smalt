@@ -152,7 +152,7 @@ final class Codebook {
      * @return the codebook
      * @throws MediaException.Malformed if the codebook is corrupt, truncated or its Huffman
      * tree is over- or underspecified
-     * @throws MediaException.Unsupported if the lookup type is reserved
+     * @throws MediaException.Unsupported.Feature if the lookup type is reserved
      * @throws MediaException.LimitExceeded if its tables exceed the allocation budget
      */
     static Codebook read(BitReader reader, AllocationBudget budget)

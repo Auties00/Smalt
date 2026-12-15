@@ -200,8 +200,8 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      * @return the session
-     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
      * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioCaptureSession openCapture(AudioDevice.Input device, AudioStreamOptions options)
@@ -221,8 +221,8 @@ final class CoreAudioStream implements DeviceEngine {
      *
      * @param options the stream options
      * @return the session
-     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
      * @throws CaptureException.Unsupported if the device cannot run exclusively in the asked format
+     * @throws CaptureException if the device cannot be opened, or another stream owns it exclusively
      * @throws InterruptedException if the thread is interrupted while it waits for the device
      */
     static AudioPlaybackSession openPlayback(AudioDevice.Output device, AudioStreamOptions options)
@@ -241,7 +241,7 @@ final class CoreAudioStream implements DeviceEngine {
      * Resolves the device's audio object.
      *
      * @return the {@code AudioObjectID}
-     * @throws CaptureException if no device has the UID
+     * @throws CaptureException.DeviceUnavailable if no device has the UID
      */
     private static int resolve(AudioDevice device) throws CaptureException.DeviceUnavailable {
         var object = CoreAudioDevices.resolve(device.id());
@@ -343,7 +343,7 @@ final class CoreAudioStream implements DeviceEngine {
      * @param options the stream options
      * @param deviceChannels the device's channel count in the stream's direction
      * @return the device's rate in hertz
-     * @throws CaptureException if another stream owns the device exclusively
+     * @throws CaptureException.DeviceBusy if another stream owns the device exclusively
      * @throws CaptureException.Unsupported if an exclusive stream asks for a format the device lacks,
      * or the device refuses the hog mode
      * @throws InterruptedException if the thread is interrupted while it waits for the device

@@ -55,9 +55,8 @@ public final class MuxerTags {
      * @param tags the tags and chapters to store
      * @param quickTime whether the movie is a QuickTime movie rather than an ISO file
      * @return the boxes, or an empty array for empty tags
-     * @throws com.github.auties00.smalt.exception.MediaException.Unsupported if a value of an iTunes integer
-     * atom, such as {@code tmpo}, is not an integer the atom holds, or a value of the {@code loci} key is not ISO 6709
-     * coordinates
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static byte[] mp4UserData(MediaTags tags, boolean quickTime) throws MediaException.Unsupported.Feature,
             MediaException.CapacityExceeded {
@@ -153,7 +152,8 @@ public final class MuxerTags {
      * @param tags the tags, pictures and chapters to store
      * @return the new header
      * @throws IOException if writing the sink fails
-     * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if a block exceeds its 24-bit length
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if a block exceeds its 24-bit length
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException, MediaException.Malformed,
@@ -211,7 +211,7 @@ public final class MuxerTags {
      * @param type the block type
      * @param body the block body
      * @return the block
-     * @throws com.github.auties00.smalt.exception.MediaException.CapacityExceeded if the body exceeds 16 MiB
+     * @throws MediaException.CapacityExceeded if the body exceeds 16 MiB
      */
     private static byte[] withType(int type, byte[] body) throws MediaException.CapacityExceeded {
         if (body.length >= 1 << 24) {
@@ -293,6 +293,7 @@ public final class MuxerTags {
      * @param sampleRate the sampling rate of the audio, in hertz, or 0 when unknown, which writes no chapters
      * @return the complete chunks, with headers and pad bytes
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, int sampleRate)
             throws MediaException.CapacityExceeded {
@@ -309,6 +310,7 @@ public final class MuxerTags {
      * @param sampleRate the sampling rate of the audio, in hertz, or 0 when unknown, which writes no chapters
      * @return the complete chunks, with headers and pad bytes
      * @throws IllegalArgumentException if a value of a key of a descriptive chunk is malformed
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static List<byte[]> riffChunks(MediaTags tags, boolean aiff, boolean bigEndian, int sampleRate)
             throws MediaException.CapacityExceeded {

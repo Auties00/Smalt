@@ -138,6 +138,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * @param options the encoder settings, including the loop count
      * @param sink the output
      * @throws IllegalArgumentException if the canvas exceeds the HEVC or AVC picture size
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public HeicAnimationWriter(int width, int height, HeicEncoderOptions options, MediaSink sink)
             throws MediaException.LimitExceeded {

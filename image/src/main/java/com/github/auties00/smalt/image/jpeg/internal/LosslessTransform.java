@@ -190,7 +190,7 @@ final class LosslessTransform {
      * @throws IllegalArgumentException   if the crop region is empty, lies outside the image, or
      *                                    extends it under a transform, past the image or beyond
      *                                    65535 pixels per side
-     * @throws MediaException.Unsupported if {@code perfect} is set and the transform is not
+     * @throws MediaException.Unsupported.Feature if {@code perfect} is set and the transform is not
      *                                    perfect for this image
      */
     LosslessTransform(Orientation transform, int sourceWidth, int sourceHeight, int[] samplingX, int[] samplingY,
@@ -484,6 +484,7 @@ final class LosslessTransform {
      * @param limits the bound on the output allocation
      * @return the coefficients of each output component, covering at least its
      *         {@link #blocksWide(int)} by {@link #blocksHigh(int)} blocks
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the output planes exceed the limits
      */
     CoefficientPlane[] execute(CoefficientPlane[] source, MediaLimits limits) throws MediaException.Malformed,

@@ -254,6 +254,7 @@ public final class AudioWriter implements AutoCloseable {
      * @param options the settings
      * @return the encoder
      * @throws IllegalArgumentException if the codec rejects every candidate format
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      */
     private static AudioEncoder openEncoder(Codec codec, AudioWriterOptions options) throws MediaException.Unsupported {
         var rate = options.outputSampleRate().orElse(options.sampleRate());

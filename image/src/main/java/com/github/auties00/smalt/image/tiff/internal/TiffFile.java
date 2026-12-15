@@ -61,11 +61,11 @@ public final class TiffFile<X extends Exception, Y extends Exception> {
     /**
      * Reads the header and the directory chain.
      *
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @param limits the bounds of every allocation and of the page count
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
-     * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws MediaException.Unsupported.Feature if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -110,7 +110,7 @@ public final class TiffFile<X extends Exception, Y extends Exception> {
      * @return the file structure
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
-     * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws MediaException.Unsupported.Feature if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -125,12 +125,12 @@ public final class TiffFile<X extends Exception, Y extends Exception> {
      *
      * @param <X> the exception of a failed read
      * @param <Y> the exception of an interrupted wait
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @param limits the bounds of every allocation and of the page count
      * @return the file structure
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header or the first directory is invalid
-     * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws MediaException.Unsupported.Feature if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -146,7 +146,7 @@ public final class TiffFile<X extends Exception, Y extends Exception> {
      * @return the header
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is truncated or invalid
-     * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
+     * @throws MediaException.Unsupported.Feature if the BigTIFF offset size is not 8
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private TiffHeader readHeader() throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {

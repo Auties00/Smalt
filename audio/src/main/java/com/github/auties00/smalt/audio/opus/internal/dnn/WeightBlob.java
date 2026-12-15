@@ -63,7 +63,7 @@ final class WeightBlob {
      * Parses a blob ({@code parse_weights}).
      *
      * @param bytes the blob
-     * @throws IllegalStateException if a record is truncated or malformed
+     * @throws InternalError if a record is truncated or malformed (a broken bundled model)
      */
     WeightBlob(byte[] bytes) {
         this.data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
@@ -71,13 +71,13 @@ final class WeightBlob {
         while (pos < bytes.length) {
             if (bytes.length - pos < BLOCK_SIZE || bytes[pos] != 'D' || bytes[pos + 1] != 'N' || bytes[pos + 2] != 'N'
                     || bytes[pos + 3] != 'w') {
-                throw new IllegalStateException("malformed DNN weight record at " + pos);
+                throw new InternalError("malformed DNN weight record at " + pos);
             }
             var type = data.getInt(pos + 8);
             var size = data.getInt(pos + 12);
             var blockSize = data.getInt(pos + 16);
             if (size < 0 || blockSize < size || blockSize > bytes.length - pos - BLOCK_SIZE || bytes[pos + 63] != 0) {
-                throw new IllegalStateException("malformed DNN weight record at " + pos);
+                throw new InternalError("malformed DNN weight record at " + pos);
             }
             var end = pos + 20;
             while (bytes[end] != 0) {
@@ -136,12 +136,12 @@ final class WeightBlob {
      * @param name the array name
      * @param count the number of elements
      * @return the elements
-     * @throws IllegalStateException if the array is missing or has another size
+     * @throws InternalError if the array is missing or has another size (a broken bundled model)
      */
     float[] floats(String name, int count) {
         var record = find(name, 4 * count);
         if (record == null) {
-            throw new IllegalStateException("missing or mis-sized DNN weight array " + name);
+            throw new InternalError("missing or mis-sized DNN weight array " + name);
         }
         return toFloats(record, count);
     }
@@ -152,7 +152,7 @@ final class WeightBlob {
      * @param name the array name
      * @param count the number of elements
      * @return the elements, or {@code null} if the blob has no such array
-     * @throws IllegalStateException if the array has another size
+     * @throws InternalError if the array has another size (a broken bundled model)
      */
     float[] optionalFloats(String name, int count) {
         var record = arrays.get(name);
@@ -160,7 +160,7 @@ final class WeightBlob {
             return null;
         }
         if (record[1] != 4 * count) {
-            throw new IllegalStateException("mis-sized DNN weight array " + name);
+            throw new InternalError("mis-sized DNN weight array " + name);
         }
         return toFloats(record, count);
     }
@@ -171,12 +171,12 @@ final class WeightBlob {
      * @param name the array name
      * @param count the number of elements
      * @return the elements
-     * @throws IllegalStateException if the array is missing or has another size
+     * @throws InternalError if the array is missing or has another size (a broken bundled model)
      */
     byte[] bytes(String name, int count) {
         var record = find(name, count);
         if (record == null) {
-            throw new IllegalStateException("missing or mis-sized DNN weight array " + name);
+            throw new InternalError("missing or mis-sized DNN weight array " + name);
         }
         var out = new byte[count];
         data.get(record[0], out);

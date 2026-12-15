@@ -59,7 +59,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * macroblock decisions need both. With a single worker it runs right after the picture is coded.
  *
  * @implNote This implementation starts no threads of its own. Each wavefront starts, with
- * {@link ParallelBands#start(Runnable)}, at most as many participants as the configured workers
+ * {@link ParallelBands#start(ParallelBands.Action)}, at most as many participants as the configured workers
  * allow and {@link ParallelBands#available()} reports free, so concurrent encoders share the
  * pool's processors instead of each starting its own threads; the calling thread takes part, and
  * before returning it cancels the participants no helper has claimed and waits for the others.

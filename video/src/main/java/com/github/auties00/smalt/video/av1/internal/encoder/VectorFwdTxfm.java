@@ -152,14 +152,13 @@ final class VectorFwdTxfm {
                     fdct8(input, output, step, cosBit);
                 }
             }
-            case 16 -> {
+            default -> { // 16; the size is not checked
                 if (adst) {
                     fadst16(input, output, step, cosBit);
                 } else {
                     fdct16(input, output, step, cosBit);
                 }
             }
-            default -> throw new IllegalArgumentException("unsupported transform size " + n);
         }
     }
 

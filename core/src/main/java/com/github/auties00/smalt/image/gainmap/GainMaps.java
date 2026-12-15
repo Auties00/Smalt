@@ -32,6 +32,7 @@ public final class GainMaps {
      * @throws MediaException.Malformed if a color profile is damaged
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage apply(DecodedImage base, GainMap gainMap) throws MediaException {
         return apply(base, gainMap, GainMapOptions.defaults());
@@ -73,6 +74,7 @@ public final class GainMaps {
      * @throws MediaException.Malformed if a color profile is damaged
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static DecodedImage apply(DecodedImage base, GainMap gainMap, GainMapOptions options) throws MediaException {
         Objects.requireNonNull(base, "base");
@@ -93,6 +95,7 @@ public final class GainMaps {
      * @throws MediaException.Malformed if a color profile is damaged
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static GainMap compute(DecodedImage base, DecodedImage alternate) throws MediaException {
         return compute(base, alternate, GainMapComputeOptions.defaults());
@@ -125,6 +128,7 @@ public final class GainMaps {
      * @throws MediaException.Malformed if a color profile is damaged
      * @throws MediaException.Unsupported if a color profile is neither RGB nor gray
      * @throws MediaException.CapacityExceeded if a converted picture does not fit one Java array
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static GainMap compute(DecodedImage base, DecodedImage alternate, GainMapComputeOptions options)
             throws MediaException {

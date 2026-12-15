@@ -42,8 +42,8 @@ final class CoreAudioVolume {
      *
      * @param device the device to read
      * @return the level from {@code 0} to {@code 1}
-     * @throws CaptureException if the device is gone or the read fails
      * @throws CaptureException.Unsupported if the device has no volume control
+     * @throws CaptureException if the device is gone or the read fails
      */
     static float volume(AudioDevice device) throws CaptureException {
         var object = resolve(device);
@@ -64,8 +64,8 @@ final class CoreAudioVolume {
      *
      * @param device the device to change
      * @param volume the level from {@code 0} to {@code 1}
-     * @throws CaptureException if the device is gone or the write fails
      * @throws CaptureException.Unsupported if the device has no settable volume control
+     * @throws CaptureException if the device is gone or the write fails
      */
     static void setVolume(AudioDevice device, float volume) throws CaptureException {
         var object = resolve(device);
@@ -82,7 +82,7 @@ final class CoreAudioVolume {
      *
      * @param device the device to read
      * @return whether it is muted
-     * @throws CaptureException if the device is gone
+     * @throws CaptureException.DeviceUnavailable if the device is gone
      * @throws CaptureException.Unsupported if the device has no mute control
      */
     static boolean muted(AudioDevice device) throws CaptureException.Unsupported, CaptureException.DeviceUnavailable {
@@ -99,8 +99,8 @@ final class CoreAudioVolume {
      *
      * @param device the device to change
      * @param muted whether it is muted
-     * @throws CaptureException if the device is gone or the write fails
      * @throws CaptureException.Unsupported if the device has no settable mute control
+     * @throws CaptureException if the device is gone or the write fails
      */
     static void setMuted(AudioDevice device, boolean muted)
             throws CaptureException {
@@ -114,7 +114,7 @@ final class CoreAudioVolume {
      *
      * @param device the device to look up
      * @return the {@code AudioObjectID}
-     * @throws CaptureException if no device has its UID any more
+     * @throws CaptureException.DeviceUnavailable if no device has its UID any more
      */
     private static int resolve(AudioDevice device) throws CaptureException.DeviceUnavailable {
         var object = CoreAudioDevices.resolve(device.id());

@@ -48,7 +48,9 @@ final class ItemProperties {
      * @param icc the new profile, or {@code null} to remove it
      * @param limits the bounds of the properties and their associations
      * @throws MediaException.Malformed if the box is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the new property cannot be indexed
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static void encode(ByteWriter out, byte[] iprp, Set<Long> removed, long primary, boolean replaceIcc, byte[] icc,
                        MediaLimits limits) throws MediaException.Malformed, MediaException.Unsupported.Feature,
@@ -113,6 +115,7 @@ final class ItemProperties {
      * @param maps the association boxes, updated
      * @param primary the identifier of the primary item
      * @param icc the new profile, or {@code null} to remove it
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the new property cannot be indexed
      */
     private static void changeIcc(List<byte[]> properties, List<Ipma> maps, long primary, byte[] icc)
@@ -285,6 +288,7 @@ final class ItemProperties {
      * @param limits the bounds of the properties and their associations
      * @return the child boxes, in order
      * @throws MediaException.Malformed if a child is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static List<byte[]> parseContainer(byte[] box, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -356,6 +360,7 @@ final class ItemProperties {
          * @param limits the bounds of the associations
          * @return the parsed box
          * @throws MediaException.Malformed if the box is truncated
+         * @throws MediaException.LimitExceeded if a declared size exceeds the limits
          */
         static Ipma parse(byte[] data, int at, int size, MediaLimits limits) throws MediaException.Malformed,
                 MediaException.LimitExceeded {

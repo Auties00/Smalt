@@ -167,9 +167,10 @@ public final class TiffJpeg {
      * @param little whether the file is little-endian, for the 16-bit samples of a lossless stream
      * @return the samples
      * @throws MediaException.Malformed if the stream is invalid
-     * @throws MediaException.Unsupported if the stream uses a coding the JPEG decoder lacks, or is a lossless
-     * stream of subsampled components
+     * @throws MediaException.Unsupported if the stream uses a coding the JPEG decoder lacks, or is a lossless stream of
+     * subsampled components
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Samples decode(byte[] stream, int offset, int length, MediaLimits limits, boolean ycbcrToRgb,
                                  YCbCrTables tiffTables, boolean little)
@@ -271,8 +272,10 @@ public final class TiffJpeg {
      * @param ycbcrToRgb whether three 8-bit components are YCbCr to convert to RGB
      * @param little whether 16-bit samples are written little-endian
      * @return the samples
-     * @throws MediaException.Unsupported if a component is subsampled, or YCbCr samples of other than 8 bits are to
-     * be converted
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if a component is subsampled, or YCbCr samples of other than 8 bits
+     * are to be converted
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static Samples decodeLossless(JpegReader reader, MediaLimits limits, boolean ycbcrToRgb, boolean little)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
@@ -337,6 +340,7 @@ public final class TiffJpeg {
      * @param limits the bounds of the decoded samples
      * @param ycbcrToRgb whether three components are YCbCr to convert to RGB
      * @return the samples
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the samples exceed the limits
      */
     private static Samples decodeTwelveBit(JpegPlanes planes, MediaLimits limits, boolean ycbcrToRgb)

@@ -73,6 +73,7 @@ public final class ProbeAccess {
      * @param options the probe options, whose class initialization registered the implementation
      * @return the description
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,

@@ -662,6 +662,7 @@ public final class RawMuxer implements Muxer {
      * @throws MediaException.Malformed if the configuration does not start with a well-formed {@code STREAMINFO}
      * block
      * @throws IOException if writing the sink fails
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private byte[] writtenFlacHeader(byte[] config) throws IOException, MediaException.Malformed,

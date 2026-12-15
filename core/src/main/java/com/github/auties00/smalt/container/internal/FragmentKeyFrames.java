@@ -51,6 +51,7 @@ public final class FragmentKeyFrames implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if the initialization section is malformed
      * @throws MediaException.Unsupported if a file cannot be resolved
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public FragmentKeyFrames(SegmentSource.Part initialization, List<SegmentSource.Part> ranges,

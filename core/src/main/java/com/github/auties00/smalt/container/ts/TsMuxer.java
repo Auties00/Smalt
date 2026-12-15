@@ -845,6 +845,8 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the stream to configure from its track
      * @throws IllegalArgumentException if the track's configuration is missing or unusable
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      */
     private void configure(Stream stream) throws MediaException.Malformed, MediaException.Unsupported {
         var track = stream.track;
@@ -1213,7 +1215,7 @@ public final class TsMuxer implements Muxer {
      * @param config the {@code OpusHead}
      * @throws IllegalArgumentException if the configuration is missing for more than two channels
      * @throws MediaException.Malformed if the {@code OpusHead} is corrupt
-     * @throws MediaException.Unsupported if its channel mapping has no transport stream code
+     * @throws MediaException.Unsupported.Feature if its channel mapping has no transport stream code
      */
     private static void configureOpus(Stream stream, byte[] config) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -1858,6 +1860,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the temporal unit, OBUs with size fields but possibly the last
      * @return the PES payload
      * @throws IllegalArgumentException if an OBU overruns the packet
+     * @throws MediaException.Malformed if the input is corrupt
      */
     private static byte[] av1AccessUnit(Stream stream, Packet packet) throws MediaException.Malformed {
         var newConfig = ConfigChanges.acceptedChange(packet, stream.appliedConfig);
@@ -2135,6 +2138,7 @@ public final class TsMuxer implements Muxer {
      * @throws IllegalArgumentException if the packet is not a {@code splice_info_section} whose length and
      * {@code CRC_32} hold
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void writeSplice(Stream stream, Packet cue)
@@ -2355,6 +2359,7 @@ public final class TsMuxer implements Muxer {
      * @param data the access unit: one or more KLV items
      * @return the PES payload
      * @throws IllegalArgumentException if the access unit is longer than a cell holds
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     private static byte[] metadataCell(Stream stream, byte[] data) throws MediaException.CapacityExceeded {
         if (data.length > 0xFFFF) {

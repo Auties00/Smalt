@@ -71,8 +71,9 @@ public final class EncoderTail {
      * layout is tried
      * @param options builds the encoder options of one candidate rate and layout
      * @return the encoder of the first accepted candidate
-     * @throws IllegalArgumentException the failure of the first candidate, with the later
-     * failures suppressed, when the registry rejects every candidate
+     * @throws IllegalArgumentException if the registry rejects every candidate: the failure of the first
+     * candidate, with the later failures suppressed
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      */
     public static AudioEncoder open(Codec codec, int rate, ChannelLayout layout, boolean fixedRate, boolean fixedLayout,
                                     BiFunction<Integer, ChannelLayout, AudioEncoderOptions> options)

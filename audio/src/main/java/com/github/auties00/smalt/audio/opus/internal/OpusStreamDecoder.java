@@ -320,7 +320,7 @@ public final class OpusStreamDecoder {
      *
      * @param value the complexity, from 0 to 10: 5 enables the deep PLC, 6 the LACE enhancer and 7 or more NoLACE
      * @throws IllegalArgumentException if the value is out of range
-     * @throws IllegalStateException if a neural model cannot be loaded
+     * @throws InternalError if a bundled neural model is broken
      */
     public void setComplexity(int value) {
         if (value < 0 || value > 10) {

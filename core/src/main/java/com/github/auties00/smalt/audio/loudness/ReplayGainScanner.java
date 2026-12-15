@@ -64,6 +64,7 @@ public final class ReplayGainScanner {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public ReplayGain addTrack(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -87,6 +88,7 @@ public final class ReplayGainScanner {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public ReplayGain addTrack(byte[] data) throws MediaException {
         Objects.requireNonNull(data, "data");

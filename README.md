@@ -25,7 +25,7 @@ Jump to [Quick start](#quick-start) for code.
 - **No third-party dependencies.** Each artifact needs only the JDK and other Smalt artifacts.
 - **Reference output.** The H.264, HEVC, VP8, VP9 and AV1 decoders match the reference decoders frame for frame on the official conformance suites.
 - **Opus matches libopus 1.6.1** bit for bit, in both the encoder and the decoder.
-- **Safe on hostile files.** Bad input raises `MediaException`, never a hang or an unbounded allocation past the size caps you set in `MediaLimits`.
+- **Safe on hostile files.** Bad input raises the checked `MediaException`, never a hang, a runtime exception or an unbounded allocation past the size caps you set in `MediaLimits`.
 - **Take only what you need.** Codecs are split by artifact; the patent-licensed ones live apart in `smalt-mpeg`.
 
 > [!IMPORTANT]
@@ -258,7 +258,34 @@ try (var source = MediaSource.of(Path.of("talk.mp4"));
 }
 ```
 
-Every module README has more examples: start from [Modules](#modules).
+**Handle failures.** Smalt's methods declare checked exceptions, one type per cause, and never wrap one in another:
+
+| Exception | Meaning |
+|---|---|
+| `IOException` | Reading the source or writing the sink failed; the content may be fine. |
+| `MediaException` | The content is malformed, needs a codec artifact or a feature that is missing, is encrypted without its key, exceeds your `MediaLimits` or the output format's capacity. Retrying never helps. |
+| `InterruptedException` | The thread was interrupted while it waited for a source, a sink or a device. |
+| `CaptureException` | A camera, screen, microphone or speaker is gone, busy, denied, lacks a capability or failed (`smalt-capture`). |
+
+`MediaException` is sealed, so a `switch` over it is exhaustive:
+
+```java
+try {
+    var image = Images.decode(Path.of("photo.jpg"));
+} catch (IOException exception) {
+    // the file could not be read
+} catch (MediaException exception) {
+    switch (exception) {
+        case MediaException.Unsupported.MissingProvider missing ->
+                System.err.println("add " + missing.artifact().orElse("a codec artifact"));
+        case MediaException.LimitExceeded limit -> System.err.println("over " + limit.limit());
+        default -> System.err.println("not a usable image: " + exception.getMessage());
+    }
+}
+```
+
+Methods on bytes already in memory (`Images.decode(byte[])`, `Media.probe(byte[])`, ...) declare only
+`MediaException`. Every module README has more examples: start from [Modules](#modules).
 
 ## What it handles
 

@@ -260,8 +260,8 @@ public final class MacCaptureBackend implements CaptureBackend {
      * @param <T> the type of the result
      * @param <X> what the operation throws besides {@link CaptureException}
      * @return the result
-     * @throws CaptureException the capture failure of the operation
-     * @throws X the other failure of the operation
+     * @throws CaptureException if the operation fails with one
+     * @throws X if the operation fails with one
      * @throws IllegalCallerException if native access is denied to this module
      */
     private static <T, X extends Exception> T guard(String message, CaptureTask<T, X> body) throws CaptureException, X {

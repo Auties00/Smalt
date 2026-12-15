@@ -430,7 +430,7 @@ final class DBusConnection implements PortalBus {
      *
      * @param count the number of descriptors the header of the message names
      * @return the descriptors
-     * @throws CaptureException if fewer arrived
+     * @throws CaptureException.DeviceFailure if fewer arrived
      */
     private int[] takeDescriptors(int count) throws CaptureException.DeviceFailure {
         if (count > pendingFds.size()) {

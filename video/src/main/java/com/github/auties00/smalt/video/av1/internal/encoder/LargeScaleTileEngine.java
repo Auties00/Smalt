@@ -143,6 +143,7 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * @param limits the allocation limits
      * @throws IllegalArgumentException if the tiles of the layout differ in size: the picture
      * width and height, rounded up to 8 samples, must be whole numbers of tiles
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public LargeScaleTileEngine(int width, int height, StreamFormat format, int qindex, int stillSpeed,
                                 int interSpeed, int tileColsLog2, int tileRowsLog2, int threads, MediaLimits limits)

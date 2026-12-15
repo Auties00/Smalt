@@ -93,6 +93,7 @@ public final class TsKeyFrames implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if the first range is not a transport stream
      * @throws MediaException.Unsupported if a file cannot be resolved
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TsKeyFrames(SegmentSource.Part tables, List<SegmentSource.Part> ranges, DataReferenceResolver resolver,

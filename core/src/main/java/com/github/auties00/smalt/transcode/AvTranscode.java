@@ -309,7 +309,9 @@ final class AvTranscode {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the input is not recognized or a needed codec or
      * container feature is missing
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws Cancellation.Canceled if cancellation was requested
      */
     List<TranscodeResult> runAll() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         cancellation.check();
@@ -646,7 +648,9 @@ final class AvTranscode {
      * video or subtitles
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a file of the job is read once, so it cannot be read twice
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws Cancellation.Canceled if cancellation was requested
      */
     private void trimSilence(SilenceTrim trim, Demuxer demuxer) throws IOException, MediaException,
             Cancellation.Canceled, InterruptedException {
@@ -1329,6 +1333,7 @@ final class AvTranscode {
          * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported if the output's muxer takes no track after its first packet, the track
          * must be copied but cannot be, or two-pass loudness normalization would re-encode it
+         * @throws MediaException if the content cannot be handled for another reason
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         Stage adoptLate(Track track, OutputMuxer muxer) throws IOException, MediaException, InterruptedException {
@@ -1669,7 +1674,7 @@ final class AvTranscode {
          * explicitly) not carried by the container in any form
          * @throws IllegalArgumentException if a requested track is missing, is not a subtitle track,
          * or cannot be written
-         * @throws MediaException.Unsupported if a stream must be copied but the container cannot carry
+         * @throws MediaException.Unsupported.Feature if a stream must be copied but the container cannot carry
          * its codec
          */
         private List<SubtitlePlan> planSubtitles(List<Track> tracks) throws MediaException.Unsupported.Feature {
@@ -1783,8 +1788,9 @@ final class AvTranscode {
          * @param track the input track
          * @return the plan
          * @throws IllegalArgumentException if the requested codec cannot be written to the container
-         * @throws MediaException.Unsupported if the stream must be copied but cannot be, or must be
-         * encoded and no encoder or decoder is available
+         * @throws MediaException.Unsupported.Feature if the stream must be copied but cannot be
+         * @throws MediaException.Unsupported.MissingProvider if the stream must be encoded and no encoder or
+         * decoder is available
          */
         private VideoPlan planVideo(VideoTrack track)
                 throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {
@@ -1886,7 +1892,7 @@ final class AvTranscode {
          * @return the codec
          * @throws IllegalArgumentException if the requested codec cannot be written to the container,
          * or the container carries no stream of the kind
-         * @throws MediaException.Unsupported if no suitable codec is encodable
+         * @throws MediaException.Unsupported.MissingProvider if no suitable codec is encodable
          */
         private Codec pickEncoder(Optional<Codec> requested, List<Codec> preferred, Predicate<Codec> encodable,
                                   String kind) throws MediaException.Unsupported.MissingProvider {
@@ -1919,8 +1925,9 @@ final class AvTranscode {
          * @param track the input track
          * @return the plan
          * @throws IllegalArgumentException if the requested codec cannot be written to the container
-         * @throws MediaException.Unsupported if the stream must be copied but cannot be, or must be
-         * encoded and no encoder or decoder is available
+         * @throws MediaException.Unsupported.Feature if the stream must be copied but cannot be
+         * @throws MediaException.Unsupported.MissingProvider if the stream must be encoded and no encoder or
+         * decoder is available
          */
         private AudioPlan planAudio(AudioTrack track)
                 throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {
@@ -1986,7 +1993,9 @@ final class AvTranscode {
          * @throws IllegalArgumentException if the subtitles burned in come from a track the input lacks or
          * that is not a text subtitle track
          * @throws IOException if writing the sink fails
+         * @throws MediaException if the content cannot be handled
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
+         * @throws Cancellation.Canceled if cancellation was requested
          */
         private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks)
                 throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
@@ -2211,7 +2220,9 @@ final class AvTranscode {
          * @throws IllegalArgumentException if the options drop video or the container cannot carry it
          * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported if the options ask to copy the animation
+         * @throws MediaException if the content cannot be handled for another reason
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
+         * @throws Cancellation.Canceled if cancellation was requested
          */
         TranscodeResult runAnimation() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
             var settings = options.video();

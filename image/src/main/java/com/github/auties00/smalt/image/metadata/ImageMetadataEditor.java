@@ -96,6 +96,7 @@ public final class ImageMetadataEditor {
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      * edit
      * @throws MediaException.CapacityExceeded if the edited image exceeds what the format or an array stores
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] apply(byte[] image, ImageMetadataEdit edit) throws MediaException {
         Objects.requireNonNull(image, "image");
@@ -121,6 +122,7 @@ public final class ImageMetadataEditor {
      *                                      change
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit)
@@ -150,6 +152,7 @@ public final class ImageMetadataEditor {
      *                                      change
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void apply(Path file, ImageMetadataEdit edit)
@@ -170,6 +173,7 @@ public final class ImageMetadataEditor {
      * @throws NullPointerException if {@code image} is {@code null}
      * @throws MediaException.Malformed if the image structure is corrupt or ends early
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] stripLocation(byte[] image) throws MediaException {
         return apply(image, ImageMetadataEdit.stripLocation());
@@ -183,6 +187,7 @@ public final class ImageMetadataEditor {
      * @throws NullPointerException if {@code image} is {@code null}
      * @throws MediaException.Malformed if the image structure is corrupt or ends early
      * @throws MediaException.Unsupported if the format is not recognized or cannot be edited
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] stripAll(byte[] image) throws MediaException {
         return apply(image, ImageMetadataEdit.stripAll());
@@ -197,6 +202,7 @@ public final class ImageMetadataEditor {
      * @throws X if reading the input fails
      * @throws MediaException.Unsupported if the edit adds a C2PA manifest store to a format that
      * cannot hold one, or the format cannot store another change
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> EditPlan plan(ImageFile<X, Y> file,
@@ -248,6 +254,7 @@ public final class ImageMetadataEditor {
      * @param edit the edit to apply
      * @return the change, with the new block when replaced
      * @throws MediaException.CapacityExceeded if a JPEG file's new block does not fit a segment
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private static Change<byte[]> resolveExif(ImageMetadata current, ImageMetadataEdit edit) throws MediaException {
         var original = current.rawExif();

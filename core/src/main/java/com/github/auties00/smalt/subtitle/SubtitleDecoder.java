@@ -261,6 +261,7 @@ public final class SubtitleDecoder {
      * @throws IllegalStateException if the track is a TTML track, whose packets hold several cues, or a caption
      * track, whose cues end at later packets ({@link #decodeAll(Packet)})
      * @throws MediaException.Malformed if the packet's subtitle data is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public SubtitleCue decode(Packet packet) throws MediaException {
         return decode(packet, markup());
@@ -277,6 +278,7 @@ public final class SubtitleDecoder {
      * @throws IllegalStateException if the track is a TTML track, whose packets hold several cues, or a caption
      * track
      * @throws MediaException.Malformed if the packet's subtitle data is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public SubtitleCue decode(Packet packet, SubtitleMarkup markup) throws MediaException {
         Objects.requireNonNull(packet, "packet");
@@ -299,6 +301,7 @@ public final class SubtitleDecoder {
      * the document, cut to the packet's span, for TTML, the cues that end at the packet for a caption track
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
      * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<SubtitleCue> decodeAll(Packet packet) throws MediaException {
         return decodeAll(packet, markup());
@@ -312,6 +315,7 @@ public final class SubtitleDecoder {
      * @return the cues in start order; in ASS, two for a 3GPP sample that scrolls in and out with a scroll delay
      * @throws MediaException.Malformed if a TTML packet is not a well-formed document
      * @throws MediaException.LimitExceeded if a TTML packet is a document above the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public List<SubtitleCue> decodeAll(Packet packet, SubtitleMarkup markup) throws MediaException {
         Objects.requireNonNull(packet, "packet");

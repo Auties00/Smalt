@@ -321,7 +321,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
     /**
      * Constructs a reader positioned at the start of the datastream.
      *
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @param limits the limits bounding metadata allocations
      * @param extractProfile whether the ICC profile is decompressed
      */
@@ -474,7 +474,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
      *
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the datastream violates a rule described on the class
-     * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
+     * @throws MediaException.Unsupported.Feature if an unknown critical chunk precedes the image data
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     void readPrelude()
@@ -603,6 +604,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the chunk is truncated, or its CRC does not match and
      * {@code critical} is {@code true}
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     byte[] readChunk(boolean critical) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
@@ -631,7 +633,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
     /**
      * Skips an ancillary chunk this reader does not interpret, or rejects a critical one.
      *
-     * @throws MediaException.Unsupported if the current chunk is critical
+     * @throws MediaException.Unsupported.Feature if the current chunk is critical
      */
     void skipUnknown() throws MediaException.Unsupported.Feature {
         if (PngChunks.isCritical(chunkType)) {
@@ -714,7 +716,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a chunk is truncated, a CRC or sequence check fails,
      * or the chunk layout is invalid
-     * @throws MediaException.Unsupported if an unknown critical chunk interrupts the stream
+     * @throws MediaException.Unsupported.Feature if an unknown critical chunk interrupts the stream
      * @throws Y if the thread is interrupted while it waits for the input
      */
     int readImageData(byte[] buffer, int offset, int length)
@@ -794,7 +796,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      *
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a chunk is truncated or a check fails
-     * @throws MediaException.Unsupported if an unknown critical chunk interrupts the stream
+     * @throws MediaException.Unsupported.Feature if an unknown critical chunk interrupts the stream
      * @throws Y if the thread is interrupted while it waits for the input
      */
     void drainImageData() throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {
@@ -819,7 +821,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
      *
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if any rule is violated or a chunk is truncated
-     * @throws MediaException.Unsupported if an unknown critical chunk follows the image data
+     * @throws MediaException.Unsupported.Feature if an unknown critical chunk follows the image data
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     void validateAnimation()
@@ -919,6 +922,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the chunk is a duplicate, or invalid for an
      * indexed-color image
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private void readPalette() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {

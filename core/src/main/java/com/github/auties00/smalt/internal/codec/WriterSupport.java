@@ -48,7 +48,7 @@ public final class WriterSupport {
      * @return the codec
      * @throws IllegalArgumentException if the profile cannot carry the requested codec, or carries no
      * track of the kind
-     * @throws MediaException.Unsupported if no encoder is available for the codec
+     * @throws MediaException.Unsupported.MissingProvider if no encoder is available for the codec
      */
     public static Codec codec(Optional<Codec> requested, OutputContainer container, List<Codec> defaults,
                               Predicate<Codec> encodable, String kind)
@@ -82,7 +82,7 @@ public final class WriterSupport {
      * @param encodable whether an encoder is available for a codec
      * @return the codec
      * @throws IllegalArgumentException if no codec was requested
-     * @throws MediaException.Unsupported if no encoder is available for the codec
+     * @throws MediaException.Unsupported.MissingProvider if no encoder is available for the codec
      */
     public static Codec codec(Optional<Codec> requested, Predicate<Codec> encodable)
             throws MediaException.Unsupported.MissingProvider {
@@ -98,7 +98,7 @@ public final class WriterSupport {
      *
      * @param muxer the muxer about to receive the track
      * @param tags the tags, which need no support when empty
-     * @throws MediaException.Unsupported if the tags are not empty and the muxer cannot store tags
+     * @throws MediaException.Unsupported.Feature if the tags are not empty and the muxer cannot store tags
      */
     public static void requireTags(Muxer muxer, MediaTags tags) throws MediaException.Unsupported.Feature {
         if (!tags.isEmpty() && !muxer.supportsTags()) {
@@ -113,6 +113,8 @@ public final class WriterSupport {
      * @param muxer the muxer whose track is declared
      * @param tags the tags, which are not written when empty
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void writeTags(Muxer muxer, MediaTags tags) throws IOException, MediaException.Unsupported,
@@ -126,9 +128,10 @@ public final class WriterSupport {
      * Declares the track of a writer, whose codec configuration the writer's own encoder made.
      *
      * @param muxer the muxer of the writer
-     * @param track the track
+     * @param track the track to add
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the muxer cannot carry the track under its options
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static void addTrack(Muxer muxer, Track track) throws IOException, MediaException.Unsupported,
@@ -144,10 +147,11 @@ public final class WriterSupport {
      * Writes a packet the writer's own encoder made.
      *
      * @param muxer the muxer of the writer
-     * @param packet the packet
+     * @param packet the packet to write
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the packet changes the codec configuration and the muxer cannot store
      * the change
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what the container can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */

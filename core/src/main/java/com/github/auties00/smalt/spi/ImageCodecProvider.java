@@ -86,6 +86,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the headers are corrupt or end early
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the headers exceed the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     default ImageInfo probe(MemoryMediaSource source) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
@@ -105,6 +106,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the headers are corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -130,6 +132,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the image is corrupt or ends early
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     default DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no format");
@@ -149,6 +152,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException, MediaException,
@@ -195,6 +199,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
@@ -222,6 +227,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Malformed if the image is corrupt
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,

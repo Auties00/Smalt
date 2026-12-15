@@ -269,6 +269,7 @@ public final class JpegReconstructor {
      * @return the EXIF and XMP lengths, in that order, 0 for a kind the original JPEG file did not
      * hold
      * @throws MediaException.Malformed if the box header is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static long[] metadataLengths(byte[] jbrd, MediaLimits limits) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -284,6 +285,7 @@ public final class JpegReconstructor {
      * @return the JPEG file
      * @throws MediaException.Malformed if the box is invalid or does not match the codestream
      * @throws MediaException.LimitExceeded if the frame or the output exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) throws MediaException {
         var box = codestream.container().jbrd();

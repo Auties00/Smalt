@@ -52,7 +52,7 @@ public final class QuickTimeCompressedMovie {
      * @return the uncompressed {@code moov} atom, header included
      * @throws MediaException.Malformed if an atom is missing or the zlib stream is corrupt or does not hold one
      * {@code moov} atom of the declared size
-     * @throws MediaException.Unsupported if the movie is compressed with another algorithm than zlib
+     * @throws MediaException.Unsupported.Feature if the movie is compressed with another algorithm than zlib
      * @throws MediaException.LimitExceeded if the uncompressed movie exceeds the byte limit
      */
     public static byte[] inflate(BoxCursor cmov, MediaLimits limits)

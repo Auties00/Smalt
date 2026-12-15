@@ -90,7 +90,7 @@ public final class HeifComponentPictures {
      * @throws IllegalArgumentException if a plane is deeper than 16 bits
      * @throws MediaException.Malformed if the planes do not fit the image size, a chroma
      * component lacks its pair, or an ink lacks the other two
-     * @throws MediaException.Unsupported if the components hold no color, or chroma of an
+     * @throws MediaException.Unsupported.Feature if the components hold no color, or chroma of an
      * unsupported subsampling
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
@@ -138,7 +138,7 @@ public final class HeifComponentPictures {
      * @return a {@link YuvPicture}, or a {@link Yuv16Picture} for components deeper than 8 bits
      * @throws MediaException.Malformed if the planes do not fit the image size or a chroma
      * component lacks its pair
-     * @throws MediaException.Unsupported if the components hold no color, or chroma of an
+     * @throws MediaException.Unsupported.Feature if the components hold no color, or chroma of an
      * unsupported subsampling
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
@@ -309,6 +309,7 @@ public final class HeifComponentPictures {
      * @return the red, green and blue planes, in this order, at the depth of the deepest ink
      * @throws MediaException.Malformed if an ink lacks the other two or a plane does not cover
      * the image
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private static HeifComponents.Plane[] inks(String name, HeifComponents components, MediaLimits limits)
             throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -483,7 +484,7 @@ public final class HeifComponentPictures {
      * @return the picture
      * @throws MediaException.Malformed if the planes do not fit the image size or a chroma
      * component lacks its pair
-     * @throws MediaException.Unsupported if the components hold no color model, or only some inks
+     * @throws MediaException.Unsupported.Feature if the components hold no color model, or only some inks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      */
     public static ChannelPicture toChannels(String name, HeifComponents components, boolean wide, ColorInfo color,

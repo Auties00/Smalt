@@ -51,7 +51,8 @@ final class MovieHeaderWriter {
      * a {@code STRUCT_C} of the simple or main profile nor a sequence header, no QuickTime sample entry stores the
      * frame layout of an uncompressed video track, an AMR track has more than one channel, or a
      * {@link Codec#DATA} track names no sample entry {@link DataEntries} writes
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an AAC, Opus, ALAC or FLAC
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.Malformed if an AAC, Opus, ALAC or FLAC
      * configuration is invalid
      */
     static void validateConfig(Track track) throws MediaException.Malformed, MediaException.Unsupported {

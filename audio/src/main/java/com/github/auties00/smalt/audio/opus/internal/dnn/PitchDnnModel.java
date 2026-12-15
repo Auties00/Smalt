@@ -44,7 +44,7 @@ final class PitchDnnModel {
      * Initializes the layers from a weight blob ({@code init_pitchdnn}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     PitchDnnModel(WeightBlob blob) {
         dense_if_upsampler_1 = LinearLayer.of(blob, "dense_if_upsampler_1_bias", "dense_if_upsampler_1_subias",

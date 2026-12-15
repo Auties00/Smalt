@@ -84,8 +84,9 @@ public final class CueMerger<X extends Exception> {
      * Adds the next cue, of a known duration, passing on the held-back cues that can no longer be joined.
      *
      * @param cue the cue, in start order
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws IOException if the receiver fails to write a cue
+     * @throws X if the receiver throws it
+     * @throws InterruptedException if the thread is interrupted while the receiver waits
      */
     public void offer(SubtitleCue cue) throws IOException, X, InterruptedException {
         offer(cue, false);
@@ -96,8 +97,9 @@ public final class CueMerger<X extends Exception> {
      *
      * @param cue the cue, in start order
      * @param open whether the cue's duration is unknown, so that it ends where the next cue starts
-     * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws IOException if the receiver fails to write a cue
+     * @throws X if the receiver throws it
+     * @throws InterruptedException if the thread is interrupted while the receiver waits
      */
     public void offer(SubtitleCue cue, boolean open) throws IOException, X, InterruptedException {
         var next = new Held(cue, open && cue.durationMicros() == 0);
@@ -150,8 +152,10 @@ public final class CueMerger<X extends Exception> {
 
     /**
      * Passes on the cues held back.
-     * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     *
+     * @throws IOException if the receiver fails to write a cue
+     * @throws X if the receiver throws it
+     * @throws InterruptedException if the thread is interrupted while the receiver waits
      */
     public void finish() throws IOException, X, InterruptedException {
         while (!pending.isEmpty()) {

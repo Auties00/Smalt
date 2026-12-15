@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.capture.internal.windows;
 
+import java.time.Duration;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceEvent;
 import com.github.auties00.smalt.capture.exception.CaptureException;
@@ -106,21 +108,10 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
         var watch = new WasapiNotifications(sink);
         SINKS.put(watch.object.address(), sink);
         watch.thread.start();
-        var interrupted = false;
-        while (true) {
-            try {
-                if (!watch.started.await(START_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)) {
-                    watch.close();
-                    throw new CaptureException.DeviceFailure("IMMDeviceEnumerator::RegisterEndpointNotificationCallback",
-                            "timed out registering for audio device notifications");
-                }
-                break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
-        }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
+        if (!Uninterruptible.await(watch.started, Duration.ofSeconds(START_TIMEOUT_SECONDS))) {
+            watch.close();
+            throw new CaptureException.DeviceFailure("IMMDeviceEnumerator::RegisterEndpointNotificationCallback",
+                    "timed out registering for audio device notifications");
         }
         if (watch.failure != null) {
             SINKS.remove(watch.object.address());
@@ -170,18 +161,7 @@ final class WasapiNotifications implements AudioBackend.DeviceWatch, Runnable {
         SINKS.remove(object.address());
         closing.countDown();
         if (Thread.currentThread() != thread) {
-            var interrupted = false;
-            while (thread.isAlive()) {
-                try {
-                    thread.join(2_000);
-                    break;
-                } catch (InterruptedException exception) {
-                    interrupted = true;
-                }
-            }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            Uninterruptible.join(thread, Duration.ofSeconds(2));
         }
     }
 

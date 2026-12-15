@@ -40,7 +40,7 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
      * @return the header, or {@code null} when the bytes are not a TIFF header (a missing or
      * truncated byte order mark, version or offset)
      * @throws X if reading the input fails
-     * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
+     * @throws MediaException.Unsupported.Feature if the header is a BigTIFF whose offsets are not 8 bytes
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> TiffHeader read(Input<X, Y, ?> input, long position)
@@ -57,7 +57,7 @@ public record TiffHeader(boolean little, boolean big, long firstIfd) {
      * @param offset the index of the byte order mark
      * @param length the number of bytes available from {@code offset}
      * @return the header, or {@code null} when the bytes are not a TIFF header
-     * @throws MediaException.Unsupported if the header is a BigTIFF whose offsets are not 8 bytes
+     * @throws MediaException.Unsupported.Feature if the header is a BigTIFF whose offsets are not 8 bytes
      */
     public static TiffHeader parse(byte[] data, int offset, int length) throws MediaException.Unsupported.Feature {
         if (offset < 0 || length < SIZE || offset + SIZE > data.length) {

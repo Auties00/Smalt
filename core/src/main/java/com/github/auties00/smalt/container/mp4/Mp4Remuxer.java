@@ -89,6 +89,7 @@ public final class Mp4Remuxer {
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException if reading the input or writing the output fails
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      * @see #remux(MediaSource, MediaSink, RemuxOptions)
      */
@@ -114,6 +115,7 @@ public final class Mp4Remuxer {
      * @throws MediaException.Unsupported if the input container is not recognized, it has no
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) throws IOException,
@@ -229,7 +231,7 @@ public final class Mp4Remuxer {
      * @param options the remux options
      * @param format the detected container
      * @return the track plans: the video track, then the audio tracks, then the subtitle tracks
-     * @throws MediaException.Unsupported if nothing can be copied or a codec cannot be stored
+     * @throws MediaException.Unsupported.Feature if nothing can be copied or a codec cannot be stored
      */
     private static List<Copy> prepare(Demuxer demuxer, RemuxOptions options, ContainerFormat format)
             throws MediaException.Unsupported.Feature {
@@ -302,7 +304,7 @@ public final class Mp4Remuxer {
      * @return {@link ContainerFormat#MP4}, {@link ContainerFormat#MATROSKA},
      * {@link ContainerFormat#MPEG_TS} or {@link ContainerFormat#OGG}
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the input is none of those
+     * @throws MediaException.Unsupported.Feature if the input is none of those
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static ContainerFormat detect(MediaSource input) throws IOException, MediaException.Unsupported.Feature,
@@ -439,7 +441,7 @@ public final class Mp4Remuxer {
      * @param format the input container
      * @param brand the output brand
      * @return the plan
-     * @throws MediaException.Unsupported if the codec cannot be stored or its configuration is
+     * @throws MediaException.Unsupported.Feature if the codec cannot be stored or its configuration is
      * missing
      */
     private static Copy prepareVideo(Track track, int id, ContainerFormat format, Mp4MuxerOptions.Brand brand)
@@ -470,7 +472,7 @@ public final class Mp4Remuxer {
      * @param format the input container
      * @param brand the output brand
      * @return the plan
-     * @throws MediaException.Unsupported if the codec cannot be stored or the configuration, sampling
+     * @throws MediaException.Unsupported.Feature if the codec cannot be stored or the configuration, sampling
      * rate or channel layout it needs is missing
      */
     private static Copy prepareAudio(Track track, int id, ContainerFormat format, Mp4MuxerOptions.Brand brand)
@@ -513,7 +515,7 @@ public final class Mp4Remuxer {
      * @param id the output identifier
      * @param brand the output brand
      * @return the plan
-     * @throws MediaException.Unsupported if the codec cannot be stored
+     * @throws MediaException.Unsupported.Feature if the codec cannot be stored
      */
     private static Copy prepareText(Track track, int id, Mp4MuxerOptions.Brand brand)
             throws MediaException.Unsupported.Feature {
@@ -530,7 +532,7 @@ public final class Mp4Remuxer {
      *
      * @param codec the codec of a selected track
      * @param brand the output brand
-     * @throws MediaException.Unsupported if it does not, naming the codec
+     * @throws MediaException.Unsupported.Feature if it does not, naming the codec
      */
     private static void checkCodec(Codec codec, Mp4MuxerOptions.Brand brand) throws MediaException.Unsupported.Feature {
         if (!Mp4Muxer.supports(brand, codec)) {
@@ -798,6 +800,7 @@ public final class Mp4Remuxer {
      * @param options the remux options
      * @param format the detected container
      * @return the plan, or {@code null} when the options do not select the track
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the track's codec cannot be stored in MP4
      */
     private static Copy adoptLate(Demuxer demuxer, Mp4Muxer muxer, List<Copy> copies, int trackId,

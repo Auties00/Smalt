@@ -166,7 +166,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @param channels the channel count the format declares
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the data does not start with a valid raw data block or ADIF header
-     * @throws MediaException.Unsupported if the object type has no raw data block element syntax
+     * @throws MediaException.Unsupported.Feature if the object type has no raw data block element syntax
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -404,7 +404,6 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * sample presented at {@code micros}, with its exact timestamp.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the end of the data is unknown
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override

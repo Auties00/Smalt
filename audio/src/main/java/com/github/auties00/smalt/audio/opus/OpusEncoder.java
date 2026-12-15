@@ -230,7 +230,6 @@ public final class OpusEncoder implements AudioEncoder {
      * @param options the settings
      * @throws IllegalArgumentException if the options ask for DRED with a channel mapping that codes more than one
      * stream
-     * @throws IllegalStateException if the DRED encoder's neural model cannot be loaded
      */
     public OpusEncoder(OpusEncoderOptions options) {
         this.options = Objects.requireNonNull(options, "options");
@@ -913,7 +912,6 @@ public final class OpusEncoder implements AudioEncoder {
      * @param millis the duration in milliseconds, a multiple of 10 from 0 (off) to 1040
      * @throws IllegalArgumentException if the value is out of range, or is positive for an encoder of more than one
      * stream
-     * @throws IllegalStateException if the DRED encoder's neural model cannot be loaded
      */
     public void setDredDurationMillis(int millis) {
         Checks.inRange("DRED duration", millis, 0, 1040);

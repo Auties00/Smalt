@@ -21,7 +21,7 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
     /**
      * Returns the output of a sink.
      *
-     * @param sink the sink
+     * @param sink the sink to write
      * @return the output, failing as the sink fails
      */
     static Output<IOException, InterruptedException> of(MediaSink sink) {
@@ -31,7 +31,7 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
     /**
      * Returns the output of a sink in memory.
      *
-     * @param sink the sink
+     * @param sink the sink to write
      * @return the output, which never fails
      */
     static Output<RuntimeException, RuntimeException> of(ByteArrayMediaSink sink) {
@@ -52,7 +52,7 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
     /**
      * Writes a {@link MediaSink}.
      *
-     * @param sink the sink
+     * @param sink the sink to write
      */
     record Sink(MediaSink sink) implements Output<IOException, InterruptedException> {
         @Override
@@ -64,7 +64,7 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
     /**
      * Writes a {@link ByteArrayMediaSink}.
      *
-     * @param sink the sink
+     * @param sink the sink to write
      */
     record Memory(ByteArrayMediaSink sink) implements Output<RuntimeException, RuntimeException> {
         @Override

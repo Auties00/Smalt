@@ -354,6 +354,8 @@ public final class SequenceReader implements AnimationReader {
         /**
          * Keeps copies of the decoded pictures that are due until they are read.
          *
+         * @throws MediaException.Malformed if the input is corrupt
+         * @throws MediaException.Unsupported if the input uses a feature that is not supported
          * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} pictures
          * would be held
          */
@@ -420,6 +422,7 @@ public final class SequenceReader implements AnimationReader {
          * @return {@code false} when the decoder was already flushed at the end of the track
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the decoder was flushed after a sample that cannot be read or fed
+         * @throws MediaException if the content cannot be handled for another reason
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         private boolean step() throws IOException, MediaException, InterruptedException {
@@ -529,6 +532,7 @@ public final class SequenceReader implements AnimationReader {
      * @throws MediaException.Unsupported if the color tracks of the file are coded with another
      * codec than HEVC or AVC
      * @throws MediaException.LimitExceeded if the canvas or the sample count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SequenceReader(MediaSource source, HeifFile file, MediaLimits limits, boolean highBitDepth)
@@ -591,7 +595,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the track
      * @throws MediaException.Malformed if the file has no picture or video track with samples
      * that is not an auxiliary track
-     * @throws MediaException.Unsupported if such a track exists but is coded with another codec
+     * @throws MediaException.Unsupported.Feature if such a track exists but is coded with another codec
      * than HEVC or AVC
      */
     static HeifMovie.Track requireColorTrack(HeifMovie movie)
@@ -737,6 +741,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the alpha picture, or {@code null} without an alpha track
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the alpha track has no picture for that sample
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private AlphaPicture alphaOf(ColorPicture next) throws IOException, MediaException, InterruptedException {
@@ -912,6 +917,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the picture
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the color track ends without outputting it
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private ColorPicture colorPicture(long index) throws IOException, MediaException, InterruptedException {
@@ -933,6 +939,7 @@ public final class SequenceReader implements AnimationReader {
      * @return the picture of the first frame
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sequence has no frame
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Picture readFirstPicture(boolean highBitDepth) throws IOException, MediaException, InterruptedException {

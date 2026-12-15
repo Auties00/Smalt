@@ -139,8 +139,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      *
      * @param mode the requested mode, or {@code null} for the device's active one
      * @return the running session
-     * @throws CaptureException if access is denied, the camera is gone or does not start
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if access is denied, the camera is gone or does not start
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
     static MacCameraSession open(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode)
@@ -159,8 +159,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
      * @param camera the camera to open
      * @param mode the requested mode, whose format is compressed
      * @return the session, whose samples {@link #packets()} queues
-     * @throws CaptureException if the camera cannot be opened
      * @throws CaptureException.Unsupported if the camera cannot capture in {@code mode}
+     * @throws CaptureException if the camera cannot be opened
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
     static MacCameraSession openCompressed(ObjcBridge bridge, CaptureDevice.Camera camera, CaptureMode mode)
@@ -225,7 +225,8 @@ final class MacCameraSession extends MacCaptureSession<YuvPicture, VideoCaptureS
     /**
      * Checks the camera permission, asking the user when it was never asked.
      *
-     * @throws CaptureException if access is denied or restricted, or the prompt is not answered
+     * @throws CaptureException.AccessDenied if access is denied or restricted
+     * @throws CaptureException.DeviceFailure if the prompt is not answered
      * @throws InterruptedException if the thread is interrupted while it waits for the camera
      */
     private static void authorize(ObjcBridge bridge) throws CaptureException.AccessDenied,

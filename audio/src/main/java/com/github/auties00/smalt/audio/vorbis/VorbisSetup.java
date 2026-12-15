@@ -113,7 +113,7 @@ final class VorbisSetup {
      * @param budget the allocation budget of the stream
      * @return the configuration
      * @throws MediaException.Malformed     if the lacing or a header is invalid
-     * @throws MediaException.Unsupported   if a header uses a reserved type
+     * @throws MediaException.Unsupported.Feature   if a header uses a reserved type
      * @throws MediaException.LimitExceeded if the stream exceeds the limits
      */
     static VorbisSetup parse(byte[] config, AllocationBudget budget)
@@ -153,7 +153,7 @@ final class VorbisSetup {
      * @param budget the allocation budget of the stream
      * @return the configuration
      * @throws MediaException.Malformed if a header is invalid
-     * @throws MediaException.Unsupported if a header uses a reserved type
+     * @throws MediaException.Unsupported.Feature if a header uses a reserved type
      * @throws MediaException.LimitExceeded if the stream exceeds the limits
      */
     static VorbisSetup parse(byte[] identification, byte[] comment, byte[] setup, AllocationBudget budget)
@@ -257,7 +257,7 @@ final class VorbisSetup {
      * @param residues the number of residues
      * @return the mapping
      * @throws MediaException.Malformed if the mapping is invalid
-     * @throws MediaException.Unsupported if the mapping type is reserved
+     * @throws MediaException.Unsupported.Feature if the mapping type is reserved
      */
     private static Mapping readMapping(BitReader reader, int channels, int floors, int residues)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

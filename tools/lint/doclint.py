@@ -24,6 +24,15 @@ Rules on comments (javadoc, block and line comments) of every */src/main/java fi
   pre-tag              <pre>
   dangling-doc         a doc comment that documents nothing (followed by another doc comment)
   ports-header         a package named in tools/notices that has no file with a "/* Ports" header
+Rules on code (comments and literals left out), which keep the exception rules of CLAUDE.md from regressing; their
+baseline is the audited set of sites and only shrinks:
+  catch-interrupted    a catch of InterruptedException (an alternative of a multi-catch included)
+  catch-runtime        a catch of RuntimeException
+  catch-throwable      a catch of Throwable
+  catch-exception      a catch of Exception
+  internal-unchecked-throw
+                       "throw new IllegalArgumentException" or "throw new IllegalStateException" in an internal package
+                       other than internal.check
 With --javadoc-log, the warnings and errors of the javadoc-check profile's doclint-all execution (doclint
 "all" on the exported API) count as rules javadoc-missing (a missing comment or tag) and javadoc-other.
 """
@@ -46,6 +55,16 @@ HISTORY = re.compile(r'\b(started as|now handles|originally|previously(?=,| (?:i
 LATIN = re.compile(r'\b(e\.g\.|i\.e\.)', re.I)
 PRE = re.compile(r'<pre\b', re.I)
 TAG = re.compile(r'^@(\w+)\s*(.*)$')
+CATCH = re.compile(r'\bcatch\s*\(([^)]*)\)')
+CAUGHT = {
+    'InterruptedException': 'catch-interrupted',
+    'RuntimeException': 'catch-runtime',
+    'Throwable': 'catch-throwable',
+    'Exception': 'catch-exception',
+}
+UNCHECKED_THROW = re.compile(r'\bthrow\s+new\s+(?:java\.lang\.)?(IllegalArgumentException|IllegalStateException)\b')
+INTERNAL = re.compile(r'(^|/)internal/')
+CHECKS = re.compile(r'(^|/)internal/check/')
 
 Finding = collections.namedtuple('Finding', 'rule path line message')
 
@@ -155,6 +174,53 @@ def check_doc(path, comment, report):
 SOURCE_CACHE = {}
 
 
+def code_only(source):
+    """Returns the source with comments and string, character and text-block literals blanked, lines kept."""
+    out = []
+    i, n = 0, len(source)
+    while i < n:
+        c = source[i]
+        if source.startswith('"""', i):
+            j = source.find('"""', i + 3)
+            while j != -1 and source[j - 1] == '\\' and source[j - 2] != '\\':
+                j = source.find('"""', j + 1)
+            j = n if j == -1 else j + 3
+        elif c == '"' or c == "'":
+            j = i + 1
+            while j < n and source[j] != c and source[j] != '\n':
+                j += 2 if source[j] == '\\' else 1
+            j = min(j + 1, n)
+        elif source.startswith('//', i):
+            j = source.find('\n', i)
+            j = n if j == -1 else j
+        elif source.startswith('/*', i):
+            j = source.find('*/', i + 2)
+            j = n if j == -1 else j + 2
+        else:
+            out.append(c)
+            i += 1
+            continue
+        out.append(re.sub(r'[^\n]', ' ', source[i:j]))
+        i = j
+    return ''.join(out)
+
+
+def check_code(rel, source, report):
+    code = code_only(source)
+    for m in CATCH.finditer(code):
+        line = code.count('\n', 0, m.start()) + 1
+        types = m.group(1).split()
+        # the declaration's last word is the variable; the alternatives are separated by '|'
+        names = ' '.join(types[:-1]).replace('|', ' ').split() if len(types) > 1 else []
+        for name in names:
+            rule = CAUGHT.get(name.rsplit('.', 1)[-1] if name.startswith('java.lang.') else name)
+            if rule:
+                report(rule, line, ' '.join(m.group(0).split()))
+    if INTERNAL.search(rel) and not CHECKS.search(rel):
+        for m in UNCHECKED_THROW.finditer(code):
+            report('internal-unchecked-throw', code.count('\n', 0, m.start()) + 1, m.group(1))
+
+
 def check_file(path, rel, findings):
     with open(path, encoding='utf-8', newline='') as f:
         source = f.read().replace('\r\n', '\n')
@@ -183,6 +249,7 @@ def check_file(path, rel, findings):
     for number in sorted(comment_lines):
         if number <= len(lines) and len(lines[number - 1]) > LIMIT:
             report('long-line', number, '%d characters' % len(lines[number - 1]))
+    check_code(rel, source, report)
     del SOURCE_CACHE[path]
     return source
 

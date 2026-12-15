@@ -119,6 +119,7 @@ public final class Thumbnails {
      * not decodable, or the time lies past the last frame of a video that declares a longer
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Thumbnail at(MediaSource source, long micros) throws IOException, MediaException,
@@ -144,6 +145,7 @@ public final class Thumbnails {
      * not decodable, or the time lies past the last frame of a video that declares a longer
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws IOException,
@@ -168,6 +170,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #at(MediaSource, long)
      */
     public static Thumbnail at(byte[] data, long micros) throws MediaException {
@@ -186,6 +189,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Thumbnail at(byte[] data, long micros, ThumbnailOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -206,6 +210,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the file is neither a video nor an image, or its codec
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Thumbnail at(Path file, long micros) throws IOException, MediaException, InterruptedException {
@@ -225,6 +230,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the file is neither a video nor an image, or its codec
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws IOException, MediaException,
@@ -249,6 +255,7 @@ public final class Thumbnails {
      * not decodable, or it declares no duration and either has no timestamps to measure one from or
      * is a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Thumbnail> evenly(MediaSource source, int count) throws IOException, MediaException,
@@ -269,6 +276,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the file is neither a video nor an image, its codec is
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Thumbnail> evenly(Path file, int count) throws IOException, MediaException,
@@ -291,6 +299,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the file is neither a video nor an image, its codec is
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws IOException,
@@ -330,6 +339,7 @@ public final class Thumbnails {
      * or a picture's time lies past the last frame of a video that declares a longer duration and is
      * read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<Thumbnail> evenly(MediaSource source, int count, ThumbnailOptions options)
@@ -376,6 +386,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #evenly(MediaSource, int)
      */
     public static List<Thumbnail> evenly(byte[] data, int count) throws MediaException {
@@ -395,6 +406,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the input is neither a video nor an image, or its codec is not decodable,
      * or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<Thumbnail> evenly(byte[] data, int count, ThumbnailOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -424,6 +436,7 @@ public final class Thumbnails {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the source reads its input once, so that measuring it
      * would release the bytes the reader of the video still needs
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) throws IOException,
@@ -535,7 +548,7 @@ public final class Thumbnails {
      * @param count the number of pictures
      * @param durationMicros the duration of the video in microseconds
      * @param options the frame choice
-     * @throws MediaException.Unsupported if the video cannot seek and
+     * @throws MediaException.Unsupported.Feature if the video cannot seek and
      * {@link ThumbnailOptions#bestFrame()} examines frames up to or past the time of the next picture
      */
     static void checkForwardReading(boolean seekable, int count, long durationMicros, ThumbnailOptions options)
@@ -635,6 +648,7 @@ public final class Thumbnails {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no seek finds a frame
      * @throws MediaException.Unsupported if the source reads its input once
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options)
@@ -807,7 +821,10 @@ public final class Thumbnails {
      * @param sampleAspect the sample aspect ratio in coded orientation, or {@code null} for square samples
      * @param options the box, filter and orientation policy
      * @return the thumbnail picture
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the thumbnail of a stretched picture exceeds the options' limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static RgbaPicture finish(Picture picture, Orientation orientation, Rational sampleAspect, ThumbnailOptions options)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

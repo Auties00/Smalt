@@ -8,10 +8,13 @@ built on LLVM's libFuzzer. A fuzz target is a JUnit `@FuzzTest` method taking a 
 ## The contract
 
 A target hands its input to one Smalt entry point through `FuzzRun.step` (testkit `testkit.fuzz`, in core's test
-jar). The only exception that entry point may throw is a `MediaException` (a `CaptureException` for the
-protocol parsers of `capture`); anything else escaping the target is a
-finding: an unchecked exception, an `AssertionError` from a check of the output (an empty picture, an audio buffer
-whose planes do not match its layout, a tag written and not read back), `OutOfMemoryError` or `StackOverflowError`.
+jar). Only two checked exceptions may escape a decoder, demuxer or parser: a `MediaException`, for content that is
+malformed, unsupported or over a limit (a `CaptureException` for the protocol parsers of `capture`), and an
+`IOException`, which over a target's in-memory input is the `EOFException` of a read that runs past its end. Both
+reject the input and the run goes on. Anything else escaping the target is a finding: an unchecked exception, an
+`AssertionError` from a check of the output (an empty picture, an audio buffer whose planes do not match its layout,
+a tag written and not read back), `OutOfMemoryError` or `StackOverflowError`. No target is interrupted, so an
+`InterruptedException` escaping one is a finding too.
 
 Nothing in Smalt catches a runtime exception or an `Error` to report it as a media failure: explicit validation
 of what the input declares is the only source of `MediaException.Malformed`, so an `IllegalArgumentException`, an
@@ -95,8 +98,9 @@ in the artifacts of a ClusterFuzzLite run (the `crash-*` files of the failed job
    still fails to `target/fuzz/<target>/minimized/`.
 3. Save it: `python tools/fuzz/fuzz.py save image:ImageFuzzTest.jpeg target/fuzz/smalt_image_ImageFuzzTest_jpeg/minimized/crash-1234 --name truncated-huffman-table.jpg`
    copies it to `fuzz-regressions`, where every build replays it. Give it a name that says what it exercises.
-4. Fix the code so the input raises a `MediaException` (or decodes), add a focused unit test next to the code,
-   and run the module's `FuzzRegressionTest`.
+4. Fix the code so that explicit validation rejects the input with a `MediaException` (or it decodes), add a focused
+   unit test next to the code, and run the module's `FuzzRegressionTest`. Never catch the runtime exception the input
+   raised to relabel it: `Fuzz.check` turns such a rejection back into a finding.
 
 ## Seeds
 

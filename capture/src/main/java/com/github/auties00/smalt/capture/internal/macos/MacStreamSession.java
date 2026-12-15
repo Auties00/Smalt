@@ -249,10 +249,10 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      *
      * @param options the capture options
      * @return the running session
-     * @throws CaptureException if the permission is missing, the screen or a left-out window is gone, or
-     * the stream does not start
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the sound is
      * asked for before macOS 13
+     * @throws CaptureException if the permission is missing, the screen or a left-out window is gone, or
+     * the stream does not start
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Sdr open(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options)
@@ -270,10 +270,10 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      *
      * @param options the capture options
      * @return the running session
-     * @throws CaptureException if the permission is missing, the screen or a left-out window is gone, or
-     * the stream does not start
      * @throws CaptureException.Unsupported if this macOS is older than 15, the captured area is smaller than
      * 2x2 pixels, or the sound is asked for before macOS 13
+     * @throws CaptureException if the permission is missing, the screen or a left-out window is gone, or
+     * the stream does not start
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Hdr openHdr(ObjcBridge bridge, CaptureDevice.Screen screen, ScreenCaptureOptions options)
@@ -327,10 +327,10 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      *
      * @param options the capture options
      * @return the running session
-     * @throws CaptureException if the permission is missing, the window is gone, or the stream does not
-     * start
      * @throws CaptureException.Unsupported if the captured area is smaller than 2x2 pixels, or the sound is
      * asked for before macOS 13
+     * @throws CaptureException if the permission is missing, the window is gone, or the stream does not
+     * start
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     static Sdr open(ObjcBridge bridge, CaptureDevice.Window window, ScreenCaptureOptions options)
@@ -381,7 +381,7 @@ abstract sealed class MacStreamSession<P extends Picture, F> extends MacCaptureS
      * @param content the shareable content
      * @param windows the windows to leave out
      * @return the autoreleased array
-     * @throws CaptureException if a window is not a macOS window or no longer exists
+     * @throws CaptureException.DeviceUnavailable if a window is not a macOS window or no longer exists
      */
     private static MemorySegment excludedWindows(MemorySegment content, List<CaptureDevice.Window> windows)
             throws CaptureException.DeviceUnavailable {

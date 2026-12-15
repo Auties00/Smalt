@@ -718,6 +718,7 @@ public final class OggMuxer implements Muxer {
      *
      * @throws IllegalStateException if no track was declared
      * @throws IOException if writing the sink fails
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void start() throws IOException, MediaException.CapacityExceeded, InterruptedException {

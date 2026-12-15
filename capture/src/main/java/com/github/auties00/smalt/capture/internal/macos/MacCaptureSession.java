@@ -164,6 +164,7 @@ abstract sealed class MacCaptureSession<P extends Picture, F>
      * Returns the next frame, waiting for it and checking the health of the device meanwhile.
      *
      * @return the frame, or {@code null} once the session is closed or the device stopped
+     * @throws CaptureException if the device fails
      * @throws InterruptedException if the calling thread is interrupted while waiting
      */
     public F read() throws CaptureException, InterruptedException {

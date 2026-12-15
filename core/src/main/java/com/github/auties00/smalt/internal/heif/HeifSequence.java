@@ -144,6 +144,7 @@ public final class HeifSequence {
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet nextColor() throws IOException, MediaException, InterruptedException {
@@ -157,6 +158,7 @@ public final class HeifSequence {
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet nextAlpha() throws IOException, MediaException, InterruptedException {
@@ -169,6 +171,7 @@ public final class HeifSequence {
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet peekColor() throws IOException, MediaException, InterruptedException {
@@ -186,6 +189,7 @@ public final class HeifSequence {
      * @throws IOException if reading the source fails
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxFrames()} samples
      * would be held back
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet peekAlpha() throws IOException, MediaException, InterruptedException {
@@ -214,6 +218,7 @@ public final class HeifSequence {
      * @param micros the presentation time the demuxer seeks to, in microseconds
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

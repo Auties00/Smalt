@@ -62,6 +62,7 @@ public final class JpegEncoding {
      * do not fit the picture: a point transform not below the automatic precision, sampling factors that do
      * not divide the largest ones or give an MCU of more than 10 data units, a progressive bit position
      * beyond the precision's limit, or a lossless restart interval that is not a whole number of MCU rows
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
      */
     public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.Unsupported,
@@ -156,7 +157,7 @@ public final class JpegEncoding {
      * @param options the settings
      * @return the payloads, in order, possibly none
      * @throws IllegalArgumentException if the XMP packet is too large for one segment and does not parse
-     * @throws MediaException.LimitExceeded if the XMP packet cannot be split to fit
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static List<byte[]> metadataPayloads(JpegEncoderOptions options) throws MediaException.CapacityExceeded {
         var payloads = new ArrayList<byte[]>();

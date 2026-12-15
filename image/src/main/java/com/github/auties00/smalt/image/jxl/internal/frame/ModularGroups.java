@@ -121,6 +121,7 @@ public final class ModularGroups {
      * @param br the bitstream of the LF group section, positioned at its modular data
      * @param lfGroup the LF group index
      * @throws MediaException.Malformed if the data is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void decodeLfGroup(JxlBitReader br, int lfGroup) throws MediaException.Malformed,
             MediaException.LimitExceeded {
@@ -138,6 +139,7 @@ public final class ModularGroups {
      * @param pass the pass index
      * @param group the group index
      * @throws MediaException.Malformed if the data is invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public void decodePassGroup(JxlBitReader br, int pass, int group) throws MediaException.Malformed,
             MediaException.LimitExceeded {

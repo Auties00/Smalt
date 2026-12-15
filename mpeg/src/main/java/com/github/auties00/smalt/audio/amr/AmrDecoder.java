@@ -363,7 +363,6 @@ public final class AmrDecoder implements AudioDecoder {
      * @param data the packet
      * @param offset the offset of the payload
      * @param length the payload bytes available
-     * @throws MediaException.Malformed if the frame decoder fails on the payload
      */
     private void decodeFrame(int channel, int type, boolean quality, byte[] data, int offset, int length) {
         frames[channel].decode(type, quality, data, offset, length, pcm[channel], 0);

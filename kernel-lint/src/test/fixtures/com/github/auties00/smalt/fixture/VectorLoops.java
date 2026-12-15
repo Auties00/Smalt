@@ -58,7 +58,7 @@ final class VectorLoops {
     static void handlerInLoop(int[] a) {
         for (var i = 0; i < 4; i++) {
             try {
-                INTS.cast(IntVector.fromArray(S, a, i)).intoArray(a, 0);
+                INTS.cast(IntVector.fromArray(S, a, i)).intoArray(a, 0); // expect: kernel-handler
             } catch (IndexOutOfBoundsException exception) {
                 INTS.cast(IntVector.zero(S)).intoArray(a, 0);
             }

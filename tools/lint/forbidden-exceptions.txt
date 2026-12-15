@@ -1,0 +1,7 @@
+# The exception model's bans (CLAUDE.md, Rules), checked by forbidden-apis in verify over the main and the test code.
+
+@defaultMessage [unchecked-io] an I/O failure is the IOException it is: declare it, never wrap it in an UncheckedIOException
+java.io.UncheckedIOException
+
+@defaultMessage [cancellation] an interrupt is InterruptedException and a canceled transcode is an outcome (TranscodeOutcome.Canceled), never a CancellationException
+java.util.concurrent.CancellationException

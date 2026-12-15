@@ -107,7 +107,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
      * @throws Y if the thread is interrupted while it waits for the input
      */
-    public TiffPage page(int index) throws X, MediaException, Y {
+    public TiffPage page(int index) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         Objects.checkIndex(index, pages.length);
         if (pages[index] == null) {
             pages[index] = TiffPage.of(index, file.pages().get(index));
@@ -130,7 +130,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the values of an entry exceed the byte limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
-    public List<TiffTag> tags(int index) throws X, MediaException, Y {
+    public List<TiffTag> tags(int index) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
         Objects.checkIndex(index, pages.length);
         var directory = file.pages().get(index);
         var tags = new ArrayList<TiffTag>(directory.count());
@@ -515,6 +515,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * unless {@code highBitDepth} is set
      * @throws MediaException.Unsupported if the page has no such profile, or the profile does not convert
      * to sRGB
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private static DecodedImage inksToSrgb(DecodedImage image, int inks, boolean highBitDepth)
             throws MediaException

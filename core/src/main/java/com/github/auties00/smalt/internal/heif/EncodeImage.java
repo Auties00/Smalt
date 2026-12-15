@@ -56,6 +56,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param premultiplied whether color is stored premultiplied by alpha
      * @return the prepared image
      * @throws MediaException.Unsupported if the color description cannot be applied
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static EncodeImage of(String codec, Picture picture, ChromaFormat format, int bitDepth,
                                  ColorInfo rgbColor, boolean lossless, boolean premultiplied)

@@ -680,7 +680,7 @@ final class Wasapi {
      * Creates an auto-reset event, initially not signaled.
      *
      * @return the event handle, which the caller closes
-     * @throws CaptureException if the event cannot be created
+     * @throws CaptureException.DeviceFailure if the event cannot be created
      */
     static MemorySegment createEvent() throws CaptureException.DeviceFailure {
         MemorySegment handle;

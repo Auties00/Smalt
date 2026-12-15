@@ -64,6 +64,7 @@ public final class AssDemuxer extends CueFileDemuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with a {@code [Script Info]} section
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AssDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -78,6 +79,7 @@ public final class AssDemuxer extends CueFileDemuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file does not start with a {@code [Script Info]} section
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AssDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,

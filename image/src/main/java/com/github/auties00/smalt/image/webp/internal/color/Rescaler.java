@@ -205,7 +205,8 @@ public final class Rescaler {
      * @param limits the limits checked before allocating the output
      * @return the RGBA samples, {@code width * 4} bytes per row; the alpha is 255 without an alpha
      * plane
-     * @throws MediaException.Unsupported if the picture is not 4:2:0
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the picture is not 4:2:0
      * @throws MediaException.LimitExceeded if the output exceeds the limits
      */
     public static byte[] lossy(YuvPicture picture, int width, int height, MediaLimits limits)
@@ -285,6 +286,7 @@ public final class Rescaler {
      * @param height the output height, positive
      * @param limits the limits checked before allocating the output
      * @return the RGBA samples, {@code width * 4} bytes per row
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the output exceeds the limits
      */
     public static byte[] lossless(byte[] rgba, int srcWidth, int srcHeight, int width, int height,

@@ -223,6 +223,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the {@code OpusHead} is missing or corrupt
      * @throws MediaException.Unsupported if the header uses an unsupported version
      * @throws MediaException.LimitExceeded if the channel count exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public OpusDecoder(AudioTrack track) throws MediaException {
         this(track, OpusDecoderOptions.defaults());
@@ -238,6 +239,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the {@code OpusHead} is missing or corrupt
      * @throws MediaException.Unsupported if the header uses an unsupported version
      * @throws MediaException.LimitExceeded if the channel count of the header exceeds the options' limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public OpusDecoder(AudioTrack track, OpusDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
@@ -794,6 +796,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int maxFrameSize)
             throws MediaException {
@@ -823,6 +826,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int maxFrameSize)
             throws MediaException {
@@ -850,6 +854,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public int decode(byte[] packet, int offset, int length, int[] pcm, int pcmOffset, int maxFrameSize)
             throws MediaException {
@@ -894,6 +899,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public int recover(byte[] nextPacket, int offset, int length, short[] pcm, int pcmOffset, int frameSize)
             throws MediaException {
@@ -923,6 +929,7 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public int recover(byte[] nextPacket, int offset, int length, float[] pcm, int pcmOffset, int frameSize)
             throws MediaException {

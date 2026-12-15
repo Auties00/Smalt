@@ -86,6 +86,8 @@ final class ImageHeaders {
      * @return the picture description
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the headers are corrupt or declare no picture size
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> Header read(Input<X, Y, ?> source, ImageFormat format)
@@ -557,7 +559,9 @@ final class ImageHeaders {
      * @param from the offset of the first byte, in the input and in {@code head}
      * @param head the header bytes
      * @param to the offset after the last byte
+     * @throws X if reading the input fails
      * @throws MediaException.Malformed if the input ends inside the header
+     * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> void readHead(Input<X, Y, ?> source, int from,
                                                                             byte[] head, int to)

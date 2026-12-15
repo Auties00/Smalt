@@ -78,8 +78,8 @@ record ContentEncoding(long order, long scope, long algorithm, byte[] settings, 
      * @param encoding the element data
      * @return the encoding
      * @throws MediaException.Malformed if an encryption names no key
-     * @throws MediaException.Unsupported if the encoding encrypts other than with WebM's AES-CTR, encrypts the codec
-     * private data, or uses an unsupported compression algorithm
+     * @throws MediaException.Unsupported.Feature if the encoding encrypts other than with WebM's AES-CTR, encrypts the
+     * codec private data, or uses an unsupported compression algorithm
      */
     static ContentEncoding parse(EbmlCursor encoding)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

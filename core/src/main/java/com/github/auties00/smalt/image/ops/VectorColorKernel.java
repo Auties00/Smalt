@@ -274,12 +274,11 @@ final class VectorColorKernel implements ColorKernel {
                 end = vectorEnd(2, Math.min(width - 8, 2 * (chromaWidth - 7)));
                 fancyH(y, yOff, u, v, cOff, a, alphaOffset, dst, dOff, m, end);
             }
-            case CHROMA_FANCY_HV -> {
+            default -> { // CHROMA_FANCY_HV; the mode is not checked (ColorKernel)
                 start = 2;
                 end = vectorEnd(2, Math.min(width - 8, 2 * (chromaWidth - 7)));
                 fancyHV(y, yOff, u, v, cOff, farOff, a, alphaOffset, dst, dOff, m, end);
             }
-            default -> throw new IllegalArgumentException("unknown chroma mode " + mode);
         }
         if (end <= start) {
             SCALAR.yuvToRgbaRange(y, yOff, u, v, cOff, farOff, alpha, aOff, dst, dOff, width, mode, m, 0, width);

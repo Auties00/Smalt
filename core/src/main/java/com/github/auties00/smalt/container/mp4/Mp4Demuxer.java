@@ -603,6 +603,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted with a default key, which the default options do not
      * give
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Mp4Demuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -618,9 +619,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.Malformed if the file is not an ISO base media file or is corrupt
      * @throws MediaException.Unsupported if a track is encrypted with a scheme this demuxer lacks, or names no default
      * key and the options give no decryption key
-     * @throws MediaException.MissingKey if a track is encrypted with a default key and the options give no
-     * decryption key
+     * @throws MediaException.MissingKey if a track is encrypted with a default key and the options give no decryption
+     * key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Mp4Demuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -824,10 +826,10 @@ public final class Mp4Demuxer implements Demuxer {
      * whose samples are decrypted or passed through encrypted.
      *
      * @param tracks every track of the movie
-     * @throws MediaException.Unsupported if a track is protected without a default key, the encryption is not kept
-     * and the keys are {@link DecryptionKeys#none()}
-     * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and
-     * the keys are {@link DecryptionKeys#none()}
+     * @throws MediaException.Unsupported.Feature if a track is protected without a default key, the encryption is not
+     * kept and the keys are {@link DecryptionKeys#none()}
+     * @throws MediaException.MissingKey if a track is protected with a default key, the encryption is not kept and the
+     * keys are {@link DecryptionKeys#none()}
      */
     private void checkKeys(List<Mp4Track> tracks) throws MediaException.Unsupported.Feature, MediaException.MissingKey {
         for (var track : tracks) {
@@ -917,7 +919,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param index the index of the sample in the track's samples
      * @return the encryption, or {@code null} for a clear sample
      * @throws MediaException.Malformed if the sample's initialization vector is missing
-     * @throws MediaException.Unsupported if the sample is protected with several keys
+     * @throws MediaException.Unsupported.Feature if the sample is protected with several keys
      */
     private SampleEncryption sampleEncryption(Mp4Track track, int index)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -979,8 +981,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param data the array holding the sample
      * @param offset the index of its first byte
      * @param length its size in bytes
-     * @throws MediaException.Malformed if the sample's initialization vector or subsample map is missing or does
-     * not fit the sample
+     * @throws MediaException.Malformed if the sample's initialization vector or subsample map is missing or does not
+     * fit the sample
      * @throws MediaException.MissingKey if the keys do not know the sample's key
      */
     private void decrypt(Mp4Track track, int index, byte[] data, int offset, int length)
@@ -1431,6 +1433,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param box the offset, header size, size and type of the box
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box is damaged or is not a gzip stream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void addCompressedIndex(long[] box) throws IOException, MediaException.Malformed,
@@ -1456,6 +1459,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param tracks every track of the movie
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box is corrupt or a compressed one is not a gzip stream
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -1559,6 +1563,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param type {@link BoxTypes#EMSG}, {@link BoxTypes#SIDX}, or {@link BoxTypes#PRFT} or {@link BoxTypes#SSIX},
      * which {@link #readIndexBox} reads
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if an {@code emsg}, {@code prft} or {@code ssix} box exceeds the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -1606,6 +1611,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param size the size of the box
      * @param type {@link BoxTypes#PRFT} or {@link BoxTypes#SSIX}
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
@@ -2518,8 +2524,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param index the index of the sample in its track
      * @return the change to signal, or {@code null} when nothing changes
      * @throws MediaException.Malformed if the sample's description failed to parse
-     * @throws MediaException.Unsupported if the sample's description describes media of another kind than the
-     * track's
+     * @throws MediaException.Unsupported if the sample's description describes media of another kind than the track's
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private DescriptionChange descriptionChange(int trackIndex, int index) throws MediaException {
         var track = active[trackIndex];
@@ -2722,6 +2728,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a sample lies outside the file
      * @throws MediaException.LimitExceeded if a sample exceeds the allocation limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     boolean readSample(SampleInfo info) throws IOException, MediaException, InterruptedException {
@@ -2904,6 +2911,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param tracks every track of the movie
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a {@code moof} is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void indexFragments(long from, List<Mp4Track> tracks) throws IOException, MediaException.Malformed,
@@ -2954,8 +2963,9 @@ public final class Mp4Demuxer implements Demuxer {
      * not kept while the samples are read.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if the {@code moof} is corrupt, or a compressed box is not a
-     * gzip stream
+     * @throws MediaException.Malformed if the {@code moof} is corrupt, or a compressed box is not a gzip stream
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void loadFragment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
@@ -3068,7 +3078,6 @@ public final class Mp4Demuxer implements Demuxer {
      * @param target the destination, at least {@code size} bytes long
      * @param size the sample size in bytes
      * @throws IOException if reading the source fails
-     * @throws MediaException.Malformed if the source ends inside the sample
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void readDirect(long offset, byte[] target, int size) throws IOException, InterruptedException {

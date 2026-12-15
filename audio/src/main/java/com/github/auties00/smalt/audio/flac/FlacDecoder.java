@@ -286,6 +286,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the codec configuration is present but is not a valid
      * {@code STREAMINFO}
      * @throws MediaException.LimitExceeded if {@code STREAMINFO} exceeds {@link MediaLimits#DEFAULT}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public FlacDecoder(AudioTrack track) throws MediaException {
         this(track, AudioDecoderOptions.defaults());
@@ -308,6 +309,7 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the codec configuration is present but is not a valid
      * {@code STREAMINFO}
      * @throws MediaException.LimitExceeded if {@code STREAMINFO} exceeds the options' limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public FlacDecoder(AudioTrack track, AudioDecoderOptions options) throws MediaException {
         this(track, options.limits(), options.verifyIntegrity());
@@ -408,6 +410,8 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @return whether a block was due, which is then decoded into {@link #samples}
      * @throws IllegalStateException if concealed blocks are due
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private boolean takeExact() throws MediaException.Malformed, MediaException.LimitExceeded {
         if (concealing > 0) {
@@ -683,6 +687,7 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @param packet the packet to decode, one frame
      * @throws MediaException.Malformed if the frame is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void decodePacket(Packet packet) throws MediaException.Malformed, MediaException.LimitExceeded {
         decodeFrame(packet.data());

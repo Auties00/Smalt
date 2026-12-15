@@ -46,6 +46,7 @@ public final class PictureSource {
      * @throws IllegalArgumentException if the profile does not describe the picture's channels: a gray profile
      * for color samples, a CMYK profile for a picture that is not CMYK, or another color space
      * @throws MediaException.Unsupported if the picture is YUV of more than 16 bits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
                                             boolean lossless) throws MediaException.Unsupported,

@@ -60,6 +60,8 @@ public final class KernelLint {
 
     private static final String SUPPRESS = "Lcom/github/auties00/smalt/internal/simd/KernelLintSuppress;";
 
+    private static final String SETUP = "Lcom/github/auties00/smalt/internal/simd/KernelSetup;";
+
     private KernelLint() {
         throw new AssertionError();
     }
@@ -144,6 +146,9 @@ public final class KernelLint {
                 if (suppressions(node, method, suppressions)) {
                     findings.addAll(BannedCalls.check(node, method));
                 }
+            }
+            if (kernelClass(node)) {
+                findings.addAll(exceptions(node));
             }
             if (!usesVectors(node)) {
                 continue;
@@ -264,6 +269,64 @@ public final class KernelLint {
             found = true;
         }
         return found;
+    }
+
+    /** Returns whether a class is a {@code Vector*} kernel class or nested in one. */
+    static boolean kernelClass(ClassNode node) {
+        var simple = node.name.substring(node.name.lastIndexOf('/') + 1);
+        return simple.startsWith("Vector");
+    }
+
+    /**
+     * Returns the findings of {@link Rule#KERNEL_HANDLER} and {@link Rule#KERNEL_THROW} in a kernel class: an
+     * exception table entry or an {@code athrow} in any method but a constructor, the class initializer and the
+     * {@code KernelSetup} methods, which run once per configuration.
+     */
+    private static List<Finding> exceptions(ClassNode node) {
+        var findings = new ArrayList<Finding>();
+        var name = node.name.replace('/', '.');
+        for (var method : node.methods) {
+            if (method.name.equals("<init>") || method.name.equals("<clinit>") || setup(method)) {
+                continue;
+            }
+            var starts = new java.util.HashSet<org.objectweb.asm.tree.LabelNode>();
+            if (method.tryCatchBlocks != null) {
+                method.tryCatchBlocks.forEach(block -> starts.add(block.start));
+            }
+            var line = -1;
+            var pending = false;
+            for (var instruction : method.instructions) {
+                if (instruction instanceof org.objectweb.asm.tree.LineNumberNode number) {
+                    line = number.line;
+                    if (pending) {
+                        findings.add(new Finding(Rule.KERNEL_HANDLER, name, method.name, node.sourceFile, line, ""));
+                        pending = false;
+                    }
+                } else if (instruction instanceof org.objectweb.asm.tree.LabelNode label && starts.remove(label)) {
+                    // the try block's first line follows its start label, unless the label ends a line already read
+                    pending = true;
+                } else if (instruction.getOpcode() >= 0 && pending) {
+                    findings.add(new Finding(Rule.KERNEL_HANDLER, name, method.name, node.sourceFile, line, ""));
+                    pending = false;
+                }
+                if (instruction.getOpcode() == org.objectweb.asm.Opcodes.ATHROW) {
+                    findings.add(new Finding(Rule.KERNEL_THROW, name, method.name, node.sourceFile, line, ""));
+                }
+            }
+        }
+        return findings;
+    }
+
+    private static boolean setup(org.objectweb.asm.tree.MethodNode method) {
+        if (method.invisibleAnnotations == null) {
+            return false;
+        }
+        for (var annotation : method.invisibleAnnotations) {
+            if (annotation.desc.equals(SETUP)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns the bytecode length of a method, read with the ClassFile API. */

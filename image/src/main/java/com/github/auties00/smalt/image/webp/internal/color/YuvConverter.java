@@ -121,7 +121,7 @@ public final class YuvConverter {
      * @param dst the RGBA destination
      * @param dstOffset the index of the first byte of the first row
      * @param dstStride the distance in bytes between destination rows
-     * @throws MediaException.Unsupported if the picture is not 4:2:0
+     * @throws MediaException.Unsupported.Feature if the picture is not 4:2:0
      */
     public static void toRgba(YuvPicture picture, byte[] dst, int dstOffset, int dstStride)
             throws MediaException.Unsupported.Feature {

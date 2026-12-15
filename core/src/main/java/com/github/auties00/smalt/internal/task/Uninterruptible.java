@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.internal.task;
 
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -12,6 +15,11 @@ import java.util.concurrent.locks.LockSupport;
  * over it calls {@link #restore(boolean)}, so the computation returns normally with the interrupt status of
  * the thread set, as {@link java.util.concurrent.locks.Condition#awaitUninterruptibly()} specifies, and the
  * caller's next blocking call sees the interrupt.
+ *
+ * <p>The same holds for a wait for a thread the module started to end, or for one to signal a latch, where the
+ * wait is part of releasing a resource or of a computation that cannot report an interrupt: {@link #join(Thread)},
+ * {@link #join(Thread, Duration)}, {@link #await(CountDownLatch)} and {@link #await(CountDownLatch, Duration)}.
+ * This class is the one place where such a wait sets the interrupt status again.
  */
 public final class Uninterruptible {
     /**
@@ -43,6 +51,92 @@ public final class Uninterruptible {
     public static boolean parkNanos(Object blocker, long nanos) {
         LockSupport.parkNanos(blocker, nanos);
         return Thread.interrupted();
+    }
+
+    /**
+     * Waits for a thread to end; an interrupt does not end the wait and is kept in the interrupt status.
+     *
+     * @param thread the thread to wait for
+     */
+    public static void join(Thread thread) {
+        var interrupted = false;
+        while (true) {
+            try {
+                thread.join();
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+        restore(interrupted);
+    }
+
+    /**
+     * Waits for a thread to end, for at most a time; an interrupt does not end the wait and is kept in the interrupt
+     * status.
+     *
+     * @param thread the thread to wait for
+     * @param timeout the longest wait
+     * @return whether the thread ended
+     */
+    public static boolean join(Thread thread, Duration timeout) {
+        var interrupted = false;
+        var deadline = System.nanoTime() + timeout.toNanos();
+        while (thread.isAlive()) {
+            var remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                thread.join(Duration.ofNanos(remaining));
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+        restore(interrupted);
+        return !thread.isAlive();
+    }
+
+    /**
+     * Waits until a latch reaches zero; an interrupt does not end the wait and is kept in the interrupt status.
+     *
+     * @param latch the latch to wait for
+     */
+    public static void await(CountDownLatch latch) {
+        var interrupted = false;
+        while (true) {
+            try {
+                latch.await();
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+        restore(interrupted);
+    }
+
+    /**
+     * Waits until a latch reaches zero, for at most a time; an interrupt does not end the wait and is kept in the
+     * interrupt status.
+     *
+     * @param latch the latch to wait for
+     * @param timeout the longest wait
+     * @return whether the latch reached zero
+     */
+    public static boolean await(CountDownLatch latch, Duration timeout) {
+        var interrupted = false;
+        var deadline = System.nanoTime() + timeout.toNanos();
+        var reached = false;
+        while (true) {
+            try {
+                reached = latch.await(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+        restore(interrupted);
+        return reached;
     }
 
     /**

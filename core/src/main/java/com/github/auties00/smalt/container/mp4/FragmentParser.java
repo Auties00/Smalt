@@ -114,6 +114,7 @@ final class FragmentParser {
      * @param aux reads the sample auxiliary information that {@code saio} boxes locate
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a box is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a track exceeds the sample limit
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */

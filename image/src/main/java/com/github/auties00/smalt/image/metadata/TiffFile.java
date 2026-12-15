@@ -203,6 +203,7 @@ final class TiffFile<X extends Exception, Y extends Exception> implements ImageF
      * @param limits the resource bounds
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is invalid or IFD0 cannot be read
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the metadata values exceed the allocation limit
      * @throws Y if the thread is interrupted while it waits for the input
      */
@@ -379,6 +380,7 @@ final class TiffFile<X extends Exception, Y extends Exception> implements ImageF
      * when they change, or {@code target} when they do not
      * @throws X if reading the input fails
      * @throws MediaException.Unsupported if the text names a key that is not one of {@link #TEXT}
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private Resolved foldText(Resolved target) throws X, MediaException, Y {
@@ -595,6 +597,7 @@ final class TiffFile<X extends Exception, Y extends Exception> implements ImageF
      * @param budget a one-element array holding the bytes of values read so far, updated
      * @return the directory
      * @throws X if reading the input fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the values read exceed the allocation limit
      * @throws Y if the thread is interrupted while it waits for the input
      */

@@ -136,6 +136,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container or the codec configuration is corrupt
      * @throws MediaException.Unsupported if the container is not recognized, has no audio track, or
      * its audio codec is not decodable
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AudioReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -155,6 +156,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Unsupported if the container is not recognized, has no audio track, or
      * its audio codec is not decodable, or the sample format is {@link SampleFormat#INTEGER} and the
      * codec has no integer output
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static AudioReader open(MediaSource source, AudioReaderOptions options) throws IOException, MediaException,
@@ -187,6 +189,7 @@ public final class AudioReader implements AutoCloseable {
      * @param options the reader options
      * @return the gain in dB, 0 when none applies
      * @throws IOException if reading the source fails
+     * @throws MediaException if the tags are damaged, unsupported or above the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private static double replayGain(MediaSource source, ContainerFormat format, AudioReaderOptions options)
@@ -293,6 +296,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AudioBuffer read() throws IOException, MediaException, InterruptedException {
@@ -326,6 +330,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public IntegerAudioBuffer readIntegers() throws IOException, MediaException, InterruptedException {
@@ -353,6 +358,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Malformed if the container is corrupt, too many consecutive packets are
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DoubleAudioBuffer readDoubles() throws IOException, MediaException, InterruptedException {
@@ -437,6 +443,7 @@ public final class AudioReader implements AutoCloseable {
      * {@code false})
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

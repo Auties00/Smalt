@@ -113,6 +113,7 @@ public final class HeifPages implements PageReader {
      * @throws MediaException.Malformed if the file structure is invalid
      * @throws MediaException.Unsupported if the family of the image the file shows has no codec at hand
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static PageReader open(MediaSource source, ImageDecoderOptions options, ImageFormat family)
@@ -247,6 +248,7 @@ public final class HeifPages implements PageReader {
      * @param options the decoding options
      * @return {@code true} when the codec of its family is present and accepts it
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private static <X extends Exception, Y extends Exception> boolean decodable(Input<X, Y, ?> source, HeifFile file,
@@ -325,7 +327,8 @@ public final class HeifPages implements PageReader {
      *
      * @param index the page index, at least 1
      * @return the codec of the family of its item
-     * @throws MediaException.Unsupported if the item is of no known coding or its family has no codec at hand
+     * @throws MediaException.Unsupported.Feature if the item is of no known coding
+     * @throws MediaException.Unsupported.MissingProvider if the family of the item has no codec at hand
      */
     private HeifImageCodec codecOf(int index)
             throws MediaException.Unsupported.Feature, MediaException.Unsupported.MissingProvider {

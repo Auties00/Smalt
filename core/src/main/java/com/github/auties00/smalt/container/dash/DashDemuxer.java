@@ -139,6 +139,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if the manifest or a segment is malformed
      * @throws MediaException.Unsupported if a segment cannot be resolved
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DashDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -155,6 +156,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a segment cannot be resolved, a live manifest addresses segments by
      * duration without a publish time, or a representation's segments are in no container Smalt reads
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DashDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -177,6 +179,7 @@ public final class DashDemuxer implements Demuxer {
      * duration without a publish time, a representation's segments are in no container Smalt reads, or a dynamic
      * manifest to follow cannot be reloaded
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DashDemuxer(MediaSource source, DemuxerOptions options, DashDemuxerOptions dashOptions)
@@ -257,6 +260,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DashDemuxer open(Path manifest) throws IOException, MediaException, InterruptedException {
@@ -275,6 +279,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DashDemuxer open(Path manifest, DemuxerOptions options) throws IOException, MediaException,
@@ -297,6 +302,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a segment is not in the manifest's directory, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DashDemuxer open(Path manifest, DemuxerOptions options, DashDemuxerOptions dashOptions)
@@ -336,6 +342,7 @@ public final class DashDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the manifest or a segment cannot be resolved, a live manifest addresses
      * segments by duration without a publish time, or a representation's segments are in no container Smalt reads
      * @throws MediaException.LimitExceeded if the manifest or a representation exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static DashDemuxer open(String uri, DemuxerOptions options, DashDemuxerOptions dashOptions)

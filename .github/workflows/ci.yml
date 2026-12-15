@@ -277,7 +277,8 @@ jobs:
         with:
           python-version: '3.x'
 
-      # Every {@link}, @see, @param and @throws must resolve, private members included.
+      # Every {@link}, @see, @param and @throws must resolve, private members included; the profile's throws-agreement
+      # execution (bound to compile) fails on a @throws tag that disagrees with its throws clause, in every package.
       - name: Javadoc reference lint
         run: mvn -B -ntp -fae -Pjavadoc-check compile javadoc:javadoc-no-fork -DskipTests
 

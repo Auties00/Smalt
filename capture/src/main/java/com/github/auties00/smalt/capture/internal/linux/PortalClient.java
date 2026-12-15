@@ -140,8 +140,8 @@ final class PortalClient implements AutoCloseable {
      * ignored
      * @param options fills the options
      * @return the response's results
-     * @throws CaptureException if the response is not a success or does not arrive in time
      * @throws CaptureException.AccessDenied if the user refuses the request or dismisses its dialog
+     * @throws CaptureException if the response is not a success or does not arrive in time
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
     Map<?, ?> request(String method, String signature, String session, Options options)
@@ -218,6 +218,7 @@ final class PortalClient implements AutoCloseable {
      * Closes a portal session object.
      *
      * @param session the session's object path
+     * @throws CaptureException if the device fails
      * @throws InterruptedException if the thread is interrupted while it waits for the portal
      */
     void closeSession(String session) throws CaptureException, InterruptedException {
@@ -230,7 +231,7 @@ final class PortalClient implements AutoCloseable {
      * @param results the results of a response
      * @param key the result
      * @return the value
-     * @throws CaptureException if the result is missing
+     * @throws CaptureException.DeviceFailure if the result is missing
      */
     Object value(Map<?, ?> results, String key) throws CaptureException.DeviceFailure {
         if (results.get(key) instanceof DBusMessage.Variant variant) {

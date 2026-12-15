@@ -131,7 +131,7 @@ final class MinimizedImageBox {
      * @return the equivalent {@code meta} box
      * @throws MediaException.Malformed if the box is truncated, has a version other than 0, holds more or fewer bytes
      * than its chunk sizes declare, or codes neither explicit codec types nor a known minor version
-     * @throws MediaException.Unsupported if the EXIF and XMP data are compressed
+     * @throws MediaException.Unsupported.Feature if the EXIF and XMP data are compressed
      */
     static Transformed toMeta(byte[] mini, long payloadOffset, String minorVersion)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

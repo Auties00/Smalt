@@ -40,7 +40,7 @@ final class PlcModel {
      * Initializes the layers from a weight blob ({@code init_plcmodel}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     PlcModel(WeightBlob blob) {
         plc_dense_in = LinearLayer.of(blob, "plc_dense_in_bias", null, null, "plc_dense_in_weights_float", null,

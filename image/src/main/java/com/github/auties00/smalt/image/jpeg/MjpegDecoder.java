@@ -249,6 +249,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the frame uses a coding feature {@link JpegDecoder}
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException {
         Objects.requireNonNull(data, "data");

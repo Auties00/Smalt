@@ -169,6 +169,8 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static byte[] encodePicture(Picture picture, PngEncoderOptions options)
             throws MediaException.Unsupported, MediaException.CapacityExceeded {

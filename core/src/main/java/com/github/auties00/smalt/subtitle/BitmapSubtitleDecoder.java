@@ -141,6 +141,7 @@ public final class BitmapSubtitleDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the packet is corrupt beyond what the decoder skips
      * @throws MediaException.LimitExceeded if a canvas or picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public List<BitmapCue> decode(Packet packet) throws IOException, MediaException, InterruptedException {

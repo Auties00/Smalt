@@ -264,6 +264,7 @@ public final class JpegXt {
      * @throws MediaException.Malformed if the file or its extension is invalid
      * @throws MediaException.Unsupported if the file has JPEG XT boxes of a profile or part other than profile B
      * @throws MediaException.LimitExceeded if a layer exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Hdr decode(byte[] data, MediaLimits limits)
             throws MediaException {

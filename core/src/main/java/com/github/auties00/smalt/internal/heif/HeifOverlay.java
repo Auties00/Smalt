@@ -31,7 +31,7 @@ public record HeifOverlay(int[] fill, long outputWidth, long outputHeight, long[
      * @return the overlay
      * @throws MediaException.Malformed if the payload is truncated, has trailing bytes or declares
      * an empty canvas
-     * @throws MediaException.Unsupported if the version is not {@code 0}
+     * @throws MediaException.Unsupported.Feature if the version is not {@code 0}
      */
     public static HeifOverlay parse(byte[] payload, int inputs)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {

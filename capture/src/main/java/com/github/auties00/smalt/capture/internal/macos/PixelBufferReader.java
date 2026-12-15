@@ -47,7 +47,7 @@ final class PixelBufferReader {
      * @param target the picture to fill
      * @return the filled picture: {@code target}, or a picture wrapping its planes with the
      * buffer's color description; {@code null} when the buffer could not be locked
-     * @throws CaptureException if the buffer has a pixel format or layout this reader cannot read
+     * @throws CaptureException.DeviceFailure if the buffer has a pixel format or layout this reader cannot read
      */
     YuvPicture read(MemorySegment pixelBuffer, YuvPicture target) throws CaptureException.DeviceFailure {
         if (!CoreVideo.lock(pixelBuffer)) {
@@ -100,7 +100,7 @@ final class PixelBufferReader {
      * @param pixelBuffer the {@code CVPixelBufferRef}
      * @param target the 10-bit picture to fill, in the color of {@link HdrCaptureSession#COLOR}
      * @return {@code target}, or {@code null} when the buffer could not be locked
-     * @throws CaptureException if the buffer is not a 10-bit biplanar buffer whose attachments describe
+     * @throws CaptureException.DeviceFailure if the buffer is not a 10-bit biplanar buffer whose attachments describe
      * BT.2020 primaries and matrix with the PQ transfer
      */
     Yuv16Picture readHdr(MemorySegment pixelBuffer, Yuv16Picture target) throws CaptureException.DeviceFailure {

@@ -35,7 +35,7 @@ public final class JpegProbe {
      * @return the summary, with the orientation of the first Exif segment
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
-     * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
+     * @throws MediaException.Unsupported.Feature if the input is a hierarchical or JPEG-LS image
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException.Malformed,
@@ -48,11 +48,11 @@ public final class JpegProbe {
      *
      * @param <X> the exception of a failed read
      * @param <Y> the exception of an interrupted wait
-     * @param input the input
+     * @param input the encoded input, read from its start
      * @return the summary, with the orientation of the first Exif segment
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
-     * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
+     * @throws MediaException.Unsupported.Feature if the input is a hierarchical or JPEG-LS image
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> input)

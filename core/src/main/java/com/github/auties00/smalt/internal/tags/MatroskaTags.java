@@ -726,7 +726,7 @@ public final class MatroskaTags {
      * @param durationMicros the segment duration that ends a last chapter without end time, or {@code -1}
      * @param limits the bounds of the elements
      * @return the editions, in file order
-     * @throws com.github.auties00.smalt.exception.MediaException.Malformed if an element overruns its parent
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static List<ChapterEdition> decodeEditions(byte[] data, Ebml.Element chapters, long durationMicros,
                                                       MediaLimits limits) throws MediaException.LimitExceeded {

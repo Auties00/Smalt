@@ -110,6 +110,7 @@ final class GifFile<X extends Exception, Y extends Exception> implements ImageFi
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the header is invalid, a block is unknown or the file
      *                                  ends inside a block
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws Y if the thread is interrupted while it waits for the input
      */
     GifFile(Input<X, Y, ?> source, MediaLimits limits)

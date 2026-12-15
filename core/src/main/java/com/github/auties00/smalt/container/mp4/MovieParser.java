@@ -139,6 +139,7 @@ final class MovieParser {
      * @throws MediaException.Unsupported if a track is encrypted, the movie is compressed with another algorithm
      * than zlib, or the samples of a track are in another file that no data reference resolver supplies
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void parse(BoxCursor moov) throws IOException, MediaException, InterruptedException {
@@ -585,6 +586,7 @@ final class MovieParser {
      * @param references the data references of the track, or {@code null} when the track has no {@code dref}
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the samples are stored in another file that no resolver supplies
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private void parseSampleTable(BoxCursor stbl, Mp4Track track, List<DataReferences.Entry> references)

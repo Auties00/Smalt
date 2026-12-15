@@ -25,6 +25,7 @@ public interface BitmapStream {
      * @param micros the presentation time of the packet in microseconds
      * @param sink receives the screens the packet shows and clears
      * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     void decode(byte[] data, long micros, Sink sink) throws IOException, MediaException, InterruptedException;

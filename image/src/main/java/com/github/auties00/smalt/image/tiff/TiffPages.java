@@ -74,6 +74,7 @@ public final class TiffPages implements PageReader {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the directory has a tag of an invalid type
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TiffPage page(int index) throws IOException, MediaException, InterruptedException {
@@ -93,6 +94,7 @@ public final class TiffPages implements PageReader {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the values of an entry lie outside the file
      * @throws MediaException.LimitExceeded if the values of an entry exceed the byte limit
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public List<TiffTag> tags(int index) throws IOException, MediaException, InterruptedException {

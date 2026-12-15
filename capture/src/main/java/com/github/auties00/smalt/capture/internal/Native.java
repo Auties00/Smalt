@@ -105,8 +105,8 @@ public final class Native {
      * @param <T> the type of the result
      * @param <X> what the work throws besides {@link CaptureException}
      * @return the work's result
-     * @throws CaptureException the capture failure of the work
-     * @throws X the other failure of the work; an unchecked exception or error is thrown as is too
+     * @throws CaptureException if the work fails with one
+     * @throws X if the work fails with one; an unchecked exception or error is thrown as is too
      */
     public static <T, X extends Exception> T callOnPlatformThread(String name, CaptureTask<T, X> work) throws CaptureException, X {
         var outcome = new Outcome<>(work);

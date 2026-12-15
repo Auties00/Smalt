@@ -158,7 +158,6 @@ public final class UsacDecoder {
      * @param limits the resource limits
      * @throws MediaException.Malformed if the elements do not produce the configured channels or the DRC metadata is
      * invalid
-     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
     public UsacDecoder(UsacConfig config, MediaLimits limits) throws MediaException.Malformed,
@@ -174,7 +173,6 @@ public final class UsacDecoder {
      * @param request the playback request of the MPEG-D DRC decoder
      * @throws MediaException.Malformed if the elements do not produce the configured channels or the DRC metadata is
      * invalid
-     * @throws MediaException.Unsupported if the configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the configuration declares more channels than the limits allow
      */
     public UsacDecoder(UsacConfig config, MediaLimits limits, DrcRequest request)
@@ -302,8 +300,9 @@ public final class UsacDecoder {
      * @param offset the index of the access unit's first byte
      * @param length the number of bytes
      * @return the decoded block, valid until the next call, or {@code null} when the DRC delay swallows all of it
-     * @throws MediaException.Unsupported if the access unit uses a tool the decoder does not implement; the dependent
-     * access units after it are concealed
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the access unit uses a tool the decoder does not implement; the
+     * dependent access units after it are concealed
      */
     public AudioBuffer decode(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -337,7 +336,6 @@ public final class UsacDecoder {
      * @param length the number of bytes
      * @return the decoder of the new configuration, or {@code null} when the access unit carries no
      * {@code AudioPreRoll()}, a corrupt one or one of this decoder's configuration
-     * @throws MediaException.Unsupported if the new configuration uses a tool this decoder lacks
      * @throws MediaException.LimitExceeded if the new configuration declares more channels than the limits allow
      */
     public UsacDecoder reconfigure(byte[] data, int offset, int length) throws MediaException.LimitExceeded {

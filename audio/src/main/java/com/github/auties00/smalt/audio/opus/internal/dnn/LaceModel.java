@@ -196,7 +196,7 @@ final class LaceModel {
      * Initializes the layers from a weight blob ({@code init_lacelayers}).
      *
      * @param blob the parsed weight blob
-     * @throws IllegalStateException if an array is missing or has the wrong size
+     * @throws InternalError if an array is missing or has the wrong size (a broken bundled model)
      */
     LaceModel(WeightBlob blob) {
         lace_pitch_embedding = LinearLayer.of(blob, "lace_pitch_embedding_bias", null, null,

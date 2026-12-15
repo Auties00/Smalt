@@ -164,7 +164,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @return the header
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a header is truncated or holds invalid values
-     * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws MediaException.Unsupported.Feature if the file uses an unknown compression
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static BmpHeader read(MediaSource source) throws IOException, MediaException.Malformed,
@@ -180,7 +180,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @return the header
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a header is truncated or holds invalid values
-     * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws MediaException.Unsupported.Feature if the file uses an unknown compression
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static BmpHeader read(MediaSource source, long start) throws IOException, MediaException.Malformed,
@@ -199,7 +199,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * @return the header
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if a header is truncated or holds invalid values
-     * @throws MediaException.Unsupported if the file uses an unknown compression
+     * @throws MediaException.Unsupported.Feature if the file uses an unknown compression
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> BmpHeader read(Input<X, Y, ?> source, long start)
@@ -366,7 +366,7 @@ public record BmpHeader(int width, int height, boolean topDown, int bitCount, in
      * Huffman and RLE24 data
      * @param bitCount the bits per pixel, which tells the OS/2 meanings of values 3 and 4 apart
      * @return the layout constant
-     * @throws MediaException.Unsupported for an unknown value
+     * @throws MediaException.Unsupported.Feature if the value is unknown
      */
     private static int compression(long compression, boolean os2, int bitCount)
             throws MediaException.Unsupported.Feature {

@@ -159,7 +159,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @param offset the index of its {@code SOI} marker
      * @param length the length of the stream
      * @throws MediaException.Malformed if the headers are corrupt
-     * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
+     * @throws MediaException.Unsupported.Feature if the stream is not a lossless JPEG this decoder handles
      */
     public LosslessJpeg(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -175,7 +175,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @param length the length of the stream
      * @param subsampled whether sampling factors of up to 2 are accepted, for {@link #decodeUnits}
      * @throws MediaException.Malformed if the headers are corrupt
-     * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
+     * @throws MediaException.Unsupported.Feature if the stream is not a lossless JPEG this decoder handles
      */
     public LosslessJpeg(byte[] data, int offset, int length, boolean subsampled) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -194,7 +194,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * @param lines the frame height to use when the frame header declares zero rows, or 0 for none
      * @param limits the resource bounds of the buffers the decode allocates
      * @throws MediaException.Malformed if the headers are corrupt
-     * @throws MediaException.Unsupported if the stream is not a lossless JPEG this decoder handles
+     * @throws MediaException.Unsupported.Feature if the stream is not a lossless JPEG this decoder handles
      */
     LosslessJpeg(byte[] data, int offset, int length, int maxFactor, int lines, MediaLimits limits)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -734,7 +734,7 @@ public final class LosslessJpeg implements LosslessSamples {
      * from {@code 2^(precision - 1)}.
      *
      * @param sink receives each row of units, the samples of each unit consecutive
-     * @throws MediaException.Unsupported if the frame is arithmetic coded or coded in several scans,
+     * @throws MediaException.Unsupported.Feature if the frame is arithmetic coded or coded in several scans,
      * or the scan uses another predictor, a point transform or restart intervals, none of which
      * Canon's convention defines
      */

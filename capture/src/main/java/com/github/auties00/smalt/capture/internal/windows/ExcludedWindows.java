@@ -52,7 +52,7 @@ final class ExcludedWindows {
      *
      * @param windows the windows to leave out
      * @return the hidden windows, to {@linkplain #restore() restore} when the capture closes
-     * @throws CaptureException if a window no longer exists
+     * @throws CaptureException.DeviceUnavailable if a window no longer exists
      * @throws CaptureException.Unsupported if a window belongs to another process, or the system cannot
      * leave windows out of captures
      */

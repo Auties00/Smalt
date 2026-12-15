@@ -206,7 +206,7 @@ Every name also matches in upper case. smalt-image encodes JPEG through its own 
 - Lists thumbnails from HEIF thumbnail items, then from the EXIF JPEG or RGB thumbnail.
 - Reports the EXIF orientation in the metadata, but never rotates the pixels.
 - Exposes EXIF, ICC, XMP, density, frame delay and loop count through `SmaltImageMetadata`.
-- Wraps decode failures in an `IIOException`.
+- Reports decode failures as an `IIOException` whose cause is the `MediaException`, and an interrupted read as an `InterruptedIOException`, with the thread's interrupt status set: the ImageIO and Java Sound interfaces cannot declare `InterruptedException`.
 - TIFF reads old-style JPEG, ThunderScan, BigTIFF, CMYK, YCbCr and float data.
 - BMP reads 64-bit, OS/2 Huffman, RLE24, CMYK and OS/2 bitmap arrays (one image index each).
 

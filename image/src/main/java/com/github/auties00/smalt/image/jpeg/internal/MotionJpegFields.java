@@ -282,6 +282,7 @@ public final class MotionJpegFields {
      * @param tables the default tables
      * @param limits the resource bounds checked before the allocation
      * @return the image with the missing segments inserted after SOI, or {@code null} when it needs none
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      */
     public static byte[] withDefaultTables(byte[] data, int start, int end, DefaultTables tables, MediaLimits limits)

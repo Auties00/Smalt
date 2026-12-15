@@ -616,6 +616,8 @@ public final class TrailingTags {
      * @param merge how a located or appended ID3v2 tag combines with the tags before it:
      * {@link Id3v2.Merge#REPLACE} when the file's main tags are ID3v2, {@link Id3v2.Merge#FILL} otherwise
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static void readMetadata(Tail tail, List<Region> located, List<Region> regions,

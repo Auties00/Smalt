@@ -644,6 +644,7 @@ public final class AudioConfigs {
      * @param head the header bytes
      * @return the parsed fields
      * @throws MediaException.Malformed if the magic, version or length is invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public static OpusConfig parseOpusHead(byte[] head) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {
@@ -718,6 +719,7 @@ public final class AudioConfigs {
      * @param dops the {@code dOps} payload after the box header
      * @return the {@code OpusHead} bytes
      * @throws MediaException.Malformed if the box is truncated
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public static byte[] opusHeadFromDops(byte[] dops)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
@@ -756,6 +758,7 @@ public final class AudioConfigs {
      * @param head the {@code OpusHead} bytes
      * @return the {@code dOps} payload
      * @throws MediaException.Malformed if the header is invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     public static byte[] dopsFromOpusHead(byte[] head) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {

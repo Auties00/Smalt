@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
@@ -100,7 +101,7 @@ final class CodecStrings {
     private static String dtsCodingName(byte[] unit) {
         try {
             return DtsAccessUnit.of(unit).codingName();
-        } catch (IllegalArgumentException exception) {
+        } catch (MediaException.Malformed exception) {
             return "dtsh";
         }
     }

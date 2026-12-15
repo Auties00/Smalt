@@ -11,6 +11,7 @@
 - **You rarely add it yourself.** Every other Smalt artifact depends on core; add core alone only for probing, tags, remuxing or PCM.
 - **Every container lives here.** Demuxing, muxing, remuxing, probing and tag editing need no codec artifact.
 - **Codecs plug in.** Add a codec artifact and the registries (`Images`, `AudioDecoders`, ...) find it. Core itself codes only PCM and raw video.
+- **Failures are checked, one type per cause.** `MediaException` for the content, sealed into `Malformed`, `Unsupported`, `MissingKey`, `LimitExceeded`, `CapacityExceeded` and `TargetUnreachable`; the source's or sink's own `IOException`; and `InterruptedException` when a wait for a source or sink is interrupted. None is wrapped in another, and no runtime exception reports bad input.
 - **A missing codec, image format or container provider throws `MediaException.Unsupported.MissingProvider`.** Its `format()` names what is missing and its `artifact()` the artifact to add, when Smalt has one.
 - **Encoders declare what they code.** `VideoEncoderOptions` asks any codec for a chroma format, a constant quality (0 to 100), a profile (ffmpeg's `-profile:v` names) and alpha; `VideoEncoders.chromaFormats`, `encodesQuality`, `profiles`, `encodesAlpha` and `encodesAlphaInBand` list what each codec honors, and a request it cannot honor throws `MediaException.Unsupported` instead of being ignored.
 - **Also inside:** [transcoding](#api-map), [HLS and DASH](#streaming), [subtitles](#subtitles-and-captions), [tags](#tag-editing), subtitle burn-in, thumbnails, and picture, color and audio processing.
@@ -463,6 +464,8 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 
 - A source read from an `InputStream` keeps 16 MiB in memory, then spills to an encrypted temporary file.
 - With `StreamSourceOptions.memoryOnly()`, a read past the memory budget fails with a `MemoryBudgetExceededException`, an `IOException`.
+- A read that runs past the end of a source fails with an `EOFException` from the source, or, in memory (the `byte[]` methods), with `MediaException.Malformed`.
+- Codec work waiting for its own helper threads is not interrupted: an interrupt is kept in the thread's interrupt status for the next wait on a source, a sink or a device.
 - An HTTP server without range support gives a forward-only source.
 - Image work uses a shared pool of helper threads; `-Dsmalt.threads=N` caps it, and `1` runs on the calling thread.
 - On Windows the SIMD kernels are opt-in with `-Dsmalt.simd=true` ([JDK-8365196](https://bugs.openjdk.org/browse/JDK-8365196)).

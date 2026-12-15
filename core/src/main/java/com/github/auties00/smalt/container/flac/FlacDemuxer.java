@@ -271,6 +271,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public FlacDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -285,6 +286,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public FlacDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
@@ -425,6 +427,7 @@ public final class FlacDemuxer implements Demuxer {
      * @return the offset of the first byte after the last block
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the chain is structurally invalid
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private long readMetadata(long position, ByteArrayOutputStream blocks, Map<String, String> tags)
@@ -718,6 +721,7 @@ public final class FlacDemuxer implements Demuxer {
      * @return the offset of the first frame, with {@link #current} set to its header
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no frame is found within the search window
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private long findFirstFrame(long position) throws IOException, MediaException.Malformed,
@@ -811,6 +815,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no boundary is found within the largest possible frame size and the audio
      * continues past it
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private long scanFrame(boolean strict) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,

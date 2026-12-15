@@ -141,7 +141,7 @@ final class PipeWireGraph implements AutoCloseable {
      * or {@code -1} to connect to the user's PipeWire daemon
      * @return the connection, or {@code null} when no daemon answers a direct connection
      * @throws CaptureException.Unsupported if {@code libpipewire-0.3.so.0} is missing
-     * @throws CaptureException if the connection fails or does not answer
+     * @throws CaptureException.DeviceFailure if the connection fails or does not answer
      */
     static PipeWireGraph open(int fd) throws CaptureException.Unsupported, CaptureException.DeviceFailure {
         if (!PipeWire.graphAvailable()) {
@@ -227,7 +227,8 @@ final class PipeWireGraph implements AutoCloseable {
     /**
      * Waits, with the lock held, until the daemon handled every earlier request.
      *
-     * @throws CaptureException if the core fails or the daemon does not answer in time
+     * @throws CaptureException.DeviceFailure if the core fails or the daemon does not answer in time
+     * @throws CaptureException.Unsupported if the device lacks the capability
      */
     private void roundTrip() throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         var pending = PipeWire.sync(core);
@@ -264,7 +265,8 @@ final class PipeWireGraph implements AutoCloseable {
      *
      * @param node the node's global id
      * @return the parameters' pods, in native byte order and the node's order
-     * @throws CaptureException if the node cannot be bound or the daemon does not answer
+     * @throws CaptureException.DeviceFailure if the node cannot be bound or the daemon does not answer
+     * @throws CaptureException.Unsupported if the device lacks the capability
      */
     List<byte[]> enumFormats(int node) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         PipeWire.lock(loop);

@@ -359,6 +359,8 @@ public final class Mp4Muxer implements Muxer {
      * decrease
      * @throws IllegalStateException if this muxer does not plan or is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe) throws IOException,
@@ -381,6 +383,8 @@ public final class Mp4Muxer implements Muxer {
      * decrease
      * @throws IllegalStateException if this muxer does not plan or is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void planSample(int trackId, int size, long pts, long dts, long duration, boolean keyframe, int[] subsamples)
@@ -474,6 +478,9 @@ public final class Mp4Muxer implements Muxer {
      * @return the header bytes
      * @throws IllegalStateException if this muxer does not plan or is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     byte[] finishPlan() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
@@ -1022,6 +1029,7 @@ public final class Mp4Muxer implements Muxer {
      * invalid for its codec
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the track's codec has no configuration in its sample
      * description that could change
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
@@ -1066,6 +1074,7 @@ public final class Mp4Muxer implements Muxer {
      * than the track's, or its codec configuration is missing or invalid
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the brand cannot store the new codec, or the track cannot switch
      * between the two codecs
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
@@ -1142,6 +1151,8 @@ public final class Mp4Muxer implements Muxer {
      * @param config the configuration
      * @throws IllegalArgumentException if the configuration is invalid for the codec
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private void selectDescription(MuxTrack target, Track switched, byte[] config) throws IOException,
@@ -1222,6 +1233,8 @@ public final class Mp4Muxer implements Muxer {
      * decrease
      * @throws IllegalStateException if the muxer is finished or only plans
      * @throws IOException if writing the output fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     void writeSample(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration, boolean keyframe)
@@ -1265,6 +1278,8 @@ public final class Mp4Muxer implements Muxer {
      * decrease
      * @throws IllegalStateException if the muxer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private MuxTrack accept(int trackId, byte[] data, int offset, int size, long pts, long dts, long duration,

@@ -101,6 +101,7 @@ public final class HeifToneMaps {
      * @return the tone map, or {@code null} when the file has none that counts
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if the metadata of a counting item is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> ToneMap find(Input<X, Y, ?> source, HeifFile file,
@@ -158,6 +159,7 @@ public final class HeifToneMaps {
      * @param brand whether the tone map needs the {@code tmap} brand
      * @return the images, auxiliary items first, then thumbnails, then the gain map, each in item order
      * @throws X if reading the input fails
+     * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
      */
     public static <X extends Exception, Y extends Exception> List<Auxiliary> auxiliaries(Input<X, Y, ?> source,

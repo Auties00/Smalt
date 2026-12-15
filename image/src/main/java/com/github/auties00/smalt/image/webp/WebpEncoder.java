@@ -362,7 +362,6 @@ public final class WebpEncoder {
      * @param source the picture
      * @param options the settings
      * @return the prepared copy
-     * @throws MediaException.Unsupported if the picture is not limited-range BT.601 4:2:0
      */
     private static YuvPicture prepareLossyYuv(YuvPicture source, WebpEncoderOptions options) {
         var copy = (YuvPicture) PictureCopy.copy(source, null);

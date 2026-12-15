@@ -99,6 +99,7 @@ public final class C2paManifestStore {
      * {@link #TYPE}
      * @throws MediaException.LimitExceeded if the superbox exceeds the {@linkplain MediaLimits#defaults() default
      * limits}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static C2paManifestStore parse(byte[] jumbf) throws MediaException {
         return parse(jumbf, MediaLimits.DEFAULT);
@@ -115,6 +116,7 @@ public final class C2paManifestStore {
      * {@link #TYPE}
      * @throws MediaException.LimitExceeded if superboxes nest deeper than {@link MediaLimits#maxDepth()}, or the
      * superbox holds more than {@link MediaLimits#maxEntries()} boxes in all
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static C2paManifestStore parse(byte[] jumbf, MediaLimits limits) throws MediaException {
         return of(JumbfBox.parse(jumbf, limits));
@@ -126,6 +128,7 @@ public final class C2paManifestStore {
      * @param box the superbox
      * @return the store
      * @throws MediaException.Malformed if the superbox is not of type {@link #TYPE}
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static C2paManifestStore of(JumbfBox box) throws MediaException {
         Objects.requireNonNull(box, "box");

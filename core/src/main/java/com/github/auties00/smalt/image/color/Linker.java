@@ -186,6 +186,7 @@ final class Linker {
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match, or a named color profile does not
      * start the chain
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline link(List<Node> chain) throws MediaException {
         var nodes = chain.toArray(Node[]::new);
@@ -222,6 +223,7 @@ final class Linker {
      * @throws MediaException.Malformed if a profile lacks the tags its role needs
      * @throws MediaException.Unsupported if consecutive color spaces do not match, or a named color profile does not
      * start the chain
+     * @throws MediaException if the content cannot be handled for another reason
      */
     static Pipeline link(Node[] nodes) throws MediaException {
         var bpc = new boolean[nodes.length];
@@ -386,7 +388,7 @@ final class Linker {
      * @param to the connection space of the next node
      * @param matrix the XYZ matrix
      * @param offset the XYZ offset in the XYZ encoding
-     * @throws MediaException.Unsupported if the spaces do not match
+     * @throws MediaException.Unsupported.Feature if the spaces do not match
      */
     private static void addConversion(Pipeline result, int from, int to, double[] matrix, double[] offset)
             throws MediaException.Unsupported.Feature {

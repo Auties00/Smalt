@@ -370,6 +370,7 @@ public final class JxlOutput {
      * @param icc the CMYK profile
      * @return the sRGB planes
      * @throws MediaException.Unsupported if the profile cannot be applied
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private static float[][] cmykToSrgb(FrameImage canvas, ImageHeader header, byte[] icc)
             throws MediaException

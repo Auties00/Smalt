@@ -58,6 +58,7 @@ final class PictureItems {
      * @throws MediaException.Malformed if the item data is corrupt
      * @throws MediaException.Unsupported if the item uses a feature no decoder at hand implements
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
      */
     static <X extends Exception, Y extends Exception> CodedFrame decode(Input<X, Y, ?> source, HeifFile file,

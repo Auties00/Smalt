@@ -80,6 +80,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Malformed if a payload is corrupt or no intact picture is output
      * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
      */
     CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads) throws MediaException {
         CodedFrame last = null;
@@ -139,6 +140,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @param record the configuration record, or {@code null} when the payloads carry their
      * parameter sets
      * @throws MediaException.Malformed if the record is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     abstract void configure(byte[] record) throws MediaException ;
 
@@ -150,6 +152,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @param duration the duration the pictures of the payload carry
      * @throws MediaException.Malformed if a length prefix runs past the payload or a NAL unit is
      * corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     abstract void feed(byte[] data, long pts, long duration) throws MediaException ;
 
@@ -169,6 +172,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @param data the payload
      * @param consumer receives each NAL unit as an array, an offset and a length
      * @throws MediaException.Malformed if a length prefix runs past the payload
+     * @throws MediaException if the content cannot be handled for another reason
      */
     final void forEachNal(byte[] data, NalUnits.Sink consumer) throws MediaException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, consumer);

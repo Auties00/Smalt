@@ -42,6 +42,7 @@ public final class Loudness {
      * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static LoudnessStats measure(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -60,6 +61,7 @@ public final class Loudness {
      * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static LoudnessStats measure(MediaSource source, LoudnessMeterOptions options) throws IOException,
@@ -86,6 +88,7 @@ public final class Loudness {
      * @throws IOException          if reading the source fails
      * @throws MediaException.Malformed   if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static double normalizationGainDb(MediaSource source, LoudnessNormalization normalization)
@@ -103,6 +106,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #measure(MediaSource)
      */
     public static LoudnessStats measure(byte[] data) throws MediaException {
@@ -121,6 +125,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static LoudnessStats measure(byte[] data, LoudnessMeterOptions options) throws MediaException {
         Objects.requireNonNull(data, "data");
@@ -139,6 +144,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static double normalizationGainDb(byte[] data, LoudnessNormalization normalization) throws MediaException {
         Objects.requireNonNull(normalization, "normalization");
@@ -154,6 +160,7 @@ public final class Loudness {
      * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static LoudnessStats measure(Path file) throws IOException, MediaException, InterruptedException {
@@ -171,6 +178,7 @@ public final class Loudness {
      * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static LoudnessStats measure(Path file, LoudnessMeterOptions options) throws IOException, MediaException,
@@ -191,6 +199,7 @@ public final class Loudness {
      * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static double normalizationGainDb(Path file, LoudnessNormalization normalization) throws IOException,
@@ -210,6 +219,7 @@ public final class Loudness {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SilenceRange> detectSilence(MediaSource source) throws IOException, MediaException,
@@ -228,6 +238,7 @@ public final class Loudness {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SilenceRange> detectSilence(MediaSource source, SilenceDetectorOptions options)
@@ -252,6 +263,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      * @see #detectSilence(MediaSource)
      */
     public static List<SilenceRange> detectSilence(byte[] data) throws MediaException {
@@ -268,6 +280,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input has no decodable audio track, or is an HLS playlist or a DASH
      * manifest
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<SilenceRange> detectSilence(byte[] data, SilenceDetectorOptions options)
             throws MediaException {
@@ -286,6 +299,7 @@ public final class Loudness {
      * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SilenceRange> detectSilence(Path file) throws IOException, MediaException, InterruptedException {
@@ -301,6 +315,7 @@ public final class Loudness {
      * @throws IOException if the file cannot be opened or read
      * @throws MediaException.Malformed if the file is corrupt
      * @throws MediaException.Unsupported if the file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<SilenceRange> detectSilence(Path file, SilenceDetectorOptions options) throws IOException,
@@ -324,6 +339,7 @@ public final class Loudness {
      * @throws IOException if a file cannot be opened or read
      * @throws MediaException.Malformed if a file is corrupt
      * @throws MediaException.Unsupported if a file has no decodable audio track
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<ReplayGain> replayGain(List<Path> album) throws IOException, MediaException,
@@ -354,6 +370,7 @@ public final class Loudness {
      * @throws MediaException.Malformed if a file or its metadata is corrupt
      * @throws MediaException.Unsupported if a file has no decodable audio track or its container's
      * tags cannot be written ({@link TagEditor#isSupported})
+     * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static List<ReplayGain> writeReplayGain(List<Path> album) throws IOException, MediaException,

@@ -48,7 +48,7 @@ final class ExtendedXmp {
      *
      * @param packet the XMP packet
      * @return the segments, the main one first
-     * @throws MediaException.LimitExceeded if the packet cannot be split to fit
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static List<byte[]> segments(XmpPacket packet) throws MediaException.CapacityExceeded {
         var result = new ArrayList<byte[]>();

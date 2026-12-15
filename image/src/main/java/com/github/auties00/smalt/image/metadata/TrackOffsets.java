@@ -38,9 +38,9 @@ final class TrackOffsets {
      * @param from the first original offset that moves
      * @param delta the shift
      * @throws MediaException.Malformed if a box is corrupt
-     * @throws MediaException.Unsupported if a track carries item locations of its own (a
+     * @throws MediaException.Unsupported.Feature if a track carries item locations of its own (a
      * {@code meta} box with an {@code iloc} box)
-     * @throws MediaException.LimitExceeded if a moved offset does not fit its field
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     static void shift(byte[] box, long from, long delta) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
@@ -214,7 +214,7 @@ final class TrackOffsets {
      * @param data the box bytes
      * @param start the start of the children of {@code meta}
      * @param end the end of {@code meta}
-     * @throws MediaException.Unsupported if {@code meta} holds an {@code iloc} box
+     * @throws MediaException.Unsupported.Feature if {@code meta} holds an {@code iloc} box
      */
     private static void checkMeta(byte[] data, int start, int end) throws MediaException.Unsupported.Feature {
         var at = start;

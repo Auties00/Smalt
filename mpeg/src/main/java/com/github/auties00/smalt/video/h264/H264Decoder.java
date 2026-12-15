@@ -398,6 +398,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param track the track to decode
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public H264Decoder(VideoTrack track) throws MediaException {
         this(track, H264DecoderOptions.defaults());
@@ -411,6 +412,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param options the limits, thread count and low-delay mode of the decoder
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
@@ -701,6 +703,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param data the packet payload
      * @throws MediaException.Malformed if a length prefix is cut off or its unit runs past the end
      * of the packet
+     * @throws MediaException if the content cannot be handled for another reason
      */
     private void feed(byte[] data) throws MediaException {
         if (lengthSize == 0 || (NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {

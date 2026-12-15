@@ -143,6 +143,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param source the input, not closed by this demuxer
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no valid sync frame starts the stream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Ac3FramesDemuxer(MediaSource source) throws IOException, MediaException.Malformed,
@@ -157,6 +158,7 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * @param options the demuxing options
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no valid sync frame starts the stream
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Ac3FramesDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
@@ -450,7 +452,6 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * the next access unit there, so the timestamps that follow are estimates.
      *
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the size of the source is unknown
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override

@@ -82,6 +82,7 @@ public final class WebpContainer {
      * @return the chunks in file order
      * @throws MediaException.Malformed if the RIFF header is invalid, the file is truncated, or a
      * chunk overruns the declared end
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<Chunk> parse(byte[] file) throws MediaException {
         Objects.requireNonNull(file, "file");
@@ -118,6 +119,7 @@ public final class WebpContainer {
      * @param file the WebP file
      * @return a copy of the EXIF payload, or empty when the file has no {@code EXIF} chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<byte[]> exif(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "EXIF"));
@@ -154,6 +156,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the file structure or its bitstream header is invalid, or
      * the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] withExif(byte[] file, byte[] exifPayload) throws MediaException {
         Objects.requireNonNull(exifPayload, "exifPayload");
@@ -175,6 +178,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the file structure or its bitstream header is invalid, or
      * the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] withIccProfile(byte[] file, byte[] profile) throws MediaException {
         Objects.requireNonNull(profile, "profile");
@@ -187,6 +191,7 @@ public final class WebpContainer {
      * @param file the WebP file
      * @return a copy of the XMP packet bytes, or empty when the file has no {@code XMP } chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<byte[]> xmp(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "XMP "));
@@ -198,6 +203,7 @@ public final class WebpContainer {
      * @param file the WebP file
      * @return a copy of the ICC profile, or empty when the file has no {@code ICCP} chunk
      * @throws MediaException.Malformed if the chunk structure is invalid
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static Optional<byte[]> iccProfile(byte[] file) throws MediaException {
         return Optional.ofNullable(payload(file, "ICCP"));
@@ -215,6 +221,7 @@ public final class WebpContainer {
      * @param xmp the serialized XMP packet
      * @return the rebuilt file
      * @throws MediaException.Malformed if the RIFF structure is invalid or holds no image data
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] withXmp(byte[] file, byte[] xmp) throws MediaException {
         Objects.requireNonNull(xmp, "xmp");
@@ -233,6 +240,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] removeExif(byte[] file) throws MediaException {
         return rebuild(file, true, null, false, null, false, null);
@@ -250,6 +258,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] removeXmp(byte[] file) throws MediaException {
         return rebuild(file, false, null, false, null, true, null);
@@ -267,6 +276,7 @@ public final class WebpContainer {
      * @throws MediaException.Malformed if the file structure or its bitstream header is
      * invalid, or the file holds no image
      * @throws MediaException.CapacityExceeded if the result would exceed the RIFF size limit
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static byte[] removeIccProfile(byte[] file) throws MediaException {
         return rebuild(file, false, null, true, null, false, null);

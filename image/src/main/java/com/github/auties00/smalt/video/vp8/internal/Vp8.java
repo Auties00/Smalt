@@ -51,7 +51,7 @@ public final class Vp8 {
      * @return the picture, cropped to the frame size
      * @throws IndexOutOfBoundsException if the range is outside {@code data}
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
-     * @throws MediaException.Unsupported if the frame is flagged as not displayable
+     * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits)

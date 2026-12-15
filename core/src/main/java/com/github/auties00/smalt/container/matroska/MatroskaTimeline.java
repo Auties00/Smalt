@@ -905,6 +905,9 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws MediaException.MissingKey if the input is encrypted and its key was not supplied
      * @throws MediaException.LimitExceeded if the parts read more than {@value #READ_FACTOR} times the size of the
      * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      * @throws InterruptedException if the thread is interrupted while it waits for the source

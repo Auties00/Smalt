@@ -139,7 +139,8 @@ final class X11WindowGrabber implements ScreenGrabber {
      * @param window the window to grab, as listed
      * @param options the region and pointer settings
      * @return the grabber
-     * @throws CaptureException if the X server cannot be reached or the window no longer exists
+     * @throws CaptureException.DeviceUnavailable if the window no longer exists
+     * @throws CaptureException.DeviceFailure if the X server cannot be reached or a call to it fails
      * @throws CaptureException.Unsupported if the window or the part of the region on it is smaller than 2x2
      */
     static X11WindowGrabber open(X11Windowing windowing, CaptureDevice.Window window, ScreenCaptureOptions options)

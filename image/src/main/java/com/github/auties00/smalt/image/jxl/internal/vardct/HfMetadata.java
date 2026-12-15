@@ -51,6 +51,7 @@ public record HfMetadata(int[] xFromY, int[] bFromY, int cflWidth, int[] blocks,
      * @param limits the resource bounds
      * @return the metadata
      * @throws MediaException.Malformed if the varblocks do not tile the LF group
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     public static HfMetadata read(JxlBitReader br, FrameHeader frame, int lfGroup, int lfWidth, int lfHeight,
                                   int globalScale, int bitDepth, MaTree globalTree, MediaLimits limits)

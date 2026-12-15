@@ -150,7 +150,7 @@ public final class EncodeMetadata {
      *
      * @param options the encoder options of the file
      * @param format the name of the format, for the message
-     * @throws MediaException.Unsupported if the options mean the frames to display turned
+     * @throws MediaException.Unsupported.Feature if the options mean the frames to display turned
      */
     public static void requireUpright(ImageEncoderOptions options, String format)
             throws MediaException.Unsupported.Feature {
@@ -237,6 +237,9 @@ public final class EncodeMetadata {
      * @return the picture and the profile to record
      * @throws IllegalArgumentException if the profile does not describe the picture, as
      * {@link #checkProfile(Picture, ColorProfile)} checks
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      */
     public static Prepared color(Picture picture, ImageEncoderOptions options,
                                  BiPredicate<ColorProfile, Picture> records) throws MediaException.Unsupported,
@@ -292,6 +295,7 @@ public final class EncodeMetadata {
      * @param profile the profile of the frames, RGB or gray
      * @throws IllegalArgumentException if the profile is neither RGB nor gray
      * @throws MediaException.Unsupported if the profile cannot be used as a source
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static ColorTransform frameTransform(ColorProfile profile) throws MediaException {
         if (profile.isSrgb()) {

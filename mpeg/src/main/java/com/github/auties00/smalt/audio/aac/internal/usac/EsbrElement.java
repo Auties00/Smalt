@@ -68,6 +68,7 @@ final class EsbrElement {
      * @param reader the bit source
      * @param independent the frame's {@code usacIndependencyFlag}
      * @throws MediaException.Malformed if the data is invalid
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
     void read(AacBitReader reader, boolean independent) throws MediaException.Malformed,
             MediaException.Unsupported.Feature {

@@ -393,6 +393,7 @@ public final class FrameDecoder {
      * @param parametricStereo whether a mono layout outputs two channels through parametric
      * stereo once spectral band replication is decoded
      * @param dynamicRange the dynamic range control, or {@code null}
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the configuration exceeds the limits
      */
     public FrameDecoder(AudioSpecificConfig config, MediaLimits limits, ChannelLayout fallbackLayout, SbrMode sbrMode,
@@ -919,6 +920,7 @@ public final class FrameDecoder {
      * Returns the next free stream, growing the pool when needed.
      *
      * @return the stream
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the block holds more channels than the limits allow
      */
     private ChannelStream nextStream() throws MediaException.Malformed, MediaException.LimitExceeded {
@@ -972,6 +974,7 @@ public final class FrameDecoder {
      *
      * @param reader the bit source of the block
      * @throws MediaException.Malformed if the M/S mask mode is reserved
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
     private void decodePair(AacBitReader reader) throws MediaException.Malformed, MediaException.LimitExceeded {
         var tag = reader.read(4);

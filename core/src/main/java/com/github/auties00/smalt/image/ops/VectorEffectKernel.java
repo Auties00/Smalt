@@ -361,22 +361,24 @@ final class VectorEffectKernel implements EffectKernel {
      * @param length the number of pixels
      */
     private void mix(BlendMode mode, float[] cb, float[] cs, float[] ab, int length) {
-        var i = switch (mode) {
-            case MULTIPLY -> multiply(cb, cs, ab, length);
-            case SCREEN -> screen(cb, cs, ab, length);
-            case OVERLAY -> overlay(cb, cs, ab, length);
-            case DARKEN -> darken(cb, cs, ab, length);
-            case LIGHTEN -> lighten(cb, cs, ab, length);
-            case COLOR_DODGE -> dodge(cb, cs, ab, length);
-            case COLOR_BURN -> burn(cb, cs, ab, length);
-            case HARD_LIGHT -> hardLight(cb, cs, ab, length);
-            case SOFT_LIGHT -> softLight(cb, cs, ab, length);
-            case DIFFERENCE -> difference(cb, cs, ab, length);
-            case EXCLUSION -> exclusion(cb, cs, ab, length);
-            case ADD -> add(cb, cs, ab, length);
-            case SUBTRACT -> subtract(cb, cs, ab, length);
-            case NORMAL -> 0;
-        };
+        // a switch statement: an exhaustive switch expression would add a throw for an unknown constant
+        int i;
+        switch (mode) {
+            case MULTIPLY -> i = multiply(cb, cs, ab, length);
+            case SCREEN -> i = screen(cb, cs, ab, length);
+            case OVERLAY -> i = overlay(cb, cs, ab, length);
+            case DARKEN -> i = darken(cb, cs, ab, length);
+            case LIGHTEN -> i = lighten(cb, cs, ab, length);
+            case COLOR_DODGE -> i = dodge(cb, cs, ab, length);
+            case COLOR_BURN -> i = burn(cb, cs, ab, length);
+            case HARD_LIGHT -> i = hardLight(cb, cs, ab, length);
+            case SOFT_LIGHT -> i = softLight(cb, cs, ab, length);
+            case DIFFERENCE -> i = difference(cb, cs, ab, length);
+            case EXCLUSION -> i = exclusion(cb, cs, ab, length);
+            case ADD -> i = add(cb, cs, ab, length);
+            case SUBTRACT -> i = subtract(cb, cs, ab, length);
+            default -> i = 0;
+        }
         for (; i < length; i++) {
             cs[i] = (1 - ab[i]) * cs[i] + ab[i] * ScalarEffectKernel.blend(mode, cb[i], cs[i]);
         }

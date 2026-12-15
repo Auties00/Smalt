@@ -161,6 +161,7 @@ public final class SegmentSource implements MediaSource {
      * @throws MediaException.Malformed if a byte range lies outside its file, or an encrypted part is not whole
      * blocks or its padding is invalid
      * @throws MediaException.Unsupported if a file cannot be resolved
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public SegmentSource(List<Part> parts, DataReferenceResolver resolver, MediaLimits limits) throws IOException,
@@ -225,6 +226,7 @@ public final class SegmentSource implements MediaSource {
      * @param index the index of the part
      * @return the file
      * @throws IOException if every location that resolves fails to open
+     * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if no location can be resolved
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
@@ -264,7 +266,8 @@ public final class SegmentSource implements MediaSource {
      * @param uri the location of the file
      * @return the file
      * @throws IOException if reading the source fails
-     * @throws MediaException.Unsupported if the resolver cannot supply it
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported.Feature if the resolver cannot supply it
      * @throws MediaException.LimitExceeded if a file of unknown length exceeds the limits
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */

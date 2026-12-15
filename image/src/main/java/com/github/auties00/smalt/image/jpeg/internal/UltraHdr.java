@@ -73,6 +73,7 @@ public final class UltraHdr {
      * @param limits the bounds of the XMP packets
      * @return the images after the primary one, in file order
      * @throws MediaException.Malformed if the file does not start with an SOI marker
+     * @throws MediaException if the content cannot be handled for another reason
      */
     public static List<Secondary> secondaries(byte[] data, MediaLimits limits)
             throws MediaException {
