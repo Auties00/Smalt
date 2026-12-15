@@ -375,7 +375,9 @@ class Mp4InformativeBoxesTest {
     void writesGroupsAndLoudness(String container) throws Exception {
         var source = demux(Conformance.vector("smalt-switch-h264.mp4"));
         var track = video(source);
-        var groups = List.of(TrackGroup.of("msrc", 7), new TrackGroup("ster", 0xFFFFFFFFL, new byte[]{1, 2}));
+        var groups = List.of(TrackGroup.of("msrc", 7), new TrackGroup("ster", 0xFFFFFFFFL,
+                // the StereoVideoGroupBox fields of ISO/IEC 14496-12: left_view_flag set, 31 reserved bits
+                new byte[]{(byte) 0x80, 0, 0, 0}));
         var loudness = List.of(
                 new Loudness(false, 0, 0, 0, 640, 600, 2, 3, List.of(new Loudness.Measurement(1, 140, 2, 3),
                         new Loudness.Measurement(2, 150, 1, 2))),

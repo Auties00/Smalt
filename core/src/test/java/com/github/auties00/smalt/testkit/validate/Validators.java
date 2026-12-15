@@ -369,6 +369,10 @@ public final class Validators {
     /** GPAC's warning about an item box larger than the one value it reads. */
     private static final Pattern EXTRA_BYTES = Pattern.compile("Box \"([^\"]+)\" \\(start (\\d+)\\) has (\\d+) extra bytes");
 
+    /** GPAC's warning about a box of size 0 below the top level, where it stops reading the parent. */
+    private static final Pattern NESTED_EMPTY = Pattern.compile(
+            "Read Box type \\S+ \\(0x[0-9A-Fa-f]+\\) at position (\\d+) has size 0 but is not at root/file level");
+
     /** A failure GPAC reports on a box whose parsing it gave up. */
     private static final Pattern READ_FAILED = Pattern.compile("Read Box \"([^\"]+)\" \\(start \\d+\\) failed");
 
@@ -384,7 +388,14 @@ public final class Validators {
      *   <li>a {@code dOps} box of channel mapping family 3, whose RFC 8486 demixing matrix GPAC reads as the
      *       channel mapping of the other families ("has N extra bytes");</li>
      *   <li>a version 0 {@code chnl} box with explicit speaker positions, for which GPAC reads an omitted channels
-     *       map ("not enough bytes in box chnl"), and the boxes it then abandons ("Read Box ... failed").</li>
+     *       map ("not enough bytes in box chnl"), and the boxes it then abandons ("Read Box ... failed");</li>
+     *   <li>the color table of a QuickTime visual sample entry of indexed pixels whose color table identifier is 0,
+     *       which follows the identifier inside the entry (QuickTime File Format, Video Sample Description) and
+     *       which GPAC reads as a child box ("has size 0 but is not at root/file level", or the entries as "N extra
+     *       bytes" of the entry; it cannot open ffmpeg's palette files at all);</li>
+     *   <li>a {@code ster} track group box (StereoVideoGroupBox, ISO/IEC 14496-12 clause 8.3.4.4.2), whose
+     *       {@code left_view_flag} and reserved bits GPAC reads as a plain track group type box ("has 4 extra
+     *       bytes").</li>
      * </ul>
      *
      * @param file the file
@@ -410,10 +421,17 @@ public final class Validators {
             }
             var extra = EXTRA_BYTES.matcher(line);
             if (extra.find() && (isMultiValueItem(data, Long.parseLong(extra.group(2)))
-                    || isDemixingOpusConfig(data, Long.parseLong(extra.group(2)), Long.parseLong(extra.group(3))))) {
+                    || isDemixingOpusConfig(data, Long.parseLong(extra.group(2)), Long.parseLong(extra.group(3)))
+                    || 8 * colorTableColors(data, boxes, Long.parseLong(extra.group(2)) + VISUAL_ENTRY_HEADER)
+                    == Long.parseLong(extra.group(3))
+                    || isStereoVideoGroup(data, Long.parseLong(extra.group(2)), Long.parseLong(extra.group(3))))) {
                 continue;
             }
             if (line.contains("Broken text box detected") && hasQuickTimeTextInfo(boxes)) {
+                continue;
+            }
+            var empty = NESTED_EMPTY.matcher(line);
+            if (empty.find() && colorTableColors(data, boxes, Long.parseLong(empty.group(1))) > 0) {
                 continue;
             }
             if (line.contains("not enough bytes in box chnl") && hasExplicitChannelLayout(data, boxes)) {
@@ -486,6 +504,52 @@ public final class Validators {
         return IsoBmff.top(boxes, "moov").stream().flatMap(moov -> moov.all("trak").stream())
                 .flatMap(trak -> trak.find("mdia", "minf", "gmhd", "text").stream())
                 .anyMatch(text -> text.payloadSize() == 36);
+    }
+
+    /**
+     * {@return whether the box at an offset is a {@code ster} track group box of the size and reserved bits ISO/IEC
+     * 14496-12 gives it, and GPAC left unread exactly its 4 bytes of fields}
+     *
+     * @param data the file
+     * @param offset the offset of the box
+     * @param extra the number of bytes GPAC left unread
+     */
+    private static boolean isStereoVideoGroup(byte[] data, long offset, long extra) {
+        // the box header, version and flags, track_group_id, then left_view_flag and 31 reserved bits
+        return extra == 4 && offset + 20 <= data.length && IsoBmff.fourcc(data, offset + 4).equals("ster")
+                && IsoBmff.u32(data, offset) == 20 && (IsoBmff.u32(data, offset + 16) & 0x7FFFFFFFL) == 0;
+    }
+
+    /** The size of a visual sample entry up to its color table: the 8-byte box header and 78 bytes of fields. */
+    private static final int VISUAL_ENTRY_HEADER = 8 + 78;
+
+    /**
+     * {@return the number of colors of the color table that starts at an offset, inside a QuickTime visual sample
+     * entry of 1, 2, 4 or 8-bit indices (or gray of those depths) whose color table identifier is 0, with a zero seed
+     * and the entries its size declares inside the sample entry; or -1 when no such color table starts there}
+     *
+     * @param data the file
+     * @param boxes the boxes of the file
+     * @param offset the offset GPAC reports
+     */
+    private static long colorTableColors(byte[] data, List<IsoBmff.Box> boxes, long offset) {
+        for (var trak : IsoBmff.top(boxes, "moov").map(moov -> moov.all("trak")).orElse(List.of())) {
+            var stsd = trak.find("mdia", "minf", "stbl", "stsd");
+            if (stsd.isEmpty()) {
+                continue;
+            }
+            for (var entry : stsd.get().children()) {
+                if (entry.offset() + VISUAL_ENTRY_HEADER != offset || offset + 8 > entry.end()) {
+                    continue;
+                }
+                var depth = IsoBmff.u16(data, entry.offset() + 82);
+                var indexed = Set.of(1, 2, 4, 8, 33, 34, 36, 40).contains(depth);
+                var colors = IsoBmff.u16(data, offset + 6) + 1L;
+                return indexed && IsoBmff.u16(data, entry.offset() + 84) == 0 && IsoBmff.u32(data, offset) == 0
+                        && offset + 8 + 8 * colors <= entry.end() ? colors : -1;
+            }
+        }
+        return -1;
     }
 
     /** {@return whether every chnl box is a valid version 0 layout of explicit speaker positions} */
