@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.RowProgress;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -150,7 +151,22 @@ public final class EncoderEngine {
     /**
      * The helper participants of the running wavefront.
      */
-    private final ParallelBands.Pending<Void, Aborted>[] participants;
+    private final ParallelBands.InterruptiblePending<Void, Aborted>[] participants;
+
+    /**
+     * The part of every participant of a wavefront that analyzes the rows.
+     */
+    private final Wavefronts.Participant<Aborted> analyzer = index -> participate(true);
+
+    /**
+     * The part of every participant of a wavefront that writes the substreams of the rows.
+     */
+    private final Wavefronts.Participant<Aborted> writer = index -> participate(false);
+
+    /**
+     * Fails the running wavefront.
+     */
+    private final Runnable abort = () -> progress.fail();
 
     /**
      * The operation the calls of this engine form on the module's shared pool.
@@ -503,7 +519,7 @@ public final class EncoderEngine {
         this.fields = s.interlaced ? new FieldSplitter() : null;
         this.rate = new RateController(s);
         this.hrd = s.hrd ? new HrdModel(s) : null;
-        this.participants = ParallelBands.Pending.array(Math.max(0, s.options.threads() - 1));
+        this.participants = ParallelBands.InterruptiblePending.array(Math.max(0, s.options.threads() - 1));
         var count = s.substreams.length;
         this.wppStates = new byte[count * CabacTables.COUNT];
         this.writtenSizes = new int[count];
@@ -626,8 +642,10 @@ public final class EncoderEngine {
      * mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed or a still picture stream already holds its
      * picture
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void encode(Picture picture, long pts, long duration, FrameSideData side, Consumer<Packet> output) {
+    public void encode(Picture picture, long pts, long duration, FrameSideData side, Consumer<Packet> output)
+            throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -674,7 +692,7 @@ public final class EncoderEngine {
      */
     private void encodeFrame(Picture picture, long pts, long duration, int picStruct, byte[] captions,
                              FramePacking packing, Orientation orientation, FrameSideData metadata, boolean mayBeIdr,
-                             Consumer<Packet> output) {
+                             Consumer<Packet> output) throws InterruptedException {
         var bitrate = pendingBitrate.getAndSet(NO_BITRATE);
         if (bitrate != NO_BITRATE) {
             rate.setBitrate(Double.longBitsToDouble(bitrate));
@@ -747,7 +765,7 @@ public final class EncoderEngine {
      *
      * @param output receives the packets
      */
-    public void finish(Consumer<Packet> output) {
+    public void finish(Consumer<Packet> output) throws InterruptedException {
         if (!closed) {
             try (var _ = ParallelBands.operation(operation)) {
                 codeGroup(output);
@@ -840,7 +858,7 @@ public final class EncoderEngine {
      *
      * @param output receives the packets
      */
-    private void codeGroup(Consumer<Packet> output) {
+    private void codeGroup(Consumer<Packet> output) throws InterruptedException {
         if (queue.isEmpty()) {
             return;
         }
@@ -915,7 +933,7 @@ public final class EncoderEngine {
      * @param frame the frame to code, with its metadata
      * @param output receives the packet
      */
-    private void codeLayered(Pending frame, Consumer<Packet> output) {
+    private void codeLayered(Pending frame, Consumer<Packet> output) throws InterruptedException {
         var layers = s.temporalLayers;
         var period = 1 << (layers - 1);
         var position = (int) ((frame.index - idrIndex) % period);
@@ -1020,7 +1038,7 @@ public final class EncoderEngine {
      * @param frame the frame and its timing
      * @param output receives the packet
      */
-    private void codeIntra(Pending frame, Consumer<Packet> output) {
+    private void codeIntra(Pending frame, Consumer<Packet> output) throws InterruptedException {
         for (var p : dpb) {
             pool.add(p);
         }
@@ -1045,7 +1063,7 @@ public final class EncoderEngine {
      * @param keep the pictures its reference picture set keeps
      * @param output receives the packet
      */
-    private void codeInter(Planned entry, List<PictureData> keep, Consumer<Packet> output) {
+    private void codeInter(Planned entry, List<PictureData> keep, Consumer<Packet> output) throws InterruptedException {
         var frame = entry.frame();
         var complexity = frame.interComplexity;
         var qp = rate.pictureQp(entry.type(), entry.depth(), complexity, frame.seconds, frame.index);
@@ -1085,7 +1103,7 @@ public final class EncoderEngine {
      */
     private void codePicture(Pending frame, int sliceType, int nalType, List<PictureData> l0, List<PictureData> l1,
                              List<PictureData> keep, boolean reference, int qp, int offset, double lambdaFactor,
-                             int type, int temporalId, Consumer<Packet> output) {
+                             int type, int temporalId, Consumer<Packet> output) throws InterruptedException {
         var d = frame.pic;
         var f = d.frame;
         var irap = HevcNal.isIrap(nalType);
@@ -1178,7 +1196,8 @@ public final class EncoderEngine {
      * @param temporalId the picture's {@code TemporalId}
      */
     private void assemble(Pending frame, int sliceType, int nalType, List<PictureData> l0, List<PictureData> l1,
-                          List<PictureData> keep, int qp, double lambdaFactor, int temporalId) {
+                          List<PictureData> keep, int qp, double lambdaFactor, int temporalId)
+                                  throws InterruptedException {
         var d = frame.pic;
         d.reset();
         var poc = (int) (frame.index - idrIndex);
@@ -1534,7 +1553,8 @@ public final class EncoderEngine {
      * @param refPlanes the padded luma planes of the references, or {@code null}
      * @param lambdaFactor the factor of the Lagrange multiplier
      */
-    private void analyze(PictureData d, int sliceIndex, short[][][] refPlanes, double lambdaFactor) {
+    private void analyze(PictureData d, int sliceIndex, short[][][] refPlanes, double lambdaFactor)
+            throws InterruptedException {
         current = d;
         currentSlice = sliceIndex;
         currentRefPlanes = refPlanes;
@@ -1622,61 +1642,26 @@ public final class EncoderEngine {
      * waits forever, and its failure is rethrown once every participant has finished.
      *
      * @param analysis whether to analyze the rows, otherwise to write their substreams
+     * @throws InterruptedException if the picture was stopped
      */
-    private void wavefront(boolean analysis) {
+    private void wavefront(boolean analysis) throws InterruptedException {
         var rows = s.substreams.length;
         progress.begin(rows);
         nextRow.set(0);
         var helpers = rows < 2 || !ParallelBands.enabled() ? 0
                 : Math.min(Math.min(participants.length, rows - 1), ParallelBands.available());
-        for (var i = 0; i < helpers; i++) {
-            participants[i] = ParallelBands.start(() -> participate(analysis));
-        }
-        Throwable failure = null;
-        try {
-            participate(analysis);
-        } catch (Aborted | RuntimeException | Error exception) {
-            failure = exception;
-        }
-        for (var i = 0; i < helpers; i++) {
-            if (participants[i].tryCancel()) {
-                participants[i] = null;
-            }
-        }
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant == null) {
-                continue;
-            }
-            participants[i] = null;
-            try {
-                participant.join();
-            } catch (Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        switch (failure) {
-            case null -> {
-            }
-            case RuntimeException exception -> throw exception;
-            case Error error -> throw error;
-            // only a row's own failure fails the wavefront, and it is reported in preference to the aborts
-            default -> throw new AssertionError("a wavefront aborted without a failure", failure);
-        }
+        var part = analysis ? analyzer : writer;
+        Wavefronts.run(helpers, part, part, abort, Aborted.class, participants);
     }
 
     /**
      * Claims rows of the running wavefront in order and processes them until none is left.
      *
      * @param analysis whether to analyze the rows, otherwise to write their substreams
+     * @throws Aborted if another row failed
+     * @throws InterruptedException if the picture was stopped
      */
-    private void participate(boolean analysis) throws Aborted {
+    private void participate(boolean analysis) throws Aborted, InterruptedException {
         var w = workers.poll();
         if (w == null) {
             w = new RowWorker(s);
@@ -1689,9 +1674,6 @@ public final class EncoderEngine {
                     writeRow(w, row);
                 }
             }
-        } catch (Throwable exception) {
-            progress.fail();
-            throw exception;
         } finally {
             workers.add(w);
         }
@@ -1760,7 +1742,7 @@ public final class EncoderEngine {
      * @param d the picture
      * @return the substream sizes after emulation prevention
      */
-    private int[] writeSlice(PictureData d) {
+    private int[] writeSlice(PictureData d) throws InterruptedException {
         current = d;
         currentInitType = initType(d.header);
         generation++;

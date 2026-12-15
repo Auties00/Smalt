@@ -202,14 +202,15 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         packets.add(encodeFrame(frame));
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -221,8 +222,9 @@ public final class MjpegEncoder implements VideoEncoder {
      * timestamp
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeFrame(VideoFrame frame) {
+    public Packet encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             var picture = frame.picture();
@@ -275,9 +277,11 @@ public final class MjpegEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this completes no packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
     }
 
     /**

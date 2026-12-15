@@ -160,8 +160,9 @@ public final class BmpDecoder {
      * @throws MediaException.LimitExceeded if a bitmap array holds more bitmaps than the default frame
      * limit
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
     }
 
@@ -174,7 +175,7 @@ public final class BmpDecoder {
      * @return the image summary
      */
     private static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var entries = entries(source, MediaLimits.defaults());
         var entry = entries.get(choose(entries, 0, 0));
         return info(source, BmpHeader.read(source, entry.start()), entries.size());
@@ -237,9 +238,10 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -256,8 +258,10 @@ public final class BmpDecoder {
      * without bitmaps
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return decode(Input.of(source), options);
@@ -274,7 +278,7 @@ public final class BmpDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
                                                                                 ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         return ImageRegions.<X, Y>decodeInput(options, () -> probe(source), whole -> {
             var entries = entries(source, whole.limits());
             var entry = entries.get(choose(entries, whole.minWidth(), whole.minHeight()));
@@ -489,7 +493,7 @@ public final class BmpDecoder {
      */
     private static <X extends Exception, Y extends Exception> ImageInfo info(Input<X, Y, ?> source, BmpHeader header,
             int count)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             var payload = payload(source, header);
             var embedded = header.compression() == BmpHeader.JPEG ? JpegProbe.probe(payload)
@@ -511,7 +515,7 @@ public final class BmpDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodeBitmap(Input<X, Y, ?> source,
             BmpHeader header, ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var image = decodePixels(source, header, options);
         var x = header.horizontalPixelsPerMeter();
         var y = header.verticalPixelsPerMeter();
@@ -528,7 +532,7 @@ public final class BmpDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodePixels(Input<X, Y, ?> source,
             BmpHeader header, ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         if (header.compression() == BmpHeader.JPEG || header.compression() == BmpHeader.PNG) {
             return decodeEmbedded(source, header, options);
@@ -638,7 +642,7 @@ public final class BmpDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodeEmbedded(Input<X, Y, ?> source,
             BmpHeader header, ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var payload = payload(source, header);
         var limits = options.limits();
         var icc = readProfile(source, header, limits);

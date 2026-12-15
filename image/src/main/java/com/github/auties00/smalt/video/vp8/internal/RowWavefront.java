@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.Uninterruptible;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -41,8 +42,9 @@ final class RowWavefront {
          * @param participant the index of the participant, from zero, the calling thread's
          * @param row the index of the row to run
          * @throws Aborted if another participant failed while the row waited for the row above
+         * @throws InterruptedException if the computation was stopped
          */
-        void run(int participant, int row) throws Aborted;
+        void run(int participant, int row) throws Aborted, InterruptedException;
     }
 
     /**
@@ -130,7 +132,27 @@ final class RowWavefront {
     /**
      * The started helper participants of the current run.
      */
-    private ParallelBands.Pending<Void, Aborted>[] helpers = ParallelBands.Pending.array(0);
+    private ParallelBands.InterruptiblePending<Void, Aborted>[] helpers = ParallelBands.InterruptiblePending.array(0);
+
+    /**
+     * The row after the last of the current run.
+     */
+    private int endRow;
+
+    /**
+     * The code of one row of the current run.
+     */
+    private RowBody body;
+
+    /**
+     * The part of every participant of a run.
+     */
+    private final Wavefronts.Participant<Aborted> participant = this::participate;
+
+    /**
+     * Aborts the current run.
+     */
+    private final Runnable abort = this::abort;
 
     /**
      * Creates the wavefront of a frame.
@@ -161,8 +183,9 @@ final class RowWavefront {
      * @param firstRow the first row
      * @param endRow the row after the last
      * @param body the code of one row
+     * @throws InterruptedException if the run was stopped
      */
-    void run(int participants, int firstRow, int endRow, RowBody body) {
+    void run(int participants, int firstRow, int endRow, RowBody body) throws InterruptedException {
         run(participants, firstRow, endRow, body, NO_TASKS);
     }
 
@@ -171,47 +194,42 @@ final class RowWavefront {
      * once every task and row has run; a failure of a task is rethrown after the rows complete.
      *
      * <p>Every participant claims and runs tasks until none is left, then joins the rows, so each
-     * task runs exactly once, on the calling thread when no helper starts in time.
+     * task runs exactly once, on the calling thread when no helper starts in time. A participant that fails or
+     * stops aborts the run, and every participant has ended when this method returns, normally or not.
      *
      * @param participants the number of participants, the calling thread included, at least 1
      * @param firstRow the first row
      * @param endRow the row after the last
      * @param body the code of one row
      * @param tasks the tasks, which share no state with each other or with the rows
+     * @throws InterruptedException if the run was stopped
      */
-    void run(int participants, int firstRow, int endRow, RowBody body, Runnable[] tasks) {
+    void run(int participants, int firstRow, int endRow, RowBody body, Runnable[] tasks)
+            throws InterruptedException {
         aborted.set(false);
         nextRow.set(firstRow);
         taskFailure.set(null);
         nextTask.set(0);
         this.tasks = tasks;
+        this.endRow = endRow;
+        this.body = body;
         var count = participants - 1;
         if (helpers.length < count) {
-            helpers = ParallelBands.Pending.array(count);
+            helpers = ParallelBands.InterruptiblePending.array(count);
         }
-        Throwable failure = null;
         try {
-            for (var i = 0; i < count; i++) {
-                var index = i + 1;
-                helpers[i] = ParallelBands.start(() -> participate(index, endRow, body));
-            }
-            participate(0, endRow, body);
-        } catch (Aborted | RuntimeException | Error exception) {
-            abort();
-            failure = exception;
+            Wavefronts.run(count, participant, participant, abort, Aborted.class, helpers);
+        } finally {
+            this.tasks = NO_TASKS;
+            this.body = null;
         }
-        failure = finish(count, failure);
-        this.tasks = NO_TASKS;
-        if (failure == null) {
-            failure = taskFailure.get();
-        }
+        var failure = taskFailure.get();
         switch (failure) {
             case null -> {
             }
             case RuntimeException runtime -> throw runtime;
             case Error error -> throw error;
-            // only a participant's own failure aborts a run, and it is reported in preference to the aborts
-            default -> throw new AssertionError("a vp8 wavefront aborted without a failure", failure);
+            default -> throw new AssertionError("a task failed with an undeclared exception", failure);
         }
     }
 
@@ -219,11 +237,10 @@ final class RowWavefront {
      * Claims and runs tasks until none is left, then claims and runs rows until none is left.
      *
      * @param participant the index of the participant
-     * @param endRow the row after the last
-     * @param body the code of one row
      * @throws Aborted if another participant failed
+     * @throws InterruptedException if the run was stopped
      */
-    private void participate(int participant, int endRow, RowBody body) throws Aborted {
+    private void participate(int participant) throws Aborted, InterruptedException {
         var work = tasks;
         for (var task = nextTask.getAndIncrement(); task < work.length; task = nextTask.getAndIncrement()) {
             try {
@@ -232,50 +249,11 @@ final class RowWavefront {
                 taskFailure.compareAndSet(null, exception);
             }
         }
-        try {
-            for (var row = nextRow.getAndIncrement(); row < endRow; row = nextRow.getAndIncrement()) {
-                body.run(participant, row);
-            }
-        } catch (Throwable exception) {
-            abort();
-            throw exception;
+        var rowBody = body;
+        var end = endRow;
+        for (var row = nextRow.getAndIncrement(); row < end; row = nextRow.getAndIncrement()) {
+            rowBody.run(participant, row);
         }
-    }
-
-    /**
-     * Cancels the helpers that no pool thread claimed, waits for the others, and returns the
-     * failure to report: the calling thread's, unless it is an abort and a helper failed
-     * otherwise.
-     *
-     * @param count the number of started helpers
-     * @param failure the calling thread's failure, or {@code null}
-     * @return the failure to report, or {@code null}
-     */
-    private Throwable finish(int count, Throwable failure) {
-        for (var i = 0; i < count; i++) {
-            if (helpers[i] != null && helpers[i].tryCancel()) {
-                helpers[i] = null;
-            }
-        }
-        for (var i = 0; i < count; i++) {
-            var helper = helpers[i];
-            if (helper == null) {
-                continue;
-            }
-            helpers[i] = null;
-            try {
-                helper.join();
-            } catch (Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        return failure;
     }
 
     /**

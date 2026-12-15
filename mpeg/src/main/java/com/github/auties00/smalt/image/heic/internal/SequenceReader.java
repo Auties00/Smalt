@@ -318,7 +318,7 @@ public final class SequenceReader implements AnimationReader {
          * @param copier copies the decoded pictures out of the decoder
          * @param configuration the configuration record of the track, or {@code null}
          */
-        private void start(Copier<T> copier, byte[] configuration) throws MediaException {
+        private void start(Copier<T> copier, byte[] configuration) throws MediaException, InterruptedException {
             this.copier = copier;
             this.configuration = configuration;
             decoder.open();
@@ -329,7 +329,7 @@ public final class SequenceReader implements AnimationReader {
          * Discards the decoding state and the pictures not read, and opens the decoder again for
          * samples that start at a sync sample.
          */
-        private void restart() throws MediaException {
+        private void restart() throws MediaException, InterruptedException {
             decoder.open();
             decoder.configure(configuration);
             pictures.clear();

@@ -460,8 +460,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track) throws MediaException {
+    public HevcDecoder(VideoTrack track) throws MediaException, InterruptedException {
         this(track, HevcDecoderOptions.defaults());
     }
 
@@ -475,8 +476,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer and {@link HevcDecoderOptions#dolbyVisionBaseLayer()} is clear
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException {
+    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.HEVC) {
@@ -517,8 +519,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @return the NAL unit length prefix size of the packets, or 0 for Annex B packets
      * @throws MediaException.Malformed if the configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int loadConfiguration(byte[] config) throws MediaException {
+    private int loadConfiguration(byte[] config) throws MediaException, InterruptedException {
         if (config == null || config.length == 0) {
             return 0;
         }
@@ -543,9 +546,10 @@ public final class HevcDecoder implements VideoDecoder {
      * <p>Packets may follow {@link #finish()}.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
@@ -572,9 +576,10 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
         if (!output.take()) {
             return null;
@@ -636,9 +641,10 @@ public final class HevcDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         ensureOpen();
         output.requireDrained();
         try (var _ = ParallelBands.operation(operation)) {
@@ -680,8 +686,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @param data the packet payload
      * @throws MediaException.Malformed if a length prefix runs past the end of the packet
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void feedLengthPrefixed(byte[] data) throws MediaException {
+    private void feedLengthPrefixed(byte[] data) throws MediaException, InterruptedException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, engine::decodeNal);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {

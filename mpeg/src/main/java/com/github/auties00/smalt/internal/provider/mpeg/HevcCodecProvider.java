@@ -104,7 +104,8 @@ public final class HevcCodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options)
+            throws MediaException, InterruptedException {
         var hevcOptions = HevcDecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())

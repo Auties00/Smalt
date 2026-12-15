@@ -188,7 +188,12 @@ final class FrameScheduler {
     /**
      * Waits until a frame is done, running queued tasks meanwhile.
      *
+     * <p>Every task of the frame has ended when this returns: a frame is done only once each task it queued ran,
+     * whether it completed or failed.
+     *
      * @param job the frame
+     * @throws RuntimeException if a task of the frame failed with one, a bug
+     * @throws Error if a task of the frame failed with one
      */
     void await(FrameJob job) {
         lock.lock();
@@ -210,6 +215,13 @@ final class FrameScheduler {
             }
         } finally {
             unlockAndStart();
+        }
+        switch (job.bug) {
+            case null -> {
+            }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            default -> throw new AssertionError("an av1 decoding task failed with an undeclared exception", job.bug);
         }
     }
 
@@ -272,16 +284,30 @@ final class FrameScheduler {
     private void run(Task task, boolean worker) {
         var job = task.job;
         var row = task.row;
-        switch (task.kind) {
-            case PARSE -> parse(job, row);
-            case RECON -> reconstruct(job, row);
-            case DEBLOCK -> deblock(job, row);
-            default -> postFilter(job, row);
-        }
+        var kind = task.kind;
+        // a task that fails, which only a bug does, fails its frame and is still counted as ended, so that the
+        // frame completes and the thread that waits for it rethrows the failure instead of waiting forever
+        var failure = ParallelBands.capture(() -> {
+            switch (kind) {
+                case PARSE -> parse(job, row);
+                case RECON -> reconstruct(job, row);
+                case DEBLOCK -> deblock(job, row);
+                default -> postFilter(job, row);
+            }
+        });
+        var endParse = false;
         lock.lock();
         try {
             if (worker) {
                 busy--;
+            }
+            if (failure != null) {
+                if (job.bug == null) {
+                    job.bug = failure;
+                }
+                job.failed = true;
+                endParse = kind == PARSE && !job.parseEnded;
+                job.parseEnded |= kind == PARSE;
             }
             task.job = null;
             freeTasks.push(task);
@@ -289,6 +315,9 @@ final class FrameScheduler {
             finishIfDone(job);
         } finally {
             unlockAndStart();
+        }
+        if (endParse) {
+            job.f.wavefront.endParse(true);
         }
     }
 

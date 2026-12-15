@@ -233,7 +233,7 @@ class Apng16BitTest {
 
     @Test
     @DisplayName("16-bit frames whose samples are all 8-bit samples widened are written at 8 bits")
-    void narrowSixteenBitFramesStayEightBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void narrowSixteenBitFramesStayEightBit() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var encoder = new ApngEncoder(8, 8);
         for (var i = 0; i < 2; i++) {
             var narrow = RgbaPicture.allocate(8, 8, false);

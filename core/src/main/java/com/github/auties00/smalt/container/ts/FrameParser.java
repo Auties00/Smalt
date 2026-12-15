@@ -177,7 +177,8 @@ abstract class FrameParser extends ElementaryParser {
      * @param first whether this is the first frame since the stream was located
      * @param output receives the units
      */
-    abstract void frame(byte[] data, int offset, int length, boolean first, FrameOutput output);
+    abstract void frame(byte[] data, int offset, int length, boolean first, FrameOutput output)
+            throws InterruptedException;
 
     /**
      * Decrypts a frame of a {@code SAMPLE-AES} stream in place, before it is decoded.
@@ -248,7 +249,7 @@ abstract class FrameParser extends ElementaryParser {
 
     @Override
     final void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+            MediaException.Unsupported.Feature, InterruptedException {
         origin = clock.origin();
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), true);
         if (buffer.append(pes, pts, TsClock.NONE)) {
@@ -258,7 +259,8 @@ abstract class FrameParser extends ElementaryParser {
     }
 
     @Override
-    final void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature {
+    final void flush(TsClock clock, UnitSink sink)
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         process(sink, true);
     }
 
@@ -270,7 +272,7 @@ abstract class FrameParser extends ElementaryParser {
      * at the end needs no successor
      */
     private void process(UnitSink sink, boolean flushing) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+            MediaException.Unsupported.Feature, InterruptedException {
         this.flushing = flushing;
         while (buffer.available() > 0) {
             var data = buffer.array();
@@ -334,7 +336,7 @@ abstract class FrameParser extends ElementaryParser {
      * @param sink receives the packets
      */
     private void emit(byte[] data, int start, int length, boolean first, UnitSink sink)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
         var position = buffer.position();
         var marker = buffer.markerAt(position);
         if (marker == null) {

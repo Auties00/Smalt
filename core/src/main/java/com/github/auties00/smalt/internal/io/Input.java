@@ -158,18 +158,20 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
      * <p>The input of a source passes its source and lets the operation's failures through. The input of memory
      * passes its source in memory: an exact read past its end ({@link EOFException}) is
      * {@link MediaException.Malformed}, as an exact read of this input past its end is, and any other
-     * {@link IOException}, or an {@link InterruptedException}, which reads of memory cannot cause, is an
-     * {@link AssertionError}, at the boundary of {@link InMemory}: the operation must do no I/O but reads of the
-     * source it is given.
+     * {@link IOException}, which reads of memory cannot cause, is an {@link AssertionError}, at the boundary of
+     * {@link InMemory}: the operation must do no I/O but reads of the source it is given. Either way an
+     * {@link InterruptedException} of the operation passes through, since the operation may compute.
      *
      * @param <T> the result type
      * @param operation reads the source
      * @return the result of the operation
      * @throws X if reading the input fails
      * @throws MediaException if the operation fails with one
-     * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted while it waits for the input or while the operation
+     * computes
      */
-    <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation) throws X, MediaException, Y;
+    <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation)
+            throws X, MediaException, InterruptedException;
 
     /**
      * Reads a {@link MediaSource}.
@@ -192,6 +194,7 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
          * {@inheritDoc}
          *
          * @throws IOException if reading fails, or a read returns no byte before the end of the source
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public int readAvailable(long position, byte[] buffer, int offset, int length)
@@ -311,7 +314,8 @@ public sealed interface Input<X extends Exception, Y extends Exception, E extend
         }
 
         @Override
-        public <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation) throws MediaException {
+        public <T> T throughSource(IoFunction<MediaSource, T, MediaException> operation)
+                throws MediaException, InterruptedException {
             return InMemory.run(() -> operation.apply(source));
         }
     }

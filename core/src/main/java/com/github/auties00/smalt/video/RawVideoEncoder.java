@@ -133,9 +133,11 @@ public final class RawVideoEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>Every frame is coded at once, so each call completes exactly one packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {
@@ -177,7 +179,7 @@ public final class RawVideoEncoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -185,9 +187,11 @@ public final class RawVideoEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this completes no packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
     }
 
     /**

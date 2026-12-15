@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,8 +52,9 @@ final class SbRowWavefront {
          * @param participant the participant's index, 0 for the calling thread
          * @param unit the unit index
          * @throws Aborted if another participant failed while the unit waited for another unit
+         * @throws InterruptedException if the frame was stopped
          */
-        void code(int participant, int unit) throws Aborted;
+        void code(int participant, int unit) throws Aborted, InterruptedException;
     }
 
     /**
@@ -64,8 +66,9 @@ final class SbRowWavefront {
          * Consumes the units.
          *
          * @throws Aborted if a participant failed while the follower waited for a unit
+         * @throws InterruptedException if the frame was stopped
          */
-        void run() throws Aborted;
+        void run() throws Aborted, InterruptedException;
     }
 
     /**
@@ -121,7 +124,23 @@ final class SbRowWavefront {
     /**
      * The started helper participants of the current frame.
      */
-    private ParallelBands.Pending<Void, Aborted>[] participants = ParallelBands.Pending.array(0);
+    private ParallelBands.InterruptiblePending<Void, Aborted>[] participants =
+            ParallelBands.InterruptiblePending.array(0);
+
+    /**
+     * The unit encoder of the current frame.
+     */
+    private UnitCoder coder;
+
+    /**
+     * The part of every participant of a frame.
+     */
+    private final Wavefronts.Participant<Aborted> participant = this::participate;
+
+    /**
+     * Aborts the current frame.
+     */
+    private final Runnable abortAction = this::abort;
 
     /**
      * Creates a wavefront.
@@ -145,8 +164,8 @@ final class SbRowWavefront {
      *
      * <p>The follower starts alongside the units and may wait for them with {@link #await}; it may
      * still be running when this method returns, and the caller joins it through the returned
-     * handle. When a participant fails, the follower is canceled or joined before the failure is
-     * rethrown.
+     * handle. When a participant fails or the frame is stopped, the follower is canceled or joined before the
+     * failure is rethrown, so that nothing of the frame runs after this method throws.
      *
      * <p>Progress slots past the units, which no unit encoder claims, let the unit encoders
      * publish and await other work of the frame, as the units publish their progress.
@@ -157,9 +176,11 @@ final class SbRowWavefront {
      * @param coder the unit encoder
      * @param follower the task that consumes the completed units, run on another thread
      * @return the follower's handle
+     * @throws InterruptedException if the frame was stopped
      */
-    ParallelBands.Pending<Void, RuntimeException> run(int units, int extra, int participants, UnitCoder coder,
-                                                      Follower follower) {
+    ParallelBands.InterruptiblePending<Void, RuntimeException> run(int units, int extra, int participants,
+                                                                   UnitCoder coder, Follower follower)
+            throws InterruptedException {
         ensure(units + extra);
         for (var unit = 0; unit < units + extra; unit++) {
             progress.set(unit * STRIDE, 0);
@@ -185,52 +206,36 @@ final class SbRowWavefront {
             return follow(follower);
         }
         if (this.participants.length < helpers) {
-            this.participants = ParallelBands.Pending.array(helpers);
+            this.participants = ParallelBands.InterruptiblePending.array(helpers);
         }
-        Throwable failure = null;
-        ParallelBands.Pending<Void, RuntimeException> following = null;
+        this.coder = coder;
+        var following = follow(follower);
+        var completed = false;
         try {
-            for (var i = 0; i < helpers; i++) {
-                var index = i + 1;
-                this.participants[i] = ParallelBands.start(() -> participate(index, coder));
-            }
-            following = follow(follower);
-            participate(0, coder);
-        } catch (Aborted | RuntimeException | Error exception) {
-            abort();
-            failure = exception;
-        }
-        failure = finish(helpers, failure);
-        if (failure == null) {
-            return following;
-        }
-        if (following != null && !following.tryCancel()) {
-            try {
-                following.join();
-            } catch (RuntimeException | Error ignored) {
-                // the follower fails on the aborted wavefront; the participant's failure is the one reported
+            Wavefronts.run(helpers, participant, participant, abortAction, Aborted.class, this.participants);
+            completed = true;
+        } finally {
+            this.coder = null;
+            if (!completed) {
+                // the follower stops on the aborted wavefront: the participants' failure is the one reported
+                following.cancel();
             }
         }
-        switch (failure) {
-            case RuntimeException runtime -> throw runtime;
-            case Error error -> throw error;
-            // only a participant's own failure aborts a frame, and it is reported in preference to the aborts
-            default -> throw new AssertionError("an av1 wavefront aborted without a failure", failure);
-        }
+        return following;
     }
 
     /**
      * Starts the follower of a frame.
      *
-     * <p>Only a failing participant aborts the frame, and {@link #run(int, int, int, UnitCoder, Follower)} then
-     * reports that failure and never returns the follower's handle, so a follower that stops on an abort ends
+     * <p>Only a failing or stopped participant aborts the frame, and {@link #run(int, int, int, UnitCoder, Follower)}
+     * then reports that failure and never returns the follower's handle, so a follower that stops on an abort ends
      * normally.
      *
      * @param follower the follower that filters behind the participants
      * @return the follower's handle
      */
-    private static ParallelBands.Pending<Void, RuntimeException> follow(Follower follower) {
-        return ParallelBands.start(() -> {
+    private static ParallelBands.InterruptiblePending<Void, RuntimeException> follow(Follower follower) {
+        return ParallelBands.startInterruptibly(() -> {
             try {
                 follower.run();
             } catch (Aborted aborted) {
@@ -259,53 +264,14 @@ final class SbRowWavefront {
      * Claims and encodes units until none is left.
      *
      * @param participant the participant's index
-     * @param coder the unit encoder
      * @throws Aborted if another participant failed
+     * @throws InterruptedException if the frame was stopped
      */
-    private void participate(int participant, UnitCoder coder) throws Aborted {
-        try {
-            for (var unit = nextUnit.getAndIncrement(); unit < units; unit = nextUnit.getAndIncrement()) {
-                coder.code(participant, unit);
-            }
-        } catch (Throwable exception) {
-            abort();
-            throw exception;
+    private void participate(int participant) throws Aborted, InterruptedException {
+        var unitCoder = coder;
+        for (var unit = nextUnit.getAndIncrement(); unit < units; unit = nextUnit.getAndIncrement()) {
+            unitCoder.code(participant, unit);
         }
-    }
-
-    /**
-     * Cancels the participants no helper claimed, waits for the others, and returns the failure
-     * to report.
-     *
-     * @param helpers the number of started participants
-     * @param failure the calling thread's failure, or {@code null}
-     * @return the failure to report, or {@code null}
-     */
-    private Throwable finish(int helpers, Throwable failure) {
-        for (var i = 0; i < helpers; i++) {
-            if (participants[i] != null && participants[i].tryCancel()) {
-                participants[i] = null;
-            }
-        }
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant == null) {
-                continue;
-            }
-            participants[i] = null;
-            try {
-                participant.join();
-            } catch (Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        return failure;
     }
 
     /**

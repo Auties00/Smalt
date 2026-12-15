@@ -36,11 +36,23 @@ import com.github.auties00.smalt.track.Packet;
  * <p>After {@link MediaException.Malformed} the decoder stays usable and goes on with the next packet it can decode;
  * after any other {@code MediaException} its later output is unspecified.
  *
+ * <p>A call that decodes ({@code decode}, a poll, {@code finish}) answers an interrupt of its thread: it checks
+ * the interrupt status when it starts and at every unit of work inside it (a row or tile of a picture, a picture,
+ * a block of samples); once it sees the interrupt, the decoder's worker threads stop at their next unit, the call
+ * waits for them and throws {@link InterruptedException} with the interrupt status clear, so nothing the call
+ * started still runs when it returns. An interrupted call has no effect: the decoder is exactly as it was before
+ * the call (the packet was not taken, no output became due), so the caller may make the same call again and gets
+ * the same output, bit for bit, as without the interrupt, go on with other calls, or close the decoder. An interrupt
+ * that arrives after the last check of a call lets it complete with the interrupt status still set, so that the
+ * next call throws at its start.
+ *
  * @implSpec
  * Implementations must raise {@link MediaException.Malformed} for a corrupt packet rather than any unchecked runtime
  * exception, from {@code decode} or from the poll that reaches the damage, and must check every coded picture size
  * against the limits they were created with before allocating. They may read the packet's array until its output is
- * drained, and must not retain it longer unless they copied it.
+ * drained, and must not retain it longer unless they copied it. They must check the interrupt status at the start of
+ * every method that declares {@link InterruptedException} and at every unit of work, leave the decoder unchanged
+ * when they throw it, and have no thread of theirs running for the call by then.
  */
 public interface VideoDecoder extends AutoCloseable {
     /**
@@ -56,8 +68,9 @@ public interface VideoDecoder extends AutoCloseable {
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
      * @throws MediaException if the packet cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    void decode(Packet packet) throws MediaException;
+    void decode(Packet packet) throws MediaException, InterruptedException;
 
     /**
      * Returns the next frame that is due, decoding it first when it is not decoded yet.
@@ -68,16 +81,18 @@ public interface VideoDecoder extends AutoCloseable {
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
      * @throws MediaException if the packet cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    VideoFrame poll() throws MediaException;
+    VideoFrame poll() throws MediaException, InterruptedException;
 
     /**
      * Ends the stream after the last packet, which makes every picture the decoder still holds due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained
      * @throws MediaException if the held pictures cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    void finish() throws MediaException;
+    void finish() throws MediaException, InterruptedException;
 
     /**
      * Releases the decoder's resources, including any worker threads.

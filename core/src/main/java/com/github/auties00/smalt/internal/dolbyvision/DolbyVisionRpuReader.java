@@ -87,7 +87,7 @@ final class DolbyVisionRpuReader {
     /**
      * Handles the NAL units of each packet.
      */
-    private final NalUnits.Sink visitor = this::visitNal;
+    private final NalUnits.Sink<RuntimeException> visitor = this::visitNal;
 
     /**
      * Constructs a reader.

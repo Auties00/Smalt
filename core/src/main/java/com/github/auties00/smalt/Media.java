@@ -88,9 +88,10 @@ public final class Media {
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #probe(byte[], ProbeOptions)
      */
-    public static MediaInfo probe(byte[] data) throws MediaException {
+    public static MediaInfo probe(byte[] data) throws MediaException, InterruptedException {
         return probe(data, ProbeOptions.defaults());
     }
 
@@ -108,8 +109,9 @@ public final class Media {
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         return ProbeAccess.probe(data, options);
     }
 

@@ -317,9 +317,10 @@ public final class FlacEncoder implements AudioEncoder {
      * @param input the samples, of any length
      * @throws IllegalArgumentException if the input rate or layout differs from the encoder's
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkOpen();
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
@@ -355,8 +356,9 @@ public final class FlacEncoder implements AudioEncoder {
      * is outside the sample size's range
      * @throws IllegalStateException if the encoder was finished
      * @throws IndexOutOfBoundsException if the range exceeds a channel array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void encode(int[][] samples, int offset, int count) {
+    public void encode(int[][] samples, int offset, int count) throws InterruptedException {
         Objects.requireNonNull(samples, "samples");
         checkOpen();
         if (samples.length != channels) {
@@ -398,9 +400,10 @@ public final class FlacEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if the input rate or layout differs from the encoder's, or a
      * sample is outside the range of the input's sample size
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(IntegerAudioBuffer input) {
+    public void encode(IntegerAudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkOpen();
         if (input.sampleRate() != options.sampleRate() || !input.layout().equals(options.layout())) {
@@ -450,8 +453,9 @@ public final class FlacEncoder implements AudioEncoder {
      * @throws IllegalArgumentException if a sample is outside the sample size's range
      * @throws IllegalStateException if the encoder was finished
      * @throws IndexOutOfBoundsException if the range exceeds the array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void encodeInterleaved(int[] samples, int offset, int count) {
+    public void encodeInterleaved(int[] samples, int offset, int count) throws InterruptedException {
         Objects.requireNonNull(samples, "samples");
         checkOpen();
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, channels), samples.length);
@@ -472,16 +476,18 @@ public final class FlacEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
     /**
      * Encodes the buffered samples as a final frame without padding and completes the codec
      * configuration; later calls do nothing.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (finalHeader != null) {
             return;
         }

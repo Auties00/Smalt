@@ -32,8 +32,9 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
          * Handles one decoded picture; its buffers may be reused once {@link DecoderFrame#awaitingOutput} is clear.
          *
          * @param frame the picture
+         * @throws InterruptedException if the thread is interrupted while it waits for the picture to be decoded
          */
-        void output(DecoderFrame frame);
+        void output(DecoderFrame frame) throws InterruptedException;
     }
 
     /**
@@ -292,9 +293,10 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @throws MediaException.Malformed if the access unit cannot be decoded
      * @throws MediaException.Unsupported.Feature if a layer uses a coding the decoder does not support
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     void endAccessUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         if (pending.isEmpty()) {
             return;
         }
@@ -320,7 +322,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
     /**
      * Outputs every picture still waiting for output, in output order.
      */
-    void flush() {
+    void flush() throws InterruptedException {
         releaseDirect();
         var dpb = dpbs[dependencyIdMax];
         dpb.lastField = null;
@@ -350,7 +352,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * Decodes the access unit held in {@link #pending}.
      */
     private void decodeAccessUnit() throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         // TODO: decode on the worker threads of the decoder, as the single-layer path does; the layers of an
         // access unit and its macroblocks are decoded one after the other on the calling thread
         var maxDq = -1;
@@ -906,7 +908,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      *
      * @param frame the frame of the target dependency representation holding the decoded picture
      */
-    private void finishAccessUnit(DecoderFrame frame) {
+    private void finishAccessUnit(DecoderFrame frame) throws InterruptedException {
         var target = dpbs[dependencyIdMax];
         var targetSlice = reps[dependencyIdMax << 4].first();
         var targetHeader = targetSlice.header;
@@ -996,7 +998,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * current field completes
      * @param sps the sequence parameter set of the target
      */
-    private void store(SvcDpb dpb, SvcPicture picture, boolean newPicture, H264Sps sps) {
+    private void store(SvcDpb dpb, SvcPicture picture, boolean newPicture, H264Sps sps) throws InterruptedException {
         if (!newPicture) {
             if (picture == directPending && picture.fields == SvcPicture.FRAME) {
                 directPending = null;
@@ -1056,7 +1058,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * Outputs the non-reference first field held for output, as a frame whose missing field is
      * mid-gray.
      */
-    private void releaseDirect() {
+    private void releaseDirect() throws InterruptedException {
         if (directPending == null) {
             return;
         }
@@ -1109,7 +1111,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      * @param dpb the decoded picture buffer of the target dependency
      * @return {@code false} when no picture waits for output
      */
-    private boolean bump(SvcDpb dpb) {
+    private boolean bump(SvcDpb dpb) throws InterruptedException {
         var lowest = lowestWaiting(dpb);
         if (lowest == null) {
             return false;
@@ -1129,7 +1131,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      *
      * @param picture the entry
      */
-    private void emit(SvcPicture picture) {
+    private void emit(SvcPicture picture) throws InterruptedException {
         var frame = picture.frame;
         if (frame == null) {
             return;
@@ -1148,7 +1150,7 @@ final class SvcDecoder implements SvcLayerDecoder.Context, SvcDpb.Entries {
      *
      * @param dpb the decoded picture buffer of the dependency
      */
-    private void flushDependency(SvcDpb dpb) {
+    private void flushDependency(SvcDpb dpb) throws InterruptedException {
         releaseDirect();
         dpb.lastField = null;
         dpb.lastBaseField = null;

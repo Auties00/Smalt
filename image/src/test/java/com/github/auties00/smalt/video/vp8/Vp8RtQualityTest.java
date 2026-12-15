@@ -67,7 +67,7 @@ class Vp8RtQualityTest {
     }
 
     static Point ours(Path clip, Clip spec, int kbps, int frames, boolean errorResilient) throws IOException,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         var config = Vp8Setup.of(spec.width(), spec.height(), new Rational(30, 1), new Rational(1, 30),
                 kbps * 1000, 4, 63, 0, 6, errorResilient, 1, false, 1000, 500, 833, 1, 1);
         var bytes = 0L;
@@ -189,7 +189,7 @@ class Vp8RtQualityTest {
     }
 
     @Test
-    void compare() throws IOException, MediaException.LimitExceeded {
+    void compare() throws IOException, MediaException.LimitExceeded, InterruptedException {
         var frames = Integer.getInteger("vp8rt.quality.frames", 300);
         var only = System.getProperty("vp8rt.quality.clips", "");
         var errorResilient = Boolean.getBoolean("vp8rt.quality.er");

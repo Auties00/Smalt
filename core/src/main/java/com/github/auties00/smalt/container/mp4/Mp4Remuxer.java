@@ -285,8 +285,9 @@ public final class Mp4Remuxer {
      *
      * @param data the file; not copied, and not modified
      * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static boolean isFastStart(byte[] data) {
+    public static boolean isFastStart(byte[] data) throws InterruptedException {
         Objects.requireNonNull(data, "data");
         try {
             return isFastStart(MediaSource.of(data));

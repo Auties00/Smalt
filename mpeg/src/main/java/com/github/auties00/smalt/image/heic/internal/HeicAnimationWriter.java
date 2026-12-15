@@ -168,7 +168,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
 
     @Override
     public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (done) {
             throw new IllegalStateException("the writer is finished");
@@ -214,7 +214,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * @param encoder the encoder of a track
      * @param packets the packets of the track
      */
-    private static void takePackets(VideoEncoder encoder, List<Packet> packets) {
+    private static void takePackets(VideoEncoder encoder, List<Packet> packets) throws InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             packets.add(packet);
         }

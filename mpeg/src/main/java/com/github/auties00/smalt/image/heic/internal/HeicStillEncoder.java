@@ -236,7 +236,7 @@ public final class HeicStillEncoder {
      * @return the coded picture
      */
     static Coded code(Yuv16Picture picture, int quality, int threads, HeicEncoderOptions options)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var format = picture.chromaFormat();
         try (var encoder = HeicCoding.still(picture.width(), picture.height(), picture.bitDepth(), format, quality,
                 picture.color(), threads, options)) {
@@ -306,7 +306,8 @@ public final class HeicStillEncoder {
      * @return the coded image
      */
     private static Image codeImage(EncodeImage image, boolean alpha, int tileSize, int quality,
-                                   HeicEncoderOptions options) throws MediaException.LimitExceeded {
+                                   HeicEncoderOptions options)
+                                           throws MediaException.LimitExceeded, InterruptedException {
         var threads = threads(options);
         if (tileSize == 0) {
             return new Image(image.width(), image.height(), image.bitDepth(), image.format(), 0, 0,
@@ -317,7 +318,7 @@ public final class HeicStillEncoder {
         var count = columns * rows;
         var tiles = new Coded[count];
         var bands = Math.min(threads, count);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<MediaException.LimitExceeded>runInterruptibly(bands, band -> {
             for (var i = ParallelBands.start(band, bands, count); i < ParallelBands.start(band + 1, bands, count);
                  i++) {
                 var tile = image.tile(i % columns * tileSize, i / columns * tileSize, tileSize);
@@ -338,9 +339,10 @@ public final class HeicStillEncoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
      * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, options, List.of(), null, null);
     }
 
@@ -359,10 +361,12 @@ public final class HeicStillEncoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the grid needs more than 256 images per side, the file would hold more
      * than {@value HeifWriter#MAX_ITEMS} items, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options, List<HeicAuxiliaryPicture> auxiliary,
                                 GainMap gainMap, HeicEncoderOptions gainMapOptions)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var image = prepare(picture, options);
         var tileSize = gridTile(image.width(), image.height(), options);
         if (tileSize > 0) {

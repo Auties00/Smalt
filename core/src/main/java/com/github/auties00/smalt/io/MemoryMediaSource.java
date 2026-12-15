@@ -15,8 +15,9 @@ import java.nio.ByteBuffer;
  * copied, and must not change while the source is in use.
  *
  * <p>The {@code byte[]} overloads of the registries ({@code Images}, {@code Containers}, {@code TagEditor} and
- * {@code Media}) read their input through a source of this type: they declare neither {@link java.io.IOException}
- * nor {@link InterruptedException}, and an input that ends before its structure says it does is a
+ * {@code Media}) read their input through a source of this type: they never declare {@link java.io.IOException},
+ * those that decode or otherwise compute declare {@link InterruptedException}, since an interrupt of their thread
+ * stops the work, and an input that ends before its structure says it does is a
  * {@link com.github.auties00.smalt.exception.MediaException.Malformed MediaException.Malformed}, since no transport
  * could deliver the missing bytes later.
  *

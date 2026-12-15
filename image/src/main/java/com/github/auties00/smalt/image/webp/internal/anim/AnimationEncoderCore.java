@@ -425,7 +425,7 @@ public final class AnimationEncoderCore {
          *
          * @return the copy
          */
-        FrameInfo copy() throws MediaException.CapacityExceeded {
+        FrameInfo copy() throws MediaException.CapacityExceeded, InterruptedException {
             var copy = new FrameInfo();
             copy.x = x;
             copy.y = y;
@@ -489,7 +489,7 @@ public final class AnimationEncoderCore {
      * @param previousDuration the duration of the previous frame, ignored for the first frame
      */
     public void add(byte[] rgba, int stride, boolean useAlpha, int previousDuration)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         if (!isFirstFrame) {
             increasePreviousDuration(previousDuration);
             if (count == frameCapacity) {
@@ -518,7 +518,7 @@ public final class AnimationEncoderCore {
      * @param lastDuration the duration of the last frame
      * @return the WebP file
      */
-    public byte[] finish(int lastDuration) throws MediaException.CapacityExceeded {
+    public byte[] finish(int lastDuration) throws MediaException.CapacityExceeded, InterruptedException {
         if (!isFirstFrame) {
             increasePreviousDuration(lastDuration);
         }
@@ -872,7 +872,7 @@ public final class AnimationEncoderCore {
          * The encode producing the bitstream ({@code byte[]} for lossy, the encoded image for
          * lossless), or {@code null} when reused from {@link #same}.
          */
-        ParallelBands.Pending<Object, MediaException.CapacityExceeded> bitstream;
+        ParallelBands.InterruptiblePending<Object, MediaException.CapacityExceeded> bitstream;
 
         /**
          * The encode producing the alpha payload, or {@code null} without transparency.
@@ -1013,12 +1013,13 @@ public final class AnimationEncoderCore {
             var h = candidate.info.height;
             if (candidate.lossless) {
                 var argb = candidate.argb;
-                candidate.bitstream = ParallelBands.submit(() -> FrameEncoder.encodeLossless(argb, w, h, (int) quality, method, false));
+                candidate.bitstream = ParallelBands.submitInterruptibly(
+                        () -> FrameEncoder.encodeLossless(argb, w, h, (int) quality, method, false));
                 continue;
             }
             var rgba = candidate.rgba;
             var disableFilter = candidate.info.blend;
-            candidate.bitstream = ParallelBands.submit(() -> {
+            candidate.bitstream = ParallelBands.submitInterruptibly(() -> {
                 var yuv = prepareLossy(rgba, w, h);
                 return FrameEncoder.encodeVp8(yuv, quality, method, disableFilter);
             });
@@ -1039,7 +1040,7 @@ public final class AnimationEncoderCore {
      *
      * @param info the placement
      */
-    private static void resolve(FrameInfo info) throws MediaException.CapacityExceeded {
+    private static void resolve(FrameInfo info) throws MediaException.CapacityExceeded, InterruptedException {
         var candidate = info.source;
         if (candidate == null || candidate.resolved) {
             return;
@@ -1223,7 +1224,8 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      * @return whether the frame was skipped because nothing changed
      */
-    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame) throws MediaException.CapacityExceeded {
+    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var plan = planFrame(isKeyFrame);
         if (plan == null) {
             return true;
@@ -1319,7 +1321,7 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      */
     private void pickBestCandidate(FrameInfo[] candidates, boolean isKeyFrame, EncodedFrame encodedFrame)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var evaluated = 0;
         for (var candidate : candidates) {
             if (candidate != null) {
@@ -1412,7 +1414,7 @@ public final class AnimationEncoderCore {
     /**
      * Encodes the current frame and decides whether it or an earlier frame becomes a key frame.
      */
-    private void cacheFrame() throws MediaException.CapacityExceeded {
+    private void cacheFrame() throws MediaException.CapacityExceeded, InterruptedException {
         var position = count;
         var encodedFrame = frameAt(position);
         encodedFrame.release();
@@ -1486,7 +1488,7 @@ public final class AnimationEncoderCore {
     /**
      * Emits the frames whose key frame decision is final.
      */
-    private void flushFrames() throws MediaException.CapacityExceeded {
+    private void flushFrames() throws MediaException.CapacityExceeded, InterruptedException {
         while (flushCount > 0) {
             var curr = frameAt(0);
             var info = curr.isKeyFrame ? curr.keyFrame : curr.subFrame;
@@ -1563,7 +1565,7 @@ public final class AnimationEncoderCore {
      * @return the still image file, or {@code null} when the frame cannot be decoded
      */
     private byte[] optimizeSingleFrame(FrameInfo frame)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var canvas = new byte[canvasWidth * canvasHeight * 4];
         var stride = canvasWidth * 4;
         var offset = frame.y * stride + frame.x * 4;
@@ -1615,7 +1617,8 @@ public final class AnimationEncoderCore {
      * @param lossless whether to encode losslessly
      * @return the WebP file
      */
-    private byte[] encodeStill(byte[] canvas, boolean lossless) throws MediaException.CapacityExceeded {
+    private byte[] encodeStill(byte[] canvas, boolean lossless)
+            throws MediaException.CapacityExceeded, InterruptedException {
         FrameEncoder.EncodedImage image;
         if (lossless) {
             var argb = FrameEncoder.toArgb(canvas, 0, canvasWidth * 4, canvasWidth, canvasHeight, true, false);

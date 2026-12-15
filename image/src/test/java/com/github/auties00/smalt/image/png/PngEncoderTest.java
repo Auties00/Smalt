@@ -89,14 +89,14 @@ class PngEncoderTest {
     class Selection {
         @Test
         @DisplayName("writes truecolor for opaque pictures with many colors")
-        void rgb() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        void rgb() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var png = PngEncoder.encode(photo(64, 64, false), PngEncoderOptions.defaults());
             assertEquals(2, colorType(png));
         }
 
         @Test
         @DisplayName("writes truecolor with alpha for translucent pictures with many colors")
-        void rgba() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        void rgba() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var png = PngEncoder.encode(photo(64, 64, true), PngEncoderOptions.defaults());
             assertEquals(6, colorType(png));
         }
@@ -104,7 +104,7 @@ class PngEncoderTest {
         @Test
         @DisplayName("writes truecolor when alpha is declared but every pixel is opaque")
         void declaredButOpaque() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var picture = photo(64, 64, false);
             var declared = RgbaPicture.of(64, 64, 256, picture.pixels(), true);
             assertEquals(2, colorType(PngEncoder.encode(declared, PngEncoderOptions.defaults())));
@@ -124,7 +124,7 @@ class PngEncoderTest {
         @Test
         @DisplayName("writes truecolor for 257 colors")
         void tooManyColors() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             assertEquals(2, colorType(PngEncoder.encode(indexed(40, 30, 257, false), PngEncoderOptions.defaults())));
         }
 
@@ -148,7 +148,7 @@ class PngEncoderTest {
         @Test
         @DisplayName("prefers truecolor when the palette chunks outweigh the savings")
         void tinyImage() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var picture = indexed(2, 2, 4, true);
             assertEquals(6, colorType(PngEncoder.encode(picture, PngEncoderOptions.defaults())));
         }
@@ -235,7 +235,7 @@ class PngEncoderTest {
         @EnumSource(PngEncoderOptions.Filter.class)
         @DisplayName("uses the requested filter on every scanline")
         void filterBytes(PngEncoderOptions.Filter filter) throws MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var picture = photo(20, 9, false);
             var png = PngEncoder.encode(picture, PngEncoderOptions.builder().compressionLevel(0).filter(filter).build());
             var idat = indexOf(png, "IDAT");

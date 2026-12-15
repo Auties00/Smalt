@@ -247,9 +247,10 @@ public final class H264Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link H264EncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         if (finishing) {
             // a frame after finish() continues the stream once the held pictures are coded
@@ -269,9 +270,11 @@ public final class H264Encoder implements VideoEncoder {
      *
      * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
      * {@link #stats()} are those of the packet polled last.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         var packet = packets.poll();
         if (packet == null && finishing) {
             packet = engine.flush();
@@ -287,9 +290,10 @@ public final class H264Encoder implements VideoEncoder {
      * none. Later frames continue the stream.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         var packet = engine.flush();
         if (packet != null) {
             packets.add(packet);

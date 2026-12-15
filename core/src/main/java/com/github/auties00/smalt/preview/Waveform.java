@@ -132,9 +132,10 @@ public final class Waveform {
      * manifest
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #measure(MediaSource)
      */
-    public static Waveform measure(byte[] data) throws MediaException {
+    public static Waveform measure(byte[] data) throws MediaException, InterruptedException {
         return measure(data, WaveformOptions.defaults());
     }
 
@@ -150,8 +151,9 @@ public final class Waveform {
      * manifest
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static Waveform measure(byte[] data, WaveformOptions options) throws MediaException {
+    public static Waveform measure(byte[] data, WaveformOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         InMemory.requireSelfContained(data, "a waveform measurement");

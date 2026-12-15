@@ -110,7 +110,7 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * @return the packet with its alpha frame, or {@code packet} itself when it is hidden, its picture
      * was not pushed or the engine produced no frame
      */
-    public Packet attach(Packet packet) {
+    public Packet attach(Packet packet) throws InterruptedException {
         if (packet.flags().contains(PacketFlag.DISCARD)) {
             return packet;
         }

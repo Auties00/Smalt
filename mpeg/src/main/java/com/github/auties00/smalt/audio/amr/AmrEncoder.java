@@ -267,9 +267,10 @@ public final class AmrEncoder implements AudioEncoder {
      *
      * @throws IllegalArgumentException if the input is not mono at the codec's rate
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -304,8 +305,9 @@ public final class AmrEncoder implements AudioEncoder {
      * when discontinuous transmission is on
      * @throws IllegalStateException if buffered input is waiting for a complete frame, or the encoder was finished
      * @throws IndexOutOfBoundsException if an array is too short
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int encodeFrame(short[] samples, int offset, byte[] out, int outOffset) {
+    public int encodeFrame(short[] samples, int offset, byte[] out, int outOffset) throws InterruptedException {
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
         }
@@ -320,7 +322,7 @@ public final class AmrEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -328,9 +330,11 @@ public final class AmrEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * <p>The encoder accepts no further input.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (finished) {
             return;
         }

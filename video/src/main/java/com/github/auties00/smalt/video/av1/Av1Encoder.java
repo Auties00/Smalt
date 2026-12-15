@@ -499,9 +499,10 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         if (engine instanceof Av1GoodEncoder good) {
             encodeGood(good, frame);
             return;
@@ -510,7 +511,7 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return packets.poll();
     }
 
@@ -521,7 +522,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -616,8 +617,9 @@ public final class Av1Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose packets {@link #poll()} returns after {@link #encode}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) {
+    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
@@ -660,7 +662,8 @@ public final class Av1Encoder implements VideoEncoder {
      * @param grain the frame's film grain, or {@code null} for none
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
      */
-    private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain) {
+    private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain)
+            throws InterruptedException {
         var seq = still.sequenceHeader();
         if (seq.filmGrainPresent) {
             var seed = intraGrainSeed >= 0 ? intraGrainSeed : grain != null ? grain.randomSeed() : 0;
@@ -741,9 +744,10 @@ public final class Av1Encoder implements VideoEncoder {
      * stream in new frame groups, predicting from the frames already coded.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         checkOpen();
         if (!(engine instanceof Av1GoodEncoder good)) {
             return;

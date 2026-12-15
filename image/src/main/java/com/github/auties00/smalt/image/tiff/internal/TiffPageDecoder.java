@@ -813,8 +813,9 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decode(boolean highBitDepth) throws X, MediaException, Y {
+    public Picture decode(boolean highBitDepth) throws X, MediaException, Y, InterruptedException {
         return decode(highBitDepth, 0, 0, width, height);
     }
 
@@ -836,8 +837,10 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the rectangle exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom) throws X, MediaException, Y {
+    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom)
+            throws X, MediaException, Y, InterruptedException {
         LimitChecks.checkPicture(limits, right - left, bottom - top);
         var window = window(left, top, right, bottom);
         var picture = channelLayout != null ? decodeChannels(highBitDepth, window) : decodeRgba(highBitDepth, window);
@@ -881,7 +884,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param window the strips or tiles to decode
      * @return the picture of the window
      */
-    private Picture decodeRgba(boolean highBitDepth, Window window) throws X, MediaException, Y {
+    private Picture decodeRgba(boolean highBitDepth, Window window) throws X, MediaException, Y, InterruptedException {
         var sixteen = highBitDepth && converter.wideOutput();
         var pixels = (long) window.width() * window.height();
         LimitChecks.checkAllocation(limits, pixels * (sixteen ? 8 : 4));
@@ -963,7 +966,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param target the destination
      * @param work the number of samples of the window
      */
-    private void decodeChunks(Target target, long work) throws X, MediaException, Y {
+    private void decodeChunks(Target target, long work) throws X, MediaException, Y, InterruptedException {
         var window = target.window;
         var columns = window.lastColumn() - window.firstColumn();
         var rows = window.lastRow() - window.firstRow();
@@ -998,8 +1001,10 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    private ChannelPicture decodeChannels(boolean highBitDepth, Window window) throws X, MediaException, Y {
+    private ChannelPicture decodeChannels(boolean highBitDepth, Window window)
+            throws X, MediaException, Y, InterruptedException {
         var floating = converter.floating();
         var wide = !floating && bits > 8;
         var count = (long) window.width() * window.height() * samples;

@@ -79,7 +79,7 @@ public final class ClosedCaptions {
         switch (track.codec()) {
             case H264, HEVC, VVC -> {
                 var codec = track.codec();
-                NalUnits.Sink sink = (unit, offset, length) -> {
+                NalUnits.Sink<RuntimeException> sink = (unit, offset, length) -> {
                     if (isSei(unit, offset, length, codec)) {
                         CcData.sei(unit, offset, length, codec != Codec.H264, out);
                     }

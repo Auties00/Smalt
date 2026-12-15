@@ -438,9 +438,10 @@ public final class OpusDecoder implements AudioDecoder {
      * first packets may yield none. Packets may follow {@link #finish()}.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         checkIdle();
         submitted = packet;
@@ -453,9 +454,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link com.github.auties00.smalt.audio.AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
         checkOpen();
         if (!output.take()) {
             return null;
@@ -609,9 +611,10 @@ public final class OpusDecoder implements AudioDecoder {
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
         Checks.positive("samples", samples);
         checkIdle();
         var step = sampleRate / 400;
@@ -649,9 +652,10 @@ public final class OpusDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder was closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         checkIdle();
         output.open();
     }
@@ -797,9 +801,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public int decode(byte[] packet, int offset, int length, short[] pcm, int pcmOffset, int maxFrameSize)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         checkPacket(packet, offset, length);
         return decode(packet, offset, length, pcm, pcmOffset, maxFrameSize, false);
     }
@@ -827,9 +832,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public int decode(byte[] packet, int offset, int length, float[] pcm, int pcmOffset, int maxFrameSize)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         checkPacket(packet, offset, length);
         return decode(packet, offset, length, pcm, pcmOffset, maxFrameSize, false);
     }
@@ -855,9 +861,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public int decode(byte[] packet, int offset, int length, int[] pcm, int pcmOffset, int maxFrameSize)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(pcm, "pcm");
         checkPacket(packet, offset, length);
         checkSpan(packet, offset, length, pcm.length, pcmOffset, maxFrameSize);
@@ -900,9 +907,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public int recover(byte[] nextPacket, int offset, int length, short[] pcm, int pcmOffset, int frameSize)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         checkPacket(nextPacket, offset, length);
         return decode(nextPacket, offset, length, pcm, pcmOffset, frameSize, true);
     }
@@ -930,9 +938,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IndexOutOfBoundsException if the packet or the output span lies outside its array
      * @throws MediaException.Malformed if the packet is invalid or corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public int recover(byte[] nextPacket, int offset, int length, float[] pcm, int pcmOffset, int frameSize)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         checkPacket(nextPacket, offset, length);
         return decode(nextPacket, offset, length, pcm, pcmOffset, frameSize, true);
     }
@@ -957,8 +966,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, blocks of {@link #poll()} are still due, its complexity
      * is below 5, or it decodes more than one stream
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int recover(OpusDred dred, int offset, short[] pcm, int pcmOffset, int frameSize) {
+    public int recover(OpusDred dred, int offset, short[] pcm, int pcmOffset, int frameSize)
+            throws InterruptedException {
         Objects.requireNonNull(pcm, "pcm");
         var out = dredBuffer(frameSize);
         Objects.checkFromIndexSize(pcmOffset, frameSize * channels, pcm.length);
@@ -994,8 +1005,10 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder was closed, blocks of {@link #poll()} are still due, its complexity
      * is below 5, or it decodes more than one stream
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int recover(OpusDred dred, int offset, float[] pcm, int pcmOffset, int frameSize) {
+    public int recover(OpusDred dred, int offset, float[] pcm, int pcmOffset, int frameSize)
+            throws InterruptedException {
         Objects.requireNonNull(dred, "dred");
         Objects.requireNonNull(pcm, "pcm");
         checkIdle();
@@ -1071,8 +1084,9 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int conceal(short[] pcm, int pcmOffset, int frameSize) {
+    public int conceal(short[] pcm, int pcmOffset, int frameSize) throws InterruptedException {
         try {
             return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
         } catch (MediaException.Malformed exception) {
@@ -1092,8 +1106,9 @@ public final class OpusDecoder implements AudioDecoder {
      * @throws IllegalArgumentException if {@code frameSize} is not a positive multiple of 2.5 ms
      * @throws IllegalStateException if the decoder was closed, or blocks of {@link #poll()} are still due
      * @throws IndexOutOfBoundsException if the output span lies outside {@code pcm}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int conceal(float[] pcm, int pcmOffset, int frameSize) {
+    public int conceal(float[] pcm, int pcmOffset, int frameSize) throws InterruptedException {
         try {
             return decode(null, 0, 0, pcm, pcmOffset, frameSize, false);
         } catch (MediaException.Malformed exception) {

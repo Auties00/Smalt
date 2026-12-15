@@ -272,7 +272,7 @@ class WebpEncoderOptionsTest {
 
         @Test
         @DisplayName("an encoder without options uses the defaults")
-        void defaultEncoder() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void defaultEncoder() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var expected = new WebpAnimationEncoder(24, 16, WebpAnimationEncoderOptions.defaults());
             var implicit = new WebpAnimationEncoder(24, 16);
             for (var i = 0; i < 3; i++) {
@@ -287,7 +287,7 @@ class WebpEncoderOptionsTest {
     @DisplayName("Images.openAnimationWriter")
     class Writer {
         private byte[] direct(WebpAnimationEncoderOptions options, int... durations)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new WebpAnimationEncoder(24, 16, options);
             for (var i = 0; i < durations.length; i++) {
                 encoder.addFrame(frame(i), durations[i]);

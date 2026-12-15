@@ -202,9 +202,11 @@ public final class VorbisDecoder implements AudioDecoder {
      *
      * <p>The first packet after construction or {@link #finish()} yields nothing; every
      * later audio packet yields one block.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet.data();
@@ -213,9 +215,10 @@ public final class VorbisDecoder implements AudioDecoder {
 
     /**
      * @throws MediaException.Malformed if the packet is corrupt; the decoder stays usable
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
         if (!output.take()) {
             return null;
         }
@@ -259,9 +262,10 @@ public final class VorbisDecoder implements AudioDecoder {
      * decoder.
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
         Checks.positive("samples", samples);
         output.requireDrained();
         var unit = decoder.concealmentUnit();
@@ -294,9 +298,11 @@ public final class VorbisDecoder implements AudioDecoder {
      * <p>Vorbis buffers no complete samples: the right half of the last block lies past the end
      * of the stream, so this makes no block due. A packet may follow: it starts a new stream
      * position (after a seek, for example) and only primes the decoder.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         decoder.reset();
         output.open();

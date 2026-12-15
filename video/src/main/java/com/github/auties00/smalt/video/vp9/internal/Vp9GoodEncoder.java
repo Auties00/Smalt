@@ -7,10 +7,10 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP9 encoding loop: a lookahead of source pictures, golden frame groups
@@ -337,9 +337,10 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -357,9 +358,10 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Yuv16Picture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -379,7 +381,7 @@ public final class Vp9GoodEncoder {
      * Adds a copied picture to the lookahead.
      */
     private void push(Vp9EncPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                      Consumer<Packet> output) {
+                      CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             free.add(picture);
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -401,7 +403,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    public void finish(Consumer<Packet> output) {
+    public void finish(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         rc.finishStats();
         while (!queue.isEmpty()) {
             codeNext(output);
@@ -413,7 +415,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(Consumer<Packet> output) {
+    private void codeNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
             codeAltRef(rc.arfSourceOffset());
             return;
@@ -450,7 +452,7 @@ public final class Vp9GoodEncoder {
      *
      * @param offset the distance
      */
-    private void codeAltRef(int offset) {
+    private void codeAltRef(int offset) throws InterruptedException {
         rc.beginFrame(showIdx, false);
         var center = queued(offset);
         var picture = center;
@@ -502,7 +504,7 @@ public final class Vp9GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      */
-    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show) {
+    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show) throws InterruptedException {
         var updateType = rc.updateType();
         enc.beginGoodFrame(picture, key, show, rc.refreshLast(), rc.refreshGolden(), rc.refreshAlt(),
                 rc.srcFrameAltRef(), settings.speed(), settings.best(), Vp9GoodRateControl.RD_FRAME_TYPE_FACTOR[updateType],

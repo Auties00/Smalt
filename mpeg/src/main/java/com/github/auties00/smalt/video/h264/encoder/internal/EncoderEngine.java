@@ -35,16 +35,18 @@ public interface EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or the
      * timestamp does not increase outside real-time mode
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    Packet encode(Picture picture, long pts, long duration, FrameSideData side);
+    Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException;
 
     /**
      * Encodes the frames still held, one per call.
      *
      * @return the next packet, or {@code null} when none is left
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    Packet flush();
+    Packet flush() throws InterruptedException;
 
     /**
      * {@return the {@code AVCDecoderConfigurationRecord}, a copy}

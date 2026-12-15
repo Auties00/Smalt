@@ -130,7 +130,7 @@ class BundledStreamsTest {
 
     @Test
     @DisplayName("the USAC streams decode to audio of their channel count, not silence")
-    void usac() throws MediaException {
+    void usac() throws MediaException, InterruptedException {
         for (var name : MpegStreamWorkloads.USAC_STREAMS) {
             var stream = MpegStreamWorkloads.usac(name);
             assertFalse(stream.packets().isEmpty(), name);

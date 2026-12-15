@@ -370,7 +370,7 @@ class JpegEncoderModesTest {
         return scans;
     }
 
-    static byte[] encode(Case c) throws IOException, MediaException {
+    static byte[] encode(Case c) throws IOException, MediaException, InterruptedException {
         var pnm = pnm(c.input());
         var picture = INPUTS.computeIfAbsent(c.input(), _ -> picture(pnm));
         return JpegEncoder.encode(picture, options(c.args(), pnm));
@@ -379,7 +379,7 @@ class JpegEncoderModesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cjpegCases")
     @DisplayName("matches the recorded cjpeg output byte for byte")
-    void matchesRecordedCjpeg(Case c) throws IOException, MediaException {
+    void matchesRecordedCjpeg(Case c) throws IOException, MediaException, InterruptedException {
         assertEquals(c.md5(), md5(encode(c)), c.args());
     }
 
@@ -450,7 +450,7 @@ class JpegEncoderModesTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.jpeg.JpegEncoderModesTest#cjpegCases")
         @DisplayName("writes the bytes cjpeg writes")
-        void matchesCjpeg(Case c) throws IOException, MediaException {
+        void matchesCjpeg(Case c) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.CJPEG);
             var directory = Scratch.directory("jpeg-encoder-modes");
             var arguments = new ArrayList<>(List.of("-dct", "int"));

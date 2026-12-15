@@ -364,7 +364,7 @@ public final class StillTesting {
 
     /** Encodes planes with the still encoder. */
     public static byte[] encode(Planes planes, StillSettings settings, StillFrameEncoder[] encoderOut)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var encoder = new StillFrameEncoder(planes.width(), planes.height(), planes.layout(), planes.bitDepth(),
                 ColorInfo.BT709_LIMITED, settings, com.github.auties00.smalt.MediaLimits.DEFAULT);
         if (encoderOut != null) {

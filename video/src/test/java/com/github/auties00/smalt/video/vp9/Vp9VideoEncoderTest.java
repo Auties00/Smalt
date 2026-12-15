@@ -429,7 +429,7 @@ class Vp9VideoEncoderTest {
         @Test
         @DisplayName("BT.601 limited-range 4:2:0 pictures are coded as given")
         void passedThrough() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var input = ImageOps.toYuv(tiles(), ChromaFormat.YUV420, ColorInfo.BT601_LIMITED);
             var unspecified = YuvPicture.allocate(128, 64, ChromaFormat.YUV420, false,
                     new ColorInfo(MatrixCoefficients.UNSPECIFIED, ColorRange.LIMITED, ColorPrimaries.UNSPECIFIED,
@@ -453,7 +453,7 @@ class Vp9VideoEncoderTest {
         @Test
         @DisplayName("a stream of converted pictures codes as the same pictures converted beforehand")
         void convertedStream() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var bt709 = new java.util.ArrayList<YuvPicture>();
             for (var frame : Vp9TestVideo.synthesize(128, 64, 6)) {
                 bt709.add(ImageOps.toYuv(frame, ChromaFormat.YUV420, ColorInfo.BT709_LIMITED));
@@ -678,7 +678,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("wrong sizes, decreasing timestamps, illegal reconfigurations and closed encoders are rejected")
-        void misuse() throws MediaException.LimitExceeded {
+        void misuse() throws MediaException.LimitExceeded, InterruptedException {
             var frame = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var encoder = config(64, 48, 100_000).encoder();
             assertThrows(IllegalArgumentException.class, () -> encoder.encodeFrame(
@@ -705,7 +705,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("missing, jittering and jumping timestamps still code every frame")
-        void timestamps() throws MediaException.LimitExceeded {
+        void timestamps() throws MediaException.LimitExceeded, InterruptedException {
             var frames = Vp9TestVideo.synthesize(96, 64, 30);
             var random = new Random(7);
             try (var encoder = Vp9Setup.realtime(96, 64, new Rational(30, 1), 100_000).encoder()) {
@@ -785,7 +785,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("the widest and tallest pictures encode")
-        void extremeSizes() throws MediaException.LimitExceeded {
+        void extremeSizes() throws MediaException.LimitExceeded, InterruptedException {
             for (var size : new int[][]{{16384, 2}, {2, 16384}}) {
                 var picture = YuvPicture.allocate(size[0], size[1], ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 Arrays.fill(picture.y(), (byte) 77);

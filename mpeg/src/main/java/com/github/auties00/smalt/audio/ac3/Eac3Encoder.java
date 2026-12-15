@@ -170,14 +170,15 @@ public final class Eac3Encoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         session.encode(input);
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         return session.poll();
     }
 
@@ -186,9 +187,11 @@ public final class Eac3Encoder implements AudioEncoder {
      *
      * <p>Silence is appended until the frames cover every input sample plus the delay; a second
      * call completes nothing.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         session.finish();
     }
 }

@@ -425,7 +425,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @return the OBUs
      */
-    public byte[] encode(short[][] planes, int[] strides) {
+    public byte[] encode(short[][] planes, int[] strides) throws InterruptedException {
         loadSource(planes, strides);
         return encodeLoaded(true);
     }
@@ -438,7 +438,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @return the OBUs
      */
-    public byte[] encode(byte[][] planes, int[] strides) {
+    public byte[] encode(byte[][] planes, int[] strides) throws InterruptedException {
         loadSource(planes, strides);
         return encodeLoaded(true);
     }
@@ -452,7 +452,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
      */
-    public byte[] encodeKeyFrame(byte[][] planes, int[] strides, int orderHint) {
+    public byte[] encodeKeyFrame(byte[][] planes, int[] strides, int orderHint) throws InterruptedException {
         loadSource(planes, strides);
         this.orderHint = orderHint;
         try {
@@ -472,7 +472,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
      */
-    public byte[] encodeKeyFrame(short[][] planes, int[] strides, int orderHint) {
+    public byte[] encodeKeyFrame(short[][] planes, int[] strides, int orderHint) throws InterruptedException {
         loadSource(planes, strides);
         this.orderHint = orderHint;
         try {
@@ -552,7 +552,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param withSequenceHeader whether the output starts with the sequence header OBU
      * @return the sequence header OBU, when requested, and the frame OBU
      */
-    private byte[] encodeLoaded(boolean withSequenceHeader) {
+    private byte[] encodeLoaded(boolean withSequenceHeader) throws InterruptedException {
         try (var _ = ParallelBands.operation()) {
             hdr = buildHeader();
             setupFrame();
@@ -865,7 +865,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
     /**
      * Encodes every tile, in parallel bands of tiles when several threads are allowed.
      */
-    private void encodeTiles() {
+    private void encodeTiles() throws InterruptedException {
         // TODO: run the superblock rows of an all-intra image in a wavefront too, which needs a cost
         // model that does not adapt along the tile.
         var cols = hdr.tilingCols;
@@ -912,7 +912,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      *
      * @param cols the number of tile columns
      */
-    private void encodeRowWavefront(int cols) {
+    private void encodeRowWavefront(int cols) throws InterruptedException {
         var units = 0;
         for (var tileRow = 0; tileRow < hdr.tilingRows; tileRow++) {
             units += (Math.min(hdr.rowStartSb[tileRow + 1], sbRows) - hdr.rowStartSb[tileRow]) * cols;

@@ -358,9 +358,10 @@ public final class ApngEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -396,8 +397,9 @@ public final class ApngEncoder {
      * finished
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (frames.isEmpty()) {

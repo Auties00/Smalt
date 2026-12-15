@@ -160,9 +160,10 @@ public final class WebpAnimationEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a coded frame exceeds the partition sizes the VP8 bitstream addresses
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -197,9 +198,10 @@ public final class WebpAnimationEncoder {
      * @throws MediaException.Unsupported if the frame holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array, or a coded
      * frame exceeds the partition sizes the VP8 bitstream addresses
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -233,8 +235,9 @@ public final class WebpAnimationEncoder {
      * @return the WebP file
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");

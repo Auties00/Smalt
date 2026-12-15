@@ -55,12 +55,13 @@ public final class BmpCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return BmpDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         return BmpDecoder.decode(source, options);
     }
 
@@ -86,7 +87,8 @@ public final class BmpCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var job = job(picture, options);
         return BmpEncoder.encode(job.picture(), job.settings());
     }

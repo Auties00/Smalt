@@ -357,7 +357,7 @@ class PngEncoderFormatsTest {
     @Test
     @DisplayName("ImageIO reads every format and interlacing with the source samples and the declared chunks")
     void imageIo() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Skip.unless(PngOracles.hasImageIo(), "env:jvm", "no JVM to run ImageIO in");
         var pngs = new ArrayList<byte[]>();
         var pictures = new ArrayList<Picture>();
@@ -428,7 +428,7 @@ class PngEncoderFormatsTest {
     @Test
     @DisplayName("stores the Adam7 passes in order, each scanline packed from the pass's pixels")
     void adam7Layout() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var options = PngEncoderOptions.builder().interlaced(true).filter(PngEncoderOptions.Filter.NONE)
                 .compressionLevel(0).build();
         var rgba = narrow(13, 11, true, (x, y) -> photo(x, y) & 0x7FFF_FFFF | (x * 19 + y) << 24);
@@ -459,7 +459,7 @@ class PngEncoderFormatsTest {
         @Test
         @DisplayName("stores samples big-endian, unchanged")
         void bigEndian() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var picture = wide(3, 2, true, (x, y) -> wideColor(0x0102 + x, 0x0304 + y, 0xF0E0, 0x8001 + x * y));
             var data = imageData(PngEncoder.encode(picture, PngEncoderOptions.builder()
                     .filter(PngEncoderOptions.Filter.NONE).compressionLevel(0).build()));
@@ -505,7 +505,7 @@ class PngEncoderFormatsTest {
     @Test
     @DisplayName("keeps the scanline filters off for indexed color and depths below 8 under the adaptive selection")
     void lowDepthUnfiltered() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         for (var c : cases(30, 12)) {
             var png = PngEncoder.encode(c.picture().get(), PngEncoderOptions.builder().compressionLevel(0).build());
             if (png[25] != PngHeader.PALETTE && png[24] >= 8) {
@@ -598,7 +598,7 @@ class PngEncoderFormatsTest {
 
     @Test
     @DisplayName("encodes a picture whose rows are padded to the same bytes as its tight copy, in every format")
-    void paddedRows() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    void paddedRows() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         for (var interlaced : new boolean[]{false, true}) {
             var options = PngEncoderOptions.builder().interlaced(interlaced).build();
             for (var c : cases(29, 13)) {
@@ -678,7 +678,7 @@ class PngEncoderFormatsTest {
     @Test
     @DisplayName("writes an 8-bit planar picture with 8 bits per sample, as its RGBA conversion")
     void eightBitPlanar() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var yuv = planar(29, 17, ChromaFormat.YUV420, 8, true, ColorInfo.BT709_LIMITED, 8);
         var png = PngEncoder.encode(yuv);
         assertEquals(8, png[24]);

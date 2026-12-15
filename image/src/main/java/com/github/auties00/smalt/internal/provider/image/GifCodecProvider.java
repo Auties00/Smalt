@@ -61,12 +61,13 @@ public final class GifCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return GifDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         return GifDecoder.decode(source, options);
     }
 
@@ -83,7 +84,8 @@ public final class GifCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = EncodeMetadata.upright(prepared.picture(), options);
         if (options.isLossless()) {

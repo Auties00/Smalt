@@ -138,12 +138,12 @@ class JpegTransformsTest {
     }
 
     static byte[] encode(int width, int height, ChromaFormat format, int restart) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(width, height, format, restart, 88);
     }
 
     static byte[] encode(int width, int height, ChromaFormat format, int restart, int quality)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var options = JpegEncoderOptions.ofQuality(quality).toBuilder().chromaFormat(format).optimizeHuffman(false)
                 .restartInterval(restart).build();
         return JpegEncoder.encode(picture(width, height, width * 31 + height), options);
@@ -456,7 +456,7 @@ class JpegTransformsTest {
 
         @Test
         @DisplayName("a crop outside the image or a grayscale conversion of RGB is rejected")
-        void rejects() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+        void rejects() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var source = encode(32, 32, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> JpegTransforms.crop(MediaSource.of(source), new Region(30, 0, 8, 8)));
             assertThrows(IllegalArgumentException.class, () -> new Region(-1, 0, 8, 8));

@@ -137,9 +137,10 @@ public final class RawVideoDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws MediaException.Malformed if the packet is shorter than one frame
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         var length = packet.data().length;
@@ -152,7 +153,7 @@ public final class RawVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         if (!output.take() || coded == null) {
             return null;
         }
@@ -176,9 +177,11 @@ public final class RawVideoDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         output.open();
     }

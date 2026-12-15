@@ -98,9 +98,10 @@ public final class Vp8 {
      * @throws IllegalArgumentException if the picture is not 4:2:0 or exceeds 16383 pixels per side
      * @throws MediaException.CapacityExceeded if the first partition exceeds the 512 KiB the format
      * allows, which only extremely large pictures reach
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeKeyFrame(YuvPicture picture, Vp8KeyFrameSettings options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");

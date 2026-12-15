@@ -153,7 +153,7 @@ public final class TagIo {
      * @param picture the picture to describe
      * @return width, height, bits per pixel and palette size, in this order
      */
-    public static int[] geometry(AttachedPicture picture) {
+    public static int[] geometry(AttachedPicture picture) throws InterruptedException {
         var data = picture.data();
         try {
             var info = Media.probe(data, ProbeOptions.headersOnly());

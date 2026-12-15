@@ -363,7 +363,8 @@ public final class FirstPassAnalyzer {
      * @param off the index of the record's first value
      * @param threads the most threads to use
      */
-    public void analyze(YuvPicture picture, long durationTicks, double[] out, int off, int threads) {
+    public void analyze(YuvPicture picture, long durationTicks, double[] out, int off, int threads)
+            throws InterruptedException {
         load(picture);
         var participants = ParallelBands.enabled() ? Math.max(1, Math.min(threads, mbRows)) : 1;
         if (participants > 1) {

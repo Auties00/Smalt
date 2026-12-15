@@ -46,9 +46,11 @@ public final class GifEncoder {
      * coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GifEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, GifEncoderOptions.defaults());
     }
 
@@ -89,9 +91,10 @@ public final class GifEncoder {
      * translucent pixels or too many colors
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GifEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         var rgba = picture instanceof RgbaPicture direct ? direct : ImageOps.toRgba(picture);

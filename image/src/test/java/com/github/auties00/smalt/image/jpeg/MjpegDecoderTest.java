@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MjpegDecoder")
 class MjpegDecoderTest {
-    private static byte[] jpeg(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    private static byte[] jpeg(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var picture = RgbaPicture.allocate(48, 32, false);
         var pixels = picture.pixels();
         for (var i = 0; i < pixels.length; i += 4) {
@@ -125,7 +125,7 @@ class MjpegDecoderTest {
 
     @Test
     @DisplayName("serves Motion-JPEG tracks through VideoDecoders")
-    void registry() throws MediaException {
+    void registry() throws MediaException, InterruptedException {
         assertTrue(VideoDecoders.isSupported(Codec.MJPEG));
         try (var decoder = VideoDecoders.create(track(Codec.MJPEG))) {
             var typed = assertInstanceOf(MjpegDecoder.class, decoder);
@@ -267,7 +267,7 @@ class MjpegDecoderTest {
 
     /** {@return a frame coded in a color space by Smalt's encoder} */
     private static byte[] coded(JpegEncoderOptions.ColorSpace colorSpace, long seed) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var picture = RgbaPicture.allocate(48, 32, false);
         var random = new java.util.Random(seed);
         var pixels = picture.pixels();
@@ -356,7 +356,7 @@ class MjpegDecoderTest {
 
     @Test
     @DisplayName("rejects other codecs, corrupt frames and frames over the limits")
-    void rejects() throws MediaException {
+    void rejects() throws MediaException, InterruptedException {
         assertThrows(IllegalArgumentException.class, () -> new MjpegDecoder(track(Codec.VP8)));
         var jpeg = jpeg(ChromaFormat.YUV420);
         var decoder = new MjpegDecoder();

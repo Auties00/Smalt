@@ -801,7 +801,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects CMYK files and files whose height a DNL marker defines")
-        void unsupportedLayouts() throws IOException, MediaException {
+        void unsupportedLayouts() throws IOException, MediaException, InterruptedException {
             var cmyk = JpegEncoder.encode(SyntheticProfiles.cmykPicture(24, 16), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.CMYK).colorProfile(ColorProfile.parse(
                             SyntheticProfiles.cmyk())).build());
@@ -976,7 +976,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects frames of another size and use after finishing")
-        void misuse() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+        void misuse() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new JxlAnimationEncoder(96, 64);
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(photo(10, 10, false, 1),
                     Duration.ZERO));
@@ -1063,7 +1063,7 @@ class JxlEncoderTest {
         @Test
         @DisplayName("produces the same file on every run")
         void deterministic() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var source = photo(600, 400, true, 13);
             var first = JxlEncoder.encode(source, JxlEncoderOptions.defaults());
             var second = JxlEncoder.encode(source, JxlEncoderOptions.defaults());

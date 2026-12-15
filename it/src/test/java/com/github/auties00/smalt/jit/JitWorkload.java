@@ -854,7 +854,7 @@ public final class JitWorkload {
         });
     }
 
-    private static Workload webpDecode() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    private static Workload webpDecode() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var images = new ArrayList<byte[]>();
         for (var sticker : stickers()) {
             images.add(WebpEncoder.encode(sticker, WebpEncoderOptions.lossy(75)));

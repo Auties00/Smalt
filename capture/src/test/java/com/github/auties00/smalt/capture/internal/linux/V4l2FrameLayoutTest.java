@@ -281,7 +281,7 @@ class V4l2FrameLayoutTest {
     @ParameterizedTest(name = "{0} {1}x{2} padding {3}")
     @MethodSource("yuvCases")
     @DisplayName("4:2:2, 4:4:4 and luma-only frames convert exactly like the reference")
-    void yuv(V4l2PixelFormat format, int width, int height, int padding) throws CaptureException.Unsupported {
+    void yuv(V4l2PixelFormat format, int width, int height, int padding) throws CaptureException.Unsupported, InterruptedException {
         var stride = tightStride(format, width) + padding;
         for (var kernel : kernels()) {
             var converter = new FrameConverter(format, width, height, padding == 0 ? 0 : stride, LIMITED_601, kernel);
@@ -298,7 +298,7 @@ class V4l2FrameLayoutTest {
     @MethodSource("rgbCases")
     @DisplayName("R'G'B' frames convert exactly like ImageOps of the decoded pixels")
     void rgb(V4l2PixelFormat format, int width, int height, int padding, boolean limited)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.Unsupported {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.Unsupported, InterruptedException {
         var stride = tightStride(format, width) + padding;
         var input = new ColorInfo(MatrixCoefficients.BT601, limited ? ColorRange.LIMITED : ColorRange.FULL,
                 ColorPrimaries.BT709, TransferCharacteristics.SRGB);
@@ -319,7 +319,7 @@ class V4l2FrameLayoutTest {
 
     @Test
     @DisplayName("luma-only frames keep their most significant bits and clamp stray high bits")
-    void lumaBits() throws CaptureException.Unsupported {
+    void lumaBits() throws CaptureException.Unsupported, InterruptedException {
         var converter = new FrameConverter(V4l2PixelFormat.Y10, 2, 2, 0, LIMITED_601, new ScalarConversionKernel());
         var frame = new byte[]{(byte) 0xFF, 0x03, 0x00, 0x02, 0x04, 0x00, (byte) 0xFF, (byte) 0xFF};
         var picture = converter.convert(frame, frame.length);
@@ -349,7 +349,7 @@ class V4l2FrameLayoutTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = V4l2PixelFormat.class, names = {"YUV420M", "YVU420M", "NV12M", "NV21M", "NV16M", "NV61M", "YUV422M"})
     @DisplayName("multi-planar buffers with their own strides and data offsets convert like their contiguous twin")
-    void multiPlanar(V4l2PixelFormat format) throws CaptureException.Unsupported {
+    void multiPlanar(V4l2PixelFormat format) throws CaptureException.Unsupported, InterruptedException {
         var width = 46;
         var height = 30;
         var contiguous = twin(format);
@@ -394,7 +394,7 @@ class V4l2FrameLayoutTest {
 
     @Test
     @DisplayName("YVU422M swaps the chroma planes of YUV422M")
-    void yvu422m() throws CaptureException.Unsupported {
+    void yvu422m() throws CaptureException.Unsupported, InterruptedException {
         var width = 8;
         var height = 4;
         var strides = new int[]{8, 4, 4};
@@ -462,7 +462,7 @@ class V4l2FrameLayoutTest {
             return buffer;
         }
 
-        private static byte[][] convert(V4l2FrameLayout layout, byte[] frame) {
+        private static byte[][] convert(V4l2FrameLayout layout, byte[] frame) throws InterruptedException {
             var picture = new FrameConverter(layout, LIMITED_601, new ScalarConversionKernel()).convert(frame, frame.length);
             assertNotNull(picture);
             return planes(picture);
@@ -477,7 +477,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("sequential fields of either order are woven back into the progressive frame")
-        void sequential(V4l2PixelFormat format) throws CaptureException.Unsupported {
+        void sequential(V4l2PixelFormat format) throws CaptureException.Unsupported, InterruptedException {
             var layout = progressive(format);
             var frame = random(layout, format.ordinal());
             var expected = convert(layout, frame);
@@ -499,7 +499,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("alternating field buffers are woven into the progressive frame in either arrival order")
-        void alternate(V4l2PixelFormat format) throws CaptureException.Unsupported {
+        void alternate(V4l2PixelFormat format) throws CaptureException.Unsupported, InterruptedException {
             var layout = progressive(format);
             var frame = random(layout, 100 + format.ordinal());
             var expected = convert(layout, frame);
@@ -521,7 +521,7 @@ class V4l2FrameLayoutTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("formats")
         @DisplayName("a single top or bottom field is line-doubled to the frame height")
-        void single(V4l2PixelFormat format) throws CaptureException.Unsupported {
+        void single(V4l2PixelFormat format) throws CaptureException.Unsupported, InterruptedException {
             var layout = progressive(format);
             var frame = random(layout, 200 + format.ordinal());
             for (var parity = 0; parity < 2; parity++) {

@@ -438,7 +438,7 @@ final class Iec61937Demuxer implements Demuxer {
          * @param track the track as described
          * @return the refined track
          */
-        AudioTrack refine(AudioTrack track) {
+        AudioTrack refine(AudioTrack track) throws InterruptedException {
             return codec == Codec.AAC && AacExtensions.mayRefine(track) ? AacExtensions.refine(track, firstUnit) : track;
         }
     }

@@ -195,9 +195,10 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no subtitle track, or is
      * an HLS playlist or a DASH manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #read(MediaSource)
      */
-    public static List<SubtitleCue> read(byte[] data) throws MediaException {
+    public static List<SubtitleCue> read(byte[] data) throws MediaException, InterruptedException {
         return read(data, SubtitleReaderOptions.defaults());
     }
 
@@ -213,8 +214,10 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected subtitle
      * track, or is an HLS playlist or a DASH manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options) throws MediaException {
+    public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();
@@ -314,9 +317,10 @@ public final class Subtitles {
      * a TTML image is not in the input, or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #readBitmaps(MediaSource)
      */
-    public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException {
+    public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException, InterruptedException {
         return readBitmaps(data, SubtitleReaderOptions.defaults());
     }
 
@@ -334,8 +338,10 @@ public final class Subtitles {
      * DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options) throws MediaException {
+    public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();

@@ -262,7 +262,7 @@ class Av1EncoderScalabilityTest {
      * @return the packets
      */
     private static List<Packet> encode(List<? extends Picture> pictures, int from, int to, long bitrate, int switchInterval,
-                                       int temporal) throws MediaException.LimitExceeded {
+                                       int temporal) throws MediaException.LimitExceeded, InterruptedException {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).dropFrames(false)
                 .switchFrameInterval(switchInterval).temporalLayers(temporal).timeBase(TIME_BASE).build();
         var packets = new ArrayList<Packet>();

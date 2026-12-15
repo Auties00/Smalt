@@ -82,9 +82,11 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, JxlEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         try {
             return encode(picture, JxlEncoderOptions.defaults());
         } catch (MediaException.LimitExceeded exception) {
@@ -133,9 +135,10 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, JxlEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         checkSize(picture.width(), picture.height());
@@ -156,10 +159,11 @@ public final class JxlEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)
      */
     public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         try {
             return encode(picture, gainMap, JxlEncoderOptions.defaults(), JxlEncoderOptions.defaults());
         } catch (MediaException.LimitExceeded exception) {
@@ -191,10 +195,12 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
                                 JxlEncoderOptions gainMapOptions) throws MediaException.Unsupported,
-                                        MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                                        MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -234,9 +240,11 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(layers, "layers");
         Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
@@ -416,9 +424,10 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #recompressJpeg(MemoryMediaSource, JxlEncoderOptions)
      */
-    public static byte[] recompressJpeg(MemoryMediaSource jpeg) throws MediaException {
+    public static byte[] recompressJpeg(MemoryMediaSource jpeg) throws MediaException, InterruptedException {
         return recompressJpeg(jpeg, JxlEncoderOptions.defaults());
     }
 
@@ -434,8 +443,10 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options) throws MediaException {
+    public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options) throws MediaException,
+            InterruptedException {
         return recompressJpeg(jpeg, options, MediaLimits.DEFAULT);
     }
 
@@ -452,9 +463,10 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] recompressJpeg(MemoryMediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(jpeg, "jpeg");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(limits, "limits");

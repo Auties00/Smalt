@@ -226,7 +226,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("decoders")
     @DisplayName("conceals, enhances and rebuilds from DRED like the libopus neural build")
-    void decoderBitExact(String line) throws IOException, MediaException {
+    void decoderBitExact(String line) throws IOException, MediaException, InterruptedException {
         var t = line.split(" ");
         var channels = Integer.parseInt(encoder(t[1])[3]);
         var options = OpusDecoderOptions.builder().sampleRate(Integer.parseInt(t[2])).channels(channels)
@@ -238,7 +238,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bweDecoders")
     @DisplayName("extends wideband SILK speech to fullband like the libopus neural build with OPUS_SET_OSCE_BWE")
-    void bandwidthExtensionBitExact(String line) throws IOException, MediaException {
+    void bandwidthExtensionBitExact(String line) throws IOException, MediaException, InterruptedException {
         var t = line.split(" ");
         var names = t[1].split("\\+");
         var streams = new ArrayList<List<byte[]>>();
@@ -266,7 +266,7 @@ class OpusDnnGoldenTest {
      * rebuilt from DRED.
      */
     private static void decode(String name, List<byte[]> packets, OpusDecoderOptions options, int percent, int seed,
-                               String mode, String format, String sha256, int expectedRebuilt) throws MediaException {
+                               String mode, String format, String sha256, int expectedRebuilt) throws MediaException, InterruptedException {
         var rate = options.sampleRate();
         var channels = options.channels().orElseThrow();
         var decoder = new OpusDecoder(options);
@@ -367,7 +367,7 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("osce")
     @DisplayName("decodes the OSCE test bitstreams of real speech as the libopus neural build does, LACE at 6 and NoLACE at 10")
-    void osceBitExact(OsceCase test) throws IOException, MediaException {
+    void osceBitExact(OsceCase test) throws IOException, MediaException, InterruptedException {
         decodeOsce(test, OpusDecoderOptions.builder().sampleRate(16000).channels(1).complexity(test.complexity())
                 .build());
     }
@@ -375,12 +375,12 @@ class OpusDnnGoldenTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("osceBwe")
     @DisplayName("extends the OSCE test bitstreams of real speech to 48 kHz fullband as the libopus neural build does")
-    void osceBandwidthExtensionBitExact(OsceCase test) throws IOException, MediaException {
+    void osceBandwidthExtensionBitExact(OsceCase test) throws IOException, MediaException, InterruptedException {
         decodeOsce(test, OpusDecoderOptions.builder().sampleRate(48000).channels(1).complexity(test.complexity())
                 .bandwidthExtension(true).build());
     }
 
-    private static void decodeOsce(OsceCase test, OpusDecoderOptions options) throws IOException, MediaException {
+    private static void decodeOsce(OsceCase test, OpusDecoderOptions options) throws IOException, MediaException, InterruptedException {
         // the SILK wideband bitstreams of osce_testvectors_v0 (6, 12 and 24 kbit/s and switching, encoder
         // complexity 0 and 10) carry the encoder's final range of every packet, which the decoder must reproduce
         var file = com.github.auties00.smalt.testkit.Conformance.archive("opus-osce-v0-en-subset")

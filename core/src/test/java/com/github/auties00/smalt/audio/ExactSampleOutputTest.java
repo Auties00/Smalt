@@ -199,7 +199,7 @@ class ExactSampleOutputTest {
         @EnumSource(value = Codec.class, names = {"PCM_S64LE", "PCM_S64BE", "PCM_F32LE", "PCM_F32BE", "PCM_F64LE",
                 "PCM_F64BE"})
         @DisplayName("64-bit integers and floats have no integer output")
-        void noIntegers(Codec codec) throws MediaException {
+        void noIntegers(Codec codec) throws MediaException, InterruptedException {
             try (var decoder = new PcmDecoder(pcmTrack(codec, ChannelLayout.MONO))) {
                 assertFalse(decoder.supportsIntegerOutput());
                 assertEquals(0, decoder.bitsPerSample());
@@ -445,7 +445,7 @@ class ExactSampleOutputTest {
             return out;
         }
 
-        private static int[][] readIntegers(AudioStreamDecoder decoder, List<Packet> packets) throws MediaException {
+        private static int[][] readIntegers(AudioStreamDecoder decoder, List<Packet> packets) throws MediaException, InterruptedException {
             var collected = new int[2][0];
             var planes = new int[2][333];
             for (var packet : packets) {
@@ -531,7 +531,7 @@ class ExactSampleOutputTest {
 
         @Test
         @DisplayName("exact formats reject conversions, codecs without integers and reads of another form")
-        void rejects() throws MediaException {
+        void rejects() throws MediaException, InterruptedException {
             var track = pcmTrack(Codec.PCM_S16LE, ChannelLayout.STEREO);
             var integer = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER);
             assertThrows(IllegalArgumentException.class,

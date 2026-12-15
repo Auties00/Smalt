@@ -89,9 +89,11 @@ public final class BmpEncoder {
      * @return the complete file
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, BmpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, BmpEncoderOptions.defaults());
     }
 
@@ -103,9 +105,10 @@ public final class BmpEncoder {
      * @return the complete file
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         writer(picture, options).write(com.github.auties00.smalt.internal.io.Output.of(sink), true);
         return sink.toByteArray();

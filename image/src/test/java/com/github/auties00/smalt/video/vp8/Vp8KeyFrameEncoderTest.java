@@ -66,7 +66,7 @@ class Vp8KeyFrameEncoderTest {
         @ParameterizedTest(name = "{0} q{1} m{2}")
         @MethodSource("contents")
         @DisplayName("photographic, synthetic and noise contents")
-        void contents(String source, int quality, int method) throws IOException, MediaException.CapacityExceeded {
+        void contents(String source, int quality, int method) throws IOException, MediaException.CapacityExceeded, InterruptedException {
             Vp8EncoderExactTest.assertSameAsCwebp(source, 320, 240, new Vp8KeyFrameSettings(quality, method, 4, 60, 0, 1, 50));
         }
 
@@ -78,7 +78,7 @@ class Vp8KeyFrameEncoderTest {
         @ParameterizedTest(name = "{0}x{1}")
         @MethodSource("sizes")
         @DisplayName("odd and tiny sizes at methods 1, 4 and 6")
-        void sizes(int width, int height) throws IOException, MediaException.CapacityExceeded {
+        void sizes(int width, int height) throws IOException, MediaException.CapacityExceeded, InterruptedException {
             for (var m : new int[]{1, 4, 6}) {
                 Vp8EncoderExactTest.assertSameAsCwebp(TESTSRC, width, height, new Vp8KeyFrameSettings(75, m, 4, 60, 0, 1, 50));
             }
@@ -106,7 +106,7 @@ class Vp8KeyFrameEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("settings")
         @DisplayName("segment, filter, sharpness and noise shaping settings")
-        void settings(Vp8KeyFrameSettings options) throws IOException, MediaException.CapacityExceeded {
+        void settings(Vp8KeyFrameSettings options) throws IOException, MediaException.CapacityExceeded, InterruptedException {
             Vp8EncoderExactTest.assertSameAsCwebp(MANDELBROT, 320, 240, options);
         }
     }
@@ -125,7 +125,7 @@ class Vp8KeyFrameEncoderTest {
     @MethodSource("decodable")
     @DisplayName("output decodes identically with dwebp, ffmpeg and our decoder, for every partition count")
     void decodable(Vp8KeyFrameSettings options) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var yuv = WebpTools.yuv(MANDELBROT, 320, 240);
         var vp8 = Vp8.encodeKeyFrame(Vp8EncoderExactTest.picture(yuv, 320, 240), options);
         var webp = Ivf.webp(vp8);
@@ -149,7 +149,7 @@ class Vp8KeyFrameEncoderTest {
     @MethodSource("methods")
     @DisplayName("the decoder reproduces the encoder's reconstruction exactly without loop filter")
     void noDrift(int method) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var width = 97;
         var height = 45;
         var yuv = WebpTools.yuv(MANDELBROT, width, height);
@@ -184,7 +184,7 @@ class Vp8KeyFrameEncoderTest {
     @MethodSource("curveSources")
     @DisplayName("rate-distortion curve at method 4 matches cwebp within 0.3 dB and sizes within 5%")
     void curve(String source) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var yuv = WebpTools.yuv(source, 320, 240);
         var picture = Vp8EncoderExactTest.picture(yuv, 320, 240);
         var qualities = new int[]{10, 20, 30, 40, 50, 60, 70, 80, 90, 100};
@@ -257,7 +257,7 @@ class Vp8KeyFrameEncoderTest {
         @MethodSource("extremes")
         @DisplayName("flat and random pictures at extreme settings decode like dwebp")
         void extremes(int value, int quality, int method) throws IOException, MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                MediaException.Unsupported.Feature, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var picture = filled(67, 35, value, 1234);
             var vp8 = Vp8.encodeKeyFrame(picture, new Vp8KeyFrameSettings(quality, method, 4, 60, 0, 1, 50));
             assertArrayEquals(WebpTools.dwebpYuv(Ivf.webp(vp8)), decodeOurs(vp8));
@@ -265,7 +265,7 @@ class Vp8KeyFrameEncoderTest {
 
         @Test
         @DisplayName("a picture with padded strides")
-        void strides() throws IOException, MediaException.CapacityExceeded {
+        void strides() throws IOException, MediaException.CapacityExceeded, InterruptedException {
             var yuv = WebpTools.yuv(MANDELBROT, 50, 30);
             var tight = Vp8EncoderExactTest.picture(yuv, 50, 30);
             var y = new byte[64 * 30];
@@ -290,7 +290,7 @@ class Vp8KeyFrameEncoderTest {
         @Test
         @DisplayName("a 16383 pixel wide strip")
         void wide() throws MediaException.Malformed, MediaException.Unsupported.Feature,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var picture = filled(16383, 2, -1, 99);
             var vp8 = Vp8.encodeKeyFrame(picture, new Vp8KeyFrameSettings(50, 2, 4, 60, 0, 1, 50));
             var decoded = Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT);

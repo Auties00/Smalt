@@ -50,7 +50,7 @@ class JpegEncoderConformanceTest {
     @MethodSource("cjpegMatrix")
     @DisplayName("matches cjpeg -dct int byte for byte")
     void matchesCjpeg(int width, int height, ChromaFormat format, int quality, boolean optimize, int restart, String md5)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var rgb = new byte[width * height * 3];
         for (var y = 0; y < height; y++) {
@@ -67,7 +67,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("testorig.ppm at q75 4:2:0 equals libjpeg-turbo's testimgint.jpg (cjpeg -dct int)")
-    void testimgint() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+    void testimgint() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.testorigPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertEquals("9a68f56bc76e466aa7e52f415d0f4a5f", md5(jpeg));
@@ -118,7 +118,7 @@ class JpegEncoderConformanceTest {
 
     @Test
     @DisplayName("IJG testimg.ppm at q75 4:2:0 equals IJG's testimg.jpg")
-    void ijgTestimg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+    void ijgTestimg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var ppm = parsePnm(JpegTestVectors.ijgTestimgPpm());
         var jpeg = JpegEncoder.encode(rgba(ppm.width(), ppm.height(), ppm.pixels()), standard(ChromaFormat.YUV420));
         assertArrayEquals(JpegTestVectors.ijgTestimgJpg(), jpeg);

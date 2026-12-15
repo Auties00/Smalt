@@ -25,7 +25,7 @@ class Opus24BitTest {
     @CsvSource({"48000, 2, AUDIO", "16000, 1, VOIP", "8000, 1, AUDIO", "24000, 1, RESTRICTED_SILK",
             "48000, 2, RESTRICTED_CELT"})
     @DisplayName("24-bit packets and samples equal the float API's on the scaled samples")
-    void matchesFloat(int rate, int channels, OpusApplication application) throws MediaException {
+    void matchesFloat(int rate, int channels, OpusApplication application) throws MediaException, InterruptedException {
         var options = OpusEncoderOptions.builder().format(rate, channels).application(application).bitrate(
                 32000 * channels).build();
         var frame = rate / 50;

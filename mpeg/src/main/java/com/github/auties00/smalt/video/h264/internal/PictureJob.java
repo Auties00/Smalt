@@ -18,7 +18,7 @@ import java.util.Queue;
  * ever waits for jobs of the same engine started before it, and the engine waits for its jobs in
  * start order, so every wait ends: see {@link ParallelBands#submit}.
  */
-final class PictureJob implements ParallelBands.Action<RuntimeException> {
+final class PictureJob implements ParallelBands.InterruptibleAction<RuntimeException> {
     /**
      * The frame the picture is decoded into.
      */
@@ -79,7 +79,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * The handle of the started job, or {@code null} before {@link #start()}.
      */
-    private ParallelBands.Pending<Void, RuntimeException> pending;
+    private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
 
     /**
      * The first failure of the picture, read after {@link DecoderFrame#awaitDone()}.
@@ -126,7 +126,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * Starts decoding the picture, which has received all its slices, on the shared pool.
      */
     void start() {
-        pending = ParallelBands.start(this);
+        pending = ParallelBands.startInterruptibly(this);
     }
 
     /**
@@ -142,9 +142,19 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * Waits until the picture is decoded, decoding it on the calling thread if no other thread
      * has started it; the engine calls it only once every job started before this one has
      * finished or been claimed.
+     *
+     * @throws InterruptedException if the decoding of the picture was stopped
      */
-    void join() {
+    void join() throws InterruptedException {
         pending.join();
+    }
+
+    /**
+     * Asks the decoding of the picture to stop at its next unit and waits until no thread runs it, ignoring its
+     * failure; a release that cannot report an interrupt waits this way.
+     */
+    void abandon() {
+        pending.cancel();
     }
 
     /**

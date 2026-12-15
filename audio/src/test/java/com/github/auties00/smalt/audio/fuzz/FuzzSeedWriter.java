@@ -165,7 +165,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seed of the Opus DRED target")
-    void opusDred() throws IOException, MediaException {
+    void opusDred() throws IOException, MediaException, InterruptedException {
         // a second of a voiced 140 Hz tone at 48 kHz through Smalt's encoder with one second of DRED, which takes
         // bitrate only with an expected loss: the first packet from 600 ms on that carries the redundancy, whose
         // latents then cover the tone before it
@@ -203,7 +203,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus quality extension target")
-    void opusQext() throws IOException {
+    void opusQext() throws IOException, InterruptedException {
         // a chord with harmonics up to 40 kHz through Smalt's encoder with the quality extension: a 20 ms packet at
         // 96 kHz (extra bands up to 48 kHz), one at 48 kHz (20 to 24 kHz), and a 40 ms packet whose two frames each
         // carry extension 124
@@ -213,7 +213,7 @@ class FuzzSeedWriter {
     }
 
     // the stereo packets of Smalt's encoder with the quality extension at 512 kb/s
-    private static List<byte[]> qextPackets(int rate, int frameMicros) {
+    private static List<byte[]> qextPackets(int rate, int frameMicros) throws InterruptedException {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(rate, 2).bitrate(512000)
                 .frameDurationMicros(frameMicros).qualityExtension(true).build());
         var frame = encoder.frameSize();
@@ -238,7 +238,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the Opus bandwidth extension target")
-    void opusBwe() throws IOException {
+    void opusBwe() throws IOException, InterruptedException {
         // wideband SILK packets of Smalt's encoder, which the decoder extends at 48 kHz: 20 ms mono at complexity 7
         // with a concealed frame after every packet (options 3 | 8), and 10 ms stereo at complexity 4 with a reset
         // halfway (options 0x10)
@@ -249,7 +249,7 @@ class FuzzSeedWriter {
     }
 
     // 12 packets of a voiced 180 Hz tone through Smalt's encoder in VoIP mode, capped at wideband
-    private static List<FuzzPackets.Part> silkPackets(int channels, int frameMicros) {
+    private static List<FuzzPackets.Part> silkPackets(int channels, int frameMicros) throws InterruptedException {
         var encoder = new OpusEncoder(OpusEncoderOptions.forVoip(48000, channels).toBuilder().bitrate(16000 * channels)
                 .maxBandwidth(OpusBandwidth.WIDEBAND)
                 .frameDurationMicros(frameMicros).build());

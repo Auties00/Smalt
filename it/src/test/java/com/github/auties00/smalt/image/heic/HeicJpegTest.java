@@ -121,7 +121,7 @@ class HeicJpegTest {
     @Nested
     @DisplayName("JPEG items")
     class Jpeg {
-        private static byte[] jpeg(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        private static byte[] jpeg(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             return JpegEncoder.encode(picture);
         }
 

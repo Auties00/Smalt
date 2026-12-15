@@ -37,7 +37,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open() {
+    void open() throws InterruptedException {
         close();
         engine = new H264DecoderEngine(limits, threads);
         configuration = null;
@@ -51,7 +51,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) throws MediaException {
+    void configure(byte[] record) throws MediaException, InterruptedException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -69,7 +69,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException {
+    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
         engine.beginPacket(pts, duration);
         try {
             forEachNal(data, engine::decodeNal);
@@ -81,7 +81,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void flush() throws MediaException {
+    void flush() throws MediaException, InterruptedException {
         engine.flush();
     }
 

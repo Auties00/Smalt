@@ -124,7 +124,7 @@ final class SyntheticFiles {
      * @param seconds the duration
      * @return the packets, the encoder flushed
      */
-    private static List<Packet> aac(AacEncoder aac, double seconds) {
+    private static List<Packet> aac(AacEncoder aac, double seconds) throws InterruptedException {
         var audio = new ArrayList<Packet>();
         var block = new AudioBuffer(ChannelLayout.STEREO, RATE, AudioReaderOptions.DEFAULT_BLOCK_FRAMES);
         SyntheticAudio.feed(SyntheticAudio.music(RATE, seconds), block, buffer -> Codecs.encode(aac, buffer,

@@ -283,7 +283,7 @@ class Av1LargeScaleTileEncoderTest {
 
     @Test
     @DisplayName("rejects tile layouts of unequal tiles, missing anchors and out-of-range tile lists")
-    void rejections() throws IOException, MediaException.LimitExceeded {
+    void rejections() throws IOException, MediaException.LimitExceeded, InterruptedException {
         var options = Av1EncoderOptions.forIntraOnly(70).toBuilder().tileColumnsLog2(2).tileRowsLog2(1).build();
         assertThrows(IllegalArgumentException.class, () -> new Av1LargeScaleTileEncoder(WIDTH + 8, HEIGHT, options));
         assertThrows(IllegalArgumentException.class,

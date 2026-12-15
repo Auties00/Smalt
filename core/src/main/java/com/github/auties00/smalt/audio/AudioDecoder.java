@@ -35,6 +35,16 @@ import com.github.auties00.smalt.track.Packet;
  * <p>After {@link MediaException.Malformed} the decoder stays usable and goes on with the next packet it can decode;
  * after any other {@code MediaException} its later output is unspecified.
  *
+ * <p>A call that decodes ({@code decode}, a poll, {@code finish}, {@code conceal}) answers an interrupt of its thread:
+ * it checks the interrupt status when it starts and at every unit of work inside it (a row or tile of a picture, a
+ * picture, a block of samples); once it sees the interrupt, the decoder's worker threads stop at their next unit, the
+ * call waits for them and throws {@link InterruptedException} with the interrupt status clear, so nothing the call
+ * started still runs when it returns. An interrupted call has no effect: the decoder is exactly as it was before the
+ * call (the packet was not taken, no output became due), so the caller may make the same call again and gets the same
+ * output, bit for bit, as without the interrupt, go on with other calls, or close the decoder. An interrupt that
+ * arrives after the last check of a call lets it complete with the interrupt status still set, so that the next call
+ * throws at its start.
+ *
  * <p>{@link #sampleRate()} and {@link #layout()} report the format of the first block; a stream
  * that changes format mid-way (a concatenated MP3, for example) is reported through the
  * {@link AudioBuffer#sampleRate()} and {@link AudioBuffer#layout()} of each block.
@@ -47,7 +57,9 @@ import com.github.auties00.smalt.track.Packet;
  * @implSpec
  * Implementations must raise {@link MediaException.Malformed} for a corrupt packet rather than any unchecked runtime
  * exception, from {@code decode} or from the poll that reaches the damage. They may read the packet's array until its
- * output is drained, and must not retain it longer unless they copied it.
+ * output is drained, and must not retain it longer unless they copied it. They must check the interrupt status at
+ * the start of every method that declares {@link InterruptedException} and at every unit of work, leave the decoder
+ * unchanged when they throw it, and have no thread of theirs running for the call by then.
  */
 public interface AudioDecoder extends AutoCloseable {
     /**
@@ -95,8 +107,9 @@ public interface AudioDecoder extends AutoCloseable {
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the packet needs more than the decoder's limits allow
      * @throws MediaException if the packet cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    void decode(Packet packet) throws MediaException;
+    void decode(Packet packet) throws MediaException, InterruptedException;
 
     /**
      * Decodes and returns the next block of samples that is due.
@@ -108,8 +121,9 @@ public interface AudioDecoder extends AutoCloseable {
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
      * @throws MediaException if the block cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    AudioBuffer poll() throws MediaException;
+    AudioBuffer poll() throws MediaException, InterruptedException;
 
     /**
      * Ends the stream after the last packet, which makes every block the decoder still holds due.
@@ -118,8 +132,9 @@ public interface AudioDecoder extends AutoCloseable {
      * @throws MediaException.Malformed if the stream fails the integrity check that
      * {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException if the held blocks cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    void finish() throws MediaException;
+    void finish() throws MediaException, InterruptedException;
 
     /**
      * Returns whether the decoder also outputs the stream's integer samples, bit for bit, through
@@ -159,8 +174,9 @@ public interface AudioDecoder extends AutoCloseable {
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException if the block cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    default IntegerAudioBuffer pollIntegers() throws MediaException {
+    default IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " has no integer output");
     }
 
@@ -191,8 +207,9 @@ public interface AudioDecoder extends AutoCloseable {
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException if the block cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
      */
-    default DoubleAudioBuffer pollDoubles() throws MediaException {
+    default DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " has no double output");
     }
 
@@ -228,8 +245,9 @@ public interface AudioDecoder extends AutoCloseable {
      * @throws IllegalArgumentException if {@code samples} is not positive
      * @throws IllegalStateException if the output of the previous call is not drained
      * @throws UnsupportedOperationException if {@link #supportsConcealment()} is {@code false}
+     * @throws InterruptedException if the thread is interrupted
      */
-    default int conceal(int samples) {
+    default int conceal(int samples) throws InterruptedException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " cannot conceal lost packets");
     }
 

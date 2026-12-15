@@ -119,7 +119,7 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         output.requireDrained();
         release();
         finishing = false;
@@ -138,7 +138,7 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         release();
         if (!output.take()) {
             return null;
@@ -160,7 +160,7 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         release();
         finishing = true;
@@ -187,7 +187,7 @@ public final class AlphaVideoDecoder implements VideoDecoder {
     /**
      * Keeps the luma plane of every frame the alpha decoder has due.
      */
-    private void keepAlpha() throws MediaException {
+    private void keepAlpha() throws MediaException, InterruptedException {
         for (var frame = alpha.poll(); frame != null; frame = alpha.poll()) {
             keep(frame);
         }

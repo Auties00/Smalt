@@ -73,9 +73,10 @@ final class HevcItemDecoder extends ItemDecoder {
      * codes its base layer outside it and {@code base} is {@code null}
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     CodedFrame decodeLayered(List<byte[]> configurations, List<byte[]> payloads, int outputLayerSet, int layer,
-                             HevcDecoderEngine.ExternalBaseLayer base) throws MediaException {
+                             HevcDecoderEngine.ExternalBaseLayer base) throws MediaException, InterruptedException {
         this.outputLayerSet = outputLayerSet;
         this.selectedLayer = layer;
         this.externalBase = base;
@@ -89,7 +90,7 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open() {
+    void open() throws InterruptedException {
         close();
         if (outputLayerSet < 0) {
             engine = new HevcDecoderEngine(limits, false, threads);
@@ -113,7 +114,7 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) throws MediaException {
+    void configure(byte[] record) throws MediaException, InterruptedException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -162,14 +163,14 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException {
+    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
         engine.beginPacket(pts, duration);
         forEachNal(data, engine::decodeNal);
         engine.endAccessUnit();
     }
 
     @Override
-    void flush() throws MediaException {
+    void flush() throws MediaException, InterruptedException {
         engine.flush();
     }
 

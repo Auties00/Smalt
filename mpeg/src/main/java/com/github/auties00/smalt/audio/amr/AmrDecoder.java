@@ -234,9 +234,10 @@ public final class AmrDecoder implements AudioDecoder {
      * {@link #finish()}.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -256,9 +257,10 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
         checkOpen();
         if (!output.take()) {
             return null;
@@ -342,9 +344,10 @@ public final class AmrDecoder implements AudioDecoder {
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
         Checks.positive("samples", samples);
         checkOpen();
         output.requireDrained();
@@ -374,9 +377,10 @@ public final class AmrDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         checkOpen();
         output.requireDrained();
         output.open();

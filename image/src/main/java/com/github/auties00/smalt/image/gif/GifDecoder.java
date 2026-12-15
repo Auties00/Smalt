@@ -99,8 +99,9 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid, ends early or the canvas is empty
      * @throws MediaException.LimitExceeded if the datastream exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
     }
 
@@ -182,9 +183,10 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the datastream is invalid or ends before its header does
      * @throws MediaException.LimitExceeded if the canvas exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -199,8 +201,10 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the datastream is invalid or ends before its header does
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var input = Input.of(source);
@@ -304,9 +308,11 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #readPlainTexts(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static List<GifPlainText> readPlainTexts(MemoryMediaSource source) throws MediaException {
+    public static List<GifPlainText> readPlainTexts(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return readPlainTexts(source, ImageDecoderOptions.defaults());
     }
 
@@ -320,9 +326,10 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<GifPlainText> readPlainTexts(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

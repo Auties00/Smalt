@@ -136,7 +136,7 @@ public final class Vp9SvcEncoder {
      * @param forceKey whether to start with a key frame
      * @return the superframe, or {@code null} if it was dropped
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
         var top = layers.length - 1;
         for (var k = top - 1; k >= 0; k--) {
             downscale(k == top - 1 ? picture : scaled[k + 1], scaled[k]);

@@ -245,7 +245,7 @@ public final class FrameEncoder {
      * @return the {@code VP8 } payload, of even length
      */
     public static byte[] encodeVp8(YuvPicture picture, float quality, int method, boolean disableFilter)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var base = Vp8KeyFrameSettings.quality(quality);
         var settings = new Vp8KeyFrameSettings(quality, method, base.segments(),
                 disableFilter ? 0 : base.filterStrength(), base.sharpness(), base.partitionCount(), base.snsStrength());
@@ -263,7 +263,7 @@ public final class FrameEncoder {
      * @return the {@code VP8 } payload, of even length
      */
     public static byte[] encodeVp8(YuvPicture picture, Vp8KeyFrameSettings settings)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var opaque = YuvPicture.builder().size(picture.width(), picture.height()).chromaFormat(picture.chromaFormat())
                 .color(picture.color())
                 .luma(picture.y(), picture.yStride())

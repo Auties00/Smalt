@@ -72,8 +72,9 @@ public final class HevcFirstPass {
      * @throws IllegalArgumentException if the picture size differs from the pass's or the timestamp does not
      * increase
      * @throws IllegalStateException if {@link #finish()} ended the pass
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) {
+    public void add(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         if (stats != null) {
             throw new IllegalStateException("the first pass is finished");
@@ -89,8 +90,9 @@ public final class HevcFirstPass {
      * <p>The pictures still held for B pictures are coded first. Later calls return the same statistics.
      *
      * @return the statistics
+     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcFirstPassStats finish() {
+    public HevcFirstPassStats finish() throws InterruptedException {
         if (stats == null) {
             engine.finish(_ -> {
                 // the packets of a first pass are discarded

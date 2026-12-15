@@ -227,9 +227,10 @@ public final class ImageMetadata {
      * whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #read(byte[], MediaLimits)
      */
-    public static ImageMetadata read(byte[] image) throws MediaException {
+    public static ImageMetadata read(byte[] image) throws MediaException, InterruptedException {
         return read(image, MediaLimits.DEFAULT);
     }
 
@@ -245,8 +246,9 @@ public final class ImageMetadata {
      * whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageMetadata read(byte[] image, MediaLimits limits) throws MediaException {
+    public static ImageMetadata read(byte[] image, MediaLimits limits) throws MediaException, InterruptedException {
         Objects.requireNonNull(image, "image");
         Objects.requireNonNull(limits, "limits");
         return ImageFiles.open(image, limits).metadata();

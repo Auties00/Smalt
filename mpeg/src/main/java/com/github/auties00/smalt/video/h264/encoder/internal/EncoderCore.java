@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.internal.plane.Planes;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -59,7 +60,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * macroblock decisions need both. With a single worker it runs right after the picture is coded.
  *
  * @implNote This implementation starts no threads of its own. Each wavefront starts, with
- * {@link ParallelBands#start(ParallelBands.Action)}, at most as many participants as the configured workers
+ * {@link Wavefronts#run}, at most as many participants as the configured workers
  * allow and {@link ParallelBands#available()} reports free, so concurrent encoders share the
  * pool's processors instead of each starting its own threads; the calling thread takes part, and
  * before returning it cancels the participants no helper has claimed and waits for the others.
@@ -345,7 +346,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * The started participants of the running wavefront, in start order.
      */
-    private final ParallelBands.Pending<Void, Wavefront.Aborted>[] participants;
+    private final ParallelBands.InterruptiblePending<Void, Wavefront.Aborted>[] participants;
 
     /**
      * The number of helper participants to start per wavefront, or {@code -1} to ask the pool.
@@ -679,7 +680,7 @@ public final class EncoderCore implements EncoderEngine {
             analyzers[i] = new MacroblockAnalyzer(settings, pixels, transform, interpolation);
         }
         this.writer = new SliceWriter(settings, pixels);
-        this.participants = ParallelBands.Pending.array(threads);
+        this.participants = ParallelBands.InterruptiblePending.array(threads);
         if (parallel) {
             this.ring = new Macroblock[2 * workers + 2][settings.mbWidth()];
             for (var row : ring) {
@@ -935,10 +936,9 @@ public final class EncoderCore implements EncoderEngine {
      * anchor picture, or an unreferenced picture after {@link #setReconstructUnreferenced}.
      *
      * @return the reconstruction, or an empty array before the first frame
-     * @throws IllegalStateException if a thread is interrupted while waiting for another
-     * participant
+     * @throws InterruptedException if a wavefront of the picture was stopped
      */
-    public byte[] lastReconstructionI420() {
+    public byte[] lastReconstructionI420() throws InterruptedException {
         if (lastReconstruction == null) {
             return new byte[0];
         }
@@ -981,8 +981,9 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or
      * the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) {
+    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             return encodeFrame(picture, pts, duration, side);
         }
@@ -1000,8 +1001,10 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or,
      * outside real-time mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side) {
+    private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
+            throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -1074,8 +1077,9 @@ public final class EncoderCore implements EncoderEngine {
      * @return the packet of the next queued frame in coding order, or {@code null} when none is
      * left
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet flush() {
+    public Packet flush() throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (closed) {
                 throw new IllegalStateException("encoder is closed");
@@ -1141,7 +1145,7 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @return the packet of the picture
      */
-    private Packet encodeNext() {
+    private Packet encodeNext() throws InterruptedException {
         if (plan.isEmpty()) {
             buildPlan();
         }
@@ -1414,10 +1418,9 @@ public final class EncoderCore implements EncoderEngine {
      * number of participants or the scheduling.
      *
      * @param searchInter whether the analysis runs the inter search
-     * @throws IllegalStateException if a thread is interrupted while waiting for another
-     * participant
+     * @throws InterruptedException if a wavefront of the picture was stopped
      */
-    private void prepare(boolean searchInter) {
+    private void prepare(boolean searchInter) throws InterruptedException {
         var finishing = pending;
         pending = null;
         analyzer.start(searchInter, aqStrength > 0);
@@ -1432,10 +1435,9 @@ public final class EncoderCore implements EncoderEngine {
      * @param finishing the reconstruction to deblock, pad and interpolate, or {@code null}
      * @param analyze whether to analyze the current source picture, after
      * {@link FrameAnalyzer#start}
-     * @throws IllegalStateException if the calling thread is interrupted while waiting for a
-     * participant
+     * @throws InterruptedException if the wavefront was stopped
      */
-    private void runPreparation(Frame finishing, boolean analyze) {
+    private void runPreparation(Frame finishing, boolean analyze) throws InterruptedException {
         if (finishing != null) {
             finishing.allocateHalfPlanes();
         }
@@ -1536,7 +1538,7 @@ public final class EncoderCore implements EncoderEngine {
      * @param qp the frame quantizer
      * @return the access unit size in bits
      */
-    private long encodePicture(Frame reconstruction, boolean idr, int qp) {
+    private long encodePicture(Frame reconstruction, boolean idr, int qp) throws InterruptedException {
         nal.clear();
         if (hrd != null) {
             hrd.appendDelimiter(nal);
@@ -1797,7 +1799,7 @@ public final class EncoderCore implements EncoderEngine {
      * macroblock is decided again as the first of a new slice. The words are appended once the
      * last slice is closed.
      */
-    private void codeSlice() {
+    private void codeSlice() throws InterruptedException {
         var context = picture;
         writer.startPicture();
         sliceStart = 0;
@@ -1934,20 +1936,14 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @param helpers the number of helper participants to start, at least 1
      */
-    private void codeSliceParallel(int helpers) {
+    private void codeSliceParallel(int helpers) throws InterruptedException {
         decided.reset();
         written.reset();
         nextRow.set(0);
-        Throwable failure = null;
-        try {
-            startParticipants(helpers, this::decideRows, decided, written);
-            writeRows(helpers);
-        } catch (Wavefront.Aborted | RuntimeException | Error exception) {
+        Wavefronts.run(helpers, index -> writeRows(helpers), this::decideRows, () -> {
             decided.abort();
             written.abort();
-            failure = exception;
-        }
-        rethrow(finishParticipants(helpers, failure));
+        }, Wavefront.Aborted.class, participants);
     }
 
     /**
@@ -2124,119 +2120,18 @@ public final class EncoderCore implements EncoderEngine {
      * Runs a wavefront task on the calling thread, as participant {@code 0}, and on helper
      * participants, and waits until every participant has finished.
      *
-     * <p>A failing participant aborts the wavefront, so the others stop waiting; the first
-     * failure is rethrown on the calling thread once every participant has finished or been
-     * canceled, so no participant is still running when this method returns, normally or not.
+     * <p>A failing or stopped participant aborts the wavefront, so the others stop waiting; the failure is
+     * rethrown on the calling thread once every participant has finished or been canceled, so no participant is
+     * still running when this method returns, normally or not.
      *
      * @param helpers the number of helper participants to start
      * @param task the task, receiving the participant index
      * @param wavefront the wavefront the participants synchronize on
+     * @throws InterruptedException if the wavefront was stopped
      */
-    private void parallel(int helpers, Participant task, Wavefront wavefront) {
-        Throwable failure = null;
-        try {
-            startParticipants(helpers, task, wavefront, null);
-            task.run(0);
-        } catch (Wavefront.Aborted | RuntimeException | Error exception) {
-            wavefront.abort();
-            failure = exception;
-        }
-        rethrow(finishParticipants(helpers, failure));
-    }
-
-    /**
-     * Starts helper participants, numbered from 1, as computations of the module's shared pool,
-     * recording them in {@link #participants}.
-     *
-     * @param helpers the number of participants to start
-     * @param task the task, receiving the participant index
-     * @param first the wavefront a failing participant aborts
-     * @param second another wavefront it aborts, or {@code null}
-     */
-    private void startParticipants(int helpers, Participant task, Wavefront first, Wavefront second) {
-        for (var i = 0; i < helpers; i++) {
-            var index = i + 1;
-            participants[i] = ParallelBands.start(() -> {
-                try {
-                    task.run(index);
-                } catch (Throwable exception) {
-                    first.abort();
-                    if (second != null) {
-                        second.abort();
-                    }
-                    throw exception;
-                }
-            });
-        }
-    }
-
-    /**
-     * Cancels the started participants no helper has claimed, then waits for the others, and
-     * returns the failure to report.
-     *
-     * <p>An abort caused by another participant's failure is only returned when nothing else
-     * failed.
-     *
-     * @param helpers the number of participants that may have been started
-     * @param failure the failure of the calling thread's own part, or {@code null}
-     * @return the failure to report, or {@code null}
-     */
-    private Throwable finishParticipants(int helpers, Throwable failure) {
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant != null && participant.tryCancel()) {
-                participants[i] = null;
-            }
-        }
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant == null) {
-                continue;
-            }
-            participants[i] = null;
-            try {
-                participant.join();
-            } catch (Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Wavefront.Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        return failure;
-    }
-
-    /**
-     * Rethrows the failure of a wavefront's participants.
-     *
-     * @param failure the failure, or {@code null} for none
-     */
-    private static void rethrow(Throwable failure) {
-        switch (failure) {
-            case null -> {
-            }
-            case RuntimeException runtime -> throw runtime;
-            case Error error -> throw error;
-            // only a participant's own failure aborts a wavefront, and it is reported in preference to the aborts
-            default -> throw new AssertionError("an encoder wavefront aborted without a failure", failure);
-        }
-    }
-
-    /**
-     * The work of one participant of a wavefront.
-     */
-    @FunctionalInterface
-    private interface Participant {
-        /**
-         * Runs the participant's part.
-         *
-         * @param index the participant index, 0 for the calling thread
-         * @throws Wavefront.Aborted if another participant failed while this one waited
-         */
-        void run(int index) throws Wavefront.Aborted;
+    private void parallel(int helpers, Wavefronts.Participant<Wavefront.Aborted> task, Wavefront wavefront)
+            throws InterruptedException {
+        Wavefronts.run(helpers, task, task, wavefront::abort, Wavefront.Aborted.class, participants);
     }
 
     /**
@@ -2288,7 +2183,7 @@ public final class EncoderCore implements EncoderEngine {
      * @param reconstruction the reconstructed picture that becomes a reference
      * @param idr whether it is an IDR picture
      */
-    private void finishReference(Frame reconstruction, boolean idr) {
+    private void finishReference(Frame reconstruction, boolean idr) throws InterruptedException {
         if (!parallel) {
             var stageStart = System.nanoTime();
             runPreparation(reconstruction, false);

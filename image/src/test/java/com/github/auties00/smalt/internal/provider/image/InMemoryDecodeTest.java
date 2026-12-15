@@ -76,19 +76,19 @@ class InMemoryDecodeTest {
         return Images.detect(data);
     }
 
-    private static ImageInfo probeInMemory(byte[] data) throws MediaException {
+    private static ImageInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.probe(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.decode(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException, InterruptedException {
         return Images.decode(data, options);
     }
 
-    private static ImageInfo probeWithDecoder(Format format, MemoryMediaSource source) throws MediaException {
+    private static ImageInfo probeWithDecoder(Format format, MemoryMediaSource source) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.probe(source);
             case PNG -> PngDecoder.probe(source);
@@ -101,7 +101,7 @@ class InMemoryDecodeTest {
         };
     }
 
-    private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source) throws MediaException {
+    private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.decode(source);
             case PNG -> PngDecoder.decode(source);
@@ -115,7 +115,7 @@ class InMemoryDecodeTest {
     }
 
     private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source,
-                                                  ImageDecoderOptions options) throws MediaException {
+                                                  ImageDecoderOptions options) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.decode(source, options);
             case PNG -> PngDecoder.decode(source, options);

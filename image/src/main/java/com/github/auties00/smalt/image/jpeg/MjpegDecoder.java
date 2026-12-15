@@ -199,7 +199,7 @@ public final class MjpegDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         var config = packet.sideData().newCodecConfig();
@@ -219,9 +219,10 @@ public final class MjpegDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the frame uses a coding feature {@link JpegDecoder}
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         if (!output.take() || coded == null) {
             return null;
         }
@@ -250,8 +251,9 @@ public final class MjpegDecoder implements VideoDecoder {
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException {
+    public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.checkFromIndexSize(offset, length, data.length);
         try (var _ = ParallelBands.operation(operation)) {
@@ -434,9 +436,11 @@ public final class MjpegDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this makes none due; packets may follow.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
         output.open();
     }

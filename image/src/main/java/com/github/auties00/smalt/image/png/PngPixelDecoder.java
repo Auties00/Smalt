@@ -162,10 +162,11 @@ final class PngPixelDecoder implements AutoCloseable {
      *                                  type, or refers past the palette
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     <X extends Exception, Y extends Exception> void decode(PngReader<X, Y> reader, int width, int height, byte[] target,
             int targetOffset, int targetStride)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         decode(reader, width, height, target, null, targetOffset, targetStride);
     }
 
@@ -184,9 +185,10 @@ final class PngPixelDecoder implements AutoCloseable {
      *                                  type
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     <X extends Exception, Y extends Exception> void decodeWide(PngReader<X, Y> reader, int width, int height,
-            short[] target, int targetOffset, int targetStride) throws X, MediaException, Y {
+            short[] target, int targetOffset, int targetStride) throws X, MediaException, Y, InterruptedException {
         decode(reader, width, height, null, target, targetOffset, targetStride);
     }
 
@@ -202,7 +204,8 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param targetStride the sample distance between destination rows
      */
     private <X extends Exception, Y extends Exception> void decode(PngReader<X, Y> reader, int width, int height,
-            byte[] target, short[] wide, int targetOffset, int targetStride) throws X, MediaException, Y {
+            byte[] target, short[] wide, int targetOffset, int targetStride)
+                    throws X, MediaException, Y, InterruptedException {
         inflater.reset();
         var rowBytes = (int) header.rowBytes(width);
         ensureBuffers(rowBytes, (long) height * (rowBytes + 1));
@@ -267,7 +270,8 @@ final class PngPixelDecoder implements AutoCloseable {
      * @param pixelStep    the sample distance between the destinations of consecutive pixels
      */
     private <X extends Exception, Y extends Exception> void decodeRows(PngReader<X, Y> reader, int width, int height,
-            byte[] target, short[] wide, int targetOffset, int rowStep, int pixelStep) throws X, MediaException, Y {
+            byte[] target, short[] wide, int targetOffset, int rowStep, int pixelStep)
+                    throws X, MediaException, Y, InterruptedException {
         var rowBytes = (int) header.rowBytes(width);
         var distance = header.filterDistance();
         var direct = wide == null && pixelStep == 4 && header.colorType() == PngHeader.RGBA && header.bitDepth() == 8;
