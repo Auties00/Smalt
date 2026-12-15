@@ -14,10 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Recognizes True Audio and Shorten files by their magic, at the start and after a leading ID3v2 tag, and refuses
- * TAK files by name.
+ * Refuses TAK files by name, at the start and after a leading ID3v2 tag.
  */
-@DisplayName("True Audio, Shorten and TAK recognition")
+@DisplayName("TAK recognition")
 class LosslessDetectionTest {
     private static final byte[] ID3 = {'I', 'D', '3', 4, 0, 0, 0, 0, 0, 20, 'T', 'I', 'T', '2', 0, 0, 0, 6, 0, 0, 3,
             'L', 'e', 'a', 'd', 0, 0, 0, 0, 0};

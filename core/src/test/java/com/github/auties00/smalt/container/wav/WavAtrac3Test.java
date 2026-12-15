@@ -38,12 +38,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Covers ATRAC3 and ATRAC3plus in WAVE ({@code .at3} files: format tag {@code 0x0270} and the ATRAC3plus
  * {@code WAVEFORMATEXTENSIBLE} sub-format, the {@code fact} chunk with the encoder delay of the PlayStation Portable
- * files, one frame of the block alignment per packet), in AVI and in Matroska ({@code A_MS/ACM}). The files are FFmpeg's
- * FATE ATRAC3 samples, two PSP game files of the FFmpeg samples archive and an AVI rewrap of a FATE sample; FFmpeg is
- * the reference: its codec names, its packet payloads, the {@code fact} count it reports as the duration, and its
- * decodes of the files Smalt writes, which must equal its decodes of the originals.
+ * files, one frame of the block alignment per packet) and in Matroska ({@code A_MS/ACM}). The files are FFmpeg's FATE
+ * ATRAC3 samples and two PSP game files of the FFmpeg samples archive; FFmpeg is the reference: its codec names, its
+ * packet payloads, the {@code fact} count it reports as the duration, and its decodes of the files Smalt writes, which
+ * must equal its decodes of the originals.
  */
-@DisplayName("ATRAC3 and ATRAC3plus in WAVE, AVI and Matroska")
+@DisplayName("ATRAC3 and ATRAC3plus in WAVE and Matroska")
 class WavAtrac3Test {
     record Read(AudioTrack track, List<Packet> packets) {
     }
