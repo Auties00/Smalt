@@ -123,13 +123,19 @@
 
     <build>
         <plugins>
-            <!-- The paths of the desktop and aot artifacts, as the com.github.auties00:smalt-<artifact>:jar properties -->
+            <!--
+                The paths of the desktop and aot artifacts, as the com.github.auties00:smalt-<artifact>:jar properties.
+                The goal resolves the test scope, the other modules' test jars included, so it runs only once the build
+                reaches the tests: bound to its default phase (initialize), it would fail a reactor build that stops
+                before package, such as the javadoc job's compile.
+            -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <executions>
                     <execution>
                         <id>artifact-paths</id>
+                        <phase>process-test-classes</phase>
                         <goals>
                             <goal>properties</goal>
                         </goals>
