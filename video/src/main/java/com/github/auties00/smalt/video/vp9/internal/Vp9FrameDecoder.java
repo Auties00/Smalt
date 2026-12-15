@@ -6,6 +6,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -504,7 +505,8 @@ public final class Vp9FrameDecoder {
     /**
      * The loop filter workers running on helper threads for the current frame.
      */
-    private final List<ParallelBands.Pending<Void, Vp9Wavefront.Aborted>> filterWorkers = new ArrayList<>();
+    private final List<ParallelBands.InterruptiblePending<Void, Vp9Wavefront.Aborted>> filterWorkers =
+            new ArrayList<>();
 
     /**
      * The number of superblock rows each tile column has decoded, one wavefront row per column,
@@ -572,8 +574,9 @@ public final class Vp9FrameDecoder {
      * @throws MediaException.Unsupported if a frame uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodePacket(byte[] data, int offset, int length) throws MediaException {
+    public void decodePacket(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         showResult = false;
         if (length <= 0) {
             return;
@@ -624,7 +627,7 @@ public final class Vp9FrameDecoder {
      * @param size the frame's size in bytes
      * @return the index of the first byte after the frame's data
      */
-    private int decodeOne(byte[] data, int offset, int size) throws MediaException {
+    private int decodeOne(byte[] data, int offset, int size) throws MediaException, InterruptedException {
         try {
             var result = decodeFrame(data, offset, offset + size);
             showResult = showFrame;
@@ -650,7 +653,7 @@ public final class Vp9FrameDecoder {
      * @param end the index one past the frame's last byte
      * @return the index of the first byte after the frame's data
      */
-    private int decodeFrame(byte[] data, int start, int end) throws MediaException {
+    private int decodeFrame(byte[] data, int start, int end) throws MediaException, InterruptedException {
         var rb = new Vp9BitReader(data, start, end);
         var headerSize = readUncompressedHeader(rb);
         if (headerSize == 0) {
@@ -1570,8 +1573,9 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile size is corrupt or a tile is
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int decodeTiles(byte[] data, int start, int end) throws MediaException {
+    private int decodeTiles(byte[] data, int start, int end) throws MediaException, InterruptedException {
         var tileCols = 1 << log2TileCols;
         var tileRows = 1 << log2TileRows;
         var alignedCols = (miCols + 7) & ~7;
@@ -1623,14 +1627,11 @@ public final class Vp9FrameDecoder {
             var decoder = tileDecoders.getFirst();
             decoder.progress = front;
             if (startFilterWorkers(true)) {
-                try {
-                    decodeTileColumns(decoder, data, 0, 1);
-                } catch (MediaException exception) {
+                var failure = ParallelBands.captureInterruptibly(() -> decodeTileColumns(decoder, data, 0, 1));
+                if (failure != null) {
+                    front.abort();
                     wavefront.abort();
-                    joinFilterWorkers(exception);
-                } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
-                    wavefront.abort();
-                    joinFilterWorkers(exception);
+                    joinFilterWorkers(failure);
                 }
                 return decoder.reader.findEnd();
             }
@@ -1646,38 +1647,24 @@ public final class Vp9FrameDecoder {
             front = decodeProgress;
             front.reset(tileCols);
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, Exception>>(workers - 1);
-        var overlap = false;
-        Throwable failure = null;
-        try {
+        var pending = new ArrayList<ParallelBands.InterruptiblePending<Void, Exception>>(workers - 1);
+        var overlap = new boolean[1];
+        var progress = front;
+        var failure = ParallelBands.captureInterruptibly(() -> {
             for (var w = 1; w < workers; w++) {
                 var decoder = tileDecoders.get(w);
                 var first = w;
-                decoder.progress = front;
-                pending.add(ParallelBands.start(() -> decodeTileColumns(decoder, data, first, workers)));
+                decoder.progress = progress;
+                pending.add(ParallelBands.startInterruptibly(() -> decodeTileColumns(decoder, data, first, workers)));
             }
-            overlap = front != null && startFilterWorkers(true);
+            overlap[0] = progress != null && startFilterWorkers(true);
             var decoder = tileDecoders.getFirst();
-            decoder.progress = front;
+            decoder.progress = progress;
             decodeTileColumns(decoder, data, 0, workers);
-        } catch (Exception | Error exception) {
-            failure = exception;
-        }
-        for (var task : pending) {
-            try {
-                task.join();
-            } catch (Vp9Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (Exception | Error exception) {
-                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
-                    failure = exception;
-                }
-            }
-        }
+        });
+        failure = joinAll(pending, failure, front);
         if (failure != null) {
-            if (overlap) {
+            if (overlap[0]) {
                 front.abort();
                 wavefront.abort();
                 joinFilterWorkers(failure);
@@ -1704,8 +1691,9 @@ public final class Vp9FrameDecoder {
      * @return the index of the first byte after the last tile's data
      * @throws MediaException.Malformed if a tile is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int decodePipelined(byte[] data, int tileCols, int workers) throws MediaException {
+    private int decodePipelined(byte[] data, int tileCols, int workers) throws MediaException, InterruptedException {
         var sbRows = (miRows + 7) >> 3;
         var frame = curFrame;
         Vp9Wavefront front = null;
@@ -1737,60 +1725,53 @@ public final class Vp9FrameDecoder {
             parser.progress = null;
             parser.recon.progress = front;
         }
-        var pending = new ArrayList<ParallelBands.Pending<Void, Exception>>(2 * workers - 1);
-        Throwable failure = null;
-        try {
+        var pending = new ArrayList<ParallelBands.InterruptiblePending<Void, Exception>>(2 * workers - 1);
+        var filterWave = filterFront;
+        var failure = ParallelBands.captureInterruptibly(() -> {
             for (var w = 0; w < workers; w++) {
                 var parser = tileDecoders.get(w);
                 var first = w;
                 var filter = filterLevel != 0 ? loopFilters.get(w + 1) : null;
-                var rows = filterFront;
-                pending.add(ParallelBands.start(() -> reconstructColumns(parser, first, workers, filter, frame,
-                        sbRows, rows)));
+                var rows = filterWave;
+                pending.add(ParallelBands.startInterruptibly(() -> reconstructColumns(parser, first, workers, filter,
+                        frame, sbRows, rows)));
             }
             for (var w = 1; w < workers; w++) {
                 var parser = tileDecoders.get(w);
                 var first = w;
-                var rows = filterFront;
+                var rows = filterWave;
                 var filter = filterLevel != 0 ? loopFilters.get(workers + w) : null;
-                pending.add(ParallelBands.start(() -> {
+                pending.add(ParallelBands.startInterruptibly(() -> {
                     parseColumns(parser, data, first, workers, rows);
                     if (rows != null) {
                         joinFilter(parser, filter, frame, sbRows, rows);
                     }
                 }));
             }
-            if (filterFront != null) {
+            if (filterWave != null) {
                 var spare = Math.min(Math.min(sbRows - 1, ParallelBands.THREADS - 2 * workers),
                         ParallelBands.available());
                 for (var k = 0; k < spare; k++) {
                     var parser = tileDecoders.getFirst();
                     var filter = loopFilters.get(2 * workers + k);
-                    var rows = filterFront;
-                    pending.add(ParallelBands.start(() -> joinFilter(parser, filter, frame, sbRows, rows)));
+                    var rows = filterWave;
+                    pending.add(ParallelBands.startInterruptibly(() -> joinFilter(parser, filter, frame, sbRows,
+                            rows)));
                 }
             }
-            parseColumns(tileDecoders.getFirst(), data, 0, workers, filterFront);
-            if (filterFront != null) {
-                joinFilter(tileDecoders.getFirst(), loopFilters.getFirst(), frame, sbRows, filterFront);
+            parseColumns(tileDecoders.getFirst(), data, 0, workers, filterWave);
+            if (filterWave != null) {
+                joinFilter(tileDecoders.getFirst(), loopFilters.getFirst(), frame, sbRows, filterWave);
             }
-        } catch (Exception | Error exception) {
-            failure = exception;
-        }
-        for (var task : pending) {
-            try {
-                task.join();
-            } catch (Vp9Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (Exception | Error exception) {
-                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
-                    failure = exception;
-                }
+        });
+        if (failure instanceof InterruptedException) {
+            // a stop may end the calling thread's part without a failure of its own: wake every other thread
+            abortPipeline(tileDecoders.getFirst(), filterFront);
+            for (var w = 1; w < workers; w++) {
+                tileDecoders.get(w).queue.abort();
             }
         }
-        rethrow(failure);
+        rethrow(joinAll(pending, failure, null));
         if (filterFront != null) {
             filteredSbRows = sbRows;
         }
@@ -1985,7 +1966,7 @@ public final class Vp9FrameDecoder {
      * at most as many as {@link ParallelBands#available()} reports free and one fewer
      * than the superblock rows; the result does not depend on their number.
      */
-    private void filterFrame() throws MediaException {
+    private void filterFrame() throws MediaException, InterruptedException {
         var frame = curFrame;
         var sbRows = (miRows + 7) >> 3;
         if (filteredSbRows > 0 || filterWorkers.isEmpty() && !startFilterWorkers(false)) {
@@ -1998,12 +1979,11 @@ public final class Vp9FrameDecoder {
         if (filterWorkers.size() < ParallelBands.THREADS - 1) {
             addFilterWorkers(Math.min(sbRows - 1 - filterWorkers.size(), ParallelBands.available()), false);
         }
-        Throwable failure = null;
-        try {
-            filterRows(loopFilters.getFirst(), frame, sbRows, wavefront, false);
-        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
-            wavefront.abort();
-            failure = exception;
+        var front = wavefront;
+        var failure = ParallelBands.captureInterruptibly(() -> filterRows(loopFilters.getFirst(), frame, sbRows,
+                front, false));
+        if (failure != null) {
+            front.abort();
         }
         joinFilterWorkers(failure);
     }
@@ -2049,7 +2029,8 @@ public final class Vp9FrameDecoder {
                 loopFilters.add(new Vp9LoopFilter(lf));
             }
             var filter = loopFilters.get(index);
-            filterWorkers.add(ParallelBands.start(() -> filterRows(filter, frame, sbRows, front, afterDecode)));
+            filterWorkers.add(ParallelBands.startInterruptibly(() -> filterRows(filter, frame, sbRows, front,
+                    afterDecode)));
         }
     }
 
@@ -2064,43 +2045,55 @@ public final class Vp9FrameDecoder {
      * @throws MediaException if the content cannot be handled
      * @throws RuntimeException if the failure to report is one
      * @throws Error if the failure to report is one
+     * @throws InterruptedException if the decoding was stopped
      */
-    private void joinFilterWorkers(Throwable failure) throws MediaException {
+    private void joinFilterWorkers(Throwable failure) throws MediaException, InterruptedException {
         for (var worker : filterWorkers) {
             if (worker.tryCancel()) {
                 continue;
             }
-            try {
-                worker.join();
-            } catch (Vp9Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
-                    failure = exception;
-                }
-            }
+            failure = Wavefronts.prefer(failure, worker.awaitFailure(), Vp9Wavefront.Aborted.class);
         }
         filterWorkers.clear();
         rethrow(failure);
     }
 
     /**
+     * Waits for the started threads of a frame, uninterruptibly, running those no helper has claimed, and returns
+     * the failure to report; once a failure is known, the threads no helper has claimed are canceled instead.
+     *
+     * <p>A thread that fails aborts what the others wait for; a thread whose stop was requested gives up its waits
+     * ({@link Vp9Wavefront}). When the calling thread's own part failed, the wavefront given is aborted first, so
+     * that no thread keeps waiting for it.
+     *
+     * @param pending the started threads
+     * @param failure the failure of the calling thread's own part, or {@code null}
+     * @param front the wavefront to abort when {@code failure} is not {@code null}, or {@code null}
+     * @return the failure to report, as {@link Wavefronts#prefer} chooses it, or {@code null}
+     */
+    private static Throwable joinAll(List<ParallelBands.InterruptiblePending<Void, Exception>> pending,
+                                     Throwable failure, Vp9Wavefront front) {
+        if (failure != null && front != null) {
+            front.abort();
+        }
+        for (var task : pending) {
+            if (failure == null || !task.tryCancel()) {
+                failure = Wavefronts.prefer(failure, task.awaitFailure(), Vp9Wavefront.Aborted.class);
+            }
+        }
+        return failure;
+    }
+
+    /**
      * Rethrows the failure of the threads of a frame.
      *
      * @param failure the failure, or {@code null} for none
+     * @throws MediaException if the failure is one
+     * @throws InterruptedException if the decoding was stopped
      */
-    private static void rethrow(Throwable failure) throws MediaException {
-        switch (failure) {
-            case null -> {
-            }
-            case MediaException media -> throw media;
-            case RuntimeException runtime -> throw runtime;
-            case Error error -> throw error;
-            // only a thread's own failure aborts a frame, and it is reported in preference to the aborts
-            default -> throw new AssertionError("a vp9 wavefront aborted without a failure", failure);
-        }
+    private static void rethrow(Throwable failure) throws MediaException, InterruptedException {
+        // only a thread's own failure or a stop aborts a frame, and it is reported in preference to the aborts
+        Wavefronts.reportMedia(failure, Vp9Wavefront.Aborted.class);
     }
 
     /**

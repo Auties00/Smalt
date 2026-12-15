@@ -785,8 +785,9 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public JpegPlanes decodePlanes(int scaleShift) throws MediaException {
+    public JpegPlanes decodePlanes(int scaleShift) throws MediaException, InterruptedException {
         return decodePlanes(scaleShift, null);
     }
 
@@ -901,9 +902,10 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public JpegPlanes decodePlanes(int scaleShift, Region rectangle)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         readHeaders();
         checkDct();
         var mcus = prepareWindow(scaleShift, rectangle);
@@ -972,8 +974,9 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public JpegPlanes decodeWidePlanes(int scaleShift) throws MediaException {
+    public JpegPlanes decodeWidePlanes(int scaleShift) throws MediaException, InterruptedException {
         return decodeWidePlanes(scaleShift, null);
     }
 
@@ -990,9 +993,10 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame, or the window, exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public JpegPlanes decodeWidePlanes(int scaleShift, Region rectangle)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         readHeaders();
         checkDct();
         if (frame().precision != 12) {
@@ -1012,7 +1016,8 @@ public final class JpegReader {
      * @param mcus the window of MCUs the planes hold, or {@code null} for the whole frame
      * @return the planes
      */
-    private JpegPlanes decodeTwelveBit(int scaleShift, boolean wide, int[] mcus) throws MediaException {
+    private JpegPlanes decodeTwelveBit(int scaleShift, boolean wide, int[] mcus) throws MediaException,
+            InterruptedException {
         var components = frame.components;
         var strides = new int[components.length];
         var widePlanes = wide ? new short[components.length][] : null;
@@ -1039,7 +1044,7 @@ public final class JpegReader {
             var paddedWide = component.paddedBlocksWide;
             var rows = area[3] - area[1];
             var bands = ParallelBands.bands(rows, (long) rows * (area[2] - area[0]) * BLOCK_WORK);
-            ParallelBands.run(bands, band -> transformRows12(coefficients, paddedWide, area, quant, widePlane,
+            ParallelBands.runInterruptibly(bands, band -> transformRows12(coefficients, paddedWide, area, quant, widePlane,
                     plane, stride, scaleShift, area[1] + ParallelBands.start(band, bands, rows),
                     area[1] + ParallelBands.start(band + 1, bands, rows)));
         }
@@ -1116,8 +1121,9 @@ public final class JpegReader {
      * @throws MediaException.Unsupported if the frame uses an unsupported feature or is lossless
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public JpegCoefficients decodeCoefficients() throws MediaException {
+    public JpegCoefficients decodeCoefficients() throws MediaException, InterruptedException {
         readHeaders();
         checkDct();
         prepareFrame();
@@ -1213,8 +1219,9 @@ public final class JpegReader {
      * @return which frame components appeared in at least one scan
      * @throws MediaException.Malformed if a scan header is invalid or no MCU could be decoded
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private boolean[] decodeScans(DecodeTarget target) throws MediaException {
+    private boolean[] decodeScans(DecodeTarget target) throws MediaException, InterruptedException {
         var seen = new boolean[frame.components.length];
         position = firstScan;
         var decoded = 0L;
@@ -1266,7 +1273,7 @@ public final class JpegReader {
      * @param target where decoded blocks go
      * @return the number of MCUs decoded from data
      */
-    private long decodeScan(JpegScan scan, DecodeTarget target) throws MediaException {
+    private long decodeScan(JpegScan scan, DecodeTarget target) throws MediaException, InterruptedException {
         var count = scan.components.length;
         if (frame.arithmetic()) {
             if (arithmetic == null) {
@@ -1440,7 +1447,7 @@ public final class JpegReader {
      * @param mcus the window of MCUs the planes hold, or {@code null} for the whole frame
      */
     private void transformCoefficients(DecodeTarget target, byte[][] planes, int[] strides, int scaleShift,
-                                       int[] mcus) {
+                                       int[] mcus) throws InterruptedException {
         var components = frame.components;
         for (var i = 0; i < components.length; i++) {
             var component = components[i];
@@ -1452,7 +1459,7 @@ public final class JpegReader {
             var rows = area[3] - area[1];
             var paddedWide = component.paddedBlocksWide;
             var bands = ParallelBands.bands(rows, (long) rows * (area[2] - area[0]) * BLOCK_WORK);
-            ParallelBands.run(bands, band -> transformRows(coefficients, paddedWide, area, quant, plane, stride,
+            ParallelBands.runInterruptibly(bands, band -> transformRows(coefficients, paddedWide, area, quant, plane, stride,
                     scaleShift, area[1] + ParallelBands.start(band, bands, rows),
                     area[1] + ParallelBands.start(band + 1, bands, rows)));
         }

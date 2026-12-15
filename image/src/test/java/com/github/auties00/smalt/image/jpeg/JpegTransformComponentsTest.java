@@ -152,11 +152,11 @@ class JpegTransformComponentsTest {
         return list.stream();
     }
 
-    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, WIDE).decodeCoefficients();
     }
 
-    private static JpegPlanes planes(byte[] jpeg) throws MediaException {
+    private static JpegPlanes planes(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, WIDE).decodePlanes(0);
     }
 
@@ -172,7 +172,7 @@ class JpegTransformComponentsTest {
      * crop starts on the MCU boundary at or before its corner.
      */
     private static void assertTransformed(byte[] sourceJpeg, byte[] outputJpeg, Orientation orientation,
-                                          Region crop) throws MediaException {
+                                          Region crop) throws MediaException, InterruptedException {
         var source = coefficients(sourceJpeg);
         var output = coefficients(outputJpeg);
         var frame = source.frame();
@@ -674,7 +674,8 @@ class JpegTransformComponentsTest {
     }
 
     // the coefficients, component ids, sampling factors and quantization tables of two files are the same
-    private static void assertSameCoefficients(byte[] expectedJpeg, byte[] actualJpeg) throws MediaException {
+    private static void assertSameCoefficients(byte[] expectedJpeg, byte[] actualJpeg) throws MediaException,
+            InterruptedException {
         var expected = coefficients(expectedJpeg);
         var actual = coefficients(actualJpeg);
         var expectedFrame = expected.frame();

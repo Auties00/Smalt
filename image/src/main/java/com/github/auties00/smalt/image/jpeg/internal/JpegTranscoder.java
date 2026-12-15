@@ -56,8 +56,10 @@ public final class JpegTranscoder {
      * support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] transcode(byte[] data, JpegTransformOptions options) throws MediaException {
+    public static byte[] transcode(byte[] data, JpegTransformOptions options) throws MediaException,
+            InterruptedException {
         return transcode(data, options, false);
     }
 
@@ -76,8 +78,10 @@ public final class JpegTranscoder {
      * support, or the transformation is impossible for it
      * @throws MediaException.LimitExceeded if the image or the dropped image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws MediaException {
+    public static byte[] autoOrient(byte[] data, JpegTransformOptions options) throws MediaException,
+            InterruptedException {
         return transcode(data, options, true);
     }
 
@@ -90,7 +94,8 @@ public final class JpegTranscoder {
      * @param autoOrient whether the transform is the EXIF orientation and the orientation is reset
      * @return the transformed file
      */
-    private static byte[] transcode(byte[] data, JpegTransformOptions options, boolean autoOrient) throws MediaException {
+    private static byte[] transcode(byte[] data, JpegTransformOptions options, boolean autoOrient) throws MediaException,
+            InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         if (autoOrient) {
@@ -114,7 +119,8 @@ public final class JpegTranscoder {
      * @param keepIndex whether a copied {@code APP2 MPF} segment is kept as it is
      * @return the transformed image
      */
-    private static byte[] image(byte[] data, JpegTransformOptions options, boolean keepIndex) throws MediaException {
+    private static byte[] image(byte[] data, JpegTransformOptions options, boolean keepIndex) throws MediaException,
+            InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
         return write(data, reader, coefficients, options, plan(reader, coefficients, options), null, keepIndex);
@@ -138,7 +144,7 @@ public final class JpegTranscoder {
      * @return the transformed image, or {@code null} when a crop cannot be carried to it exactly
      */
     private static byte[] secondary(byte[] data, JpegTransformOptions options, LosslessTransform primary,
-                                    int primaryWidth, int primaryHeight) throws MediaException {
+                                    int primaryWidth, int primaryHeight) throws MediaException, InterruptedException {
         if (options.crop().isEmpty()) {
             return image(data, options, true);
         }
@@ -249,7 +255,7 @@ public final class JpegTranscoder {
      */
     private static byte[] write(byte[] data, JpegReader reader, JpegCoefficients coefficients,
                                 JpegTransformOptions options, LosslessTransform plan, JpegSecondaries secondaries,
-                                boolean keepIndex) throws MediaException {
+                                boolean keepIndex) throws MediaException, InterruptedException {
         var frame = coefficients.frame();
         var colorSpace = reader.colorSpace();
         var frameComponents = frame.components;
@@ -440,7 +446,7 @@ public final class JpegTranscoder {
      * @return the edited segment
      */
     private static MarkerSegment editExif(MarkerSegment segment, JpegTransformOptions options, boolean resized,
-                                          int width, int height) {
+                                          int width, int height) throws InterruptedException {
         var data = segment.data();
         var tiff = Arrays.copyOfRange(data, JpegExif.PREFIX, data.length);
         var edited = tiff;

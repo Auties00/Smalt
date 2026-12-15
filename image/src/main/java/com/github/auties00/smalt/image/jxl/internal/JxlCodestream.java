@@ -357,8 +357,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the frame is invalid or uses an LF frame
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public DecodedFrame decodeFirstFrameCoefficients() throws MediaException {
+    public DecodedFrame decodeFirstFrameCoefficients() throws MediaException, InterruptedException {
         var br = readerAt(firstFrame);
         var frame = FrameHeader.read(br, header, false);
         var toc = Toc.read(br, frame, firstFrame, limits);
@@ -378,8 +379,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the preview frame is invalid, blended or cropped
      * @throws MediaException.LimitExceeded if the preview exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Keyframe decodePreview() throws MediaException {
+    public Keyframe decodePreview() throws MediaException, InterruptedException {
         if (previewFrame < 0) {
             throw new IllegalStateException("the codestream has no preview frame");
         }
@@ -535,8 +537,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Reduced decodeReduced(int factor) throws MediaException {
+    public Reduced decodeReduced(int factor) throws MediaException, InterruptedException {
         var passes = reductionPasses(factor);
         if (passes < 0) {
             throw new IllegalArgumentException("the first frame cannot be reduced by " + factor);
@@ -704,8 +707,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Keyframe nextKeyframe() throws MediaException {
+    public Keyframe nextKeyframe() throws MediaException, InterruptedException {
         while (!finished) {
             var br = readerAt(nextFrame);
             var frame = FrameHeader.read(br, header, false);

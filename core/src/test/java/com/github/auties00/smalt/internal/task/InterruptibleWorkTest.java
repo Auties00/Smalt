@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -316,6 +317,59 @@ class InterruptibleWorkTest {
         }
 
         @Test
+        @DisplayName("awaitFailure reports a stopped computation's checked failure suppressed in an InterruptedException")
+        void awaitFailureStopped() {
+            var failure = new IOException("read failed");
+            var pending = ParallelBands.<IOException>startInterruptibly(() -> {
+                try {
+                    spinUntilStopped();
+                } catch (InterruptedException stopped) {
+                    throw failure;
+                }
+            });
+            Thread.currentThread().interrupt();
+            var reported = pending.awaitFailure();
+            var interrupted = assertInstanceOf(InterruptedException.class, reported);
+            assertSame(failure, interrupted.getSuppressed()[0]);
+            assertFalse(Thread.currentThread().isInterrupted());
+        }
+
+        @Test
+        @DisplayName("detached work never sees the stop of the work that started it, plain work does")
+        void detached() throws Exception {
+            var detachedSaw = new AtomicBoolean(true);
+            var plainSaw = new AtomicBoolean();
+            var capturedSaw = new AtomicBoolean(true);
+            var release = new CountDownLatch(1);
+            List<ParallelBands.Pending<Void, RuntimeException>> started = new java.util.ArrayList<>();
+            var failure = ParallelBands.captureInterruptibly(() -> {
+                started.add(ParallelBands.startDetached(() -> {
+                    Uninterruptible.await(release);
+                    detachedSaw.set(ParallelBands.stopRequested());
+                }));
+                started.add(ParallelBands.start(() -> {
+                    Uninterruptible.await(release);
+                    plainSaw.set(ParallelBands.stopRequested());
+                }));
+                Thread.currentThread().interrupt();
+                try {
+                    ParallelBands.checkStop();
+                } finally {
+                    ParallelBands.capture(() -> capturedSaw.set(ParallelBands.stopRequested()));
+                }
+            });
+            assertInstanceOf(InterruptedException.class, failure);
+            release.countDown();
+            for (var pending : started) {
+                pending.join();
+            }
+            assertFalse(detachedSaw.get());
+            assertTrue(plainSaw.get());
+            assertFalse(capturedSaw.get());
+            assertFalse(Thread.currentThread().isInterrupted());
+        }
+
+        @Test
         @DisplayName("invokeAllInterruptibly returns results in order without a stop")
         void invokeAll() throws Exception {
             List<ParallelBands.InterruptibleTask<Integer, RuntimeException>> tasks = List.of(() -> 1, () -> 2, () -> 3);
@@ -372,6 +426,55 @@ class InterruptibleWorkTest {
             for (var slot : slots) {
                 assertEquals(null, slot);
             }
+        }
+
+        @Test
+        @DisplayName("an interrupt of the caller waiting for a row stops every participant waiting for rows")
+        void interruptWhileWaitingForRows() throws Exception {
+            if (!ParallelBands.enabled()) {
+                return;
+            }
+            var rows = new RowProgress();
+            rows.begin(4);
+            var running = new AtomicInteger();
+            var waiting = new CountDownLatch(3);
+            ParallelBands.InterruptiblePending<Void, Aborted>[] slots = ParallelBands.InterruptiblePending.array(2);
+            var interrupter = interruptAfter(Thread.currentThread(), waiting, 20);
+            Wavefronts.Participant<Aborted> participant = index -> {
+                running.incrementAndGet();
+                try {
+                    waiting.countDown();
+                    // row 3 never progresses: only a stop or an abort ends the wait
+                    if (!rows.await(3, 1)) {
+                        throw new Aborted();
+                    }
+                } finally {
+                    running.decrementAndGet();
+                }
+            };
+            var stopped = assertThrows(InterruptedException.class,
+                    () -> Wavefronts.run(2, participant, participant, rows::fail, Aborted.class, slots));
+            interrupter.join();
+            assertEquals(0, running.get());
+            assertFalse(Thread.currentThread().isInterrupted());
+            assertEquals("the computation was stopped", stopped.getMessage());
+        }
+
+        @Test
+        @DisplayName("prefer ranks a bug over a stop over an own failure over an abort")
+        void prefer() {
+            var bug = new IllegalStateException("bug");
+            var stop = new InterruptedException("stop");
+            var own = new MediaException.Malformed("corrupt");
+            var abort = new Aborted();
+            assertSame(own, Wavefronts.prefer(abort, own, Aborted.class));
+            assertSame(stop, Wavefronts.prefer(own, stop, Aborted.class));
+            assertSame(own, stop.getSuppressed()[0]);
+            assertSame(bug, Wavefronts.prefer(stop, bug, Aborted.class));
+            assertSame(stop, bug.getSuppressed()[0]);
+            assertSame(bug, Wavefronts.prefer(bug, null, Aborted.class));
+            var first = new MediaException.Malformed("first");
+            assertSame(first, Wavefronts.prefer(first, new MediaException.Malformed("second"), Aborted.class));
         }
 
         @Test

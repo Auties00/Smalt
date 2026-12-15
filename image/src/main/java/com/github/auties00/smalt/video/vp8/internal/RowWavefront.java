@@ -304,13 +304,16 @@ final class RowWavefront {
      * <p>The participant records itself as the row's waiter and the progress it waits for before
      * it checks the progress again, and {@link #publish} sets the progress before it reads the
      * awaited one; both are volatile accesses, so either the participant sees the new progress or
-     * the publication sees the awaited progress and unparks it once it is reached. The wait is
-     * uninterruptible: an interrupt leaves it parked and stays set.
+     * the publication sees the awaited progress and unparks it once it is reached. An interrupt of the
+     * thread that made the call, inside the wavefront's interruptible work, requests its stop
+     * ({@link ParallelBands#stopOnInterrupt()}) and ends the wait as an abort, which the wavefront reports
+     * as the stop; any other interrupt leaves it parked and stays set. A participant parked here learns of
+     * a stop requested elsewhere from the abort of the participant that sees it.
      *
      * @param row the index of the row waited for
      * @param needed the progress to wait for, positive
      * @return the row's progress, at least {@code needed}
-     * @throws Aborted if the wavefront was aborted
+     * @throws Aborted if the wavefront was aborted or its work was asked to stop
      */
     private int park(int row, int needed) throws Aborted {
         var index = row * STRIDE;
@@ -321,10 +324,12 @@ final class RowWavefront {
             progress.set(index + 1, needed);
             int value;
             while ((value = progress.get(index)) < needed) {
-                if (aborted.get()) {
+                if (aborted.get() || ParallelBands.stopRequested()) {
                     throw Aborted.INSTANCE;
                 }
-                interrupted |= Uninterruptible.park(this);
+                if (Uninterruptible.park(this)) {
+                    interrupted |= !ParallelBands.stopOnInterrupt();
+                }
             }
             return value;
         } finally {

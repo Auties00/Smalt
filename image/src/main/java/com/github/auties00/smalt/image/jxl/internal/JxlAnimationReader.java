@@ -131,7 +131,7 @@ public final class JxlAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws MediaException {
+    public AnimationFrame read() throws MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -156,9 +156,10 @@ public final class JxlAnimationReader implements AnimationReader {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     private AnimationFrame decodeNext()
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var keyframe = codestream.nextKeyframe();
         if (keyframe == null) {
             return null;
@@ -200,9 +201,10 @@ public final class JxlAnimationReader implements AnimationReader {
      *
      * @throws MediaException.Malformed if a frame composited while seeking is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void seek(long micros) throws MediaException {
+    public void seek(long micros) throws MediaException, InterruptedException {
         pending = null;
         try (var _ = ParallelBands.operation(operation)) {
             Restart restart = null;

@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -130,11 +131,64 @@ class Av1DecoderTest {
         }
     }
 
+    @Nested
+    @DisplayName("interrupts")
+    class Interrupts {
+        @Test
+        @DisplayName("an interrupt while frames are in flight stops the frame threads, and the next calls resume them")
+        void framesInFlightResume() throws Exception {
+            var packets = encode(16, 320, 240);
+            var options = Av1DecoderOptions.builder().maxFrameDelay(4).build();
+            var expected = decodeAll(packets, options, false);
+            assertEquals(16, expected.size());
+            assertEquals(expected, decodeAll(packets, options, true));
+            assertFalse(Thread.currentThread().isInterrupted());
+        }
+
+        /**
+         * Decodes packets, each call on an interrupted thread when asked: a call that throws
+         * {@link InterruptedException} took its packet (frame threading waits only after it submits the frame) and
+         * left the frames in flight, which the next calls finish.
+         */
+        private static List<String> decodeAll(List<Packet> packets, Av1DecoderOptions options, boolean interrupt)
+                throws Exception {
+            var frames = new ArrayList<String>();
+            try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
+                for (var step = 0; step <= packets.size(); step++) {
+                    if (interrupt) {
+                        Thread.currentThread().interrupt();
+                    }
+                    try {
+                        if (step < packets.size()) {
+                            decoder.decode(packets.get(step));
+                        } else {
+                            decoder.finish();
+                        }
+                    } catch (InterruptedException expected) {
+                        assertFalse(Thread.currentThread().isInterrupted());
+                        if (step == packets.size()) {
+                            decoder.finish();
+                        }
+                    }
+                    Thread.interrupted();
+                    for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+                        frames.add(frame.pts() + ":" + Av1Streams.md5(frame.picture()));
+                    }
+                }
+            }
+            return frames;
+        }
+    }
+
     private static List<Packet> encode(int frames) throws Exception {
+        return encode(frames, 64, 48);
+    }
+
+    private static List<Packet> encode(int frames, int width, int height) throws Exception {
         var packets = new ArrayList<Packet>();
-        var pictures = Vp9TestVideo.synthesize(64, 48, frames);
-        try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
-                .build())) {
+        var pictures = Vp9TestVideo.synthesize(width, height, frames);
+        try (var encoder = new Av1Encoder(width, height, Av1EncoderOptions.forRealtime().toBuilder()
+                .dropFrames(false).build())) {
             for (var i = 0; i < frames; i++) {
                 Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
@@ -144,8 +198,12 @@ class Av1DecoderTest {
     }
 
     private static VideoTrack track(Optional<ColorInfo> color) {
-        var builder = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(64)
-                .height(48);
+        return track(color, 64, 48);
+    }
+
+    private static VideoTrack track(Optional<ColorInfo> color, int width, int height) {
+        var builder = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(width)
+                .height(height);
         color.ifPresent(builder::color);
         return builder.build();
     }

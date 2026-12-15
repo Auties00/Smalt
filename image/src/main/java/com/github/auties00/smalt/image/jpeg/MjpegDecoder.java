@@ -377,7 +377,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @param end the index after the image
      * @return the picture, or {@code null}
      */
-    private Picture decodeSecondField(byte[] data, int start, int end) throws MediaException {
+    private Picture decodeSecondField(byte[] data, int start, int end) throws MediaException, InterruptedException {
         try {
             return decodeField(data, start, end);
         } catch (MediaException.Malformed | MediaException.Unsupported ignored) {
@@ -394,7 +394,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @return the picture
      */
     private Picture decodeField(byte[] data, int start, int end)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var limits = options.limits();
         var complete = defaultTables == null ? null
                 : MotionJpegFields.withDefaultTables(data, start, end, defaultTables, limits);

@@ -44,7 +44,7 @@ class Vp8KeyFrameEncoderTest {
     static final String NOISE = "color=c=gray:size=320x240:rate=1,noise=alls=60:allf=u";
 
     static byte[] decodeOurs(byte[] vp8) throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         return Ivf.i420(Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT));
     }
 

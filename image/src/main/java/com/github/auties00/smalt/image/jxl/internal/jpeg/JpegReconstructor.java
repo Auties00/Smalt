@@ -286,8 +286,10 @@ public final class JpegReconstructor {
      * @throws MediaException.Malformed if the box is invalid or does not match the codestream
      * @throws MediaException.LimitExceeded if the frame or the output exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) throws MediaException {
+    public static byte[] reconstruct(JxlCodestream codestream, MediaLimits limits) throws MediaException,
+            InterruptedException {
         var box = codestream.container().jbrd();
         var header = new JbrdHeader(new JxlBitReader(box, 0, box.length), limits);
         var expected = header.expectedDataLength();

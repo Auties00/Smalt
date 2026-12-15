@@ -85,7 +85,7 @@ class Av1EncoderFilmGrainTest {
     }
 
     /** Decodes with the internal decoder, grain applied or not, keeping each shown frame's grain header. */
-    static List<Decoded> decode(List<Packet> packets, boolean applyGrain) throws MediaException {
+    static List<Decoded> decode(List<Packet> packets, boolean applyGrain) throws MediaException, InterruptedException {
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.filmGrain(applyGrain);
         var out = new ArrayList<Decoded>();
@@ -418,7 +418,7 @@ class Av1EncoderFilmGrainTest {
          * Returns the deviation, at the 8-bit scale, of the luma grain the frames of a stream that
          * signal grain synthesize, or 0 when none does.
          */
-        static double synthesizedDeviation(List<Packet> packets) throws MediaException {
+        static double synthesizedDeviation(List<Packet> packets) throws MediaException, InterruptedException {
             var plain = decode(packets, false);
             var grainy = decode(packets, true);
             var lumaBytes = WIDTH * 2 * HEIGHT * 2;
@@ -516,7 +516,7 @@ class Av1EncoderFilmGrainTest {
         }
 
         /** {@link #synthesizedDeviation} for frames of {@code lumaBytes} luma samples. */
-        static double deviation(List<Packet> packets, int lumaBytes) throws MediaException {
+        static double deviation(List<Packet> packets, int lumaBytes) throws MediaException, InterruptedException {
             var plain = decode(packets, false);
             var grainy = decode(packets, true);
             double sum = 0;

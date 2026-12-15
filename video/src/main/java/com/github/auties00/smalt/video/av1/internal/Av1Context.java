@@ -669,8 +669,9 @@ public final class Av1Context {
      * @param config the record
      * @throws MediaException.Malformed if the configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeConfig(byte[] config) throws MediaException {
+    public void decodeConfig(byte[] config) throws MediaException, InterruptedException {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
             return;
         }
@@ -705,7 +706,7 @@ public final class Av1Context {
      * @throws MediaException if the content cannot be handled for another reason
      */
     public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         submit(data, offset, length, pts, duration, annexB);
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -723,7 +724,7 @@ public final class Av1Context {
      * @param pts the presentation timestamp of the unit
      * @param duration the duration of the unit
      */
-    public void submit(byte[] data, int offset, int length, long pts, long duration) {
+    public void submit(byte[] data, int offset, int length, long pts, long duration) throws InterruptedException {
         submit(data, offset, length, pts, duration, annexB);
     }
 
@@ -737,7 +738,8 @@ public final class Av1Context {
      * @param duration the duration of the unit
      * @param lengthDelimited whether the unit is in the length-delimited format of Annex B
      */
-    private void submit(byte[] data, int offset, int length, long pts, long duration, boolean lengthDelimited) {
+    private void submit(byte[] data, int offset, int length, long pts, long duration, boolean lengthDelimited)
+            throws InterruptedException {
         this.pts = pts;
         this.duration = duration;
         releaseShown();
@@ -794,7 +796,7 @@ public final class Av1Context {
      * Retires every frame in flight, which makes every frame still to show due. Frames still due from the call before
      * are dropped.
      */
-    public void finish() {
+    public void finish() throws InterruptedException {
         releaseShown();
         while (!inFlight.isEmpty()) {
             retireDeferring();
@@ -809,7 +811,7 @@ public final class Av1Context {
      * @throws MediaException.Malformed if a frame in flight is corrupt
      * @throws MediaException if the content cannot be handled for another reason
      */
-    public void flush(List<Av1Picture> out) throws MediaException {
+    public void flush(List<Av1Picture> out) throws MediaException, InterruptedException {
         finish();
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -948,7 +950,7 @@ public final class Av1Context {
     public void reset() {
         while (!inFlight.isEmpty()) {
             var job = inFlight.pollFirst();
-            scheduler.await(job);
+            scheduler.awaitUninterruptibly(job);
             retire(job);
         }
         for (var entry : outputs) {
@@ -1092,7 +1094,7 @@ public final class Av1Context {
      * @param offset the first byte of the {@code temporal_unit_size} field
      * @param end the end of the unit's bytes
      */
-    private void parseAnnexB(byte[] data, int offset, int end) throws MediaException {
+    private void parseAnnexB(byte[] data, int offset, int end) throws MediaException, InterruptedException {
         if (offset == end) {
             return;
         }
@@ -1158,7 +1160,7 @@ public final class Av1Context {
      * @param length the bytes left in the unit
      * @return the size of the OBU
      */
-    private int parseObu(byte[] data, int offset, int length) throws MediaException {
+    private int parseObu(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         gb.init(data, offset, length);
         gb.bit();
         var type = gb.bits(4);
@@ -1535,7 +1537,7 @@ public final class Av1Context {
      *
      * @param data the buffer of the packet, the reader being positioned at the OBU payload
      */
-    private void decodeTileList(byte[] data) throws MediaException {
+    private void decodeTileList(byte[] data) throws MediaException, InterruptedException {
         var hdr = cameraHdr;
         if (hdr == null) {
             throw malformed("tile list without a camera frame header");
@@ -1972,7 +1974,7 @@ public final class Av1Context {
      *
      * @param hdr the frame header
      */
-    private void submitFrame(FrameHeader hdr) throws MediaException {
+    private void submitFrame(FrameHeader hdr) throws MediaException, InterruptedException {
         var async = asynchronous();
         if (!async) {
             while (!inFlight.isEmpty()) {
@@ -2133,7 +2135,7 @@ public final class Av1Context {
      * the end of the call ({@link #deferred}) so that the call still submits the rest of its
      * temporal unit.
      */
-    private void retireDeferring() {
+    private void retireDeferring() throws InterruptedException {
         try {
             retireOldest();
         } catch (MediaException failure) {
@@ -2150,9 +2152,11 @@ public final class Av1Context {
      * @throws MediaException.Malformed if the frame is corrupt or predicts from a corrupt frame
      * @throws MediaException if the content cannot be handled for another reason
      */
-    private void retireOldest() throws MediaException {
-        var job = inFlight.pollFirst();
+    private void retireOldest() throws MediaException, InterruptedException {
+        var job = inFlight.peekFirst();
+        // an interrupted wait leaves the frame in flight, its remaining tasks queued, for the next call to resume
         scheduler.await(job);
+        inFlight.pollFirst();
         MediaException error = job.error;
         var srCur = job.f.srCur;
         if (error == null && job.f.frameHdr.isInterOrSwitch()) {

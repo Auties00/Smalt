@@ -45,7 +45,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("testimgint.jpg decodes to the same coefficients as testimgari.jpg")
-        void intVersusArithmetic() throws IOException, MediaException {
+        void intVersusArithmetic() throws IOException, MediaException, InterruptedException {
             var huffman = new JpegReader(JpegTestVectors.testimgint(), 0, JpegTestVectors.testimgint().length, MediaLimits.DEFAULT)
                     .decodeCoefficients();
             var arithmeticBytes = JpegTestVectors.testimgari();
@@ -70,7 +70,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("IJG testprog.jpg holds exactly the coefficients of testorig.jpg")
-        void coefficients() throws IOException, MediaException {
+        void coefficients() throws IOException, MediaException, InterruptedException {
             var progressiveBytes = JpegTestVectors.ijgTestprog();
             var baselineBytes = JpegTestVectors.testorig();
             var progressive = new JpegReader(progressiveBytes, 0, progressiveBytes.length, MediaLimits.DEFAULT).decodeCoefficients();

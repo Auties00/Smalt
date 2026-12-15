@@ -152,7 +152,8 @@ final class Vp9RtQualityTool {
         return new Point(point.kbps, point.psnr, point.psnrFrames, seconds);
     }
 
-    static Point measure(List<byte[]> packets, List<YuvPicture> source, int width, int height) throws MediaException {
+    static Point measure(List<byte[]> packets, List<YuvPicture> source, int width, int height) throws MediaException,
+            InterruptedException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         long bytes = 0;
         double mseSum = 0;

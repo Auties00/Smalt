@@ -69,7 +69,7 @@ class Vp9DifferentialTest {
         return packets;
     }
 
-    static List<String> frameMd5s(List<byte[]> packets, boolean parallel) throws MediaException {
+    static List<String> frameMd5s(List<byte[]> packets, boolean parallel) throws MediaException, InterruptedException {
         var md5s = new ArrayList<String>();
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
         for (var packet : packets) {
@@ -81,7 +81,7 @@ class Vp9DifferentialTest {
     }
 
     /** Returns the visible planes of every shown frame, laid out like ffmpeg's rawvideo output. */
-    static List<byte[]> decodeRaw(List<byte[]> packets, boolean parallel) throws MediaException {
+    static List<byte[]> decodeRaw(List<byte[]> packets, boolean parallel) throws MediaException, InterruptedException {
         var frames = new ArrayList<byte[]>();
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, parallel);
         for (var packet : packets) {

@@ -49,7 +49,7 @@ class Av1TileListTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(Av1Context.Threading.class)
     @DisplayName("the tiles match libaom's tile list decoder in every threading mode")
-    void threading(Av1Context.Threading threading) throws IOException, MediaException {
+    void threading(Av1Context.Threading threading) throws IOException, MediaException, InterruptedException {
         for (var vector : vectors()) {
             assertEquals(vector.tilesSha256(), decode(vector, threading), vector.name());
         }
@@ -57,7 +57,7 @@ class Av1TileListTest {
 
     @Test
     @DisplayName("tile lists decoded twice from the same anchor frames give the same tiles")
-    void repeatable() throws IOException, MediaException {
+    void repeatable() throws IOException, MediaException, InterruptedException {
         var vector = vectors().getFirst();
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
@@ -70,7 +70,7 @@ class Av1TileListTest {
 
     @Test
     @DisplayName("an intra camera frame header is rejected, the anchor frames are released on reset")
-    void cameraHeaderChecks() throws IOException, MediaException {
+    void cameraHeaderChecks() throws IOException, MediaException, InterruptedException {
         var vector = vectors().getFirst();
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
@@ -84,7 +84,8 @@ class Av1TileListTest {
         assertThrows(IllegalArgumentException.class, () -> context.anchorFrames(new Av1Picture[129]));
     }
 
-    private static String decode(Vector vector, Av1Context.Threading threading) throws IOException, MediaException {
+    private static String decode(Vector vector, Av1Context.Threading threading) throws IOException, MediaException,
+            InterruptedException {
         var units = units(resource(vector.name()));
         var context = new Av1Context(MediaLimits.DEFAULT);
         context.threading(threading);
@@ -98,7 +99,7 @@ class Av1TileListTest {
     }
 
     /** Decodes a tile list unit and returns its tiles as libaom's tile list decoder writes them. */
-    private static byte[] tiles(Av1Context context, byte[] unit) throws MediaException {
+    private static byte[] tiles(Av1Context context, byte[] unit) throws MediaException, InterruptedException {
         var pictures = decodeAll(context, unit);
         assertEquals(1, pictures.size());
         var picture = pictures.getFirst();
@@ -145,7 +146,8 @@ class Av1TileListTest {
         throw new IllegalStateException("no tile list OBU");
     }
 
-    private static Av1Picture[] anchors(Av1Context context, List<byte[]> units, int count) throws MediaException {
+    private static Av1Picture[] anchors(Av1Context context, List<byte[]> units, int count) throws MediaException,
+            InterruptedException {
         var anchors = new Av1Picture[count];
         for (var i = 0; i < count; i++) {
             var shown = decodeAll(context, units.get(i));
@@ -164,7 +166,8 @@ class Av1TileListTest {
         return anchors;
     }
 
-    private static List<Av1Picture> decodeAll(Av1Context context, byte[] unit) throws MediaException {
+    private static List<Av1Picture> decodeAll(Av1Context context, byte[] unit) throws MediaException,
+            InterruptedException {
         var out = new ArrayList<Av1Picture>();
         context.decode(unit, 0, unit.length, 0, 0, out);
         context.flush(out);

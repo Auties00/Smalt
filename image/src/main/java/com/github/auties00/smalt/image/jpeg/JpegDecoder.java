@@ -421,7 +421,8 @@ public final class JpegDecoder {
      * @param options the decoding settings of the gain map image
      * @return the gain map, or empty when the file has none
      */
-    private static Optional<GainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<GainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var secondaries = UltraHdr.secondaries(data, options.limits());
         for (var secondary : secondaries) {
             if (secondary.metadata() == null) {
@@ -566,7 +567,8 @@ public final class JpegDecoder {
      * @param options the decoding settings
      * @return the image, or empty when the file has no high dynamic range extension
      */
-    private static Optional<DecodedImage> hdr(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<DecodedImage> hdr(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var hdr = JpegXt.decode(data, options.limits());
         if (hdr == null) {
             return Optional.empty();
@@ -774,7 +776,8 @@ public final class JpegDecoder {
      * @param options the decoding settings
      * @return the decoded image
      */
-    private static DecodedImage auxiliary(byte[] data, int index, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage auxiliary(byte[] data, int index, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var listed = listed(data, options.limits());
         Objects.checkIndex(index, listed.size());
         var image = listed.get(index).image();

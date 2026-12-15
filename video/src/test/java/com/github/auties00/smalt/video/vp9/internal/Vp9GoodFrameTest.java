@@ -143,7 +143,7 @@ class Vp9GoodFrameTest {
         return new Coded(packets, recon.toByteArray(), psnrSum / shown, sub8x8[0], sub8x8[1]);
     }
 
-    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) {
+    static void decodeStep(Vp9FrameDecoder decoder, byte[] data, int step) throws InterruptedException {
         try {
             decoder.decodePacket(data, 0, data.length);
         } catch (MediaException | RuntimeException e) {

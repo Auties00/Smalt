@@ -102,7 +102,7 @@ public class Vp8Benchmark {
 
     @Benchmark
     public YuvPicture decodeWebp2048() throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         return Vp8.decodeKeyFrame(webpFrame, 0, webpFrame.length, MediaLimits.DEFAULT);
     }
 

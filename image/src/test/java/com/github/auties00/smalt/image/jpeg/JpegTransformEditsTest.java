@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * bits; then the drop switch against {@code jpegtran} and the option rules.
  */
 class JpegTransformEditsTest {
-    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodeCoefficients();
     }
 
