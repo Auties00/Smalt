@@ -6,7 +6,7 @@ linux-arm64-vector-full	audio	com.github.auties00.smalt.audio.opus.OpusEncoderAl
 linux-arm64-vector-full	audio	com.github.auties00.smalt.audio.opus.internal.dnn.OpusDnnKernelAllocationTest	simd:enabled	4
 linux-arm64-vector-full	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:windows	2
 linux-arm64-vector-full	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-linux-arm64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+linux-arm64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 linux-arm64-vector-full	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 linux-arm64-vector-full	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 linux-arm64-vector-full	image	com.github.auties00.smalt.video.vp8.Vp8RtQualityTest	opt-in:vp8rt-quality	1
@@ -46,7 +46,7 @@ linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.wind
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.windows.WindowsWindowCaptureTest	platform:windows	2
 linux-arm64-vector-smoke	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:windows	2
 linux-arm64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-linux-arm64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+linux-arm64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 linux-arm64-vector-smoke	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 linux-arm64-vector-smoke	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 linux-arm64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundReadTest	device:audio-output	1
@@ -99,7 +99,7 @@ linux-x64-scalar-smoke	capture	com.github.auties00.smalt.jit.CaptureKernelGuardT
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:windows	2
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.audio.loudness.TruePeakKernelTest	simd:disabled	4
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.ogg.OggCrcTest	simd:disabled	16
 linux-x64-scalar-smoke	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
@@ -150,7 +150,7 @@ linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.windows
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.windows.WindowsWindowCaptureTest	platform:windows	2
 linux-x64-vector-full	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:windows	2
 linux-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-linux-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+linux-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 linux-x64-vector-full	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 linux-x64-vector-full	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 linux-x64-vector-full	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundReadTest	device:audio-output	1
@@ -188,7 +188,7 @@ linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.window
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.windows.WindowsWindowCaptureTest	platform:windows	2
 linux-x64-vector-smoke	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:windows	2
 linux-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-linux-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+linux-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 linux-x64-vector-smoke	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 linux-x64-vector-smoke	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 linux-x64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundReadTest	device:audio-output	1
@@ -266,7 +266,7 @@ windows-x64-vector-full	audio	com.github.auties00.smalt.audio.opus.internal.dnn.
 windows-x64-vector-full	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:not-windows	1
 windows-x64-vector-full	core	com.github.auties00.smalt.SkipTest	platform:unix	1
 windows-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-windows-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+windows-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 windows-x64-vector-full	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 windows-x64-vector-full	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 windows-x64-vector-full	image	com.github.auties00.smalt.video.vp8.Vp8RtQualityTest	opt-in:vp8rt-quality	1
@@ -300,7 +300,7 @@ windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.wind
 windows-x64-vector-smoke	core	com.github.auties00.smalt.NativeCrashDumpsTest	platform:not-windows	1
 windows-x64-vector-smoke	core	com.github.auties00.smalt.SkipTest	platform:unix	1
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAmbisonicAppleTest	platform:macos	10
-windows-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	29
+windows-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
 windows-x64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundReadTest	device:audio-output	1
