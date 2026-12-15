@@ -90,39 +90,42 @@
 <line x1="8" y1="558" x2="952" y2="558" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
 <path d="M656.0,570.0H704.1a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4H656.0z" fill="#eb6834"/>
 <text x="716.1" y="581.5" font-size="12" font-weight="600" fill="#1f2328">1.7x</text>
-<text x="8" y="613.0" font-size="13" fill="#1f2328">Lossy WebP encode, 12 MP (q75, method 4), 8 threads</text>
+<text x="8" y="613.0" font-size="13" fill="#1f2328">Lossy WebP encode, 12 MP (q75, method 4), all threads (CI runner)</text>
 <text x="8" y="627.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (libwebp)</text>
 <line x1="8" y1="596" x2="952" y2="596" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
-<path d="M656.0,608.0H570.1a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
-<text x="558.1" y="619.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.4x</text>
+<path d="M656.0,608.0H605.7a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
+<path d="M600.9,610.0v10M600.9,615.0H602.6M602.6,610.0v10" stroke="#1f2328" stroke-width="1.5" fill="none"/>
+<text x="592.9" y="619.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.6x</text>
 <text x="8" y="651.0" font-size="13" fill="#1f2328">Lossless WebP encode, 2.5 MP, 1 thread</text>
 <text x="8" y="665.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (libwebp)</text>
 <line x1="8" y1="634" x2="952" y2="634" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
 <path d="M656.0,646.0H661.4a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4H656.0z" fill="#eb6834"/>
 <text x="673.4" y="657.5" font-size="12" font-weight="600" fill="#1f2328">about 1.1x</text>
-<text x="8" y="689.0" font-size="13" fill="#1f2328">Lossless WebP encode, 2.5 MP, 8 threads</text>
+<text x="8" y="689.0" font-size="13" fill="#1f2328">Lossless WebP encode, 2.5 MP, all threads (CI runner)</text>
 <text x="8" y="703.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (libwebp)</text>
 <line x1="8" y1="672" x2="952" y2="672" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
-<path d="M656.0,684.0H638.1a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
-<text x="626.1" y="695.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.8x</text>
+<path d="M656.0,684.0H626.4a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
+<path d="M621.0,686.0v10M621.0,691.0H623.8M623.8,686.0v10" stroke="#1f2328" stroke-width="1.5" fill="none"/>
+<text x="613.0" y="695.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.7x</text>
 <text x="8" y="727.0" font-size="13" fill="#1f2328">PNG encode, 12 MP (zlib level 6), 1 thread</text>
 <text x="8" y="741.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (zlib)</text>
 <line x1="8" y1="710" x2="952" y2="710" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
 <path d="M656.0,722.0H609.9a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
 <text x="597.9" y="733.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">about 0.6x</text>
-<text x="8" y="765.0" font-size="13" fill="#1f2328">PNG encode, 12 MP (zlib level 6), 8 threads</text>
+<text x="8" y="765.0" font-size="13" fill="#1f2328">PNG encode, 12 MP (zlib level 6), all threads (CI runner)</text>
 <text x="8" y="779.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (zlib)</text>
 <line x1="8" y1="748" x2="952" y2="748" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
-<path d="M656.0,760.0H541.9a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
-<text x="529.9" y="771.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.3x</text>
+<path d="M656.0,760.0H524.0a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
+<text x="512.0" y="771.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.25x</text>
 <text x="8" y="803.0" font-size="13" fill="#1f2328">PNG decode, 12 MP, 1 thread</text>
 <text x="8" y="817.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (zlib)</text>
 <line x1="8" y1="786" x2="952" y2="786" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
 <path d="M656.0,798.0H609.9a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
 <text x="597.9" y="809.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.6x</text>
-<text x="8" y="841.0" font-size="13" fill="#1f2328">PNG decode, 12 MP, 8 threads</text>
+<text x="8" y="841.0" font-size="13" fill="#1f2328">PNG decode, 12 MP, all threads (CI runner)</text>
 <text x="8" y="855.0" font-size="11" fill="#59636e">vs FFmpeg 7.1 (zlib)</text>
 <line x1="8" y1="824" x2="952" y2="824" stroke="#d8dee4" stroke-width="1" stroke-dasharray="1 5"/>
-<path d="M656.0,836.0H592.0a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
-<text x="580.0" y="847.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.5x</text>
+<path d="M656.0,836.0H576.0a4,4 0 0 0 -4,4v6a4,4 0 0 0 4,4H656.0z" fill="#2a78d6"/>
+<path d="M570.9,838.0v10M570.9,843.0H573.2M573.2,838.0v10" stroke="#1f2328" stroke-width="1.5" fill="none"/>
+<text x="562.9" y="847.5" font-size="12" font-weight="600" text-anchor="end" fill="#1f2328">0.4x</text>
 </svg>
