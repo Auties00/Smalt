@@ -21,8 +21,7 @@ import java.nio.file.Path;
  * Runs the H.264 and HEVC video decoders and the AAC, AC-3, E-AC-3 and AMR audio decoders ({@link ReaderAsserts})
  * and the HEIC image decoder ({@link ImageDecoderAsserts}) of this artifact through the I/O behavior harness over the
  * container samples (core's {@code src/test/resources/samples}), smoke-tier vectors, the HEIF fuzz seeds of AVC,
- * uncompressed and layered HEVC items, and the HEVC screen content coding and separate color plane vectors and the
- * multi-layer HEVC vectors ({@link HevcSamples}), comparing each with its golden dump under
+ * uncompressed and layered HEVC items, and the HEVC separate color plane vectors and the multi-layer HEVC vectors ({@link HevcSamples}), comparing each with its golden dump under
  * {@code src/test/resources/dumps}.
  */
 @DisplayName("MPEG and Dolby decoder I/O behaviors")
@@ -114,10 +113,9 @@ class MpegDecoderBehaviorTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource({"scc/scc-intra-444-8.hevc, 192, 128, 3, 8", "scc/scc-ld-444-8.hevc, 192, 128, 3, 8",
-            "scc/scc-ra-420-10.hevc, 192, 128, 1, 10", "planes/planes-intra-8.bit, 128, 96, 3, 8",
-            "planes/planes-ld-8.bit, 128, 96, 3, 8", "planes/planes-ra-10.bit, 128, 96, 3, 10"})
-    @DisplayName("HEVC screen content and separate color plane vectors in MP4: identical frames under every source behavior")
+    @CsvSource({"planes/planes-intra-8.bit, 128, 96, 3, 8", "planes/planes-ld-8.bit, 128, 96, 3, 8",
+            "planes/planes-ra-10.bit, 128, 96, 3, 10"})
+    @DisplayName("HEVC separate color plane vectors in MP4: identical frames under every source behavior")
     void hevcExtensions(String vector, int width, int height, int chromaFormatIdc, int bitDepth) throws Exception {
         var stream = Files.readAllBytes(HEVC_VECTORS.resolve(vector));
         ReaderAsserts.video("hevc/" + vector + ".mp4", HevcSamples.mp4(stream, width, height, chromaFormatIdc,

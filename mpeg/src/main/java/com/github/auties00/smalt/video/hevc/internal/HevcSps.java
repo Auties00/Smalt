@@ -516,41 +516,12 @@ public final class HevcSps implements Cloneable {
     public boolean sccExtension;
 
     /**
-     * {@code sps_curr_pic_ref_enabled_flag}.
+     * Whether the screen content coding extension enables a coding tool of the screen content coding extensions
+     * (current picture referencing, palette mode, integer motion vector resolution or disabled intra boundary
+     * filtering), which this decoder does not implement.
      */
-    public boolean currPicRefEnabled;
+    public boolean screenContentTools;
 
-    /**
-     * {@code palette_mode_enabled_flag}.
-     */
-    public boolean paletteModeEnabled;
-
-    /**
-     * {@code palette_max_size}.
-     */
-    public int paletteMaxSize;
-
-    /**
-     * {@code PaletteMaxPredictorSize}: {@code palette_max_size + delta_palette_max_predictor_size}.
-     */
-    public int paletteMaxPredictorSize;
-
-    /**
-     * {@code sps_palette_predictor_initializer}, indexed {@code [comp][i]}, or {@code null} when
-     * {@code sps_palette_predictor_initializers_present_flag} is clear.
-     */
-    public int[][] paletteInitializers;
-
-    /**
-     * {@code motion_vector_resolution_control_idc}: 0 for quarter-sample motion vectors, 1 for
-     * integer ones, 2 for a choice per slice.
-     */
-    public int mvResolutionControl;
-
-    /**
-     * {@code intra_boundary_filtering_disabled_flag}.
-     */
-    public boolean intraBoundaryFilteringDisabled;
 
     /**
      * {@code CtbSizeY}.
@@ -615,8 +586,7 @@ public final class HevcSps implements Cloneable {
      * @param reader the reader positioned after the NAL unit header
      * @param nuhLayerId the {@code nuh_layer_id} of the NAL unit
      * @param vpsTable the video parameter sets by identifier, which give a set with
-     * {@code MultiLayerExtSpsFlag} the bit depths of its palette predictor initializers, or
-     * {@code null}
+     * {@code MultiLayerExtSpsFlag} its sub-layer count and provisional picture format, or {@code null}
      * @return the sequence parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
@@ -976,8 +946,8 @@ public final class HevcSps implements Cloneable {
     private HevcSps resolvedScalingSource;
 
     /**
-     * Returns a copy of this set that shares its immutable parts (the reference picture sets, the
-     * scaling lists and the palette predictor initializers).
+     * Returns a copy of this set that shares its immutable parts (the reference picture sets and the
+     * scaling lists).
      *
      * @return the copy
      */
@@ -1027,40 +997,17 @@ public final class HevcSps implements Cloneable {
     }
 
     /**
-     * Parses a {@code sps_scc_extension()} structure (ITU-T H.265 7.3.2.2.3).
+     * Reads the flags of a {@code sps_scc_extension()} structure (ITU-T H.265 7.3.2.2.3) that enable its coding tools,
+     * as far as {@link #screenContentTools} needs them: the palette predictor initializers that follow an enabled
+     * palette mode are not read, since nothing the decoder reads comes after the structure.
      *
      * @param reader the reader, positioned at the syntax structure
-     * @param sps the sequence parameter set being parsed, with its chroma format and bit depths known
-     * @throws MediaException.Malformed if a field is out of range
+     * @param sps the sequence parameter set being parsed
      */
-    private static void parseSccExtension(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
-        sps.currPicRefEnabled = reader.readFlag();
-        sps.paletteModeEnabled = reader.readFlag();
-        if (sps.paletteModeEnabled) {
-            sps.paletteMaxSize = reader.readUe(64, "palette_max_size");
-            sps.paletteMaxPredictorSize = sps.paletteMaxSize
-                    + reader.readUe(128 - sps.paletteMaxSize, "delta_palette_max_predictor_size");
-            if (reader.readFlag()) {
-                var count = reader.readUe(Math.max(0, sps.paletteMaxPredictorSize - 1),
-                        "sps_num_palette_predictor_initializers_minus1") + 1;
-                if (count > sps.paletteMaxPredictorSize) {
-                    throw new MediaException.Malformed("more palette predictor initializers than predictor entries");
-                }
-                var components = sps.chromaFormatIdc == 0 ? 1 : 3;
-                sps.paletteInitializers = new int[components][count];
-                for (var c = 0; c < components; c++) {
-                    var bits = c == 0 ? sps.bitDepthLuma : sps.bitDepthChroma;
-                    for (var i = 0; i < count; i++) {
-                        sps.paletteInitializers[c][i] = reader.readBits(bits);
-                    }
-                }
-            }
-        }
-        sps.mvResolutionControl = reader.readBits(2);
-        if (sps.mvResolutionControl == 3) {
-            throw new MediaException.Malformed("motion_vector_resolution_control_idc is 3");
-        }
-        sps.intraBoundaryFilteringDisabled = reader.readFlag();
+    private static void parseSccExtension(H264BitReader reader, HevcSps sps) {
+        var currPicRef = reader.readFlag();
+        var palette = reader.readFlag();
+        sps.screenContentTools = currPicRef || palette || reader.readBits(2) != 0 || reader.readFlag();
     }
 
     /**

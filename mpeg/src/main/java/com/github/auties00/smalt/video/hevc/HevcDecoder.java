@@ -53,13 +53,14 @@ import java.util.Objects;
  * and the range extension coding tools (cross-component prediction, implicit and explicit residual
  * DPCM, transform skip rotation, contexts and blocks up to 32x32, extended precision processing,
  * persistent Rice adaptation, CABAC bypass alignment, chroma QP offset lists, SAO offset scaling,
- * disabled intra smoothing and high precision weighted prediction offsets), 4:4:4 pictures coded as
+ * disabled intra smoothing and high precision weighted prediction offsets), and 4:4:4 pictures coded as
  * three separate color planes ({@code separate_colour_plane_flag}, each plane decoded as a monochrome
- * picture at the luma bit depth) and the screen content coding extensions: palette mode with
- * predictor initializers in the sequence and picture parameter sets, intra block copy through
- * references to the current picture, the adaptive color transform with its QP offsets, adaptive
- * motion vector resolution and disabled intra boundary filtering. Output is bit-exact with the
- * normative decoding process.
+ * picture at the luma bit depth). Output is bit-exact with the normative decoding process. A stream whose
+ * parameter sets enable a coding tool of the screen content coding extensions (palette mode, current picture
+ * referencing, the adaptive colour transform, integer motion vector resolution or disabled intra boundary
+ * filtering) is refused, since its pictures cannot be decoded without them: each packet holding a slice of such a
+ * stream raises {@link MediaException.Unsupported} naming the feature {@code "hevc screen content coding"}. A screen
+ * content coding extension that enables none of those tools is ignored.
  *
  * <p>Streams of several layers (ITU-T H.265 Annexes F, G and H) are decoded too: the multiview
  * extension (MV-HEVC, the Multiview Main profile, such as stereoscopic video), the scalable extension
@@ -172,11 +173,9 @@ import java.util.Objects;
  * recovery point message that is truncated, or whose {@code recovery_poc_cnt} lies outside
  * {@code -MaxPicOrderCntLsb / 2} to {@code MaxPicOrderCntLsb / 2 - 1}, is ignored. The layers
  * above the base layer start at their own IRAP pictures once their reference layers have started.
- * Every profile of version 1, of the range extensions and of the screen content coding extensions
- * is decoded: Main, Main 10, Main Still Picture, Main 12, Main 4:2:2 10 and 12, Main 4:4:4 (8, 10,
- * 12 and 16 Intra, with their Intra and Still Picture variants), Monochrome (8, 12 and 16), High
- * Throughput 4:4:4 16 Intra, Screen-Extended Main, Main 10, Main 4:4:4 and Main 4:4:4 10, and
- * Screen-Extended High Throughput 4:4:4, 4:4:4 10 and 4:4:4 14, with every coding tool of those
+ * Every profile of version 1 and of the range extensions is decoded: Main, Main 10, Main Still Picture,
+ * Main 12, Main 4:2:2 10 and 12, Main 4:4:4 (8, 10, 12 and 16 Intra, with their Intra and Still Picture
+ * variants), Monochrome (8, 12 and 16) and High Throughput 4:4:4 16 Intra, with every coding tool of those
  * extensions. A picture coded with separate color planes that lacks the slices of a plane raises
  * {@link MediaException.Malformed}, its missing plane mid-gray. A corrupt slice raises
  * {@link MediaException.Malformed} once its picture is finished; the rest of the picture is still

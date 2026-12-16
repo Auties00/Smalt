@@ -354,6 +354,19 @@ class HevcDecoderTest {
             assertEquals(10, deep.bitDepth());
             assertArrayEquals(Oracle.decodeVideo(file, "yuv422p10le", 0), raw);
         }
+
+        @Test
+        @DisplayName("refuses a stream coded with the screen content coding tools")
+        void screenContent() throws Exception {
+            // a monochrome HM-SCM stream with palette mode (tools/testdata/hevc-scc/make-vectors.py)
+            byte[] stream;
+            try (var input = HevcDecoderTest.class.getResourceAsStream("scc/scc-ld-400-8.hevc")) {
+                stream = input.readAllBytes();
+            }
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> decodeAll(stream, HevcDecoderOptions.defaults(), null));
+            assertEquals("hevc screen content coding", failure.feature());
+        }
     }
 
     @Nested

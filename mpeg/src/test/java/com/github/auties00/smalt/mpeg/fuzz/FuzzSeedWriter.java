@@ -651,28 +651,11 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the seeds of the layered H.264 target from the scalable, alpha and 3D-AVC test streams")
+    @DisplayName("writes the seeds of the layered H.264 target from the alpha test streams")
     void h264Layers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "h264");
-        for (var name : List.of("svc-cgs-temporal", "svc-mgs-keys", "svc-spatial")) {
-            write(MpegFuzzTest.class, "h264Layers", "valid-" + name + ".bin", FuzzPackets.video(0, 0, 0, null,
-                    nalUnitParts(Fixtures.read(vectors.resolve("svc").resolve(name + ".264")))));
-        }
         write(MpegFuzzTest.class, "h264Layers", "valid-aux9-cabac-slices.bin", FuzzPackets.video(0, 0, 0, null,
                 nalUnitParts(Fixtures.read(vectors.resolve("auxiliary").resolve("aux9-cabac-slices.264")))));
-        // 3D-AVC streams of the 3DV-ATM encoder, whole in one packet, decoded with their depth views (options bit 1)
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-tools.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d")
-                        .resolve("atm-tools-texture-first.264")), true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-depth-range-weights.bin", FuzzPackets.video(2, 128, 96,
-                null, List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d").resolve("atm-drwp-b.264")),
-                        true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-cavlc-tools.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d")
-                        .resolve("atm-cavlc-tools-texture-first.264")), true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-monochrome.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d").resolve("atm-tools-monochrome.264")),
-                        true))));
     }
 
     /**
@@ -690,15 +673,9 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the HEVC seeds of screen content coding and of separate color planes")
-    void hevcSccAndPlanes() throws IOException {
+    @DisplayName("writes the HEVC seeds of separate color planes")
+    void hevcPlanes() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc");
-        write(MpegFuzzTest.class, "hevc", "valid-scc-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-444-8.hevc")), 6)));
-        write(MpegFuzzTest.class, "hevc", "valid-scc-lossless-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-444-8-lossless.hevc")), 3)));
-        write(MpegFuzzTest.class, "hevc", "valid-scc-422-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-422-10.hevc")), 3)));
         // the first slice segment of every plane starts a part, so 18 parts hold six pictures
         write(MpegFuzzTest.class, "hevc", "valid-separate-planes-annexb.bin", FuzzPackets.video(1, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("planes").resolve("planes-ra-10.bit")), 18)));

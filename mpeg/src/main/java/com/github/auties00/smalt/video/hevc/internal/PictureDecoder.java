@@ -87,12 +87,6 @@ final class PictureDecoder implements IntConsumer {
     private boolean protect;
 
     /**
-     * Whether the in-loop filters wait for the whole picture: the picture may reference itself,
-     * and intra block copy reads its samples before in-loop filtering.
-     */
-    private boolean deferFilters;
-
-    /**
      * The number of decoded coding tree blocks of each row.
      */
     private AtomicIntegerArray rowCount = new AtomicIntegerArray(0);
@@ -409,10 +403,8 @@ final class PictureDecoder implements IntConsumer {
         deblockedRows = 0;
         finalLines = 0;
         protect = sps.pcmEnabled && sps.pcmLoopFilterDisabled;
-        deferFilters = false;
         for (var slice : job.slices) {
             protect |= slice.header().pps.transquantBypassEnabled;
-            deferFilters |= slice.header().pps.currPicRefEnabled;
         }
         nextSlice = 0;
         planeFailure = null;
@@ -549,9 +541,7 @@ final class PictureDecoder implements IntConsumer {
                 if (decoded > decodedRows) {
                     decodedRows = decoded;
                     frame.publishDecodedRows(decoded << pic.sps.log2CtbSize);
-                    if (!deferFilters) {
-                        filter(decoded, decoded >= rows ? frame.height : (decoded << pic.sps.log2CtbSize) - 4);
-                    }
+                    filter(decoded, decoded >= rows ? frame.height : (decoded << pic.sps.log2CtbSize) - 4);
                 }
             } finally {
                 filterLock.unlock();

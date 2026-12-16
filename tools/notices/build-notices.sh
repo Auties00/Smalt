@@ -100,8 +100,7 @@ Contents
   43. dovi_tool (the dolby_vision crate)
   44. ISO/IEC 23003-3 MPEG-D USAC reference software
   45. ISO/IEC 23003-4 MPEG-D DRC reference software
-  46. 3DV-ATM, the ITU-T H.264.2 3D-AVC reference software
-  47. EBU ADM Renderer
+  46. EBU ADM Renderer
 
 The H.264 decoder and encoder implement a standard covered by patents. The
 licenses below cover the code only; they grant no patent rights, which are
@@ -549,10 +548,7 @@ Derived Smalt packages:
   video.h264.encoder.internal (CabacEncoder: the binary arithmetic encoder
   engine of source/Lib/TLibEncoder/TEncBinCoderCABAC.cpp)
   video.hevc.internal (CabacDecoder: the binary arithmetic decoder engine
-  of source/Lib/TLibDecoder/TDecBinCoderCABAC.cpp; PaletteCoding: the
-  palette mode parsing and reconstruction of the HM-16.21+SCM-8.8 screen
-  content coding branch, source/Lib/TLibDecoder/TDecSbac.cpp and
-  TDecCu.cpp; Hevc3dPredictor: the advanced residual prediction, bilinear
+  of source/Lib/TLibDecoder/TDecBinCoderCABAC.cpp; Hevc3dPredictor: the advanced residual prediction, bilinear
   interpolation and illumination compensation of the 3D-HEVC reference
   software HTM-16.3, source/Lib/TLibCommon/TComPrediction.cpp, TComYuv.cpp
   and TComInterpolationFilter.cpp; MotionPredictor: the 3D-HEVC merging
@@ -577,8 +573,8 @@ Derived Smalt packages:
 
 Derivation: algorithm structure followed; H.264 and HEVC share the CABAC
 engine. The rest of the HEVC decoder is written from the ITU-T H.265
-specification; HM and HM-SCM served as the reference decoders its output
-is compared with.
+specification; HM served as the reference decoder its output is compared
+with.
 
 Copyright:
   Copyright (c) 2010-2026, ITU/ISO/IEC
@@ -1700,35 +1696,7 @@ EOF
 license_start "Notices of the source files"
 cat "$LIC/iso23003-4-drc-refsoft-notice.txt"
 
-section "46. 3DV-ATM, the ITU-T H.264.2 3D-AVC reference software"
-cat <<'EOF'
-Project:      3DV-ATM 14.0, the 3D-AVC test model of ITU-T H.264.2 (02/2016)
-Source:       https://www.itu.int/rec/T-REC-H.264.2
-License text: disclaimer_itu.txt at the root of the software package
-License:      use without license fee or royalty, with the disclaimer of
-              warranty below
-
-Derived Smalt packages:
-  video.h264.internal (H264Avc3dExtension: the layout of the sequence
-  parameter set 3D-AVC extension and of depth parameter sets, and the
-  prediction of camera parameters, of ldecod parset.c and lcommon
-  3dv_acquisition.c; Avc3dContext: the non-linear depth representation of
-  lcommon nonlinear_depth.c; Avc3dTexture, SliceDecoder and
-  H264DecoderEngine: the 3D-AVC texture coding tools of ldecod
-  macroblock.c, mb_prediction.c, mc_prediction.c, cabac.c, context_ini.c,
-  image.c and mbuffer.c and lcommon mv_prediction.c, alc.c and
-  ctx_tables.h: depth-based motion vector prediction, view synthesis
-  prediction, adaptive luminance compensation, run-length skip coding,
-  the neighboring block disparity derivation, the disparity tables and
-  depth-range-based weighted prediction)
-
-Derivation: syntax and arithmetic followed where the conformance bitstreams
-of ITU-T H.264.1 depart from the text of ITU-T H.264 Annex I.
-EOF
-license_start "ITU disclaimer of warranty (disclaimer_itu.txt)"
-cat "$LIC/3dv-atm-disclaimer_itu.txt"
-
-section "47. EBU ADM Renderer"
+section "46. EBU ADM Renderer"
 cat <<'EOF'
 Project:      EBU ADM Renderer (EAR), the reference implementation of
               Recommendation ITU-R BS.2127, version 2.1.0

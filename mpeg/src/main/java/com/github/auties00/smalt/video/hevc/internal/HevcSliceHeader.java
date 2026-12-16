@@ -272,18 +272,6 @@ public final class HevcSliceHeader {
     public final int[][] listEntry = new int[2][16];
 
     /**
-     * Whether each entry of the reference picture lists is the current picture, indexed
-     * {@code [list][refIdx]} (8.3.4, with {@code pps_curr_pic_ref_enabled_flag}).
-     */
-    public final boolean[][] currentPictureEntry = new boolean[2][16];
-
-    /**
-     * {@code use_integer_mv_flag}: whether the motion vectors of the slice that refer to other
-     * pictures than the current one have integer resolution.
-     */
-    public boolean useIntegerMv;
-
-    /**
      * {@code mvd_l1_zero_flag}.
      */
     public boolean mvdL1Zero;
@@ -349,12 +337,6 @@ public final class HevcSliceHeader {
      * {@code slice_cr_qp_offset}.
      */
     public int crQpOffset;
-
-    /**
-     * {@code slice_act_y_qp_offset}, {@code slice_act_cb_qp_offset} and
-     * {@code slice_act_cr_qp_offset}.
-     */
-    public final int[] actQpOffset = new int[3];
 
     /**
      * {@code cu_chroma_qp_offset_enabled_flag}.
@@ -434,20 +416,7 @@ public final class HevcSliceHeader {
                 total++;
             }
         }
-        if (pps.currPicRefEnabled) {
-            total++;
-        }
         return total + numActiveRefLayerPics;
-    }
-
-    /**
-     * Returns the number of pictures of the reference picture set that the current picture may
-     * reference, {@code NumPicTotalCurr} without the current picture itself.
-     *
-     * @return the count
-     */
-    public int numRpsPicturesCurr() {
-        return numPicTotalCurr() - (pps.currPicRefEnabled ? 1 : 0);
     }
 
     /**
@@ -463,10 +432,12 @@ public final class HevcSliceHeader {
      * @return the header, positioned at the slice segment data ({@link #dataOffset})
      * @throws MediaException.Malformed if a field is out of range, a parameter set is missing or
      * the payload is truncated
+     * @throws MediaException.Unsupported.Feature if the parameter sets enable a coding tool of the screen content
+     * coding extensions
      */
     public static HevcSliceHeader parse(H264BitReader reader, int nalType, int temporalId, HevcPps[] ppsTable,
                                         HevcSps[] spsTable, HevcSliceHeader independent)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         return parse(reader, nalType, temporalId, ppsTable, spsTable, independent, Layer.BASE);
     }
 
@@ -484,10 +455,13 @@ public final class HevcSliceHeader {
      * @return the header, positioned at the slice segment data ({@link #dataOffset})
      * @throws MediaException.Malformed if a field is out of range, a parameter set is missing or
      * the payload is truncated
+     * @throws MediaException.Unsupported.Feature if the parameter sets enable a coding tool of the screen content
+     * coding extensions (palette mode, current picture referencing, the adaptive colour transform, integer motion
+     * vector resolution or disabled intra boundary filtering), which this decoder does not implement
      */
     public static HevcSliceHeader parse(H264BitReader reader, int nalType, int temporalId, HevcPps[] ppsTable,
                                         HevcSps[] spsTable, HevcSliceHeader independent, Layer layer)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var first = reader.readFlag();
         var noOutputOfPriorPics = false;
         if (HevcNal.isIrap(nalType)) {
@@ -505,6 +479,10 @@ public final class HevcSliceHeader {
             sps = sps.forLayer(layer.vps(), layer.layerId(), layer.olsIdx(), layer.activeSps());
         } else if (sps.multiLayerExt) {
             throw new MediaException.Malformed("multi-layer sequence parameter set without its video parameter set");
+        }
+        if (sps.screenContentTools || (sps.sccExtension && pps.screenContentTools)) {
+            throw new MediaException.Unsupported.Feature("hevc screen content coding",
+                    "the coding tools of the screen content coding extensions");
         }
         pps = pps.forSps(sps);
         if (layer.multiLayer() && pps.scalingListRefLayerId >= 0) {
@@ -630,14 +608,11 @@ public final class HevcSliceHeader {
         for (var list = 0; list < 2; list++) {
             copy.listModification[list] = listModification[list];
             System.arraycopy(listEntry[list], 0, copy.listEntry[list], 0, 16);
-            System.arraycopy(currentPictureEntry[list], 0, copy.currentPictureEntry[list], 0, 16);
             for (var i = 0; i < 16; i++) {
                 System.arraycopy(weights[list][i], 0, copy.weights[list][i], 0, 3);
                 System.arraycopy(offsets[list][i], 0, copy.offsets[list][i], 0, 3);
             }
         }
-        copy.useIntegerMv = useIntegerMv;
-        System.arraycopy(actQpOffset, 0, copy.actQpOffset, 0, 3);
         copy.mvdL1Zero = mvdL1Zero;
         copy.cabacInit = cabacInit;
         copy.collocatedFromL0 = collocatedFromL0;
@@ -699,7 +674,7 @@ public final class HevcSliceHeader {
                 textureOfDepth |= vps.depthLayer[lId];
             }
         }
-        if (HevcNal.isIrap(nalType) && sliceType != I && !pps.currPicRefEnabled && directRefLayers == 0) {
+        if (HevcNal.isIrap(nalType) && sliceType != I && directRefLayers == 0) {
             throw new MediaException.Malformed("intra random access point picture with a P or B slice");
         }
         if (pps.outputFlagPresent) {
@@ -779,7 +754,6 @@ public final class HevcSliceHeader {
                     }
                 }
             }
-            markCurrentPictureEntries();
             if (sliceType == B) {
                 mvdL1Zero = reader.readFlag();
             }
@@ -802,7 +776,6 @@ public final class HevcSliceHeader {
             }
             var extraMergeCand = tools3d != null ? tools3d.numExtraMergeCand : 0;
             maxNumMergeCand = 5 + extraMergeCand - reader.readUe(4 + extraMergeCand, "five_minus_max_num_merge_cand");
-            useIntegerMv = sps.mvResolutionControl == 2 ? reader.readFlag() : sps.mvResolutionControl == 1;
         }
         var qpBdOffset = 6 * (sps.bitDepthLuma - 8);
         sliceQp = 26 + pps.initQpMinus26 + reader.readSe(-(26 + pps.initQpMinus26 + qpBdOffset),
@@ -810,15 +783,6 @@ public final class HevcSliceHeader {
         if (pps.sliceChromaQpOffsetsPresent) {
             cbQpOffset = reader.readSe(-12, 12, "slice_cb_qp_offset");
             crQpOffset = reader.readSe(-12, 12, "slice_cr_qp_offset");
-        }
-        if (pps.sliceActQpOffsetsPresent) {
-            for (var c = 0; c < 3; c++) {
-                actQpOffset[c] = reader.readSe(-12, 12, "slice_act_qp_offset");
-                var total = pps.actQpOffset[c] + actQpOffset[c];
-                if (total < -12 || total > 12) {
-                    throw new MediaException.Malformed("adaptive color transform QP offset out of range");
-                }
-            }
         }
         if (pps.chromaQpOffsetList) {
             cuChromaQpOffsetEnabled = reader.readFlag();
@@ -944,33 +908,6 @@ public final class HevcSliceHeader {
     }
 
     /**
-     * Derives which entries of the reference picture lists are the current picture, from the sizes
-     * of the reference picture set lists, {@code num_ref_idx_lX_active_minus1} and the list
-     * modification (equations 8-8 to 8-11).
-     */
-    private void markCurrentPictureEntries() {
-        for (var list = 0; list < 2; list++) {
-            java.util.Arrays.fill(currentPictureEntry[list], false);
-        }
-        if (!pps.currPicRefEnabled) {
-            return;
-        }
-        var rps = numRpsPicturesCurr();
-        var total = rps + 1;
-        for (var list = 0; list < (sliceType == B ? 2 : 1); list++) {
-            var count = Math.max(numRefIdx[list], total);
-            for (var i = 0; i < numRefIdx[list]; i++) {
-                var index = listModification[list] ? listEntry[list][i] : i;
-                // RefPicListTemp repeats the reference picture set pictures followed by the current picture
-                currentPictureEntry[list][i] = index < count && index % total == rps;
-            }
-            if (list == 0 && !listModification[0] && count > numRefIdx[0]) {
-                currentPictureEntry[0][numRefIdx[0] - 1] = true;
-            }
-        }
-    }
-
-    /**
      * Parses the long-term reference picture entries of the header and derives
      * {@code DeltaPocMsbCycleLt} (equation 7-52).
      *
@@ -1030,13 +967,12 @@ public final class HevcSliceHeader {
             var count = numRefIdx[list];
             var lumaFlags = new boolean[count];
             var chromaFlags = new boolean[count];
-            // the flags of the current picture are absent (7.3.6.3)
             for (var i = 0; i < count; i++) {
-                lumaFlags[i] = !currentPictureEntry[list][i] && reader.readFlag();
+                lumaFlags[i] = reader.readFlag();
             }
             if (chroma) {
                 for (var i = 0; i < count; i++) {
-                    chromaFlags[i] = !currentPictureEntry[list][i] && reader.readFlag();
+                    chromaFlags[i] = reader.readFlag();
                 }
             }
             for (var i = 0; i < count; i++) {

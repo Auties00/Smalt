@@ -192,7 +192,7 @@ class HevcEncoderConformanceTest {
             boolean neededForOutput = true;
         }
 
-        void parameterSets(byte[] config) throws MediaException.Malformed {
+        void parameterSets(byte[] config) throws MediaException {
             var arrays = config[22] & 0xFF;
             var position = 23;
             for (var array = 0; array < arrays; array++) {
@@ -207,7 +207,7 @@ class HevcEncoderConformanceTest {
             }
         }
 
-        void accessUnit(Packet packet) throws MediaException.Malformed {
+        void accessUnit(Packet packet) throws MediaException {
             var data = packet.data();
             var offset = 0;
             var slices = 0;
@@ -230,7 +230,7 @@ class HevcEncoderConformanceTest {
         }
 
         /** Parses one NAL unit, returning whether it is a slice. */
-        private boolean nal(byte[] unit, long pts) throws MediaException.Malformed {
+        private boolean nal(byte[] unit, long pts) throws MediaException {
             var type = (unit[0] >> 1) & 0x3F;
             var temporalId = (unit[1] & 7) - 1;
             assertEquals(0, temporalId, "TemporalId");

@@ -150,7 +150,6 @@ catch-throwable	image/src/main/java/com/github/auties00/smalt/image/png/PngPixel
 catch-throwable	image/src/main/java/com/github/auties00/smalt/video/vp8/internal/Vp8FrameDecoder.java	2
 catch-throwable	mpeg/src/main/java/com/github/auties00/smalt/image/heic/internal/AvcItemDecoder.java	1
 catch-throwable	mpeg/src/main/java/com/github/auties00/smalt/image/heic/internal/SequenceReader.java	1
-catch-throwable	mpeg/src/main/java/com/github/auties00/smalt/video/h264/internal/SvcDecoder.java	1
 catch-throwable	mpeg/src/main/java/com/github/auties00/smalt/video/hevc/internal/PictureDecoder.java	1
 catch-throwable	video/src/main/java/com/github/auties00/smalt/image/avif/internal/AvifFiles.java	1
 catch-throwable	video/src/main/java/com/github/auties00/smalt/image/avif/internal/SequenceReader.java	1
@@ -159,7 +158,6 @@ catch-throwable	video/src/main/java/com/github/auties00/smalt/video/vp9/internal
 catch-throwable	video/src/main/java/com/github/auties00/smalt/video/vp9/internal/Vp9FrameDecoder.java	5
 internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/AudioWorkloads.java	1
 internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/BitWriter.java	1
-internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/MpegWorkloads.java	2
 internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/SyntheticFiles.java	3
 internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/SyntheticMedia.java	4
 internal-unchecked-throw	aot/src/main/java/com/github/auties00/smalt/aot/internal/SyntheticVideo.java	1
@@ -353,8 +351,6 @@ internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/PassRecords.java	6
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/WideCore.java	4
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/WideSettings.java	3
-internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/internal/SvcCoefficients.java	1
-internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/internal/SvcMb.java	2
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/hevc/encoder/internal/EncoderEngine.java	4
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/hevc/encoder/internal/EncoderSettings.java	9
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/hevc/encoder/internal/HrdModel.java	2

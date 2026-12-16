@@ -25,7 +25,7 @@ import static com.github.auties00.smalt.testkit.HeifBuilder.essential;
 import static com.github.auties00.smalt.testkit.HeifBuilder.plain;
 
 /**
- * Packages the HEVC Annex B vectors of the screen content coding and separate color plane tests, whose pictures each
+ * Packages the HEVC Annex B vectors of the separate color plane tests, whose pictures each
  * end with a decoded picture hash (a suffix SEI message), into an MP4 file (one sample per picture, presentation
  * times in output order) or an HEIC item, and the multi-layer vectors into an MP4 file of one sample per access unit
  * whose configuration carries the parameter sets of every layer.

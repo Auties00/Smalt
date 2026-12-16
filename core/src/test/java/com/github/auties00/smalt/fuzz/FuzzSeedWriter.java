@@ -937,15 +937,10 @@ class FuzzSeedWriter {
                 List.of(new com.github.auties00.smalt.track.Packet(1, join(imageDocument(0, 1000, 2), TINY_PNG,
                         TINY_PNG), 0, 0, 1000, true)), Mp4Muxer::new));
 
-        // SCTE 27: the vector's transport stream, and its first message bodies as bitmap packets
-        var scte27 = vector("smalt-scte27-subtitles.ts");
-        copy(DemuxerFuzzTest.class, "mpegTs", "valid-scte27-subtitles.ts", scte27);
-        copy(SubtitleFuzzTest.class, "readBitmaps", "valid-scte27-subtitles.ts", scte27);
-        var scte27Demuxed = com.github.auties00.smalt.container.ContainerProbe.demux(scte27, Containers::openDemuxer);
-        var scte27Messages = scte27Demuxed.packetsOf(scte27Demuxed.tracks().stream()
-                .filter(track -> track.codec() == Codec.SCTE27_SUBTITLE).findFirst().orElseThrow()).stream()
-                .limit(3).map(Packet::data).toArray(byte[][]::new);
-        write(SubtitleFuzzTest.class, "bitmaps", "valid-scte27.bin", packets(0, null, scte27Messages));
+        write(SubtitleFuzzTest.class, "bitmaps", "valid-imsc-image.bin", packets(0, null,
+                join(imageDocument(0, 1000, 2), TINY_PNG, TINY_PNG)));
+        // SCTE 27 subtitles are demuxed (and carried, not decoded): the vector's transport stream
+        copy(DemuxerFuzzTest.class, "mpegTs", "valid-scte27-subtitles.ts", vector("smalt-scte27-subtitles.ts"));
         var script = new CaptionScript().command(0, 1, 0x20).preamble(1, 1, 15, 0).text(2, 1, "Pop on")
                 .control(5, 1, 0x11, 0x2E).text(6, 1, "x").command(8, 1, 0x2F).command(16, 1, 0x2C)
                 .service(1, 1, join(new byte[]{(byte) 0x98, 0x38, 0x4A, 0, 0, 0x1F, 0}, "dtv".getBytes(
