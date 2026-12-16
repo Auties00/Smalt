@@ -96,7 +96,7 @@ with the new digest in `artifacts.tsv`. Pack and push only from a data directory
 
 `oracles.tsv` pins the reference tools the differential tests run as black boxes, per CI platform (`linux-x64`,
 `linux-arm64`, `windows-x64`, `macos-arm64`): an archive or package downloaded by URL and SHA-256 where an
-official build exists, pinned sources built by `oracles.py` otherwise (libtiff 4.7.1, FLAC 1.5.0, libjxl 0.11.2 on Linux arm64 and macOS, libjpeg-turbo 3.1.3 on Windows, libopus's
+official build exists, pinned sources built by `oracles.py` otherwise (libtiff 4.7.1, FLAC 1.5.0, libjxl 0.11.2 on Linux arm64 and macOS, libjpeg-turbo 3.1.3 on Windows, libheif 1.23.7 on Linux, libwebp 1.6.0's dwebp without SIMD on arm64, libopus's
 `opus_compare`, mkvalidator on Windows and the small programs of this directory), so that every runner has the same
 version of every tool a test runs. The package managers provide the build dependencies, GPAC's MP4Box and
 mkvtoolnix on Linux and macOS and TSDuck on macOS, which the container validators of the test kit run where they are
