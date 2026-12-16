@@ -1821,11 +1821,7 @@ final class CtuEncoder implements NeighborAvailability {
      * @param height the prediction block height
      */
     private void predict(int xPb, int yPb, int width, int height) {
-        try {
-            inter.predict(d.frame, xPb, yPb, width, height, pu);
-        } catch (MediaException.Malformed exception) {
-            throw new AssertionError("the encoder predicts only from the references of its own slices", exception);
-        }
+        inter.predict(d.frame, xPb, yPb, width, height, pu);
     }
 
     /**

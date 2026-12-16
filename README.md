@@ -544,7 +544,6 @@ Smalt's own.
 | [JM](https://vcgit.hhi.fraunhofer.de/jvet/JM) reference software | H.264 |
 | [OpenH264](https://github.com/cisco/openh264) | H.264 tables and motion search |
 | [HM](https://vcgit.hhi.fraunhofer.de/jvet/HM) reference software | HEVC |
-| [HTM](https://vcgit.hhi.fraunhofer.de/jvet/HTM) 16.3 reference software | 3D-HEVC decoding |
 | [dovi_tool](https://github.com/quietvoid/dovi_tool) (quietvoid) | Dolby Vision RPU parser |
 
 </details>
@@ -631,7 +630,7 @@ Much of Smalt is written from the specifications alone. Thank you to the bodies 
 |---|---|
 | [FFmpeg](https://ffmpeg.org/) 7.1 and ffprobe | Main black-box test oracle |
 | Reference tools of libvpx, libaom, dav1d, libwebp, libjxl, libjpeg-turbo, LibTIFF, libFLAC, libopus | Decoders and encoders to compare against |
-| HM, JM, JSVM, [SHM](https://vcgit.hhi.fraunhofer.de/jvet/SHM), x264, x265 | Makers and decoders of test streams |
+| HM, [HTM](https://vcgit.hhi.fraunhofer.de/jvet/HTM), JM, JSVM, [SHM](https://vcgit.hhi.fraunhofer.de/jvet/SHM), x264, x265 | Makers and decoders of test streams |
 | [libheif](https://github.com/strukturag/libheif), libavif, libultrahdr | HEIF, AVIF and gain map oracles |
 | [ExifTool](https://exiftool.org/) | Metadata checks |
 | [GPAC](https://gpac.io/) MP4Box, [MKVToolNix](https://mkvtoolnix.download/), mkvalidator, [TSDuck](https://tsduck.io/) | Container checks |

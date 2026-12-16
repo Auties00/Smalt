@@ -69,10 +69,11 @@ import java.util.Optional;
  *   <li>the primary item is a coded item, or a derived image. A coded item is HEVC-coded
  *       ({@code hvc1}) or AVC-coded ({@code avc1}, ISO/IEC 23008-12 Annex E), possibly predicted
  *       from other coded items ({@code pred} references); layered HEVC-coded ({@code lhv1}: the
- *       scalable or multiview layers of its target output layer set {@code tols}, showing the
- *       layer its {@code lsel} property selects or else the highest output layer, over the
- *       picture of the AVC-coded item it references with {@code exbl} when its base layer is coded
- *       outside it), which the file shows in place of the primary item when the alternatives
+ *       multiview and auxiliary layers of its target output layer set {@code tols}, showing the
+ *       layer its {@code lsel} property selects or else the highest output layer; an item that needs
+ *       depth, 3D or scalable enhancement layers, or whose base layer is coded in another item ({@code exbl}),
+ *       cannot be reconstructed and raises {@link MediaException.Unsupported}), which the file shows in place of
+ *       the primary item when the alternatives
  *       group ({@code altr}) of the primary item lists it first and it can be reconstructed;
  *       JPEG-coded ({@code jpeg}, Annex H, its
  *       {@code jpgC} property preceding its data); JPEG 2000-coded ({@code j2k1}, ISO/IEC

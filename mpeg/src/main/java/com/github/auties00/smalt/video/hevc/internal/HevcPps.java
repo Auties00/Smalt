@@ -240,23 +240,6 @@ public final class HevcPps implements Cloneable {
     public int log2SaoOffsetScaleChroma;
 
     /**
-     * Whether the set carries a 3D extension ({@code pps_3d_extension()}).
-     */
-    public boolean extension3d;
-
-    /**
-     * {@code dlts_present_flag}.
-     */
-    public boolean dltsPresent;
-
-    /**
-     * The depth look-up tables of {@code pps_3d_extension()} by depth layer index (the {@code i}
-     * of {@code DepIdxToLId[ i ]}): {@code DltVal} with {@code NumValDlt} entries (equations I-14
-     * and I-16), or {@code null} for a layer whose {@code dlt_flag} is 0.
-     */
-    public int[][] depthLookUpTables = new int[0][];
-
-    /**
      * {@code poc_reset_info_present_flag}.
      */
     public boolean pocResetInfoPresent;
@@ -274,9 +257,11 @@ public final class HevcPps implements Cloneable {
     public final RefLocation[] refLocations = new RefLocation[64];
 
     /**
-     * The colour mapping table, or {@code null} when {@code colour_mapping_enabled_flag} is clear.
+     * {@code cm_ref_layer_id} of the colour mapping table, the reference layers whose pictures it maps, or
+     * {@code null} when {@code colour_mapping_enabled_flag} is clear. The table itself is not kept: colour mapping
+     * serves the scalable layers (Annex H), which this decoder refuses.
      */
-    public ColourMapping colourMapping;
+    public int[] colourMappingLayers;
 
     /**
      * The reference layer location offsets of one reference layer (F.7.4.3.3.4), in the units of
@@ -303,41 +288,6 @@ public final class HevcPps implements Cloneable {
          * The offsets of a reference layer the set gives none for.
          */
         public static final RefLocation NONE = new RefLocation(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, -1);
-    }
-
-    /**
-     * A colour mapping table (F.7.3.2.3.5 and F.7.4.3.3.5) with its coefficients
-     * {@code LutY}, {@code LutCb} and {@code LutCr}.
-     *
-     * @param refLayerIds {@code cm_ref_layer_id}
-     * @param octantDepth {@code cm_octant_depth}
-     * @param yPartNumLog2 {@code cm_y_part_num_log2}
-     * @param inputDepthLuma {@code BitDepthCmInputY}
-     * @param inputDepthChroma {@code BitDepthCmInputC}
-     * @param outputDepthLuma {@code BitDepthCmOutputY}
-     * @param outputDepthChroma {@code BitDepthCmOutputC}
-     * @param threshU {@code CMThreshU}
-     * @param threshV {@code CMThreshV}
-     * @param lut the coefficients, indexed {@code [component][((idxY * OctantNumC + idxCb) *
-     * OctantNumC + idxCr) * 4 + j]}
-     */
-    public record ColourMapping(int[] refLayerIds, int octantDepth, int yPartNumLog2, int inputDepthLuma,
-                                int inputDepthChroma, int outputDepthLuma, int outputDepthChroma, int threshU,
-                                int threshV, int[][] lut) {
-        /**
-         * Returns whether the table maps the pictures of a reference layer.
-         *
-         * @param layerId the {@code nuh_layer_id} of the reference layer
-         * @return {@code true} when {@code cm_ref_layer_id} lists the layer
-         */
-        public boolean appliesTo(int layerId) {
-            for (var id : refLayerIds) {
-                if (id == layerId) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 
     /**
@@ -484,10 +434,7 @@ public final class HevcPps implements Cloneable {
             if (multilayerExtension) {
                 parseMultilayerExtension(reader, pps);
             }
-            pps.extension3d = extension3d;
-            if (extension3d) {
-                parse3dExtension(reader, pps);
-            }
+            // the 3D extension (Annex I) is not read, nor what follows it
             if (sccExtension && !extension3d) {
                 var tools = reader.readFlag() | reader.readFlag();
                 if (reader.overrun()) {
@@ -504,109 +451,6 @@ public final class HevcPps implements Cloneable {
             throw new MediaException.Malformed("truncated picture parameter set");
         }
         return pps;
-    }
-
-    /**
-     * Parses a {@code pps_3d_extension()} structure (I.7.3.2.3.7) and derives the depth look-up
-     * tables it carries (I.7.4.3.3.7 and I.7.4.3.3.8).
-     *
-     * @param reader the reader, positioned at the syntax structure
-     * @param pps the picture parameter set being parsed
-     * @throws MediaException.Malformed if a field is out of range
-     */
-    private static void parse3dExtension(H264BitReader reader, HevcPps pps) throws MediaException.Malformed {
-        pps.dltsPresent = reader.readFlag();
-        if (!pps.dltsPresent) {
-            return;
-        }
-        var layers = reader.readBits(6) + 1;
-        var bitDepth = reader.readBits(4) + 8;
-        if (bitDepth > 16) {
-            // the depth layers have the bit depth of their luma samples, at most 16
-            throw new MediaException.Malformed("pps_bit_depth_for_depth_layers_minus8 out of range");
-        }
-        var depthMaxValue = (1 << bitDepth) - 1;
-        var tables = new int[layers][];
-        var values = new int[depthMaxValue + 1];
-        for (var i = 0; i < layers; i++) {
-            if (!reader.readFlag()) {
-                continue;
-            }
-            var predicted = reader.readFlag();
-            if (predicted && (i == 0 || tables[0] == null)) {
-                throw new MediaException.Malformed("dlt_pred_flag without a reference depth look-up table");
-            }
-            var flagsPresent = !predicted && reader.readFlag();
-            int[] table;
-            if (flagsPresent) {
-                var n = 0;
-                for (var j = 0; j <= depthMaxValue; j++) {
-                    if (reader.readFlag()) {
-                        values[n++] = j;
-                    }
-                }
-                table = java.util.Arrays.copyOf(values, n);
-            } else {
-                table = deltaLookUpTable(reader, bitDepth, depthMaxValue, predicted ? tables[0] : null);
-            }
-            tables[i] = table;
-            if (reader.overrun()) {
-                throw new MediaException.Malformed("truncated picture parameter set 3D extension");
-            }
-        }
-        pps.depthLookUpTables = tables;
-    }
-
-    /**
-     * Parses a {@code delta_dlt()} structure (I.7.3.2.3.8) and derives the depth look-up table it
-     * describes (equations I-15 and I-16).
-     *
-     * @param reader the reader, positioned at the syntax structure
-     * @param bitDepth the bit depth of the depth samples
-     * @param depthMaxValue {@code depthMaxValue}
-     * @param reference the table of the first depth layer the update applies to, or {@code null}
-     * when the table is not predicted
-     * @return {@code DltVal}, with {@code NumValDlt} entries
-     * @throws MediaException.Malformed if a field is out of range
-     */
-    private static int[] deltaLookUpTable(H264BitReader reader, int bitDepth, int depthMaxValue, int[] reference)
-            throws MediaException.Malformed {
-        var count = reader.readBits(bitDepth);
-        var deltas = new int[count];
-        if (count > 0) {
-            var maxDiff = count > 1 ? reader.readBits(bitDepth) : 0;
-            var minDiff = count > 2 && maxDiff > 0 ? reader.readBits(HevcVps.ceilLog2(maxDiff + 1)) + 1 : maxDiff;
-            if (minDiff > maxDiff && count > 2) {
-                throw new MediaException.Malformed("min_diff_minus1 out of range");
-            }
-            deltas[0] = reader.readBits(bitDepth);
-            var bits = maxDiff > minDiff ? HevcVps.ceilLog2(maxDiff - minDiff + 1) : 0;
-            for (var k = 1; k < count; k++) {
-                var diff = bits > 0 ? reader.readBits(bits) : 0;
-                deltas[k] = deltas[k - 1] + diff + minDiff;
-            }
-        }
-        var inUpdate = new boolean[depthMaxValue + 1];
-        for (var delta : deltas) {
-            if (delta > depthMaxValue) {
-                throw new MediaException.Malformed("depth look-up table value out of range");
-            }
-            inUpdate[delta] = true;
-        }
-        var inReference = new boolean[depthMaxValue + 1];
-        if (reference != null) {
-            for (var value : reference) {
-                inReference[value] = true;
-            }
-        }
-        var table = new int[depthMaxValue + 1];
-        var n = 0;
-        for (var j = 0; j <= depthMaxValue; j++) {
-            if (inReference[j] != inUpdate[j]) {
-                table[n++] = j;
-            }
-        }
-        return java.util.Arrays.copyOf(table, n);
     }
 
     /**
@@ -648,7 +492,7 @@ public final class HevcPps implements Cloneable {
             pps.refLocations[layer] = new RefLocation(sl, st, sr, sb, rl, rt, rr, rb, hl, vl, hc, vc);
         }
         if (reader.readFlag()) {
-            pps.colourMapping = parseColourMapping(reader);
+            pps.colourMappingLayers = skipColourMapping(reader);
         }
     }
 
@@ -665,14 +509,13 @@ public final class HevcPps implements Cloneable {
     }
 
     /**
-     * Parses a {@code colour_mapping_table()} structure and derives its coefficients (equations
-     * F-41 to F-51).
+     * Reads past a {@code colour_mapping_table()} structure (F.7.3.2.3.5), keeping only the reference layers it maps.
      *
      * @param reader the reader, positioned at the syntax structure
-     * @return the table
+     * @return {@code cm_ref_layer_id}
      * @throws MediaException.Malformed if a field is out of range
      */
-    private static ColourMapping parseColourMapping(H264BitReader reader) throws MediaException.Malformed {
+    private static int[] skipColourMapping(H264BitReader reader) throws MediaException.Malformed {
         var layers = reader.readUe(61, "num_cm_ref_layers_minus1") + 1;
         var ids = new int[layers];
         for (var i = 0; i < layers; i++) {
@@ -686,120 +529,53 @@ public final class HevcPps implements Cloneable {
         var inY = reader.readUe(8, "luma_bit_depth_cm_input_minus8") + 8;
         var inC = reader.readUe(8, "chroma_bit_depth_cm_input_minus8") + 8;
         var outY = reader.readUe(8, "luma_bit_depth_cm_output_minus8") + 8;
-        var outC = reader.readUe(8, "chroma_bit_depth_cm_output_minus8") + 8;
-        if (outY < inY || outC < inC) {
-            throw new MediaException.Malformed("colour mapping output shallower than its input");
-        }
+        reader.readUe(8, "chroma_bit_depth_cm_output_minus8");
         var quantBits = reader.readBits(2);
         var flcBits = reader.readBits(2) + 1;
-        var threshU = 1 << (inC - 1);
-        var threshV = 1 << (inC - 1);
         if (octantDepth == 1) {
             var half = 1 << (inC - 1);
-            threshU += reader.readSe(-half, half - 1, "cm_adapt_threshold_u_delta");
-            threshV += reader.readSe(-half, half - 1, "cm_adapt_threshold_v_delta");
+            reader.readSe(-half, half - 1, "cm_adapt_threshold_u_delta");
+            reader.readSe(-half, half - 1, "cm_adapt_threshold_v_delta");
         }
-        var octantNumC = 1 << octantDepth;
-        var octantNumY = 1 << (octantDepth + yPartNumLog2);
         var resLsBits = Math.max(0, 10 + inY - outY - quantBits - flcBits);
-        var residuals = new int[3][octantNumY * octantNumC * octantNumC * 4];
-        new OctantParser(reader, octantDepth, 1 << yPartNumLog2, octantNumC, resLsBits, quantBits, residuals)
-                .parse(0, 0, 0, 0, octantNumC);
-        var lut = new int[3][residuals[0].length];
-        for (var idxY = 0; idxY < octantNumY; idxY++) {
-            for (var idxCb = 0; idxCb < octantNumC; idxCb++) {
-                for (var idxCr = 0; idxCr < octantNumC; idxCr++) {
-                    var base = ((idxY * octantNumC + idxCb) * octantNumC + idxCr) * 4;
-                    var previous = (((idxY - 1) * octantNumC + idxCb) * octantNumC + idxCr) * 4;
-                    for (var j = 0; j < 4; j++) {
-                        for (var c = 0; c < 3; c++) {
-                            var prediction = idxY == 0 ? (j == c ? 1024 : 0) : lut[c][previous + j];
-                            var value = residuals[c][base + j] + prediction;
-                            if (value < -(1 << 11) || value >= (1 << 11)) {
-                                throw new MediaException.Malformed("colour mapping coefficient out of range");
-                            }
-                            lut[c][base + j] = value;
-                        }
-                    }
-                }
-            }
-        }
-        return new ColourMapping(ids, octantDepth, yPartNumLog2, inY, inC, outY, outC, threshU, threshV, lut);
+        skipOctants(reader, 0, octantDepth, 1 << yPartNumLog2, resLsBits);
+        return ids;
     }
 
     /**
-     * Parses the {@code colour_mapping_octants()} structures of a colour mapping table into its
-     * residuals {@code cmResCoeff} (equation F-50).
+     * Reads past a {@code colour_mapping_octants()} structure; the recursion is at most {@code cm_octant_depth + 1},
+     * that is two, levels deep.
+     *
+     * @param reader the reader, positioned at the syntax structure
+     * @param depth {@code inpDepth}
+     * @param octantDepth {@code cm_octant_depth}
+     * @param partNumY {@code PartNumY}
+     * @param resLsBits {@code CMResLSBits}
+     * @throws MediaException.Malformed if a field is out of range
      */
-    private static final class OctantParser {
-        private final H264BitReader reader;
-
-        private final int octantDepth;
-
-        private final int partNumY;
-
-        private final int octantNumC;
-
-        private final int resLsBits;
-
-        private final int quantBits;
-
-        /**
-         * The residuals, indexed like {@link ColourMapping#lut()}.
-         */
-        private final int[][] residuals;
-
-        OctantParser(H264BitReader reader, int octantDepth, int partNumY, int octantNumC, int resLsBits,
-                     int quantBits, int[][] residuals) {
-            this.reader = reader;
-            this.octantDepth = octantDepth;
-            this.partNumY = partNumY;
-            this.octantNumC = octantNumC;
-            this.resLsBits = resLsBits;
-            this.quantBits = quantBits;
-            this.residuals = residuals;
-        }
-
-        /**
-         * Parses one {@code colour_mapping_octants(inpDepth, idxY, idxCb, idxCr, inpLength)}; the
-         * recursion is at most {@code cm_octant_depth + 1}, that is two, levels deep.
-         *
-         * @param depth {@code inpDepth}
-         * @param idxY the luma octant index
-         * @param idxCb the Cb octant index
-         * @param idxCr the Cr octant index
-         * @param length {@code inpLength}
-         */
-        void parse(int depth, int idxY, int idxCb, int idxCr, int length) throws MediaException.Malformed {
-            if (depth < octantDepth && reader.readFlag()) {
-                var half = length / 2;
-                for (var k = 0; k < 2; k++) {
-                    for (var m = 0; m < 2; m++) {
-                        for (var n = 0; n < 2; n++) {
-                            parse(depth + 1, idxY + partNumY * k * half, idxCb + m * half, idxCr + n * half, half);
-                        }
-                    }
-                }
-                return;
+    private static void skipOctants(H264BitReader reader, int depth, int octantDepth, int partNumY, int resLsBits)
+            throws MediaException.Malformed {
+        if (depth < octantDepth && reader.readFlag()) {
+            for (var k = 0; k < 8; k++) {
+                skipOctants(reader, depth + 1, octantDepth, partNumY, resLsBits);
             }
-            for (var i = 0; i < partNumY; i++) {
-                var idxShiftY = idxY + (i << (octantDepth - depth));
-                var base = ((idxShiftY * octantNumC + idxCb) * octantNumC + idxCr) * 4;
-                if (base + 4 > residuals[0].length) {
-                    throw new MediaException.Malformed("colour mapping octant out of range");
+            return;
+        }
+        for (var i = 0; i < partNumY; i++) {
+            for (var j = 0; j < 4; j++) {
+                if (!reader.readFlag()) {
+                    continue;
                 }
-                for (var j = 0; j < 4; j++) {
-                    if (!reader.readFlag()) {
-                        continue;
-                    }
-                    for (var c = 0; c < 3; c++) {
-                        var q = reader.readUe(1 << 12, "res_coeff_q");
-                        var r = resLsBits > 0 ? reader.readBits(resLsBits) : 0;
-                        var negative = (q != 0 || r != 0) && reader.readFlag();
-                        var magnitude = ((q << resLsBits) + r) << quantBits;
-                        residuals[c][base + j] = negative ? -magnitude : magnitude;
+                for (var c = 0; c < 3; c++) {
+                    var q = reader.readUe(1 << 12, "res_coeff_q");
+                    var r = resLsBits > 0 ? reader.readBits(resLsBits) : 0;
+                    if (q != 0 || r != 0) {
+                        reader.readFlag();
                     }
                 }
+            }
+            if (reader.overrun()) {
+                throw new MediaException.Malformed("truncated colour mapping table");
             }
         }
     }

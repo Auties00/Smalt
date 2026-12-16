@@ -35,6 +35,7 @@ import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,8 +58,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *       ({@code pred} references) are decoded; a layered HEVC item ({@code lhv1}) the same way, decoding the layers of
  *       its target
  *       output layer set ({@code tols}) and showing the picture of its selected layer
- *       ({@code lsel}) or else of its highest output layer, with the picture of the AVC-coded item
- *       it references with {@code exbl} as the external base layer when it has one; a JPEG
+ *       ({@code lsel}) or else of its highest output layer, refused when it needs depth, 3D or scalable enhancement
+ *       layers or codes its base layer in another item ({@code exbl}); a JPEG
  *       ({@code jpeg}), JPEG 2000 ({@code j2k1}) or uncompressed ({@code unci}) item as
  *       {@link PictureItems} decodes it, with the alpha plane it carries itself; a JPEG 2000 item whose
  *       components only a channel picture represents (ink components, or components deeper than 16
@@ -111,7 +112,7 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
     /**
      * The item reference types this decoder follows when an {@code rref} property requires them.
      */
-    private static final Set<String> SUPPORTED_REFERENCES = Set.of("pred", "dimg", "exbl");
+    private static final Set<String> SUPPORTED_REFERENCES = Set.of("pred", "dimg");
 
     /**
      * The format name, for messages.
@@ -329,8 +330,9 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
 
     /**
      * Rejects an item this decoder cannot reconstruct: an item of another type than a coded item
-     * of {@link #CODED_TYPES}, a grid, an identity derivation or an overlay, or one with an
-     * essential property this decoder does not implement.
+     * of {@link #CODED_TYPES}, a grid, an identity derivation or an overlay, one with an
+     * essential property this decoder does not implement, or a layered HEVC item whose base layer is coded in
+     * another item or whose configuration shows that its output layer set needs layers the engine refuses.
      *
      * @param item the item to check
      * @throws MediaException.Unsupported.Feature if the item cannot be reconstructed
@@ -341,6 +343,39 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
                     + "'");
         }
         requireSupported(item);
+        if (item.type().equals("lhv1")) {
+            requireLayers(item);
+        }
+    }
+
+    /**
+     * Rejects a layered HEVC item whose layers the engine refuses, so that a file is summarized as it decodes. A
+     * corrupt or missing configuration passes: decoding the item reports it.
+     *
+     * @param item the layered item
+     * @throws MediaException.Unsupported.Feature if the base layer is coded in another item, or the video parameter
+     * set of the configuration shows that the target output layer set needs refused layers
+     */
+    private static void requireLayers(HeifItem item) throws MediaException.Unsupported.Feature {
+        if (item.references("exbl").length > 0) {
+            // the base layer of the item is the picture of another item, AVC-coded (ISO/IEC 23008-12 clause 7)
+            throw new MediaException.Unsupported.Feature(HevcDecoderEngine.EXTERNAL_BASE_LAYER, "item " + item.id()
+                    + " codes its base layer in another item");
+        }
+        var config = item.property(HeifProperty.LayeredHevcConfiguration.class);
+        var target = item.property(HeifProperty.TargetOutputLayerSet.class);
+        if (config == null || target == null) {
+            return;
+        }
+        MediaException.Unsupported.Feature refusal;
+        try {
+            refusal = HevcItemDecoder.layerRefusal(config.record(), target.outputLayerSet());
+        } catch (MediaException.Malformed exception) {
+            return;
+        }
+        if (refusal != null) {
+            throw refusal;
+        }
     }
 
     /**
@@ -631,8 +666,8 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
     }
 
     /**
-     * Decodes a layered HEVC item ({@code lhv1}) after the items it is predicted from, with the
-     * AVC-coded item it references with {@code exbl} as its external base layer.
+     * Decodes a layered HEVC item ({@code lhv1}) after the items it is predicted from; an item whose layers
+     * {@link #requireLayers} rejects is refused.
      *
      * @param decoders the decoders to use
      * @param item the layered item
@@ -644,6 +679,8 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
     private CodedFrame decodeLayered(Decoders decoders, HeifItem item, List<byte[]> configurations,
                                      List<byte[]> payloads, int pictures)
                                              throws X, MediaException, Y, InterruptedException {
+        // tiles and alpha items come here without requireDecodable
+        requireLayers(item);
         var target = item.property(HeifProperty.TargetOutputLayerSet.class);
         if (target == null) {
             throw new MediaException.Malformed("heic: item " + item.id() + " has no tols property");
@@ -651,23 +688,8 @@ public final class StillDecoder<X extends Exception, Y extends Exception> {
         var selector = item.property(HeifProperty.LayerSelector.class);
         // a selector of every layer (0xFFFF) shows the highest output layer, as no selector does
         var layer = selector == null || selector.layer() == 0xFFFF ? -1 : selector.layer();
-        CodedBaseLayer base = null;
-        var external = item.references("exbl");
-        if (external.length > 0) {
-            if (external.length > 1) {
-                throw new MediaException.Malformed("heic: item " + item.id() + " has " + external.length
-                        + " external base layers");
-            }
-            var baseItem = file.item(external[0]);
-            if (baseItem == null || !baseItem.type().equals("avc1")) {
-                throw new MediaException.Unsupported.Feature(FORMAT, "item " + item.id()
-                        + " has an external base layer that is not an AVC-coded item");
-            }
-            requireSupported(baseItem);
-            base = new CodedBaseLayer(decodeCoded(decoders, baseItem), limits);
-        }
         var hevc = (HevcItemDecoder) decoders.nal(Codec.HEVC);
-        var frame = hevc.decodeLayered(configurations, payloads, target.outputLayerSet(), layer, base);
+        var frame = hevc.decodeLayered(configurations, payloads, target.outputLayerSet(), layer);
         charge((long) frame.width() * frame.height() * pictures);
         return frame;
     }

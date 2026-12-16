@@ -143,15 +143,21 @@ public final class HevcDecoderOptions {
      * {@return the index of the output layer set of a multi-layer stream to decode, or empty for
      * the last one the stream defines; 0 by default}
      *
-     * <p>The output layer sets of a multi-layer stream (multiview, scalable or with auxiliary
+     * <p>The output layer sets of a multi-layer stream (multiview, scalable, 3D or with auxiliary
      * layers, ITU-T H.265 Annex F) are listed by its video parameter set; this index is the
      * specification's {@code TargetOlsIdx}. Output layer set 0 is the base layer alone, which is
      * all a stream with one layer has; the last one commonly holds every layer, all views of a
      * multiview stream or the highest quality layer of a scalable one. The decoder decodes the
      * layers the set needs and outputs those it names as output layers, each frame naming its
      * layer in {@link com.github.auties00.smalt.video.FrameSideData#layer()} when more than the
-     * base layer is output. An index past the last output layer set selects the last one, as does
-     * index 0 for a stream whose base layer is coded outside it.
+     * base layer is output. An index past the last output layer set selects the last one.
+     *
+     * <p>Only multiview and auxiliary layers are decoded: a set that needs a scalable enhancement layer
+     * (ITU-T H.265 Annex H) or a depth or 3D layer (Annex I) falls back to output layer set 0, and the decoder raises
+     * {@link com.github.auties00.smalt.exception.MediaException.Unsupported} once, naming {@code "hevc scalable
+     * layers"} or {@code "hevc 3D layers"}, then goes on decoding the base layer, as {@link HevcDecoder} describes. A
+     * stream whose base layer is coded outside it raises {@code MediaException.Unsupported} naming
+     * {@code "hevc external base layer"} whatever the set.
      */
     public OptionalInt outputLayerSet() {
         return outputLayerSet < 0 ? OptionalInt.empty() : OptionalInt.of(outputLayerSet);
