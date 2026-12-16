@@ -396,6 +396,8 @@ def build(row, target):
         key += ' ' + digest(os.path.join(HERE, 'gif-oracle', 'smalt-gifenc.c'))
     if name == 'smalt-alacenc':
         key += ' ' + digest(os.path.join(HERE, 'alac-oracle', 'smalt-alacenc.cpp'))
+    if name == 'exiftool':
+        key += ' ' + digest(os.path.join(HERE, 'exiftool-oracle', 'exiftool-launcher.c'))
     outputs = [os.path.join(out, tool + EXE) for tool, _ in provided(row)]
     if all(os.path.isfile(path) for path in outputs) and os.path.isfile(stamp) and open(stamp).read() == key:
         return out
@@ -434,6 +436,16 @@ def build(row, target):
             run(['cmake', '--build', build_dir, '--parallel', '--target', 'cjxl', 'djxl'], env=env)
             for tool in ('cjxl', 'djxl'):
                 shutil.copy2(find_file(build_dir, tool + EXE), os.path.join(out, tool + EXE))
+        elif name == 'exiftool':
+            # Windows only: the Perl distribution of the pinned tag next to a launcher, exiftool.exe, that runs it
+            # with the perl on PATH (the runners' Strawberry Perl); the Windows executable is published only for the
+            # latest releases.
+            tree = source_tree(row, work)
+            distribution = os.path.join(out, 'exiftool-perl')
+            shutil.rmtree(distribution, ignore_errors=True)
+            shutil.copytree(tree, distribution)
+            run(compiler(target) + ['-municode', '-O2', '-o', executable,
+                                    os.path.join(HERE, 'exiftool-oracle', 'exiftool-launcher.c')], env=env)
         elif name == 'libheif':
             # heif-dec and heif-info with the HEVC (libde265) and AV1 (dav1d) decoders built in, for Linux, whose
             # package (libheif 1.17) has no heif-dec and no AV1 decoder; the other runners take the package
