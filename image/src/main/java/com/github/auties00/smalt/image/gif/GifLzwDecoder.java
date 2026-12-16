@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.gif;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -90,11 +91,7 @@ final class GifLzwDecoder {
      * @return the number of indices produced, from 0 to {@code count}
      */
     int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count) {
-        try {
-            return decode(data, dataLength, minimumCodeSize, output, count, false);
-        } catch (InterruptedException impossible) {
-            throw new AssertionError("an uninterruptible decode checked the interrupt status", impossible);
-        }
+        return Uninterruptible.call(() -> decode(data, dataLength, minimumCodeSize, output, count, false));
     }
 
     /**

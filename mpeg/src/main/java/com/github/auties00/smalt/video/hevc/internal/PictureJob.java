@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 
 import java.util.ArrayList;
@@ -321,11 +322,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
 
     @Override
     public void run() {
-        try {
-            decode(false);
-        } catch (InterruptedException impossible) {
-            throw new AssertionError("a picture decoded whole was interrupted", impossible);
-        }
+        Uninterruptible.run(() -> decode(false));
     }
 
     /**

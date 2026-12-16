@@ -207,9 +207,7 @@ final class Vp9Wavefront {
                 if (aborted.get() || ParallelBands.stopRequested()) {
                     throw abortSignal;
                 }
-                try {
-                    published[row].awaitNanos(STOP_POLL_NANOS);
-                } catch (InterruptedException interrupt) {
+                if (Uninterruptible.awaitNanos(published[row], STOP_POLL_NANOS)) {
                     interrupted |= !ParallelBands.stopOnInterrupt();
                 }
             }

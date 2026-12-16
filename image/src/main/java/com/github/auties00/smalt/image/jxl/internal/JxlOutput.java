@@ -83,9 +83,10 @@ public final class JxlOutput {
      * @param icc the embedded ICC profile, or {@code null}
      * @param highBitDepth whether to return 16-bit samples for images deeper than 8 bits
      * @return the picture and its color space
+     * @throws InterruptedException if the call was interrupted
      */
     public static Output toPicture(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var width = canvas.width;
         var height = canvas.height;
         var length = width * height;
@@ -111,11 +112,14 @@ public final class JxlOutput {
         }
         if (premultiplied && alpha != null) {
             var straight = new float[3][length];
-            for (var i = 0; i < length; i++) {
-                var a = alpha[i];
-                var inv = a > 1e-7f ? 1.0f / a : 0.0f;
-                for (var c = 0; c < 3; c++) {
-                    straight[c][i] = rgb[c][i] * inv;
+            for (var row = 0; row < height; row++) {
+                ParallelBands.checkStop();
+                for (var i = row * width; i < (row + 1) * width; i++) {
+                    var a = alpha[i];
+                    var inv = a > 1e-7f ? 1.0f / a : 0.0f;
+                    for (var c = 0; c < 3; c++) {
+                        straight[c][i] = rgb[c][i] * inv;
+                    }
                 }
             }
             rgb = straight;
@@ -132,8 +136,11 @@ public final class JxlOutput {
                 var encoded = new float[3][length];
                 var srgb = ColorEncoding.SRGB;
                 for (var c = 0; c < 3; c++) {
-                    for (var i = 0; i < length; i++) {
-                        encoded[c][i] = ColorConverter.fromLinear(rgb[c][i], srgb, 255.0f);
+                    for (var row = 0; row < height; row++) {
+                        ParallelBands.checkStop();
+                        for (var i = row * width; i < (row + 1) * width; i++) {
+                            encoded[c][i] = ColorConverter.fromLinear(rgb[c][i], srgb, 255.0f);
+                        }
                     }
                 }
                 picture = deep ? toRgba16(encoded, alpha, width, height) : toRgba8(encoded, alpha, width, height);
@@ -160,8 +167,10 @@ public final class JxlOutput {
      * @param icc the embedded ICC profile, or {@code null}
      * @param highBitDepth whether integer samples deeper than 8 bits keep 16 bits
      * @return the picture and its color space, or {@code null} when the image needs no channel picture
+     * @throws InterruptedException if the call was interrupted
      */
-    public static Output toChannels(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth) {
+    public static Output toChannels(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth)
+            throws InterruptedException {
         var infos = header.extraChannels();
         var black = -1;
         for (var i = 0; i < infos.size() && i < canvas.extraChannels(); i++) {
@@ -230,34 +239,39 @@ public final class JxlOutput {
      * @param height the rows per plane
      * @param picture the destination, with a tight stride: floating-point samples are stored as they are, integer
      * ones quantized as {@link #toPicture} quantizes them
+     * @throws InterruptedException if the call was interrupted
      */
     private static void interleave(float[][] planes, int count, int colors, boolean cmyk, int length, int height,
-                                   ChannelPicture picture) {
+                                   ChannelPicture picture) throws InterruptedException {
         var width = length / height;
         var bands = ParallelBands.bands(height, (long) length * count);
-        ParallelBands.run(bands, band -> {
-            var from = ParallelBands.start(band, bands, height) * width;
-            var to = ParallelBands.start(band + 1, bands, height) * width;
-            for (var c = 0; c < count; c++) {
-                var plane = planes[c];
-                var invert = cmyk && c < colors;
-                switch (picture) {
-                    case ChannelFloatPicture floating -> {
-                        var pixels = floating.pixels();
-                        for (var i = from; i < to; i++) {
-                            pixels[i * count + c] = invert ? 1.0f - plane[i] : plane[i];
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
+            var last = ParallelBands.start(band + 1, bands, height);
+            for (var row = ParallelBands.start(band, bands, height); row < last; row++) {
+                ParallelBands.checkStop();
+                var from = row * width;
+                var to = from + width;
+                for (var c = 0; c < count; c++) {
+                    var plane = planes[c];
+                    var invert = cmyk && c < colors;
+                    switch (picture) {
+                        case ChannelFloatPicture floating -> {
+                            var pixels = floating.pixels();
+                            for (var i = from; i < to; i++) {
+                                pixels[i * count + c] = invert ? 1.0f - plane[i] : plane[i];
+                            }
                         }
-                    }
-                    case Channel16Picture sixteen -> {
-                        var pixels = sixteen.pixels();
-                        for (var i = from; i < to; i++) {
-                            pixels[i * count + c] = toUnsigned16(invert ? 1.0f - plane[i] : plane[i]);
+                        case Channel16Picture sixteen -> {
+                            var pixels = sixteen.pixels();
+                            for (var i = from; i < to; i++) {
+                                pixels[i * count + c] = toUnsigned16(invert ? 1.0f - plane[i] : plane[i]);
+                            }
                         }
-                    }
-                    case Channel8Picture eight -> {
-                        var pixels = eight.pixels();
-                        for (var i = from; i < to; i++) {
-                            pixels[i * count + c] = (byte) toUnsigned8(invert ? 1.0f - plane[i] : plane[i]);
+                        case Channel8Picture eight -> {
+                            var pixels = eight.pixels();
+                            for (var i = from; i < to; i++) {
+                                pixels[i * count + c] = (byte) toUnsigned8(invert ? 1.0f - plane[i] : plane[i]);
+                            }
                         }
                     }
                 }
@@ -371,10 +385,10 @@ public final class JxlOutput {
      * @return the sRGB planes
      * @throws MediaException.Unsupported if the profile cannot be applied
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the call was interrupted
      */
     private static float[][] cmykToSrgb(FrameImage canvas, ImageHeader header, byte[] icc)
-            throws MediaException
-            {
+            throws MediaException, InterruptedException {
         var black = -1;
         for (var i = 0; i < header.extraChannels().size(); i++) {
             if (header.extraChannels().get(i).isBlack()) {
@@ -385,11 +399,15 @@ public final class JxlOutput {
         var length = canvas.width * canvas.height;
         var ink = new short[length * 4];
         var k = canvas.extra(black);
-        for (var i = 0; i < length; i++) {
-            ink[4 * i] = toUnsigned16(1.0f - canvas.planes[0][i]);
-            ink[4 * i + 1] = toUnsigned16(1.0f - canvas.planes[1][i]);
-            ink[4 * i + 2] = toUnsigned16(1.0f - canvas.planes[2][i]);
-            ink[4 * i + 3] = toUnsigned16(1.0f - k[i]);
+        var width = canvas.width;
+        for (var row = 0; row < canvas.height; row++) {
+            ParallelBands.checkStop();
+            for (var i = row * width; i < (row + 1) * width; i++) {
+                ink[4 * i] = toUnsigned16(1.0f - canvas.planes[0][i]);
+                ink[4 * i + 1] = toUnsigned16(1.0f - canvas.planes[1][i]);
+                ink[4 * i + 2] = toUnsigned16(1.0f - canvas.planes[2][i]);
+                ink[4 * i + 3] = toUnsigned16(1.0f - k[i]);
+            }
         }
         ColorTransform transform;
         try {
@@ -399,11 +417,15 @@ public final class JxlOutput {
                     + exception.getMessage());
         }
         var out = new short[length * 3];
-        transform.transform(ink, 0, 4, out, 0, 3, length);
         var rgb = new float[3][length];
-        for (var i = 0; i < length; i++) {
-            for (var c = 0; c < 3; c++) {
-                rgb[c][i] = (out[3 * i + c] & 0xFFFF) / 65535.0f;
+        for (var row = 0; row < canvas.height; row++) {
+            // a row is a unit of work; the transform converts each pixel alone
+            ParallelBands.checkStop();
+            transform.transform(ink, row * width * 4, 4, out, row * width * 3, 3, width);
+            for (var i = row * width; i < (row + 1) * width; i++) {
+                for (var c = 0; c < 3; c++) {
+                    rgb[c][i] = (out[3 * i + c] & 0xFFFF) / 65535.0f;
+                }
             }
         }
         return rgb;
@@ -470,19 +492,23 @@ public final class JxlOutput {
      * @param width the picture width in pixels
      * @param height the picture height in pixels
      * @return the picture
+     * @throws InterruptedException if the call was interrupted
      */
-    public static RgbaPicture toRgba8(float[][] rgb, float[] alpha, int width, int height) {
+    public static RgbaPicture toRgba8(float[][] rgb, float[] alpha, int width, int height) throws InterruptedException {
         var length = width * height;
         var pixels = new byte[length * 4];
         var bands = ParallelBands.bands(height, (long) length * 4);
-        ParallelBands.run(bands, band -> {
-            var from = ParallelBands.start(band, bands, height) * width;
-            var to = ParallelBands.start(band + 1, bands, height) * width;
-            for (var i = from; i < to; i++) {
-                pixels[4 * i] = (byte) toUnsigned8(rgb[0][i]);
-                pixels[4 * i + 1] = (byte) toUnsigned8(rgb[1][i]);
-                pixels[4 * i + 2] = (byte) toUnsigned8(rgb[2][i]);
-                pixels[4 * i + 3] = (byte) (alpha == null ? 255 : toUnsigned8(alpha[i]));
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
+            var first = ParallelBands.start(band, bands, height);
+            var last = ParallelBands.start(band + 1, bands, height);
+            for (var row = first; row < last; row++) {
+                ParallelBands.checkStop();
+                for (var i = row * width; i < (row + 1) * width; i++) {
+                    pixels[4 * i] = (byte) toUnsigned8(rgb[0][i]);
+                    pixels[4 * i + 1] = (byte) toUnsigned8(rgb[1][i]);
+                    pixels[4 * i + 2] = (byte) toUnsigned8(rgb[2][i]);
+                    pixels[4 * i + 3] = (byte) (alpha == null ? 255 : toUnsigned8(alpha[i]));
+                }
             }
         });
         return RgbaPicture.of(width, height, width * 4, pixels, alpha != null);
@@ -496,19 +522,24 @@ public final class JxlOutput {
      * @param width the picture width in pixels
      * @param height the picture height in pixels
      * @return the picture
+     * @throws InterruptedException if the call was interrupted
      */
-    public static Rgba16Picture toRgba16(float[][] rgb, float[] alpha, int width, int height) {
+    public static Rgba16Picture toRgba16(float[][] rgb, float[] alpha, int width, int height)
+            throws InterruptedException {
         var length = width * height;
         var pixels = new short[length * 4];
         var bands = ParallelBands.bands(height, (long) length * 4);
-        ParallelBands.run(bands, band -> {
-            var from = ParallelBands.start(band, bands, height) * width;
-            var to = ParallelBands.start(band + 1, bands, height) * width;
-            for (var i = from; i < to; i++) {
-                pixels[4 * i] = toUnsigned16(rgb[0][i]);
-                pixels[4 * i + 1] = toUnsigned16(rgb[1][i]);
-                pixels[4 * i + 2] = toUnsigned16(rgb[2][i]);
-                pixels[4 * i + 3] = alpha == null ? (short) 0xFFFF : toUnsigned16(alpha[i]);
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
+            var first = ParallelBands.start(band, bands, height);
+            var last = ParallelBands.start(band + 1, bands, height);
+            for (var row = first; row < last; row++) {
+                ParallelBands.checkStop();
+                for (var i = row * width; i < (row + 1) * width; i++) {
+                    pixels[4 * i] = toUnsigned16(rgb[0][i]);
+                    pixels[4 * i + 1] = toUnsigned16(rgb[1][i]);
+                    pixels[4 * i + 2] = toUnsigned16(rgb[2][i]);
+                    pixels[4 * i + 3] = alpha == null ? (short) 0xFFFF : toUnsigned16(alpha[i]);
+                }
             }
         });
         return Rgba16Picture.of(width, height, width * 4, pixels, alpha != null);

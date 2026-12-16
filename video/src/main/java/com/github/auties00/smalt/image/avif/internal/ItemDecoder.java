@@ -67,8 +67,7 @@ final class ItemDecoder {
      * @throws InterruptedException if the thread is interrupted
      */
     Av1Picture decodeItem(HeifProperty.Av1Configuration config, byte[] payload, int operatingPoint, int layer)
-            throws MediaException
-, InterruptedException {
+            throws MediaException, InterruptedException {
         context.reset();
         context.operatingPoint(operatingPoint);
         var selectsLayer = layer != HeifProperty.LayerSelector.ALL_LAYERS;

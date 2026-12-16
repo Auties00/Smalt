@@ -14,6 +14,7 @@ import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoder;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderOptions;
+import com.github.auties00.smalt.video.hevc.encoder.HevcPacketFormat;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderSpeed;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -124,6 +125,27 @@ class HevcInterruptTest {
         // a row of coding tree blocks of a 1080p picture takes a few milliseconds; the bound leaves room for a busy host
         assertTrue(slowest.get() < 500_000_000L, "an interrupted call took " + slowest.get() / 1_000_000
                 + " ms to stop");
+    }
+
+    @ParameterizedTest(name = "{0} threads")
+    @ValueSource(ints = {1, 4})
+    @DisplayName("an interrupt while a new sequence parameter set waits for the pictures in flight has no effect")
+    void formatChange(int threads) throws Exception {
+        if (threads > 1) {
+            Skip.unless(ParallelBands.enabled(), "env:threads", "picture jobs need helper threads");
+        }
+        var stream = formatChangeStream();
+        var expected = run(stream, 1, 0);
+        assertEquals(2 * FRAMES, expected.outputs().size());
+        var counted = run(stream, threads, 0);
+        assertEquals(expected.outputs(), counted.outputs());
+        var step = Math.max(1, counted.checks() / 60);
+        for (var point = 1; point <= counted.checks(); point += step) {
+            var actual = run(stream, threads, point);
+            assertTrue(actual.interrupts() <= 1, "interrupted at check " + point);
+            assertEquals(expected.outputs(), actual.outputs(), "on " + threads + " threads interrupted at check "
+                    + point);
+        }
     }
 
     @Test
@@ -259,6 +281,36 @@ class HevcInterruptTest {
             cached = built;
         }
         return built;
+    }
+
+    /**
+     * Encodes an Annex B stream whose second half changes the picture size at an IRAP picture, its parameter sets in
+     * band, so that the decoder waits for every picture in flight before it activates them.
+     */
+    private static Stream formatChangeStream() throws Exception {
+        var packets = new ArrayList<Packet>();
+        var options = HevcEncoderOptions.builder().frameRate(new Rational(25, 1)).timeBase(FRAME)
+                .speed(HevcEncoderSpeed.FASTEST).packetFormat(HevcPacketFormat.ANNEX_B).build();
+        var sizes = new int[][]{{WIDTH, HEIGHT}, {WIDTH / 2 + 16, HEIGHT / 2}};
+        for (var part = 0; part < sizes.length; part++) {
+            var width = sizes[part][0];
+            var height = sizes[part][1];
+            var first = part * FRAMES;
+            try (var encoder = new HevcEncoder(width, height, options)) {
+                var encoded = new ArrayList<Packet>();
+                for (var i = 0; i < FRAMES; i++) {
+                    Codecs.encode(encoder, new VideoFrame(picture(width, height, first + i), i, 1, false),
+                            encoded::add);
+                }
+                Codecs.finish(encoder, encoded::add);
+                for (var packet : encoded) {
+                    packets.add(packet.withTiming(packet.pts() + first, packet.dts() + first, packet.duration()));
+                }
+            }
+        }
+        var track = VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(FRAME).width(WIDTH).height(HEIGHT)
+                .build();
+        return new Stream(track, packets);
     }
 
     private static YuvPicture picture(int width, int height, int index) {

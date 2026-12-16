@@ -500,8 +500,7 @@ final class HuffmanScanDecoder {
      * sequential decode
      */
     private long decodeSpeculative(JpegScan scan, int scaleShift, int runCount, int[] window)
-            throws MediaException
-, InterruptedException {
+            throws MediaException, InterruptedException {
         var speculative = new SpeculativeScanDecoder(data, segments.start(0), segments.end(0), scan, dcTables, acTables,
                 limits);
         var mcus = (long) scan.mcusWide * scan.mcusHigh;

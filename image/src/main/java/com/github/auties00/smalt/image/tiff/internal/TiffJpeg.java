@@ -343,9 +343,10 @@ public final class TiffJpeg {
      * @return the samples
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the samples exceed the limits
+     * @throws InterruptedException if the call was interrupted
      */
     private static Samples decodeTwelveBit(JpegPlanes planes, MediaLimits limits, boolean ycbcrToRgb)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var frame = planes.frame();
         var width = planes.width();
         var height = planes.height();

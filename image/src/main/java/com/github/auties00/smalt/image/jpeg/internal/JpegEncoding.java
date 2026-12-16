@@ -64,9 +64,10 @@ public final class JpegEncoding {
      * beyond the precision's limit, or a lossless restart interval that is not a whole number of MCU rows
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, options, true);
     }
 
@@ -78,9 +79,10 @@ public final class JpegEncoding {
      * @param options the settings
      * @param baselineWriter whether {@link JpegWriter} may write a baseline frame
      * @return the JPEG file
+     * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, JpegEncoderOptions options, boolean baselineWriter)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var width = picture.width();
         var height = picture.height();
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {

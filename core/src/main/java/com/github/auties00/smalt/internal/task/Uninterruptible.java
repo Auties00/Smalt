@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.task;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -13,13 +14,15 @@ import java.util.concurrent.locks.LockSupport;
  * wait parks with {@link #park(Object)} or {@link #parkNanos(Object, long)}, which clear the interrupt status
  * so that the next park waits again instead of returning at once, and ORs their results; once the wait is
  * over it calls {@link #restore(boolean)}, so the computation returns normally with the interrupt status of
- * the thread set, as {@link java.util.concurrent.locks.Condition#awaitUninterruptibly()} specifies, and the
+ * the thread set, as {@link Condition#awaitUninterruptibly()} specifies, and the
  * caller's next blocking call sees the interrupt.
  *
  * <p>The same holds for a wait for a thread the module started to end, or for one to signal a latch, where the
  * wait is part of releasing a resource or of a computation that cannot report an interrupt: {@link #join(Thread)},
- * {@link #join(Thread, Duration)}, {@link #await(CountDownLatch)} and {@link #await(CountDownLatch, Duration)}.
- * This class is the one place where such a wait sets the interrupt status again.
+ * {@link #join(Thread, Duration)}, {@link #await(CountDownLatch)} and {@link #await(CountDownLatch, Duration)}; a
+ * timed wait on a condition that polls for a stop reports an interrupt with {@link #awaitNanos(Condition, long)}.
+ * This class is the one place where such a wait sets the interrupt status again, and where a computation that cannot
+ * be interrupted on its path runs ({@link #call}, {@link #run}).
  */
 public final class Uninterruptible {
     /**
@@ -60,13 +63,8 @@ public final class Uninterruptible {
      */
     public static void join(Thread thread) {
         var interrupted = false;
-        while (true) {
-            try {
-                thread.join();
-                break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
+        while (interruptedDuring(thread::join)) {
+            interrupted = true;
         }
         restore(interrupted);
     }
@@ -87,11 +85,7 @@ public final class Uninterruptible {
             if (remaining <= 0) {
                 break;
             }
-            try {
-                thread.join(Duration.ofNanos(remaining));
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
+            interrupted |= interruptedDuring(() -> thread.join(Duration.ofNanos(remaining)));
         }
         restore(interrupted);
         return !thread.isAlive();
@@ -104,13 +98,8 @@ public final class Uninterruptible {
      */
     public static void await(CountDownLatch latch) {
         var interrupted = false;
-        while (true) {
-            try {
-                latch.await();
-                break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
+        while (interruptedDuring(latch::await)) {
+            interrupted = true;
         }
         restore(interrupted);
     }
@@ -126,17 +115,77 @@ public final class Uninterruptible {
     public static boolean await(CountDownLatch latch, Duration timeout) {
         var interrupted = false;
         var deadline = System.nanoTime() + timeout.toNanos();
-        var reached = false;
-        while (true) {
-            try {
-                reached = latch.await(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        while (latch.getCount() > 0) {
+            var remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
                 break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
             }
+            interrupted |= interruptedDuring(() -> latch.await(remaining, TimeUnit.NANOSECONDS));
         }
         restore(interrupted);
-        return reached;
+        return latch.getCount() == 0;
+    }
+
+    /**
+     * Waits on a condition until it is signalled, the time elapses, or spuriously, as
+     * {@link Condition#awaitNanos(long)} does, but reports an interrupt instead of throwing it; the interrupt status
+     * is then clear, as after {@link #park(Object)}. The calling thread holds the condition's lock.
+     *
+     * @param condition the condition to wait on
+     * @param nanos the longest wait in nanoseconds
+     * @return whether the thread was interrupted
+     */
+    public static boolean awaitNanos(Condition condition, long nanos) {
+        return interruptedDuring(() -> condition.awaitNanos(nanos));
+    }
+
+    /**
+     * Runs a computation that declares {@link InterruptedException} because it is written for interruptible callers
+     * too, on a path where it checks no stop and waits for nothing that an interrupt ends, so that it cannot throw
+     * it: a picture a pool thread decodes whole, a buffer decoded outside any interruptible call.
+     *
+     * @param body the computation
+     * @param <T> the result type
+     * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
+     * @return the result of the computation
+     * @throws X if the computation fails with it
+     */
+    public static <T, X extends Exception> T call(ParallelBands.InterruptibleTask<? extends T, ? extends X> body)
+            throws X {
+        try {
+            return body.call();
+        } catch (InterruptedException impossible) {
+            throw new AssertionError("a computation that checks no stop was interrupted", impossible);
+        }
+    }
+
+    /**
+     * Runs a computation without a result as {@link #call} does.
+     *
+     * @param body the computation
+     * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
+     * @throws X if the computation fails with it
+     */
+    public static <X extends Exception> void run(ParallelBands.InterruptibleAction<? extends X> body) throws X {
+        Uninterruptible.<Void, X>call(() -> {
+            body.run();
+            return null;
+        });
+    }
+
+    /**
+     * Runs one wait that an interrupt ends with {@link InterruptedException}.
+     *
+     * @param wait the wait, which throws InterruptedException when an interrupt ends it
+     * @return whether an interrupt ended it; the interrupt status is then clear
+     */
+    private static boolean interruptedDuring(ParallelBands.InterruptibleAction<RuntimeException> wait) {
+        try {
+            wait.run();
+            return false;
+        } catch (InterruptedException exception) {
+            return true;
+        }
     }
 
     /**

@@ -476,10 +476,13 @@ filter and write back in separate methods to stay under the JIT node budget.
   - `<pre>` in comments;
   - a dangling doc comment (one followed by another doc comment);
   - a package named in `tools/notices` with no file carrying a `/* Ports ... */` header;
-  - in the code (comments and literals left out), the catches of `InterruptedException`, `RuntimeException`,
-    `Throwable` and `Exception` (alternatives of a multi-catch included), and `throw new IllegalArgumentException`
-    or `IllegalStateException` in an `internal` package other than `internal.check`; their baseline is the audited
-    set of sites after the exception migration, so a new one is fixed, not accepted;
+  - in the code (comments and literals left out), the catches of `InterruptedException` (but not one whose last
+    statement rethrows the caught exception: a call that undoes its effects before it reports the interrupt),
+    `RuntimeException`, `Throwable` and `Exception` (alternatives of a multi-catch included), and
+    `throw new IllegalArgumentException` or `IllegalStateException` in an `internal` package other than
+    `internal.check`; their baseline is the audited set of sites after the exception migration, so a new one is
+    fixed, not accepted (a computation that declares `InterruptedException` on a path where it cannot be interrupted
+    runs through `internal.task.Uninterruptible.call` or `run`);
   - with `--javadoc-log <log of the doclint-all run>`, every doclint warning or error of the exported API.
 - **Baseline.** `tools/lint/baseline.tsv` lists the accepted findings per rule and file. The lint fails when a file
   has more findings of a rule than the baseline allows; `python tools/lint/doclint.py --update` lowers the counts

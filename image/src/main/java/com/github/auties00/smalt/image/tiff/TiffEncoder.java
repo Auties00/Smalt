@@ -413,10 +413,11 @@ public final class TiffEncoder {
      * @param picture the picture to encode
      * @param pageOptions the settings of this page
      * @param out the output of the file
+     * @throws InterruptedException if the call was interrupted
      */
     private <X extends Exception, Y extends Exception> void addPage(Picture picture, TiffEncoderOptions pageOptions,
                                                                     Output<X, Y> out)
-            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y {
+            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {
@@ -515,9 +516,10 @@ public final class TiffEncoder {
      * @param picture the page
      * @param pageOptions the settings of the page
      * @return the page, then its levels from the largest to the smallest
+     * @throws InterruptedException if the call was interrupted
      */
     private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var levels = new ArrayList<Encoded>();
         var page = Samples.of(picture, pageOptions, little);
         levels.add(new Encoded(page, compress(page, pageOptions), false));
@@ -1764,8 +1766,9 @@ public final class TiffEncoder {
      * @param page the samples
      * @param pageOptions the settings of the page
      * @return the compressed chunks
+     * @throws InterruptedException if the call was interrupted
      */
-    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) {
+    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) throws InterruptedException {
         var compression = pageOptions.compression();
         var tiled = pageOptions.tileWidth().isPresent();
         var codec = compression == TiffCompression.JPEG;
@@ -1884,8 +1887,10 @@ public final class TiffEncoder {
      * @param page the samples of the page
      * @param options the settings of the streams
      * @return the stream
+     * @throws InterruptedException if the call was interrupted
      */
-    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options) {
+    private byte[] jpegStream(byte[] chunk, int width, int rows, Samples page, JpegEncoderOptions options)
+            throws InterruptedException {
         var channels = page.channels();
         var count = width * rows * channels;
         var cmyk = page.photometric() == 5;
@@ -1926,8 +1931,10 @@ public final class TiffEncoder {
      * @param format the subsampling of the page
      * @param jpeg the JPEG settings of the page
      * @return the stream
+     * @throws InterruptedException if the call was interrupted
      */
-    private static byte[] abbreviatedJpeg(RgbaPicture picture, ChromaFormat format, JpegEncoderOptions jpeg) {
+    private static byte[] abbreviatedJpeg(RgbaPicture picture, ChromaFormat format, JpegEncoderOptions jpeg)
+            throws InterruptedException {
         try {
             return JpegWriter.encodeAbbreviated(picture, jpeg.quality(), format, jpeg.optimizeHuffman(),
                     jpeg.restartInterval());

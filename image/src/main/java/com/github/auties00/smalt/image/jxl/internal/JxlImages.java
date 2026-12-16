@@ -83,8 +83,7 @@ public final class JxlImages {
      * @return the decoded image
      */
     public static DecodedImage decodeImage(JxlCodestream codestream, ImageDecoderOptions options)
-            throws MediaException
-, InterruptedException {
+            throws MediaException, InterruptedException {
         codestream.setRenderSpotColors(!keepsChannels(options));
         FrameImage canvas = null;
         if (options.minWidth() > 0 || options.minHeight() > 0) {
@@ -109,8 +108,7 @@ public final class JxlImages {
      * smaller rendition satisfies the hint
      */
     private static FrameImage reducedCanvas(JxlCodestream codestream, ImageDecoderOptions options)
-            throws MediaException
-, InterruptedException {
+            throws MediaException, InterruptedException {
         var header = codestream.header();
         var minWidth = options.minWidth();
         var minHeight = options.minHeight();
@@ -156,10 +154,10 @@ public final class JxlImages {
      * @param canvas the canvas, in the output color space
      * @param options the decoding options
      * @return the decoded image
+     * @throws InterruptedException if the call was interrupted
      */
     public static DecodedImage image(JxlCodestream codestream, FrameImage canvas, ImageDecoderOptions options)
-            throws MediaException
-            {
+            throws MediaException, InterruptedException {
         var header = codestream.header();
         var container = codestream.container();
         var orientation = Orientation.ofExif(header.orientation());

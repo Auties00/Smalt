@@ -35,13 +35,13 @@ final class SbRowWavefront {
     /**
      * The number of busy-wait iterations before a waiting participant blocks.
      */
+    private static final int SPINS = 256;
+
     /**
      * How long a blocked participant waits before it looks for a stop again, in nanoseconds; a publication of its
      * unit, or an abort, wakes it earlier.
      */
     private static final long STOP_POLL_NANOS = 1_000_000;
-
-    private static final int SPINS = 256;
 
     /**
      * The distance in ints between the counters of consecutive units: one cache line.
@@ -343,9 +343,7 @@ final class SbRowWavefront {
                 if (aborted.get() || ParallelBands.stopRequested()) {
                     throw Aborted.INSTANCE;
                 }
-                try {
-                    published[unit].awaitNanos(STOP_POLL_NANOS);
-                } catch (InterruptedException interrupt) {
+                if (Uninterruptible.awaitNanos(published[unit], STOP_POLL_NANOS)) {
                     interrupted |= !ParallelBands.stopOnInterrupt();
                 }
             }

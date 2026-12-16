@@ -33,6 +33,12 @@ public final class ColorConverter {
     private static final double[] D65 = {0.3127, 0.329};
 
     /**
+     * The number of samples converted between two checks for an interrupt of the call
+     * ({@link ParallelBands#checkStop()}): a unit of work of the conversion.
+     */
+    private static final int STOP_STEP = 1 << 14;
+
+    /**
      * Prevents instantiation.
      */
     private ColorConverter() {
@@ -64,8 +70,10 @@ public final class ColorConverter {
      * @param image the image header
      * @param target the target encoding, RGB or gray
      * @return the number of output channels: 3, or 1 for gray (left in plane 0)
+     * @throws InterruptedException if the call was interrupted; the planes are then partly converted
      */
-    public static int xybToTarget(float[][] planes, int length, ImageHeader image, ColorEncoding target) {
+    public static int xybToTarget(float[][] planes, int length, ImageHeader image, ColorEncoding target)
+            throws InterruptedException {
         return xybToTarget(planes, length, image, target, null);
     }
 
@@ -79,9 +87,11 @@ public final class ColorConverter {
      * @param target the target encoding, RGB or gray
      * @param linear the step to run on the linear planes, or {@code null} for none
      * @return the number of output channels: 3, or 1 for gray (left in plane 0)
+     * @throws InterruptedException if the call was interrupted; the planes are then partly converted
      */
     public static int xybToTarget(float[][] planes, int length, ImageHeader image, ColorEncoding target,
-                                  Runnable linear) {
+                                  ParallelBands.InterruptibleAction<RuntimeException> linear)
+            throws InterruptedException {
         var oim = image.opsinInverse();
         var itScale = 255.0f / image.toneMapping().intensityTarget();
         var bias = oim.opsinBias();
@@ -104,30 +114,34 @@ public final class ColorConverter {
         var pb = planes[2];
         var t = toTarget == null ? null : toFloats(toTarget);
         var bands = ParallelBands.bands(Math.max(1, length >> 12), length);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var from = (int) ((long) length * band / bands);
             var to = (int) ((long) length * (band + 1) / bands);
-            for (var i = from; i < to; i++) {
-                var gl = py[i] + px[i] - cbrt[0];
-                var gm = py[i] - px[i] - cbrt[1];
-                var gs = pb[i] - cbrt[2];
-                var l = (gl * gl * gl + bias[0]) * itScale;
-                var mm = (gm * gm * gm + bias[1]) * itScale;
-                var s = (gs * gs * gs + bias[2]) * itScale;
-                var r = m[0] * l + m[1] * mm + m[2] * s;
-                var g = m[3] * l + m[4] * mm + m[5] * s;
-                var bl = m[6] * l + m[7] * mm + m[8] * s;
-                if (t != null) {
-                    var r2 = t[0] * r + t[1] * g + t[2] * bl;
-                    var g2 = t[3] * r + t[4] * g + t[5] * bl;
-                    var b2 = t[6] * r + t[7] * g + t[8] * bl;
-                    r = r2;
-                    g = g2;
-                    bl = b2;
+            for (int start = from, end; start < to; start = end) {
+                ParallelBands.checkStop();
+                end = start + Math.min(STOP_STEP, to - start);
+                for (var i = start; i < end; i++) {
+                    var gl = py[i] + px[i] - cbrt[0];
+                    var gm = py[i] - px[i] - cbrt[1];
+                    var gs = pb[i] - cbrt[2];
+                    var l = (gl * gl * gl + bias[0]) * itScale;
+                    var mm = (gm * gm * gm + bias[1]) * itScale;
+                    var s = (gs * gs * gs + bias[2]) * itScale;
+                    var r = m[0] * l + m[1] * mm + m[2] * s;
+                    var g = m[3] * l + m[4] * mm + m[5] * s;
+                    var bl = m[6] * l + m[7] * mm + m[8] * s;
+                    if (t != null) {
+                        var r2 = t[0] * r + t[1] * g + t[2] * bl;
+                        var g2 = t[3] * r + t[4] * g + t[5] * bl;
+                        var b2 = t[6] * r + t[7] * g + t[8] * bl;
+                        r = r2;
+                        g = g2;
+                        bl = b2;
+                    }
+                    px[i] = r;
+                    py[i] = g;
+                    pb[i] = bl;
                 }
-                px[i] = r;
-                py[i] = g;
-                pb[i] = bl;
             }
         });
         if (gray) {
@@ -136,8 +150,12 @@ public final class ColorConverter {
             var kr = (float) adapt[3];
             var kg = (float) adapt[4];
             var kb = (float) adapt[5];
-            for (var i = 0; i < length; i++) {
-                px[i] = kr * px[i] + kg * py[i] + kb * pb[i];
+            for (int start = 0, end; start < length; start = end) {
+                ParallelBands.checkStop();
+                end = start + Math.min(STOP_STEP, length - start);
+                for (var i = start; i < end; i++) {
+                    px[i] = kr * px[i] + kg * py[i] + kb * pb[i];
+                }
             }
             if (linear != null) {
                 linear.run();
@@ -173,15 +191,20 @@ public final class ColorConverter {
      * @param y the Y plane, replaced by green
      * @param cr the Cr plane, replaced by blue
      * @param length the number of samples
+     * @throws InterruptedException if the call was interrupted; the planes are then partly converted
      */
-    public static void ycbcrToRgb(float[] cb, float[] y, float[] cr, int length) {
-        for (var i = 0; i < length; i++) {
-            var vcb = cb[i];
-            var vy = y[i] + 128.0f / 255.0f;
-            var vcr = cr[i];
-            cb[i] = Math.fma(vcr, 1.402f, vy);
-            y[i] = Math.fma(vcb, -0.114f * 1.772f / 0.587f, Math.fma(vcr, -0.299f * 1.402f / 0.587f, vy));
-            cr[i] = Math.fma(vcb, 1.772f, vy);
+    public static void ycbcrToRgb(float[] cb, float[] y, float[] cr, int length) throws InterruptedException {
+        for (int start = 0, end; start < length; start = end) {
+            ParallelBands.checkStop();
+            end = start + Math.min(STOP_STEP, length - start);
+            for (var i = start; i < end; i++) {
+                var vcb = cb[i];
+                var vy = y[i] + 128.0f / 255.0f;
+                var vcr = cr[i];
+                cb[i] = Math.fma(vcr, 1.402f, vy);
+                y[i] = Math.fma(vcb, -0.114f * 1.772f / 0.587f, Math.fma(vcr, -0.299f * 1.402f / 0.587f, vy));
+                cr[i] = Math.fma(vcb, 1.772f, vy);
+            }
         }
     }
 
@@ -193,8 +216,10 @@ public final class ColorConverter {
      * @param length the number of samples per plane
      * @param target the encoding
      * @param intensityTarget the luminance of linear 1.0, in candelas per square meter
+     * @throws InterruptedException if the call was interrupted; the planes are then partly encoded
      */
-    public static void encode(float[][] planes, int channels, int length, ColorEncoding target, float intensityTarget) {
+    public static void encode(float[][] planes, int channels, int length, ColorEncoding target, float intensityTarget)
+            throws InterruptedException {
         var tf = target.transfer();
         if (tf == ColorEncoding.TF_LINEAR || tf == ColorEncoding.TF_UNKNOWN) {
             return;
@@ -205,10 +230,11 @@ public final class ColorConverter {
         }
         var chunks = Math.max(1, length >> 14);
         var bands = ParallelBands.bands(chunks * channels, (long) length * channels * 16);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var from = ParallelBands.start(band, bands, chunks * channels);
             var to = ParallelBands.start(band + 1, bands, chunks * channels);
             for (var chunk = from; chunk < to; chunk++) {
+                ParallelBands.checkStop();
                 var plane = planes[chunk / chunks];
                 var start = (int) ((long) (chunk % chunks) * length / chunks);
                 var end = (int) ((long) (chunk % chunks + 1) * length / chunks);
@@ -233,20 +259,25 @@ public final class ColorConverter {
      * @param lg the green luminance coefficient
      * @param lb the blue luminance coefficient
      * @param intensityTarget the display peak
+     * @throws InterruptedException if the call was interrupted; the planes are then partly mapped
      */
     private static void hlgInverseOotf(float[][] planes, int length, float lr, float lg, float lb,
-                                       float intensityTarget) {
+                                       float intensityTarget) throws InterruptedException {
         if (intensityTarget >= 295 && intensityTarget <= 305) {
             return;
         }
         var gamma = 1.2 * StrictMath.pow(1.111, StrictMath.log(intensityTarget / 1e3) / StrictMath.log(2));
         var exponent = (1 - gamma) / gamma;
-        for (var i = 0; i < length; i++) {
-            var mixed = planes[0][i] * lr + planes[1][i] * lg + planes[2][i] * lb;
-            var mult = (float) StrictMath.pow(mixed, exponent);
-            planes[0][i] *= mult;
-            planes[1][i] *= mult;
-            planes[2][i] *= mult;
+        for (int start = 0, end; start < length; start = end) {
+            ParallelBands.checkStop();
+            end = start + Math.min(STOP_STEP, length - start);
+            for (var i = start; i < end; i++) {
+                var mixed = planes[0][i] * lr + planes[1][i] * lg + planes[2][i] * lb;
+                var mult = (float) StrictMath.pow(mixed, exponent);
+                planes[0][i] *= mult;
+                planes[1][i] *= mult;
+                planes[2][i] *= mult;
+            }
         }
     }
 

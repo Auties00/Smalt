@@ -1161,6 +1161,11 @@ public final class HevcDecoderEngine {
                 independent != null && sameLayer ? independent : null, sliceLayer(layerId));
         if (header.firstSliceSegmentInPic && !continuesPlanes(header, state)) {
             finishPictureDeferred();
+            if (parallel && waitsForAllPictures(header, layerId)) {
+                // the start of the picture waits for every picture in flight: done here, where an interrupt leaves
+                // the NAL unit to be fed again, and without making a picture due earlier
+                settleAll();
+            }
             startPicture(state, header);
         } else if (current == null || skipping || currentLayer != state) {
             return;
@@ -1458,6 +1463,28 @@ public final class HevcDecoderEngine {
             starts[k] = (int) start;
         }
         return starts;
+    }
+
+    /**
+     * Returns whether starting a picture waits for every picture in flight: when its picture parameter set was active
+     * for another sequence parameter set ({@link #activate}), and, in a multi-layer stream, when it resets the picture
+     * order count, or when it is the first picture of an access unit above a base layer that comes from outside the
+     * stream (an over-approximation of the resets and external base pictures that wait).
+     *
+     * @param header the header of the picture's first slice segment
+     * @param layerId the {@code nuh_layer_id} of the picture
+     * @return whether the start of the picture may wait for every picture in flight
+     */
+    private boolean waitsForAllPictures(HevcSliceHeader header, int layerId) {
+        if (!header.pps.isActiveFor(header.sps)) {
+            return true;
+        }
+        if (!multiLayer) {
+            return false;
+        }
+        var firstInAccessUnit = accessUnitLayer < 0 || layerId <= accessUnitLayer;
+        return header.pocResetIdc != 0
+                || firstInAccessUnit && layerId > 0 && planVps != null && !planVps.baseLayerInternal;
     }
 
     /**

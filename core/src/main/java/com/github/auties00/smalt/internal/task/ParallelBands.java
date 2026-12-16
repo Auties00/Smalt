@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.task;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.Checks;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -506,10 +507,7 @@ public final class ParallelBands {
      * @throws IllegalArgumentException if {@code checks} is not positive
      */
     public static void interruptAt(int checks) {
-        if (checks <= 0) {
-            throw new IllegalArgumentException("checks must be positive: " + checks);
-        }
-        LOCAL.get().countdown = checks;
+        LOCAL.get().countdown = Checks.positive("checks", checks);
     }
 
     /**

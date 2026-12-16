@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.Arrays;
 import java.util.Queue;
@@ -268,11 +269,7 @@ final class PictureDecoder implements IntConsumer {
      */
     private MediaException colorPlaneWhole(PictureJob job, int plane) throws MediaException {
         slices.stoppable(false);
-        try {
-            return colorPlane(job, plane, false);
-        } catch (InterruptedException impossible) {
-            throw new AssertionError("a plane decoded whole was interrupted", impossible);
-        }
+        return Uninterruptible.call(() -> colorPlane(job, plane, false));
     }
 
     /**

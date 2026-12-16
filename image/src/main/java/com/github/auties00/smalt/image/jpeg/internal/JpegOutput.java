@@ -17,6 +17,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 /**
  * Turns decoded component planes into a {@link Picture}.
@@ -147,9 +148,11 @@ public final class JpegOutput {
      * @param colorSpace the frame's color space
      * @param limits the resource bounds checked before every allocation
      * @return a {@link YuvPicture} for gray and YCbCr frames, an {@link RgbaPicture} otherwise
+     * @throws InterruptedException if the call was interrupted
      */
     public static Picture toPicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         return switch (colorSpace) {
             case GRAY, YCBCR -> toYuv(planes, colorSpace, limits);
             case RGB -> toRgba(planes, false, limits);
@@ -172,9 +175,11 @@ public final class JpegOutput {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the color space is another one
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] interleaved(JpegPlanes planes, JpegColorSpace colorSpace, boolean rgb, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -183,6 +188,7 @@ public final class JpegOutput {
             var plane = planes.plane(0);
             var stride = planes.stride(0);
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 System.arraycopy(plane, y * stride, gray, y * width, width);
             }
             return gray;
@@ -202,6 +208,7 @@ public final class JpegOutput {
         var samples = new byte[width * height * 3];
         var out = 0;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < width; x++) {
                 var c0 = p0[y * s0 + x] & 0xFF;
                 var c1 = p1[y * s1 + x] & 0xFF;
@@ -247,9 +254,10 @@ public final class JpegOutput {
      * @throws IllegalArgumentException if the layout's channel count is not the component count
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Channel8Picture toChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var count = planes.frame().components.length;
         if (layout.count() != count) {
             throw new IllegalArgumentException(layout + " does not have " + count + " channels");
@@ -263,6 +271,7 @@ public final class JpegOutput {
             var plane = fullPlane(planes, c);
             var stride = fullStride(planes, c);
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 var in = y * stride;
                 var out = y * width * count + c;
                 for (var x = 0; x < width; x++) {
@@ -285,9 +294,10 @@ public final class JpegOutput {
      * @throws IllegalArgumentException if the layout's channel count is not the component count
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Channel16Picture toWideChannels(JpegPlanes planes, PixelLayout layout, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var frame = planes.frame();
         var count = frame.components.length;
         if (layout.count() != count) {
@@ -305,6 +315,7 @@ public final class JpegOutput {
             var plane = direct ? planes.widePlane(c) : fullResolutionWide(planes, c);
             var stride = direct ? planes.stride(c) : width;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 var in = y * stride;
                 var out = y * width * count + c;
                 for (var x = 0; x < width; x++) {
@@ -331,9 +342,11 @@ public final class JpegOutput {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the color space is CMYK or YCCK
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Picture toWidePicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var width = planes.width();
         var height = planes.height();
         var frame = planes.frame();
@@ -375,6 +388,7 @@ public final class JpegOutput {
                     var plane = direct ? planes.widePlane(c) : fullResolutionWide(planes, c);
                     var planeStride = direct ? planes.stride(c) : width;
                     for (var y = 0; y < height; y++) {
+                        ParallelBands.checkStop();
                         var in = y * planeStride;
                         var out = y * stride + c;
                         for (var x = 0; x < width; x++) {
@@ -383,6 +397,7 @@ public final class JpegOutput {
                     }
                 }
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     var out = y * stride + 3;
                     for (var x = 0; x < width; x++) {
                         pixels[out + 4 * x] = (short) 0xFFFF;
@@ -402,8 +417,9 @@ public final class JpegOutput {
      * @param planes the {@linkplain JpegPlanes#wide() wide} planes
      * @param component the frame component index
      * @return the samples with a tight stride equal to the picture width
+     * @throws InterruptedException if the call was interrupted
      */
-    public static short[] fullResolutionWide(JpegPlanes planes, int component) {
+    public static short[] fullResolutionWide(JpegPlanes planes, int component) throws InterruptedException {
         var frame = planes.frame();
         var info = frame.components[component];
         return Upsampler.upsample(planes.widePlane(component), planes.stride(component),
@@ -421,9 +437,11 @@ public final class JpegOutput {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the color space is neither gray nor YCbCr
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static YuvPicture toYuv(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var width = planes.width();
         var height = planes.height();
         if (colorSpace == JpegColorSpace.GRAY) {
@@ -503,8 +521,9 @@ public final class JpegOutput {
      * @param planes the decoded planes
      * @param component the frame component index
      * @return the samples with a tight stride equal to the picture width
+     * @throws InterruptedException if the call was interrupted
      */
-    private static byte[] fullResolution(JpegPlanes planes, int component) {
+    private static byte[] fullResolution(JpegPlanes planes, int component) throws InterruptedException {
         var frame = planes.frame();
         var info = frame.components[component];
         return Upsampler.upsample(planes.plane(component), planes.stride(component),
@@ -530,8 +549,9 @@ public final class JpegOutput {
      * @param component the frame component index
      * @return the full-resolution samples; the stride is the plane stride when no upsampling was
      * needed and the picture width otherwise, see {@link #fullStride}
+     * @throws InterruptedException if the call was interrupted
      */
-    private static byte[] fullPlane(JpegPlanes planes, int component) {
+    private static byte[] fullPlane(JpegPlanes planes, int component) throws InterruptedException {
         var frame = planes.frame();
         var info = frame.components[component];
         if (info.h == frame.hMax && info.v == frame.vMax) {
@@ -560,9 +580,10 @@ public final class JpegOutput {
      * @param cmyk whether the frame is inverted CMYK rather than RGB
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
+     * @throws InterruptedException if the call was interrupted
      */
     private static RgbaPicture toRgba(JpegPlanes planes, boolean cmyk, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var width = planes.width();
         var height = planes.height();
         LimitChecks.checkAllocation(limits, (long) width * height * 4);
@@ -577,6 +598,7 @@ public final class JpegOutput {
         var p3 = cmyk ? fullPlane(planes, 3) : null;
         var s3 = cmyk ? fullStride(planes, 3) : 0;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var out = y * width * 4;
             for (var x = 0; x < width; x++) {
                 var c0 = p0[y * s0 + x] & 0xFF;
@@ -604,9 +626,10 @@ public final class JpegOutput {
      * @param planes the decoded planes
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
+     * @throws InterruptedException if the call was interrupted
      */
     private static RgbaPicture ycckToRgba(JpegPlanes planes, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         var width = planes.width();
         var height = planes.height();
         LimitChecks.checkAllocation(limits, (long) width * height * 4);
@@ -621,6 +644,7 @@ public final class JpegOutput {
         var s2 = fullStride(planes, 2);
         var s3 = fullStride(planes, 3);
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var out = y * width * 4;
             for (var x = 0; x < width; x++) {
                 var cmy = ycckToCmy(p0[y * s0 + x] & 0xFF, p1[y * s1 + x] & 0xFF, p2[y * s2 + x] & 0xFF);
@@ -650,9 +674,11 @@ public final class JpegOutput {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the frame is neither CMYK nor YCCK
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] toCmyk(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (colorSpace != JpegColorSpace.CMYK && colorSpace != JpegColorSpace.YCCK) {
             throw new MediaException.Unsupported.Feature("jpeg " + colorSpace.name().toLowerCase() + " color space",
                     "a JPEG coded as " + colorSpace + " has no CMYK form");
@@ -671,6 +697,7 @@ public final class JpegOutput {
         var s3 = fullStride(planes, 3);
         var ycck = colorSpace == JpegColorSpace.YCCK;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var o = y * width * 4;
             for (var x = 0; x < width; x++) {
                 var c0 = p0[y * s0 + x] & 0xFF;

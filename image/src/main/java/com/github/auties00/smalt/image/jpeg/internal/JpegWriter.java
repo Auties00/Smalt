@@ -221,11 +221,12 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     private JpegWriter(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, int restartInterval,
                        List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0, boolean quantTables,
                        boolean huffmanTables, int threads)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         this.width = picture.width();
         this.height = picture.height();
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -309,9 +310,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encode(Picture picture, int quality, ChromaFormat format, boolean optimize, int restartInterval,
-                                byte[] iccProfile) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                                byte[] iccProfile)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, optimize, restartInterval, iccProfile,
                 JFIF);
@@ -335,10 +338,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, byte[] iccProfile, byte[] app0) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, lumaTable, chromaTable, format, optimize, restartInterval, List.of(), iccProfile, app0);
     }
 
@@ -360,10 +364,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, lumaTable, chromaTable, format, restartInterval, metadataSegments, iccProfile,
                 app0, true, true, 0).encode(optimize);
     }
@@ -389,10 +394,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encodeMotion(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                       int restartInterval, byte[] app0, boolean huffmanTables, int threads)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(),
                 null, app0 == null ? JFIF : app0, true, huffmanTables, threads).encode(optimize);
@@ -413,10 +419,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encodeAbbreviated(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                            int restartInterval) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(), null, null,
                 false, optimize, 0).encode(optimize);

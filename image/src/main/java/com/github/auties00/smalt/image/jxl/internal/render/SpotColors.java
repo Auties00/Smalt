@@ -77,8 +77,10 @@ public final class SpotColors {
      * @param colorChannels the number of color planes, 1 or 3; nothing is blended for any other count
      * @param length the number of samples per plane
      * @param image the image header
+     * @throws InterruptedException if the call was interrupted; the planes are then partly blended
      */
-    public static void mix(float[][] planes, int colorChannels, int length, ImageHeader image) {
+    public static void mix(float[][] planes, int colorChannels, int length, ImageHeader image)
+            throws InterruptedException {
         mix(planes, colorChannels, colorChannels, length, image);
     }
 
@@ -93,8 +95,10 @@ public final class SpotColors {
      * @param firstExtra the index of the first extra channel in {@code planes}, at least {@code colorChannels}
      * @param length the number of samples per plane
      * @param image the image header
+     * @throws InterruptedException if the call was interrupted; the planes are then partly blended
      */
-    public static void mix(float[][] planes, int colorChannels, int firstExtra, int length, ImageHeader image) {
+    public static void mix(float[][] planes, int colorChannels, int firstExtra, int length, ImageHeader image)
+            throws InterruptedException {
         if (colorChannels != 1 && colorChannels != 3) {
             return;
         }
@@ -102,23 +106,28 @@ public final class SpotColors {
         var count = Math.min(infos.size(), planes.length - firstExtra);
         var chunks = Math.max(1, length >> 14);
         var bands = ParallelBands.bands(chunks, (long) length * colorChannels * count);
-        ParallelBands.run(bands, band -> {
-            var from = (int) ((long) length * ParallelBands.start(band, bands, chunks) / chunks);
-            var to = (int) ((long) length * ParallelBands.start(band + 1, bands, chunks) / chunks);
-            for (var e = 0; e < count; e++) {
-                var info = infos.get(e);
-                var spot = info.spotColor();
-                if (info.type() != ExtraChannelInfo.TYPE_SPOT_COLOR || spot == null) {
-                    continue;
-                }
-                var weights = planes[firstExtra + e];
-                var solidity = spot[3];
-                for (var c = 0; c < colorChannels; c++) {
-                    var plane = planes[c];
-                    var color = spot[c];
-                    for (var i = from; i < to; i++) {
-                        var mix = solidity * weights[i];
-                        plane[i] = mix * color + (1.0f - mix) * plane[i];
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
+            var last = ParallelBands.start(band + 1, bands, chunks);
+            for (var chunk = ParallelBands.start(band, bands, chunks); chunk < last; chunk++) {
+                // a chunk is a unit of work: every spot color is blended into it before the next
+                ParallelBands.checkStop();
+                var from = (int) ((long) length * chunk / chunks);
+                var to = (int) ((long) length * (chunk + 1) / chunks);
+                for (var e = 0; e < count; e++) {
+                    var info = infos.get(e);
+                    var spot = info.spotColor();
+                    if (info.type() != ExtraChannelInfo.TYPE_SPOT_COLOR || spot == null) {
+                        continue;
+                    }
+                    var weights = planes[firstExtra + e];
+                    var solidity = spot[3];
+                    for (var c = 0; c < colorChannels; c++) {
+                        var plane = planes[c];
+                        var color = spot[c];
+                        for (var i = from; i < to; i++) {
+                            var mix = solidity * weights[i];
+                            plane[i] = mix * color + (1.0f - mix) * plane[i];
+                        }
                     }
                 }
             }

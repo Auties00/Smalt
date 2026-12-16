@@ -589,14 +589,17 @@ final class TiffImages<X extends Exception, Y extends Exception> {
         var width = raw.width();
         var height = raw.height();
         var bands = ParallelBands.bands(height, 32L * width * height);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var top = ParallelBands.start(band, bands, height);
             var bottom = ParallelBands.start(band + 1, bands, height);
-            var start = top * width * 4;
-            var end = bottom * width * 4;
-            transform.transform(samples, start, 4, samples, start, 4, (bottom - top) * width);
-            for (var i = start + 3; i < end; i += 4) {
-                samples[i] = (byte) 0xFF;
+            for (var row = top; row < bottom; row++) {
+                // a row is a unit of work; the transform converts each pixel alone
+                ParallelBands.checkStop();
+                var start = row * width * 4;
+                transform.transform(samples, start, 4, samples, start, 4, width);
+                for (var i = start + 3; i < start + width * 4; i += 4) {
+                    samples[i] = (byte) 0xFF;
+                }
             }
         });
         return RgbaPicture.of(width, height, width * 4, samples, false);

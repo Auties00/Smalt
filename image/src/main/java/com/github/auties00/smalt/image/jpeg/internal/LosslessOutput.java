@@ -206,9 +206,11 @@ public final class LosslessOutput {
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.Malformed if a header is invalid
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Channel16Picture decodeCmyk(JpegReader reader, boolean inverted, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -242,9 +244,11 @@ public final class LosslessOutput {
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.Malformed if a header is invalid
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Picture decodePicture(JpegReader reader, JpegColorSpace colorSpace, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -342,9 +346,11 @@ public final class LosslessOutput {
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      * @throws MediaException.Malformed if a header is invalid
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     public static Channel16Picture decodeChannels(JpegReader reader, PixelLayout layout, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var jpeg = reader.openLossless();
         var frame = reader.frame();
         var width = frame.width;
@@ -374,9 +380,10 @@ public final class LosslessOutput {
      * @param frame the frame header
      * @param limits the resource bounds checked before every allocation
      * @param sink receives the rows
+     * @throws InterruptedException if the call was interrupted
      */
     private static void decodeRows(LosslessSamples jpeg, JpegFrame frame, MediaLimits limits, LosslessJpeg.RowSink sink)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         if (jpeg.streamsRows()) {
             jpeg.decode(sink);
             return;
