@@ -208,7 +208,14 @@ class JavaSoundCaptureTest {
             var line = (TargetDataLine) mixer.getLine(new DataLine.Info(TargetDataLine.class, format));
             var events = new CopyOnWriteArrayList<LineEvent.Type>();
             line.addLineListener(event -> events.add(event.getType()));
-            line.open(format, 16_000);
+            try {
+                line.open(format, 16_000);
+            } catch (LineUnavailableException exception) {
+                // ALSA lists its default device on a machine without a sound card, where opening it finds no device
+                Skip.unlessDevice(!(exception.getCause() instanceof CaptureException.DeviceUnavailable), "audio-input",
+                        "the default input is not connected: " + exception.getCause().getMessage());
+                throw exception;
+            }
             try {
                 assertTrue(line.isOpen());
                 assertEquals(format.toString(), line.getFormat().toString());

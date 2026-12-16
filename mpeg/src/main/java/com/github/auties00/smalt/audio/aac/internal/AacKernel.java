@@ -116,7 +116,9 @@ public interface AacKernel {
      * Returns the squared error of quantizing a run of magnitudes at a scalefactor:
      * the sum of {@code (magnitude[i] - q^(4/3) * step)^2} with
      * {@code q = (int) (power34[i] * inverseStep + ROUNDING)}, clamped below
-     * {@link Dequantizer#POW43_SIZE}.
+     * {@link Dequantizer#POW43_SIZE}. Implementations must add the terms in the order of
+     * {@link ScalarAacKernel#distortion}, whatever their vector width, so that the result is the same
+     * float everywhere.
      *
      * @param magnitude   the magnitudes
      * @param power34     their 3/4 powers
@@ -130,7 +132,9 @@ public interface AacKernel {
     float distortion(float[] magnitude, float[] power34, int[] scratch, int from, int to, float inverseStep, float step);
 
     /**
-     * Returns the sum of squares of a run of values.
+     * Returns the sum of squares of a run of values. Implementations must add the terms in the order of
+     * {@link ScalarAacKernel#energy}, whatever their vector width, so that the result is the same float
+     * everywhere.
      *
      * @param x    the values
      * @param from the first index
@@ -184,6 +188,8 @@ public interface AacKernel {
 
     /**
      * Returns the dot product {@code sum a[aOffset + i] * b[bOffset + i]} for {@code i < length}.
+     * Implementations must add the terms in the order of {@link ScalarAacKernel#dot}, whatever their
+     * vector width, so that the result is the same float everywhere.
      *
      * @param a       the first vector
      * @param aOffset the index of its first element

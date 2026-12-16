@@ -55,7 +55,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -118,7 +119,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -181,7 +183,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -200,7 +203,7 @@ jobs:
         id: test
         shell: bash
         run: >
-          mvn -B -ntp -fae -pl kernel-lint,core,image,audio,video,mpeg,capture,it verify
+          mvn -B -ntp -fae -pl it -am verify
           -Dtest='**/*KernelGuardTest,**/KernelGuardSelfTest,**/JitStressTest' -Dsurefire.failIfNoSpecifiedTests=false
           -Dsmalt.jit.scenarios=nightly -Dsmalt.jit.stress=true
 
@@ -258,7 +261,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -307,7 +311,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -360,7 +365,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -398,6 +404,8 @@ jobs:
         with:
           website: jdk.java.net
           release: EA
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -450,7 +458,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -511,7 +520,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -632,7 +642,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -720,7 +731,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -803,7 +815,7 @@ jobs:
   # the scalar twins and each system's own tests.
   skip-cover:
     name: skips run elsewhere
-    needs: [full-conformance, arm64, argon, opt-in, opt-in-windows, capture, weekly-full]
+    needs: [full-conformance, arm64, kernel-jit, argon, opt-in, opt-in-windows, capture, weekly-full]
     if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15

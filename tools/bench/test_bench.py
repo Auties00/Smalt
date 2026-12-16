@@ -78,6 +78,9 @@ class ManifestTest(unittest.TestCase):
             ['a', 'core', 'ab', '-', '-', '(', '-'],
             ['a', 'core', 'ab', '-', '-', 'X', 'x'],
             ['a', 'core', 'ab', '-', '-', 'X', 'x='],
+            ['a', 'core', 'ab', '-', '-', 'X', '-', ''],
+            ['a', 'core', 'ab', '-', '-', 'X', '-', 'smalt.simd=false'],
+            ['a', 'core', 'ab', '-', '-', 'X', '-', '-Dx=1', '-Dy=2'],
         ]
         for row in bad:
             with self.subTest(row=row), self.assertRaises(bench.BenchError):
@@ -97,6 +100,12 @@ class ManifestTest(unittest.TestCase):
         # The row's warm-up is a floor: a longer one asked for on the command line wins.
         settings.warmup = 20
         self.assertIn('20', bench.jmh_command(['java'], [], 'cp', row, [], settings, 'out.json'))
+
+    def test_row_options_follow_the_other_jvm_options(self):
+        row = bench.parse_manifest(manifest(['a', 'it', 'ab', '-', '-', 'X', '-', '-Dsmalt.simd=false -Xint']))[0]
+        settings = argparse.Namespace(warmup=5, iterations=8, time='1')
+        command = bench.jmh_command(['java'], ['-Dsmalt.simd=true'], 'cp', row, [], settings, 'out.json')
+        self.assertEqual(['java', '-Dsmalt.simd=true', '-Dsmalt.simd=false', '-Xint', '-cp', 'cp'], command[:6])
 
     def test_select_rows(self):
         rows = bench.parse_manifest(manifest(['a', 'core', 'ab', '-', '-', 'X', '-'],
@@ -433,6 +442,18 @@ class EndToEndTest(unittest.TestCase):
                          [entry['name'] for entry in store])
         self.assertEqual({'ns/op'}, {entry['unit'] for entry in store})
         self.assertTrue(all(9e6 < entry['value'] < 11e6 for entry in store))
+
+    def test_ab_keeps_a_row_with_jvm_options_apart(self):
+        with open(self.manifest, 'w', encoding='utf-8') as handle:
+            handle.write(manifest(['fake', 'mod', 'ab', '-', '-', r'\.FakeBenchmark\.', 'n=1'],
+                                  ['fake-x', 'mod', 'ab', '-', '-', r'\.FakeBenchmark\.', 'n=1', '-Dx=1']))
+        status, _, out = self.ab()
+        self.assertEqual(0, status)
+        with open(os.path.join(out, 'ab-report.json'), encoding='utf-8') as handle:
+            report = json.load(handle)
+        self.assertEqual(['com.example.FakeBenchmark.op n=1', 'com.example.FakeBenchmark.op n=1 [-Dx=1]'],
+                         [entry['key'] for entry in report['results']])
+        self.assertEqual([4, 4], [entry['head_forks'] for entry in report['results']])
 
     def test_ab_flags_a_regression(self):
         os.environ['FAKE_JMH_FACTOR'] = '1.5'

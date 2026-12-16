@@ -9,7 +9,9 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks how the configuration manager's physical location becomes a camera position.
@@ -42,12 +44,17 @@ class DeviceLocationTest {
 
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "[platform:windows] the configuration manager exists only on Windows")
-    @DisplayName("an interface that is no device, and every listed camera, resolve without failing")
+    @DisplayName("an interface that is no device is missing, every listed camera is present, and both resolve without failing")
     void live() throws CaptureException, InterruptedException {
-        assertEquals(CameraPosition.UNKNOWN, DeviceLocation.of("\\?\no#such#device#{e5323777-f976-4f5b-9b55-b94699c46e44}"));
+        assertEquals(CameraPosition.UNKNOWN, DeviceLocation.of("\\\\?\\no#such#device#{e5323777-f976-4f5b-9b55-b94699c46e44}"));
         for (var camera : VideoDevices.cameras()) {
             assertNotNull(camera.position(), camera.name());
             assertEquals(DeviceLocation.of(camera.id()), camera.position(), camera.name());
+            assertFalse(DeviceLocation.missing(camera.id()), camera.name());
+        }
+        for (var link : new String[]{"\\\\?\\no#such#camera", "\\\\?\\no#such#device#{e5323777-f976-4f5b-9b55-b94699c46e44}",
+                "\\\\?\\usb#vid_046d&pid_ffff&mi_00#7&deadbeef&0&0000#{e5323777-f976-4f5b-9b55-b94699c46e44}\\global"}) {
+            assertTrue(DeviceLocation.missing(link), link);
         }
     }
 }

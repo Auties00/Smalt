@@ -8,7 +8,6 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
-import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.testkit.image.AlphaClips;
@@ -391,44 +390,23 @@ class Vp9AlphaDifferentialTest {
         }
     }
 
-    /** The ffmpeg release that {@code tools/testdata/oracles.tsv} pins. */
-    private static final int[] PINNED_FFMPEG = {8, 0, 3};
-
     /**
      * Runs an ffmpeg decode through libvpx-vp9 and returns its standard output.
      *
-     * <p>ffmpeg 8.0.1 stops on the 4:2:2, 4:4:4 and 10-bit Chromium files with "Error applying decoder cropping"
-     * after libvpx-vp9 returned the frame; the pinned 8.0.3 and later builds decode them. That failure of a release
-     * older than the pinned one skips the test as {@code oracle:ffmpeg-version} (or fails it when
-     * {@code smalt.test.requireOracles} requires ffmpeg); every other failure fails it.
+     * <p>The decode applies no cropping ({@code -apply_cropping none}): ffmpeg 8.0 (8.0.3 included) stops on the 4:2:2,
+     * 4:4:4 and 10-bit Chromium files with "Error applying decoder cropping" after libvpx-vp9 returned the frame,
+     * although these streams declare no cropping, so the uncropped frames are the decoded frames.
      */
     private static byte[] libvpxDecode(List<String> arguments) throws IOException {
-        var result = Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, arguments);
+        var command = new ArrayList<String>(List.of("-apply_cropping", "none"));
+        command.addAll(arguments);
+        var result = Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, command);
         if (result.exitCode() == 0) {
             return result.stdout();
         }
         Oracle.skipOnMissingFeature(Oracle.find(Oracle.Tool.FFMPEG).orElseThrow(), result.stderr());
-        if (result.stderr().contains("Error applying decoder cropping") && !Oracle.required(Oracle.Tool.FFMPEG)) {
-            var version = ffmpegRelease();
-            if (version != null && java.util.Arrays.compare(version, PINNED_FFMPEG) < 0) {
-                throw Skip.now("oracle:ffmpeg-version", "ffmpeg " + version[0] + "." + version[1] + "." + version[2]
-                        + " fails libvpx-vp9's cropping; the pinned 8.0.3 decodes the file");
-            }
-        }
-        throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + ": " + arguments + "\n"
+        throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + ": " + command + "\n"
                 + result.stderr());
-    }
-
-    /** {@return the release number of the ffmpeg on {@code PATH}, or {@code null} for a development build} */
-    private static int[] ffmpegRelease() throws IOException {
-        var banner = Oracle.runMerged(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(1), List.of("-version"));
-        var matcher = java.util.regex.Pattern.compile("^ffmpeg version n?(\\d+)\\.(\\d+)(?:\\.(\\d+))?[ -]")
-                .matcher(banner);
-        if (!matcher.find()) {
-            return null;
-        }
-        return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
-                matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3))};
     }
 
     private static byte[] plane16(short[] plane, int stride, int width, int height) {

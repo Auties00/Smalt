@@ -101,6 +101,13 @@ public final class Dred {
     private final int[] found = new int[3];
 
     /**
+     * The iterator and extension scratch that {@link #parse} finds the payload with, kept so that a parse allocates
+     * nothing.
+     */
+    private final OpusExtensions.Iterator extensions = new OpusExtensions.Iterator();
+    private final OpusExtensions.Extension extension = new OpusExtensions.Extension();
+
+    /**
      * Constructs an empty holder.
      */
     public Dred() {
@@ -212,14 +219,31 @@ public final class Dred {
      * @return {@code 1} if a payload was found, {@code 0} if not, or a negative {@code OPUS_*} error code
      */
     public static int findPayload(byte[] data, int offset, int len, OpusPacket.Layout layout, int[] out) {
+        return findPayload(data, offset, len, layout, out, new OpusExtensions.Iterator(),
+                new OpusExtensions.Extension());
+    }
+
+    /**
+     * Finds the first DRED payload as {@link #findPayload(byte[], int, int, OpusPacket.Layout, int[])} does, with an
+     * iterator and an extension the caller keeps.
+     *
+     * @param data the buffer holding the packet
+     * @param offset the index of the table-of-contents byte
+     * @param len the packet length
+     * @param layout receives the frame layout of the packet
+     * @param out receives the payload index at 0, its length at 1 and the frame offset in 2.5 ms units at 2
+     * @param iterator the extension iterator, reinitialized
+     * @param ext receives each extension in turn
+     * @return {@code 1} if a payload was found, {@code 0} if not, or a negative {@code OPUS_*} error code
+     */
+    private static int findPayload(byte[] data, int offset, int len, OpusPacket.Layout layout, int[] out,
+                                   OpusExtensions.Iterator iterator, OpusExtensions.Extension ext) {
         var ret = OpusPacket.parseImpl(data, offset, len, false, layout);
         if (ret < 0) {
             return ret;
         }
         var frameSize = OpusPacket.getSamplesPerFrame(data[offset] & 0xFF, 48000);
-        var iterator = new OpusExtensions.Iterator();
         iterator.init(data, offset + layout.paddingOffset, layout.paddingLen, ret);
-        var ext = new OpusExtensions.Extension();
         for (;;) {
             ret = iterator.find(ext, EXTENSION_ID);
             if (ret <= 0) {
@@ -389,7 +413,7 @@ public final class Dred {
     public int parse(RdovaeDecoder decoder, byte[] data, int offset, int len, int maxDredSamples, int samplingRate,
                      int[] end, boolean deferProcessing) {
         processStage = -1;
-        var ret = findPayload(data, offset, len, layout, found);
+        var ret = findPayload(data, offset, len, layout, found, extensions, extension);
         if (ret < 0) {
             return ret;
         }

@@ -65,7 +65,7 @@ VERSION_ARGS = {
     'tiffcp': [], 'tiffinfo': ['-v'], 'tiffdump': [], 'tiff2rgba': [], 'MP4Box': ['-version'],
     'mkvmerge': ['--version'], 'mkvinfo': ['--version'], 'mkvalidator': ['--version'], 'tsp': ['--version'],
     'sox': ['--version'], 'smalt-pngdump': [], 'smalt-lcmsdump': [], 'smalt-gifenc': [], 'smalt-alacenc': [],
-    'ultrahdr_app': [], 'avifgainmaputil': ['--version'], 'avifdec': ['--version'],
+    'ultrahdr_app': [], 'avifgainmaputil': ['--version'], 'avifdec': ['--version'], 'x265': ['--version'],
 }
 VERSION_MARKERS = ('version', 'libtiff', 'usage', 'exiftool', ' v', 'copyright')
 
@@ -396,6 +396,8 @@ def build(row, target):
         key += ' ' + digest(os.path.join(HERE, 'gif-oracle', 'smalt-gifenc.c'))
     if name == 'smalt-alacenc':
         key += ' ' + digest(os.path.join(HERE, 'alac-oracle', 'smalt-alacenc.cpp'))
+    if name == 'exiftool':
+        key += ' ' + digest(os.path.join(HERE, 'exiftool-oracle', 'exiftool-launcher.c'))
     outputs = [os.path.join(out, tool + EXE) for tool, _ in provided(row)]
     if all(os.path.isfile(path) for path in outputs) and os.path.isfile(stamp) and open(stamp).read() == key:
         return out
@@ -434,15 +436,66 @@ def build(row, target):
             run(['cmake', '--build', build_dir, '--parallel', '--target', 'cjxl', 'djxl'], env=env)
             for tool in ('cjxl', 'djxl'):
                 shutil.copy2(find_file(build_dir, tool + EXE), os.path.join(out, tool + EXE))
+        elif name == 'exiftool':
+            # Windows only: the Perl distribution of the pinned tag next to a launcher, exiftool.exe, that runs it
+            # with the perl on PATH (the runners' Strawberry Perl); the Windows executable is published only for the
+            # latest releases.
+            tree = source_tree(row, work)
+            distribution = os.path.join(out, 'exiftool-perl')
+            shutil.rmtree(distribution, ignore_errors=True)
+            shutil.copytree(tree, distribution)
+            run(compiler(target) + ['-municode', '-O2', '-o', executable,
+                                    os.path.join(HERE, 'exiftool-oracle', 'exiftool-launcher.c')], env=env)
+        elif name == 'libheif':
+            # heif-dec and heif-info with the HEVC (libde265) and AV1 (dav1d) decoders built in, for Linux, whose
+            # package (libheif 1.17) has no heif-dec and no AV1 decoder; the other runners take the package
+            # managers' libheif.
+            tree = source_tree(row, work)
+            build_dir = os.path.join(work, 'build')
+            codecs = ['LIBDE265', 'DAV1D']
+            others = ['X265', 'AOM_DECODER', 'AOM_ENCODER', 'SvtEnc', 'OpenH264', 'X264', 'FFMPEG_DECODER',
+                      'JPEG_DECODER', 'JPEG_ENCODER', 'KVAZAAR', 'OpenJPEG_DECODER', 'OpenJPEG_ENCODER',
+                      'OPENJPH_ENCODER', 'VVDEC', 'VVENC', 'UVG266', 'WEBCODECS', 'RAV1E']
+            run(configure(tree, build_dir, target) + [
+                '-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTING=OFF', '-DWITH_EXAMPLES=ON', '-DWITH_GDK_PIXBUF=OFF',
+                '-DENABLE_PLUGIN_LOADING=OFF']
+                + ['-DWITH_%s=ON' % codec for codec in codecs] + ['-DWITH_%s_PLUGIN=OFF' % codec for codec in codecs]
+                + ['-DWITH_%s=OFF' % codec for codec in others], env=env)
+            build_all(build_dir, target, env, 'heif-dec', 'heif-info')
+            for tool in ('heif-dec', 'heif-info'):
+                shutil.copy2(find_file(build_dir, tool + EXE), os.path.join(out, tool + EXE))
+        elif name == 'dwebp':
+            # libwebp's dwebp without SIMD, for the arm64 runners: the NEON rescaler multiplies by half its scale
+            # (vqrdmulh), which rounds some scaled samples otherwise than the C reference and the x86 builds do.
+            tree = source_tree(row, work)
+            build_dir = os.path.join(work, 'build')
+            run(configure(tree, build_dir, target) + [
+                '-DBUILD_SHARED_LIBS=OFF', '-DWEBP_ENABLE_SIMD=OFF', '-DWEBP_BUILD_DWEBP=ON',
+                '-DWEBP_BUILD_CWEBP=OFF', '-DWEBP_BUILD_GIF2WEBP=OFF', '-DWEBP_BUILD_IMG2WEBP=OFF',
+                '-DWEBP_BUILD_VWEBP=OFF', '-DWEBP_BUILD_WEBPINFO=OFF', '-DWEBP_BUILD_WEBPMUX=OFF',
+                '-DWEBP_BUILD_ANIM_UTILS=OFF', '-DWEBP_BUILD_EXTRAS=OFF'], env=env)
+            build_all(build_dir, target, env, 'dwebp')
+            shutil.copy2(find_file(build_dir, 'dwebp' + EXE), executable)
         elif name == 'libtiff':
             tree = source_tree(row, work)
             build_dir = os.path.join(work, 'build')
             # The codecs are those every platform's package manager provides (oracles.tsv): zlib, libjpeg, LZMA,
-            # Zstandard, WebP and libdeflate; JBIG and LERC are left out everywhere.
+            # Zstandard, WebP and libdeflate; JBIG and LERC are left out everywhere. On Linux libjpeg is the pinned
+            # libjpeg-turbo 3.1.3 of its official package (installed by an earlier row) instead: Ubuntu's 2.1 has no
+            # 12-bit API, so a libtiff built on it fails every 12-bit JPEG strip.
+            codecs = []
+            turbo = '/opt/libjpeg-turbo'
+            if (target or '').startswith('linux'):
+                library = next((path for path in (os.path.join(turbo, directory, 'libjpeg.a')
+                                                  for directory in ('lib64', 'lib')) if os.path.isfile(path)), None)
+                if library is None or not os.path.isfile(os.path.join(turbo, 'include', 'jpeglib.h')):
+                    raise SystemExit('libtiff needs the libjpeg-turbo package of oracles.tsv in ' + turbo)
+                codecs = ['-DJPEG_INCLUDE_DIR=' + os.path.join(turbo, 'include'), '-DJPEG_LIBRARY=' + library,
+                          '-DJPEG_LIBRARY_RELEASE=' + library]
             run(configure(tree, build_dir, target) + ['-DBUILD_SHARED_LIBS=OFF', '-Dtiff-docs=OFF',
                                                       '-Dtiff-tests=OFF', '-Dtiff-contrib=OFF', '-Djbig=OFF',
                                                       '-Dlerc=OFF', '-Dzlib=ON', '-Djpeg=ON', '-Dlzma=ON',
-                                                      '-Dzstd=ON', '-Dwebp=ON', '-Dlibdeflate=ON'], env=env)
+                                                      '-Dzstd=ON', '-Dwebp=ON', '-Dlibdeflate=ON'] + codecs, env=env)
             build_all(build_dir, target, env)
             for tool in ('tiffcp', 'tiffinfo', 'tiffdump', 'tiff2rgba'):
                 shutil.copy2(find_file(build_dir, tool + EXE), os.path.join(out, tool + EXE))
