@@ -2868,8 +2868,7 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Malformed if the picture has no reference pictures
      */
     private void buildRefLists(HevcSliceHeader header) throws MediaException.Malformed {
-        var self = header.pps.currPicRefEnabled;
-        var total = rpsCount[0] + rpsCount[1] + rpsCount[2] + interLayerCount[0] + interLayerCount[1] + (self ? 1 : 0);
+        var total = rpsCount[0] + rpsCount[1] + rpsCount[2] + interLayerCount[0] + interLayerCount[1];
         if (total == 0) {
             throw new MediaException.Malformed("inter slice without reference pictures");
         }
@@ -2895,20 +2894,9 @@ public final class HevcDecoderEngine {
                 for (var i = 0; i < interLayerCount[second] && r < count; i++) {
                     temp[r++] = interLayer[second][i];
                 }
-                if (self && r < count) {
-                    temp[r++] = current;
-                }
             }
             for (var i = 0; i < header.numRefIdx[list]; i++) {
                 refList[list][i] = header.listModification[list] ? temp[header.listEntry[list][i]] : temp[i];
-            }
-            if (self && list == 0 && !header.listModification[0] && count > header.numRefIdx[0]) {
-                refList[0][header.numRefIdx[0] - 1] = current;
-            }
-            for (var i = 0; i < header.numRefIdx[list]; i++) {
-                if ((refList[list][i] == current) != header.currentPictureEntry[list][i]) {
-                    throw new MediaException.Malformed("reference picture lists do not match the slice header");
-                }
             }
         }
     }

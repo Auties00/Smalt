@@ -75,21 +75,7 @@ public interface BitmapStream {
      * @param height the canvas height in pixels
      * @param regions the pictures, in drawing order, possibly empty
      * @param forced whether the stream marks the screen as forced
-     * @param fadeInMicros how long the pictures take to appear, their opacity rising from zero, or {@code 0}
-     * @param fadeOutMicros how long the pictures take to disappear before the screen ends, or {@code 0}
      */
-    record Screen(int width, int height, List<BitmapRegion> regions, boolean forced, long fadeInMicros,
-                  long fadeOutMicros) {
-        /**
-         * Constructs a screen that appears and disappears at once.
-         *
-         * @param width the canvas width in pixels
-         * @param height the canvas height in pixels
-         * @param regions the pictures, in drawing order, possibly empty
-         * @param forced whether the stream marks the screen as forced
-         */
-        public Screen(int width, int height, List<BitmapRegion> regions, boolean forced) {
-            this(width, height, regions, forced, 0, 0);
-        }
+    record Screen(int width, int height, List<BitmapRegion> regions, boolean forced) {
     }
 }

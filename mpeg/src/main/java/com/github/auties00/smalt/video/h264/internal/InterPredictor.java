@@ -137,12 +137,6 @@ final class InterPredictor {
     private int weightMode;
 
     /**
-     * Whether single-list predictions ignore the explicit weights, for macroblocks coded with 3D-AVC adaptive
-     * luminance compensation.
-     */
-    private boolean unweighted;
-
-    /**
      * The implicit list 0 weights of the current macroblock, indexed
      * {@code refIdxL0 * implicitStride + refIdxL1}.
      */
@@ -218,17 +212,6 @@ final class InterPredictor {
     void startSlice(H264SliceHeader header, int weightMode) {
         this.header = header;
         this.weightMode = weightMode;
-        this.unweighted = false;
-    }
-
-    /**
-     * Sets whether the single-list predictions that follow ignore the explicit weights of the slice.
-     *
-     * @param unweighted {@code true} for macroblocks coded with 3D-AVC adaptive luminance compensation, which
-     * replaces the explicit weights
-     */
-    void setUnweighted(boolean unweighted) {
-        this.unweighted = unweighted;
     }
 
     /**
@@ -428,7 +411,7 @@ final class InterPredictor {
         } else if (f.hasChroma) {
             chromaBlock(ref, parity, px >> 1, cy, mv, f.cb, f.cr, chromaDst, chromaStride, cw, ch);
         }
-        if (weightMode == 1 && !unweighted) {
+        if (weightMode == 1) {
             var hdr = header;
             var index = r >> weightShift;
             if (hdr.lumaWeightFlag[list][index]) {

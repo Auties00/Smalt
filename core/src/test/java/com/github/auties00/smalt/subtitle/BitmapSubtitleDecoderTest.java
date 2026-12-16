@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.subtitle;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
@@ -16,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Covers the tracks {@link BitmapSubtitleDecoder} accepts and the rendering of {@link BitmapCue}s; the SCTE 27
- * streams it decodes are covered by {@link Scte27ConformanceTest}.
+ * Covers the tracks {@link BitmapSubtitleDecoder} accepts and the rendering of {@link BitmapCue}s; the TTML image
+ * documents it decodes are covered by {@link ImscConformanceTest}.
  */
 @DisplayName("bitmap subtitle decoding")
 class BitmapSubtitleDecoderTest {
@@ -34,6 +35,15 @@ class BitmapSubtitleDecoderTest {
         @DisplayName("refuses a track of a text subtitle codec")
         void textCodec() {
             assertThrows(IllegalArgumentException.class, () -> new BitmapSubtitleDecoder(track(Codec.SUBRIP, null)));
+        }
+
+        @Test
+        @DisplayName("refuses a bitmap subtitle codec that is carried, not decoded")
+        void carriedCodec() {
+            for (var codec : new Codec[]{Codec.SCTE27_SUBTITLE, Codec.PGS, Codec.DVB_SUBTITLE}) {
+                assertThrows(MediaException.Unsupported.class, () -> new BitmapSubtitleDecoder(track(codec, null)),
+                        codec.toString());
+            }
         }
 
         @Test

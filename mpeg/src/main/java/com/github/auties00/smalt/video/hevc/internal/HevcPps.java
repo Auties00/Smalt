@@ -346,52 +346,11 @@ public final class HevcPps implements Cloneable {
     public boolean sccExtension;
 
     /**
-     * {@code pps_curr_pic_ref_enabled_flag}: whether the pictures of the set may reference
-     * themselves (intra block copy).
+     * Whether the screen content coding extension enables current picture referencing or the adaptive colour
+     * transform, which this decoder does not implement; it counts only for a sequence parameter set with a screen
+     * content coding extension of its own.
      */
-    public boolean currPicRefEnabled;
-
-    /**
-     * {@code residual_adaptive_colour_transform_enabled_flag}.
-     */
-    public boolean actEnabled;
-
-    /**
-     * {@code pps_slice_act_qp_offsets_present_flag}.
-     */
-    public boolean sliceActQpOffsetsPresent;
-
-    /**
-     * {@code PpsActQpOffsetY}, {@code PpsActQpOffsetCb} and {@code PpsActQpOffsetCr}.
-     */
-    public int[] actQpOffset = {-5, -5, -3};
-
-    /**
-     * {@code pps_palette_predictor_initializers_present_flag}.
-     */
-    public boolean paletteInitializersPresent;
-
-    /**
-     * {@code pps_palette_predictor_initializer}, indexed {@code [comp][i]}: one component with
-     * {@code monochrome_palette_flag}, three otherwise, {@code pps_num_palette_predictor_initializers}
-     * entries each (none when that is 0).
-     */
-    public int[][] paletteInitializers = new int[0][];
-
-    /**
-     * {@code pps_num_palette_predictor_initializers}.
-     */
-    public int numPaletteInitializers;
-
-    /**
-     * {@code luma_bit_depth_entry_minus8 + 8}, or 0 without initializers.
-     */
-    public int paletteLumaBitDepth;
-
-    /**
-     * {@code chroma_bit_depth_entry_minus8 + 8}, or 0 without chroma initializers.
-     */
-    public int paletteChromaBitDepth;
+    public boolean screenContentTools;
 
     /**
      * The sequence parameter set the derived arrays below were computed for.
@@ -530,13 +489,15 @@ public final class HevcPps implements Cloneable {
                 parse3dExtension(reader, pps);
             }
             if (sccExtension && !extension3d) {
-                parseSccExtension(reader, pps);
+                var tools = reader.readFlag() | reader.readFlag();
                 if (reader.overrun()) {
                     // the bit of a later version's extension data, set by an encoder of an earlier version
-                    pps.clearScc();
                     return pps;
                 }
                 pps.sccExtension = true;
+                pps.screenContentTools = tools;
+                // nothing the decoder reads follows the flags that enable the tools
+                return pps;
             }
         }
         if (reader.overrun()) {
@@ -844,55 +805,6 @@ public final class HevcPps implements Cloneable {
     }
 
     /**
-     * Parses a {@code pps_scc_extension()} structure (ITU-T H.265 7.3.2.3.3).
-     *
-     * @param reader the reader, positioned at the syntax structure
-     * @param pps the picture parameter set being parsed
-     * @throws MediaException.Malformed if a field is out of range
-     */
-    private static void parseSccExtension(H264BitReader reader, HevcPps pps) throws MediaException.Malformed {
-        pps.currPicRefEnabled = reader.readFlag();
-        pps.actEnabled = reader.readFlag();
-        if (pps.actEnabled) {
-            pps.sliceActQpOffsetsPresent = reader.readFlag();
-            pps.actQpOffset[0] = reader.readSe(-7, 17, "pps_act_y_qp_offset_plus5") - 5;
-            pps.actQpOffset[1] = reader.readSe(-7, 17, "pps_act_cb_qp_offset_plus5") - 5;
-            pps.actQpOffset[2] = reader.readSe(-9, 15, "pps_act_cr_qp_offset_plus3") - 3;
-        }
-        pps.paletteInitializersPresent = reader.readFlag();
-        if (pps.paletteInitializersPresent) {
-            pps.numPaletteInitializers = reader.readUe(128, "pps_num_palette_predictor_initializers");
-            if (pps.numPaletteInitializers > 0) {
-                var monochrome = reader.readFlag();
-                pps.paletteLumaBitDepth = reader.readUe(8, "luma_bit_depth_entry_minus8") + 8;
-                if (!monochrome) {
-                    pps.paletteChromaBitDepth = reader.readUe(8, "chroma_bit_depth_entry_minus8") + 8;
-                }
-                var components = monochrome ? 1 : 3;
-                pps.paletteInitializers = new int[components][pps.numPaletteInitializers];
-                for (var c = 0; c < components; c++) {
-                    var bits = c == 0 ? pps.paletteLumaBitDepth : pps.paletteChromaBitDepth;
-                    for (var i = 0; i < pps.numPaletteInitializers; i++) {
-                        pps.paletteInitializers[c][i] = reader.readBits(bits);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Returns {@code TwoVersionsOfCurrDecPicFlag} (equation 7-40): whether the pictures of the set
-     * reference themselves before in-loop filtering while in-loop filters may change their
-     * samples.
-     *
-     * @param sps the active sequence parameter set
-     * @return {@code true} when the current picture exists in two versions
-     */
-    public boolean twoVersions(HevcSps sps) {
-        return currPicRefEnabled && (sps.saoEnabled || !deblockingDisabled || deblockingOverrideEnabled);
-    }
-
-    /**
      * Returns whether activating the picture parameter set for a sequence parameter set leaves its
      * tables as they are: it was never activated, or it was activated for that one.
      *
@@ -901,24 +813,6 @@ public final class HevcPps implements Cloneable {
      */
     public boolean isActiveFor(HevcSps sps) {
         return activeFor == null || activeFor == sps;
-    }
-
-    /**
-     * Resets the fields of the screen content coding extension to their values without one.
-     */
-    private void clearScc() {
-        sccExtension = false;
-        currPicRefEnabled = false;
-        actEnabled = false;
-        sliceActQpOffsetsPresent = false;
-        actQpOffset[0] = -5;
-        actQpOffset[1] = -5;
-        actQpOffset[2] = -3;
-        paletteInitializersPresent = false;
-        paletteInitializers = new int[0][];
-        numPaletteInitializers = 0;
-        paletteLumaBitDepth = 0;
-        paletteChromaBitDepth = 0;
     }
 
     /**
@@ -931,14 +825,6 @@ public final class HevcPps implements Cloneable {
      * @return the set to activate for {@code sps}
      */
     public HevcPps forSps(HevcSps sps) {
-        if (sccExtension && !sps.sccExtension) {
-            // the screen content coding extension of a set used by a sequence without one is extension data
-            if (withoutScc == null) {
-                withoutScc = copyOf();
-                withoutScc.clearScc();
-            }
-            return withoutScc.forSps(sps);
-        }
         if (isActiveFor(sps)) {
             return this;
         }
@@ -965,21 +851,14 @@ public final class HevcPps implements Cloneable {
     private HevcPps copyOf() {
         try {
             var copy = (HevcPps) super.clone();
-            copy.actQpOffset = actQpOffset.clone();
             copy.activeFor = null;
             copy.variants = new HevcPps[0];
-            copy.withoutScc = null;
             copy.withScalingList = null;
             return copy;
         } catch (CloneNotSupportedException exception) {
             throw new AssertionError(exception);
         }
     }
-
-    /**
-     * The copy of this set without its screen content coding extension, or {@code null}.
-     */
-    private HevcPps withoutScc;
 
     /**
      * The copy of this set with the scaling lists another layer's set gives it, or {@code null}.
@@ -1035,15 +914,6 @@ public final class HevcPps implements Cloneable {
                 || (crossComponentPrediction && sps.chromaArrayType != 3)
                 || (chromaQpOffsetList && sps.chromaArrayType == 0)) {
             throw new MediaException.Malformed("picture parameter set range extension does not fit its sequence");
-        }
-        if ((actEnabled && sps.chromaArrayType != 3)
-                || (currPicRefEnabled && !sps.currPicRefEnabled)
-                || (numPaletteInitializers > 0 && (!sps.paletteModeEnabled
-                || numPaletteInitializers > sps.paletteMaxPredictorSize
-                || paletteInitializers.length < (sps.chromaArrayType == 0 ? 1 : 3)
-                || paletteLumaBitDepth != sps.bitDepthLuma
-                || (sps.chromaArrayType != 0 && paletteChromaBitDepth != sps.bitDepthChroma)))) {
-            throw new MediaException.Malformed("picture parameter set screen content extension does not fit its sequence");
         }
         var widthCtbs = sps.widthInCtbs;
         var heightCtbs = sps.heightInCtbs;

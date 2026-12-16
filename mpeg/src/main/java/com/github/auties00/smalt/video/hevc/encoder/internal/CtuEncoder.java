@@ -1031,7 +1031,7 @@ final class CtuEncoder implements NeighborAvailability {
         if (!all) {
             IntraPredictor.substitute(boundary, boundaryAvailable, count, s.bitDepth);
         }
-        intra.predict(boundary, log2Size, mode, cIdx == 0, cIdx == 0 || chromaFormat == 3, true, cIdx == 0, true,
+        intra.predict(boundary, log2Size, mode, cIdx == 0, cIdx == 0 || chromaFormat == 3, true, cIdx == 0,
                 s.bitDepth, out, 0, stride);
     }
 

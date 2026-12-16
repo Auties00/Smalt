@@ -228,9 +228,8 @@ public final class Subtitles {
     /**
      * Reads every cue of the first bitmap subtitle track of a file.
      *
-     * @param source the input: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4
-     * file with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
-     * samples
+     * @param source the input: a TTML file or an MP4 file with a TTML track of the IMSC image profile whose images
+     * are embedded or follow the documents in their samples
      * @return the cues in start order
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
@@ -247,8 +246,8 @@ public final class Subtitles {
     /**
      * Reads every cue of a bitmap subtitle track of a file.
      *
-     * <p>Of the options, the track identifier selects the track (the first SCTE 27 subtitle track by default, else
-     * the first TTML track, whose documents of the IMSC image profile give the cues as
+     * <p>Of the options, the track identifier selects the track (the first TTML track by default), whose documents
+     * of the IMSC image profile give the cues as
      * {@link BitmapSubtitleDecoder} describes), the limits bound the demuxer and the pictures, and the data
      * reference resolver supplies the files the input references, such as the images of a TTML document stored
      * beside it ({@link com.github.auties00.smalt.io.DataReferenceResolver#directory(java.nio.file.Path)} over the
@@ -272,21 +271,14 @@ public final class Subtitles {
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits())
                 .dataReferences(options.dataReferences()).build())) {
             Track selected = null;
-            Track ttml = null;
             for (var track : demuxer.tracks()) {
                 if (options.trackId().isPresent() && options.trackId().getAsInt() != track.id()) {
                     continue;
                 }
-                if (track.codec() == Codec.SCTE27_SUBTITLE) {
+                if (track.codec() == Codec.TTML) {
                     selected = track;
                     break;
                 }
-                if (track.codec() == Codec.TTML && ttml == null) {
-                    ttml = track;
-                }
-            }
-            if (selected == null) {
-                selected = ttml;
             }
             if (selected == null) {
                 throw new MediaException.Unsupported.Feature("subtitles", options.trackId().isPresent()
@@ -308,9 +300,8 @@ public final class Subtitles {
     /**
      * Reads every cue of the first bitmap subtitle track of a file in memory.
      *
-     * @param data the file: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4 file
-     * with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
-     * samples; not copied, and not modified
+     * @param data the file: a TTML file or an MP4 file with a TTML track of the IMSC image profile whose images are
+     * embedded or follow the documents in their samples; not copied, and not modified
      * @return the cues in start order
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track,

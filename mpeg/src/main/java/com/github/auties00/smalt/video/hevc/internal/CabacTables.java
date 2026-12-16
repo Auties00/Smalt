@@ -216,35 +216,9 @@ public final class CabacTables {
     public static final int CU_CHROMA_QP_OFFSET_IDX = CU_CHROMA_QP_OFFSET_FLAG + 1;
 
     /**
-     * The context of {@code palette_mode_flag} (Table 9-38).
-     */
-    public static final int PALETTE_MODE = CU_CHROMA_QP_OFFSET_IDX + 1;
-
-    /**
-     * The context of {@code tu_residual_act_flag} (Table 9-39).
-     */
-    public static final int ACT_FLAG = PALETTE_MODE + 1;
-
-    /**
-     * The context of {@code copy_above_palette_indices_flag} and
-     * {@code copy_above_indices_for_final_run_flag} (Table 9-41).
-     */
-    public static final int PALETTE_COPY_ABOVE = ACT_FLAG + 1;
-
-    /**
-     * The context of {@code palette_transpose_flag} (Table 9-42).
-     */
-    public static final int PALETTE_TRANSPOSE = PALETTE_COPY_ABOVE + 1;
-
-    /**
-     * The first of the 8 contexts of {@code palette_run_prefix} (Table 9-40, 9.3.4.2.8).
-     */
-    public static final int PALETTE_RUN = PALETTE_TRANSPOSE + 1;
-
-    /**
      * The first of the 3 contexts of {@code iv_res_pred_weight_idx} (Table I.11).
      */
-    public static final int RESIDUAL_WEIGHT = PALETTE_RUN + 8;
+    public static final int RESIDUAL_WEIGHT = CU_CHROMA_QP_OFFSET_IDX + 1;
 
     /**
      * The context of {@code illu_comp_flag} (Table I.12).

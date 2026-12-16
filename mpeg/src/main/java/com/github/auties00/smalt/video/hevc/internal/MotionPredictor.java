@@ -318,12 +318,6 @@ public final class MotionPredictor {
     private NeighborAvailability slice;
 
     /**
-     * {@code TwoVersionsOfCurrDecPicFlag} of the slice, which restricts the bi-prediction of 8x8
-     * prediction blocks with fractional motion vectors.
-     */
-    private boolean twoVersions;
-
-    /**
      * Constructs a predictor.
      */
     public MotionPredictor() {
@@ -348,7 +342,6 @@ public final class MotionPredictor {
         this.colPic = null;
         this.views = header.interView;
         this.mergeTemporal3d = false;
-        this.twoVersions = header.pps.twoVersions(header.sps);
         if (refList == null) {
             return;
         }
@@ -409,14 +402,8 @@ public final class MotionPredictor {
                 }
                 var mvp = predictor(xCb, yCb, nCbS, xPb, yPb, nPbW, nPbH, partIdx, x, m.refIdx[x], m.mvpFlag[x],
                         m.partMode);
-                if (integerMv(x, m.refIdx[x])) {
-                    // equations 8-98 to 8-101: the difference counts whole samples
-                    m.mvX[x] = (short) ((((short) mvp >> 2) + m.mvdX[x]) << 2);
-                    m.mvY[x] = (short) ((((mvp >> 16) >> 2) + m.mvdY[x]) << 2);
-                } else {
-                    m.mvX[x] = (short) ((short) mvp + m.mvdX[x]);
-                    m.mvY[x] = (short) ((mvp >> 16) + m.mvdY[x]);
-                }
+                m.mvX[x] = (short) ((short) mvp + m.mvdX[x]);
+                m.mvY[x] = (short) ((mvp >> 16) + m.mvdY[x]);
             }
         }
         if (m.dbbp && m.predFlag[0] && m.predFlag[1]) {
@@ -427,30 +414,6 @@ public final class MotionPredictor {
             m.mvX[1] = 0;
             m.mvY[1] = 0;
         }
-        if (twoVersions && m.predFlag[0] && m.predFlag[1] && nPbW <= 8 && nPbH <= 8) {
-            var integer0 = ((m.mvX[0] | m.mvY[0]) & 3) == 0;
-            var integer1 = ((m.mvX[1] | m.mvY[1]) & 3) == 0;
-            var identical = m.mvX[0] == m.mvX[1] && m.mvY[0] == m.mvY[1]
-                    && refPoc[0][m.refIdx[0]] == refPoc[1][m.refIdx[1]];
-            if (!integer0 && !integer1 && !identical) {
-                m.predFlag[1] = false;
-                m.refIdx[1] = -1;
-                m.mvX[1] = 0;
-                m.mvY[1] = 0;
-            }
-        }
-    }
-
-    /**
-     * Returns whether the motion vector of a list of the prediction unit has integer resolution:
-     * with {@code use_integer_mv_flag}, or when it refers to the current picture.
-     *
-     * @param list the reference picture list
-     * @param refIdx the reference index
-     * @return {@code true} for whole-sample motion
-     */
-    private boolean integerMv(int list, int refIdx) {
-        return header.useIntegerMv || header.currentPictureEntry[list][refIdx];
     }
 
     /**
@@ -633,13 +596,6 @@ public final class MotionPredictor {
         m.mvY[0] = m.predFlag[0] ? mv0 >> 16 : 0;
         m.mvX[1] = m.predFlag[1] ? (short) mv1 : 0;
         m.mvY[1] = m.predFlag[1] ? mv1 >> 16 : 0;
-        for (var x = 0; x < 2; x++) {
-            if (m.predFlag[x] && integerMv(x, m.refIdx[x])) {
-                // equations 8-124 and 8-125
-                m.mvX[x] = (m.mvX[x] >> 2) << 2;
-                m.mvY[x] = (m.mvY[x] >> 2) << 2;
-            }
-        }
     }
 
     /**

@@ -1,6 +1,3 @@
-/* Ports the picture setup of the 3D-AVC texture coding tools and depth-range-based weighted prediction of 3DV-ATM
-   14.0 (ITU-T H.264.2 (02/2016), ldecod image.c, mbuffer.c, parset.c and header.c) into this decoder engine.
-   Copyright 2001-2015 International Telecommunication Union; ITU disclaimer of warranty. Modified for Smalt. */
 package com.github.auties00.smalt.video.h264.internal;
 
 import com.github.auties00.smalt.MediaLimits;
@@ -23,7 +20,6 @@ import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.FrameSideData;
-import com.github.auties00.smalt.video.VideoLayer;
 
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayDeque;
@@ -99,10 +95,6 @@ public final class H264DecoderEngine {
          * A frame of the primary pictures.
          */
         PRIMARY,
-        /**
-         * A frame of the depth views {@link #decodeDepth} asked for.
-         */
-        DEPTH,
         /**
          * A frame of the auxiliary coded pictures {@link #decodeAuxiliary} asked for.
          */
@@ -205,18 +197,12 @@ public final class H264DecoderEngine {
      * carries too
      * @param auxiliary the extension describing the alpha the auxiliary engine decodes for this
      * primary frame, or {@code null} when the frame comes without alpha or from an auxiliary engine
-     * @param voIdx the view order index of the frame's view, 0 for the base view
-     * @param frameCompatible the MVC extension of a frame-compatible stereo stream of the MFC High profile,
-     * whose base view and enhancement view frames of one access unit share {@code pairKey}, or {@code null}
-     * @param depthLut the table mapping the luma samples of a depth frame to uniformly quantized disparity
-     * (ITU-T H.264 H.13.2.3), or {@code null} when they need no mapping
      */
     public record OutputFrame(byte[] luma, byte[] cb, byte[] cr, short[] luma16, short[] cb16, short[] cr16,
                               int bitDepthLuma, int bitDepthChroma, int lumaStride, int chromaStride, int lumaOrigin,
                               int chromaOrigin, H264Sps sps, ColorInfo color, long pts, long duration, boolean keyframe,
                               int poc, boolean damaged, FilmGrainParameters filmGrain, int grainOffset,
-                              FrameSideData sideData, int picStruct, long pairKey, H264SpsExtension auxiliary,
-                              int voIdx, H264MvcExtension frameCompatible, int[] depthLut) {
+                              FrameSideData sideData, int picStruct, long pairKey, H264SpsExtension auxiliary) {
         /**
          * {@return whether the samples are in the 16-bit planes}
          */
@@ -262,12 +248,12 @@ public final class H264DecoderEngine {
     private final MediaLimits limits;
 
     /**
-     * The output entries due, in output order, shared with the auxiliary and depth engines.
+     * The output entries due, in output order, shared with the auxiliary engine.
      */
     private final ArrayDeque<Output> outputs;
 
     /**
-     * What the frames of this engine are output as, or {@code null} when they are not output.
+     * What the frames of this engine are output as.
      */
     private final OutputKind kind;
 
@@ -309,67 +295,6 @@ public final class H264DecoderEngine {
     private final boolean auxiliary;
 
     /**
-     * Whether this engine decodes the depth views of another engine's stream (ITU-T H.264 Annex H): its
-     * base view is the depth view of the base view, and its slices name subset sequence parameter sets
-     * with an MVCD extension.
-     */
-    private final boolean depth;
-
-    /**
-     * The engine decoding the depth views, or {@code null} when they are skipped.
-     */
-    private H264DecoderEngine depthEngine;
-
-    /**
-     * The state this engine shares with the other engines of a 3D-AVC stream.
-     */
-    private final Avc3dContext avc3dContext;
-
-    /**
-     * Whether the NAL unit being processed is a 3D-AVC slice ({@code nal_unit_type} 21 with
-     * {@code avc_3d_extension_flag} 1), whose header extension has been read into the {@code ext} fields.
-     */
-    private boolean avc3dSlice;
-
-    /**
-     * The {@code depth_flag} of the latest 3D-AVC NAL unit header extension read.
-     */
-    private boolean avc3dDepth;
-
-    /**
-     * Whether a 3D-AVC texture view was dropped for breaking a constraint its texture coding tools depend on.
-     */
-    private boolean avc3dToolsReported;
-
-    /**
-     * The {@code view_id}s of the views whose depth views this depth engine decodes whatever views it outputs,
-     * because the 3D-AVC texture coding tools of the texture views decoded sample them, or {@code null}.
-     */
-    private int[] toolViewIds;
-
-    /**
-     * The {@link DecoderFrame#decodeIndex} of the picture whose first 3D-AVC slice was started last.
-     */
-    private long avc3dPicture;
-
-    /**
-     * The scratch samples of the reference processing of frame-compatible stereo streams.
-     */
-    private int[] scratch = new int[0];
-
-    /**
-     * Whether both views of a frame-compatible stereo stream are decoded and output, for their
-     * reconstruction at enhanced resolution.
-     */
-    private boolean enhancedResolution;
-
-    /**
-     * In a depth engine, the {@code DepthLUT} of the latest depth representation information SEI message
-     * that declared non-linearly mapped disparity, or {@code null}.
-     */
-    private int[] depthLut;
-
-    /**
      * The monochrome sets of an auxiliary engine, derived from the sets of {@link #spsTable} that
      * {@link #auxiliaryBase} holds.
      */
@@ -408,230 +333,6 @@ public final class H264DecoderEngine {
     private long pendingPairKey;
 
     /**
-     * The subset sequence parameter sets by id, the sets of the non-base views.
-     */
-    private final H264Sps[] subsetSpsTable;
-
-    /**
-     * The picture parameter sets by id as parsed for the slices of non-base views, against the
-     * subset sequence parameter sets; valid for the payload in {@link #extensionPpsSource}.
-     */
-    private final H264Pps[] extensionPpsTable = new H264Pps[256];
-
-    /**
-     * The payload of {@link #ppsRaw} each entry of {@link #extensionPpsTable} was parsed from.
-     */
-    private final byte[][] extensionPpsSource = new byte[256][];
-
-    /**
-     * Whether every view of a multiview stream is output.
-     */
-    private boolean allViews;
-
-    /**
-     * The {@code view_id}s of the views output when {@link #allViews} is clear; empty for the base
-     * view alone.
-     */
-    private int[] targetViewIds = new int[0];
-
-    /**
-     * Whether views other than the base view were requested, so the slices of non-base views are
-     * decoded.
-     */
-    private boolean viewsRequested;
-
-    /**
-     * Whether non-base views are decoded: the frames of each access unit are then output
-     * together, driven by the base view's buffer.
-     */
-    private boolean multiview;
-
-    /**
-     * The MVC extension {@link #decodedViews} and {@link #outputViews} were derived from.
-     */
-    private H264MvcExtension viewExtension;
-
-    /**
-     * Whether each view is decoded, by view order index.
-     */
-    private boolean[] decodedViews = {true};
-
-    /**
-     * Whether each view is output, by view order index.
-     */
-    private boolean[] outputViews = {true};
-
-    /**
-     * Whether output frames name their view, because more than the base view is output.
-     */
-    private boolean viewTagged;
-
-    /**
-     * Whether the stream's non-base views were found to be of a kind this engine does not decode,
-     * which is reported once.
-     */
-    private boolean unsupportedViewsReported;
-
-    /**
-     * The highest {@code temporal_id} decoded.
-     */
-    private int maxTemporalId = 7;
-
-    /**
-     * Whether the NAL unit last processed was a prefix NAL unit, whose header extension describes
-     * the base view slice that follows.
-     */
-    private boolean prefixPending;
-
-    /**
-     * The {@code DQId} of the scalable layer to decode: 0 for the base layer alone, 127 for the
-     * highest layer of each access unit.
-     */
-    private int targetLayer;
-
-    /**
-     * Whether a subset sequence parameter set with an SVC extension was received, so that the
-     * scalable decoder can take over at the next IDR picture.
-     */
-    private boolean svcAvailable;
-
-    /**
-     * Whether the scalable decoder met a coding it does not support; the base layer is then
-     * decoded alone.
-     */
-    private boolean svcFailed;
-
-    /**
-     * The scalable decoder that decodes the access units at {@link #targetLayer}, or
-     * {@code null} while the base layer is decoded alone.
-     */
-    private SvcDecoder svc;
-
-    /**
-     * Whether a scalable prefix NAL unit describes the base layer slice that follows.
-     */
-    private boolean svcPrefixPending;
-
-    /**
-     * The three bytes of the NAL unit header SVC extension of the pending prefix NAL unit.
-     */
-    private final byte[] svcPrefixHeader = new byte[3];
-
-    /**
-     * The unescaped payload of the pending prefix NAL unit, followed by zero padding.
-     */
-    private byte[] svcPrefixRbsp = new byte[H264BitReader.PADDING];
-
-    /**
-     * The payload length of the pending prefix NAL unit.
-     */
-    private int svcPrefixSize;
-
-    /**
-     * The {@code nal_ref_idc} of the pending prefix NAL unit.
-     */
-    private int svcPrefixRefIdc;
-
-    /**
-     * The header of the last slice given to the scalable decoder, which tells the slices of a new
-     * access unit.
-     */
-    private final H264SliceHeader svcLastBase = new H264SliceHeader();
-
-    /**
-     * The {@code DQId} of the last slice given to the scalable decoder.
-     */
-    private int svcLastDqId = -1;
-
-    /**
-     * The reader of the slice headers given to the scalable decoder.
-     */
-    private final H264BitReader svcReader = new H264BitReader();
-
-    /**
-     * The {@code non_idr_flag} of the pending prefix NAL unit.
-     */
-    private boolean prefixNonIdr;
-
-    /**
-     * The {@code view_id} of the pending prefix NAL unit.
-     */
-    private int prefixViewId;
-
-    /**
-     * The {@code temporal_id} of the pending prefix NAL unit.
-     */
-    private int prefixTemporalId;
-
-    /**
-     * The {@code anchor_pic_flag} of the pending prefix NAL unit.
-     */
-    private boolean prefixAnchor;
-
-    /**
-     * The {@code inter_view_flag} of the pending prefix NAL unit.
-     */
-    private boolean prefixInterView;
-
-    /**
-     * The {@code non_idr_flag} of the slice being processed.
-     */
-    private boolean extNonIdr;
-
-    /**
-     * The {@code view_id} of the slice being processed.
-     */
-    private int extViewId;
-
-    /**
-     * The {@code temporal_id} of the slice being processed.
-     */
-    private int extTemporalId;
-
-    /**
-     * The {@code anchor_pic_flag} of the slice being processed.
-     */
-    private boolean extAnchor;
-
-    /**
-     * The {@code inter_view_flag} of the slice being processed.
-     */
-    private boolean extInterView;
-
-    /**
-     * The most frames a non-base view of a multiview stream keeps: its references and the frames
-     * waiting for their base view frame to be output.
-     */
-    private static final int MAX_VIEW_FRAMES = 40;
-
-    /**
-     * The key of the access unit being decoded: the {@link DecoderFrame#pairKey} of its base view
-     * frame, or -1.
-     */
-    private long auKey = -1;
-
-    /**
-     * The presentation timestamp of the base view frame of the access unit being decoded.
-     */
-    private long auPts = Packet.NO_TIMESTAMP;
-
-    /**
-     * The duration of the base view frame of the access unit being decoded.
-     */
-    private long auDuration;
-
-    /**
-     * Whether the base view frame of the access unit being decoded is a keyframe.
-     */
-    private boolean auKeyframe;
-
-    /**
-     * Whether {@link #endAccessUnit()} is outputting the frames due, which in a multiview stream
-     * happens only between access units.
-     */
-    private boolean auEnding;
-
-    /**
      * The unescaped payload of the NAL unit being processed.
      */
     private byte[] rbsp = new byte[1024];
@@ -652,25 +353,140 @@ public final class H264DecoderEngine {
     private final List<DecoderFrame> pool = new ArrayList<>();
 
     /**
-     * The state of the base view.
+     * The sequence parameter set of the frames in the buffer.
      */
-    private final View baseView = new View(0, 0);
+    private H264Sps activeSps;
 
     /**
-     * The states of the views by view order index, {@link #baseView} first; a non-base view's
-     * entry is {@code null} until the first of its view components is decoded.
+     * The frames of the decoded picture buffer, excluding the current picture.
      */
-    private View[] views = {baseView};
+    private final List<DecoderFrame> dpb = new ArrayList<>();
 
     /**
-     * The state of the view whose NAL units are being processed, or whose picture is finished.
+     * The number of frames the buffer holds.
      */
-    private View view = baseView;
+    private int dpbSize;
 
     /**
-     * The view of {@link #current}.
+     * The frame whose first field was the last picture decoded, held back from output until the
+     * next picture shows whether it is the second field of the same frame; {@code null} when the
+     * last picture was not a field or the pairing is decided.
      */
-    private View currentView = baseView;
+    private DecoderFrame pendingPair;
+
+    /**
+     * Whether the first field of {@link #pendingPair} is a reference field.
+     */
+    private boolean pendingPairReference;
+
+    /**
+     * Whether the last picture was a field.
+     */
+    private boolean lastPictureField;
+
+    /**
+     * The {@code frame_num} of the last picture.
+     */
+    private int lastPictureFrameNum;
+
+    /**
+     * Whether the last picture was a reference picture.
+     */
+    private boolean lastPictureReference;
+
+    /**
+     * Whether the pairing of the fields being decoded is in doubt: a loss was reported since
+     * the picture before the run of fields that share {@code frame_num} and reference status with
+     * the current one, so a lost field may have shifted which fields pair up.
+     */
+    private boolean pairingSuspect;
+
+    /**
+     * Whether decoding reached a random access point.
+     */
+    private boolean started;
+
+    /**
+     * The picture order count of the picture decoding started at, when it was not an IDR
+     * picture; pictures of the same sequence with a lower count are not output.
+     */
+    private int startPoc = Integer.MIN_VALUE;
+
+    /**
+     * Whether the next picture is the non-IDR picture decoding starts at.
+     */
+    private boolean startPending;
+
+    /**
+     * The sequence number of {@link #startPoc}.
+     */
+    private long startSequence = -1;
+
+    /**
+     * Whether decoding of the current coded video sequence started at a picture other than an
+     * IDR picture, so a reference missing from a list is a picture decoding never saw.
+     */
+    private boolean joinedMidSequence;
+
+    /**
+     * Whether the {@code frame_num} of the previous reference picture is known.
+     */
+    private boolean prevRefFrameNumValid;
+
+    /**
+     * The {@code PrevRefFrameNum}.
+     */
+    private int prevRefFrameNum;
+
+    /**
+     * The {@code prevPicOrderCntMsb} of picture order count type 0.
+     */
+    private int prevPocMsb;
+
+    /**
+     * The {@code prevPicOrderCntLsb} of picture order count type 0.
+     */
+    private int prevPocLsb;
+
+    /**
+     * The {@code prevFrameNumOffset} of picture order count types 1 and 2.
+     */
+    private int prevFrameNumOffset;
+
+    /**
+     * The {@code frame_num} of the previous picture, for picture order count types 1 and 2.
+     */
+    private int prevFrameNum;
+
+    /**
+     * Whether the previous picture carried memory management control operation 5.
+     */
+    private boolean prevMmco5;
+
+    /**
+     * The {@code PicOrderCntMsb} of the current picture.
+     */
+    private int currentPocMsb;
+
+    /**
+     * The {@code FrameNumOffset} of the current picture.
+     */
+    private int currentFrameNumOffset;
+
+    /**
+     * The {@code MaxLongTermFrameIdx}, {@code -1} for "no long-term frame indices".
+     */
+    private int maxLongTermFrameIdx = -1;
+
+    /**
+     * The identifiers of the last finished picture, for detecting its trailing slices.
+     */
+    private final H264SliceHeader lastPicture = new H264SliceHeader();
+
+    /**
+     * Whether {@link #lastPicture} is valid.
+     */
+    private boolean lastPictureValid;
 
     /**
      * The frame of the picture being decoded, or {@code null} between pictures.
@@ -1098,7 +914,7 @@ public final class H264DecoderEngine {
      * @param threads the most pictures decoded concurrently; 1 decodes on the calling thread
      */
     public H264DecoderEngine(MediaLimits limits, int threads) {
-        this(limits, OutputKind.PRIMARY, threads, null, false);
+        this(limits, OutputKind.PRIMARY, threads, null);
     }
 
     /**
@@ -1106,14 +922,12 @@ public final class H264DecoderEngine {
      * parameter sets.
      *
      * @param limits the resource limits
-     * @param kind what the frames are output as, or {@code null} to output none
+     * @param kind what the frames are output as
      * @param threads the most pictures decoded concurrently; 1 decodes on the calling thread
-     * @param primary the engine whose auxiliary coded pictures or depth views this engine decodes, or
-     * {@code null} for a primary engine
-     * @param depth whether this engine decodes the depth views of {@code primary}
+     * @param primary the engine whose auxiliary coded pictures this engine decodes, or {@code null} for a primary
+     * engine
      */
-    private H264DecoderEngine(MediaLimits limits, OutputKind kind, int threads, H264DecoderEngine primary,
-                              boolean depth) {
+    private H264DecoderEngine(MediaLimits limits, OutputKind kind, int threads, H264DecoderEngine primary) {
         this.limits = limits;
         this.kind = kind;
         this.outputs = primary != null ? primary.outputs : new ArrayDeque<>();
@@ -1122,13 +936,10 @@ public final class H264DecoderEngine {
         this.queueDepth = parallel ? 2 * threads : 1;
         this.inlineTask = new SliceTask(null, lists, listStructures);
         inlineDecoder.stoppable(!parallel);
-        this.auxiliary = primary != null && !depth;
-        this.depth = depth;
+        this.auxiliary = primary != null;
         this.spsTable = primary != null ? primary.spsTable : new H264Sps[32];
-        this.subsetSpsTable = primary != null ? primary.subsetSpsTable : new H264Sps[32];
         this.ppsRaw = primary != null ? primary.ppsRaw : new byte[256][];
         this.spsExtensions = primary != null ? primary.spsExtensions : new H264SpsExtension[32];
-        this.avc3dContext = primary != null ? primary.avc3dContext : new Avc3dContext();
     }
 
     /**
@@ -1140,46 +951,9 @@ public final class H264DecoderEngine {
      * pictures are skipped.
      */
     public void decodeAuxiliary() {
-        var engine = new H264DecoderEngine(limits, OutputKind.ALPHA, threads, this, false);
+        var engine = new H264DecoderEngine(limits, OutputKind.ALPHA, threads, this);
         engine.setLowDelay(lowDelay);
         this.auxEngine = engine;
-    }
-
-    /**
-     * Decodes the depth views of a multiview stream with depth (ITU-T H.264 Annex H) with an engine of
-     * their own, whose frames are output as {@link OutputKind#DEPTH}: the depth views of the views the arguments
-     * select, with the depth views they predict from. Each depth frame names its view in the
-     * {@link VideoLayer#type() DEPTH} layer of its side data. Without this call depth views are skipped.
-     *
-     * @param all whether the depth views of every view are output
-     * @param viewIds the {@code view_id}s of the views whose depth views are output when {@code all} is
-     * clear; empty for the base view alone
-     */
-    public void decodeDepth(boolean all, int[] viewIds) {
-        var engine = new H264DecoderEngine(limits, OutputKind.DEPTH, threads, this, true);
-        engine.setLowDelay(lowDelay);
-        engine.setViews(all, viewIds);
-        engine.viewsRequested = true;
-        engine.maxTemporalId = maxTemporalId;
-        this.depthEngine = engine;
-        for (var sps : subsetSpsTable) {
-            if (sps != null) {
-                engine.noteDepthExtension(sps);
-            }
-        }
-    }
-
-    /**
-     * Selects the depth views a depth engine decodes and outputs as soon as the stream declares them, so that the
-     * depth view of the base view waits for the depth views of its access unit from its first view component on.
-     *
-     * @param sps a subset sequence parameter set of the stream
-     */
-    private void noteDepthExtension(H264Sps sps) {
-        var extension = sps.extension(true);
-        if (extension != null && viewExtension == null) {
-            selectViews(extension);
-        }
     }
 
     /**
@@ -1204,7 +978,7 @@ public final class H264DecoderEngine {
      */
     private void recycle(DecoderFrame frame) {
         frame.awaitingOutput = false;
-        if (!parallel && pendingRelease.remove(frame) && view.activeSps != null) {
+        if (!parallel && pendingRelease.remove(frame) && activeSps != null) {
             pool(frame);
         }
     }
@@ -1238,9 +1012,6 @@ public final class H264DecoderEngine {
      */
     public void setLowDelay(boolean lowDelay) {
         this.lowDelay = lowDelay;
-        if (depthEngine != null) {
-            depthEngine.setLowDelay(lowDelay);
-        }
         if (auxEngine != null) {
             auxEngine.setLowDelay(lowDelay);
         }
@@ -1254,8 +1025,7 @@ public final class H264DecoderEngine {
      * @return whether a key frame is needed
      */
     public boolean keyframeNeeded() {
-        return damageKey > intactKey || (auxiliaryDecoded() && auxEngine.keyframeNeeded())
-                || (depthEngine != null && depthEngine.decodeCount > 0 && depthEngine.keyframeNeeded());
+        return damageKey > intactKey || (auxiliaryDecoded() && auxEngine.keyframeNeeded());
     }
 
     /**
@@ -1289,12 +1059,6 @@ public final class H264DecoderEngine {
         if (auxiliaryDecoded()) {
             auxEngine.noteLoss();
         }
-        if (depthEngine != null) {
-            depthEngine.noteLoss();
-        }
-        if (svc != null) {
-            svc.noteLoss();
-        }
     }
 
     /**
@@ -1302,14 +1066,9 @@ public final class H264DecoderEngine {
      * {@linkplain DecoderFrame#staleReference stale}.
      */
     private void markLongTermStale() {
-        for (var state : views) {
-            if (state == null) {
-                continue;
-            }
-            for (var frame : state.dpb) {
-                if (frame.anyLongTerm()) {
-                    frame.staleReference = true;
-                }
+        for (var frame : dpb) {
+            if (frame.anyLongTerm()) {
+                frame.staleReference = true;
             }
         }
     }
@@ -1327,13 +1086,7 @@ public final class H264DecoderEngine {
                 auxEngine.close();
             }
         } finally {
-            try {
-                if (depthEngine != null) {
-                    depthEngine.close();
-                }
-            } finally {
-                closeJobs();
-            }
+            closeJobs();
         }
         throwJobFailure();
     }
@@ -1408,9 +1161,6 @@ public final class H264DecoderEngine {
         if (auxEngine != null) {
             auxEngine.beginPacket(pts, duration, incomplete);
         }
-        if (depthEngine != null) {
-            depthEngine.beginPacket(pts, duration, incomplete);
-        }
     }
 
     /**
@@ -1423,8 +1173,6 @@ public final class H264DecoderEngine {
         try {
             if (lowDelay) {
                 finishPicture();
-                endAccessUnit();
-                endScalableAccessUnit();
             }
             if (parallel) {
                 drainOutput(false);
@@ -1436,13 +1184,6 @@ public final class H264DecoderEngine {
         if (auxEngine != null) {
             try {
                 auxEngine.endPacket();
-            } catch (MediaException error) {
-                recordError(error);
-            }
-        }
-        if (depthEngine != null) {
-            try {
-                depthEngine.endPacket();
             } catch (MediaException error) {
                 recordError(error);
             }
@@ -1463,9 +1204,6 @@ public final class H264DecoderEngine {
     public void abandonPacket() {
         if (auxEngine != null) {
             auxEngine.abandonPacket();
-        }
-        if (depthEngine != null) {
-            depthEngine.abandonPacket();
         }
         noteDamage();
         packetError = null;
@@ -1519,158 +1257,7 @@ public final class H264DecoderEngine {
             decodeAuxiliarySlice(data, offset, length, nalRefIdc);
             return;
         }
-        if (type == H264Nal.DEPTH_SLICE_EXTENSION) {
-            decodeDepthSlice(data, offset, length, nalRefIdc);
-            return;
-        }
         decodeUnit(data, offset, length, type, nalRefIdc);
-    }
-
-    /**
-     * Hands a coded slice of a depth view component ({@code nal_unit_type} 21 with
-     * {@code avc_3d_extension_flag} 0, ITU-T H.264 H.7.3.1) to the {@linkplain #depthEngine depth
-     * engine}; without one the slice is skipped.
-     *
-     * @param data the buffer holding the escaped NAL unit, starting with its header byte
-     * @param offset the index of the header byte
-     * @param length the NAL unit length in bytes
-     * @param nalRefIdc the {@code nal_ref_idc}
-     */
-    private void decodeDepthSlice(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
-        if (length < 3 || length < 4 && (data[offset + 1] & 0x80) == 0) {
-            noteDamage();
-            recordError(new MediaException.Malformed("truncated NAL unit header extension"));
-            return;
-        }
-        if ((data[offset + 1] & 0x80) != 0) {
-            read3dHeader(data, offset + 1);
-            if (avc3dDepth) {
-                if (depthEngine != null) {
-                    depthEngine.decodeDepthUnit(data, offset, length, nalRefIdc);
-                }
-                return;
-            }
-            avc3dSlice = true;
-            try {
-                decodeUnit(data, offset, length, H264Nal.SLICE_EXTENSION, nalRefIdc);
-            } finally {
-                avc3dSlice = false;
-            }
-            return;
-        }
-        if (depthEngine != null) {
-            depthEngine.decodeDepthUnit(data, offset, length, nalRefIdc);
-        }
-    }
-
-    /**
-     * Returns the constraint of the Enhanced Multiview Depth High profile (ITU-T H.264 I.10.1.1) a slice using the
-     * 3D-AVC texture coding tools breaks, or {@code null} when it breaks none the tools depend on.
-     *
-     * <p>The profile codes every picture as a frame of 8-bit samples; the texture coding tools are specified for
-     * such pictures only.
-     *
-     * @param slice the slice header of a non-base texture view that may use a tool
-     * @param sps the active sequence parameter set
-     * @return the broken constraint, or {@code null}
-     */
-    static String avc3dViolation(H264SliceHeader slice, H264Sps sps) {
-        if (sps.profileIdc != 139) {
-            return null;
-        }
-        if (slice.fieldPic || !sps.frameMbsOnly) {
-            return "a profile_idc 139 sequence parameter set with frame_mbs_only_flag 0";
-        }
-        if (sps.bitDepthLuma > 8 || sps.bitDepthChroma > 8) {
-            return "a profile_idc 139 sequence parameter set with samples above 8 bits";
-        }
-        if (sps.chromaFormatIdc > 1) {
-            return "a profile_idc 139 sequence parameter set with chroma_format_idc " + sps.chromaFormatIdc;
-        }
-        return null;
-    }
-
-    /**
-     * Returns whether a 3D-AVC texture slice may use a coding tool of ITU-T H.264 I.8.2: depth-based motion
-     * vector prediction, view synthesis prediction, adaptive luminance compensation or run-length skip coding.
-     *
-     * @param slice the parsed header of a 3D-AVC texture slice of a non-base view
-     * @return whether the slice may use one of the tools
-     */
-    private boolean avc3dTools(H264SliceHeader slice) {
-        var tools = avc3dContext.tools;
-        var luminance = tools != null && tools.adaptiveLuminance && slice.sliceType == H264SliceHeader.P;
-        var runLength = tools != null && tools.rleSkip && slice.sliceType == H264SliceHeader.B;
-        return slice.dmvp || slice.sliceVsp || luminance || runLength;
-    }
-
-    /**
-     * Reads a {@code nal_unit_header_3davc_extension()} (ITU-T H.264 I.7.3.1.1) into the {@code ext} fields
-     * and {@link #avc3dDepth}.
-     *
-     * @implNote This implementation reads the 8-bit field as the {@code view_id}, as the 3D-AVC conformance
-     * bitstreams of ITU-T H.264.1 (02/2016) and 3DV-ATM code it, where ITU-T H.264 (08/2024) calls it
-     * {@code view_idx}, a view order index.
-     * @param data the buffer holding the two bytes of the extension
-     * @param offset the index of the first byte, whose top bit is {@code avc_3d_extension_flag}
-     */
-    private void read3dHeader(byte[] data, int offset) {
-        var bits = (data[offset] & 0xFF) << 8 | data[offset + 1] & 0xFF;
-        extViewId = bits >> 7 & 0xFF;
-        avc3dDepth = (bits >> 6 & 1) != 0;
-        extNonIdr = (bits >> 5 & 1) != 0;
-        extTemporalId = bits >> 2 & 7;
-        extAnchor = (bits >> 1 & 1) != 0;
-        extInterView = (bits & 1) != 0;
-    }
-
-    /**
-     * Decodes a depth view component's slice in a depth engine: the depth view of the base view as a
-     * slice of a single-view stream, which the NAL unit header extension describes as a prefix NAL unit
-     * would, and the depth views of the other views as slices of non-base views.
-     *
-     * @param data the buffer holding the escaped NAL unit, starting with its header byte
-     * @param offset the index of the header byte
-     * @param length the NAL unit length in bytes, at least 4
-     * @param nalRefIdc the {@code nal_ref_idc}
-     */
-    private void decodeDepthUnit(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
-        var threeDimensional = (data[offset + 1] & 0x80) != 0;
-        if (threeDimensional) {
-            read3dHeader(data, offset + 1);
-        } else {
-            readMvcHeader(data, offset + 1);
-        }
-        var baseViewId = -1;
-        for (var sps : subsetSpsTable) {
-            var extension = sps == null ? null : sps.extension(true);
-            if (extension != null) {
-                baseViewId = extension.viewIdOf(0);
-                break;
-            }
-        }
-        if (baseViewId < 0) {
-            return;
-        }
-        avc3dSlice = threeDimensional;
-        try {
-            if (extViewId != baseViewId) {
-                decodeUnit(data, offset, length, H264Nal.SLICE_EXTENSION, nalRefIdc);
-                return;
-            }
-            prefixPending = true;
-            prefixNonIdr = extNonIdr;
-            prefixViewId = extViewId;
-            prefixTemporalId = extTemporalId;
-            prefixAnchor = extAnchor;
-            prefixInterView = extInterView;
-            var skip = threeDimensional ? 2 : 3;
-            decodeUnit(data, offset + skip, length - skip, extNonIdr ? H264Nal.SLICE : H264Nal.IDR_SLICE, nalRefIdc);
-        } finally {
-            avc3dSlice = false;
-        }
     }
 
     /**
@@ -1696,7 +1283,8 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Processes one NAL unit of a known type.
+     * Processes one NAL unit of a known type: the NAL unit types of the profiles of ITU-T H.264 Annex A and the
+     * sequence parameter set extensions of auxiliary coded pictures.
      *
      * @param data the buffer holding the escaped NAL unit, starting with its header byte
      * @param offset the index of the header byte
@@ -1707,56 +1295,15 @@ public final class H264DecoderEngine {
     private void decodeUnit(byte[] data, int offset, int length, int type, int nalRefIdc)
             throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
-        if (type == H264Nal.PREFIX) {
-            readPrefix(data, offset, length);
-            return;
-        }
-        if (svc == null && svcAvailable && !svcFailed && targetLayer != 0
-                && (type == H264Nal.IDR_SLICE || (type == H264Nal.SLICE && !baseView.started))) {
-            var unsupported = unsupportedSvc();
-            if (unsupported == null) {
-                engageSvc();
-            } else {
-                svcFailed = true;
-                recordError(unsupported);
-            }
-        }
-        var scalable = svc != null && !avc3dSlice && (type == H264Nal.SLICE || type == H264Nal.IDR_SLICE
-                || (type == H264Nal.SLICE_EXTENSION && length > 1 && (data[offset + 1] & 0x80) != 0));
-        var prefixed = prefixPending && (type == H264Nal.SLICE || type == H264Nal.IDR_SLICE);
-        prefixPending = false;
         switch (type) {
             case H264Nal.SLICE, H264Nal.IDR_SLICE, H264Nal.SPS, H264Nal.PPS, H264Nal.SEI, H264Nal.SLICE_PARTITION_A,
-                 H264Nal.SLICE_PARTITION_B, H264Nal.SLICE_PARTITION_C, H264Nal.SPS_EXTENSION, H264Nal.SUBSET_SPS,
-                 H264Nal.SLICE_EXTENSION, H264Nal.DEPTH_PARAMETER_SET -> {
-                var headerBytes = type == H264Nal.SLICE_EXTENSION ? (avc3dSlice ? 3 : 4) : 1;
-                if (length < headerBytes) {
-                    noteDamage();
-                    recordError(new MediaException.Malformed("truncated NAL unit header extension"));
-                    return;
-                }
-                if (scalable) {
-                    svcPrefixPending &= type == H264Nal.SLICE || type == H264Nal.IDR_SLICE;
-                } else if (type == H264Nal.SLICE_EXTENSION) {
-                    if (!avc3dSlice) {
-                        if ((data[offset + 1] & 0x80) != 0) {
-                            return;
-                        }
-                        readMvcHeader(data, offset + 1);
-                    }
-                    if (!viewsRequested) {
-                        return;
-                    }
-                } else if (type == H264Nal.SLICE || type == H264Nal.IDR_SLICE || type == H264Nal.SLICE_PARTITION_A) {
-                    svcPrefixPending = false;
-                    baseViewHeader(prefixed, type);
-                }
+                 H264Nal.SLICE_PARTITION_B, H264Nal.SLICE_PARTITION_C, H264Nal.SPS_EXTENSION -> {
                 var needed = length + H264BitReader.PADDING;
                 LimitChecks.checkAllocation(limits, needed);
                 if (rbsp.length < needed) {
                     rbsp = new byte[Math.max(needed, rbsp.length * 2)];
                 }
-                var size = NalUnits.unescape(data, offset + headerBytes, length - headerBytes, rbsp);
+                var size = NalUnits.unescape(data, offset + 1, length - 1, rbsp);
                 Arrays.fill(rbsp, size, size + H264BitReader.PADDING, (byte) 0);
                 try {
                     switch (type) {
@@ -1764,16 +1311,8 @@ public final class H264DecoderEngine {
                         case H264Nal.PPS -> handlePps(size);
                         case H264Nal.SEI -> handleSei(size);
                         case H264Nal.SPS_EXTENSION -> handleSpsExtension(size);
-                        case H264Nal.SUBSET_SPS -> handleSubsetSps(size);
-                        case H264Nal.DEPTH_PARAMETER_SET -> avc3dContext.parseDepthParameterSet(rbsp, size);
                         case H264Nal.SLICE_PARTITION_B, H264Nal.SLICE_PARTITION_C -> handlePartition(size, type);
-                        default -> {
-                            if (scalable) {
-                                handleScalableSlice(size, type, nalRefIdc, data, offset);
-                            } else {
-                                handleSlice(size, type, nalRefIdc);
-                            }
-                        }
+                        default -> handleSlice(size, type, nalRefIdc);
                     }
                 } catch (MediaException.Malformed error) {
                     noteDamage();
@@ -1782,32 +1321,19 @@ public final class H264DecoderEngine {
             }
             case H264Nal.AUD -> {
                 finishPicture();
-                endAccessUnit();
                 finishAuxiliary();
-                endScalableAccessUnit();
-                if (depthEngine != null) {
-                    depthEngine.finishPicture();
-                    depthEngine.endAccessUnit();
-                }
             }
             case H264Nal.END_OF_SEQUENCE, H264Nal.END_OF_STREAM -> {
                 finishPicture();
-                endAccessUnit();
-                endScalableAccessUnit();
-                for (var state : views) {
-                    if (state != null) {
-                        state.lastPictureValid = false;
-                    }
-                }
-
+                lastPictureValid = false;
                 if (auxEngine != null) {
                     auxEngine.decodeUnit(data, offset, length, type, nalRefIdc);
                 }
-                if (depthEngine != null) {
-                    depthEngine.decodeUnit(data, offset, length, type, nalRefIdc);
-                }
             }
             default -> {
+                // the prefix NAL units, subset sequence parameter sets, depth parameter sets and coded slice
+                // extensions of scalable, multiview and 3D-AVC streams belong to the layers and views above the base
+                // layer or base view, which are skipped (ITU-T H.264 7.4.1), as are the reserved and unspecified types
             }
         }
     }
@@ -1829,948 +1355,6 @@ public final class H264DecoderEngine {
     private void handleSpsExtension(int size) throws MediaException.Malformed {
         var extension = H264SpsExtension.parse(rbsp, size);
         spsExtensions[extension.id()] = extension;
-    }
-
-    /**
-     * Stores a subset sequence parameter set (ITU-T H.264 7.3.2.1.3), the sequence parameter set
-     * of the non-base views.
-     *
-     * @param size the payload size in {@link #rbsp}
-     */
-    private void handleSubsetSps(int size) throws MediaException.Malformed {
-        var sps = H264Sps.parseSubset(rbsp, 0, size);
-        if (sps.svc != null) {
-            svcAvailable = true;
-        }
-        avc3dContext.noteSubsetSps(sps);
-        var previous = subsetSpsTable[sps.id];
-        if (previous != null && Arrays.equals(previous.raw, sps.raw)) {
-            return;
-        }
-        subsetSpsTable[sps.id] = sps;
-        if (viewsRequested && sps.extension(depth) != null && viewExtension == null) {
-            selectViews(sps.extension(depth));
-        }
-        if (!depth && !auxiliary && sps.profileIdc == 139 && sps.avc3d != null) {
-            startToolDepth();
-        }
-        if (depthEngine != null) {
-            depthEngine.noteDepthExtension(sps);
-        }
-    }
-
-    /**
-     * Makes the depth engine decode the depth views of every texture view decoded, starting one that outputs
-     * nothing when the depth views are not output, once views other than the base view are decoded: the coding
-     * tools of 3D-AVC texture views sample the depth of their access unit.
-     */
-    private void startToolDepth() {
-        if (!multiview || viewExtension == null) {
-            return;
-        }
-        var count = 0;
-        for (var decoded : decodedViews) {
-            count += decoded ? 1 : 0;
-        }
-        if (count < 2) {
-            return;
-        }
-        var ids = new int[count];
-        var next = 0;
-        for (var i = 0; i < decodedViews.length && i < viewExtension.views(); i++) {
-            if (decodedViews[i]) {
-                ids[next++] = viewExtension.viewIdOf(i);
-            }
-        }
-        if (depthEngine == null) {
-            var engine = new H264DecoderEngine(limits, null, threads, this, true);
-            engine.setLowDelay(lowDelay);
-            engine.setViews(false, new int[]{-1});
-            engine.maxTemporalId = maxTemporalId;
-            depthEngine = engine;
-            for (var other : subsetSpsTable) {
-                if (other != null) {
-                    engine.noteDepthExtension(other);
-                }
-            }
-        }
-        var engine = depthEngine;
-        if (!Arrays.equals(engine.toolViewIds, ids)) {
-            engine.toolViewIds = ids;
-            if (engine.viewExtension != null) {
-                engine.selectViews(engine.viewExtension);
-            }
-        }
-    }
-
-    /**
-     * Returns the decoded depth view component of a view in the current access unit, for the 3D-AVC texture
-     * coding tools: the picture of the view with a frame number and picture order count, finishing the picture
-     * being received first when it is that one, and waiting until it is decoded.
-     *
-     * @param viewId the {@code view_id}
-     * @param frameNum the {@code frame_num}
-     * @param poc the picture order count
-     * @return the frame, or {@code null} when no such depth view component was decoded
-     */
-    private DecoderFrame toolDepth(int viewId, int frameNum, int poc) {
-        if (current != null && current.viewId == viewId && current.frameNum == frameNum && current.poc == poc) {
-            finishPicture();
-        }
-        DecoderFrame found = null;
-        for (var state : views) {
-            if (state == null) {
-                continue;
-            }
-            var candidate = state.auFrame;
-            if (candidate != null && candidate.viewId == viewId && candidate.frameNum == frameNum
-                    && candidate.poc == poc && candidate.fields == DecoderFrame.FRAME) {
-                found = candidate;
-                break;
-            }
-            for (var frame : state.dpb) {
-                if (frame.viewId == viewId && frame.frameNum == frameNum && frame.poc == poc
-                        && frame.fields == DecoderFrame.FRAME) {
-                    found = frame;
-                    break;
-                }
-            }
-        }
-        if (found != null && parallel) {
-            awaitFrame(found);
-        }
-        return found;
-    }
-
-    /**
-     * Prepares the 3D-AVC state of a texture slice once its reference picture lists are built: the tools it
-     * uses, its inter-view references, the depth it samples and its disparity tables.
-     *
-     * @param slice the slice header
-     * @return the state, or {@code null} outside the texture views of 3D-AVC streams
-     */
-    private Avc3dTexture prepareAvc3d(H264SliceHeader slice) throws MediaException.Malformed {
-        if (!avc3dContext.active || depth) {
-            return null;
-        }
-        var sps = view.activeSps;
-        if (view == baseView || !slice.avc3d || sps.profileIdc != 139) {
-            return Avc3dTexture.RECORD;
-        }
-        var tools = avc3dContext.tools;
-        var alc = tools != null && tools.adaptiveLuminance && slice.sliceType == H264SliceHeader.P;
-        var rle = tools != null && tools.rleSkip && slice.sliceType == H264SliceHeader.B;
-        if (!slice.dmvp && !slice.sliceVsp && !alc && !rle) {
-            return Avc3dTexture.RECORD;
-        }
-        var views = sps.extension(false);
-        var t = new Avc3dTexture();
-        t.coding = true;
-        t.viewId = view.viewId;
-        t.baseViewId = views.viewIdOf(0);
-        t.dmvp = slice.dmvp;
-        t.vsp = slice.sliceVsp;
-        t.alc = alc;
-        t.rle = rle;
-        var listCount = slice.sliceType == H264SliceHeader.B ? 2 : 1;
-        for (var list = 0; list < listCount; list++) {
-            var baseFound = false;
-            for (var i = 0; i < slice.numRefIdxActive[list]; i++) {
-                var entry = lists[list][i];
-                var interView = entry.poc == currentPoc && entry.viewId != t.viewId;
-                t.hasInterviewRef |= interView;
-                if (interView && t.vspRef[list] < 0) {
-                    t.vspRef[list] = i;
-                }
-                if (list == 0 && interView && t.ivRef < 0 && slice.sliceType == H264SliceHeader.P) {
-                    t.ivRef = i;
-                }
-                if (list == 0 && t.interViewMotion == null && entry.poc == currentPoc
-                        && entry.viewId == t.baseViewId) {
-                    t.interViewMotion = entry;
-                }
-                if (!baseFound && entry.voIdx == 0) {
-                    t.skipMotion = entry;
-                    baseFound = true;
-                }
-            }
-        }
-        t.vspRefExist = t.vsp && (t.vspRef[0] >= 0 || t.vspRef[1] >= 0);
-        var dual = depthEngine == null ? null : depthEngine.toolDepth(t.viewId, slice.frameNum, currentPoc);
-        t.textureFirst = dual == null;
-        if (!t.textureFirst) {
-            t.skipMotion = null;
-        }
-        var dps = avc3dContext.activeDps;
-        var acquisition = dps != null ? dps.acquisition() : avc3dContext.sequence;
-        var precision = sps.avc3d.disparityPrecision;
-        var lut = avc3dContext.lastAdaptiveNdr ? avc3dContext.depthOutputLut(null) : null;
-        var voIdx = views.voIdxOf(t.viewId);
-        t.forward = disparityTable(avc3dContext, acquisition, views, voIdx, slice.anchor, 0, precision, lut);
-        t.backward = disparityTable(avc3dContext, acquisition, views, voIdx, slice.anchor, 1, precision, lut);
-        DecoderFrame source = null;
-        var sourceView = t.viewId;
-        if (!t.textureFirst) {
-            if (t.dmvp || t.vsp) {
-                source = dual;
-            }
-        } else if (t.vsp) {
-            var reference = synthesisReference(slice, views, voIdx);
-            if (reference >= 0) {
-                source = depthEngine.toolDepth(reference, slice.frameNum, currentPoc);
-                sourceView = reference;
-            }
-        }
-        if (source != null) {
-            copyDepth(t, source, sourceView);
-        }
-        return t;
-    }
-
-    /**
-     * Selects the depth parameter set a 3D-AVC slice names and, for the first slice of a picture, records the
-     * picture order count and, for a depth picture, the depth range of its camera.
-     *
-     * @implNote This implementation updates, when a slice selects another depth parameter set, the depth ranges of
-     * the depth pictures whose picture order count is that of the picture started before the slice's, as 3DV-ATM
-     * 14.0 does (it compares with the picture order count before deriving the slice's), which the 3D-AVC
-     * bitstreams with depth-range-based weighted prediction it codes rely on.
-     * @param slice the slice header
-     * @throws MediaException.Malformed if the slice names a missing depth parameter set
-     */
-    private void startAvc3dSlice(H264SliceHeader slice) throws MediaException.Malformed {
-        var first = avc3dPicture != current.decodeIndex;
-        avc3dPicture = current.decodeIndex;
-        var activationPoc = first ? avc3dContext.currentPoc : currentPoc;
-        var extension = slice.pps.sps.avc3d;
-        if (slice.avc3d && extension != null && extension.acquisitionIdc != 1
-                && (slice.dmvp || slice.sliceVsp || slice.depthRangeWeights)) {
-            if (slice.dpsId == 0) {
-                avc3dContext.activeDps = null;
-            } else {
-                var set = avc3dContext.depthParameterSets[slice.dpsId];
-                if (set == null) {
-                    throw new MediaException.Malformed("missing depth parameter set " + slice.dpsId);
-                }
-                if (set != avc3dContext.activeDps) {
-                    avc3dContext.activeDps = set;
-                    var engine = depth ? this : depthEngine;
-                    if (engine != null) {
-                        engine.refreshDepthRanges(activationPoc);
-                    }
-                }
-            }
-        }
-        if (first) {
-            avc3dContext.currentPoc = currentPoc;
-            if (depth) {
-                current.depthNear = cameraDepth(true, current.viewId);
-                current.depthFar = cameraDepth(false, current.viewId);
-            }
-        }
-    }
-
-    /**
-     * Gives the depth pictures with a picture order count the depth ranges of the active camera parameters.
-     *
-     * @param poc the picture order count
-     */
-    private void refreshDepthRanges(int poc) {
-        for (var state : views) {
-            if (state == null) {
-                continue;
-            }
-            for (var frame : state.dpb) {
-                refreshDepthRange(frame, poc);
-            }
-            if (state.auFrame != null) {
-                refreshDepthRange(state.auFrame, poc);
-            }
-        }
-        if (current != null) {
-            refreshDepthRange(current, poc);
-        }
-    }
-
-    /**
-     * Gives a depth picture with a picture order count the depth range of the active camera parameters.
-     *
-     * @param frame the depth picture
-     * @param poc the picture order count
-     */
-    private void refreshDepthRange(DecoderFrame frame, int poc) {
-        if (frame.poc == poc) {
-            frame.depthNear = cameraDepth(true, frame.viewId);
-            frame.depthFar = cameraDepth(false, frame.viewId);
-        }
-    }
-
-    /**
-     * Returns a depth range bound of the camera of a view in the active camera parameters: those of the active
-     * depth parameter set, else those of the sequence.
-     *
-     * @param near whether the nearest depth is returned, the farthest otherwise
-     * @param viewId the {@code view_id}
-     * @return the bound, 0 without camera parameters for the view
-     */
-    private double cameraDepth(boolean near, int viewId) {
-        var dps = avc3dContext.activeDps;
-        var acquisition = dps != null ? dps.acquisition() : avc3dContext.sequence;
-        var tools = avc3dContext.tools;
-        var order = tools == null ? null : tools.cameraOrder;
-        return cameraDepth(near ? acquisition.near : acquisition.far, order, viewId);
-    }
-
-    /**
-     * Fills the weight table of a depth slice with depth-range-based weighted prediction with the weights that map
-     * the depth ranges of its reference pictures onto the current one.
-     *
-     * @param slice the header of a 3D-AVC P or B depth slice with depth-range-based weighted prediction, its
-     * reference picture lists built
-     * @throws MediaException.Malformed if the camera parameters give an empty depth range
-     */
-    private void prepareDepthRange(H264SliceHeader slice) throws MediaException.Malformed {
-        var nearCurrent = (int) current.depthNear;
-        var farCurrent = (int) current.depthFar;
-        var listCount = slice.sliceType == H264SliceHeader.B ? 2 : 1;
-        for (var list = 0; list < listCount; list++) {
-            for (var i = 0; i < slice.numRefIdxActive[list]; i++) {
-                var ref = lists[list][i];
-                var nearRef = (int) ref.depthNear;
-                var farRef = (int) ref.depthFar;
-                slice.lumaWeightFlag[list][i] = true;
-                slice.lumaWeight[list][i] = depthRangeWeight(nearCurrent, farCurrent, nearRef, farRef);
-                slice.lumaOffset[list][i] = depthRangeOffset(nearCurrent, farCurrent, farRef);
-                slice.chromaWeightFlag[list][i] = false;
-            }
-        }
-        slice.lumaLog2WeightDenom = DEPTH_RANGE_DENOM;
-        slice.chromaLog2WeightDenom = DEPTH_RANGE_DENOM;
-        slice.hasWeightTable = true;
-    }
-
-    /**
-     * The {@code luma_log2_weight_denom} of depth-range-based weighted prediction.
-     */
-    private static final int DEPTH_RANGE_DENOM = 5;
-
-    /**
-     * Returns the depth range bound of the camera of a view: the reconstructed value of the camera parameter
-     * element at the camera's position in the camera order.
-     *
-     * @param element the near or far depth parameters
-     * @param order the {@code view_id} of each camera position, or {@code null} without camera parameters
-     * @param viewId the {@code view_id}
-     * @return the bound, 0 when the camera order lists no such view
-     */
-    private static double cameraDepth(H264Avc3dExtension.Element element, int[] order, int viewId) {
-        if (order == null) {
-            return 0;
-        }
-        for (var k = 0; k < order.length && k < element.value.length; k++) {
-            if (order[k] == viewId) {
-                return element.value[k];
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the fixed-point quotient {@code numerator / denominator} with 8 fractional bits of
-     * depth-range-based weighted prediction.
-     *
-     * @param numerator the dividend
-     * @param denominator the divisor, not 0
-     * @return the quotient
-     */
-    private static int depthRatio(int numerator, int denominator) {
-        var x = (numerator + (denominator >> 1)) / denominator;
-        var sign = numerator - x * denominator < 0 ? -1 : 1;
-        return (x << 8) + (((numerator - x * denominator) << 8) + sign * (denominator >> 1)) / denominator;
-    }
-
-    /**
-     * Returns the weight of depth-range-based weighted prediction that maps depth samples of a reference
-     * picture's depth range onto the current picture's.
-     *
-     * @param nearCurrent the nearest depth of the current picture
-     * @param farCurrent the farthest depth of the current picture
-     * @param nearRef the nearest depth of the reference picture
-     * @param farRef the farthest depth of the reference picture
-     * @return the weight, from -127 to 128, for a denominator of 32
-     * @throws MediaException.Malformed if a depth range is empty
-     */
-    private static int depthRangeWeight(int nearCurrent, int farCurrent, int nearRef, int farRef)
-            throws MediaException.Malformed {
-        if (farRef == 0 || farCurrent == nearCurrent || nearRef == 0) {
-            throw new MediaException.Malformed("empty depth range for depth-range-based weighted prediction");
-        }
-        var a = depthRatio(farRef - nearRef, farRef);
-        var b = depthRatio(farCurrent, farCurrent - nearCurrent);
-        var c = depthRatio(nearCurrent, nearRef);
-        var shift = 24 - DEPTH_RANGE_DENOM;
-        var weight = (short) ((a * b * c + (1 << (shift - 1))) >> shift);
-        return Math.clamp(weight, -127, 128);
-    }
-
-    /**
-     * Returns the offset of depth-range-based weighted prediction.
-     *
-     * @param nearCurrent the nearest depth of the current picture
-     * @param farCurrent the farthest depth of the current picture
-     * @param farRef the farthest depth of the reference picture
-     * @return the offset, from -127 to 128
-     */
-    private static int depthRangeOffset(int nearCurrent, int farCurrent, int farRef) {
-        var a = ((nearCurrent << 8) + (farRef >> 1)) / farRef;
-        var numerator = farCurrent - farRef;
-        var denominator = farCurrent - nearCurrent;
-        var sign = numerator < 0 ? -1 : 1;
-        var x = (numerator + sign * (denominator >> 1)) / denominator;
-        sign = numerator - x * denominator < 0 ? -1 : 1;
-        var b = (x << 8) + (((numerator - x * denominator) << 8) + sign * (denominator >> 1)) / denominator;
-        var offset = (short) ((a * b + (1 << 7)) >> 8);
-        return Math.clamp(offset, -127, 128);
-    }
-
-    /**
-     * Returns the disparity table from a view to the first inter-view reference view of one list of its view
-     * components: the luma disparity in quarter samples of each depth sample value, through the camera
-     * parameters and the inverse non-linear depth representation.
-     *
-     * @param context the 3D-AVC state, which keeps the tables computed last
-     * @param acquisition the camera parameters
-     * @param views the view extension of the texture views
-     * @param voIdx the view order index of the view
-     * @param anchor whether the view component is an anchor view component
-     * @param list the reference picture list whose first inter-view reference view the table maps to
-     * @param precision the disparity parameter precision
-     * @param lut the inverse non-linear depth representation, or {@code null} for none
-     * @return the table, or {@code null} when the list names no inter-view reference view
-     */
-    private static int[] disparityTable(Avc3dContext context, H264Avc3dExtension.Acquisition acquisition,
-                                        H264MvcExtension views,
-                                        int voIdx, boolean anchor, int list, int precision, int[] lut) {
-        if (voIdx < 0) {
-            return null;
-        }
-        var references = views.references(voIdx, anchor, list);
-        if (references.length == 0) {
-            return null;
-        }
-        var refVoIdx = views.voIdxOf(references[0]);
-        if (refVoIdx < 0) {
-            return null;
-        }
-        var scale = acquisition.at(acquisition.disparityScale, voIdx, refVoIdx);
-        var offset = acquisition.at(acquisition.disparityOffset, voIdx, refVoIdx);
-        return context.disparityTable(scale, offset, precision, lut);
-    }
-
-    /**
-     * Returns the view whose depth refines the disparities of a texture-first view with view synthesis
-     * prediction: among the views whose texture and depth view components of the access unit were decoded, the
-     * nearest one on the side of positive disparity scale, else the nearest on the negative side.
-     *
-     * @param slice the slice header
-     * @param views the view extension of the texture views
-     * @param voIdx the view order index of the slice's view
-     * @return the {@code view_id}, or -1 when no view qualifies
-     */
-    private int synthesisReference(H264SliceHeader slice, H264MvcExtension views, int voIdx) {
-        var dps = slice.dpsId == 0 ? null : avc3dContext.depthParameterSets[slice.dpsId];
-        var acquisition = dps != null ? dps.acquisition() : avc3dContext.sequence;
-        var left = -1;
-        var right = -1;
-        var leftDistance = Long.MAX_VALUE;
-        var rightDistance = Long.MAX_VALUE;
-        for (var i = 0; i < views.views(); i++) {
-            if (i == voIdx || i >= this.views.length || this.views[i] == null) {
-                continue;
-            }
-            var state = this.views[i];
-            if (state.auFrame == null || state.auFrameKey != auKey || state.auFrame == current) {
-                continue;
-            }
-            var id = views.viewIdOf(i);
-            if (depthEngine.toolDepth(id, slice.frameNum, currentPoc) == null) {
-                continue;
-            }
-            var scale = acquisition.at(acquisition.disparityScale, voIdx, i);
-            var distance = Math.abs((long) scale);
-            if (scale > 0 && distance < leftDistance) {
-                leftDistance = distance;
-                left = id;
-            }
-            if (scale < 0 && distance < rightDistance) {
-                rightDistance = distance;
-                right = id;
-            }
-        }
-        return left >= 0 ? left : right;
-    }
-
-    /**
-     * Copies the luma samples of a depth picture into the current texture frame for the 3D-AVC texture coding
-     * tools of a slice, once per picture, and records the depth sampling geometry.
-     *
-     * @param t the slice state
-     * @param source the depth picture, decoded
-     * @param sourceView the {@code view_id} of {@code source}
-     * @throws MediaException.Malformed if the depth picture has more than 8 bits per sample, which profile 139
-     * does not allow
-     */
-    private void copyDepth(Avc3dTexture t, DecoderFrame source, int sourceView) throws MediaException.Malformed {
-        if (source.luma == null) {
-            throw new MediaException.Malformed("3D-AVC depth view above 8 bits sampled by the texture coding tools");
-        }
-        var depthSps = source.sps;
-        var width = source.mbWidth * 16;
-        var height = source.mbHeight * 16;
-        var frame = current;
-        if (frame.avc3dDepthIndex != source.decodeIndex || frame.avc3dDepth == null) {
-            if (frame.avc3dDepth == null || frame.avc3dDepth.length < width * height) {
-                frame.avc3dDepth = new byte[width * height];
-            }
-            for (var y = 0; y < height; y++) {
-                System.arraycopy(source.luma, source.lumaOrigin + y * source.lumaStride, frame.avc3dDepth, y * width,
-                        width);
-            }
-            frame.avc3dDepthIndex = source.decodeIndex;
-        }
-        t.depth = frame.avc3dDepth;
-        t.depthStride = width;
-        t.cropLeft = depthSps.cropLeft;
-        t.cropTop = depthSps.cropTop;
-        t.cropRight = width - 1 - depthSps.cropRight;
-        t.cropBottom = height - 1 - depthSps.cropBottom;
-        var geometry = depthSps.avc3d;
-        if (geometry != null) {
-            t.horMult = geometry.depthHorMult;
-            t.verMult = geometry.depthVerMult;
-            t.horRsh = geometry.depthHorRsh;
-            t.verRsh = geometry.depthVerRsh;
-            t.gridX = geometry.gridPosX[t.viewId];
-            t.gridY = geometry.gridPosY[t.viewId];
-            t.depthGridX = geometry.gridPosX[sourceView];
-            t.depthGridY = geometry.gridPosY[sourceView];
-        }
-    }
-
-    /**
-     * Reads the NAL unit header extension of a prefix NAL unit (ITU-T H.264 7.3.2.12), which
-     * describes the base view or base layer slice that follows it.
-     *
-     * @param data the buffer holding the escaped NAL unit
-     * @param offset the index of its header byte
-     * @param length the NAL unit length in bytes
-     */
-    private void readPrefix(byte[] data, int offset, int length) {
-        prefixPending = false;
-        svcPrefixPending = false;
-        if (length < 4) {
-            return;
-        }
-        if ((data[offset + 1] & 0x80) != 0) {
-            prefixPending = true;
-            prefixNonIdr = (data[offset + 1] & 0x40) == 0;
-            prefixViewId = 0;
-            prefixTemporalId = (data[offset + 3] & 0xFF) >> 5;
-            prefixAnchor = !prefixNonIdr;
-            prefixInterView = true;
-            if (svc != null || (svcAvailable && !svcFailed && targetLayer != 0)) {
-                System.arraycopy(data, offset + 1, svcPrefixHeader, 0, 3);
-                var needed = length + H264BitReader.PADDING;
-                if (svcPrefixRbsp.length < needed) {
-                    svcPrefixRbsp = new byte[needed];
-                }
-                svcPrefixSize = NalUnits.unescape(data, offset + 4, length - 4, svcPrefixRbsp);
-                Arrays.fill(svcPrefixRbsp, svcPrefixSize, svcPrefixSize + H264BitReader.PADDING, (byte) 0);
-                svcPrefixRefIdc = (data[offset] & 0xFF) >> 5;
-                svcPrefixPending = true;
-            }
-            return;
-        }
-        readMvcHeader(data, offset + 1);
-        prefixPending = true;
-        prefixNonIdr = extNonIdr;
-        prefixViewId = extViewId;
-        prefixTemporalId = extTemporalId;
-        prefixAnchor = extAnchor;
-        prefixInterView = extInterView;
-    }
-
-    /**
-     * Reads a {@code nal_unit_header_mvc_extension()} (ITU-T H.264 G.7.3.1.1) into the
-     * {@code ext} fields.
-     *
-     * @param data the buffer holding the three bytes of the extension
-     * @param offset the index of the first byte, whose top bit is {@code svc_extension_flag}
-     */
-    private void readMvcHeader(byte[] data, int offset) {
-        var bits = (data[offset] & 0xFF) << 16 | (data[offset + 1] & 0xFF) << 8 | data[offset + 2] & 0xFF;
-        extNonIdr = (bits >> 22 & 1) != 0;
-        extViewId = bits >> 6 & 0x3FF;
-        extTemporalId = bits >> 3 & 7;
-        extAnchor = (bits >> 2 & 1) != 0;
-        extInterView = (bits >> 1 & 1) != 0;
-    }
-
-    /**
-     * Sets the {@code ext} fields for a base view slice: from the prefix NAL unit that preceded
-     * it, or with the values ITU-T H.264 G.7.4.1.1 infers without one.
-     *
-     * @param prefixed whether a prefix NAL unit preceded the slice
-     * @param type the {@code nal_unit_type} of the slice
-     */
-    private void baseViewHeader(boolean prefixed, int type) {
-        if (prefixed) {
-            extNonIdr = prefixNonIdr;
-            extViewId = prefixViewId;
-            extTemporalId = prefixTemporalId;
-            extAnchor = prefixAnchor;
-            extInterView = prefixInterView;
-        } else {
-            extNonIdr = type != H264Nal.IDR_SLICE;
-            extViewId = 0;
-            extTemporalId = 0;
-            extAnchor = type == H264Nal.IDR_SLICE;
-            extInterView = true;
-        }
-    }
-
-    /**
-     * Selects the scalable layer that is decoded and output (ITU-T H.264 F.8.1.1).
-     *
-     * <p>A layer above the base layer engages the scalable decoder once a subset sequence
-     * parameter set with an SVC extension arrives, at the following IDR picture; until then, and
-     * for streams without scalable layers, the base layer is decoded.
-     *
-     * @param dqId the {@code DQId} of the target layer: 0 for the base layer, 127 for the highest
-     * layer of each access unit
-     */
-    public void setTargetLayer(int dqId) {
-        this.targetLayer = dqId;
-    }
-
-    /**
-     * Returns why the scalable decoder cannot decode the stream: a sequence parameter set, or a
-     * subset sequence parameter set with an SVC extension, describes samples other than 4:2:0
-     * with 8 bits.
-     *
-     * @return the failure, or {@code null} when every set is supported
-     */
-    private MediaException.Unsupported unsupportedSvc() {
-        for (var table : new H264Sps[][]{spsTable, subsetSpsTable}) {
-            for (var sps : table) {
-                if (sps == null || (table == subsetSpsTable && sps.svc == null)) {
-                    continue;
-                }
-                if (sps.chromaFormatIdc != 1 || sps.bitDepthLuma != 8 || sps.bitDepthChroma != 8) {
-                    return new MediaException.Unsupported.Feature("h264 svc format",
-                            "scalable layers other than 4:2:0 with 8-bit samples");
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Hands the decoding to the scalable decoder: the pictures of the base layer decoded so far
-     * are output first.
-     */
-    private void engageSvc() {
-        finishPicture();
-        endAccessUnit();
-        if (parallel) {
-            awaitAllJobs();
-        }
-        flushOutput(false);
-        drainOutput(true);
-        svc = new SvcDecoder(limits, this::deliver, this::colorInfo);
-        svc.setTarget(targetLayer, maxTemporalId);
-        svcLastDqId = -1;
-    }
-
-    /**
-     * Decodes the access unit the scalable decoder collected; a coding the scalable decoder does
-     * not support hands the decoding back to the base layer.
-     */
-    private void endScalableAccessUnit() {
-        if (svc == null) {
-            return;
-        }
-        try {
-            svc.endAccessUnit();
-        } catch (MediaException.Unsupported error) {
-            disengageSvc();
-            recordError(error);
-        } catch (MediaException error) {
-            noteDamage();
-            recordError(error);
-        }
-    }
-
-    /**
-     * Stops the scalable decoder after an unsupported coding: its pictures are output and the
-     * base layer is decoded from the next IDR picture on.
-     */
-    private void disengageSvc() {
-        svc.flush();
-        svc = null;
-        svcFailed = true;
-        svcPrefixPending = false;
-    }
-
-    /**
-     * Parses a slice for the scalable decoder: a base layer slice ({@code nal_unit_type} 1 or 5)
-     * with the prefix NAL unit before it, or a coded slice in scalable extension; a base layer
-     * slice of a new picture first ends the access unit collected so far.
-     *
-     * @param size the payload size in {@link #rbsp}
-     * @param nalType the {@code nal_unit_type}
-     * @param nalRefIdc the {@code nal_ref_idc}
-     * @param data the buffer holding the escaped NAL unit
-     * @param offset the index of its header byte
-     */
-    private void handleScalableSlice(int size, int nalType, int nalRefIdc, byte[] data, int offset)
-            throws MediaException.Malformed {
-        var slice = svc.obtainSlice();
-        var header = slice.header;
-        if (nalType == H264Nal.SLICE_EXTENSION) {
-            slice.readHeader(data, offset + 1);
-            slice.extension = true;
-            slice.nalRefIdc = nalRefIdc;
-            slice.takePayload(rbsp, size);
-            svcReader.init(slice.rbsp, 0, size);
-            header.parseStart(svcReader);
-            slice.parseScalable(activateExtensionPps(header.ppsId));
-        } else {
-            svcReader.init(rbsp, 0, size);
-            header.parseStart(svcReader);
-            header.parseRest(svcReader, activatePps(header.ppsId), nalType, nalRefIdc);
-            slice.takePayload(rbsp, size);
-            if (svcPrefixPending) {
-                slice.readHeader(svcPrefixHeader, 0);
-                slice.parsePrefix(svcPrefixRbsp, svcPrefixSize, svcPrefixRefIdc);
-            } else {
-                slice.inferPrefix();
-            }
-            slice.inferBase();
-            slice.idr = nalType == H264Nal.IDR_SLICE;
-            slice.nalRefIdc = nalRefIdc;
-            slice.dependencyId = 0;
-            slice.qualityId = 0;
-        }
-        svcPrefixPending = false;
-        var dq = slice.dqId();
-        if (svcLastDqId < 0 || startsAccessUnit(dq, header)) {
-            endScalableAccessUnit();
-            if (svc == null) {
-                return;
-            }
-            svc.setTiming(pendingPts, pendingDuration);
-            pendingPts = Packet.NO_TIMESTAMP;
-        }
-        if (packetIncomplete) {
-            svc.noteIncomplete();
-        }
-        svcLastBase.copyFrom(header);
-        svcLastDqId = dq;
-        svc.addSlice(slice);
-    }
-
-    /**
-     * Returns whether a slice starts the primary coded picture of a new access unit (ITU-T H.264
-     * F.7.4.1.2.4), compared with the slice given to the scalable decoder before it.
-     *
-     * @param dq the {@code DQId} of the slice
-     * @param header its header
-     * @return {@code true} when the slice is the first VCL NAL unit of an access unit
-     */
-    private boolean startsAccessUnit(int dq, H264SliceHeader header) {
-        var dependency = dq >> 4;
-        var lastDependency = svcLastDqId >> 4;
-        if (dependency != lastDependency) {
-            return dependency < lastDependency;
-        }
-        var quality = dq & 15;
-        var lastQuality = svcLastDqId & 15;
-        if (quality != lastQuality) {
-            return quality < lastQuality;
-        }
-        return quality == 0 && isNewPicture(header, svcLastBase);
-    }
-
-    /**
-     * Selects the views of a multiview stream that are decoded and output (ITU-T H.264 G.8): the
-     * target output views and every view they predict from; the base view is always decoded.
-     *
-     * @param all whether every view is output
-     * @param viewIds the {@code view_id}s of the views output when {@code all} is clear; empty for
-     * the base view alone
-     */
-    public void setViews(boolean all, int[] viewIds) {
-        this.allViews = all;
-        this.targetViewIds = viewIds.clone();
-        this.viewsRequested = all || viewIds.length > 0 || enhancedResolution;
-    }
-
-    /**
-     * Sets whether both views of a frame-compatible stereo stream (the MFC High profile, ITU-T H.264
-     * Annex G) are decoded and output whatever views {@link #setViews(boolean, int[])} selects, so that
-     * the receiver can reconstruct them at enhanced resolution; other streams are unaffected.
-     *
-     * @param enhancedResolution whether both views are output
-     */
-    public void setEnhancedResolution(boolean enhancedResolution) {
-        this.enhancedResolution = enhancedResolution;
-        this.viewsRequested |= enhancedResolution;
-    }
-
-    /**
-     * Sets the highest {@code temporal_id} decoded: slices whose NAL unit header extension carries
-     * a higher one are skipped.
-     *
-     * @param temporalId the highest {@code temporal_id}, 0 to 7
-     */
-    public void setMaxTemporalId(int temporalId) {
-        this.maxTemporalId = temporalId;
-        if (depthEngine != null) {
-            depthEngine.setMaxTemporalId(temporalId);
-        }
-        if (svc != null) {
-            svc.setTarget(targetLayer, temporalId);
-        }
-    }
-
-    /**
-     * Returns the state of a view to decode a slice of, creating it on the first view component of
-     * the view, or {@code null} when the view is not decoded: a non-base view that the target
-     * output views do not need, or of a sequence whose extension does not list it.
-     *
-     * @param slice the slice header, with its view fields set
-     * @return the view, or {@code null}
-     */
-    private View viewOf(H264SliceHeader slice) throws MediaException.Unsupported.Feature {
-        if (!slice.mvc) {
-            baseView.viewId = slice.viewId;
-            return baseView;
-        }
-        var extension = slice.sps.extension(depth);
-        if (extension == null) {
-            if (!unsupportedViewsReported) {
-                unsupportedViewsReported = true;
-                throw new MediaException.Unsupported.Feature("h264 mvcd", "the non-base views of a profile "
-                        + slice.sps.profileIdc + " multiview stream");
-            }
-            return null;
-        }
-        var voIdx = extension.voIdxOf(slice.viewId);
-        if (voIdx <= 0) {
-            return null;
-        }
-        if (extension != viewExtension) {
-            selectViews(extension);
-        }
-        if (!decodedViews[voIdx]) {
-            return null;
-        }
-        if (voIdx >= views.length) {
-            views = Arrays.copyOf(views, voIdx + 1);
-        }
-        var state = views[voIdx];
-        if (state == null) {
-            state = new View(voIdx, slice.viewId);
-            views[voIdx] = state;
-        }
-        state.viewId = slice.viewId;
-        slice.voIdx = voIdx;
-        return state;
-    }
-
-    /**
-     * Derives the views decoded and output under the views an MVC extension describes.
-     *
-     * @param extension the extension of the active subset sequence parameter set
-     */
-    private void selectViews(H264MvcExtension extension) {
-        viewExtension = extension;
-        var count = extension.views();
-        var targets = new boolean[count];
-        for (var i = 0; i < count; i++) {
-            var id = extension.viewIdOf(i);
-            var listed = false;
-            for (var target : targetViewIds) {
-                listed |= target == id;
-            }
-            targets[i] = allViews || listed;
-        }
-        outputViews = targets.clone();
-        if (!allViews && targetViewIds.length > 0 && !targets[0]) {
-            outputViews[0] = false;
-        } else if (!allViews && targetViewIds.length == 0) {
-            // the depth views output by default are the base view's, which may have none
-            outputViews[0] = !extension.depth || extension.fullVoIdx[0] == 0;
-        }
-        if (enhancedResolution && extension.mfcFormatIdc >= 0 && count > 1) {
-            outputViews[0] = true;
-            outputViews[1] = true;
-            targets[1] = true;
-        }
-        targets[0] = true;
-        if (toolViewIds != null) {
-            for (var i = 0; i < count; i++) {
-                for (var id : toolViewIds) {
-                    targets[i] |= id == extension.viewIdOf(i);
-                }
-            }
-        }
-        decodedViews = extension.closure(targets);
-        var outputs = 0;
-        for (var output : outputViews) {
-            outputs += output ? 1 : 0;
-        }
-        viewTagged = outputs > 1 || (outputs == 1 && !outputViews[0]);
-        multiview = true;
-    }
-
-    /**
-     * Ends the access unit whose view components were decoded last: the frames held as inter-view
-     * references are released and, in a multiview stream, the frames that became due are output
-     * view by view.
-     */
-    private void endAccessUnit() {
-        if (!multiview || baseView.activeSps == null) {
-            return;
-        }
-        for (var state : views) {
-            if (state == null) {
-                continue;
-            }
-            releaseProcessed(state);
-            var any = false;
-            for (var frame : state.dpb) {
-                any |= frame.interViewHold;
-                frame.interViewHold = false;
-            }
-            if (any) {
-                var saved = view;
-                view = state;
-                removeUnused();
-                view = saved;
-            }
-        }
-        var saved = view;
-        view = baseView;
-        auEnding = true;
-        try {
-            outputDue();
-            dropOrphans();
-        } finally {
-            auEnding = false;
-            view = saved;
-        }
     }
 
     /**
@@ -2824,13 +1408,9 @@ public final class H264DecoderEngine {
         }
         var parsed = ppsSource[id] == raw ? ppsTable[id] : null;
         var spsId = parsed != null ? parsed.spsId : (H264Pps.peekIds(padded(raw), 0, raw.length) & 0xFF);
-        var sps = depth ? subsetSpsTable[spsId] : spsTable[spsId];
-        if (sps == null || (depth && sps.extension(true) == null)) {
-            throw new MediaException.Malformed("missing " + (depth ? "depth " : "") + "sequence parameter set "
-                    + spsId);
-        }
-        if (depth) {
-            sps = sps.depthVariant();
+        var sps = spsTable[spsId];
+        if (sps == null) {
+            throw new MediaException.Malformed("missing sequence parameter set " + spsId);
         }
         if (auxiliary) {
             sps = auxiliarySps(sps);
@@ -2839,36 +1419,6 @@ public final class H264DecoderEngine {
             parsed = H264Pps.parse(padded(raw), 0, raw.length, sps);
             ppsTable[id] = parsed;
             ppsSource[id] = raw;
-        }
-        return parsed;
-    }
-
-    /**
-     * Returns the parsed picture parameter set with an id for a slice of a non-base view, parsed
-     * against the subset sequence parameter set it names (ITU-T H.264 G.7.4.1.2.1).
-     *
-     * @param id the {@code pic_parameter_set_id}
-     * @return the set
-     * @throws MediaException.Malformed if the set or its subset sequence parameter set is missing
-     */
-    private H264Pps activateExtensionPps(int id) throws MediaException.Malformed {
-        var raw = ppsRaw[id];
-        if (raw == null) {
-            throw new MediaException.Malformed("missing picture parameter set " + id);
-        }
-        var parsed = extensionPpsSource[id] == raw ? extensionPpsTable[id] : null;
-        var spsId = parsed != null ? parsed.spsId : (H264Pps.peekIds(padded(raw), 0, raw.length) & 0xFF);
-        var sps = subsetSpsTable[spsId];
-        if (sps == null) {
-            throw new MediaException.Malformed("missing subset sequence parameter set " + spsId);
-        }
-        if (depth) {
-            sps = sps.depthVariant();
-        }
-        if (parsed == null || parsed.sps != sps) {
-            parsed = H264Pps.parse(padded(raw), 0, raw.length, sps);
-            extensionPpsTable[id] = parsed;
-            extensionPpsSource[id] = raw;
         }
         return parsed;
     }
@@ -3012,12 +1562,6 @@ public final class H264DecoderEngine {
                         contentLightLevel = new ContentLightLevel(u16(position), u16(position + 2));
                     }
                 }
-                case 50 -> {
-                    if (depthEngine != null) {
-                        seiReader.init(rbsp, position, payloadSize);
-                        depthEngine.depthLut = DepthRepresentation.parseLut(seiReader);
-                    }
-                }
                 case 147 -> {
                     if (payloadSize >= 1) {
                         preferredTransfer = rbsp[position] & 0xFF;
@@ -3114,76 +1658,19 @@ public final class H264DecoderEngine {
         reader.init(rbsp, 0, size);
         var slice = header;
         slice.parseStart(reader);
-        var extension = nalType == H264Nal.SLICE_EXTENSION;
-        if (extTemporalId > maxTemporalId) {
-            return;
-        }
-        var pps = extension ? activateExtensionPps(slice.ppsId) : activatePps(slice.ppsId);
+        var pps = activatePps(slice.ppsId);
         var sps = pps.sps;
-        if (!extension) {
-            lastSlicePps = pps;
-        }
+        lastSlicePps = pps;
         if (nalType == H264Nal.SLICE_PARTITION_A && pps.cabac) {
             throw new MediaException.Unsupported.Feature("h264 cabac data partitioning",
                     "slice data partitioning with CABAC entropy coding belongs to no profile");
         }
-        if (avc3dSlice) {
-            var views = sps.extension(depth);
-            var voIdx = views == null ? -1 : views.voIdxOf(extViewId);
-            if (voIdx < 0) {
-                return;
-            }
-            slice.parseRest3d(reader, pps, nalType, nalRefIdc, !extNonIdr, depth, voIdx, avc3dContext.tools,
-                    avc3dContext.history);
-        } else if (extension) {
-            slice.parseRest(reader, pps, nalType, nalRefIdc, !extNonIdr);
-        } else {
-            slice.parseRest(reader, pps, nalType, nalRefIdc);
-        }
-        slice.depthFlag = depth;
-        if (depth && slice.avc3d) {
-            avc3dContext.lastAdaptiveNdr = slice.adaptiveDepthRepresentation;
-        }
-        if (avc3dContext.active) {
-            var views = slice.mvc ? sps.extension(depth) : null;
-            slice.voIdx = slice.mvc ? (views == null ? -1 : views.voIdxOf(extViewId)) : 0;
-            if (slice.voIdx >= 0 && avc3dContext.history.first(slice.voIdx, depth) == null
-                    || slice.voIdx == 0 && !depth && slice.firstMbInSlice == 0) {
-                avc3dContext.history.record(slice);
-            }
-        }
-        slice.voIdx = 0;
-        slice.viewId = extViewId;
-        slice.temporalId = extTemporalId;
-        slice.anchor = extAnchor;
-        slice.interView = extInterView;
+        slice.parseRest(reader, pps, nalType, nalRefIdc);
         checkSwitching(sps, pps, slice);
 
         if (slice.redundantPicCnt > 0) {
             return;
         }
-        var target = viewOf(slice);
-        if (target == null || target.avc3dDropped) {
-            return;
-        }
-        if (slice.avc3d && !depth && target != baseView && avc3dTools(slice)) {
-            var reason = avc3dViolation(slice, sps);
-            if (reason != null) {
-                target.avc3dDropped = true;
-                if (!avc3dToolsReported) {
-                    avc3dToolsReported = true;
-                    recordError(new MediaException.Malformed("3D-AVC texture coding tools in " + reason));
-                }
-                return;
-            }
-        }
-        if (target != baseView && !multiview) {
-            return;
-        }
-        if (current != null && currentView != target) {
-            finishPicture();
-        }
-        view = target;
         if (current != null) {
             if (isNewPicture(slice)) {
                 finishPicture();
@@ -3197,27 +1684,20 @@ public final class H264DecoderEngine {
             }
         }
         if (current == null) {
-            if (view.lastPictureValid && !isNewPicture(slice, view.lastPicture) && slice.firstMbInSlice != 0) {
+            if (lastPictureValid && !isNewPicture(slice, lastPicture) && slice.firstMbInSlice != 0) {
                 dropped(slice);
                 return;
             }
-            if (!view.started) {
-                if (view != baseView) {
-                    if (!baseView.started || !(slice.idr || slice.anchor || slice.isIntra())) {
-                        return;
-                    }
-                } else if (!slice.idr && !recoveryPointPending && !slice.isIntra()) {
+            if (!started) {
+                if (!slice.idr && !recoveryPointPending && !slice.isIntra()) {
                     noteDamage();
                     discardPictureMessages();
                     dropped(slice);
                     return;
                 }
-                view.started = true;
-                view.startPending = !slice.idr && view == baseView;
-                view.joinedMidSequence = !slice.idr;
-            }
-            if (view == baseView) {
-                endAccessUnit();
+                started = true;
+                startPending = !slice.idr;
+                joinedMidSequence = !slice.idr;
             }
             startPicture(slice, sps);
 
@@ -3499,9 +1979,6 @@ public final class H264DecoderEngine {
         if (auxEngine != null) {
             auxEngine.settle();
         }
-        if (depthEngine != null) {
-            depthEngine.settle();
-        }
         if (!parallel) {
             if (inlineDecoder.paused()) {
                 inlineDecoder.resumeSlice();
@@ -3523,8 +2000,8 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Waits, as {@link #settle()} does, for every picture this engine, its auxiliary engine and its depth engine
-     * started, before the end of the stream waits for them.
+     * Waits, as {@link #settle()} does, for every picture this engine and its auxiliary engine started, before the end
+     * of the stream waits for them.
      *
      * @throws InterruptedException if the call was interrupted
      */
@@ -3532,9 +2009,6 @@ public final class H264DecoderEngine {
         settle();
         if (auxEngine != null) {
             auxEngine.settleAll();
-        }
-        if (depthEngine != null) {
-            depthEngine.settleAll();
         }
         if (parallel) {
             while (!inFlight.isEmpty() && inFlight.peekFirst() != currentJob) {
@@ -3545,7 +2019,7 @@ public final class H264DecoderEngine {
 
     /**
      * Waits, as {@link #settle()} does, for what a NAL unit about to be fed will wait for inside it, so that the wait
-     * answers an interrupt before the engine takes the unit: a slice of the base view whose sequence parameter set
+     * answers an interrupt before the engine takes the unit: a slice whose sequence parameter set
      * changes the picture format first waits for every picture in flight, which this does without making a frame due
      * earlier than the unit would. Only the picture the unit itself finishes is then waited for inside it. Called
      * after {@link #settle()} and before {@link #decodeNal}.
@@ -3557,7 +2031,7 @@ public final class H264DecoderEngine {
      * call makes too
      */
     public void prepare(byte[] data, int offset, int length) throws InterruptedException {
-        if (!parallel || inFlight.isEmpty() || length < 2 || svc != null || depth || auxiliary) {
+        if (!parallel || inFlight.isEmpty() || length < 2 || auxiliary) {
             return;
         }
         var type = data[offset] & 0x1F;
@@ -3578,7 +2052,7 @@ public final class H264DecoderEngine {
             return;
         }
         var sps = spsTable[spsId];
-        var active = baseView.activeSps;
+        var active = activeSps;
         if (sps == null || active == null || active == sps || !changesFormat(active, sps)) {
             return;
         }
@@ -3660,9 +2134,7 @@ public final class H264DecoderEngine {
      * the first step of the end of the stream, before {@link #flush()}.
      */
     public void finishStream() {
-        if (svc == null) {
-            finishPicture();
-        }
+        finishPicture();
     }
 
     /**
@@ -3732,23 +2204,22 @@ public final class H264DecoderEngine {
         activateSps(sps, slice.idr);
         var structure = slice.fieldPic ? (slice.bottomField ? DecoderFrame.BOTTOM : DecoderFrame.TOP)
                 : DecoderFrame.FRAME;
-        var pair = view.pendingPair;
-        view.pendingPair = null;
+        var pair = pendingPair;
+        pendingPair = null;
         var reference = slice.nalRefIdc != 0;
         if (structure == DecoderFrame.FRAME || slice.idr) {
-            view.pairingSuspect = false;
+            pairingSuspect = false;
         } else {
-            var chained = view.lastPictureField && view.lastPictureFrameNum == slice.frameNum
-                    && view.lastPictureReference == reference;
-            view.pairingSuspect = (chained && view.pairingSuspect) || lossEvents != lossesAtLastPicture;
+            var chained = lastPictureField && lastPictureFrameNum == slice.frameNum
+                    && lastPictureReference == reference;
+            pairingSuspect = (chained && pairingSuspect) || lossEvents != lossesAtLastPicture;
         }
-        view.lastPictureField = structure != DecoderFrame.FRAME;
-        view.lastPictureFrameNum = slice.frameNum;
-        view.lastPictureReference = reference;
+        lastPictureField = structure != DecoderFrame.FRAME;
+        lastPictureFrameNum = slice.frameNum;
+        lastPictureReference = reference;
         var second = pair != null && structure != DecoderFrame.FRAME && pair.fields != DecoderFrame.FRAME
                 && (pair.fields & structure) == 0 && pair.frameNum == slice.frameNum && !slice.idr
-                && view.pendingPairReference == reference && !hasMmco5(slice) && view.dpb.contains(pair)
-                && (view == baseView || pair.pairKey == auKey);
+                && pendingPairReference == reference && !hasMmco5(slice) && dpb.contains(pair);
         if (!second && pair != null) {
             closeUnpaired(pair);
             removeUnused();
@@ -3760,26 +2231,24 @@ public final class H264DecoderEngine {
         if (second) {
             frame = pair;
             frame.fields = DecoderFrame.FRAME;
-            if (packetIncomplete || view.pairingSuspect) {
+            if (packetIncomplete || pairingSuspect) {
                 frame.damaged = true;
             }
             computePoc(frame, slice, sps, structure);
             frame.updatePoc();
             currentPoc = frame.fieldPoc(structure == DecoderFrame.BOTTOM ? 1 : 0);
-            if (view == baseView) {
-                recoveryPointPending = false;
-                pendingTransfer = false;
-                takeDisplayMessages(frame, sps, false);
-                if (frame.packet != packetSerial && frame.duration > 0 && pendingDuration > 0) {
-                    frame.duration += pendingDuration;
-                }
-                pendingPts = Packet.NO_TIMESTAMP;
+            recoveryPointPending = false;
+            pendingTransfer = false;
+            takeDisplayMessages(frame, sps, false);
+            if (frame.packet != packetSerial && frame.duration > 0 && pendingDuration > 0) {
+                frame.duration += pendingDuration;
             }
+            pendingPts = Packet.NO_TIMESTAMP;
         } else {
             if (slice.idr) {
-                view.prevRefFrameNumValid = true;
-                view.prevRefFrameNum = 0;
-            } else if (view.prevRefFrameNumValid) {
+                prevRefFrameNumValid = true;
+                prevRefFrameNum = 0;
+            } else if (prevRefFrameNumValid) {
                 handleFrameNumGap(slice, sps);
             }
             frame = obtainFrame();
@@ -3795,74 +2264,41 @@ public final class H264DecoderEngine {
             frame.nonExisting = false;
             frame.mmco5 = false;
             frame.discard = false;
-            frame.damaged = packetIncomplete || (structure != DecoderFrame.FRAME && view.pairingSuspect);
+            frame.damaged = packetIncomplete || (structure != DecoderFrame.FRAME && pairingSuspect);
             frame.staleReference = false;
             frame.lossMark = lossesAtLastPicture;
             frame.missingFieldFilled = false;
             frame.decodeIndex = ++decodeCount;
-            frame.voIdx = view.voIdx;
-            frame.viewId = view.viewId;
-            frame.scalableLayer = -1;
-            frame.interViewHold = false;
             frame.sps = sps;
             frame.allIntra = true;
             frame.packet = packetSerial;
             frame.viewing = ViewingSei.Messages.NONE;
             frame.metadata = MetadataSei.Messages.NONE;
-            frame.depthLut = depth && slice.avc3d && slice.adaptiveDepthRepresentation
-                    ? avc3dContext.depthOutputLut(depthLut) : depthLut;
-            if (view == baseView) {
-                frame.pairKey = auxiliary ? pendingPairKey : frame.decodeIndex;
-                var extension = spsExtensions[sps.id];
-                frame.auxiliary = auxEngine != null && extension != null && extension.hasAlpha() ? extension : null;
-                if (auxEngine != null) {
-                    finishAuxiliary();
-                    closeAuxiliaryUnit();
-                    auxOpenKey = frame.pairKey;
-                    auxOpenSeen = false;
-                }
-                if (slice.idr && !pendingTransfer) {
-                    // an alternative transfer characteristics message lasts until the end of its sequence
-                    preferredTransfer = -1;
-                }
-                pendingTransfer = false;
-                frame.color = colorInfo(sps);
-                frame.keyframe = slice.idr || (recoveryPointPending && slice.sliceType == H264SliceHeader.I);
-                recoveryPointPending = false;
-                grainPocOffsetAtFrameStart = grainPocOffset;
-                takeDisplayMessages(frame, sps, true);
-                frame.pts = pendingPts;
-                frame.duration = pendingDuration;
-                pendingPts = Packet.NO_TIMESTAMP;
-                if (slice.idr) {
-                    sequence++;
-                }
-                auKey = frame.pairKey;
-                auPts = frame.pts;
-                auDuration = frame.duration;
-                auKeyframe = frame.keyframe;
-            } else {
-                if (view.auFrame != null && view.auFrameKey == auKey) {
-                    // a second component of this view: the access unit's base view component was lost
-                    auKey = frame.decodeIndex;
-                    auPts = pendingPts;
-                    auDuration = pendingDuration;
-                    auKeyframe = false;
-                    frame.damaged = true;
-                }
-                frame.pairKey = auKey;
-                frame.auxiliary = null;
-                frame.color = colorInfo(sps);
-                frame.keyframe = auKeyframe;
-                frame.pts = auPts;
-                frame.duration = auDuration;
-                frame.picStruct = -1;
-                frame.filmGrain = null;
-                frame.framePacking = null;
-                frame.orientation = null;
+            frame.pairKey = auxiliary ? pendingPairKey : frame.decodeIndex;
+            var extension = spsExtensions[sps.id];
+            frame.auxiliary = auxEngine != null && extension != null && extension.hasAlpha() ? extension : null;
+            if (auxEngine != null) {
+                finishAuxiliary();
+                closeAuxiliaryUnit();
+                auxOpenKey = frame.pairKey;
+                auxOpenSeen = false;
             }
+            if (slice.idr && !pendingTransfer) {
+                // an alternative transfer characteristics message lasts until the end of its sequence
+                preferredTransfer = -1;
+            }
+            pendingTransfer = false;
+            frame.color = colorInfo(sps);
+            frame.keyframe = slice.idr || (recoveryPointPending && slice.sliceType == H264SliceHeader.I);
+            recoveryPointPending = false;
+            grainPocOffsetAtFrameStart = grainPocOffset;
+            takeDisplayMessages(frame, sps, true);
+            frame.pts = pendingPts;
+            frame.duration = pendingDuration;
+            pendingPts = Packet.NO_TIMESTAMP;
             if (slice.idr) {
-                view.joinedMidSequence = false;
+                sequence++;
+                joinedMidSequence = false;
             }
             computePoc(frame, slice, sps, structure);
             if (structure == DecoderFrame.TOP) {
@@ -3874,33 +2310,26 @@ public final class H264DecoderEngine {
             currentPoc = frame.poc;
             frame.sequence = sequence;
             if (slice.idr) {
-                view.startSequence = -1;
-                view.startPoc = Integer.MIN_VALUE;
-                view.startPending = false;
-            } else if (view.startPending) {
-                view.startPoc = frame.poc;
-                view.startSequence = sequence;
-                view.startPending = false;
+                startSequence = -1;
+                startPoc = Integer.MIN_VALUE;
+                startPending = false;
+            } else if (startPending) {
+                startPoc = frame.poc;
+                startSequence = sequence;
+                startPending = false;
             }
-            if (view.startSequence == sequence && frame.poc < view.startPoc) {
+            if (startSequence == sequence && frame.poc < startPoc) {
                 frame.discard = true;
             }
         }
         current = frame;
-        currentView = view;
-        view.auFrame = frame;
-        view.auFrameKey = auKey;
-        view.auInterView = slice.interView;
-        if (multiview && slice.interView) {
-            frame.interViewHold = true;
-        }
         auxOpenIdr = slice.idr;
 
         lossesAtLastPicture = lossEvents;
         var concealSliceNum = nextSliceNum++;
         firstSliceNum = concealSliceNum;
         DecoderFrame concealSource = null;
-        for (var other : view.dpb) {
+        for (var other : dpb) {
             if (other != frame && !other.nonExisting && (concealSource == null || other.id > concealSource.id)) {
                 concealSource = other;
             }
@@ -3915,7 +2344,7 @@ public final class H264DecoderEngine {
                 drainOutput(false);
             }
             frame.beginDecoding(structure, !second);
-            var macroblocks = view.activeSps.widthInMbs * view.activeSps.frameHeightInMbs;
+            var macroblocks = activeSps.widthInMbs * activeSps.frameHeightInMbs;
             if (sliceStarts.length != macroblocks) {
                 sliceStarts = new byte[macroblocks];
             } else {
@@ -3981,7 +2410,7 @@ public final class H264DecoderEngine {
      * @return {@code true} when its first macroblock already belongs to a slice of the picture
      */
     private boolean repeatsDecodedMacroblock(H264SliceHeader slice) {
-        var width = view.activeSps.widthInMbs;
+        var width = activeSps.widthInMbs;
         var address = (long) slice.firstMbInSlice * (currentMbaff ? 2 : 1);
         var slices = inlineDecoder.state(slice.colorPlaneId).sliceNum;
         if (address >= slices.length) {
@@ -4015,9 +2444,9 @@ public final class H264DecoderEngine {
      * @return the index in the per-macroblock arrays, or -1 when the slice starts past the picture
      */
     private int sliceStartIndex(H264SliceHeader slice) {
-        var width = view.activeSps.widthInMbs;
+        var width = activeSps.widthInMbs;
         var address = (long) slice.firstMbInSlice * (currentMbaff ? 2 : 1);
-        var count = (long) width * view.activeSps.frameHeightInMbs;
+        var count = (long) width * activeSps.frameHeightInMbs;
         if (address >= count) {
             return -1;
         }
@@ -4075,19 +2504,16 @@ public final class H264DecoderEngine {
 
     /**
      * Rethrows, unchanged, the unchecked exception or error of the oldest retired picture job of this engine, or of
-     * its auxiliary or depth engine, that ended with one on another thread; a primary engine calls it once a packet,
+     * its auxiliary engine, that ended with one on another thread; a primary engine calls it once a packet,
      * the end of the stream or the engine is closed, when its state is consistent.
      */
     private void throwJobFailure() {
-        if (auxiliary || depth) {
+        if (auxiliary) {
             return;
         }
         var job = failedJobs.pollFirst();
         if (job == null && auxEngine != null) {
             job = auxEngine.failedJobs.pollFirst();
-        }
-        if (job == null && depthEngine != null) {
-            job = depthEngine.failedJobs.pollFirst();
         }
         if (job != null) {
             job.join();
@@ -4178,29 +2604,11 @@ public final class H264DecoderEngine {
      */
     private void activateSps(H264Sps sps, boolean idr)
             throws MediaException.Malformed, MediaException.LimitExceeded {
-        if (view != baseView) {
-            // checked for every picture: the base view may have changed its format since the last one
-            var base = baseView.activeSps;
-            if (base == null || base.widthInMbs != sps.widthInMbs || base.frameHeightInMbs != sps.frameHeightInMbs
-                    || base.chromaFormatIdc != sps.chromaFormatIdc || base.separateColorPlane != sps.separateColorPlane
-                    || base.bitDepthLuma != sps.bitDepthLuma || base.bitDepthChroma != sps.bitDepthChroma) {
-                throw new MediaException.Malformed("view component of another picture format than its base view");
-            }
-            if (view.activeSps == sps) {
-                return;
-            }
-            if (view.activeSps == null) {
-                view.prevRefFrameNumValid = idr;
-            }
-            view.activeSps = sps;
-            view.dpbSize = sps.dpbFrames();
+        if (activeSps == sps) {
             return;
         }
-        if (view.activeSps == sps) {
-            return;
-        }
-        if (!changesFormat(view.activeSps, sps)) {
-            view.activeSps = sps;
+        if (!changesFormat(activeSps, sps)) {
+            activeSps = sps;
             return;
         }
         LimitChecks.checkPicture(limits, sps.codedWidth(), sps.codedHeight());
@@ -4210,39 +2618,31 @@ public final class H264DecoderEngine {
                         || (sps.chromaArrayType() != 0 && sps.bitDepthChroma > 8));
         LimitChecks.checkAllocation(limits, frameBytes);
         LimitChecks.checkAllocation(limits, frameBytes * frames);
-        if (view.activeSps != null) {
-            if (view.pendingPair != null) {
-                closeUnpaired(view.pendingPair);
-                view.pendingPair = null;
+        if (activeSps != null) {
+            if (pendingPair != null) {
+                closeUnpaired(pendingPair);
+                pendingPair = null;
             }
             awaitAllJobs();
             flushOutput(false);
             drainOutput(true);
-            for (var state : views) {
-                if (state == null) {
-                    continue;
-                }
-                // the other views decode in the format of the base view, so their pictures are of no use either
-                for (var frame : state.dpb) {
-                    frame.mark(DecoderFrame.FRAME, 0);
-                }
-                state.dpb.clear();
-                state.pendingPair = null;
-                state.prevRefFrameNumValid = false;
+            for (var frame : dpb) {
+                frame.mark(DecoderFrame.FRAME, 0);
             }
+            dpb.clear();
             pool.clear();
             pendingRelease.clear();
             grayFrame = null;
         }
-        view.activeSps = sps;
-        view.dpbSize = sps.dpbFrames();
-        view.prevRefFrameNumValid = idr;
+        activeSps = sps;
+        dpbSize = sps.dpbFrames();
+        prevRefFrameNumValid = idr;
     }
 
     /**
      * Returns a frame buffer for a new picture, from the pool or newly allocated.
      *
-     * @return a frame sized for the active sequence parameter set of the current view
+     * @return a frame sized for the active sequence parameter set
      */
     private DecoderFrame obtainFrame() {
         if (parallel) {
@@ -4251,7 +2651,7 @@ public final class H264DecoderEngine {
         if (!pool.isEmpty()) {
             return pool.removeLast();
         }
-        return newFrame(view.activeSps);
+        return newFrame(activeSps);
     }
 
     /**
@@ -4296,14 +2696,13 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Adds a frame that no job reads any more to the pool, when it fits the active format, the one of the base view,
-     * which the other views follow at their next picture.
+     * Adds a frame that no job reads any more to the pool, when it fits the active format.
      *
      * @param frame the picture whose buffers become reusable
      */
     private void pool(DecoderFrame frame) {
-        var sps = baseView.activeSps;
-        if (frame != grayFrame && fits(frame, sps) && pool.size() < view.dpbSize + spareFrames()) {
+        var sps = activeSps;
+        if (frame != grayFrame && fits(frame, sps) && pool.size() < dpbSize + spareFrames()) {
             pool.add(frame);
         }
     }
@@ -4337,20 +2736,20 @@ public final class H264DecoderEngine {
         switch (sps.pocType) {
             case 0 -> {
                 if (slice.idr) {
-                    view.prevPocMsb = 0;
-                    view.prevPocLsb = 0;
+                    prevPocMsb = 0;
+                    prevPocLsb = 0;
                 }
                 var maxLsb = 1 << sps.log2MaxPocLsb;
                 var lsb = slice.pocLsb;
                 int msb;
-                if (lsb < view.prevPocLsb && view.prevPocLsb - lsb >= maxLsb / 2) {
-                    msb = view.prevPocMsb + maxLsb;
-                } else if (lsb > view.prevPocLsb && lsb - view.prevPocLsb > maxLsb / 2) {
-                    msb = view.prevPocMsb - maxLsb;
+                if (lsb < prevPocLsb && prevPocLsb - lsb >= maxLsb / 2) {
+                    msb = prevPocMsb + maxLsb;
+                } else if (lsb > prevPocLsb && lsb - prevPocLsb > maxLsb / 2) {
+                    msb = prevPocMsb - maxLsb;
                 } else {
-                    msb = view.prevPocMsb;
+                    msb = prevPocMsb;
                 }
-                view.currentPocMsb = msb;
+                currentPocMsb = msb;
                 switch (structure) {
                     case DecoderFrame.TOP -> frame.topPoc = msb + lsb;
                     case DecoderFrame.BOTTOM -> frame.bottomPoc = msb + lsb;
@@ -4392,7 +2791,7 @@ public final class H264DecoderEngine {
                         frame.bottomPoc = frame.topPoc + sps.offsetForTopToBottomField + slice.deltaPoc1;
                     }
                 }
-                view.currentFrameNumOffset = offset;
+                currentFrameNumOffset = offset;
             }
             default -> {
                 var offset = frameNumOffset(slice, maxFrameNum);
@@ -4410,7 +2809,7 @@ public final class H264DecoderEngine {
                 if (structure != DecoderFrame.TOP) {
                     frame.bottomPoc = temp;
                 }
-                view.currentFrameNumOffset = offset;
+                currentFrameNumOffset = offset;
             }
         }
         if (structure == DecoderFrame.FRAME) {
@@ -4429,8 +2828,8 @@ public final class H264DecoderEngine {
         if (slice.idr) {
             return 0;
         }
-        var previousOffset = view.prevMmco5 ? 0 : view.prevFrameNumOffset;
-        if (view.prevFrameNum > slice.frameNum) {
+        var previousOffset = prevMmco5 ? 0 : prevFrameNumOffset;
+        if (prevFrameNum > slice.frameNum) {
             return previousOffset + maxFrameNum;
         }
         return previousOffset;
@@ -4444,19 +2843,19 @@ public final class H264DecoderEngine {
      */
     private void handleFrameNumGap(H264SliceHeader slice, H264Sps sps) {
         var maxFrameNum = 1 << sps.log2MaxFrameNum;
-        if (slice.frameNum == view.prevRefFrameNum || slice.frameNum == (view.prevRefFrameNum + 1) % maxFrameNum) {
+        if (slice.frameNum == prevRefFrameNum || slice.frameNum == (prevRefFrameNum + 1) % maxFrameNum) {
             return;
         }
-        var missing = (slice.frameNum - view.prevRefFrameNum - 1 + maxFrameNum) % maxFrameNum;
+        var missing = (slice.frameNum - prevRefFrameNum - 1 + maxFrameNum) % maxFrameNum;
         if (!sps.gapsInFrameNumAllowed) {
             markLongTermStale();
         }
         var lostStandIn = !sps.gapsInFrameNumAllowed || lossEvents != lossesAtLastPicture;
         var limit = Math.max(sps.maxNumRefFrames, 1);
         var skip = Math.max(0, missing - limit);
-        var frameNum = (view.prevRefFrameNum + 1 + skip) % maxFrameNum;
+        var frameNum = (prevRefFrameNum + 1 + skip) % maxFrameNum;
         DecoderFrame source = null;
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame.anyShortTerm() && !frame.nonExisting && (source == null || frame.frameNumWrap > source.frameNumWrap)) {
                 source = frame;
             }
@@ -4468,10 +2867,6 @@ public final class H264DecoderEngine {
             frame.nonExisting = true;
             frame.lostStandIn = lostStandIn;
             frame.outputNeeded = false;
-            frame.voIdx = view.voIdx;
-            frame.viewId = view.viewId;
-            frame.scalableLayer = -1;
-            frame.interViewHold = false;
             frame.pairKey = -1;
             frame.discard = true;
             frame.damaged = true;
@@ -4497,9 +2892,9 @@ public final class H264DecoderEngine {
             gapHeader.sps = sps;
             if (sps.pocType != 0) {
                 computePoc(frame, gapHeader, sps, DecoderFrame.FRAME);
-                view.prevFrameNumOffset = view.currentFrameNumOffset;
-                view.prevFrameNum = frameNum;
-                view.prevMmco5 = false;
+                prevFrameNumOffset = currentFrameNumOffset;
+                prevFrameNum = frameNum;
+                prevMmco5 = false;
             } else {
                 frame.topPoc = frame.bottomPoc = frame.poc = 0;
             }
@@ -4509,7 +2904,7 @@ public final class H264DecoderEngine {
             frame.mark(DecoderFrame.FRAME, DecoderFrame.SHORT_TERM);
             frame.frameNumWrap = frameNum;
             insertIntoDpb(frame);
-            view.prevRefFrameNum = frameNum;
+            prevRefFrameNum = frameNum;
             frameNum = (frameNum + 1) % maxFrameNum;
         }
     }
@@ -4523,7 +2918,7 @@ public final class H264DecoderEngine {
      */
     private void decodeSliceData(H264SliceHeader slice, int size)
             throws MediaException.Malformed, InterruptedException {
-        var sps = view.activeSps;
+        var sps = activeSps;
         var pps = slice.pps;
         if (pps.sps.widthInMbs != sps.widthInMbs || pps.sps.frameHeightInMbs != sps.frameHeightInMbs) {
             throw new MediaException.Malformed("slice refers to a sequence parameter set of another size");
@@ -4539,13 +2934,6 @@ public final class H264DecoderEngine {
         if (!slice.isIntra()) {
             buildLists(slice);
         }
-        if (avc3dContext.active) {
-            startAvc3dSlice(slice);
-        }
-        var avc3dState = prepareAvc3d(slice);
-        if (depth && avc3dContext.active && slice.avc3d && slice.depthRangeWeights && !slice.isIntra()) {
-            prepareDepthRange(slice);
-        }
         if (packetIncomplete) {
             current.damaged = true;
         }
@@ -4558,9 +2946,7 @@ public final class H264DecoderEngine {
                 sliceStarts[start] |= (byte) (1 << slice.colorPlaneId);
             }
             var copy = SliceTask.copyOf(slice, rbsp, size, lists, listStructures, sliceNum, map);
-            copy.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive,
-                current.voIdx);
-            copy.avc3d = avc3dState;
+            copy.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive);
             currentJob.add(copy);
             if (partitioned) {
                 pendingPartitions.add(copy);
@@ -4569,16 +2955,12 @@ public final class H264DecoderEngine {
         }
         if (partitioned) {
             var copy = SliceTask.copyOf(slice, rbsp, size, lists, listStructures, sliceNum, map);
-            copy.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive,
-                current.voIdx);
-            copy.avc3d = avc3dState;
+            copy.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive);
             pendingPartitions.add(copy);
             return;
         }
         var task = inlineTask;
-        task.avc3d = avc3dState;
-        task.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive,
-                current.voIdx);
+        task.captureReferences(currentPoc, current.topPoc, current.bottomPoc, slice.numRefIdxActive);
         task.rbsp = rbsp;
         task.size = size;
         task.sliceNum = sliceNum;
@@ -4613,7 +2995,6 @@ public final class H264DecoderEngine {
         if (frame == null) {
             return;
         }
-        view = currentView;
         try {
             if (!parallel) {
                 decodePendingPartitions();
@@ -4643,25 +3024,25 @@ public final class H264DecoderEngine {
             startCurrentJob();
         }
         lastFinished = frame;
-        view.lastPicture.frameNum = slice.frameNum;
-        view.lastPicture.ppsId = slice.ppsId;
-        view.lastPicture.fieldPic = slice.fieldPic;
-        view.lastPicture.bottomField = slice.bottomField;
-        view.lastPicture.nalRefIdc = slice.nalRefIdc;
-        view.lastPicture.idr = slice.idr;
-        view.lastPicture.idrPicId = slice.idrPicId;
-        view.lastPicture.pocLsb = slice.pocLsb;
-        view.lastPicture.deltaPocBottom = slice.deltaPocBottom;
-        view.lastPicture.deltaPoc0 = slice.deltaPoc0;
-        view.lastPicture.deltaPoc1 = slice.deltaPoc1;
-        view.lastPicture.sps = slice.sps;
-        view.lastPictureValid = true;
-        var sps = view.activeSps;
+        lastPicture.frameNum = slice.frameNum;
+        lastPicture.ppsId = slice.ppsId;
+        lastPicture.fieldPic = slice.fieldPic;
+        lastPicture.bottomField = slice.bottomField;
+        lastPicture.nalRefIdc = slice.nalRefIdc;
+        lastPicture.idr = slice.idr;
+        lastPicture.idrPicId = slice.idrPicId;
+        lastPicture.pocLsb = slice.pocLsb;
+        lastPicture.deltaPocBottom = slice.deltaPocBottom;
+        lastPicture.deltaPoc0 = slice.deltaPoc0;
+        lastPicture.deltaPoc1 = slice.deltaPoc1;
+        lastPicture.sps = slice.sps;
+        lastPictureValid = true;
+        var sps = activeSps;
         var maxFrameNum = 1 << sps.log2MaxFrameNum;
         var mmco5 = false;
         if (slice.nalRefIdc != 0) {
             if (slice.idr) {
-                for (var other : view.dpb) {
+                for (var other : dpb) {
                     if (other != frame) {
                         other.mark(DecoderFrame.FRAME, 0);
                     }
@@ -4669,10 +3050,10 @@ public final class H264DecoderEngine {
                 if (slice.longTermReference) {
                     frame.mark(structure, DecoderFrame.LONG_TERM);
                     frame.longTermFrameIdx = 0;
-                    view.maxLongTermFrameIdx = 0;
+                    maxLongTermFrameIdx = 0;
                 } else {
                     frame.mark(structure, DecoderFrame.SHORT_TERM);
-                    view.maxLongTermFrameIdx = -1;
+                    maxLongTermFrameIdx = -1;
                 }
             } else {
                 updateFrameNumWrap(slice.frameNum, maxFrameNum);
@@ -4715,40 +3096,34 @@ public final class H264DecoderEngine {
         if (sps.pocType == 0) {
             if (slice.nalRefIdc != 0) {
                 if (mmco5) {
-                    view.prevPocMsb = 0;
-                    view.prevPocLsb = structure == DecoderFrame.BOTTOM ? 0 : frame.topPoc;
+                    prevPocMsb = 0;
+                    prevPocLsb = structure == DecoderFrame.BOTTOM ? 0 : frame.topPoc;
                 } else {
-                    view.prevPocMsb = view.currentPocMsb;
-                    view.prevPocLsb = slice.pocLsb;
+                    prevPocMsb = currentPocMsb;
+                    prevPocLsb = slice.pocLsb;
                 }
             }
         } else {
-            view.prevFrameNumOffset = view.currentFrameNumOffset;
-            view.prevFrameNum = slice.frameNum;
-            view.prevMmco5 = mmco5;
+            prevFrameNumOffset = currentFrameNumOffset;
+            prevFrameNum = slice.frameNum;
+            prevMmco5 = mmco5;
         }
         if (mmco5 && sps.pocType != 0) {
-            view.prevFrameNum = 0;
+            prevFrameNum = 0;
         }
         if (slice.nalRefIdc != 0) {
-            view.prevRefFrameNum = mmco5 ? 0 : slice.frameNum;
-            view.prevRefFrameNumValid = true;
+            prevRefFrameNum = mmco5 ? 0 : slice.frameNum;
+            prevRefFrameNumValid = true;
         }
         if (second) {
             removeUnused();
             outputDue();
             return;
         }
-        if (view != baseView) {
-            removeUnused();
-        } else if (slice.idr || mmco5) {
+        if (slice.idr || mmco5) {
             if (slice.idr && slice.noOutputOfPriorPics) {
-                for (var state : views) {
-                    if (state != null) {
-                        for (var other : state.dpb) {
-                            other.outputNeeded = false;
-                        }
-                    }
+                for (var other : dpb) {
+                    other.outputNeeded = false;
                 }
             }
             flushOutput(true);
@@ -4764,8 +3139,8 @@ public final class H264DecoderEngine {
                 frame.outputNeeded = false;
             }
             insertIntoDpb(frame);
-            view.pendingPair = frame;
-            view.pendingPairReference = slice.nalRefIdc != 0;
+            pendingPair = frame;
+            pendingPairReference = slice.nalRefIdc != 0;
             outputDue();
             return;
         }
@@ -4780,7 +3155,7 @@ public final class H264DecoderEngine {
      * @param maxFrameNum the {@code MaxFrameNum}
      */
     private void updateFrameNumWrap(int frameNum, int maxFrameNum) {
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame.anyShortTerm()) {
                 frame.frameNumWrap = frame.frameNum > frameNum ? frame.frameNum - maxFrameNum : frame.frameNum;
             }
@@ -4798,7 +3173,7 @@ public final class H264DecoderEngine {
         var shortTerm = 0;
         var longTerm = 0;
         DecoderFrame oldest = null;
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame.anyShortTerm()) {
                 shortTerm++;
                 if (frame != currentFrame && (oldest == null || frame.frameNumWrap < oldest.frameNumWrap)) {
@@ -4826,7 +3201,7 @@ public final class H264DecoderEngine {
             var count = 1;
             DecoderFrame oldest = null;
             DecoderFrame oldestLong = null;
-            for (var frame : view.dpb) {
+            for (var frame : dpb) {
                 if (frame == currentFrame) {
                     continue;
                 }
@@ -4891,7 +3266,7 @@ public final class H264DecoderEngine {
                     var index = slice.mmcoArg2[i];
                     var target = field ? findShortTermField(picNum, parity) : findShortTerm(picNum);
                     var targetStructure = field ? foundStructure : DecoderFrame.FRAME;
-                    for (var other : view.dpb) {
+                    for (var other : dpb) {
                         if (other != target && other.anyLongTerm() && other.longTermFrameIdx == index) {
                             unmarkLongTerm(other);
                         }
@@ -4905,23 +3280,23 @@ public final class H264DecoderEngine {
                     }
                 }
                 case 4 -> {
-                    view.maxLongTermFrameIdx = slice.mmcoArg1[i] - 1;
-                    for (var other : view.dpb) {
-                        if (other.anyLongTerm() && other.longTermFrameIdx > view.maxLongTermFrameIdx) {
+                    maxLongTermFrameIdx = slice.mmcoArg1[i] - 1;
+                    for (var other : dpb) {
+                        if (other.anyLongTerm() && other.longTermFrameIdx > maxLongTermFrameIdx) {
                             unmarkLongTerm(other);
                         }
                     }
                 }
                 case 5 -> {
-                    for (var other : view.dpb) {
+                    for (var other : dpb) {
                         other.mark(DecoderFrame.FRAME, 0);
                     }
-                    view.maxLongTermFrameIdx = -1;
+                    maxLongTermFrameIdx = -1;
                     mmco5 = true;
                 }
                 case 6 -> {
                     var index = slice.mmcoArg2[i];
-                    for (var other : view.dpb) {
+                    for (var other : dpb) {
                         if (other != frame && other.anyLongTerm() && other.longTermFrameIdx == index) {
                             unmarkLongTerm(other);
                         }
@@ -4963,7 +3338,7 @@ public final class H264DecoderEngine {
      * @return the frame, or {@code null}
      */
     private DecoderFrame findShortTerm(int picNum) {
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame.isShortTerm() && frame.frameNumWrap == picNum) {
                 return frame;
             }
@@ -4979,7 +3354,7 @@ public final class H264DecoderEngine {
      * @return the frame, or {@code null}
      */
     private DecoderFrame findLongTerm(int longTermPicNum) {
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame.isLongTerm() && frame.longTermFrameIdx == longTermPicNum) {
                 return frame;
             }
@@ -4996,7 +3371,7 @@ public final class H264DecoderEngine {
      * @return the frame holding the field, or {@code null}
      */
     private DecoderFrame findShortTermField(int picNum, int parity) {
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             for (var q = 0; q < 2; q++) {
                 if (frame.marking(q) == DecoderFrame.SHORT_TERM
                         && 2 * frame.frameNumWrap + (q == parity ? 1 : 0) == picNum) {
@@ -5017,7 +3392,7 @@ public final class H264DecoderEngine {
      * @return the frame holding the field, or {@code null}
      */
     private DecoderFrame findLongTermField(int longTermPicNum, int parity) {
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             for (var q = 0; q < 2; q++) {
                 if (frame.marking(q) == DecoderFrame.LONG_TERM
                         && 2 * frame.longTermFrameIdx + (q == parity ? 1 : 0) == longTermPicNum) {
@@ -5034,10 +3409,10 @@ public final class H264DecoderEngine {
      * whose first field may still receive its second field.
      */
     private void removeUnused() {
-        for (var i = view.dpb.size() - 1; i >= 0; i--) {
-            var frame = view.dpb.get(i);
-            if (!frame.outputNeeded && !frame.isReference() && frame != view.pendingPair && !frame.interViewHold) {
-                view.dpb.remove(i);
+        for (var i = dpb.size() - 1; i >= 0; i--) {
+            var frame = dpb.get(i);
+            if (!frame.outputNeeded && !frame.isReference() && frame != pendingPair) {
+                dpb.remove(i);
                 release(frame);
             }
         }
@@ -5055,25 +3430,14 @@ public final class H264DecoderEngine {
      */
     private void insertIntoDpb(DecoderFrame frame) {
         removeUnused();
-        if (multiview && view != baseView) {
-            // the frames of non-base views leave the buffer with their base view frame
-            while (view.dpb.size() >= MAX_VIEW_FRAMES) {
-                var victim = view.dpb.removeFirst();
-                victim.mark(DecoderFrame.FRAME, 0);
-                victim.outputNeeded = false;
-                release(victim);
-            }
-            view.dpb.add(frame);
-            return;
-        }
-        while (view.dpb.size() >= view.dpbSize) {
-            if ((multiview || frame.fields != DecoderFrame.FRAME) && view.dpb.size() == view.dpbSize
-                    && frame.outputNeeded && frame != view.pendingPair && precedesWaiting(frame)) {
-                // the frame would be output at once, but it holds only its first field, or its access unit's
-                // other views are not decoded yet: it stays as one frame beyond the buffer size until it is output
+        while (dpb.size() >= dpbSize) {
+            if (frame.fields != DecoderFrame.FRAME && dpb.size() == dpbSize
+                    && frame.outputNeeded && frame != pendingPair && precedesWaiting(frame)) {
+                // the frame would be output at once, but it holds only its first field: it stays as one frame
+                // beyond the buffer size until it is output
                 break;
             }
-            if (!multiview && frame.outputNeeded && frame != view.pendingPair && precedesWaiting(frame)) {
+            if (frame.outputNeeded && frame != pendingPair && precedesWaiting(frame)) {
                 frame.outputNeeded = false;
                 emit(frame);
                 if (!frame.isReference()) {
@@ -5083,8 +3447,8 @@ public final class H264DecoderEngine {
             }
             if (!bump()) {
                 DecoderFrame victim = null;
-                for (var candidate : view.dpb) {
-                    if (candidate != view.pendingPair) {
+                for (var candidate : dpb) {
+                    if (candidate != pendingPair) {
                         victim = candidate;
                         break;
                     }
@@ -5092,12 +3456,12 @@ public final class H264DecoderEngine {
                 if (victim == null) {
                     break;
                 }
-                view.dpb.remove(victim);
+                dpb.remove(victim);
                 victim.mark(DecoderFrame.FRAME, 0);
                 release(victim);
             }
         }
-        view.dpb.add(frame);
+        dpb.add(frame);
     }
 
     /**
@@ -5108,8 +3472,8 @@ public final class H264DecoderEngine {
      * @return {@code true} when no waiting frame precedes it
      */
     private boolean precedesWaiting(DecoderFrame frame) {
-        for (var other : view.dpb) {
-            if (other.outputNeeded && other != view.pendingPair && (other.sequence < frame.sequence
+        for (var other : dpb) {
+            if (other.outputNeeded && other != pendingPair && (other.sequence < frame.sequence
                     || (other.sequence == frame.sequence && other.poc < frame.poc))) {
                 return false;
             }
@@ -5127,16 +3491,16 @@ public final class H264DecoderEngine {
         if (frame.discard) {
             frame.outputNeeded = false;
         }
-        if (!frame.isReference() && !frame.interViewHold) {
+        if (!frame.isReference()) {
             if (!frame.outputNeeded) {
                 release(frame);
                 return;
             }
             removeUnused();
-            if (!multiview && view.dpb.size() >= view.dpbSize) {
+            if (dpb.size() >= dpbSize) {
                 var lowest = true;
-                for (var other : view.dpb) {
-                    if (other.outputNeeded && other != view.pendingPair && other.sequence == frame.sequence
+                for (var other : dpb) {
+                    if (other.outputNeeded && other != pendingPair && other.sequence == frame.sequence
                             && other.poc < frame.poc) {
                         lowest = false;
                         break;
@@ -5157,10 +3521,7 @@ public final class H264DecoderEngine {
      * Outputs frames while more are waiting than the sequence's reordering allows.
      */
     private void outputDue() {
-        if (multiview && (view != baseView || !auEnding)) {
-            return;
-        }
-        var reorder = lowDelay && view.activeSps.profileIdc == 66 ? 0 : view.activeSps.reorderDepth();
+        var reorder = lowDelay && activeSps.profileIdc == 66 ? 0 : activeSps.reorderDepth();
         while (countOutputNeeded() > reorder) {
             if (!bump()) {
                 break;
@@ -5176,8 +3537,8 @@ public final class H264DecoderEngine {
      */
     private int countOutputNeeded() {
         var count = 0;
-        for (var frame : view.dpb) {
-            if (frame.outputNeeded && frame != view.pendingPair) {
+        for (var frame : dpb) {
+            if (frame.outputNeeded && frame != pendingPair) {
                 count++;
             }
         }
@@ -5193,8 +3554,8 @@ public final class H264DecoderEngine {
      */
     private boolean bump() {
         DecoderFrame first = null;
-        for (var frame : view.dpb) {
-            if (frame.outputNeeded && frame != view.pendingPair && (first == null || frame.sequence < first.sequence
+        for (var frame : dpb) {
+            if (frame.outputNeeded && frame != pendingPair && (first == null || frame.sequence < first.sequence
                     || (frame.sequence == first.sequence && frame.poc < first.poc))) {
                 first = frame;
             }
@@ -5203,81 +3564,12 @@ public final class H264DecoderEngine {
             return false;
         }
         first.outputNeeded = false;
-        if (!multiview || outputViews[0]) {
-            emit(first);
-        }
-        if (!first.isReference() && !first.interViewHold) {
-            view.dpb.remove(first);
+        emit(first);
+        if (!first.isReference()) {
+            dpb.remove(first);
             release(first);
         }
-        if (multiview) {
-            emitPartners(first.pairKey);
-        }
         return true;
-    }
-
-    /**
-     * Outputs the view components of the non-base views of an access unit whose base view frame
-     * was just output, in view order, and removes those no longer used for reference.
-     *
-     * @param key the key of the access unit
-     */
-    private void emitPartners(long key) {
-        for (var k = 1; k < views.length; k++) {
-            var state = views[k];
-            if (state == null) {
-                continue;
-            }
-            for (var i = 0; i < state.dpb.size(); i++) {
-                var frame = state.dpb.get(i);
-                if (frame.pairKey != key || !frame.outputNeeded || frame == state.pendingPair) {
-                    continue;
-                }
-                frame.outputNeeded = false;
-                if (k < outputViews.length && outputViews[k]) {
-                    emit(frame);
-                }
-                if (!frame.isReference() && !frame.interViewHold) {
-                    state.dpb.remove(i);
-                    release(frame);
-                }
-                break;
-            }
-        }
-    }
-
-    /**
-     * Drops the frames of non-base views waiting for output whose base view frame will never be
-     * output: frames of access units whose base view frame was not output, such as those decoded
-     * before the first random access point.
-     */
-    private void dropOrphans() {
-        for (var k = 1; k < views.length; k++) {
-            var state = views[k];
-            if (state == null) {
-                continue;
-            }
-            for (var i = state.dpb.size() - 1; i >= 0; i--) {
-                var frame = state.dpb.get(i);
-                if (!frame.outputNeeded || frame.pairKey == auKey) {
-                    continue;
-                }
-                var waiting = false;
-                for (var base : baseView.dpb) {
-                    if (base.pairKey == frame.pairKey && (base.outputNeeded || base == baseView.pendingPair)) {
-                        waiting = true;
-                        break;
-                    }
-                }
-                if (!waiting) {
-                    frame.outputNeeded = false;
-                    if (!frame.isReference() && !frame.interViewHold && frame != state.pendingPair) {
-                        state.dpb.remove(i);
-                        release(frame);
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -5290,12 +3582,12 @@ public final class H264DecoderEngine {
             // bump until no frame waits for output
         }
         if (empty) {
-            for (var frame : view.dpb) {
+            for (var frame : dpb) {
                 frame.mark(DecoderFrame.FRAME, 0);
                 release(frame);
             }
 
-            view.dpb.clear();
+            dpb.clear();
         }
     }
 
@@ -5379,25 +3671,11 @@ public final class H264DecoderEngine {
                     frame.closedCaptions.length - frame.closedCaptions.length % 3)).build();
         }
         sideData = MetadataSei.merge(sideData, metadataOutput.resolve(frame.idr, frame.metadata, null));
-        if (viewTagged || depth) {
-            var voIdx = depth && viewExtension != null && frame.voIdx < viewExtension.fullVoIdx.length
-                    ? viewExtension.fullVoIdx[frame.voIdx] : frame.voIdx;
-            sideData = sideData.toBuilder().layer(new VideoLayer(voIdx, frame.viewId,
-                    depth ? VideoLayer.Type.DEPTH : VideoLayer.Type.PRIMARY)).build();
-        } else if (frame.scalableLayer >= 0) {
-            sideData = sideData.toBuilder().layer(new VideoLayer(frame.scalableLayer, 0,
-                    VideoLayer.Type.PRIMARY)).build();
-        }
-        if (kind == null) {
-            return;
-        }
         var output = new OutputFrame(frame.luma, frame.cb, frame.cr, frame.luma16, frame.cb16, frame.cr16,
                 frame.bitDepthLuma, frame.bitDepthChroma, frame.lumaStride, frame.chromaStride,
                 frame.lumaOrigin, frame.chromaOrigin, frame.sps, frame.color, frame.pts, frame.duration, frame.keyframe,
                 frame.poc, frame.damaged, grain, frame.poc + (frame.grainPocOffset << 5), sideData, frame.picStruct,
-                frame.pairKey, frame.auxiliary, frame.voIdx,
-                multiview && viewExtension != null && viewExtension.mfcFormatIdc >= 0 ? viewExtension : null,
-                frame.depthLut);
+                frame.pairKey, frame.auxiliary);
         frame.awaitingOutput = true;
         outputs.add(new Output(kind, output, frame.pairKey, this, frame));
     }
@@ -5410,35 +3688,17 @@ public final class H264DecoderEngine {
      * @throws MediaException if a failure was recorded since the last packet ended: the first one
      */
     public void flush() throws MediaException {
-        if (svc != null) {
-            endScalableAccessUnit();
-            if (svc != null) {
-                svc.flush();
-            }
-        }
         finishPicture();
-        for (var state : views) {
-            if (state != null && state.pendingPair != null) {
-                closeUnpaired(state.pendingPair);
-                state.pendingPair = null;
-            }
+        if (pendingPair != null) {
+            closeUnpaired(pendingPair);
+            pendingPair = null;
         }
-        endAccessUnit();
-        view = baseView;
         if (parallel) {
             awaitAllJobs();
         }
         flushOutput(false);
-        if (multiview) {
-            auKey = -1;
-            dropOrphans();
-        }
         drainOutput(true);
-        for (var state : views) {
-            if (state != null) {
-                state.lastPictureValid = false;
-            }
-        }
+        lastPictureValid = false;
         discardPictureMessages();
         grainPersistence.reset();
         packingPersistence.reset();
@@ -5449,13 +3709,6 @@ public final class H264DecoderEngine {
             closeAuxiliaryUnit();
             try {
                 auxEngine.flush();
-            } catch (MediaException error) {
-                recordError(error);
-            }
-        }
-        if (depthEngine != null) {
-            try {
-                depthEngine.flush();
             } catch (MediaException error) {
                 recordError(error);
             }
@@ -5486,23 +3739,14 @@ public final class H264DecoderEngine {
      * @param slice the slice header
      */
     private void buildLists(H264SliceHeader slice) throws MediaException.Malformed {
-        var maxFrameNum = 1 << view.activeSps.log2MaxFrameNum;
+        var maxFrameNum = 1 << activeSps.log2MaxFrameNum;
         updateFrameNumWrap(slice.frameNum, maxFrameNum);
         Arrays.fill(listStructures[0], (byte) currentStructure);
         Arrays.fill(listStructures[1], (byte) currentStructure);
-        if (slice.mvc && slice.idr) {
-            Arrays.fill(lists[0], null);
-            Arrays.fill(lists[1], null);
-        } else if (currentStructure == DecoderFrame.FRAME) {
+        if (currentStructure == DecoderFrame.FRAME) {
             buildFrameLists(slice);
         } else {
             buildFieldLists(slice);
-        }
-        if (slice.mvc) {
-            appendInterView(slice, 0);
-            if (slice.isB()) {
-                appendInterView(slice, 1);
-            }
         }
         for (var list = 0; list < 2; list++) {
             if (slice.refPicListModification[list]) {
@@ -5521,7 +3765,7 @@ public final class H264DecoderEngine {
     private void buildFrameLists(H264SliceHeader slice) {
         var shortTerm = new ArrayList<DecoderFrame>();
         var longTerm = new ArrayList<DecoderFrame>();
-        for (var other : view.dpb) {
+        for (var other : dpb) {
             if (other.isShortTerm()) {
                 shortTerm.add(other);
             } else if (other.isLongTerm()) {
@@ -5537,7 +3781,7 @@ public final class H264DecoderEngine {
             initial.addAll(longTerm);
             fillList(0, initial, slice.numRefIdxActive[0]);
         } else {
-            var skipNonExisting = view.activeSps.pocType == 0;
+            var skipNonExisting = activeSps.pocType == 0;
             var before = new ArrayList<DecoderFrame>();
             var after = new ArrayList<DecoderFrame>();
             for (var other : shortTerm) {
@@ -5582,7 +3826,7 @@ public final class H264DecoderEngine {
         var longTerm = fieldLongTerm;
         shortTerm.clear();
         longTerm.clear();
-        for (var other : view.dpb) {
+        for (var other : dpb) {
             if (other.anyShortTerm()) {
                 shortTerm.add(other);
             }
@@ -5602,7 +3846,7 @@ public final class H264DecoderEngine {
             fillFieldList(0, frames, parities, slice.numRefIdxActive[0]);
             return;
         }
-        var skipNonExisting = view.activeSps.pocType == 0;
+        var skipNonExisting = activeSps.pocType == 0;
         var before = fieldBefore;
         var after = fieldAfter;
         before.clear();
@@ -5764,54 +4008,12 @@ public final class H264DecoderEngine {
         var maxPicNum = field ? 2 * maxFrameNum : maxFrameNum;
         var currentPicNum = field ? 2 * slice.frameNum + 1 : slice.frameNum;
         var picNumPred = currentPicNum;
-        var viewIdxPred = -1;
         var refIdx = 0;
         for (var op = 0; op < slice.modificationCount[list] && refIdx < active; op++) {
             var idc = slice.modificationIdc[list][op];
             var value = slice.modificationValue[list][op];
             DecoderFrame picture;
             int structure;
-            if (idc == 4 || idc == 5) {
-                var refs = viewExtension != null ? viewExtension.references(slice.voIdx, slice.anchor, list)
-                        : new int[0];
-                var count = refs.length;
-                var diff = value + 1;
-                if (count == 0 || diff > count) {
-                    throw new MediaException.Malformed("abs_diff_view_idx_minus1 out of range");
-                }
-                var index = idc == 4 ? viewIdxPred - diff : viewIdxPred + diff;
-                if (index < 0) {
-                    index += count;
-                } else if (index >= count) {
-                    index -= count;
-                }
-                viewIdxPred = index;
-                picture = interViewReference(refs[index]);
-                structure = currentStructure;
-                if (picture == null) {
-                    current.damaged = true;
-                }
-                for (var c = active; c > refIdx; c--) {
-                    target[c] = target[c - 1];
-                    structures[c] = structures[c - 1];
-                }
-                target[refIdx] = picture;
-                structures[refIdx] = (byte) structure;
-                refIdx++;
-                var n = refIdx;
-                for (var c = refIdx; c <= active; c++) {
-                    var entry = target[c];
-                    if (picture == null || entry != picture) {
-                        target[n] = entry;
-                        structures[n] = structures[c];
-                        n++;
-                    }
-                }
-                for (var c = n; c <= active; c++) {
-                    target[c] = null;
-                }
-                continue;
-            }
             if (idc < 2) {
                 var diff = value + 1;
                 if (diff > maxPicNum) {
@@ -5866,178 +4068,6 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Appends the inter-view references of a slice of a non-base view to an initial reference
-     * picture list (ITU-T H.264 G.8.2.1): the view components of the current access unit that
-     * the sequence's MVC extension names for the slice's view, from the first empty entry on;
-     * a reference that is missing or whose {@code inter_view_flag} is 0 takes its place as an
-     * empty entry, and references past the active entries are dropped.
-     *
-     * @param slice the slice header
-     * @param list the list index
-     */
-    private void appendInterView(H264SliceHeader slice, int list) {
-        if (viewExtension == null) {
-            return;
-        }
-        var refs = viewExtension.references(slice.voIdx, slice.anchor, list);
-        var target = lists[list];
-        var active = slice.numRefIdxActive[list];
-        var position = 0;
-        while (position < active && target[position] != null) {
-            position++;
-        }
-        for (var i = 0; i < refs.length && position < active; i++) {
-            target[position] = interViewReference(refs[i]);
-            listStructures[list][position] = (byte) currentStructure;
-            position++;
-        }
-    }
-
-    /**
-     * Returns the inter-view reference of the current access unit with a {@code view_id}: the
-     * frame of that view's component of the access unit, when it was decoded and its
-     * {@code inter_view_flag} is 1, and is neither the picture being decoded nor a picture of another size,
-     * which a damaged stream can name through the views or the picture size of another sequence parameter
-     * set.
-     *
-     * @param viewId the {@code view_id}
-     * @return the frame, or {@code null} when there is no such reference
-     */
-    private DecoderFrame interViewReference(int viewId) {
-        var voIdx = viewExtension.voIdxOf(viewId);
-        if (voIdx < 0 || voIdx >= views.length || views[voIdx] == null || views[voIdx] == view) {
-            return null;
-        }
-        var state = views[voIdx];
-        if (state.auFrameKey != auKey || !state.auInterView || state.auFrame == null || state.auFrame == current) {
-            return null;
-        }
-        var frame = state.auFrame;
-        if (currentStructure != DecoderFrame.FRAME && (frame.fields & currentStructure) == 0) {
-            return null;
-        }
-        if (frame.mbWidth != current.mbWidth || frame.mbHeight != current.mbHeight) {
-            return null;
-        }
-        return viewExtension.mfcFormatIdc >= 0 ? processedReference(state, frame) : frame;
-    }
-
-    /**
-     * Returns the inter-view prediction reference of a frame-compatible stereo stream (ITU-T H.264
-     * G.8.4.1): the base view component converted to the frame packing of the enhancement view, with its
-     * motion, computed once per access unit and field.
-     *
-     * @param state the view of the reference
-     * @param frame the frame of the reference's view component
-     * @return the processed reference, held until the access unit ends
-     */
-    private DecoderFrame processedReference(View state, DecoderFrame frame) {
-        if (state.rpuFrame == null || state.rpuKey != auKey || state.rpuSource != frame) {
-            releaseProcessed(state);
-            var target = obtainFrame();
-            target.beginDecoding(DecoderFrame.FRAME, true);
-            target.id = nextId++;
-            target.fields = 0;
-            target.codingStruct = frame.codingStruct;
-            target.poc = frame.poc;
-            target.topPoc = frame.topPoc;
-            target.bottomPoc = frame.bottomPoc;
-            target.frameNum = frame.frameNum;
-            target.mark(DecoderFrame.FRAME, 0);
-            target.nonExisting = false;
-            target.voIdx = frame.voIdx;
-            target.viewId = frame.viewId;
-            target.sps = frame.sps;
-            target.outputNeeded = false;
-            target.interViewHold = false;
-            target.pairKey = -1;
-            state.rpuFrame = target;
-            state.rpuKey = auKey;
-            state.rpuSource = frame;
-            state.rpuFields = 0;
-        }
-        var target = state.rpuFrame;
-        var needed = currentStructure;
-        if (needed == DecoderFrame.FRAME || !viewExtension.rpuFieldProcessing) {
-            needed = frame.fields;
-        }
-        if ((state.rpuFields & needed) != needed) {
-            awaitFrame(frame);
-            target.damaged = frame.damaged;
-            target.copyMotionFrom(frame);
-            if (scratch.length < frame.mbWidth * frame.mbHeight * 256) {
-                scratch = new int[frame.mbWidth * frame.mbHeight * 256];
-            }
-            if (viewExtension.rpuFieldProcessing) {
-                for (var parity = 0; parity < 2; parity++) {
-                    if ((needed & (1 << parity)) != 0 && (state.rpuFields & (1 << parity)) == 0) {
-                        processPlanes(frame, target, parity);
-                        target.extendFieldBorders(parity);
-                    }
-                }
-            } else {
-                processPlanes(frame, target, -1);
-            }
-            state.rpuFields |= needed;
-            target.fields = state.rpuFields;
-            if ((state.rpuFields & DecoderFrame.FRAME) == DecoderFrame.FRAME) {
-                target.extendBorders(0, target.mbHeight * 16, 0, target.chromaHeight);
-                target.extendFieldBorders(0);
-                target.extendFieldBorders(1);
-            }
-            target.publishDone(needed);
-        }
-        return target;
-    }
-
-    /**
-     * Applies the reference processing of ITU-T H.264 G.8.4.1 to the three color planes of a frame or one
-     * of its fields.
-     *
-     * @param frame the base view frame
-     * @param target the frame receiving the processed samples
-     * @param parity -1 for the frame, 0 for its top field, 1 for its bottom field
-     */
-    private void processPlanes(DecoderFrame frame, DecoderFrame target, int parity) {
-        var sps = frame.sps;
-        var field = parity >= 0;
-        var shift = field ? 1 : 0;
-        var lumaHeight = frame.mbHeight * 16 >> shift;
-        var lumaStep = frame.lumaStride << shift;
-        var lumaStart = frame.lumaOrigin + (field ? parity * frame.lumaStride : 0);
-        MfcProcessing.processReference(frame.luma, lumaStart, lumaStep, target.luma, lumaStart, lumaStep,
-                frame.mbWidth * 16, lumaHeight, sps.cropLeft, sps.cropRight, sps.cropTop >> shift,
-                sps.cropBottom >> shift, viewExtension, scratch);
-        if (!frame.hasChroma) {
-            return;
-        }
-        var chromaHeight = frame.chromaHeight >> shift;
-        var chromaStep = frame.chromaStride << shift;
-        var chromaStart = frame.chromaOrigin + (field ? parity * frame.chromaStride : 0);
-        for (var plane = 0; plane < 2; plane++) {
-            var src = plane == 0 ? frame.cb : frame.cr;
-            var dst = plane == 0 ? target.cb : target.cr;
-            MfcProcessing.processReference(src, chromaStart, chromaStep, dst, chromaStart, chromaStep,
-                    frame.chromaWidth, chromaHeight, sps.cropLeft >> 1, sps.cropRight >> 1, sps.cropTop >> 1 + shift,
-                    sps.cropBottom >> 1 + shift, viewExtension, scratch);
-        }
-    }
-
-    /**
-     * Returns the processed inter-view reference of a view to the pool.
-     *
-     * @param state the view
-     */
-    private void releaseProcessed(View state) {
-        if (state.rpuFrame != null) {
-            release(state.rpuFrame);
-            state.rpuFrame = null;
-            state.rpuSource = null;
-            state.rpuKey = -1;
-        }
-    }
-
-    /**
      * Replaces missing list entries within the active range with a substitute picture so that
      * corrupt or truncated streams never dereference an absent picture.
      *
@@ -6049,15 +4079,14 @@ public final class H264DecoderEngine {
             var active = slice.numRefIdxActive[list];
             for (var i = 0; i < active; i++) {
                 if (target[i] == null) {
-                    // a missing inter-view reference predicts from a damaged gray frame
-                    var frame = slice.mvc ? grayFrame() : substitute();
+                    var frame = substitute();
                     target[i] = frame;
                     var structure = currentStructure;
                     if (structure != DecoderFrame.FRAME && (frame.fields & structure) == 0) {
                         structure = DecoderFrame.FRAME - structure;
                     }
                     listStructures[list][i] = (byte) structure;
-                    if (view.joinedMidSequence) {
+                    if (joinedMidSequence) {
                         current.damaged = true;
                     }
                 }
@@ -6073,7 +4102,7 @@ public final class H264DecoderEngine {
      */
     private DecoderFrame substitute() {
         DecoderFrame best = null;
-        for (var frame : view.dpb) {
+        for (var frame : dpb) {
             if (frame != current && (best == null || frame.id > best.id)) {
                 best = frame;
             }
@@ -6086,13 +4115,12 @@ public final class H264DecoderEngine {
 
     /**
      * Returns the damaged mid-gray frame used in place of a reference that no decoded picture can
-     * stand in for, in the format of the current view's sequence parameter set: the views of a damaged
-     * multiview stream can name sequence parameter sets of different picture sizes.
+     * stand in for, in the format of the active sequence parameter set.
      *
      * @return the gray frame
      */
     private DecoderFrame grayFrame() {
-        var sps = view.activeSps;
+        var sps = activeSps;
         if (grayFrame == null || !fits(grayFrame, sps)) {
             grayFrame = newFrame(sps);
             grayFrame.fillGray();
@@ -6102,212 +4130,5 @@ public final class H264DecoderEngine {
             grayFrame.publishDone();
         }
         return grayFrame;
-    }
-
-    /**
-     * The decoding state of one view: the base view of every stream, and each non-base view of a
-     * multiview stream (ITU-T H.264 G.8), whose picture order count, reference marking and
-     * picture numbering run independently of the other views.
-     */
-    private static final class View {
-        /**
-         * The view order index {@code VOIdx} of the view, 0 for the base view.
-         */
-        final int voIdx;
-
-        /**
-         * The {@code view_id} of the view.
-         */
-        int viewId;
-
-        /**
-         * Constructs the state of a view.
-         *
-         * @param voIdx the view order index
-         * @param viewId the {@code view_id}
-         */
-        View(int voIdx, int viewId) {
-            this.voIdx = voIdx;
-            this.viewId = viewId;
-        }
-
-        /**
-         * Whether the view is a 3D-AVC texture view whose slices use a coding tool this decoder lacks, so that
-         * none of its view components is decoded from then on.
-         */
-        boolean avc3dDropped;
-
-        /**
-         * The sequence parameter set of the frames in the buffer.
-         */
-        H264Sps activeSps;
-
-        /**
-         * The frames of the decoded picture buffer, excluding the current picture.
-         */
-        final List<DecoderFrame> dpb = new ArrayList<>();
-
-        /**
-         * The number of frames the buffer holds.
-         */
-        int dpbSize;
-
-        /**
-         * The frame whose first field was the last picture decoded, held back from output until the
-         * next picture shows whether it is the second field of the same frame; {@code null} when the
-         * last picture was not a field or the pairing is decided.
-         */
-        DecoderFrame pendingPair;
-
-        /**
-         * Whether the first field of {@link #pendingPair} is a reference field.
-         */
-        boolean pendingPairReference;
-
-        /**
-         * Whether the last picture was a field.
-         */
-        boolean lastPictureField;
-
-        /**
-         * The {@code frame_num} of the last picture.
-         */
-        int lastPictureFrameNum;
-
-        /**
-         * Whether the last picture was a reference picture.
-         */
-        boolean lastPictureReference;
-
-        /**
-         * Whether the pairing of the fields being decoded is in doubt: a loss was reported since
-         * the picture before the run of fields that share {@code frame_num} and reference status with
-         * the current one, so a lost field may have shifted which fields pair up.
-         */
-        boolean pairingSuspect;
-
-        /**
-         * Whether decoding reached a random access point.
-         */
-        boolean started;
-
-        /**
-         * The picture order count of the picture decoding started at, when it was not an IDR
-         * picture; pictures of the same sequence with a lower count are not output.
-         */
-        int startPoc = Integer.MIN_VALUE;
-
-        /**
-         * Whether the next picture is the non-IDR picture decoding starts at.
-         */
-        boolean startPending;
-
-        /**
-         * The sequence number of {@link #startPoc}.
-         */
-        long startSequence = -1;
-
-        /**
-         * Whether decoding of the current coded video sequence started at a picture other than an
-         * IDR picture, so a reference missing from a list is a picture decoding never saw.
-         */
-        boolean joinedMidSequence;
-
-        /**
-         * Whether the {@code frame_num} of the previous reference picture is known.
-         */
-        boolean prevRefFrameNumValid;
-
-        /**
-         * The {@code PrevRefFrameNum}.
-         */
-        int prevRefFrameNum;
-
-        /**
-         * The {@code prevPicOrderCntMsb} of picture order count type 0.
-         */
-        int prevPocMsb;
-
-        /**
-         * The {@code prevPicOrderCntLsb} of picture order count type 0.
-         */
-        int prevPocLsb;
-
-        /**
-         * The {@code prevFrameNumOffset} of picture order count types 1 and 2.
-         */
-        int prevFrameNumOffset;
-
-        /**
-         * The {@code frame_num} of the previous picture, for picture order count types 1 and 2.
-         */
-        int prevFrameNum;
-
-        /**
-         * Whether the previous picture carried memory management control operation 5.
-         */
-        boolean prevMmco5;
-
-        /**
-         * The {@code PicOrderCntMsb} of the current picture.
-         */
-        int currentPocMsb;
-
-        /**
-         * The {@code FrameNumOffset} of the current picture.
-         */
-        int currentFrameNumOffset;
-
-        /**
-         * The {@code MaxLongTermFrameIdx}, {@code -1} for "no long-term frame indices".
-         */
-        int maxLongTermFrameIdx = -1;
-
-        /**
-         * The identifiers of the last finished picture, for detecting its trailing slices.
-         */
-        final H264SliceHeader lastPicture = new H264SliceHeader();
-
-        /**
-         * Whether {@link #lastPicture} is valid.
-         */
-        boolean lastPictureValid;
-
-        /**
-         * The frame of the view's component of the latest access unit, or {@code null}.
-         */
-        DecoderFrame auFrame;
-
-        /**
-         * The key of the access unit of {@link #auFrame}.
-         */
-        long auFrameKey = -1;
-
-        /**
-         * Whether the view component of {@link #auFrame} may be an inter-view reference
-         * ({@code inter_view_flag}).
-         */
-        boolean auInterView;
-
-        /**
-         * The inter-view prediction reference processed from {@link #auFrame} for a frame-compatible
-         * stereo stream, or {@code null}.
-         */
-        DecoderFrame rpuFrame;
-
-        /**
-         * The frame {@link #rpuFrame} was processed from.
-         */
-        DecoderFrame rpuSource;
-
-        /**
-         * The key of the access unit of {@link #rpuFrame}.
-         */
-        long rpuKey = -1;
-
-        /**
-         * The fields of {@link #rpuFrame} processed so far.
-         */
-        int rpuFields;
     }
 }
