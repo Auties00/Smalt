@@ -53,8 +53,8 @@ import java.util.Optional;
  * <p>A file shows its primary item when it has one, the image HEIF designates for display, and
  * the first frame of its image sequence otherwise. In place of the primary item it shows the
  * first item its alternatives group ({@code altr}) lists before it that is not a thumbnail and
- * that this decoder reconstructs, such as the layered HEVC enhancement of an HEVC or AVC base
- * image; when that item turns out to be corrupt or to use a feature this decoder lacks, the
+ * that this decoder reconstructs, such as a layered HEVC item of more layers than the primary
+ * item; when that item turns out to be corrupt or to use a feature this decoder lacks, the
  * primary item is shown after all. An
  * animation is opened over the sequence whenever the file has an HEVC or AVC color track, and over the
  * primary image as a single frame otherwise.

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes the reference decodes of the layered HEVC image items of Nokia's HEIF conformance files.
 
-smalt-mpeg's HeicMultilayerTest decodes the 'lhv1' items of multilayer001, 004 and 005.heic, whose
-reconstructed pictures no conformance package gives. This script decodes them with the SHM-12.4 reference decoder of
+smalt-mpeg's HeicMultilayerTest decodes the 'lhv1' item of multilayer005.heic (MV-HEVC), whose reconstructed picture
+no conformance package gives; it refuses the scalable items of multilayer001 and 004, whose decodes this script
+prints too. This script decodes them with the SHM-12.4 reference decoder of
 the scalable and multiview extensions (TAppDecoder, BSD-3-Clause, used as a black box) and prints, for each item, the
 MD5 of the decoded picture of the item's output layer (cropped by the conformance window, planar 4:2:0, 8-bit):
 

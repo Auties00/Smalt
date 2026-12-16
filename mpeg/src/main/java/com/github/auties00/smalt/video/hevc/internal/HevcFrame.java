@@ -308,35 +308,6 @@ public final class HevcFrame {
     public int auxId;
 
     /**
-     * The {@code ViewOrderIdx} of the picture's layer, 0 for a single layer stream.
-     */
-    public int viewIdx;
-
-    /**
-     * Whether the picture belongs to a depth layer of a 3D-HEVC stream ({@code DepthLayerFlag}).
-     */
-    public boolean depthLayer;
-
-    /**
-     * The {@code TemporalId} of the picture.
-     */
-    public int temporalId;
-
-    /**
-     * The picture order counts of the pictures of the reference picture sets
-     * {@code RefPicSetStCurrBefore}, {@code RefPicSetStCurrAfter} and {@code RefPicSetLtCurr} of
-     * the picture.
-     */
-    public int[] rpsCurrPoc = new int[0];
-
-    /**
-     * The coding unit covering each 4x4 block of a texture picture of 3D-HEVC, which the depth
-     * picture of its view predicts its coding quadtree from: the coding block size as a power of two
-     * shifted left by 3, ored with the partitioning mode; {@code null} for the other pictures.
-     */
-    public byte[] cuShape;
-
-    /**
      * Whether the decoder outputs several layers or a layer other than the base layer, so that the
      * frame of the picture names its layer.
      */
@@ -363,12 +334,6 @@ public final class HevcFrame {
      * {@code discardable_flag}: the picture is no reference for later pictures.
      */
     public boolean discardable;
-
-    /**
-     * Whether the picture is a base layer picture supplied from outside the stream, which the
-     * decoder never recycles.
-     */
-    public boolean externalPoc;
 
     /**
      * The color description of the picture.
@@ -560,10 +525,6 @@ public final class HevcFrame {
         alpha = null;
         alphaChannel = null;
         sliceCount = 0;
-        viewIdx = 0;
-        depthLayer = false;
-        temporalId = 0;
-        rpsCurrPoc = new int[0];
         Arrays.fill(ref0, (byte) -1);
         Arrays.fill(ref1, (byte) -1);
         if (ctbSlice == null || ctbSlice.length != sizeInCtbs) {

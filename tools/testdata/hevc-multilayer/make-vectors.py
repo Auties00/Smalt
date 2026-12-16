@@ -12,23 +12,25 @@ the encoder's reconstruction. multilayer.tsv next to the streams holds one row p
 
 where the comma-separated frame MD5s hash SHM's output of the layer in output order (planar 4:2:0, 8-bit samples, or
 16-bit little-endian ones above 8 bits). Layer 0 is decoded with output layer set 0, the layer above it with output
-layer set 1, which outputs it. The stream SHA-256 is of the stream that codes the layer: the HEVC stream, or the AVC
-stream (.264) of an external base layer, whose frame MD5s hash ffmpeg's decode of it.
+layer set 1, which outputs it. The stream SHA-256 is of the HEVC stream.
 
-    shvc-2x-ld      spatial scalability 2x (64x48 base, 128x96 enhancement), low delay B: luma and chroma
-                    resampling and inter-layer motion prediction
-    shvc-1.5x-ra    spatial scalability 1.5x (64x48 base, 96x72 enhancement), random access with a CRA picture:
-                    the 1.5x phases and the reordered output of both layers
-    shvc-snr-8-10   quality scalability with bit depth scalability (8-bit base, 10-bit enhancement, 128x96 both),
-                    low delay B
     mvhevc-ld       two views of 128x96 (MV-HEVC, ViewId 0 and 1), low delay B: inter-view prediction; output layer
                     set 1 outputs both views, which ffmpeg's MV-HEVC decoder must decode to the same pictures
     alpha-ld        an alpha auxiliary layer (AuxId 1) over a 128x96 primary layer, low delay B, with an alpha channel
                     information SEI message (transparent 16, opaque 235, no premultiplication)
+
+and two streams of the scalable extension, which smalt-mpeg refuses (its tests check the refusal), with a row for
+their base layer only:
+
+    shvc-2x-ld      spatial scalability 2x (64x48 base, 128x96 enhancement), low delay B
     shvc-avcbase-2x-ld
                     spatial scalability 2x over an external AVC base layer (hybrid codec scalability, 64x48 x264
-                    stream, 128x96 enhancement), low delay B: SHM codes the enhancement layer from ffmpeg's decode of
-                    the AVC stream and decodes it with that decode as its base layer pictures
+                    stream written next to it as shvc-avcbase-2x-ld.264, 128x96 enhancement), low delay B: SHM codes
+                    the enhancement layer from ffmpeg's decode of the AVC stream and decodes it with that decode as
+                    its base layer pictures; no row, as the base layer is not HEVC
+
+SHM still decodes and verifies every layer of every stream. The rows of the other streams of multilayer.tsv (the
+3D-HEVC refusal stream, which tools/testdata/README.md describes) are kept as they are.
 
 Made with SHM-12.4 (https://vcgit.hhi.fraunhofer.de/jvet/SHM, tag SHM-12.4) compiled with gcc 15 from the sources of
 TLibCommon, TLibEncoder, TLibDecoder, TLibVideoIO, TAppCommon, libmd5, TAppEncoder and TAppDecoder (g++ -O2 -w
@@ -48,16 +50,14 @@ import tempfile
 PTL = ['--Level0=3.1', '--Level1=3', '--Level2=3.1', '--LayerPTLIndex0=1', '--LayerPTLIndex1=2']
 
 # name: (configuration, frames, intra period, (width, height, bit depth) of each layer, options)
+# the streams of the scalable extension, of whose layers multilayer.tsv lists the HEVC base layer only
+REFUSED = {'shvc-2x-ld', 'shvc-avcbase-2x-ld'}
+
 VECTORS = {
     'shvc-avcbase-2x-ld': ('encoder_lowdelay_scalable.cfg', 6, -1, [(64, 48, 8), (128, 96, 8)],
                            ['--Profile2=scalable-main', '--RepFormatIdx1=1']),
     'shvc-2x-ld': ('encoder_lowdelay_scalable.cfg', 6, -1, [(64, 48, 8), (128, 96, 8)],
                    ['--Profile2=scalable-main', '--RepFormatIdx1=1']),
-    'shvc-1.5x-ra': ('encoder_randomaccess_scalable.cfg', 17, 16, [(64, 48, 8), (96, 72, 8)],
-                     ['--Profile2=scalable-main', '--RepFormatIdx1=1']),
-    'shvc-snr-8-10': ('encoder_lowdelay_scalable.cfg', 6, -1, [(128, 96, 8), (128, 96, 10)],
-                      ['--Profile2=scalable-main10', '--RepFormatIdx1=1', '--InternalBitDepth1=10',
-                       '--InternalBitDepthC1=10', '--OutputBitDepth1=10', '--OutputBitDepthC1=10']),
     'mvhevc-ld': ('encoder_lowdelay_scalable.cfg', 6, -1, [(128, 96, 8), (128, 96, 8)],
                   ['--Profile2=multiview-main', '--ScalabilityMask1=1', '--ScalabilityMask2=0', '--ViewOrderIndex0=0',
                    '--ViewOrderIndex1=1', '--ViewId0=0', '--ViewId1=1', '--RepFormatIdx1=0',
@@ -119,7 +119,7 @@ def sources(name, frames, layers, work):
 
 
 def avc_base(name, frames, layers, base_input, out_dir, work):
-    """Codes the base layer with x264 and returns ffmpeg's decode of the AVC stream and the row of its MD5s."""
+    """Codes the base layer with x264 and returns ffmpeg's decode of the AVC stream."""
     width, height, _ = layers[0]
     stream = os.path.join(out_dir, name + '.264')
     ffmpeg('-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', '%dx%d' % (width, height), '-r', '25', '-i', base_input,
@@ -131,10 +131,7 @@ def avc_base(name, frames, layers, base_input, out_dir, work):
     data = open(decoded, 'rb').read()
     size = frame_size(width, height, 8)
     assert len(data) == frames * size, 'ffmpeg wrote %d bytes for the AVC base layer of %s' % (len(data), name)
-    md5s = [hashlib.md5(data[i * size:(i + 1) * size]).hexdigest() for i in range(frames)]
-    row = '\t'.join([name, '0', str(width), str(height), str(frames),
-                     hashlib.sha256(open(stream, 'rb').read()).hexdigest(), ','.join(md5s)])
-    return decoded, row
+    return decoded
 
 
 def make(name, shm_bin, cfg, out_dir, work):
@@ -146,8 +143,7 @@ def make(name, shm_bin, cfg, out_dir, work):
     rows = []
     base_options = []
     if external:
-        base_decode, row = avc_base(name, frames, layers, inputs[0], out_dir, work)
-        rows.append(row)
+        base_decode = avc_base(name, frames, layers, inputs[0], out_dir, work)
         base_options = ['-ibl', base_decode]
     command = [tool(shm_bin, 'TAppEncoder'), '-c', os.path.join(cfg, config),
                '-c', os.path.join(cfg, 'layers_avcbase.cfg' if external else 'layers.cfg'),
@@ -176,6 +172,8 @@ def make(name, shm_bin, cfg, out_dir, work):
         size = frame_size(width, height, depth)
         assert len(decoded) == frames * size, 'SHM wrote %d bytes for %s layer %d' % (len(decoded), name, layer)
         md5s = [hashlib.md5(decoded[i * size:(i + 1) * size]).hexdigest() for i in range(frames)]
+        if name in REFUSED and layer > 0:
+            continue
         rows.append('\t'.join([name, str(layer), str(width), str(height), str(frames), stream_sha, ','.join(md5s)]))
         if name.startswith('mvhevc'):
             # ffmpeg names the views by ViewId, here equal to the layer identifier
@@ -196,7 +194,12 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         for name in VECTORS:
             rows += make(name, shm_bin, cfg, out_dir, work)
-    with open(os.path.join(out_dir, 'multilayer.tsv'), 'w', newline='\n') as f:
+    table = os.path.join(out_dir, 'multilayer.tsv')
+    if os.path.exists(table):
+        with open(table) as f:
+            rows += [line.rstrip('\n') for line in f
+                     if line.strip() and not line.startswith('#') and line.split('\t')[0] not in VECTORS]
+    with open(table, 'w', newline='\n') as f:
         f.write('# name\tlayer\twidth\theight\tframes\tstream sha256\tframe MD5s\n')
         for row in rows:
             f.write(row + '\n')

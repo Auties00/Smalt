@@ -546,39 +546,35 @@ own reconstruction also matches.
 
 ## HEVC multi-layer vectors
 
-`HevcMultilayerConformanceTest` of `smalt-mpeg` decodes the JCT-VC SHVC and JCT-3V MV-HEVC conformance streams
-(`hevc-shvc-*.zip` and `hevc-mvhevc-*.zip` in `vectors.tsv`, hosted, not committed, because their licence is unstated) and compares
-every output layer set with the archive's output picture log, or each layer's whole output with its MD5.
+`HevcMultilayerConformanceTest` of `smalt-mpeg` decodes the JCT-3V MV-HEVC conformance streams and, of the JCT-VC SHVC
+suite, the auxiliary alpha layer of ALPHA_A (`hevc-mvhevc-*.zip` and `hevc-shvc-ALPHA_A_BBC_1.zip` in `vectors.tsv`,
+hosted, not committed, because their licence is unstated) and compares every output layer set with the archive's
+output picture log, or each layer's whole output with its MD5. The decoder does not implement the scalable extension
+(SHVC) or the 3D extension (3D-HEVC); the other SHVC streams and the 3D-HEVC ones left `vectors.tsv` with them.
 `HevcMultilayerVectorTest` decodes short streams the SHM reference encoder of the scalable and multiview extensions
 coded from ffmpeg's `testsrc` pattern (`mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/multilayer/`):
-spatial scalability at 2x (low delay) and 1.5x (random access with a CRA picture), quality scalability from an 8-bit
-base to a 10-bit enhancement, two MV-HEVC views (which ffmpeg's MV-HEVC decoder must decode to the same pictures),
-an alpha auxiliary layer with an alpha channel information SEI message, and a 2x enhancement over an external AVC
-base layer coded by x264. `python -I tools/testdata/hevc-multilayer/make-vectors.py <SHM bin> <SHM cfg> <that
-directory>` codes them with SHM-12.4 (BSD-3-Clause, compiled with g++ as a black box), fails unless SHM's decoder
-verifies every MD5 picture hash of every layer and decodes the encoder's reconstruction, and records the SHA-256 of
-each stream and the MD5 of every output frame of each layer in `multilayer.tsv`.
+two MV-HEVC views (which ffmpeg's MV-HEVC decoder must decode to the same pictures) and an alpha auxiliary layer with
+an alpha channel information SEI message, and, for the refusal of the scalable layers, spatial scalability at 2x and
+a 2x enhancement over an external AVC base layer coded by x264. `python -I
+tools/testdata/hevc-multilayer/make-vectors.py <SHM bin> <SHM cfg> <that directory>` codes them with SHM-12.4
+(BSD-3-Clause, compiled with g++ as a black box), fails unless SHM's decoder verifies every MD5 picture hash of every
+layer and decodes the encoder's reconstruction, and records the SHA-256 of each stream and the MD5 of every output
+frame of each layer the test decodes in `multilayer.tsv`. The same directory keeps `3dhevc-ivmc-arp.hevc` for the
+refusal of the 3D layers: two texture views and their depth views of a synthetic scene, with inter-view motion and
+advanced residual prediction, coded by the 3D-HEVC reference encoder HTM-16.3 (BSD-3-Clause, a black box), whose
+decoder verified every MD5 picture hash of every layer; its row of `multilayer.tsv` holds the MD5s of its base
+layer, a Main profile stream that HM and ffmpeg decode to the same pictures.
 
-`HeicMultilayerTest` decodes the layered `lhv1` items of Nokia's multilayer001, 004 (an AVC base item referenced
-with `exbl`) and 005 (MV-HEVC with a layer selector) conformance files, whose expected pictures
-`python -I tools/testdata/hevc-multilayer/make-references.py <TAppDecoder> <directory of the files>` prints: the
-item's `lhvC` parameter sets and data turned into an Annex B stream, decoded by SHM with the item's target output
-layer set (with ffmpeg's decode of the AVC base item as SHM's external base layer pictures, and ffmpeg's MV-HEVC
-decoder cross-checking the views). It also builds `lhv1` items around the first access unit of the SHM streams above.
+`HeicMultilayerTest` decodes the layered `lhv1` item of Nokia's multilayer005 (MV-HEVC with a layer selector)
+conformance file, and checks that the scalable items of multilayer001 and 004 (an AVC base item referenced with
+`exbl`) are refused so that the files show their primary items; `python -I
+tools/testdata/hevc-multilayer/make-references.py <TAppDecoder> <directory of the files>` prints the expected
+pictures: the item's `lhvC` parameter sets and data turned into an Annex B stream, decoded by SHM with the item's
+target output layer set (with ffmpeg's decode of the AVC base item as SHM's external base layer pictures, and
+ffmpeg's MV-HEVC decoder cross-checking the views). It also builds `lhv1` items around the first access unit of the
+SHM streams above.
 `HevcAppleAlphaTest` runs on macOS only: avconvert's `PresetHEVCHighestQualityWithAlpha` codes an ffmpeg-made ProRes
 4444 clip with alpha, and the test keeps the result in `target/media-fixtures/apple-hevc-alpha.mov`.
-
-## HEVC 3D vectors
-
-`Hevc3dConformanceTest` of `smalt-mpeg` decodes the JCT-3V 3D-HEVC conformance streams (`hevc-3dhevc-*.zip` in
-`vectors.tsv`, hosted, not committed, because their licence is unstated) and compares the MD5 of every output picture of every
-layer with `mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/threeD/frame-md5.txt`, which `python -I
-tools/testdata/hevc-3d/frame-md5.py` writes from the output of the 3D-HEVC reference decoder HTM-16.3 (BSD-3-Clause,
-compiled with `HEVC_EXT=2` and run as a black box), and each layer's whole output with the MD5 the archive ships.
-`Hevc3dVectorTest` decodes five short streams HTM-16.3's encoder coded from a synthetic scene (two texture views
-with their depth views; three with the texture tools, two with the depth tools as well):
-`python -I tools/testdata/hevc-3d/make-vectors.py <TAppEncoder> <TAppDecoder> <HTM cfg> <that threeD directory>` codes them, fails unless HTM's decoder verifies every MD5 picture hash of every layer, and
-records the SHA-256 of each stream and the MD5 of every output frame of each layer in `threeD/vectors.tsv`.
 
 ## H.264 auxiliary alpha vectors
 

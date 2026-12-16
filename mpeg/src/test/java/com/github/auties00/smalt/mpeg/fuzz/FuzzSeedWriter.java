@@ -682,30 +682,20 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the seeds of the multi-layer HEVC target (scalable, multiview, alpha and 3D) and a layered HEIC image")
+    @DisplayName("writes the seeds of the multi-layer HEVC target (multiview, alpha, and a scalable stream whose layers are refused) and a layered HEIC image")
     void hevcLayers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc",
                 "multilayer");
-        // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth
+        // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth;
+        // output layer set 1 of the spatially scalable stream is refused, its base layer decoded instead
         write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-2x.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("shvc-2x-ld.hevc")), 8)));
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-1.5x-ra.bin", FuzzPackets.video(14, 96, 72, null,
-                accessUnits(Fixtures.read(vectors.resolve("shvc-1.5x-ra.hevc")), 10)));
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-snr-8-10.bin", FuzzPackets.video(3, 128, 96, null,
-                accessUnits(Fixtures.read(vectors.resolve("shvc-snr-8-10.hevc")), 6)));
         write(MpegFuzzTest.class, "hevcLayers", "valid-mvhevc.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("mvhevc-ld.hevc")), 6)));
         // output layer set 0 with the alpha layer attached to the primary pictures
         write(MpegFuzzTest.class, "hevcLayers", "valid-alpha.bin", FuzzPackets.video(0, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("alpha-ld.hevc")), 6)));
-        // the last output layer set: two texture views with inter-view motion and residual prediction and
-        // illumination compensation, and their depth views; each picture of each layer is one part
-        write(MpegFuzzTest.class, "hevcLayers", "valid-3dhevc.bin", FuzzPackets.video(14, 128, 128, null,
-                accessUnits(Fixtures.read(vectors.resolveSibling("threeD").resolve("tex-all.hevc")), 12)));
-        // the same views with every texture and depth tool: depth intra modes, DC coding, the texture merging
-        // candidate, view synthesis prediction and depth-based block partitioning
-        write(MpegFuzzTest.class, "hevcLayers", "valid-3dhevc-depth.bin", FuzzPackets.video(14, 128, 128, null,
-                accessUnits(Fixtures.read(vectors.resolveSibling("threeD").resolve("depth-all.hevc")), 16)));
+        // a layered item of a scalable enhancement the decoder refuses, so that the file shows its primary item
         var unit = HevcAccessUnit.first(Fixtures.read(vectors.resolve("shvc-2x-ld.hevc")));
         var builder = new HeifBuilder().brands("heic", "heic", "mif1");
         var base = builder.item("hvc1", HevcAccessUnit.lengthPrefixed(unit.slices(layer -> layer == 0)),

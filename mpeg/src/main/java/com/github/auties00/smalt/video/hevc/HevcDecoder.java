@@ -62,32 +62,29 @@ import java.util.Objects;
  * stream raises {@link MediaException.Unsupported} naming the feature {@code "hevc screen content coding"}. A screen
  * content coding extension that enables none of those tools is ignored.
  *
- * <p>Streams of several layers (ITU-T H.265 Annexes F, G and H) are decoded too: the multiview
- * extension (MV-HEVC, the Multiview Main profile, such as stereoscopic video), the scalable extension
- * (SHVC, the Scalable Main, Scalable Main 10 and Scalable Monochrome profiles: spatial, quality, bit
- * depth and color gamut scalability with the resampling of inter-layer reference pictures, their
- * motion and the colour mapping table), and auxiliary alpha and depth layers. Which layers are output
+ * <p>Streams of several layers (ITU-T H.265 Annexes F and G) are decoded too: the multiview
+ * extension (MV-HEVC, the Multiview Main profile, such as stereoscopic video and Apple spatial video), and
+ * auxiliary alpha and depth layers. Which layers are output
  * follows {@link HevcDecoderOptions#outputLayerSet()}, by default the base layer alone; the pictures
  * of an access unit are output one after the other in increasing layer order, all with the same
  * timestamp, each frame naming its layer in {@link FrameSideData#layer()} when more than the base
  * layer is output. With {@link HevcDecoderOptions#alpha()}, the alpha auxiliary layer of an output
- * layer is attached to the layer's frames as their alpha plane. The texture and depth views of
- * 3D-HEVC streams (Annex I, the 3D Main profile) are decoded with every coding tool: for the texture
- * views, the inter-view predicted, shifted and disparity merging candidates with sub-block partition
- * motion, neighboring block disparity vectors (with {@code depth_ref_enabled_flag} refined from the
- * depth view, without their vertical component; as in the reference decoder, the refinement takes place
- * only together with depth-based block partitioning), the view scaling of inter-view motion vectors,
- * advanced residual prediction, illumination compensation, view synthesis prediction and depth-based
- * block partitioning; for the depth views, whose motion vectors count whole samples, the texture
- * merging candidate with its sub-block partitions, the wedgelet and contour intra modes, the DC coding
- * of intra and inter coding units with the depth look-up tables, the intra skip modes and the coding
- * quadtree and partitioning predicted from the texture. The depth views are output as
- * {@link VideoLayer.Type#DEPTH} layers. A depth layer with chroma samples that uses the depth intra
- * modes or the DC coding, or a 4:2:2 texture layer that uses depth-based block partitioning,
- * which the 3D Main profile excludes and Annex I does not specify, raises
- * {@link MediaException.Unsupported} naming the feature ({@code "hevc 3D depth coding tools"} or
- * {@code "hevc 3D depth-based block partitioning"}); a stream whose base layer is coded outside it,
- * with another codec, raises it naming {@code "hevc external base layer"}.
+ * layer is attached to the layer's frames as their alpha plane; an auxiliary depth layer ({@code AuxId} 2) is output
+ * as a {@link VideoLayer.Type#DEPTH} layer.
+ *
+ * <p>The scalable extension (SHVC, Annex H: spatial, quality, bit depth and color gamut scalability) and the 3D
+ * extension (3D-HEVC, Annex I: depth views and the 3D coding tools) are not implemented, but such a stream decodes
+ * its base layer, a conforming single-layer stream: by default only the base layer is decoded anyway, and an output
+ * layer set that needs a scalable enhancement layer (a layer of a scalable profile, or with a {@code DependencyId}
+ * other than 0) or a 3D layer (a depth layer, or a layer of the 3D Main profile) falls back to output layer set 0,
+ * the base layer with its alpha layers. The fallback raises {@link MediaException.Unsupported} once, naming the
+ * feature {@code "hevc scalable layers"} or {@code "hevc 3D layers"}, after the frames of the packet in which it was
+ * found, and the base layer keeps decoding through the next packets. A picture whose inter-layer reference would need
+ * the resampling or colour mapping of the scalable extension (a reference layer picture of another size, chroma
+ * format or bit depth, reference layer offsets, or a colour mapping table) is found while decoding and refused the
+ * same way, naming {@code "hevc scalable layers"}. A stream whose base layer is coded outside it, with another codec
+ * (hybrid codec scalability), cannot be separated from its base: each access unit of its layers raises
+ * {@link MediaException.Unsupported} naming {@code "hevc external base layer"}.
  *
  * <p>Packet format follows the track: when {@link VideoTrack#codecConfig()} holds an
  * {@code HEVCDecoderConfigurationRecord} ({@code hvcC}), packets are NAL units prefixed by their
@@ -638,6 +635,8 @@ public final class HevcDecoder implements VideoDecoder {
             }
             engine.settleOutput();
             taken = true;
+            // the layers refused while the packet was decoded, the base layer of the packet being decoded
+            refused();
         } catch (MediaException exception) {
             taken = true;
             failure = exception;
@@ -791,6 +790,7 @@ public final class HevcDecoder implements VideoDecoder {
             engine.settleAll();
             engine.flush();
             flushed = true;
+            refused();
         } catch (MediaException exception) {
             flushed = true;
             failure = exception;
@@ -807,6 +807,17 @@ public final class HevcDecoder implements VideoDecoder {
             }
         }
         finishing = true;
+    }
+
+    /**
+     * Keeps the oldest refusal of the layers of an output layer set the engine recorded, if any, as the failure the
+     * poll after the frames due raises; the base layer of the stream keeps decoding.
+     */
+    private void refused() {
+        var refusal = engine.takeLayerRefusal();
+        if (refusal != null) {
+            failure = refusal;
+        }
     }
 
     /**
@@ -986,7 +997,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @return the layer
      */
     private static VideoLayer layerOf(HevcFrame frame) {
-        var type = frame.depthLayer ? VideoLayer.Type.DEPTH : switch (frame.auxId) {
+        var type = switch (frame.auxId) {
             case 0 -> VideoLayer.Type.PRIMARY;
             case HevcVps.AUX_ALPHA -> VideoLayer.Type.ALPHA;
             case HevcVps.AUX_DEPTH -> VideoLayer.Type.DEPTH;
