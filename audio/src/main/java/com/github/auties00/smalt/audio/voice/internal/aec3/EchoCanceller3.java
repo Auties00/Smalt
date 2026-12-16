@@ -185,8 +185,9 @@ public final class EchoCanceller3 {
      * @param numBands the number of bands, 1 to 3
      * @param numRenderChannels the number of render channels
      * @param numCaptureChannels the number of capture channels
-     * @param vectorize whether the Vector API kernels are used; the delay estimator's vector
-     * kernel sums in a different order, so its output is not bit-identical to the scalar one
+     * @param vectorize whether the Vector API kernels are used, or, without the Vector API, the scalar
+     * twin of the delay estimator's vector kernel; that kernel sums in another order than the
+     * reference, so the output is the same on every platform but not bit-identical to the reference
      * @param flushTiny whether tiny decimation filter states and samples are zeroed;
      * {@code false} (with scalar kernels) reproduces the reference bit for bit
      */

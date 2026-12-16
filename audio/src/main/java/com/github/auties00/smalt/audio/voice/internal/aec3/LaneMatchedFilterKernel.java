@@ -16,6 +16,9 @@ import java.util.Arrays;
  * plus its total. The adaptation is {@code h[k] = fma(x[k], alpha, h[k])}. The results differ from
  * the reference ({@link ScalarMatchedFilterKernel}) only by float rounding.
  *
+ * <p>It is the scalar twin that runs when the vector kernels are asked for but the Vector API is
+ * unavailable, so that the echo canceller's output does not depend on the platform.
+ *
  * <p>The kernel holds no state, so one instance serves every filter of every thread.
  */
 final class LaneMatchedFilterKernel implements MatchedFilterKernel {
