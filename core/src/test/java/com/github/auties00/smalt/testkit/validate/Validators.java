@@ -342,7 +342,7 @@ public final class Validators {
         var summary = MatroskaValidator.validate(data, findings);
         findings.assertNone("the Matroska validator");
         if (Oracle.find(Oracle.Tool.MKVALIDATOR).isPresent()) {
-            mkvalidator(file, summary.live(), !summary.media());
+            mkvalidator(file, summary.live(), !summary.media(), summary);
         }
     }
 
@@ -588,6 +588,31 @@ public final class Validators {
      *                     media)
      */
     public static void mkvalidator(Path file, boolean live, boolean withoutMedia) throws IOException {
+        mkvalidator(file, live, withoutMedia, MatroskaValidator.validate(read(file), new Findings(file.toString())));
+    }
+
+    /** An mkvalidator error about a block of a track that is no keyframe. */
+    private static final Pattern NOT_KEYFRAME = Pattern.compile(
+            "ERR0B1: SimpleBlock at \\d+ track #(\\d+) is not a keyframe");
+
+    /** An mkvalidator warning about a display size smaller than the pixel size of a track. */
+    private static final Pattern DISPLAY_SIZE = Pattern.compile(
+            "WRN0E3: The output pixels for Video track #(\\d+) seem wrong .*");
+
+    /**
+     * Runs {@code mkvalidator} as {@link #mkvalidator(Path, boolean, boolean)} does, and accepts besides two reports
+     * that depart from RFC 9559 on the tracks the summary of {@link MatroskaValidator} names: a block of an MLP or
+     * TrueHD track that is no keyframe (an access unit without a major sync depends on the earlier ones; mkvalidator
+     * expects every audio block to be a keyframe), and a display size, in pixels, equal to the pixel size less the
+     * crop (which RFC 9559 makes the default; mkvalidator compares the display size with the uncropped pixels).
+     *
+     * @param file the file
+     * @param live whether the file is a live stream
+     * @param withoutMedia whether the file has no video or audio track
+     * @param summary what {@link MatroskaValidator} learned of the file
+     */
+    private static void mkvalidator(Path file, boolean live, boolean withoutMedia, MatroskaValidator.Summary summary)
+            throws IOException {
         var arguments = new ArrayList<String>();
         if (live) {
             arguments.add("--live");
@@ -605,9 +630,13 @@ public final class Validators {
             if (line.startsWith("ERR")) {
                 errors++;
             }
+            var keyframe = NOT_KEYFRAME.matcher(line);
+            var display = DISPLAY_SIZE.matcher(line);
             var accepted = ACCEPTED_MKVALIDATOR_REPORTS.keySet().stream()
                     .anyMatch(pattern -> pattern.matcher(line).matches())
-                    || withoutMedia && line.startsWith("WRN800");
+                    || withoutMedia && line.startsWith("WRN800")
+                    || keyframe.matches() && summary.dependentAudio().contains(Long.parseLong(keyframe.group(1)))
+                    || display.matches() && summary.croppedDisplay().contains(Long.parseLong(display.group(1)));
             if (!accepted) {
                 problems.add(line);
             }

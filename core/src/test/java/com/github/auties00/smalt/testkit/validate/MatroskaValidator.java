@@ -293,13 +293,19 @@ public final class MatroskaValidator {
      *
      * @param live whether the Segment has an unknown size, as a live stream written without seeking back has
      * @param media whether a track is a video or an audio track, which a seekable file indexes with Cues
+     * @param dependentAudio the numbers of the audio tracks whose frames may depend on earlier ones (MLP and TrueHD,
+     *                       whose access units without a major sync are no keyframes)
+     * @param croppedDisplay the numbers of the video tracks whose display size, in pixels, is their pixel size less
+     *                       their crop, as RFC 9559 makes it by default
      */
-    public record Summary(boolean live, boolean media) {
+    public record Summary(boolean live, boolean media, Set<Long> dependentAudio, Set<Long> croppedDisplay) {
     }
 
     private final byte[] data;
     private final Findings findings;
     private boolean media;
+    private final Set<Long> dependentAudio = new HashSet<>();
+    private final Set<Long> croppedDisplay = new HashSet<>();
 
     private MatroskaValidator(byte[] data, Findings findings) {
         this.data = data;
@@ -316,7 +322,8 @@ public final class MatroskaValidator {
     public static Summary validate(byte[] data, Findings findings) {
         var validator = new MatroskaValidator(data, findings);
         var live = validator.run();
-        return new Summary(live, validator.media);
+        return new Summary(live, validator.media, Set.copyOf(validator.dependentAudio),
+                Set.copyOf(validator.croppedDisplay));
     }
 
     private boolean run() {
@@ -443,12 +450,22 @@ public final class MatroskaValidator {
                     var cropHeight = height - uint(node, 0x54AA, 0) - uint(node, 0x54BB, 0);
                     findings.require(cropWidth > 0 && cropHeight > 0, at + "/Video", "the crop leaves no picture");
                     node.child(0x54B0).ifPresent(w -> findings.require(uint(w) > 0, at + "/Video", "DisplayWidth 0"));
+                    if (cropWidth < width || cropHeight < height) {
+                        var displayWidth = uint(node, 0x54B0, cropWidth);
+                        var displayHeight = uint(node, 0x54BA, cropHeight);
+                        if (uint(node, 0x54B2, 0) == 0 && displayWidth == cropWidth && displayHeight == cropHeight) {
+                            croppedDisplay.add(number);
+                        }
+                    }
                     node.child(0x54BA).ifPresent(h -> findings.require(uint(h) > 0, at + "/Video",
                             "DisplayHeight 0"));
                 });
             } else if (type == 2) {
                 var audio = entry.child(AUDIO);
                 findings.require(audio.isPresent(), at, "an audio track without Audio");
+                if (codec.isPresent() && (codec.get().equals("A_MLP") || codec.get().equals("A_TRUEHD"))) {
+                    dependentAudio.add(number);
+                }
                 audio.ifPresent(node -> {
                     var rate = node.child(0xB5).map(this::number).orElse(8000.0);
                     findings.require(rate > 0, at + "/Audio", "SamplingFrequency " + rate);
