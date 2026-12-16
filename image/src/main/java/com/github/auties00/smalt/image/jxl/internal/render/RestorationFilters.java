@@ -77,7 +77,7 @@ public final class RestorationFilters {
      * @param height the plane height
      * @param weights the {@code w1, w2} weights of each channel
      */
-    public static void gaborish(float[][] planes, int width, int height, float[] weights) {
+    public static void gaborish(float[][] planes, int width, int height, float[] weights) throws InterruptedException {
         var paddedWidth = width + 2 * PAD;
         for (var c = 0; c < 3; c++) {
             var input = pad(planes[c], width, height);
@@ -86,10 +86,11 @@ public final class RestorationFilters {
             var w2 = weights[2 * c + 1];
             var norm = 1.0f / (1.0f + 4.0f * w1 + 4.0f * w2);
             var bands = ParallelBands.bands(height, (long) width * height);
-            ParallelBands.run(bands, band -> {
+            ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
                 var from = ParallelBands.start(band, bands, height);
                 var to = ParallelBands.start(band + 1, bands, height);
                 for (var y = from; y < to; y++) {
+                    ParallelBands.checkStop();
                     var mid = (y + PAD) * paddedWidth + PAD;
                     var top = mid - paddedWidth;
                     var bottom = mid + paddedWidth;
@@ -117,7 +118,7 @@ public final class RestorationFilters {
      * @param epf the filter parameters
      */
     public static void epf(float[][] planes, int width, int height, float[] sigma, int sigmaWidth,
-                           FrameHeader.EpfParams epf) {
+                           FrameHeader.EpfParams epf) throws InterruptedException {
         var iterations = epf.iterations();
         var initial = new float[3][];
         ParallelBands.run(3, c -> initial[c] = pad(planes[c], width, height));
@@ -212,7 +213,7 @@ public final class RestorationFilters {
      * @return the padded output planes
      */
     private static float[][] step(float[][] inputs, int width, int height, float[] sigma, int sigmaWidth,
-                                  FrameHeader.EpfParams epf, int step) {
+                                  FrameHeader.EpfParams epf, int step) throws InterruptedException {
         var kernel = step == 0 ? KERNEL_STEP0 : KERNEL_STEP12;
         var dist = step == 0 ? DIST_STEP0 : step == 1 ? DIST_STEP1 : DIST_STEP2;
         var multiplier = step == 0 ? epf.pass0SigmaScale() : step == 2 ? epf.pass2SigmaScale() : 1.0f;
@@ -230,13 +231,14 @@ public final class RestorationFilters {
         var outputs = new float[3][paddedWidth * (height + 2 * PAD)];
         var sigmaRows = sigma.length / sigmaWidth;
         var bands = ParallelBands.bands(height, (long) width * height * 8);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var from = ParallelBands.start(band, bands, height);
             var to = ParallelBands.start(band + 1, bands, height);
             var sm = new float[8];
             var slopes = new float[width];
             var scratch = new float[EpfKernel.SCRATCH];
             for (var y = from; y < to; y++) {
+                ParallelBands.checkStop();
                 var yBorder = ((y + 1) & 6) == 0;
                 for (var i = 0; i < 8; i++) {
                     sm[i] = yBorder || i == 0 || i == 7 ? multiplier * border : multiplier;

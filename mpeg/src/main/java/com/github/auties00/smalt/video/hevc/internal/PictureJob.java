@@ -21,8 +21,12 @@ import java.util.Queue;
  * wait ends: see {@link ParallelBands#submit}.
  *
  * <p>A job is detached work ({@link ParallelBands#startDetached}): it belongs to the decoder, not to the call that
- * started it, and an interrupt never stops it part way, so that a picture is decoded whole whichever call waits for
- * it; a call answers an interrupt between the NAL units it feeds the engine.
+ * started it, and a helper decodes it whole. The thread that makes the decoder's calls may decode it too
+ * ({@link #claim()}, {@link #decodeHere()}): it then decodes the slice segments in order and stops at the end of a
+ * row of coding tree blocks when its call is interrupted; a started job is then handed back to the pool, which
+ * continues from that row, and a job the engine runs itself (one thread) continues at its next
+ * {@link #decodeHere()}. A call that waits for a job a helper decodes gives up the wait when it is interrupted
+ * ({@link #awaitInterruptibly()}).
  */
 final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
@@ -111,9 +115,15 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     final boolean parallel;
 
     /**
-     * The handle of the started job, or {@code null} when it was not started on the pool.
+     * The handle of the started job, or {@code null} when it was not started on the pool; replaced when the job is
+     * handed back to the pool part way.
      */
     private ParallelBands.Pending<Void, RuntimeException> pending;
+
+    /**
+     * The picture decoder of the picture while it is part decoded, or {@code null}.
+     */
+    private PictureDecoder decoder;
 
     /**
      * The first failure of the picture, read after {@link HevcFrame#awaitDone()}.
@@ -194,6 +204,10 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * been claimed. The wait is not interrupted: the picture is decoded whole.
      */
     void join() {
+        if (!broken && frame.isDone()) {
+            // done, possibly by the calling thread itself, with nothing to rethrow
+            return;
+        }
         if (pending != null) {
             pending.join();
         }
@@ -252,25 +266,104 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
         return error;
     }
 
+    /**
+     * Claims the job for the calling thread, the thread that makes the decoder's calls, if no helper started it.
+     *
+     * @return {@code true} if the caller now decodes the picture with {@link #decodeHere()}, {@code false} if a
+     * helper decodes it or it is done
+     */
+    boolean claim() {
+        return pending != null && !frame.isDone() && pending.tryCancel();
+    }
+
+    /**
+     * Decodes the picture on the calling thread, which {@linkplain #claim() claimed} it or runs the engine's pictures
+     * itself, answering an interrupt of its call between two slice segments and at the end of each row of coding
+     * tree blocks. An unchecked exception or an error propagates and is not rethrown by {@link #join()}.
+     *
+     * @throws InterruptedException if the call was interrupted: the picture keeps its progress; a job started on
+     * the pool is handed back to it, which continues it from the row where it stopped, and the engine's own job
+     * continues at the next call of this method
+     */
+    void decodeHere() throws InterruptedException {
+        var finished = false;
+        try {
+            decode(true);
+            finished = true;
+        } finally {
+            if (!finished && pending != null && !frame.isDone()) {
+                // paused: the pool continues the picture where it stopped
+                pending = ParallelBands.startDetached(this);
+            }
+        }
+    }
+
+    /**
+     * Waits until a helper has decoded the picture, giving up the wait when the call of the calling thread is
+     * interrupted; the helper goes on.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    void awaitInterruptibly() throws InterruptedException {
+        if (pending != null) {
+            pending.awaitInterruptibly();
+        }
+    }
+
+    /**
+     * Returns whether the picture is decoded.
+     *
+     * @return {@code true} once the picture is published as done
+     */
+    boolean isDone() {
+        return frame.isDone();
+    }
+
     @Override
     public void run() {
-        var decoder = borrow();
+        try {
+            decode(false);
+        } catch (InterruptedException impossible) {
+            throw new AssertionError("a picture decoded whole was interrupted", impossible);
+        }
+    }
+
+    /**
+     * Decodes the picture, or what is left of it after a pause, and publishes it as done.
+     *
+     * @param stoppable whether the decoding answers an interrupt of the calling thread's call
+     * @throws InterruptedException if {@code stoppable} and the call was interrupted: the job keeps its picture
+     * decoder and its place in the picture
+     */
+    private void decode(boolean stoppable) throws InterruptedException {
+        var decoder = this.decoder;
+        var fresh = decoder == null;
+        if (fresh) {
+            decoder = borrow();
+            this.decoder = decoder;
+        }
         var completed = false;
         try {
-            deriveInterLayers();
-            error = decoder.decode(this);
+            if (fresh) {
+                deriveInterLayers();
+            }
+            error = decoder.decode(this, stoppable);
             completed = true;
         } catch (MediaException failure) {
             error = failure;
         } finally {
-            if (!completed) {
-                frame.damaged = true;
-                // an unchecked exception or an error, which join() rethrows, rather than a media failure
-                broken = error == null;
+            if (!decoder.paused()) {
+                if (!completed) {
+                    frame.damaged = true;
+                    // an unchecked exception or an error rather than a media failure: join() rethrows it when a
+                    // helper ran the job, otherwise it propagated already
+                    broken = error == null && !stoppable;
+                }
+                slices.clear();
+                this.decoder = null;
+                frame.publishDone();
+                release(decoder);
             }
-            slices.clear();
-            frame.publishDone();
-            release(decoder);
         }
     }
 

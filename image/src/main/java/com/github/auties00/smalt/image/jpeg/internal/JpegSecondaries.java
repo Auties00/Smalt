@@ -35,6 +35,7 @@ final class JpegSecondaries {
          * @param image the JPEG file to transform
          * @return the transformed image, or {@code null} when it cannot be carried
          * @throws MediaException if the image cannot be transformed
+         * @throws InterruptedException if the thread is interrupted
          */
         byte[] apply(byte[] image) throws MediaException, InterruptedException;
     }

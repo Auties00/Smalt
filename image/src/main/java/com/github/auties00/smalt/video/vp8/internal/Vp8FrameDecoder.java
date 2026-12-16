@@ -1788,6 +1788,7 @@ public final class Vp8FrameDecoder {
      *
      * @param frame  the frame being decoded
      * @param extend whether the borders are extended for inter prediction
+     * @throws MediaException.Malformed if the frame data is corrupt: the failure of the earliest position
      * @throws InterruptedException if the decoding was stopped
      */
     private void decodePipelined(FrameBuffer frame, boolean extend) throws MediaException.Malformed,

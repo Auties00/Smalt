@@ -1608,7 +1608,12 @@ public final class Av1Context {
      * forced). The output does not depend on the bands, and the failure of the first tile that fails
      * to decode is raised.
      *
+     * <p>The frames in flight are retired, and each tile is decoded, as a unit of work: an interrupt leaves the
+     * frames not retired in flight and no output queued, and the OBU is decoded again whole by the next call.
+     *
      * @param data the buffer of the packet, the reader being positioned at the OBU payload
+     * @throws MediaException if the tile list or a tile is corrupt, or cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted; the OBU was not taken
      */
     private void decodeTileList(byte[] data) throws MediaException, InterruptedException {
         var hdr = cameraHdr;
@@ -1690,10 +1695,12 @@ public final class Av1Context {
                 setupCameraFrame(camera, hdr, seq, bpc);
             }
             Arrays.fill(entryFailure, 0, count, null);
-            ParallelBands.run(bands, band -> {
+            // each tile is a unit of work; an interrupt leaves the OBU to be decoded again whole
+            ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
                 var camera = cameraBands.get(band);
                 var end = ParallelBands.start(band + 1, bands, count);
                 for (var tile = ParallelBands.start(band, bands, count); tile < end; tile++) {
+                    ParallelBands.checkStop();
                     try {
                         useAnchor(camera.job.f, hdr, entryAnchor[tile]);
                         decodeCameraTile(camera.job, entryRow[tile], entryCol[tile], data, entryOffset[tile],

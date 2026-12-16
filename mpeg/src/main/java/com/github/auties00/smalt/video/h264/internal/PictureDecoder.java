@@ -63,6 +63,11 @@ final class PictureDecoder {
     private boolean separatePlanes;
 
     /**
+     * The {@code colour_plane_id} of the slice paused in a decoder of {@link #planeDecoders}.
+     */
+    private int pausedPlane;
+
+    /**
      * The number of decoded macroblocks of each row of the current picture.
      */
     private int[] rowDecoded = new int[0];
@@ -278,15 +283,43 @@ final class PictureDecoder {
     }
 
     /**
+     * Sets whether the slices answer an interrupt of the call that decodes them at the end of each macroblock row
+     * (see {@link SliceDecoder#stoppable(boolean)}).
+     *
+     * @param stoppable whether {@link #decodeSlice(SliceTask)} and {@link #resumeSlice()} may pause
+     */
+    void stoppable(boolean stoppable) {
+        sliceDecoder.stoppable(stoppable);
+        if (planeDecoders != null) {
+            for (var decoder : planeDecoders) {
+                decoder.stoppable(stoppable);
+            }
+        }
+    }
+
+    /**
+     * Returns whether a slice of the current picture is paused at the end of a macroblock row.
+     *
+     * @return {@code true} until {@link #resumeSlice()} completes it
+     */
+    boolean paused() {
+        return separatePlanes ? planeDecoders[pausedPlane].paused() : sliceDecoder.paused();
+    }
+
+    /**
      * Decodes one slice of the current picture, recording a failure instead of propagating it
      * so that the rest of the picture still decodes; a slice whose first macroblock an earlier
      * slice of the picture decoded is skipped.
      *
      * @param task the slice
+     * @throws InterruptedException if the decoder is {@linkplain #stoppable(boolean) stoppable} and the call that
+     * runs it was interrupted: the slice is paused at the end of a macroblock row, and {@link #resumeSlice()}
+     * continues it
      */
-    void decodeSlice(SliceTask task) {
+    void decodeSlice(SliceTask task) throws InterruptedException {
         if (separatePlanes) {
-            planeDecoders[task.header.colorPlaneId].decodeSlice(task);
+            pausedPlane = task.header.colorPlaneId;
+            planeDecoders[pausedPlane].decodeSlice(task);
             return;
         }
         var first = (long) task.header.firstMbInSlice * (mbaff ? 2 : 1);
@@ -304,6 +337,32 @@ final class PictureDecoder {
         } catch (MediaException.Malformed failure) {
             record(failure);
         }
+        endSlice();
+    }
+
+    /**
+     * Continues the slice paused at the end of a macroblock row, as an uninterrupted
+     * {@link #decodeSlice(SliceTask)} would have.
+     *
+     * @throws InterruptedException if the slice paused again
+     */
+    void resumeSlice() throws InterruptedException {
+        if (separatePlanes) {
+            planeDecoders[pausedPlane].resumeSlice();
+            return;
+        }
+        try {
+            sliceDecoder.resumeSlice();
+        } catch (MediaException.Malformed failure) {
+            record(failure);
+        }
+        endSlice();
+    }
+
+    /**
+     * Records what a decoded slice lost to its data partitions.
+     */
+    private void endSlice() {
         var partitionFailure = sliceDecoder.takePartitionFailure();
         if (partitionFailure != null) {
             record(partitionFailure);

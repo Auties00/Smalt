@@ -58,9 +58,10 @@ public final class FrameRenderer {
      * @return the frame planes, at the frame's full resolution
      * @throws MediaException.Malformed if a patch references a missing frame
      * @throws MediaException.LimitExceeded if the planes exceed the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     public static FrameImage render(DecodedFrame decoded, ImageHeader image, Context context, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         var frame = decoded.header();
         var colorWidth = frame.colorWidth();
         var colorHeight = frame.colorHeight();

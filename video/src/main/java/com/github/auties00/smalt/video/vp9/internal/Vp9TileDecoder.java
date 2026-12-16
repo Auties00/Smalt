@@ -350,6 +350,8 @@ final class Vp9TileDecoder {
      * each to the progress wavefront if the decoder has one.
      *
      * @param rows the queue the parsing decoder fills
+     * @throws MediaException.Malformed if the tile data is corrupt
+     * @throws Vp9Wavefront.Aborted if another worker of the wavefront failed
      * @throws InterruptedException if the decoding was stopped, checked at every superblock row
      */
     void reconstructTile(Vp9ReconQueue rows) throws MediaException.Malformed, Vp9Wavefront.Aborted,

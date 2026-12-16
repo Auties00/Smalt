@@ -1735,14 +1735,15 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      *
      * @param target the destination
      */
-    private void convertPlanar(Target target) {
+    private void convertPlanar(Target target) throws InterruptedException {
         var rows = target.window.height();
         var columns = target.window.width();
         var bands = ParallelBands.bands(rows, (long) columns * rows * samples);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var first = ParallelBands.start(band, bands, rows);
             var last = ParallelBands.start(band + 1, bands, rows);
             for (var y = first; y < last; y++) {
+                ParallelBands.checkStop();
                 var workOffset = y * columns * samples;
                 if (target.work16 != null) {
                     converter.toRgba16(target.work16, workOffset, columns, target.out8, target.out16, y * columns * 4);
