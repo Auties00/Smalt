@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797190491418,
+  "lastUpdate": 1797462962883,
   "repoUrl": "https://github.com/Auties00/Smalt",
   "entries": {
     "Smalt A/B head (hosted runner, ns per operation)": [
@@ -262,6 +262,46 @@ window.BENCHMARK_DATA = {
             "value": 1127407513.5,
             "unit": "ns/op",
             "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against ee88177fb562 (last commit at least a week old): -0.4%\n95% interval: -1.2% to +0.9%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "committer": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "id": "3852bb729288634ea73564d21d92e21522c4acf7",
+          "message": "CI: complete Maven cache, sturdier downloads, capture skips (run 49719998464)\n\n- Maven: one job per runner (oracle-tools.yml) fills the local repository with a test through the whole reactor, and\n  every other job only restores it (.github/actions/maven-cache). The entry the jobs shared had been saved without\n  surefire's JUnit provider, so every job downloaded it until Maven Central answered 429. The javadoc job keeps an\n  entry of its own. A 429 is retried seven times instead of three.\n  The fuzzing runner names the dependency plugin in full, which needs no lookup of its prefix.\n- apt: the jobs leave out the runner image's other repositories (packages.microsoft.com answered 403, which failed the\n  oracle tools) and retry failed downloads.\n- Windows cameras: where camera access is denied, Media Foundation answers E_ACCESSDENIED even for a camera that does\n  not exist. The configuration manager now tells the two apart: a missing camera is DeviceUnavailable, a present one\n  stays AccessDenied.\n- PipeWireCameraLiveTest skips without libpipewire, and JavaSoundCaptureTest where ALSA's default input has no device\n  behind it, through Skip.unlessDevice.\n- Capture job: an unfed v4l2loopback camera and PipeWire camera nodes, JavaSoundCaptureTest on the loopback pairs, the\n  pinned ffmpeg on Linux too, and the streams of CompressedFramesTest. The nightly's JIT job builds all that it needs.\n- \"skips run elsewhere\" also reads the nightly and capture runs of the same commit, and a partial nightly no longer\n  stands in for a full one.\n\nSkip baseline, from the reports of CI run 49719998464 and nightly run 49809553829; each test needs what the runner lacks:\n- WasapiAudioTest 6 -> 10 device:audio-loopback (no VB-Audio Virtual Cable), WindowsCaptureTest 5 -> 8 device:camera (no\n  camera), WindowsScreenOptionsLiveTest 0 -> 2 device:audio-output (no audio endpoint) on Windows.\n- PulseLiveTest 3 -> 7 (no sound server), WaylandLiveTest 3 -> 4 (no compositor), V4l2VirtualCameraLiveTest 0 -> 3 (no\n  v4l2loopback node) and PipeWireCameraLiveTest 0 -> 1 (no libpipewire, where the test failed before) on Linux.\n- JavaSoundCaptureTest 0 -> 2 device:audio-loopback (no loopback pair) and MacVirtualCameraLiveTest 0 -> 1\n  device:virtual-camera on macOS; the latter needs a camera extension only a user can approve, so it joins the\n  impossible skips.\n- The tests of one system skip on the others: VideoDevicesTest, ComFailureTest, DeviceLocationTest, WasapiAudioTest and\n  WindowsScreenOptionsLiveTest off Windows, MacVirtualCameraLiveTest off macOS, the Linux ones above off Linux.",
+          "timestamp": "2026-12-16T22:51:52Z",
+          "url": "https://github.com/Auties00/Smalt/commit/3852bb729288634ea73564d21d92e21522c4acf7"
+        },
+        "date": 1797462961898,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk",
+            "value": 76478.96,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 765da35fe245 (765da35fe): -0.4%\n95% interval: -1.3% to +1.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk [-Dsmalt.simd=false]",
+            "value": 152156.107,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 765da35fe245 (765da35fe): -6.3%\n95% interval: -7.0% to -4.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=far-end 250 ms [-Dsmalt.simd=false]",
+            "value": 153390.725,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 765da35fe245 (765da35fe): -6.1%\n95% interval: -6.6% to -3.8%"
           }
         ]
       }
