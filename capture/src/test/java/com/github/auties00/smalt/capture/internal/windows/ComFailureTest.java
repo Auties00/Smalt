@@ -31,6 +31,16 @@ class ComFailureTest {
         for (var gone : new int[]{Wasapi.E_DEVICE_INVALIDATED, 0xC00D3EA2, 0x8007048F, 0x80070651}) {
             assertInstanceOf(CaptureException.DeviceUnavailable.class, failure(gone));
         }
+        // a denied camera is forbidden when it is present, and unavailable when it is missing
+        var present = CameraDevices.openFailure("\\\\?\\camera", Com.E_ACCESSDENIED, false);
+        assertInstanceOf(CaptureException.AccessDenied.class, present);
+        assertTrue(present.getMessage().contains("0x80070005"), present.getMessage());
+        assertInstanceOf(CaptureException.DeviceUnavailable.class,
+                CameraDevices.openFailure("\\\\?\\camera", Com.E_ACCESSDENIED, true));
+        for (var missing : new int[]{0x80070002, 0x80070003}) {
+            assertInstanceOf(CaptureException.DeviceUnavailable.class,
+                    CameraDevices.openFailure("\\\\?\\camera", missing, false));
+        }
     }
 
     @Test

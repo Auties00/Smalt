@@ -53,6 +53,7 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: |
+        bash .github/scripts/apt-ubuntu-only.sh
         mkdir -p ~/.smalt/apt/archives/partial
         # The _apt download user cannot enter the runner's home directory, so apt downloads as root.
         printf 'Dir::Cache::Archives "%s";\nAPT::Keep-Downloaded-Packages "true";\nBinary::apt::APT::Keep-Downloaded-Packages "true";\nAPT::Sandbox::User "root";\n' \

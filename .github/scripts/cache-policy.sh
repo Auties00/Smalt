@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Decides whether a job saves a cache entry that it did not restore, and writes <output>=true or false to the step's
-# GITHUB_OUTPUT. The oracle actions call it on a miss, before they build the entry.
+# GITHUB_OUTPUT. The oracle actions and the Maven job of oracle-tools.yml call it on a miss.
 #
-# The default branch owns the oracle tools and the ffmpeg builds: warm-caches.yml
+# The default branch owns the oracle tools, the ffmpeg builds and the Maven repositories: warm-caches.yml
 # fills them there (and CI and the nightly on the default branch save what they miss), and every branch restores
 # them from it. The pkg/* snapshot branches are restore-only, so that each one does not keep its own copy of every
 # entry in the 10 GB repository cache, with one exception: an entry whose family the default branch holds under

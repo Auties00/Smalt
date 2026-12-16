@@ -38,7 +38,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - name: Soak
         shell: bash
@@ -67,7 +68,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - name: jcstress
         run: mvn -B -ntp -Pjcstress -pl it -am verify -DskipTests -Djcstress.mode=${{ inputs.jcstress || 'default' }}

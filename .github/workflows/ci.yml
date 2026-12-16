@@ -73,7 +73,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -157,10 +158,11 @@ jobs:
 
   # A skip is acceptable only when the same test passes on another job: the scalar twin of a vector kernel, an
   # operating system's tests on that system, a device test on the capture job. Every simd skip of the test jobs
-  # must have passed in another of them; the platform, device and opt-in skips, in another of them or in the latest
-  # completed nightly run of the branch, else of master (whose capture jobs provision the devices and the display
-  # the operating-system capture tests need, and whose opt-in job runs the opt-in tests). A nightly that failed
-  # elsewhere still counts: an outcome row records a test that passed.
+  # must have passed in another of them; the platform, device and opt-in skips, in another of them, in a nightly or
+  # capture run of the same commit, or in the latest full nightly of the branch, else of master (whose capture jobs
+  # provision the devices and the display the operating-system capture tests need, and whose opt-in and kernel-jit jobs
+  # run the opt-in tests). A change that adds such a test needs no scheduled nightly: dispatch the nightly on its
+  # commit, then run this job again (.github/scripts/skip-evidence.sh picks the runs).
   skip-cover:
     name: skips run elsewhere
     needs: test
@@ -183,22 +185,11 @@ jobs:
           pattern: skips-*
           path: reports
 
-      - name: Download the outcomes of the latest nightly
+      - name: Download the outcomes of the nightly and capture runs
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p nightly
-          for branch in "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" master; do
-            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml --branch "$branch" --status completed \
-              --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
-            if [ -n "$run" ] && gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'outcomes-*' --dir nightly \
-                && [ -n "$(find nightly -name 'outcomes-*.tsv')" ]; then
-              echo "evidence: nightly run $run of $branch"
-              break
-            fi
-          done
-          find nightly -name 'outcomes-*.tsv' | sed 's/^/evidence: /'
+        run: bash .github/scripts/skip-evidence.sh nightly "$GITHUB_SHA" "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
 
       - name: Check every skip passed elsewhere
         shell: bash
@@ -235,7 +226,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -381,7 +373,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - name: japicmp against ${{ vars.SMALT_API_BASELINE }}
         run: mvn -B -ntp -fae -pl '!it' verify -DskipTests -Dsmalt.api.baseline=${{ vars.SMALT_API_BASELINE }}

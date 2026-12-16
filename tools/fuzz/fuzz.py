@@ -190,7 +190,8 @@ def maven(arguments, online):
 
 
 def build(modules, online=False):
-    maven(['-pl', ','.join(modules), '-am', 'test-compile', 'dependency:build-classpath',
+    maven(['-pl', ','.join(modules), '-am', 'test-compile',
+           'org.apache.maven.plugins:maven-dependency-plugin:build-classpath',
            '-Dmdep.includeScope=test', f'-Dmdep.outputFile=target/{CLASSPATH_FILE}'], online)
 
 

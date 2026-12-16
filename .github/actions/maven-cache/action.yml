@@ -1,0 +1,26 @@
+# Restores the local Maven repository of the jobs that build or test. One job per runner fills the entry, the
+# "maven" job of .github/workflows/oracle-tools.yml, which runs one test through the whole reactor: a job saves
+# what it happened to resolve, and an entry saved by a job without tests lacks surefire's JUnit provider, which
+# every later job then downloads again until Maven Central answers 429 (too many requests). So this action never
+# saves, and no other job caches the repository under this key. The javadoc job of ci.yml, whose plugins no other
+# job needs, keeps an entry of its own through setup-java.
+name: Maven cache
+description: Restores the local Maven repository that the oracle-tools workflow fills
+outputs:
+  hit:
+    description: Whether the entry of these poms was found
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: The key of the entry of these poms
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    # An older entry is restored too: Maven then downloads only what the poms changed.
+    - name: Restore the Maven repository
+      id: restore
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository
+        key: maven-tests-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: maven-tests-v1-${{ runner.os }}-${{ runner.arch }}-
