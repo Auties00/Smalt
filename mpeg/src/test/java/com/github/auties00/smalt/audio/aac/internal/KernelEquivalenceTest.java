@@ -11,8 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Runs the scalar and Vector API kernels on the same randomized inputs: element-wise kernels
- * must agree bit for bit, reductions to within float rounding.
+ * Runs the scalar and Vector API kernels on the same randomized inputs: every kernel must agree bit
+ * for bit, the reductions too, since both add the same partial sums in the same order whatever the
+ * vector width.
  */
 class KernelEquivalenceTest {
     private static final AacKernel SCALAR = AacKernels.scalar();
@@ -120,40 +121,39 @@ class KernelEquivalenceTest {
 
     @ParameterizedTest(name = "seed {0}")
     @ValueSource(ints = {1, 2, 3, 4, 5})
-    @DisplayName("distortion and energy reductions agree to within float rounding")
+    @DisplayName("distortion, energy and dot reductions agree bit for bit, in the fixed order of eight partial sums")
     void reductions(int seed) {
         var random = new Random(seed);
         var spectrum = gaussian(random, 1024, 1e5);
         var magnitude = new float[1024];
         var power34 = new float[1024];
         SCALAR.powerLaw(spectrum, magnitude, power34, 0, 1024);
+        var runs = new int[][]{{7, 1003}, {4, 8}, {4, 16}, {0, 12}, {100, 128}, {3, 6}, {5, 21}, {0, 0}, {9, 1024}};
         for (var scalefactor : new int[]{110, 140, 170}) {
-            var scratchA = new int[1024];
-            var scratchB = new int[1024];
-            var a = SCALAR.distortion(magnitude, power34, scratchA, 7, 1003, Quantization.inverseStep(scalefactor),
-                    Quantization.step(scalefactor));
-            var b = VECTOR.distortion(magnitude, power34, scratchB, 7, 1003, Quantization.inverseStep(scalefactor),
-                    Quantization.step(scalefactor));
-            assertEquals(a, b, Math.abs(a) * 1e-5);
-            assertEquals(Float.floatToRawIntBits(laneOrdered(magnitude, power34, 7, 1003, scalefactor)),
-                    Float.floatToRawIntBits(b), "lane-ordered sum");
+            for (var run : runs) {
+                var scratchA = new int[1024];
+                var scratchB = new int[1024];
+                var a = SCALAR.distortion(magnitude, power34, scratchA, run[0], run[1],
+                        Quantization.inverseStep(scalefactor), Quantization.step(scalefactor));
+                var b = VECTOR.distortion(magnitude, power34, scratchB, run[0], run[1],
+                        Quantization.inverseStep(scalefactor), Quantization.step(scalefactor));
+                var what = "distortion of [" + run[0] + ", " + run[1] + ") at " + scalefactor;
+                assertEquals(Float.floatToRawIntBits(a), Float.floatToRawIntBits(b), what);
+                assertEquals(Float.floatToRawIntBits(ordered(magnitude, power34, run[0], run[1], scalefactor)),
+                        Float.floatToRawIntBits(a), what + ", the fixed order");
+                assertArrayEquals(scratchA, scratchB, what + ", the quantized magnitudes");
+            }
         }
-        var energyA = SCALAR.energy(spectrum, 1, 1000);
-        var energyB = VECTOR.energy(spectrum, 1, 1000);
-        assertEquals(energyA, energyB, energyA * 1e-5);
-        for (var length : new int[]{0, 4, 12, 20, 997}) {
-            var dotA = SCALAR.dot(spectrum, 3, spectrum, 5, length);
-            var dotB = VECTOR.dot(spectrum, 3, spectrum, 5, length);
-            assertEquals(dotA, dotB, Math.max(1e-3, Math.abs(energyA) * 1e-5));
+        for (var run : runs) {
+            assertEquals(Float.floatToRawIntBits(SCALAR.energy(spectrum, run[0], run[1])),
+                    Float.floatToRawIntBits(VECTOR.energy(spectrum, run[0], run[1])),
+                    "energy of [" + run[0] + ", " + run[1] + ")");
         }
-        for (var run : new int[][]{{4, 8}, {4, 16}, {0, 12}, {100, 128}}) {
-            var scratchA = new int[1024];
-            var scratchB = new int[1024];
-            var a = SCALAR.distortion(magnitude, power34, scratchA, run[0], run[1], Quantization.inverseStep(140), Quantization.step(140));
-            var b = VECTOR.distortion(magnitude, power34, scratchB, run[0], run[1], Quantization.inverseStep(140), Quantization.step(140));
-            assertEquals(a, b, Math.abs(a) * 1e-5);
-            assertEquals(Float.floatToRawIntBits(laneOrdered(magnitude, power34, run[0], run[1], 140)),
-                    Float.floatToRawIntBits(b), "lane-ordered sum");
+        for (var length : new int[]{0, 3, 4, 7, 8, 12, 15, 16, 20, 997, 1015}) {
+            assertEquals(Float.floatToRawIntBits(SCALAR.dot(spectrum, 3, spectrum, 5, length)),
+                    Float.floatToRawIntBits(VECTOR.dot(spectrum, 3, spectrum, 5, length)), "dot of " + length);
+        }
+        for (var run : runs) {
             var quantA = new int[1024];
             var quantB = new int[1024];
             assertEquals(SCALAR.quantize(power34, quantA, run[0], run[1], Quantization.inverseStep(140)),
@@ -188,10 +188,10 @@ class KernelEquivalenceTest {
         assertArrayEquals(right, rightB);
     }
 
-    // The vector distortion's exact float result: one partial sum per lane over whole vectors, lanes added in
-    // order from zero, then a four-lane block when eight lanes are used, then the scalar remainder.
-    private static float laneOrdered(float[] magnitude, float[] power34, int from, int to, int scalefactor) {
-        var lanes = VectorAacKernel.LANES;
+    // The distortion's exact float result: one partial sum per line of each block of eight, added in order from
+    // zero, then a block of four lines if four remain, then the remainder, each added in order from zero.
+    private static float ordered(float[] magnitude, float[] power34, int from, int to, int scalefactor) {
+        var lanes = 8;
         var inverse = Quantization.inverseStep(scalefactor);
         var step = Quantization.step(scalefactor);
         var bound = from + (to - from) / lanes * lanes;
@@ -206,7 +206,7 @@ class KernelEquivalenceTest {
             }
         }
         var i = bound;
-        if (lanes == 8 && to - i >= 4) {
+        if (to - i >= 4) {
             var block = 0.0f;
             for (var lane = 0; lane < 4; lane++) {
                 block += square(magnitude, power34, i + lane, inverse, step);

@@ -2,8 +2,19 @@ package com.github.auties00.smalt.audio.aac.internal;
 
 /**
  * Implements {@link AacKernel} with plain scalar loops; the reference for the vector kernel.
+ *
+ * <p>The reductions keep {@link #PARTIALS} partial sums, one per line of each block of that many lines, added in line
+ * order to a zero; a distortion then adds the error of a run of four lines, if four remain, and every reduction last
+ * adds the sum of the remaining lines, taken in order from a zero. A vector kernel of any width can produce these
+ * sums exactly, which makes the encoder's output independent of the vector width.
  */
 public final class ScalarAacKernel implements AacKernel {
+    /**
+     * The number of partial sums of the reductions ({@link AacKernel#energy}, {@link AacKernel#dot},
+     * {@link AacKernel#distortion}), whatever the vector width.
+     */
+    static final int PARTIALS = 8;
+
     /**
      * Constructs the kernel.
      */
@@ -139,18 +150,104 @@ public final class ScalarAacKernel implements AacKernel {
                             float step) {
         var table = Dequantizer.POW43;
         var limit = Dequantizer.POW43_SIZE - 1;
+        var bound = from + ((to - from) & -PARTIALS);
+        var total = 0.0f;
+        if (from < bound) {
+            float s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+            for (var i = from; i < bound; i += PARTIALS) {
+                var e0 = error(magnitude, power34, scratch, i, inverseStep, step, table, limit);
+                var e1 = error(magnitude, power34, scratch, i + 1, inverseStep, step, table, limit);
+                var e2 = error(magnitude, power34, scratch, i + 2, inverseStep, step, table, limit);
+                var e3 = error(magnitude, power34, scratch, i + 3, inverseStep, step, table, limit);
+                var e4 = error(magnitude, power34, scratch, i + 4, inverseStep, step, table, limit);
+                var e5 = error(magnitude, power34, scratch, i + 5, inverseStep, step, table, limit);
+                var e6 = error(magnitude, power34, scratch, i + 6, inverseStep, step, table, limit);
+                var e7 = error(magnitude, power34, scratch, i + 7, inverseStep, step, table, limit);
+                s0 += e0 * e0;
+                s1 += e1 * e1;
+                s2 += e2 * e2;
+                s3 += e3 * e3;
+                s4 += e4 * e4;
+                s5 += e5 * e5;
+                s6 += e6 * e6;
+                s7 += e7 * e7;
+            }
+            total = (((((((0.0f + s0) + s1) + s2) + s3) + s4) + s5) + s6) + s7;
+        }
+        var i = bound;
+        if (to - i >= 4) {
+            total += distortionQuarter(magnitude, power34, scratch, i, inverseStep, step);
+            i += 4;
+        }
+        return total + distortionTail(magnitude, power34, scratch, i, to, inverseStep, step);
+    }
+
+    /**
+     * Returns the quantization error of one line, storing its clamped quantized magnitude in {@code scratch}.
+     */
+    private static float error(float[] magnitude, float[] power34, int[] scratch, int i, float inverseStep, float step,
+                               float[] table, int limit) {
+        var q = Math.min((int) (power34[i] * inverseStep + Quantization.ROUNDING), limit);
+        scratch[i] = q;
+        return magnitude[i] - table[q] * step;
+    }
+
+    /**
+     * Returns the squared quantization error of the four lines at {@code i}, added in order to a zero, storing their
+     * clamped quantized magnitudes in {@code scratch}: the step of {@link #distortion} after its whole blocks.
+     */
+    static float distortionQuarter(float[] magnitude, float[] power34, int[] scratch, int i, float inverseStep,
+                                   float step) {
+        var table = Dequantizer.POW43;
+        var limit = Dequantizer.POW43_SIZE - 1;
+        var e0 = error(magnitude, power34, scratch, i, inverseStep, step, table, limit);
+        var e1 = error(magnitude, power34, scratch, i + 1, inverseStep, step, table, limit);
+        var e2 = error(magnitude, power34, scratch, i + 2, inverseStep, step, table, limit);
+        var e3 = error(magnitude, power34, scratch, i + 3, inverseStep, step, table, limit);
+        return (((0.0f + e0 * e0) + e1 * e1) + e2 * e2) + e3 * e3;
+    }
+
+    /**
+     * Returns the squared quantization error of the lines of {@code [from, to)}, added in order to a zero, storing
+     * their clamped quantized magnitudes in {@code scratch}: the last step of {@link #distortion}.
+     */
+    static float distortionTail(float[] magnitude, float[] power34, int[] scratch, int from, int to, float inverseStep,
+                                float step) {
+        var table = Dequantizer.POW43;
+        var limit = Dequantizer.POW43_SIZE - 1;
         var sum = 0.0f;
         for (var i = from; i < to; i++) {
-            var q = Math.min((int) (power34[i] * inverseStep + Quantization.ROUNDING), limit);
-            scratch[i] = q;
-            var error = magnitude[i] - table[q] * step;
-            sum += error * error;
+            var e = error(magnitude, power34, scratch, i, inverseStep, step, table, limit);
+            sum += e * e;
         }
         return sum;
     }
 
     @Override
     public float energy(float[] x, int from, int to) {
+        var bound = from + ((to - from) & -PARTIALS);
+        var total = 0.0f;
+        if (from < bound) {
+            float s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+            for (var i = from; i < bound; i += PARTIALS) {
+                s0 += x[i] * x[i];
+                s1 += x[i + 1] * x[i + 1];
+                s2 += x[i + 2] * x[i + 2];
+                s3 += x[i + 3] * x[i + 3];
+                s4 += x[i + 4] * x[i + 4];
+                s5 += x[i + 5] * x[i + 5];
+                s6 += x[i + 6] * x[i + 6];
+                s7 += x[i + 7] * x[i + 7];
+            }
+            total = (((((((0.0f + s0) + s1) + s2) + s3) + s4) + s5) + s6) + s7;
+        }
+        return total + energyTail(x, bound, to);
+    }
+
+    /**
+     * Returns the sum of squares of {@code [from, to)}, added in order to a zero: the last step of {@link #energy}.
+     */
+    static float energyTail(float[] x, int from, int to) {
         var sum = 0.0f;
         for (var i = from; i < to; i++) {
             sum += x[i] * x[i];
@@ -199,6 +296,30 @@ public final class ScalarAacKernel implements AacKernel {
 
     @Override
     public float dot(float[] a, int aOffset, float[] b, int bOffset, int length) {
+        var bound = length & -PARTIALS;
+        var total = 0.0f;
+        if (bound > 0) {
+            float s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
+            for (var i = 0; i < bound; i += PARTIALS) {
+                s0 += a[aOffset + i] * b[bOffset + i];
+                s1 += a[aOffset + i + 1] * b[bOffset + i + 1];
+                s2 += a[aOffset + i + 2] * b[bOffset + i + 2];
+                s3 += a[aOffset + i + 3] * b[bOffset + i + 3];
+                s4 += a[aOffset + i + 4] * b[bOffset + i + 4];
+                s5 += a[aOffset + i + 5] * b[bOffset + i + 5];
+                s6 += a[aOffset + i + 6] * b[bOffset + i + 6];
+                s7 += a[aOffset + i + 7] * b[bOffset + i + 7];
+            }
+            total = (((((((0.0f + s0) + s1) + s2) + s3) + s4) + s5) + s6) + s7;
+        }
+        return total + dotTail(a, aOffset + bound, b, bOffset + bound, length - bound);
+    }
+
+    /**
+     * Returns the dot product of the first {@code length} elements, added in order to a zero: the last step of
+     * {@link #dot}.
+     */
+    static float dotTail(float[] a, int aOffset, float[] b, int bOffset, int length) {
         var sum = 0.0f;
         for (var i = 0; i < length; i++) {
             sum += a[aOffset + i] * b[bOffset + i];

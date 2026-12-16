@@ -4,6 +4,7 @@ import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.internal.simd.Simd;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -11,6 +12,8 @@ import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 /**
  * Equivalence of the AEC3 kernels: both widths of the Vector API matched filter against its
@@ -66,6 +69,15 @@ class Aec3KernelsTest {
                     assertArrayEquals(errorTwin, errorVector, "accumulated error, case " + c);
                 }
             }
+        }
+
+        @Test
+        @DisplayName("the vector summation order is used when asked for, with or without the Vector API")
+        void selection() {
+            assertInstanceOf(ScalarMatchedFilterKernel.class, Aec3Kernels.matchedFilter(false));
+            var asked = Aec3Kernels.matchedFilter(true);
+            assertFalse(asked instanceof ScalarMatchedFilterKernel);
+            assertEquals(!Simd.ENABLED, asked instanceof LaneMatchedFilterKernel);
         }
 
         @ParameterizedTest(name = "accumulate={0}")
