@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.aac.internal.OutputStage;
 import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
 import com.github.auties00.smalt.audio.aac.internal.drc.InBandFrames;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.simd.Simd;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -50,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code dynamic_range_info} and heavy compression value of a stereo program. The pinned streams are Smalt's encodes
  * with loudness, compression and downmix metadata, and stereo AAC LC encodes of the ISO/IEC 23003-4 conformance
  * audio whose fill elements carry the in-band {@code uniDrc()} payloads of the conformance bit streams, frame by frame
- * ({@code -Dsmalt.test.writeAacMetadata=DIR} writes them for the oracle script). The FDK decoder decodes at 16 bits,
+ * ({@code -Dsmalt.test.writeAacMetadata=DIR} writes them for the oracle script); Smalt's encodes are pinned once per
+ * kernel shape, since a reduction of the 128-bit, 256-bit or scalar kernels may round its last bit otherwise. The FDK decoder decodes at 16 bits,
  * so the comparisons hold the decodes to an SNR the 16-bit rounding of the quiet passages bounds; a wrong mix level
  * or gain costs 20 dB or more. FDK AAC 2.0.3 does not apply the matrix mixdown of a program configuration element,
  * so that downmix is checked against the equations of ISO/IEC 14496-3 subclause 4.5.1.2.2 over this decoder's
@@ -477,7 +479,7 @@ class AacMetadataTest {
         void pinned() throws Exception {
             var target = System.getProperty("smalt.test.writeAacMetadata");
             for (var entry : pinnedStreams().entrySet()) {
-                var name = entry.getKey();
+                var name = entry.getKey() + kernelShape();
                 var encoded = entry.getValue();
                 if (target != null) {
                     Files.createDirectories(Path.of(target));
@@ -490,6 +492,20 @@ class AacMetadataTest {
                 assertEquals(Files.readString(Conformance.vector(name + ".meta"), StandardCharsets.US_ASCII),
                         encoded.meta(), name + hint);
             }
+        }
+
+        /**
+         * Returns the suffix of the pinned streams of the kernels this JVM runs: none for the 128-bit Vector API
+         * kernels, whose encodes the FDK decodes of {@code aac-metadata-oracle.py} were made from, {@code .vector256}
+         * for the 256-bit ones and {@code .scalar} for the scalar twins. Their reductions (the band energies and
+         * quantization distortions) add their partial sums in an order that depends on the lane count, which may
+         * change a coding decision, so each shape has its own pinned encode.
+         */
+        private static String kernelShape() {
+            if (!Simd.ENABLED) {
+                return ".scalar";
+            }
+            return Simd.WIDE ? ".vector256" : "";
         }
 
         @ParameterizedTest(name = "{0} {1}")
