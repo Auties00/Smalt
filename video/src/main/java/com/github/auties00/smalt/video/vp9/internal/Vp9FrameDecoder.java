@@ -2146,6 +2146,8 @@ public final class Vp9FrameDecoder {
      * @param first the first tile column of the decoder
      * @param workers the number of parsing decoders, the distance between their columns
      * @param filter the loop filter wavefront, or {@code null} when the frame is not filtered
+     * @throws MediaException.Malformed if the tile data is corrupt
+     * @throws Vp9Wavefront.Aborted if another worker of the wavefront failed
      * @throws InterruptedException if the decoding was stopped
      */
     private void parseColumns(Vp9TileDecoder parser, byte[] data, int first, int workers, Vp9Wavefront filter)
@@ -2175,6 +2177,8 @@ public final class Vp9FrameDecoder {
      * @param frame the frame being reconstructed
      * @param sbRows the number of superblock rows
      * @param rows the loop filter wavefront, or {@code null} when the frame is not filtered
+     * @throws MediaException.Malformed if the tile data is corrupt
+     * @throws Vp9Wavefront.Aborted if another worker of the wavefront failed
      * @throws InterruptedException if the decoding was stopped
      */
     private void reconstructColumns(Vp9TileDecoder parser, int first, int workers, Vp9LoopFilter filter,
@@ -2208,6 +2212,7 @@ public final class Vp9FrameDecoder {
      * @param frame the frame being filtered
      * @param sbRows the number of superblock rows
      * @param rows the loop filter wavefront
+     * @throws Vp9Wavefront.Aborted if another worker of the wavefront failed
      * @throws InterruptedException if the decoding was stopped
      */
     private void joinFilter(Vp9TileDecoder parser, Vp9LoopFilter filter, Vp9Frame frame, int sbRows,

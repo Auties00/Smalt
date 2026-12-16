@@ -171,6 +171,9 @@ final class HevcItemDecoder extends ItemDecoder {
 
     @Override
     void flush() throws MediaException, InterruptedException {
+        engine.finishStream();
+        // the pictures in flight are decoded or waited for here, a row of coding tree blocks a unit
+        engine.settleAll();
         engine.flush();
     }
 

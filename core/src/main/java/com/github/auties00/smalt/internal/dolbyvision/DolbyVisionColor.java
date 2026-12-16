@@ -162,8 +162,10 @@ final class DolbyVisionColor {
      * @param matrices the conversion matrices
      * @param output a {@link Yuv16Picture} or {@link YuvPicture} in 4:4:4 of the same size: G in Y, B in U, R in V
      * @param threads the decoder's thread count, 1 keeping the work on the calling thread
+     * @throws InterruptedException if the thread is interrupted; each row is a unit of work
      */
-    void convert(short[] y, short[] cb, short[] cr, int depth, Matrices matrices, Picture output, int threads) {
+    void convert(short[] y, short[] cb, short[] cr, int depth, Matrices matrices, Picture output, int threads)
+            throws InterruptedException {
         var width = output.width();
         var height = output.height();
         var chromaWidth = (width + 1) / 2;
@@ -175,16 +177,18 @@ final class DolbyVisionColor {
         var tallCb = this.tallCb;
         var tallCr = this.tallCr;
         var bands = threads == 1 ? 1 : ParallelBands.bands(height, width * height * PIXEL_WORK);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var end = ParallelBands.start(band + 1, bands, height);
             for (var row = ParallelBands.start(band, bands, height); row < end; row++) {
+                ParallelBands.checkStop();
                 upsampleRow(cb, tallCb, row, chromaWidth, chromaHeight, depth);
                 upsampleRow(cr, tallCr, row, chromaWidth, chromaHeight, depth);
             }
         });
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var end = ParallelBands.start(band + 1, bands, height);
             for (var row = ParallelBands.start(band, bands, height); row < end; row++) {
+                ParallelBands.checkStop();
                 convertRow(y, tallCb, tallCr, row, width, chromaWidth, depth, matrices, output);
             }
         });

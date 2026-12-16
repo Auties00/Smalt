@@ -255,6 +255,22 @@ public final class HevcDecoder implements VideoDecoder {
     private int reached;
 
     /**
+     * Whether the engine ended the access unit of {@link #submitted}.
+     */
+    private boolean ended;
+
+    /**
+     * Whether the stream ended and the engine is still to complete it: the end is processed at the first poll after
+     * {@link #finish()}, so that an interrupt while it waits for the pictures in flight leaves it due.
+     */
+    private boolean endDue;
+
+    /**
+     * Whether the engine finished the picture the end of the stream completes.
+     */
+    private boolean endBegun;
+
+    /**
      * Whether the stream ended and the fields waiting for their pair are due after the engine's pictures.
      */
     private boolean finishing;
@@ -584,6 +600,7 @@ public final class HevcDecoder implements VideoDecoder {
         ParallelBands.checkStop();
         submitted = packet;
         begun = false;
+        ended = false;
         fed = 0;
         output.open();
     }
@@ -591,9 +608,10 @@ public final class HevcDecoder implements VideoDecoder {
     /**
      * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
      *
-     * <p>Each NAL unit is a unit of work: the interrupt status is checked before each and before the end of the
-     * access unit, and an interrupt leaves the units not taken due, with the engine as it was after the last unit it
-     * took.
+     * <p>Each NAL unit is a unit of work, and so is each row of coding tree blocks of a picture the calling thread
+     * decodes and each picture in flight waited for: the interrupt status is checked before each NAL unit and before
+     * the end of the access unit, and an interrupt leaves the units not taken due, with the engine as it was after
+     * the last unit it took, except for the progress of the pictures it decodes, which the next poll continues.
      *
      * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
      */
@@ -611,11 +629,15 @@ public final class HevcDecoder implements VideoDecoder {
             if (lengthSize > 0
                     && !(NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
                 feedLengthPrefixed(data);
-                ParallelBands.checkStop();
-                engine.endAccessUnit();
+                if (!ended) {
+                    ParallelBands.checkStop();
+                    engine.endAccessUnit();
+                    ended = true;
+                }
             } else {
                 NalUnits.forEachAnnexB(data, this::feedNal);
             }
+            engine.settleOutput();
             taken = true;
         } catch (MediaException exception) {
             taken = true;
@@ -629,11 +651,13 @@ public final class HevcDecoder implements VideoDecoder {
                 discardDue();
                 submitted = null;
                 begun = false;
+                ended = false;
                 fed = 0;
             }
         }
         submitted = null;
         begun = false;
+        ended = false;
         fed = 0;
     }
 
@@ -643,6 +667,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @param data the packet payload
      * @param offset the index of the unit's header byte
      * @param length the unit length in bytes
+     * @throws MediaException if the unit is corrupt or cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted before the unit
      */
     private void feedNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
@@ -670,9 +695,13 @@ public final class HevcDecoder implements VideoDecoder {
         if (!output.take()) {
             return null;
         }
-        if (submitted != null) {
+        if (submitted != null || endDue) {
             try {
-                decodeSubmitted();
+                if (submitted != null) {
+                    decodeSubmitted();
+                } else {
+                    endStream();
+                }
             } catch (InterruptedException exception) {
                 output.open();
                 throw exception;
@@ -740,20 +769,45 @@ public final class HevcDecoder implements VideoDecoder {
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
+        endDue = true;
+        endBegun = false;
+        output.open();
+    }
+
+    /**
+     * Completes the end of the stream that is due: finishes the last picture, waits for every picture in flight and
+     * outputs the pictures still buffered, keeping the failure for the poll after the frames it makes due.
+     *
+     * @throws InterruptedException if the thread is interrupted while it decodes or waits for a picture; the end
+     * stays due and the next poll continues it
+     */
+    private void endStream() throws InterruptedException {
         var flushed = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (!endBegun) {
+                engine.finishStream();
+                endBegun = true;
+            }
+            engine.settleAll();
             engine.flush();
             flushed = true;
         } catch (MediaException exception) {
             flushed = true;
             failure = exception;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!flushed) {
-                discardDue();
+            if (!interrupted) {
+                if (!flushed) {
+                    // an unchecked exception or an error ends the stream
+                    discardDue();
+                }
+                endDue = false;
             }
         }
         finishing = true;
-        output.open();
     }
 
     /**

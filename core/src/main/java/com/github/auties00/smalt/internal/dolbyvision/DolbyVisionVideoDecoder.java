@@ -112,6 +112,17 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     private Work active;
 
     /**
+     * The base layer frame whose reconstruction an interrupt stopped, which the next poll reconstructs before it asks
+     * the decoder for another, or {@code null}.
+     */
+    private VideoFrame held;
+
+    /**
+     * What reconstructs {@link #held}.
+     */
+    private Work heldWork;
+
+    /**
      * The decoder of the base layer pictures, or of the plain video while not reconstructing.
      */
     private VideoDecoder decoder;
@@ -369,7 +380,12 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * is due}
      */
     private VideoFrame pollDecoder() throws MediaException, InterruptedException {
-        for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+        var frame = held;
+        if (frame != null) {
+            // the frame whose reconstruction an interrupt stopped, still valid: the decoder was not called since
+            return compose(frame, heldWork);
+        }
+        for (frame = decoder.poll(); frame != null; frame = decoder.poll()) {
             var result = reconstructing && !replacing ? reconstruct(frame) : frame;
             if (result != null) {
                 return result;
@@ -513,7 +529,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @return the reconstructed frame, or {@code null} for a frame before the first valid RPU
      */
     private VideoFrame reconstruct(VideoFrame frame) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction",
@@ -523,6 +539,23 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         if (work == null) {
             return null;
         }
+        return compose(frame, work);
+    }
+
+    /**
+     * Reconstructs one frame with what its RPU maps it with; an interrupt keeps both for the next poll, which
+     * reconstructs the frame again from the start, since the reconstruction reads only the base layer and the RPU.
+     *
+     * @param frame the base layer frame, a 10-bit 4:2:0 picture
+     * @param work what the RPU of the frame maps it with
+     * @return the reconstructed frame
+     * @throws MediaException.Malformed if the mapping is invalid for the frame
+     * @throws MediaException.LimitExceeded if the reconstructed planes exceed the limits
+     * @throws InterruptedException if the thread is interrupted; the frame stays held for the next poll
+     */
+    private VideoFrame compose(VideoFrame frame, Work work) throws MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
+        var base = (Yuv16Picture) frame.picture();
         var width = base.width();
         var height = base.height();
         var chromaSize = base.chromaWidth() * base.chromaHeight();
@@ -534,9 +567,13 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             cr = new short[chromaSize];
         }
         composer.prepare(work.mapping(), work.depth());
-        composer.compose(base, y, cb, cr, options.threads());
         var target = target(base, work.depth());
+        held = frame;
+        heldWork = work;
+        composer.compose(base, y, cb, cr, options.threads());
         color.convert(y, cb, cr, work.depth(), work.matrices(), target, options.threads());
+        held = null;
+        heldWork = null;
         return new VideoFrame(target, frame.pts(), frame.duration(), frame.keyframe(), frame.sideData(),
                 frame.damaged());
     }

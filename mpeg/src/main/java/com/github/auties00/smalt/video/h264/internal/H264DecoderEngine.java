@@ -1120,6 +1120,7 @@ public final class H264DecoderEngine {
         this.threads = parallel ? threads : 1;
         this.queueDepth = parallel ? 2 * threads : 1;
         this.inlineTask = new SliceTask(null, lists, listStructures);
+        inlineDecoder.stoppable(!parallel);
         this.auxiliary = primary != null && !depth;
         this.depth = depth;
         this.spsTable = primary != null ? primary.spsTable : new H264Sps[32];
@@ -1498,9 +1499,10 @@ public final class H264DecoderEngine {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the NAL unit uses an unsupported coding tool
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the call was interrupted: a slice is paused at the end of a macroblock row
      */
     public void decodeNal(byte[] data, int offset, int length) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length <= 0) {
             return;
         }
@@ -1534,7 +1536,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeDepthSlice(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length < 3 || length < 4 && (data[offset + 1] & 0x80) == 0) {
             noteDamage();
             recordError(new MediaException.Malformed("truncated NAL unit header extension"));
@@ -1633,7 +1635,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeDepthUnit(byte[] data, int offset, int length, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var threeDimensional = (data[offset + 1] & 0x80) != 0;
         if (threeDimensional) {
             read3dHeader(data, offset + 1);
@@ -1682,7 +1684,8 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeAuxiliarySlice(byte[] data, int offset, int length, int nalRefIdc)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (auxEngine == null || auxOpenKey < 0) {
             return;
         }
@@ -1701,7 +1704,8 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void decodeUnit(byte[] data, int offset, int length, int type, int nalRefIdc)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (type == H264Nal.PREFIX) {
             readPrefix(data, offset, length);
             return;
@@ -3104,7 +3108,7 @@ public final class H264DecoderEngine {
      * @param nalRefIdc the {@code nal_ref_idc}
      */
     private void handleSlice(int size, int nalType, int nalRefIdc) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var slice = header;
@@ -3385,8 +3389,9 @@ public final class H264DecoderEngine {
      * @param size the payload size in {@link #rbsp}
      * @param nalType {@link H264Nal#SLICE_PARTITION_B} or {@link H264Nal#SLICE_PARTITION_C}
      * @throws MediaException.Malformed if the partition header is corrupt
+     * @throws InterruptedException if the call was interrupted: a slice is paused at the end of a macroblock row
      */
-    private void handlePartition(int size, int nalType) throws MediaException.Malformed {
+    private void handlePartition(int size, int nalType) throws MediaException.Malformed, InterruptedException {
         var reader = new H264BitReader();
         reader.init(rbsp, 0, size);
         var sliceId = reader.readUe();
@@ -3446,24 +3451,123 @@ public final class H264DecoderEngine {
             remember(match.header);
             if (!parallel) {
                 decodeInline(match);
-                if (current != null && inlineDecoder.complete()) {
-                    finishPicture();
-                }
             }
         }
     }
 
     /**
-     * Decodes a slice of the current picture on the calling thread, recording its failure.
+     * Decodes a slice of the current picture on the calling thread, recording its failure, and finishes the picture
+     * once every macroblock of it is decoded.
      *
      * @param task the slice
+     * @throws InterruptedException if the call was interrupted: the slice is paused at the end of a macroblock row,
+     * and {@link #settle()} continues it and what this method does after it
      */
-    private void decodeInline(SliceTask task) {
+    private void decodeInline(SliceTask task) throws InterruptedException {
         inlineDecoder.decodeSlice(task);
+        endInlineSlice();
+    }
+
+    /**
+     * Records the failure of the slice the calling thread decoded, and finishes the current picture once every
+     * macroblock of it is decoded.
+     */
+    private void endInlineSlice() {
         var failure = inlineDecoder.takeError();
         if (failure != null) {
             recordError(failure);
         }
+        if (current != null && inlineDecoder.complete()) {
+            finishPicture();
+        }
+    }
+
+    /**
+     * Completes the work the last NAL unit left, and waits for what the next one may need, answering an interrupt
+     * of the call at its units of work; the engine is unchanged by an interrupt, except for progress any later call
+     * makes too. Called before every NAL unit and before the end of a packet.
+     *
+     * <p>On the calling thread, a slice that an interrupt paused at the end of a macroblock row continues. With
+     * pictures decoded on the pool, the oldest pictures in flight that no helper is free to claim are decoded here
+     * (each macroblock row a unit), and the oldest are waited for until fewer than the most pictures in flight are,
+     * so that a picture that starts never waits inside the NAL unit that starts it.
+     *
+     * @throws InterruptedException if the call was interrupted; a picture paused here continues on the pool
+     */
+    public void settle() throws InterruptedException {
+        if (auxEngine != null) {
+            auxEngine.settle();
+        }
+        if (depthEngine != null) {
+            depthEngine.settle();
+        }
+        if (!parallel) {
+            if (inlineDecoder.paused()) {
+                inlineDecoder.resumeSlice();
+                endInlineSlice();
+            }
+            return;
+        }
+        while (!inFlight.isEmpty()) {
+            var oldest = inFlight.peekFirst();
+            if (oldest == currentJob) {
+                return;
+            }
+            if (!oldest.isDone() && inFlight.size() < queueDepth
+                    && (oldest.claimed() || ParallelBands.idle() > 0)) {
+                return;
+            }
+            joinOldestInterruptibly();
+        }
+    }
+
+    /**
+     * Waits, as {@link #settle()} does, for every picture this engine, its auxiliary engine and its depth engine
+     * started, before the end of the stream waits for them.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    public void settleAll() throws InterruptedException {
+        settle();
+        if (auxEngine != null) {
+            auxEngine.settleAll();
+        }
+        if (depthEngine != null) {
+            depthEngine.settleAll();
+        }
+        if (parallel) {
+            while (!inFlight.isEmpty() && inFlight.peekFirst() != currentJob) {
+                joinOldestInterruptibly();
+            }
+        }
+    }
+
+    /**
+     * Finishes the picture the end of the stream completes, so that {@link #settleAll()} can wait for its decoding;
+     * the first step of the end of the stream, before {@link #flush()}.
+     */
+    public void finishStream() {
+        if (svc == null) {
+            finishPicture();
+        }
+    }
+
+    /**
+     * Waits for the oldest picture in flight, decoding it on the calling thread when no helper has claimed it, then
+     * retires the finished jobs and makes the decoded frames due.
+     *
+     * @throws InterruptedException if the call was interrupted: the picture stays in flight, continued on the pool
+     * if it was decoded here
+     */
+    private void joinOldestInterruptibly() throws InterruptedException {
+        var job = inFlight.peekFirst();
+        if (job.claim()) {
+            job.decodeHere();
+        } else {
+            job.awaitInterruptibly();
+        }
+        joinOldest();
+        drainOutput(false);
     }
 
     /**
@@ -3893,20 +3997,17 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Starts the job of the picture that has received all its slices, then decodes on the
-     * calling thread the oldest started pictures that no helper is free to claim.
+     * Starts the job of the picture that has received all its slices; {@link #settle()} decodes on the calling
+     * thread the oldest started pictures that no helper is free to claim.
      *
-     * @implNote This implementation asks {@link ParallelBands#idle()}, not
-     *           {@link ParallelBands#available()}: a picture has to be decoded anyway, so only a
-     *           busy set of helpers, not the load of other operations, is a reason for the caller
-     *           to stop parsing ahead and decode it itself.
+     * @implNote This implementation leaves to {@link #settle()}, which asks {@link ParallelBands#idle()}, not
+     *           {@link ParallelBands#available()}, whether the caller decodes a picture itself: a picture has to be
+     *           decoded anyway, so only a busy set of helpers, not the load of other operations, is a reason for the
+     *           caller to stop parsing ahead and decode it itself.
      */
     private void startCurrentJob() {
         currentJob.start();
         currentJob = null;
-        while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
-            joinOldest();
-        }
     }
 
     /**
@@ -4297,7 +4398,7 @@ public final class H264DecoderEngine {
      * @param size the payload size in {@link #rbsp}
      */
     private void decodeSliceData(H264SliceHeader slice, int size)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         var sps = view.activeSps;
         var pps = slice.pps;
         if (pps.sps.widthInMbs != sps.widthInMbs || pps.sps.frameHeightInMbs != sps.frameHeightInMbs) {
@@ -4358,13 +4459,26 @@ public final class H264DecoderEngine {
         task.size = size;
         task.sliceNum = sliceNum;
         task.sliceGroupMap = map;
-        inlineDecoder.decodeSlice(task.forHeader(slice));
-        var failure = inlineDecoder.takeError();
-        if (failure != null) {
-            recordError(failure);
-        }
-        if (current != null && inlineDecoder.complete()) {
-            finishPicture();
+        decodeInline(task.forHeader(slice));
+    }
+
+    /**
+     * Decodes, whole, the slices of the current picture coded as data partitions whose partition C never arrived.
+     */
+    private void decodePendingPartitions() {
+        inlineDecoder.stoppable(false);
+        try {
+            for (var task : pendingPartitions) {
+                inlineDecoder.decodeSlice(task);
+                var failure = inlineDecoder.takeError();
+                if (failure != null) {
+                    recordError(failure);
+                }
+            }
+        } catch (InterruptedException impossible) {
+            throw new AssertionError("a slice decoded whole was interrupted", impossible);
+        } finally {
+            inlineDecoder.stoppable(true);
         }
     }
 
@@ -4380,9 +4494,7 @@ public final class H264DecoderEngine {
         view = currentView;
         try {
             if (!parallel) {
-                for (var task : pendingPartitions) {
-                    decodeInline(task);
-                }
+                decodePendingPartitions();
             }
         } finally {
             pendingPartitions.clear();

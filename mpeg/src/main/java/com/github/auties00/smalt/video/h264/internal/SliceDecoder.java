@@ -6,6 +6,7 @@ package com.github.auties00.smalt.video.h264.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalUnits;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -481,6 +482,53 @@ final class SliceDecoder {
      * The first failure of a partition B or C of the slice, or {@code null}.
      */
     private MediaException.Malformed partitionFailure;
+
+    /**
+     * Whether the macroblock loops answer an interrupt of the call that runs them at the end of each macroblock row
+     * ({@link ParallelBands#checkStop()}), pausing the slice there.
+     */
+    private boolean stoppable;
+
+    /**
+     * The listener of the slice paused at the end of a macroblock row, or {@code null} while no slice is paused.
+     */
+    private MacroblockListener pausedListener;
+
+    /**
+     * The address of the macroblock the paused slice continues with.
+     */
+    private int pausedAddr;
+
+    /**
+     * The skipped macroblocks left of the CAVLC skip run the paused slice stopped in, or -1 when it stopped after a
+     * coded macroblock.
+     */
+    private int pausedSkips;
+
+    /**
+     * Whether the skip run the paused slice stopped in is made of view synthesis skips.
+     */
+    private boolean pausedVsSkip;
+
+    /**
+     * The field decoding flag of the macroblock pair the paused CAVLC MBAFF slice decodes.
+     */
+    private boolean pausedPairIsField;
+
+    /**
+     * Whether the paused CAVLC MBAFF slice read the field decoding flag of its next pair inside a skip run.
+     */
+    private boolean pausedFlagRead;
+
+    /**
+     * Whether the last skip run of the paused CAVLC MBAFF slice was not empty.
+     */
+    private boolean pausedPrevSkipped;
+
+    /**
+     * The bit position of the {@code rbsp_stop_one_bit} of the paused CAVLC slice.
+     */
+    private long pausedStopBit;
 
     /**
      * Whether a macroblock of the slice lost its residual or samples with a missing or failed
@@ -1031,6 +1079,7 @@ final class SliceDecoder {
         this.mbCount = frame.mbWidth * (fieldPicture ? frame.mbHeight / 2 : frame.mbHeight);
         this.mbAddr = -2;
         this.currAddr = -2;
+        this.pausedListener = null;
         this.lumaPlane = frame.luma;
         this.cbPlane = frame.cb;
         this.crPlane = frame.cr;
@@ -1071,8 +1120,12 @@ final class SliceDecoder {
      * active counts are non-null) and numbering
      * @param onMacroblock notified after each decoded macroblock with its address
      * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the decoder is {@linkplain #stoppable(boolean) stoppable} and the call that
+     * runs it was interrupted: the slice is paused at the end of a macroblock row, and {@link #resumeSlice()}
+     * continues it
      */
-    void decodeSlice(SliceTask task, MacroblockListener onMacroblock) throws MediaException.Malformed {
+    void decodeSlice(SliceTask task, MacroblockListener onMacroblock) throws MediaException.Malformed,
+            InterruptedException {
         var header = task.header;
         var rbsp = task.rbsp;
         var offset = 0;
@@ -1137,8 +1190,7 @@ final class SliceDecoder {
             inter.startSlice(header, weightMode);
         }
         selectView(0);
-        var filter = header.disableDeblockingFilterIdc | ((header.filterOffsetA + 12) << 2)
-                | ((header.filterOffsetB + 12) << 8);
+        var filter = filterOf(header);
         var addr = (long) header.firstMbInSlice * (mbaff ? 2 : 1);
         if (addr >= mbCount) {
             throw new MediaException.Malformed("first_mb_in_slice " + header.firstMbInSlice + " out of range");
@@ -1153,19 +1205,103 @@ final class SliceDecoder {
                 init3dContexts();
             }
             if (mbaff) {
-                decodeCabacMbaffSlice((int) addr, filter, onMacroblock);
+                decodeCabacMbaffSlice((int) addr, filter, onMacroblock, false);
             } else {
-                decodeCabacSlice((int) addr, filter, onMacroblock);
+                decodeCabacSlice((int) addr, filter, onMacroblock, false);
             }
         } else {
             skipTo(bits, header.dataBitPosition);
             var stopBit = NalUnits.stopBitPosition(rbsp, offset, length);
             if (mbaff) {
-                decodeCavlcMbaffSlice((int) addr, filter, stopBit, onMacroblock);
+                decodeCavlcMbaffSlice((int) addr, filter, stopBit, onMacroblock, false);
             } else {
-                decodeCavlcSlice((int) addr, filter, stopBit, onMacroblock);
+                decodeCavlcSlice((int) addr, filter, stopBit, onMacroblock, false);
             }
         }
+    }
+
+    /**
+     * Sets whether the macroblock loops answer an interrupt of the call that runs them at the end of each macroblock
+     * row; only the thread that made the call may set it, a helper decoding a picture in flight never does.
+     *
+     * @param stoppable whether {@link #decodeSlice} and {@link #resumeSlice()} may pause
+     */
+    void stoppable(boolean stoppable) {
+        this.stoppable = stoppable;
+    }
+
+    /**
+     * Returns whether a slice is paused at the end of a macroblock row.
+     *
+     * @return {@code true} until {@link #resumeSlice()} completes it or a picture starts
+     */
+    boolean paused() {
+        return pausedListener != null;
+    }
+
+    /**
+     * Continues the paused slice from the macroblock it stopped before, with every state of the slice (entropy
+     * decoder, caches, quantizer) as the pause left it; the macroblocks decoded before the pause are not decoded
+     * again, so the picture comes out as an uninterrupted decode makes it.
+     *
+     * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the slice paused again
+     */
+    void resumeSlice() throws MediaException.Malformed, InterruptedException {
+        var listener = pausedListener;
+        pausedListener = null;
+        var filter = filterOf(header);
+        if (cabacMode) {
+            if (mbaff) {
+                decodeCabacMbaffSlice(pausedAddr, filter, listener, true);
+            } else {
+                decodeCabacSlice(pausedAddr, filter, listener, true);
+            }
+        } else if (mbaff) {
+            decodeCavlcMbaffSlice(pausedAddr, filter, pausedStopBit, listener, true);
+        } else {
+            decodeCavlcSlice(pausedAddr, filter, pausedStopBit, listener, true);
+        }
+    }
+
+    /**
+     * Returns the packed deblocking parameters of a slice.
+     *
+     * @param header the slice header
+     * @return {@code disable_deblocking_filter_idc} in bits 0 and 1, the alpha offset plus 12 from bit 2 and the
+     * beta offset plus 12 from bit 8
+     */
+    private static int filterOf(H264SliceHeader header) {
+        return header.disableDeblockingFilterIdc | ((header.filterOffsetA + 12) << 2)
+                | ((header.filterOffsetB + 12) << 8);
+    }
+
+    /**
+     * Ends a macroblock row of the slice: when the call that runs the decoder was interrupted, records where the
+     * slice continues and pauses it.
+     *
+     * @param listener the listener of the slice
+     * @param addr the address of the macroblock the slice continues with
+     * @param skips the skipped macroblocks left of the current CAVLC skip run, or -1 outside one
+     * @param vsSkip whether the skip run is made of view synthesis skips
+     * @param pairIsField the field decoding flag of the current CAVLC MBAFF macroblock pair
+     * @param flagRead whether a CAVLC MBAFF skip run read the field decoding flag of the next pair
+     * @param prevSkipped whether the last CAVLC MBAFF skip run was not empty
+     * @param stopBit the bit position of the {@code rbsp_stop_one_bit} of a CAVLC slice
+     * @throws InterruptedException if the call was interrupted: the slice is paused
+     */
+    private void endRow(MacroblockListener listener, int addr, int skips, boolean vsSkip, boolean pairIsField,
+                        boolean flagRead, boolean prevSkipped, long stopBit) throws InterruptedException {
+        pausedAddr = addr;
+        pausedSkips = skips;
+        pausedVsSkip = vsSkip;
+        pausedPairIsField = pairIsField;
+        pausedFlagRead = flagRead;
+        pausedPrevSkipped = prevSkipped;
+        pausedStopBit = stopBit;
+        pausedListener = listener;
+        ParallelBands.checkStop();
+        pausedListener = null;
     }
 
     /**
@@ -1371,19 +1507,32 @@ final class SliceDecoder {
      * @param filter the packed deblocking parameters of the slice
      * @param stopBit the bit position of the {@code rbsp_stop_one_bit}
      * @param onMacroblock the per-macroblock listener
+     * @param resume whether the slice continues where it paused, rather than at {@code firstMb}
+     * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the slice paused at the end of a macroblock row
      */
-    private void decodeCavlcSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock)
-            throws MediaException.Malformed {
-        var addr = firstMb;
+    private void decodeCavlcSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock,
+                                  boolean resume) throws MediaException.Malformed, InterruptedException {
+        var addr = resume ? pausedAddr : firstMb;
+        var skips = resume ? pausedSkips : -1;
+        var vsSkip = resume && pausedVsSkip;
         while (true) {
             if (!iSlice) {
-                var run = bits.readUe();
-                if (run > mbCount) {
-                    throw new MediaException.Malformed("mb_skip_run " + run + " out of range");
+                boolean ran;
+                if (skips < 0) {
+                    var run = bits.readUe();
+                    if (run > mbCount) {
+                        throw new MediaException.Malformed("mb_skip_run " + run + " out of range");
+                    }
+                    // mb_skip_type_flag follows the run and makes every macroblock of it a view synthesis skip
+                    vsSkip = tools3d && run > 0 && avc3d.vspRefExist && bits.readFlag();
+                    skips = run;
+                    ran = run > 0;
+                } else {
+                    // a slice pauses inside a run only after one of its macroblocks
+                    ran = true;
                 }
-                // mb_skip_type_flag follows the run and makes every macroblock of it a view synthesis skip
-                var vsSkip = tools3d && run > 0 && avc3d.vspRefExist && bits.readFlag();
-                for (var i = 0; i < run; i++) {
+                while (skips > 0) {
                     if (addr >= mbCount) {
                         throw new MediaException.Malformed("slice runs past the end of the picture");
                     }
@@ -1396,8 +1545,13 @@ final class SliceDecoder {
                     }
                     finishMacroblock(onMacroblock);
                     addr = nextMbAddr(addr);
+                    skips--;
+                    if (stoppable && mbX == mbWidth - 1) {
+                        endRow(onMacroblock, addr, skips, vsSkip, false, false, false, stopBit);
+                    }
                 }
-                if (run > 0 && !bits.moreRbspData(stopBit)) {
+                skips = -1;
+                if (ran && !bits.moreRbspData(stopBit)) {
                     break;
                 }
             }
@@ -1414,6 +1568,9 @@ final class SliceDecoder {
             if (!bits.moreRbspData(stopBit)) {
                 break;
             }
+            if (stoppable && mbX == mbWidth - 1) {
+                endRow(onMacroblock, addr, -1, false, false, false, false, stopBit);
+            }
         }
     }
 
@@ -1423,10 +1580,13 @@ final class SliceDecoder {
      * @param firstMb the first macroblock address
      * @param filter the packed deblocking parameters of the slice
      * @param onMacroblock the per-macroblock listener
+     * @param resume whether the slice continues where it paused, rather than at {@code firstMb}
+     * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the slice paused at the end of a macroblock row
      */
-    private void decodeCabacSlice(int firstMb, int filter, MacroblockListener onMacroblock)
-            throws MediaException.Malformed {
-        var addr = firstMb;
+    private void decodeCabacSlice(int firstMb, int filter, MacroblockListener onMacroblock, boolean resume)
+            throws MediaException.Malformed, InterruptedException {
+        var addr = resume ? pausedAddr : firstMb;
         while (true) {
             if (addr >= mbCount) {
                 throw new MediaException.Malformed("slice runs past the end of the picture");
@@ -1446,6 +1606,9 @@ final class SliceDecoder {
             addr = nextMbAddr(addr);
             if (cabac.terminate() != 0) {
                 break;
+            }
+            if (stoppable && mbX == mbWidth - 1) {
+                endRow(onMacroblock, addr, -1, false, false, false, false, 0);
             }
         }
     }
@@ -1537,27 +1700,39 @@ final class SliceDecoder {
      * @param filter the packed deblocking parameters of the slice
      * @param stopBit the bit position of the {@code rbsp_stop_one_bit}
      * @param onMacroblock the per-macroblock listener
+     * @param resume whether the slice continues where it paused, rather than at {@code firstMb}
+     * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the slice paused at the end of a row of macroblock pairs
      */
-    private void decodeCavlcMbaffSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock)
-            throws MediaException.Malformed {
-        var addr = firstMb;
-        var pairIsField = false;
-        var flagRead = false;
-        var prevSkipped = false;
+    private void decodeCavlcMbaffSlice(int firstMb, int filter, long stopBit, MacroblockListener onMacroblock,
+                                       boolean resume) throws MediaException.Malformed, InterruptedException {
+        var addr = resume ? pausedAddr : firstMb;
+        var pairIsField = resume && pausedPairIsField;
+        var flagRead = resume && pausedFlagRead;
+        var prevSkipped = resume && pausedPrevSkipped;
+        var skips = resume ? pausedSkips : -1;
         while (true) {
             if (!iSlice) {
-                var run = bits.readUe();
-                if (run > mbCount) {
-                    throw new MediaException.Malformed("mb_skip_run " + run + " out of range");
+                boolean ran;
+                if (skips < 0) {
+                    var run = bits.readUe();
+                    if (run > mbCount) {
+                        throw new MediaException.Malformed("mb_skip_run " + run + " out of range");
+                    }
+                    prevSkipped = run > 0;
+                    skips = run;
+                    ran = run > 0;
+                } else {
+                    // a slice pauses inside a run only after one of its macroblocks
+                    ran = true;
                 }
-                prevSkipped = run > 0;
-                for (var i = 0; i < run; i++) {
+                while (skips > 0) {
                     if (addr >= mbCount) {
                         throw new MediaException.Malformed("slice runs past the end of the picture");
                     }
                     if ((addr & 1) == 0) {
                         pairIsField = inferPairField(addr);
-                        if (i == run - 1 && bits.moreRbspData(stopBit)) {
+                        if (skips == 1 && bits.moreRbspData(stopBit)) {
                             pairIsField = bits.readFlag();
                             flagRead = true;
                         }
@@ -1565,9 +1740,15 @@ final class SliceDecoder {
                     beginMbaffMacroblock(addr, filter, pairIsField);
                     decodeSkip();
                     finishMacroblock(onMacroblock);
+                    var done = addr;
                     addr = nextMbAddr(addr);
+                    skips--;
+                    if (stoppable && (done & 1) != 0 && (done >> 1) % mbWidth == mbWidth - 1) {
+                        endRow(onMacroblock, addr, skips, false, pairIsField, flagRead, prevSkipped, stopBit);
+                    }
                 }
-                if (run > 0 && !bits.moreRbspData(stopBit)) {
+                skips = -1;
+                if (ran && !bits.moreRbspData(stopBit)) {
                     break;
                 }
             }
@@ -1586,9 +1767,13 @@ final class SliceDecoder {
                 throw new MediaException.Malformed("truncated slice data");
             }
             finishMacroblock(onMacroblock);
+            var done = addr;
             addr = nextMbAddr(addr);
             if (!bits.moreRbspData(stopBit)) {
                 break;
+            }
+            if (stoppable && (done & 1) != 0 && (done >> 1) % mbWidth == mbWidth - 1) {
+                endRow(onMacroblock, addr, -1, false, pairIsField, false, prevSkipped, stopBit);
             }
         }
     }
@@ -1602,10 +1787,13 @@ final class SliceDecoder {
      * @param firstMb the first macroblock address, a top macroblock
      * @param filter the packed deblocking parameters of the slice
      * @param onMacroblock the per-macroblock listener
+     * @param resume whether the slice continues where it paused, rather than at {@code firstMb}
+     * @throws MediaException.Malformed if the slice data is corrupt
+     * @throws InterruptedException if the slice paused at the end of a row of macroblock pairs
      */
-    private void decodeCabacMbaffSlice(int firstMb, int filter, MacroblockListener onMacroblock)
-            throws MediaException.Malformed {
-        var addr = firstMb;
+    private void decodeCabacMbaffSlice(int firstMb, int filter, MacroblockListener onMacroblock, boolean resume)
+            throws MediaException.Malformed, InterruptedException {
+        var addr = resume ? pausedAddr : firstMb;
         if ((addr & 1) != 0) {
             throw new MediaException.Malformed("MBAFF slice starts at a bottom macroblock");
         }
@@ -1660,6 +1848,9 @@ final class SliceDecoder {
             addr = nextMbAddr(bottom);
             if (cabac.terminate() != 0) {
                 break;
+            }
+            if (stoppable && (top >> 1) % mbWidth == mbWidth - 1) {
+                endRow(onMacroblock, addr, -1, false, false, false, false, 0);
             }
         }
     }

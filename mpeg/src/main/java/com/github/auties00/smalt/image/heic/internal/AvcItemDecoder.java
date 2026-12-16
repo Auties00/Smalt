@@ -82,6 +82,9 @@ final class AvcItemDecoder extends ItemDecoder {
 
     @Override
     void flush() throws MediaException, InterruptedException {
+        engine.finishStream();
+        // the pictures in flight are decoded or waited for here, a macroblock row a unit
+        engine.settleAll();
         engine.flush();
     }
 

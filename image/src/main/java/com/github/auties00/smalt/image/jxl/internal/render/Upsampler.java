@@ -33,7 +33,8 @@ public final class Upsampler {
      * @param image the image header holding the kernels
      * @return the upsampled plane, {@code width << shift} by {@code height << shift}
      */
-    public static float[] upsample(float[] plane, int width, int height, int shift, ImageHeader image) {
+    public static float[] upsample(float[] plane, int width, int height, int shift, ImageHeader image)
+            throws InterruptedException {
         var current = plane;
         var w = width;
         var h = height;
@@ -61,7 +62,8 @@ public final class Upsampler {
      * @param weights the kernel weights
      * @return the upsampled plane
      */
-    private static float[] upsampleOnce(float[] plane, int width, int height, int k, float[] weights) {
+    private static float[] upsampleOnce(float[] plane, int width, int height, int k, float[] weights)
+            throws InterruptedException {
         var matN = k / 2;
         var quarter = new float[matN * matN][25];
         var idx = 0;
@@ -80,13 +82,14 @@ public final class Upsampler {
         var outHeight = height * k;
         var out = new float[outWidth * outHeight];
         var bands = ParallelBands.bands(height, (long) outWidth * outHeight * 4);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var from = ParallelBands.start(band, bands, height);
             var to = ParallelBands.start(band + 1, bands, height);
             var cols = new int[5];
             var rows = new int[5];
             var window = new float[25];
             for (var refY = from; refY < to; refY++) {
+                ParallelBands.checkStop();
                 for (var i = 0; i < 5; i++) {
                     rows[i] = RestorationFilters.mirror(refY + i - 2, height) * width;
                 }

@@ -2441,6 +2441,50 @@ public final class ParallelBands {
         }
 
         /**
+         * Waits until a computation that a thread claimed has finished, helping with other work meanwhile, and gives
+         * up the wait when the call of the waiting thread is interrupted; the computation goes on regardless.
+         *
+         * <p>For work that outlives the call waiting for it ({@link #startDetached}), such as a picture a decoder
+         * keeps in flight across its calls: the call answers its interrupt at once and a later call waits again. The
+         * interrupt is seen as {@link #checkStop()} sees it, except that the count armed by
+         * {@link #interruptAt(int)} is left alone; a waiting thread that runs another call's work keeps its interrupt
+         * status for its owner and waits on. This never runs the computation itself.
+         *
+         * @throws InterruptedException if the call of the waiting thread was interrupted, or the interruptible work
+         * it runs was asked to stop; the interrupt status is then clear
+         */
+        public void awaitInterruptibly() throws InterruptedException {
+            if (state >= DONE) {
+                return;
+            }
+            var local = LOCAL.get();
+            waiter = Thread.currentThread();
+            var since = System.nanoTime();
+            var kept = false;
+            try {
+                while (state < DONE) {
+                    pause(this, since, sequence, false);
+                    if (Thread.interrupted()) {
+                        if (local.foreign) {
+                            kept = true;
+                        } else {
+                            if (local.stop != null) {
+                                local.stop.requestRoot();
+                            }
+                            throw new InterruptedException("the wait was interrupted");
+                        }
+                    }
+                    if (local.stop != null && local.stop.requested() && state < DONE) {
+                        throw new InterruptedException("the computation was stopped");
+                    }
+                }
+            } finally {
+                waiter = null;
+                Uninterruptible.restore(kept);
+            }
+        }
+
+        /**
          * Waits until the computation has finished or been canceled, helping with other work
          * meanwhile.
          *

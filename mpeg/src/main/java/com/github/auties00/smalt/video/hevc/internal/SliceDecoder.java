@@ -5,6 +5,7 @@
 package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 
 import java.util.function.IntConsumer;
@@ -580,9 +581,53 @@ public final class SliceDecoder implements NeighborAvailability {
     private final boolean[] actPresent = new boolean[3];
 
     /**
+     * Whether {@link #decode} answers an interrupt of the call that runs it at the end of each row of coding tree
+     * blocks of a tile ({@link ParallelBands#checkStop()}), pausing the slice segment there.
+     */
+    private boolean stoppable;
+
+    /**
+     * The consumer of the slice segment paused at the end of a row, or {@code null} while none is paused.
+     */
+    private IntConsumer pausedConsumer;
+
+    /**
      * Constructs a decoder.
      */
     public SliceDecoder() {
+    }
+
+    /**
+     * Sets whether {@link #decode} answers an interrupt of the call that runs it at the end of each row of coding tree
+     * blocks; only the thread that made the call may set it, a helper decoding a picture in flight never does.
+     *
+     * @param stoppable whether {@link #decode} and {@link #resume()} may pause
+     */
+    void stoppable(boolean stoppable) {
+        this.stoppable = stoppable;
+    }
+
+    /**
+     * Returns whether a slice segment is paused at the end of a row of coding tree blocks.
+     *
+     * @return {@code true} until {@link #resume()} completes it or another slice segment starts
+     */
+    boolean paused() {
+        return pausedConsumer != null;
+    }
+
+    /**
+     * Continues the paused slice segment from the coding tree block it stopped before, with the entropy decoder and
+     * every state of the segment as the pause left them, as an uninterrupted {@link #decode} would have.
+     *
+     * @throws MediaException.Malformed if the slice segment data is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws InterruptedException if the slice segment paused again
+     */
+    void resume() throws MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
+        var consumer = pausedConsumer;
+        pausedConsumer = null;
+        decodeCtus(false, consumer);
     }
 
     /**
@@ -599,16 +644,32 @@ public final class SliceDecoder implements NeighborAvailability {
      * @param ctbDone receives the raster address of every coding tree block once it is decoded
      * @throws MediaException.Malformed if the slice segment data is corrupt
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws InterruptedException if the decoder is {@linkplain #stoppable(boolean) stoppable} and the call that
+     * runs it was interrupted: the slice segment is paused at the end of a row, and {@link #resume()} continues it
      */
     public void decode(HevcFrame frame, PictureState pic, HevcSliceHeader header, HevcFrame[][] refList, int sliceIndex,
                        byte[] data, int end, IntConsumer ctbDone) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature {
+            MediaException.Unsupported.Feature, InterruptedException {
+        pausedConsumer = null;
         prepare(frame, pic, header, refList, sliceIndex);
         ctbAddrRs = header.segmentAddress;
         ctbAddrTs = pps.ctbAddrRsToTs[ctbAddrRs];
         cabac.start(data, header.dataOffset, end);
+        decodeCtus(true, ctbDone);
+    }
+
+    /**
+     * Decodes the coding tree blocks of the slice segment from {@link #ctbAddrTs} on.
+     *
+     * @param first whether the next coding tree block is the first of the slice segment
+     * @param ctbDone receives the raster address of every coding tree block once it is decoded
+     * @throws MediaException.Malformed if the slice segment data is corrupt
+     * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
+     * @throws InterruptedException if the slice segment paused at the end of a row
+     */
+    private void decodeCtus(boolean first, IntConsumer ctbDone) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, InterruptedException {
         var widthCtbs = sps.widthInCtbs;
-        var first = true;
         while (true) {
             if (ctbAddrTs >= sps.sizeInCtbs) {
                 throw new MediaException.Malformed("slice segment runs past the end of the picture");
@@ -635,6 +696,12 @@ public final class SliceDecoder implements NeighborAvailability {
                     throw new MediaException.Malformed("missing end_of_subset_one_bit");
                 }
                 cabac.restart();
+            }
+            if (stoppable && (nextRs % widthCtbs == 0 || nextRs != ctbAddrRs + 1)) {
+                // the end of a row of the picture or of a tile: the slice segment continues at ctbAddrTs
+                pausedConsumer = ctbDone;
+                ParallelBands.checkStop();
+                pausedConsumer = null;
             }
         }
     }

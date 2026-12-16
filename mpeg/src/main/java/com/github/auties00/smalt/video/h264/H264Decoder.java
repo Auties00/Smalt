@@ -255,6 +255,22 @@ public final class H264Decoder implements VideoDecoder {
     private MediaException failure;
 
     /**
+     * Whether the stream ended and the engine is still to complete it: the end is processed at the first poll after
+     * {@link #finish()}, so that an interrupt while it waits for the pictures in flight leaves it due.
+     */
+    private boolean endDue;
+
+    /**
+     * Whether {@link #endDue} reports corrupt data only as damage.
+     */
+    private boolean endTolerant;
+
+    /**
+     * Whether the engine finished the picture the end of the stream completes.
+     */
+    private boolean endBegun;
+
+    /**
      * Whether the stream ended and the frames waiting for another are due after the engine's.
      */
     private boolean finishing;
@@ -576,8 +592,11 @@ public final class H264Decoder implements VideoDecoder {
     /**
      * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
      *
-     * <p>Each NAL unit is a unit of work: the interrupt status is checked before each and before the end of the
-     * packet, and an interrupt leaves the units not taken due, with the engine as it was after the last unit it took.
+     * <p>Each NAL unit is a unit of work, and so is each macroblock row of a slice and each picture in flight waited
+     * for: the interrupt status is checked before each NAL unit and before the end of the packet, and at the rows of
+     * the slices the calling thread decodes. An interrupt leaves the units not taken due, with the engine as it was
+     * after the last unit it took; a slice paused at a row continues at the next poll ({@link
+     * H264DecoderEngine#settle()}), so that the frames come out as an uninterrupted decode makes them.
      *
      * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
      */
@@ -592,6 +611,7 @@ public final class H264Decoder implements VideoDecoder {
                 begun = true;
             }
             feed(packet.data());
+            engine.settle();
             ParallelBands.checkStop();
             engine.endPacket();
             taken = true;
@@ -656,9 +676,13 @@ public final class H264Decoder implements VideoDecoder {
         if (!output.take()) {
             return null;
         }
-        if (submitted != null) {
+        if (submitted != null || endDue) {
             try {
-                decodeSubmitted();
+                if (submitted != null) {
+                    decodeSubmitted();
+                } else {
+                    endStream();
+                }
             } catch (InterruptedException exception) {
                 output.open();
                 throw exception;
@@ -776,25 +800,51 @@ public final class H264Decoder implements VideoDecoder {
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
+        endDue = true;
+        endTolerant = tolerant;
+        endBegun = false;
+        output.open();
+    }
+
+    /**
+     * Completes the end of the stream that is due: finishes the last picture, waits for every picture in flight and
+     * outputs the frames still buffered, keeping the failure for the poll after the frames it makes due.
+     *
+     * @throws InterruptedException if the thread is interrupted while it waits for the pictures in flight or decodes
+     * one of them; the end stays due and the next poll continues it
+     */
+    private void endStream() throws InterruptedException {
         var flushed = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            engine.settle();
+            if (!endBegun) {
+                engine.finishStream();
+                endBegun = true;
+            }
+            engine.settleAll();
             engine.flush();
             flushed = true;
         } catch (MediaException exception) {
             flushed = true;
-            var media = exception;
-            if (tolerant && media instanceof MediaException.Malformed) {
+            if (endTolerant && exception instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
-                failure = media;
+                failure = exception;
             }
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!flushed) {
-                discardDue();
+            if (!interrupted) {
+                if (!flushed) {
+                    // an unchecked exception or an error ends the stream
+                    discardDue();
+                }
+                endDue = false;
             }
         }
         finishing = true;
-        output.open();
     }
 
     @Override
@@ -882,16 +932,22 @@ public final class H264Decoder implements VideoDecoder {
      * @param data the packet payload
      * @param offset the index of the unit's header byte
      * @param length the unit length in bytes
-     * @throws InterruptedException if the thread is interrupted before the unit
+     * @throws MediaException.Malformed if the unit is corrupt
+     * @throws MediaException.Unsupported.Feature if the unit uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the unit declares pictures over the limits
+     * @throws InterruptedException if the thread is interrupted before the unit, which stays due, or inside a slice
+     * of it, which the engine took and continues at its next {@link H264DecoderEngine#settle()}
      */
     private void feedNal(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (reached++ < fed) {
             return;
         }
+        engine.settle();
         ParallelBands.checkStop();
-        engine.decodeNal(data, offset, length);
+        // the engine takes the unit; an interrupt inside it pauses a slice, which the next settle() continues
         fed = reached;
+        engine.decodeNal(data, offset, length);
     }
 
     /**

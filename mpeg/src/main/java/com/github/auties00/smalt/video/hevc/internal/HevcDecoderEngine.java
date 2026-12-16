@@ -596,8 +596,9 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Unsupported if the stream uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the call was interrupted before the engine changed
      */
-    public void decodeNal(byte[] data, int offset, int length) throws MediaException {
+    public void decodeNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         if (length < 2) {
             return;
         }
@@ -726,14 +727,124 @@ public final class HevcDecoderEngine {
     /**
      * Finishes the current picture, keeping a failure of its slices for {@link #throwDeferred()}
      * so that the NAL unit that ended the picture is still decoded.
+     *
+     * @throws InterruptedException if the call was interrupted before the engine changed, as
+     * {@link #finishPictureInterruptibly()} describes
      */
-    private void finishPictureDeferred() {
+    private void finishPictureDeferred() throws InterruptedException {
         try {
-            finishPicture();
+            finishPictureInterruptibly();
         } catch (MediaException failure) {
             if (deferred == null) {
                 deferred = failure;
             }
+        }
+    }
+
+    /**
+     * Finishes the current picture as {@link #finishPicture()} does, first doing on the calling thread, answering an
+     * interrupt of its call, the work it may have to wait for: on one thread the decoding of the picture, a row of
+     * coding tree blocks a unit; with pictures decoded on the pool the oldest pictures in flight, until fewer than
+     * the most pictures in flight are and a helper is free to claim the oldest. An interrupt leaves the engine as it
+     * was before the call except for that progress, which a later call keeps, so that the NAL unit or the end of the
+     * access unit that finishes the picture can be processed again.
+     *
+     * @throws MediaException.Malformed if a slice of the picture was corrupt or its hash mismatched
+     * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the call was interrupted: the picture is not finished yet
+     */
+    private void finishPictureInterruptibly() throws MediaException, InterruptedException {
+        if (current == null) {
+            return;
+        }
+        if (parallel) {
+            while (inFlight.size() >= threads) {
+                joinOldestInterruptibly();
+            }
+            while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
+                joinOldestInterruptibly();
+            }
+        } else {
+            prepareHash(currentJob, currentLayer);
+            currentJob.decodeHere();
+        }
+        finishPicture();
+    }
+
+    /**
+     * Hands the decoded picture hash of the current picture to its job, when it is checked.
+     *
+     * @param job the job of the current picture
+     * @param state the layer of the current picture
+     */
+    private void prepareHash(PictureJob job, LayerState state) {
+        if (checkHashes && pendingHash >= 0 && hashVerifiable) {
+            job.hashType = pendingHash;
+            job.hash = new byte[][]{state.sei.hash[0].clone(), state.sei.hash[1].clone(), state.sei.hash[2].clone()};
+        }
+    }
+
+    /**
+     * Waits for the oldest picture in flight, decoding it on the calling thread when no helper has claimed it, then
+     * retires the finished jobs.
+     *
+     * @throws InterruptedException if the call was interrupted: the picture stays in flight, continued on the pool
+     * if it was decoded here
+     */
+    private void joinOldestInterruptibly() throws InterruptedException {
+        var job = inFlight.peekFirst();
+        if (job.claim()) {
+            job.decodeHere();
+        } else {
+            job.awaitInterruptibly();
+        }
+        joinOldest();
+    }
+
+    /**
+     * Makes the decoded pictures due at the end of a packet, waiting for the oldest pictures in flight while more
+     * pictures wait for output than threads decode, so that the output keeps up with the input; answers an
+     * interrupt of the call at its units of work.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    public void settleOutput() throws InterruptedException {
+        if (!parallel) {
+            return;
+        }
+        drainOutput(false);
+        while (outputQueue.size() > threads && !inFlight.isEmpty()) {
+            joinOldestInterruptibly();
+            drainOutput(false);
+        }
+    }
+
+    /**
+     * Finishes the last picture at the end of the stream, the first step of the end of the stream before
+     * {@link #settleAll()} and {@link #flush()}, keeping its failure for {@link #flush()}.
+     *
+     * @throws InterruptedException if the call was interrupted before the engine changed
+     */
+    public void finishStream() throws InterruptedException {
+        try {
+            finishPictureInterruptibly();
+            endAccessUnitPictures();
+        } catch (MediaException failure) {
+            if (deferred == null) {
+                deferred = failure;
+            }
+        }
+    }
+
+    /**
+     * Waits for every picture in flight, decoding on the calling thread those no helper has claimed, answering an
+     * interrupt of the call at its units of work.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    public void settleAll() throws InterruptedException {
+        while (!inFlight.isEmpty()) {
+            joinOldestInterruptibly();
         }
     }
 
@@ -798,7 +909,7 @@ public final class HevcDecoderEngine {
      * @param length the NAL unit length in bytes
      */
     private void decodeRbsp(int type, int layerId, int temporalId, byte[] data, int offset, int length)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var size = unescape(data, offset + 2, length - 2);
         reader.init(rbsp, 0, size);
         switch (type) {
@@ -1043,7 +1154,7 @@ public final class HevcDecoderEngine {
      * @param temporalId the temporal identifier
      * @param size the unescaped payload size in {@link #rbsp}
      */
-    private void slice(int type, int layerId, int temporalId, int size) throws MediaException {
+    private void slice(int type, int layerId, int temporalId, int size) throws MediaException, InterruptedException {
         var state = layer(layerId);
         var sameLayer = current != null && currentLayer == state;
         var header = HevcSliceHeader.parse(reader, type, temporalId, ppsTable, spsTable,
@@ -2974,14 +3085,15 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Starts the job of the picture that has received all its slices, then decodes on the
-     * calling thread the oldest started pictures that no helper is free to claim.
+     * Starts the job of the picture that has received all its slices; the next
+     * {@link #finishPictureInterruptibly()} decodes on the calling thread the oldest started pictures that no helper
+     * is free to claim.
      *
      * @param job the decoding of the next picture
-     * @implNote This implementation asks {@link ParallelBands#idle()}, not
-     * {@link ParallelBands#available()}: a picture has to be decoded anyway, so only a
-     * busy set of helpers, not the load of other operations, is a reason for the caller
-     * to stop parsing ahead and decode it itself.
+     * @implNote This implementation leaves to {@link #finishPictureInterruptibly()}, which asks
+     * {@link ParallelBands#idle()}, not {@link ParallelBands#available()}, whether the caller decodes a picture
+     * itself: a picture has to be decoded anyway, so only a busy set of helpers, not the load of other operations,
+     * is a reason for the caller to stop parsing ahead and decode it itself.
      */
     private void startJob(PictureJob job) {
         while (inFlight.size() >= threads) {
@@ -2989,9 +3101,6 @@ public final class HevcDecoderEngine {
         }
         inFlight.addLast(job);
         job.start();
-        while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
-            joinOldest();
-        }
         retireFinishedJobs();
     }
 
@@ -3183,16 +3292,15 @@ public final class HevcDecoderEngine {
      * Makes the pictures bumped out of the decoded picture buffer due, in output order,
      * as their decoding finishes.
      *
-     * @param wait whether to wait for every queued picture; otherwise the call waits only while
-     * more pictures are queued than threads decode, and returns at the first picture
-     * still being decoded
+     * @param wait whether to wait for every queued picture; otherwise the call returns at the first picture still
+     * being decoded, and {@link #settleOutput()} waits while more pictures are queued than threads decode
      */
     private void drainOutput(boolean wait) {
         while (!outputQueue.isEmpty()) {
             var frame = outputQueue.peekFirst();
             var alpha = frame.alpha;
             if (!frame.isDone() || alpha != null && !alpha.isDone()) {
-                if (!wait && outputQueue.size() <= threads) {
+                if (!wait) {
                     return;
                 }
                 awaitFrame(frame);
@@ -3236,15 +3344,14 @@ public final class HevcDecoderEngine {
         var sps = frame.sps;
         var job = currentJob;
         currentJob = null;
-        if (checkHashes && pendingHash >= 0 && hashVerifiable) {
-            job.hashType = pendingHash;
-            job.hash = new byte[][]{state.sei.hash[0].clone(), state.sei.hash[1].clone(), state.sei.hash[2].clone()};
-        }
+        prepareHash(job, state);
         MediaException failure = null;
         if (parallel) {
             startJob(job);
         } else {
-            job.run();
+            if (!job.isDone()) {
+                job.run();
+            }
             failure = job.error();
             statePool.addAll(Arrays.asList(job.states));
             recycleInterLayers(job);
@@ -3289,9 +3396,9 @@ public final class HevcDecoderEngine {
      * Finishes the current picture at the end of an access unit, for packets that each hold one
      * whole access unit.
      */
-    public void endAccessUnit() throws MediaException {
+    public void endAccessUnit() throws MediaException, InterruptedException {
         try {
-            finishPicture();
+            finishPictureInterruptibly();
             endAccessUnitPictures();
         } catch (MediaException failure) {
             if (deferred == null) {
