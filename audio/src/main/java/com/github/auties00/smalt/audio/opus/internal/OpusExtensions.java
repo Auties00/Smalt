@@ -408,7 +408,21 @@ public final class OpusExtensions {
      * @return the count
      */
     public static int count(byte[] data, int offset, int len, int nbFrames) {
-        var iterator = new Iterator();
+        return count(new Iterator(), data, offset, len, nbFrames);
+    }
+
+    /**
+     * Counts the extensions of a padding area as {@link #count(byte[], int, int, int)} does, with an iterator the
+     * caller keeps, so that a caller on a per-packet path allocates nothing.
+     *
+     * @param iterator the iterator, reinitialized
+     * @param data the buffer
+     * @param offset the index of the padding area
+     * @param len its length
+     * @param nbFrames the number of frames of the packet
+     * @return the count
+     */
+    public static int count(Iterator iterator, byte[] data, int offset, int len, int nbFrames) {
         iterator.init(data, offset, len, nbFrames);
         var count = 0;
         while (iterator.next(null) > 0) {
@@ -436,9 +450,33 @@ public final class OpusExtensions {
      */
     public static int parse(byte[] data, int offset, int len, int nbFrames, int[] ids, int[] frames, int[] offsets,
                             int[] lengths, int first, int capacity) {
-        var iterator = new Iterator();
+        return parse(new Iterator(), new Extension(), data, offset, len, nbFrames, ids, frames, offsets, lengths, first,
+                capacity);
+    }
+
+    /**
+     * Lists the extensions of a padding area as {@link #parse(byte[], int, int, int, int[], int[], int[], int[], int,
+     * int)} does, with an iterator and an extension the caller keeps, so that a caller on a per-packet path allocates
+     * nothing.
+     *
+     * @param iterator the iterator, reinitialized
+     * @param ext receives each extension in turn
+     * @param data the buffer
+     * @param offset the index of the padding area
+     * @param len its length
+     * @param nbFrames the number of frames of the packet
+     * @param ids receives the extension ids
+     * @param frames receives the frame of each extension
+     * @param offsets receives the payload index of each extension
+     * @param lengths receives the payload length of each extension
+     * @param first the index of the first array entry to fill
+     * @param capacity the number of entries available from {@code first}
+     * @return the number of extensions listed, {@code OPUS_INVALID_PACKET} if the area is malformed or
+     * {@code OPUS_BUFFER_TOO_SMALL} if the arrays are too short
+     */
+    public static int parse(Iterator iterator, Extension ext, byte[] data, int offset, int len, int nbFrames,
+                            int[] ids, int[] frames, int[] offsets, int[] lengths, int first, int capacity) {
         iterator.init(data, offset, len, nbFrames);
-        var ext = new Extension();
         var count = 0;
         for (;; count++) {
             var ret = iterator.next(ext);
@@ -545,11 +583,40 @@ public final class OpusExtensions {
         if (nbFrames > OpusPacket.MAX_FRAMES) {
             return OPUS_BAD_ARG;
         }
-        var frameMinIdx = new int[nbFrames];
-        var frameMaxIdx = new int[nbFrames];
-        var frameRepeatIdx = new int[nbFrames];
+        return generate(out, outOffset, len, buffers, ids, frames, offsets, lengths, count, nbFrames, pad,
+                new int[nbFrames], new int[nbFrames], new int[nbFrames]);
+    }
+
+    /**
+     * Writes the extensions as {@link #generate(byte[], int, int, byte[][], int[], int[], int[], int[], int, int,
+     * boolean)} does, with three scratch arrays of at least {@code nbFrames} entries the caller keeps, so that a
+     * caller on a per-packet path allocates nothing.
+     *
+     * @param out the buffer to write, or {@code null} to only measure
+     * @param outOffset the index of the first byte to write
+     * @param len the space available
+     * @param buffers the buffer holding the payload of each extension
+     * @param ids the extension ids, from 3 to 127
+     * @param frames the frame of each extension, below {@code nbFrames}
+     * @param offsets the payload index of each extension in its buffer
+     * @param lengths the payload length of each extension; 0 or 1 for ids below 32
+     * @param count the number of extensions
+     * @param nbFrames the number of frames of the packet, at most 48
+     * @param pad whether to fill the whole of {@code len}
+     * @param frameMinIdx scratch: the first extension of each frame
+     * @param frameMaxIdx scratch: the end of the extensions of each frame
+     * @param frameRepeatIdx scratch: the next extension of each frame a repeat indicator covers
+     * @return the number of bytes written, or {@code OPUS_BAD_ARG} or {@code OPUS_BUFFER_TOO_SMALL}
+     */
+    public static int generate(byte[] out, int outOffset, int len, byte[][] buffers, int[] ids, int[] frames,
+                               int[] offsets, int[] lengths, int count, int nbFrames, boolean pad, int[] frameMinIdx,
+                               int[] frameMaxIdx, int[] frameRepeatIdx) {
+        if (nbFrames > OpusPacket.MAX_FRAMES) {
+            return OPUS_BAD_ARG;
+        }
         // Bounds of each frame's extensions, so that the work is linear when they come in frame order.
-        java.util.Arrays.fill(frameMinIdx, count);
+        java.util.Arrays.fill(frameMinIdx, 0, nbFrames, count);
+        java.util.Arrays.fill(frameMaxIdx, 0, nbFrames, 0);
         for (var i = 0; i < count; i++) {
             var f = frames[i];
             if (f < 0 || f >= nbFrames) {

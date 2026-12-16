@@ -15,7 +15,6 @@ import com.github.auties00.smalt.audio.voice.internal.agc2.ClippingPredictor;
 import com.github.auties00.smalt.audio.voice.internal.agc2.LevelController;
 import com.github.auties00.smalt.audio.voice.internal.agc2.VoiceActivityDetector;
 import com.github.auties00.smalt.audio.voice.internal.ns.NoiseSuppressor;
-import com.github.auties00.smalt.internal.simd.Simd;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -65,9 +64,10 @@ import java.util.OptionalInt;
  *
  * @implNote This implementation follows WebRTC's {@code AudioProcessingImpl}, with AEC3 in its
  * default configuration, in the order of {@code ProcessCaptureStreamLocked}. It flushes tiny values
- * to zero (see the note in the class body) and, with the Vector API, sums the delay estimator of
- * the standard echo canceller in another order, so its output matches the reference in quality,
- * not bit for bit; without both it reproduces the reference built for WebAssembly bit for bit.
+ * to zero (see the note in the class body) and sums the delay estimator of the standard echo
+ * canceller in another order, so its output matches the reference in quality, not bit for bit; with
+ * neither it reproduces the reference built for WebAssembly bit for bit. The output is the same with
+ * and without the Vector API.
  */
 public final class VoiceProcessor {
     /*
@@ -388,7 +388,7 @@ public final class VoiceProcessor {
      * @param options the stages to run and their settings
      */
     public VoiceProcessor(VoiceProcessorOptions options) {
-        this(options, Simd.ENABLED, true);
+        this(options, true, true);
     }
 
     /**
@@ -396,7 +396,8 @@ public final class VoiceProcessor {
      * kernels and whether tiny values are flushed.
      *
      * @param options the stages to run and their settings
-     * @param vectorize whether the Vector API kernels are used
+     * @param vectorize whether the Vector API kernels are used, or, without the Vector API, their scalar
+     * twins, which sum in the same order
      * @param flushTiny whether tiny input samples and filter states are zeroed; the processor
      * reproduces the reference bit for bit only when neither this nor {@code vectorize} is set
      */

@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.audio.voice;
 
 import com.github.auties00.smalt.testkit.Skip;
-import com.github.auties00.smalt.internal.simd.Simd;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -562,7 +561,6 @@ class VoiceProcessorTest {
         @ValueSource(booleans = {false, true})
         @DisplayName("cancels at least 40 dB of echo at every delay, across a path change and under drift")
         void echoReturnLossEnhancement(boolean vectorize) {
-            Skip.unless(!vectorize || Simd.ENABLED, "simd:disabled", "Vector API not enabled");
             for (var scenario : VoiceScenarios.suite(SECONDS)) {
                 if (scenario.name().equals("noise only") || scenario.name().equals("silence")) {
                     continue;
@@ -573,9 +571,8 @@ class VoiceProcessorTest {
         }
 
         @Test
-        @DisplayName("the vector kernels cancel the echo within 1 dB of the scalar ones")
+        @DisplayName("the vector kernels, or their scalar twins, cancel the echo within 1 dB of the reference ones")
         void vectorMatchesScalar() {
-            Skip.unlessVector(Simd.ENABLED);
             for (var delay : new int[]{20, 250, 500}) {
                 var scenario = VoiceScenarios.farEndOnly(SECONDS, delay);
                 var scalar = medianErle(scenario, process(new VoiceProcessor(VoiceProcessorOptions.forVoip(), false, true), scenario));
@@ -831,7 +828,6 @@ class VoiceProcessorTest {
         @MethodSource("com.github.auties00.smalt.audio.voice.VoiceProcessorTest#stageCombinations")
         @DisplayName("NaN, infinite and full-scale samples keep the output finite and in range")
         void hostileSamples(String name, boolean vectorize) {
-            Skip.unless(!vectorize || Simd.ENABLED, "simd:disabled", "Vector API not enabled");
             var options = STAGES.get(name);
             var processor = new VoiceProcessor(options, vectorize, true);
             processor.setAnalogLevel(128);
@@ -909,7 +905,6 @@ class VoiceProcessorTest {
         @MethodSource("com.github.auties00.smalt.audio.voice.VoiceProcessorTest#stageCombinations")
         @DisplayName("allocates nothing per frame in steady state")
         void steadyState(String name, boolean vectorize) throws Exception {
-            Skip.unless(!vectorize || Simd.ENABLED, "simd:disabled", "Vector API not enabled");
             Object threads;
             Method allocated;
             try {

@@ -353,14 +353,29 @@ final class CameraDevices {
                     arena.allocateFrom(id, StandardCharsets.UTF_16LE)), "IMFAttributes::SetString");
             var hr = MediaFoundation.createDeviceSource(attributes, slot);
             if (hr < 0) {
-                var message = "cannot open the camera " + id;
-                throw hr == E_FILE_NOT_FOUND || hr == E_PATH_NOT_FOUND
-                        ? new CaptureException.DeviceUnavailable(message + ": it is not connected")
-                        : Com.failure("MFCreateDeviceSource", message, hr);
+                throw openFailure(id, hr, hr == Com.E_ACCESSDENIED && DeviceLocation.missing(id));
             }
             return slot.get(ADDRESS, 0);
         } finally {
             Com.release(attributes);
         }
+    }
+
+    /**
+     * Builds the failure of opening a camera by its symbolic link.
+     *
+     * <p>Where the user or a policy denies cameras, Media Foundation answers {@code E_ACCESSDENIED} for every link,
+     * one that names no device included; only the configuration manager then tells that the device is missing.
+     *
+     * @param id the camera's symbolic link
+     * @param result the {@code HRESULT} of {@code MFCreateDeviceSource}
+     * @param missing whether the configuration manager reports that no such device is present
+     * @return the exception
+     */
+    static CaptureException openFailure(String id, int result, boolean missing) {
+        var message = "cannot open the camera " + id;
+        return missing || result == E_FILE_NOT_FOUND || result == E_PATH_NOT_FOUND
+                ? new CaptureException.DeviceUnavailable(message + ": it is not connected")
+                : Com.failure("MFCreateDeviceSource", message, result);
     }
 }

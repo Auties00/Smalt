@@ -74,6 +74,21 @@ public final class Repacketizer {
     private final OpusPacket.Layout layout = new OpusPacket.Layout();
 
     /**
+     * The iterator and extension scratch that read the extensions of the input packets' padding, kept so that an
+     * output packet allocates nothing.
+     */
+    private final OpusExtensions.Iterator extensionIterator = new OpusExtensions.Iterator();
+    private final OpusExtensions.Extension extensionScratch = new OpusExtensions.Extension();
+
+    /**
+     * The per-frame scratch of {@link OpusExtensions#generate(byte[], int, int, byte[][], int[], int[], int[], int[],
+     * int, int, boolean, int[], int[], int[])}.
+     */
+    private final int[] frameMinIdx = new int[OpusPacket.MAX_FRAMES];
+    private final int[] frameMaxIdx = new int[OpusPacket.MAX_FRAMES];
+    private final int[] frameRepeatIdx = new int[OpusPacket.MAX_FRAMES];
+
+    /**
      * The copy of the packet {@link #pad} reads its frames from, grown to the longest packet padded.
      */
     private byte[] padCopy = new byte[0];
@@ -234,7 +249,8 @@ public final class Repacketizer {
         // The padding of an input packet is held by its first frame, which may precede begin.
         for (var i = 0; i < end; i++) {
             if (paddingLen[i] > 0) {
-                var n = OpusExtensions.count(frameData[i], paddings[i], paddingLen[i], paddingNbFrames[i]);
+                var n = OpusExtensions.count(extensionIterator, frameData[i], paddings[i], paddingLen[i],
+                        paddingNbFrames[i]);
                 if (n > 0) {
                     total_ext_count += n;
                 }
@@ -254,8 +270,9 @@ public final class Repacketizer {
             if (paddingLen[i] <= 0) {
                 continue;
             }
-            var frameExtCount = OpusExtensions.parse(frameData[i], paddings[i], paddingLen[i], paddingNbFrames[i],
-                    extIds, extFrames, extOffsets, extLengths, ext_count, total_ext_count - ext_count);
+            var frameExtCount = OpusExtensions.parse(extensionIterator, extensionScratch, frameData[i], paddings[i],
+                    paddingLen[i], paddingNbFrames[i], extIds, extFrames, extOffsets, extLengths, ext_count,
+                    total_ext_count - ext_count);
             if (frameExtCount < 0) {
                 return OPUS_INTERNAL_ERROR;
             }
@@ -328,7 +345,7 @@ public final class Repacketizer {
             var pad_amount = pad ? maxlen - tot_size : 0;
             if (ext_count > 0) {
                 ext_len = OpusExtensions.generate(null, 0, maxlen - tot_size, extData, extIds, extFrames, extOffsets,
-                        extLengths, ext_count, count, false);
+                        extLengths, ext_count, count, false, frameMinIdx, frameMaxIdx, frameRepeatIdx);
                 if (ext_len < 0) {
                     return ext_len;
                 }
@@ -366,7 +383,7 @@ public final class Repacketizer {
         }
         if (ext_len > 0) {
             OpusExtensions.generate(data, off + ext_begin, ext_len, extData, extIds, extFrames, extOffsets,
-                    extLengths, ext_count, count, false);
+                    extLengths, ext_count, count, false, frameMinIdx, frameMaxIdx, frameRepeatIdx);
         }
         for (var i = ones_begin; i < ones_end; i++) {
             data[off + i] = 0x01;

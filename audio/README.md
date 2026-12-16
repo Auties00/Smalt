@@ -363,7 +363,7 @@ Default (`forVoip()`): 16 kHz mono, standard echo canceller, high noise suppress
 - Signals are processed at 16, 32 or 48 kHz; other rates are resampled, adding about 1 ms each way.
 - A resampled float output can ring slightly past full scale near clipping, as in WebRTC.
 - A 48 kHz output of a capture processed at a lower rate drops `preGain` unless a band stage (echo, noise, gain control, high-pass filter) runs, as in WebRTC.
-- Not bit-exact with WebRTC: values under 1e-10 of full scale flush to zero, and the Vector API delay estimator sums in another order.
+- Not bit-exact with WebRTC: values under 1e-10 of full scale flush to zero, and the delay estimator sums in another order, the same on every platform.
 - Render and capture calls must alternate every 10 ms.
 - The standard echo canceller queues up to 1 s of render frames and drops the rest.
 - The standard echo canceller adds 4 ms of delay, noise suppression 6 ms.

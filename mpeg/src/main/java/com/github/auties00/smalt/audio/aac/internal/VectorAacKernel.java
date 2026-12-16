@@ -29,9 +29,11 @@ import jdk.incubator.vector.VectorSpecies;
  * scalar operands, the C2 compiler bound some operations too late to intrinsify them, and they ran
  * on their allocating Java fallback; the Vector API gather does so inside the JDK, so table lookups
  * are scalar (the gathered reconstruction in {@link #distortion} allocated about 7 MB per second of
- * encoded audio). The lane sums are added one lane at a time because the intrinsified
- * {@code reduceLanes(ADD)} adds float lanes in a tree while its fallback adds them in
- * order, which would make results depend on the compilation state.
+ * encoded audio). The reductions keep the eight partial sums of {@link ScalarAacKernel} in the
+ * same order at either width (with 128-bit vectors, two accumulators per block of eight), so their
+ * results do not depend on the vector width, and the lane sums are added one lane at a time because
+ * the intrinsified {@code reduceLanes(ADD)} adds float lanes in a tree while its fallback adds them
+ * in order, which would make results depend on the compilation state.
  */
 final class VectorAacKernel implements AacKernel {
     /**
@@ -352,23 +354,24 @@ final class VectorAacKernel implements AacKernel {
     @Override
     public float distortion(float[] magnitude, float[] power34, int[] scratch, int from, int to, float inverseStep,
                             float step) {
-        var bound = from + FLOATS.loopBound(to - from);
+        var bound = from + ((to - from) & -ScalarAacKernel.PARTIALS);
         var i = from;
         var total = 0.0f;
         if (i < bound) {
             total = distortionFull(magnitude, power34, scratch, from, bound, inverseStep, step);
             i = bound;
         }
-        if (LANES == 8 && to - i >= 4) {
-            total += distortionQuarter(magnitude, power34, i, inverseStep, step);
+        if (to - i >= 4) {
+            total += ScalarAacKernel.distortionQuarter(magnitude, power34, scratch, i, inverseStep, step);
             i += 4;
         }
-        return total + SCALAR.distortion(magnitude, power34, scratch, i, to, inverseStep, step);
+        return total + ScalarAacKernel.distortionTail(magnitude, power34, scratch, i, to, inverseStep, step);
     }
 
     /**
-     * Returns the squared quantization error of the whole vectors of {@code [from, bound)}, one
-     * partial sum per lane added in lane order.
+     * Returns the squared quantization error of the whole blocks of {@code [from, bound)}, one partial
+     * sum per line of a block of {@link ScalarAacKernel#PARTIALS} lines, added in line order to a zero,
+     * as {@link ScalarAacKernel#distortion} adds them.
      *
      * <p>The lines are first quantized with vectors into {@code scratch}, clamped to the
      * dequantization table; the errors are then accumulated from those magnitudes.
@@ -386,7 +389,7 @@ final class VectorAacKernel implements AacKernel {
      * @param quant a work array; its elements in {@code [from, bound)} receive the clamped
      * quantized magnitudes
      * @param from the first line
-     * @param bound the end of the lines, {@code from} plus a multiple of {@link #LANES}
+     * @param bound the end of the lines, {@code from} plus a multiple of {@link ScalarAacKernel#PARTIALS}
      * @param inverseStep the inverse quantizer step
      * @param step the quantizer step
      * @return the squared error
@@ -403,7 +406,7 @@ final class VectorAacKernel implements AacKernel {
         }
         var table = Dequantizer.POW43;
         float s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0, s7 = 0;
-        for (var i = from; i < bound; i += LANES) {
+        for (var i = from; i < bound; i += ScalarAacKernel.PARTIALS) {
             var e0 = magnitude[i] - table[quant[i]] * step;
             var e1 = magnitude[i + 1] - table[quant[i + 1]] * step;
             var e2 = magnitude[i + 2] - table[quant[i + 2]] * step;
@@ -412,62 +415,36 @@ final class VectorAacKernel implements AacKernel {
             s1 += e1 * e1;
             s2 += e2 * e2;
             s3 += e3 * e3;
-            if (LANES == 8) {
-                var e4 = magnitude[i + 4] - table[quant[i + 4]] * step;
-                var e5 = magnitude[i + 5] - table[quant[i + 5]] * step;
-                var e6 = magnitude[i + 6] - table[quant[i + 6]] * step;
-                var e7 = magnitude[i + 7] - table[quant[i + 7]] * step;
-                s4 += e4 * e4;
-                s5 += e5 * e5;
-                s6 += e6 * e6;
-                s7 += e7 * e7;
-            }
+            var e4 = magnitude[i + 4] - table[quant[i + 4]] * step;
+            var e5 = magnitude[i + 5] - table[quant[i + 5]] * step;
+            var e6 = magnitude[i + 6] - table[quant[i + 6]] * step;
+            var e7 = magnitude[i + 7] - table[quant[i + 7]] * step;
+            s4 += e4 * e4;
+            s5 += e5 * e5;
+            s6 += e6 * e6;
+            s7 += e7 * e7;
         }
-        var total = (((0.0f + s0) + s1) + s2) + s3;
-        if (LANES == 8) {
-            total = (((total + s4) + s5) + s6) + s7;
-        }
-        return total;
-    }
-
-    /**
-     * Returns the squared quantization error of the four lines at {@code i}, added in lane order.
-     *
-     * @param magnitude the magnitudes
-     * @param power34 the magnitudes raised to 3/4
-     * @param i the first line
-     * @param inverseStep the inverse quantizer step
-     * @param step the quantizer step
-     * @return the squared error
-     */
-    private static float distortionQuarter(float[] magnitude, float[] power34, int i, float inverseStep, float step) {
-        var table = Dequantizer.POW43;
-        var limit = Dequantizer.POW43_SIZE - 1;
-        var rounding = Quantization.ROUNDING;
-        var e0 = magnitude[i] - table[Math.min((int) (power34[i] * inverseStep + rounding), limit)] * step;
-        var e1 = magnitude[i + 1] - table[Math.min((int) (power34[i + 1] * inverseStep + rounding), limit)] * step;
-        var e2 = magnitude[i + 2] - table[Math.min((int) (power34[i + 2] * inverseStep + rounding), limit)] * step;
-        var e3 = magnitude[i + 3] - table[Math.min((int) (power34[i + 3] * inverseStep + rounding), limit)] * step;
-        return (((0.0f + e0 * e0) + e1 * e1) + e2 * e2) + e3 * e3;
+        return (((((((0.0f + s0) + s1) + s2) + s3) + s4) + s5) + s6) + s7;
     }
 
     @Override
     public float energy(float[] x, int from, int to) {
-        var bound = from + FLOATS.loopBound(to - from);
+        var bound = from + ((to - from) & -ScalarAacKernel.PARTIALS);
         var total = 0.0f;
         if (from < bound) {
-            total = energyFull(x, from, bound);
+            total = LANES == 8 ? energyFull(x, from, bound) : energyHalves(x, from, bound);
         }
-        return total + SCALAR.energy(x, bound, to);
+        return total + ScalarAacKernel.energyTail(x, bound, to);
     }
 
     /**
-     * Returns the energy of the whole vectors of {@code [from, bound)}, one partial sum per lane
-     * added in lane order, from lane zero upwards to an initial zero.
+     * Returns the energy of the whole blocks of {@code [from, bound)} with vectors of eight lanes,
+     * one partial sum per lane added in lane order to a zero, as {@link ScalarAacKernel#energy} adds
+     * them.
      *
      * @param x the samples
      * @param from the first sample
-     * @param bound the end of the samples, {@code from} plus a multiple of {@link #LANES}
+     * @param bound the end of the samples, {@code from} plus a multiple of {@link ScalarAacKernel#PARTIALS}
      * @return the energy
      */
     private static float energyFull(float[] x, int from, int bound) {
@@ -478,10 +455,32 @@ final class VectorAacKernel implements AacKernel {
         }
         var lanes = FLOAT_VECTOR.cast(sum);
         var total = (((0.0f + lanes.lane(0)) + lanes.lane(1)) + lanes.lane(2)) + lanes.lane(3);
-        if (LANES == 8) {
-            total = (((total + lanes.lane(4)) + lanes.lane(5)) + lanes.lane(6)) + lanes.lane(7);
+        return (((total + lanes.lane(4)) + lanes.lane(5)) + lanes.lane(6)) + lanes.lane(7);
+    }
+
+    /**
+     * Returns the energy of the whole blocks of {@code [from, bound)} with vectors of four lanes, the
+     * first and the last four samples of each block of eight in their own accumulators, so that the
+     * partial sums and their order are those of {@link #energyFull}.
+     *
+     * @param x the samples
+     * @param from the first sample
+     * @param bound the end of the samples, {@code from} plus a multiple of {@link ScalarAacKernel#PARTIALS}
+     * @return the energy
+     */
+    private static float energyHalves(float[] x, int from, int bound) {
+        var low = FloatVector.zero(FLOATS);
+        var high = FloatVector.zero(FLOATS);
+        for (var i = from; i < bound; i += 2 * LANES) {
+            var first = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, x, i));
+            var second = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, x, i + LANES));
+            low = FLOAT_VECTOR.cast(low).lanewise(VectorOperators.ADD, first.lanewise(VectorOperators.MUL, first));
+            high = FLOAT_VECTOR.cast(high).lanewise(VectorOperators.ADD, second.lanewise(VectorOperators.MUL, second));
         }
-        return total;
+        var lows = FLOAT_VECTOR.cast(low);
+        var highs = FLOAT_VECTOR.cast(high);
+        var total = (((0.0f + lows.lane(0)) + lows.lane(1)) + lows.lane(2)) + lows.lane(3);
+        return (((total + highs.lane(0)) + highs.lane(1)) + highs.lane(2)) + highs.lane(3);
     }
 
     @Override
@@ -595,23 +594,24 @@ final class VectorAacKernel implements AacKernel {
 
     @Override
     public float dot(float[] a, int aOffset, float[] b, int bOffset, int length) {
-        var bound = FLOATS.loopBound(length);
+        var bound = length & -ScalarAacKernel.PARTIALS;
         var total = 0.0f;
         if (bound > 0) {
-            total = dotFull(a, aOffset, b, bOffset, bound);
+            total = LANES == 8 ? dotFull(a, aOffset, b, bOffset, bound) : dotHalves(a, aOffset, b, bOffset, bound);
         }
-        return total + SCALAR.dot(a, aOffset + bound, b, bOffset + bound, length - bound);
+        return total + ScalarAacKernel.dotTail(a, aOffset + bound, b, bOffset + bound, length - bound);
     }
 
     /**
-     * Returns the dot product of the whole vectors of the first {@code bound} elements, one partial
-     * sum per lane added in lane order, from lane zero upwards to an initial zero.
+     * Returns the dot product of the whole blocks of the first {@code bound} elements with vectors of
+     * eight lanes, one partial sum per lane added in lane order to a zero, as
+     * {@link ScalarAacKernel#dot} adds them.
      *
      * @param a the first vector
      * @param aOffset the index of the first element of {@code a}
      * @param b the second vector
      * @param bOffset the index of the first element of {@code b}
-     * @param bound the number of elements, a multiple of {@link #LANES}
+     * @param bound the number of elements, a multiple of {@link ScalarAacKernel#PARTIALS}
      * @return the dot product
      */
     private static float dotFull(float[] a, int aOffset, float[] b, int bOffset, int bound) {
@@ -622,9 +622,36 @@ final class VectorAacKernel implements AacKernel {
         }
         var lanes = FLOAT_VECTOR.cast(sum);
         var total = (((0.0f + lanes.lane(0)) + lanes.lane(1)) + lanes.lane(2)) + lanes.lane(3);
-        if (LANES == 8) {
-            total = (((total + lanes.lane(4)) + lanes.lane(5)) + lanes.lane(6)) + lanes.lane(7);
+        return (((total + lanes.lane(4)) + lanes.lane(5)) + lanes.lane(6)) + lanes.lane(7);
+    }
+
+    /**
+     * Returns the dot product of the whole blocks of the first {@code bound} elements with vectors of
+     * four lanes, the first and the last four products of each block of eight in their own
+     * accumulators, so that the partial sums and their order are those of {@link #dotFull}.
+     *
+     * @param a the first vector
+     * @param aOffset the index of the first element of {@code a}
+     * @param b the second vector
+     * @param bOffset the index of the first element of {@code b}
+     * @param bound the number of elements, a multiple of {@link ScalarAacKernel#PARTIALS}
+     * @return the dot product
+     */
+    private static float dotHalves(float[] a, int aOffset, float[] b, int bOffset, int bound) {
+        var low = FloatVector.zero(FLOATS);
+        var high = FloatVector.zero(FLOATS);
+        for (var i = 0; i < bound; i += 2 * LANES) {
+            var first = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, a, aOffset + i))
+                    .lanewise(VectorOperators.MUL, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, b, bOffset + i)));
+            var second = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, a, aOffset + i + LANES))
+                    .lanewise(VectorOperators.MUL, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, b,
+                            bOffset + i + LANES)));
+            low = FLOAT_VECTOR.cast(low).lanewise(VectorOperators.ADD, first);
+            high = FLOAT_VECTOR.cast(high).lanewise(VectorOperators.ADD, second);
         }
-        return total;
+        var lows = FLOAT_VECTOR.cast(low);
+        var highs = FLOAT_VECTOR.cast(high);
+        var total = (((0.0f + lows.lane(0)) + lows.lane(1)) + lows.lane(2)) + lows.lane(3);
+        return (((total + highs.lane(0)) + highs.lane(1)) + highs.lane(2)) + highs.lane(3);
     }
 }

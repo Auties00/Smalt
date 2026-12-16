@@ -81,7 +81,9 @@ Tab-separated: the row id, the module, the sets (`ab`, `alloc`), what it needs (
 runs the oracle tools of `tools/testdata`), the least number of warm-up iterations its cases need (`-`, or a number
 for a workload the JIT takes longer to compile, such as the AV1 encoder, whose JVMs keep allocating from kernels
 not yet compiled for 5 to more than 12 seconds), the JMH include regex, and the parameters (`-`, or
-`name=v1,v2;name=v1`). Every combination of the parameter values is a case of its own, so that base and head run
+`name=v1,v2;name=v1`). An optional last field holds JVM options that both trees run the row with, such as
+`-Dsmalt.simd=false`; the report names them after the benchmark, so that a row with them stays apart from one without.
+Every combination of the parameter values is a case of its own, so that base and head run
 next to each other for each. Inputs must be synthetic or made with the oracle tools, so that both trees, and every
 run, see the same data; the alloc set must not need the oracle tools, which pull requests do not install. A new hot
 path joins `JitWorkload` and the `hot-paths` row; a new row picks the parameters that matter rather than every

@@ -16,8 +16,8 @@ Usage:
 
 The benchmarks are JMH classes in each module's test sources. tools/bench/benchmarks.tsv selects the curated rows:
 a module, the sets the row belongs to (ab, alloc), the tools its setup needs, the least number of warm-up
-iterations its cases need, a JMH include regex and the parameter values to run (each combination is a case of its
-own).
+iterations its cases need, a JMH include regex, the parameter values to run (each combination is a case of its
+own) and, optionally, JVM options both trees run the row with.
 
 ab runs every case in both trees one JMH fork at a time, alternating which tree goes first (A B, then B A), so that
 drift of the runner (another tenant, thermal state, a different boost clock) hits both; it then compares the
@@ -106,7 +106,7 @@ def escape_command(text, property_value=False):
 class Row:
     """One row of benchmarks.tsv."""
 
-    def __init__(self, row_id, module, sets, needs, warmup, include, params):
+    def __init__(self, row_id, module, sets, needs, warmup, include, params, jvm=''):
         self.id = row_id
         self.module = module
         self.sets = sets
@@ -114,6 +114,7 @@ class Row:
         self.warmup = warmup
         self.include = include
         self.params = params
+        self.jvm = jvm
 
     def cases(self):
         """Returns the parameter combinations of the row, each a list of (name, value), in manifest order."""
@@ -130,9 +131,12 @@ def parse_manifest(text, source='benchmarks.tsv'):
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         fields = line.split('\t')
-        if len(fields) != 7:
-            raise BenchError('%s:%d: expected 7 tab-separated fields, found %d' % (source, number, len(fields)))
-        row_id, module, sets, needs, warmup, include, params = (field.strip() for field in fields)
+        if len(fields) not in (7, 8):
+            raise BenchError('%s:%d: expected 7 or 8 tab-separated fields, found %d' % (source, number, len(fields)))
+        row_id, module, sets, needs, warmup, include, params = (field.strip() for field in fields[:7])
+        jvm = fields[7].strip() if len(fields) == 8 else ''
+        if len(fields) == 8 and any(not option.startswith('-') for option in shlex.split(jvm) or ['']):
+            raise BenchError('%s:%d: the last field must hold JVM options' % (source, number))
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', row_id) or row_id in seen:
             raise BenchError('%s:%d: bad or duplicate row id %r' % (source, number, row_id))
         seen.add(row_id)
@@ -151,7 +155,7 @@ def parse_manifest(text, source='benchmarks.tsv'):
         except re.error as error:
             raise BenchError('%s:%d: bad include regex: %s' % (source, number, error))
         rows.append(Row(row_id, module, set_list, need_list, 0 if warmup == '-' else int(warmup), include,
-                        parse_params(params, source, number)))
+                        parse_params(params, source, number), jvm))
     return rows
 
 
@@ -190,6 +194,11 @@ def result_key(benchmark, params):
     if not params:
         return benchmark
     return benchmark + ' ' + ' '.join('%s=%s' % (name, params[name]) for name in sorted(params))
+
+
+def option_key(key, jvm):
+    """Returns the key of a result of a row with JVM options, which other rows may run without them."""
+    return '%s [%s]' % (key, jvm) if jvm else key
 
 
 def nanos_per_op(score, unit):
@@ -358,7 +367,7 @@ def classpath(tree, module):
 
 
 def jmh_command(java, jvm_args, cp, row, case, settings, result_file, profile_gc=False):
-    command = list(java) + list(jvm_args) + ['-cp', cp, 'org.openjdk.jmh.Main', row.include]
+    command = list(java) + list(jvm_args) + shlex.split(row.jvm) + ['-cp', cp, 'org.openjdk.jmh.Main', row.include]
     for name, value in case:
         command += ['-p', '%s=%s' % (name, value)]
     command += ['-f', '1', '-wi', str(max(settings.warmup, row.warmup)), '-w', '%ss' % settings.time,
@@ -486,14 +495,15 @@ def run_ab(args):
             'forks': args.forks, 'warmup': args.warmup, 'iterations': args.iterations, 'time': args.time,
             'jvm_args': ' '.join(jvm_args), 'base_args': args.base_args or '', 'head_args': args.head_args or '',
             'environment': environment(java), 'failures': failures, 'notes': notes,
-            'cases': [[row.id, index] for row, index, _ in cases]}
+            'cases': [[row.id, index] for row, index, _ in cases],
+            'row_jvm': {row.id: row.jvm for row in rows if row.jvm}}
     with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as handle:
         json.dump(meta, handle, indent=1)
     return finish_ab(out, args)
 
 
-def collect_ab(out):
-    """Reads the per-fork results of an ab run.
+def collect_ab(out, row_jvm):
+    """Reads the per-fork results of an ab run; row_jvm holds the JVM options of the rows that have some.
 
     Returns key -> side -> list of ns/op, and key -> the (row id, case index) pairs whose files reported it.
     """
@@ -510,6 +520,7 @@ def collect_ab(out):
                     continue
                 index = int(name.split('-', 1)[0])
                 for key, entry in read_results(os.path.join(row_directory, name)).items():
+                    key = option_key(key, row_jvm.get(row_id))
                     samples.setdefault(key, {'base': [], 'head': []})[side].append(entry['nanos'])
                     origins.setdefault(key, set()).add((row_id, index))
     return samples, origins
@@ -522,7 +533,7 @@ def finish_ab(out, args):
         raise BenchError('%s holds no ab run (no meta.json)' % out)
     with open(path, encoding='utf-8') as handle:
         meta = json.load(handle)
-    samples, origins = collect_ab(out)
+    samples, origins = collect_ab(out, meta.get('row_jvm', {}))
     failed = {(failure['side'], failure['row'], failure['index']) for failure in meta['failures']}
     comparisons = []
     for key in sorted(samples):
@@ -683,7 +694,7 @@ def measure_alloc(side, row, case, args, java, jvm_args, cp, out, attempt):
     for key, entry in results.items():
         if entry['alloc'] is None:
             raise BenchError('%s reported no gc.alloc.rate.norm' % key)
-        values[key] = min(entry['alloc'])
+        values[option_key(key, row.jvm)] = min(entry['alloc'])
     return ok, values, os.path.relpath(stem + '.log', out)
 
 
