@@ -688,7 +688,7 @@ class FuzzSeedWriter {
                 "multilayer");
         // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth;
         // output layer set 1 of the spatially scalable stream is refused, its base layer decoded instead
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-2x.bin", FuzzPackets.video(2, 128, 96, null,
+        write(MpegFuzzTest.class, "hevcLayers", "refused-shvc-2x.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("shvc-2x-ld.hevc")), 8)));
         write(MpegFuzzTest.class, "hevcLayers", "valid-mvhevc.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("mvhevc-ld.hevc")), 6)));
