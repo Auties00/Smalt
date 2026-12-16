@@ -111,8 +111,10 @@ class MatroskaTrackOperationTest {
         assertTrue(probe.streams().get(1).get("tag:stereo_mode").startsWith("right"), probe.streams().get(1).fields()
                 .toString());
         Oracle.assume(Oracle.Tool.MKVINFO);
-        var info = new String(Oracle.run(Oracle.Tool.MKVINFO, Duration.ofMinutes(1),
-                List.of("--ui-language", "en", saved.toString())), StandardCharsets.UTF_8);
+        var arguments = new ArrayList<>(englishInterface());
+        arguments.add(saved.toString());
+        var info = new String(Oracle.run(Oracle.Tool.MKVINFO, Duration.ofMinutes(1), arguments),
+                StandardCharsets.UTF_8);
         // mkvinfo 102.0 names the elements without printing their values
         assertEquals(2, count(info, "TrackOperation;"), info);
         assertEquals(1, count(info, "TrackCombinePlanes;"), info);
@@ -120,6 +122,22 @@ class MatroskaTrackOperationTest {
         assertEquals(2, count(info, "TrackPlaneType;"), info);
         assertEquals(1, count(info, "TrackJoinBlocks;"), info);
         assertEquals(2, count(info, "TrackJoinUID;"), info);
+    }
+
+    /**
+     * Returns the options that make mkvinfo name the elements in English: the translation its {@code --ui-language
+     * list} calls English, whose code differs between builds ({@code en} on Windows; the Linux builds refuse it), or
+     * none, for a build that lists no English translation and prints English unless the locale names another.
+     */
+    private static List<String> englishInterface() throws IOException {
+        var list = new String(Oracle.run(Oracle.Tool.MKVINFO, Duration.ofMinutes(1),
+                List.of("--ui-language", "list")), StandardCharsets.UTF_8);
+        return list.lines()
+                .map(String::strip)
+                .filter(line -> line.endsWith("(English)") && line.indexOf(' ') > 0)
+                .map(line -> List.of("--ui-language", line.substring(0, line.indexOf(' '))))
+                .findFirst()
+                .orElse(List.of());
     }
 
     /**

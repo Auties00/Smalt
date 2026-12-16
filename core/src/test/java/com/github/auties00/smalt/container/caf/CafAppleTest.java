@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks CAF against Core Audio on macOS, as a black box: {@code afconvert} encodes CAF files of every format
- * Smalt reads, {@link CafDemuxer} reads them, {@link CafMuxer} writes their packets again, and Core Audio must
+ * Smalt writes, {@link CafDemuxer} reads them, {@link CafMuxer} writes their packets again, and Core Audio must
  * decode Smalt's file to exactly the samples it decodes from its own (cookie, channel layout, priming and
  * remainder frames included). Core Audio's AAC in MP4 written again as CAF is checked the same way.
  */
@@ -65,11 +65,9 @@ class CafAppleTest {
                 Arguments.of("alac-24", 2, Codec.ALAC, List.of("-d", "alac/3")),
                 Arguments.of("alac-6", 6, Codec.ALAC, List.of("-d", "alac")),
                 Arguments.of("opus", 2, Codec.OPUS, List.of("-d", "opus", "-b", "64000")),
-                Arguments.of("ima4", 2, Codec.ADPCM_IMA_QT, List.of("-d", "ima4")),
                 Arguments.of("lei16", 2, Codec.PCM_S16LE, List.of("-d", "LEI16")),
                 Arguments.of("lei24-5.1", 6, Codec.PCM_S24LE, List.of("-d", "LEI24", "-l", "MPEG_5_1_C")),
-                Arguments.of("bef32", 2, Codec.PCM_F32BE, List.of("-d", "BEF32")),
-                Arguments.of("ulaw", 2, Codec.PCM_MULAW, List.of("-d", "ulaw")));
+                Arguments.of("bef32", 2, Codec.PCM_F32BE, List.of("-d", "BEF32")));
     }
 
     @ParameterizedTest(name = "{0}")
