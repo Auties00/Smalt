@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.jxl.internal.header.FrameHeader;
 import com.github.auties00.smalt.image.jxl.internal.header.ImageHeader;
 import com.github.auties00.smalt.image.jxl.internal.modular.ModularChannel;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
 import java.util.List;
@@ -183,8 +184,10 @@ public final class FrameRenderer {
      * @param frame the frame header
      * @return the converted image: {@code result}, or a new image with one color channel when the
      * output is gray
+     * @throws InterruptedException if the call was interrupted; {@code result} is then partly converted
      */
-    public static FrameImage transformColor(FrameImage result, ImageHeader image, FrameHeader frame) {
+    public static FrameImage transformColor(FrameImage result, ImageHeader image, FrameHeader frame)
+            throws InterruptedException {
         return transformColor(result, image, frame, false);
     }
 
@@ -199,9 +202,10 @@ public final class FrameRenderer {
      * luminance for a gray image) before its transfer function, as {@link SpotColors#mix} blends them
      * @return the converted image: {@code result}, or a new image with one color channel when the
      * output is gray
+     * @throws InterruptedException if the call was interrupted; {@code result} is then partly converted
      */
     public static FrameImage transformColor(FrameImage result, ImageHeader image, FrameHeader frame,
-                                            boolean spotsLinear) {
+                                            boolean spotsLinear) throws InterruptedException {
         if (result.colorTransformed) {
             return result;
         }
@@ -215,7 +219,8 @@ public final class FrameRenderer {
         } else if (image.xybEncoded() && result.colorChannels == 3) {
             var target = ColorConverter.xybTarget(image);
             var gray = target.colorSpace() == ColorEncoding.GRAY;
-            Runnable spots = spotsLinear ? () -> SpotColors.mix(result.planes, gray ? 1 : 3, 3, length, image) : null;
+            ParallelBands.InterruptibleAction<RuntimeException> spots = spotsLinear
+                    ? () -> SpotColors.mix(result.planes, gray ? 1 : 3, 3, length, image) : null;
             var channels = ColorConverter.xybToTarget(result.planes, length, image, target, spots);
             if (channels == 1) {
                 out = reduceToGray(result, 0);

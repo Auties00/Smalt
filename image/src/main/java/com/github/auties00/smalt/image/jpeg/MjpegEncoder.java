@@ -291,8 +291,9 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param quality the quality, from 0 to 100
      * @param app0 the {@code APP0} payload, or {@code null} for the JFIF one
      * @return the image
+     * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeImage(Picture picture, int quality, byte[] app0) {
+    private byte[] encodeImage(Picture picture, int quality, byte[] app0) throws InterruptedException {
         try {
             return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
                     options.restartInterval(), app0, options.huffmanTables(), options.threads());
@@ -310,8 +311,9 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param picture the frame to split into fields
      * @param quality the quality, from 0 to 100
      * @return the two images, concatenated
+     * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeFields(Picture picture, int quality) {
+    private byte[] encodeFields(Picture picture, int quality) throws InterruptedException {
         Picture source;
         try {
             source = picture instanceof ChannelPicture channels ? ImageOps.toRgba(channels) : picture;

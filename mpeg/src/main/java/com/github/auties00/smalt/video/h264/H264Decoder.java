@@ -944,6 +944,7 @@ public final class H264Decoder implements VideoDecoder {
             return;
         }
         engine.settle();
+        engine.prepare(data, offset, length);
         ParallelBands.checkStop();
         // the engine takes the unit; an interrupt inside it pauses a slice, which the next settle() continues
         fed = reached;

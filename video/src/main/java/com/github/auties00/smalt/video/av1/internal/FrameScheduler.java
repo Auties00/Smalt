@@ -268,11 +268,7 @@ final class FrameScheduler {
      * @throws Error if a task of the frame failed with one
      */
     void awaitUninterruptibly(FrameJob job) {
-        try {
-            awaitDone(job, false);
-        } catch (InterruptedException impossible) {
-            throw new AssertionError("an uninterruptible wait threw", impossible);
-        }
+        Uninterruptible.run(() -> awaitDone(job, false));
         rethrowBug(job);
     }
 
@@ -303,14 +299,12 @@ final class FrameScheduler {
                 }
                 waiting++;
                 try {
-                    if (interruptible) {
-                        changed.awaitNanos(STOP_POLL_NANOS);
-                    } else {
+                    if (!interruptible) {
                         changed.awaitUninterruptibly();
+                    } else if (Uninterruptible.awaitNanos(changed, STOP_POLL_NANOS)) {
+                        // seen by the check at the top of the loop, which requests the stop of the call's work
+                        Uninterruptible.restore(true);
                     }
-                } catch (InterruptedException interrupted) {
-                    // seen by the check at the top of the loop, which requests the stop of the call's work
-                    Uninterruptible.restore(true);
                 } finally {
                     waiting--;
                 }
@@ -407,7 +401,7 @@ final class FrameScheduler {
     /**
      * Records the end of a worker loop, or that it will never run; called with the lock held.
      *
-     * @param loop the loop
+     * @param loop the worker loop that ended or will never run
      */
     private void endLoop(Loop loop) {
         loop.ended = true;
@@ -424,7 +418,7 @@ final class FrameScheduler {
      * until the queue is empty would hold its helper thread for the whole stream, and the work
      * that other codecs and decoders post on the pool would wait for it.
      *
-     * @param loop the loop
+     * @param loop the worker loop this body runs for
      */
     private void work(Loop loop) {
         var start = System.nanoTime();

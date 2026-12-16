@@ -210,8 +210,8 @@ final class ReconWavefront {
      */
     void awaitAbove(int row, int x) {
         if (row != 0 && !progress.await(row - 1, Math.min(x + 1 + lag, width))) {
-            // only a failed frame or a stop ends the wait early, and a task never runs where a stop is visible
-            throw new IllegalStateException("a reconstruction wait ended before the row above progressed");
+            // nothing fails this progress, and a task never runs where a stop is visible
+            throw new AssertionError("a reconstruction wait ended before the row above progressed");
         }
     }
 

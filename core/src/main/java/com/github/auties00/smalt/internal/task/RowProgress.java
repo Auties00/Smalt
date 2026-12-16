@@ -18,7 +18,8 @@ import java.util.concurrent.locks.LockSupport;
  * @implNote This implementation spins briefly and then parks, and wakes a parked row as soon as
  * the row it waits on advances instead of letting it poll: a short timed park lasts a whole timer
  * period on some platforms (about a millisecond on Windows). The timed park remains as a safety
- * net, and so that a parked row sees the stop of its work within a park. A parked row is declared to {@link ParallelBands#beginBlocking()}.
+ * net, and so that a parked row sees the stop of its work within a park. A parked row is declared to
+ * {@link ParallelBands#beginBlocking()}.
  */
 public final class RowProgress {
     /**

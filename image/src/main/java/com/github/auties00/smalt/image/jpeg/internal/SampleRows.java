@@ -119,9 +119,10 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
      * @param picture the picture to read
      * @param layout the frame
      * @return the rows
+     * @throws InterruptedException if the call was interrupted
      */
     static SampleRows of(Picture picture, FrameLayout layout)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var precision = layout.precision;
         var space = layout.colorSpace;
         var gray = layout.count == 1;
@@ -252,8 +253,10 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
          *
          * @param picture the picture to convert
          * @param gray whether only luma is produced
+         * @throws InterruptedException if the call was interrupted
          */
-        Ycc8(Picture picture, boolean gray) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        Ycc8(Picture picture, boolean gray) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+                InterruptedException {
             this(YccRows.of(picture), picture.width(), gray);
         }
 

@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.sei.MetadataSei;
 import com.github.auties00.smalt.internal.sei.SeiPersistence;
 import com.github.auties00.smalt.internal.sei.ViewingSei;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.FrameSideData;
@@ -3543,6 +3544,118 @@ public final class H264DecoderEngine {
     }
 
     /**
+     * Waits, as {@link #settle()} does, for what a NAL unit about to be fed will wait for inside it, so that the wait
+     * answers an interrupt before the engine takes the unit: a slice of the base view whose sequence parameter set
+     * changes the picture format first waits for every picture in flight, which this does without making a frame due
+     * earlier than the unit would. Only the picture the unit itself finishes is then waited for inside it. Called
+     * after {@link #settle()} and before {@link #decodeNal}.
+     *
+     * @param data the buffer holding the escaped NAL unit, starting with its header byte
+     * @param offset the index of the header byte
+     * @param length the NAL unit length in bytes
+     * @throws InterruptedException if the call was interrupted; the engine is unchanged except for progress any later
+     * call makes too
+     */
+    public void prepare(byte[] data, int offset, int length) throws InterruptedException {
+        if (!parallel || inFlight.isEmpty() || length < 2 || svc != null || depth || auxiliary) {
+            return;
+        }
+        var type = data[offset] & 0x1F;
+        if (type != H264Nal.SLICE && type != H264Nal.IDR_SLICE && type != H264Nal.SLICE_PARTITION_A) {
+            return;
+        }
+        var ppsId = peekPpsId(data, offset + 1, offset + length);
+        if (ppsId < 0 || ppsId >= ppsRaw.length || ppsRaw[ppsId] == null) {
+            return;
+        }
+        var raw = ppsRaw[ppsId];
+        var parsed = ppsSource[ppsId] == raw ? ppsTable[ppsId] : null;
+        int spsId;
+        try {
+            spsId = parsed != null ? parsed.spsId : (H264Pps.peekIds(padded(raw), 0, raw.length) & 0xFF);
+        } catch (MediaException.Malformed damaged) {
+            // the unit reports the damaged parameter set when it is fed
+            return;
+        }
+        var sps = spsTable[spsId];
+        var active = baseView.activeSps;
+        if (sps == null || active == null || active == sps || !changesFormat(active, sps)) {
+            return;
+        }
+        while (!inFlight.isEmpty() && inFlight.peekFirst() != currentJob) {
+            var job = inFlight.peekFirst();
+            if (job.claim()) {
+                job.decodeHere();
+            } else {
+                job.awaitInterruptibly();
+            }
+            joinOldest();
+        }
+    }
+
+    /**
+     * Reads the {@code pic_parameter_set_id} of a slice header from its escaped bytes: the third Exp-Golomb code,
+     * after {@code first_mb_in_slice} and {@code slice_type}.
+     *
+     * @param data the buffer holding the escaped NAL unit
+     * @param from the index of the first byte after the NAL unit header
+     * @param to the index past the last byte of the NAL unit
+     * @return the identifier, or -1 when the bytes end first or a code is too long
+     */
+    private static int peekPpsId(byte[] data, int from, int to) {
+        var position = from;
+        var zeros = 0;
+        var current = 0;
+        var bitsLeft = 0;
+        var value = 0;
+        for (var code = 0; code < 3; code++) {
+            var leading = 0;
+            var bit = 0;
+            // leading zero bits, the one bit, then as many suffix bits as leading zeros
+            for (var stage = 0; ; ) {
+                if (bitsLeft == 0) {
+                    if (position >= to) {
+                        return -1;
+                    }
+                    var next = data[position++] & 0xFF;
+                    if (zeros >= 2 && next == 3) {
+                        // an emulation prevention byte
+                        zeros = 0;
+                        if (position >= to) {
+                            return -1;
+                        }
+                        next = data[position++] & 0xFF;
+                    }
+                    zeros = next == 0 ? zeros + 1 : 0;
+                    current = next;
+                    bitsLeft = 8;
+                }
+                bit = (current >> --bitsLeft) & 1;
+                if (stage == 0) {
+                    if (bit == 0) {
+                        if (++leading > 31) {
+                            return -1;
+                        }
+                        continue;
+                    }
+                    stage = 1;
+                    value = 0;
+                    if (leading == 0) {
+                        break;
+                    }
+                    continue;
+                }
+                value = (value << 1) | bit;
+                if (++stage > leading) {
+                    break;
+                }
+            }
+            value = leading == 0 ? 0 : (1 << leading) - 1 + value;
+        }
+        return value;
+    }
+
+    /**
      * Finishes the picture the end of the stream completes, so that {@link #settleAll()} can wait for its decoding;
      * the first step of the end of the stream, before {@link #flush()}.
      */
@@ -4037,6 +4150,24 @@ public final class H264DecoderEngine {
     }
 
     /**
+     * Returns whether activating a sequence parameter set changes the picture format, which reallocates the buffers
+     * once every picture in flight is decoded.
+     *
+     * @param active the active sequence parameter set, or {@code null} before the first
+     * @param sps the sequence parameter set to activate
+     * @return whether the format changes
+     */
+    private static boolean changesFormat(H264Sps active, H264Sps sps) {
+        return active == null || active.widthInMbs != sps.widthInMbs
+                || active.frameHeightInMbs != sps.frameHeightInMbs
+                || active.chromaFormatIdc != sps.chromaFormatIdc
+                || active.separateColorPlane != sps.separateColorPlane
+                || active.bitDepthLuma != sps.bitDepthLuma
+                || active.bitDepthChroma != sps.bitDepthChroma
+                || active.dpbFrames() != sps.dpbFrames();
+    }
+
+    /**
      * Makes a sequence parameter set active, reallocating the buffers when the picture format
      * changes.
      *
@@ -4068,14 +4199,7 @@ public final class H264DecoderEngine {
         if (view.activeSps == sps) {
             return;
         }
-        var formatChanged = view.activeSps == null || view.activeSps.widthInMbs != sps.widthInMbs
-                || view.activeSps.frameHeightInMbs != sps.frameHeightInMbs
-                || view.activeSps.chromaFormatIdc != sps.chromaFormatIdc
-                || view.activeSps.separateColorPlane != sps.separateColorPlane
-                || view.activeSps.bitDepthLuma != sps.bitDepthLuma
-                || view.activeSps.bitDepthChroma != sps.bitDepthChroma
-                || view.activeSps.dpbFrames() != sps.dpbFrames();
-        if (!formatChanged) {
+        if (!changesFormat(view.activeSps, sps)) {
             view.activeSps = sps;
             return;
         }
@@ -4469,14 +4593,12 @@ public final class H264DecoderEngine {
         inlineDecoder.stoppable(false);
         try {
             for (var task : pendingPartitions) {
-                inlineDecoder.decodeSlice(task);
+                Uninterruptible.run(() -> inlineDecoder.decodeSlice(task));
                 var failure = inlineDecoder.takeError();
                 if (failure != null) {
                     recordError(failure);
                 }
             }
-        } catch (InterruptedException impossible) {
-            throw new AssertionError("a slice decoded whole was interrupted", impossible);
         } finally {
             inlineDecoder.stoppable(true);
         }

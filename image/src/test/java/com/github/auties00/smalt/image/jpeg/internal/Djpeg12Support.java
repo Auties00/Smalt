@@ -32,7 +32,7 @@ public final class Djpeg12Support {
         return out.toByteArray();
     }
 
-    public static byte[] djpegOutput(Yuv16Picture picture, boolean fancy) {
+    public static byte[] djpegOutput(Yuv16Picture picture, boolean fancy) throws InterruptedException {
         var width = picture.width();
         var height = picture.height();
         if (picture.chromaFormat() == ChromaFormat.MONOCHROME) {
