@@ -71,7 +71,9 @@ and the ffmpeg builds in Actions cache entries of the default branch, which
 `.github/workflows/warm-caches.yml` fills (when these files change there, and daily) and every other branch
 restores; the `pkg/*` snapshot branches never save copies of their own, except of an entry whose inputs they
 changed (`.github/scripts/cache-policy.sh`). The test data itself is never cached: every job pulls the pinned
-artifacts.
+artifacts. The local Maven repository of the test jobs is an entry of the same kind, filled by one job per runner that
+takes a test through the whole reactor (the `maven` job of `.github/workflows/oracle-tools.yml`) and only restored by
+the others (`.github/actions/maven-cache`).
 
 ## Changing the data
 
@@ -170,8 +172,9 @@ python tools/testdata/skips.py accept --job linux-x64-vector-smoke     # raises 
 A skip is acceptable only when the same test runs and passes on another job. `outcomes` writes the outcome of
 every test case of a build, which CI uploads per job (`outcomes-<job>`), and `cover` fails when a test skipped
 with a reason of the checked families passed in no other job: CI's `skip-cover` job checks the `simd` and
-`platform` skips of a run, and the `device` and `opt-in` ones against the outcomes of the latest nightly
-(`--evidence`); the nightly's checks its `device`, `opt-in` and `data` skips against its own jobs (the capture
+`platform` skips of a run, and the `device` and `opt-in` ones against the outcomes of the latest full nightly and of
+every nightly and capture run of the same commit (`--evidence`, downloaded by `.github/scripts/skip-evidence.sh`); the
+nightly's checks its `device`, `opt-in` and `data` skips against its own jobs (the capture
 and opt-in jobs) and its `simd` and `platform` ones against the latest CI run of the branch (of
 `master` when the branch has none). `impossible-skips.tsv` lists the skips
 no hosted runner can run (reason id, job glob, test class glob, reason), which `cover --impossible` accepts and
@@ -181,6 +184,9 @@ lists.
 python tools/testdata/skips.py outcomes --job linux-x64-vector-smoke --out outcomes.tsv
 python tools/testdata/skips.py cover outcomes-*.tsv --evidence nightly/outcomes-*.tsv --families simd,platform
 ```
+
+A push that adds a test only the nightly can run does not wait for the scheduled nightly: dispatch `nightly.yml` on the
+pushed commit and, once it has completed, run the `skip-cover` job of the CI run again.
 
 CI runs `check` after every test job and uploads the job's `report` as an artifact (`skips-<job>`). A change that
 adds skips on purpose (new opt-in tests, kernels the scalar leg skips) runs `accept`
@@ -193,8 +199,9 @@ for a new CI job), and a pull request whose baseline raises them fails (`shrink-
 The capture workflow (`.github/workflows/capture.yml`, run by the nightly) provisions virtual devices on the
 hosted runners and names them in `SMALT_CAPTURE_REQUIRE_DEVICES`, so that `Skip.unlessDevice` fails instead of
 skipping for a provisioned kind: on Linux an Xvfb screen with a solid red root window (`SMALT_TEST_SCREEN_COLOR`),
-a PulseAudio null sink looped to the default source and, when the runner's kernel can load it, a v4l2loopback
-camera fed by ffmpeg; on Windows VB-Audio Virtual Cable (`.github/scripts/windows-audio.ps1`) and the runner's
+a PulseAudio null sink looped to the default source, a v4l2loopback camera fed by ffmpeg, another that nothing feeds
+for the virtual camera test (`SMALT_TEST_VIRTUAL_CAMERA`) and, when WirePlumber publishes them, the same cameras as
+PipeWire nodes (`PIPEWIRE_RUNTIME_DIR`); on Windows VB-Audio Virtual Cable (`.github/scripts/windows-audio.ps1`) and the runner's
 desktop; on macOS BlackHole and the runner's display. `SMALT_TEST_AUDIO_LOOPBACK` names the loopback pair of
 `AudioLoopbackLiveTest`, and `SMALT_CAPTURE_LIVE` turns on the macOS live tests.
 

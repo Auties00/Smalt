@@ -30,6 +30,7 @@ class PipeWireCameraLiveTest {
     @Test
     @DisplayName("a camera node is listed with modes and streams frames of the chosen mode")
     void capture() {
+        Skip.unlessDevice(PipeWire.graphAvailable(), "pipewire-camera", "libpipewire-0.3.so.0 is not installed");
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             CaptureDevice.Camera camera;
             try (var graph = PipeWireGraph.open(-1)) {

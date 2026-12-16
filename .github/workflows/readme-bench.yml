@@ -51,7 +51,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-          cache: maven
+
+      - uses: ./.github/actions/maven-cache
 
       - uses: actions/setup-python@v5
         with:
@@ -72,6 +73,7 @@ jobs:
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         shell: bash
         run: |
+          bash .github/scripts/apt-ubuntu-only.sh
           sudo apt-get update -q
           sudo apt-get install -y -q nasm pkg-config
           bash tools/readme/ffmpeg-7.1.sh "$HOME/.smalt/readme-ffmpeg-7.1"

@@ -1,10 +1,10 @@
-# Fills the Actions cache entries of the default branch that every other branch restores: the oracle tools and
-# the ffmpeg builds of the four test runners. The test data itself is not cached: every
+# Fills the Actions cache entries of the default branch that every other branch restores: the oracle tools, the
+# ffmpeg builds and the Maven repository of the four test runners. The test data itself is not cached: every
 # job pulls the hosted artifacts that tools/testdata/artifacts.tsv pins (.github/actions/testdata). The pkg/*
 # snapshot branches only restore these entries (.github/scripts/cache-policy.sh), so that they do not keep a copy
 # each in the 10 GB repository cache; GitHub lets a branch restore only its own entries and the default branch's,
 # so the entries must exist there. The keys are hashes of the files that make each entry (tools/testdata/oracles.tsv
-# and the oracle sources, the ffmpeg build script), so a branch that did not change those
+# and the oracle sources, the ffmpeg build script, the poms), so a branch that did not change those
 # files finds the default branch's entry under its own key. It runs when those files change on the default branch,
 # and daily, since the cache evicts an entry that nothing restored for a week; a push that brings this file to the
 # default branch runs it for the first time (schedules run only the default branch's workflows). The push trigger
@@ -17,6 +17,7 @@ on:
     branches: [master]
     paths:
       - 'tools/testdata/**'
+      - '**/pom.xml'
       - '.github/actions/**'
       - '.github/scripts/cache-policy.sh'
       - '.github/workflows/oracle-tools.yml'
@@ -36,7 +37,7 @@ permissions:
   actions: read
 
 jobs:
-  # The oracle tools and the ffmpeg build of every test runner.
+  # The oracle tools, the ffmpeg build and the Maven repository of every test runner.
   oracles:
     uses: ./.github/workflows/oracle-tools.yml
     with:

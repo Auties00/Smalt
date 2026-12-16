@@ -15,8 +15,8 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
 /**
- * Finds where a camera sits from the device properties of the configuration manager
- * ({@code cfgmgr32.dll}).
+ * Finds where a camera sits, and whether it is there at all, from the device properties of the
+ * configuration manager ({@code cfgmgr32.dll}), which no privacy setting hides.
  *
  * <p>The camera's symbolic link is a device interface; its {@code DEVPKEY_Device_InstanceId} names the
  * device node that exposes it. A node outside the computer's own device container
@@ -30,6 +30,16 @@ final class DeviceLocation {
      * The {@code CR_SUCCESS} result.
      */
     private static final int CR_SUCCESS = 0;
+
+    /**
+     * The {@code CR_NO_SUCH_DEVNODE} result.
+     */
+    private static final int CR_NO_SUCH_DEVNODE = 0x0D;
+
+    /**
+     * The {@code CR_NO_SUCH_DEVICE_INTERFACE} result.
+     */
+    private static final int CR_NO_SUCH_DEVICE_INTERFACE = 0x37;
 
     /**
      * The {@code CR_BUFFER_SMALL} result.
@@ -103,6 +113,26 @@ final class DeviceLocation {
             return CameraPosition.UNKNOWN;
         } catch (RuntimeException failure) {
             return CameraPosition.UNKNOWN;
+        }
+    }
+
+    /**
+     * Returns whether a camera is known to be missing.
+     *
+     * @param symbolicLink the camera's device interface path
+     * @return {@code true} when the configuration manager knows no such interface or the device that
+     * exposes it is not present; {@code false} when the device is present or nothing is known
+     */
+    static boolean missing(String symbolicLink) {
+        var api = Api.INSTANCE;
+        if (api == null) {
+            return false;
+        }
+        try (var arena = Arena.ofConfined()) {
+            var instanceId = api.interfaceProperty(arena, symbolicLink, Keys.INSTANCE_ID);
+            return instanceId == null
+                    ? api.interfaceResult(arena, symbolicLink, Keys.INSTANCE_ID) == CR_NO_SUCH_DEVICE_INTERFACE
+                    : api.locateResult(arena, instanceId, arena.allocate(JAVA_INT)) == CR_NO_SUCH_DEVNODE;
         }
     }
 
@@ -221,14 +251,30 @@ final class DeviceLocation {
          * @return the string, or {@code null} when it is missing
          */
         String interfaceProperty(Arena arena, String path, Keys key) {
-            var bytes = read(arena, size -> (int) getInterfaceProperty.invokeExact(arena.allocateFrom(path, StandardCharsets.UTF_16LE),
-                    key.allocate(arena), arena.allocate(JAVA_INT), size.buffer(), size.length(), 0));
+            var bytes = read(arena, interfaceCall(arena, path, key));
             if (bytes == null || bytes.length < 2) {
                 return null;
             }
             var text = new String(bytes, StandardCharsets.UTF_16LE);
             var end = text.indexOf('\0');
             return end < 0 ? text : text.substring(0, end);
+        }
+
+        /**
+         * Asks for the size of a property of a device interface.
+         *
+         * @return the {@code CONFIGRET}
+         */
+        int interfaceResult(Arena arena, String path, Keys key) {
+            return result(interfaceCall(arena, path, key), new PropertyBuffer(MemorySegment.NULL, arena.allocate(JAVA_INT)));
+        }
+
+        /**
+         * Returns the getter of a property of a device interface.
+         */
+        private PropertyCall interfaceCall(Arena arena, String path, Keys key) {
+            return size -> (int) getInterfaceProperty.invokeExact(arena.allocateFrom(path, StandardCharsets.UTF_16LE),
+                    key.allocate(arena), arena.allocate(JAVA_INT), size.buffer(), size.length(), 0);
         }
 
         /**
@@ -248,13 +294,21 @@ final class DeviceLocation {
          */
         int locate(Arena arena, String instanceId) {
             var node = arena.allocate(JAVA_INT);
-            int result;
+            return locateResult(arena, instanceId, node) == CR_SUCCESS ? node.get(JAVA_INT, 0) : 0;
+        }
+
+        /**
+         * Finds the device node of an instance identifier among the devices that are present.
+         *
+         * @param node the slot receiving the node
+         * @return the {@code CONFIGRET}
+         */
+        int locateResult(Arena arena, String instanceId, MemorySegment node) {
             try {
-                result = (int) locate.invokeExact(node, arena.allocateFrom(instanceId, StandardCharsets.UTF_16LE), 0);
+                return (int) locate.invokeExact(node, arena.allocateFrom(instanceId, StandardCharsets.UTF_16LE), 0);
             } catch (Throwable failure) {
                 throw Native.rethrow(failure);
             }
-            return result == CR_SUCCESS ? node.get(JAVA_INT, 0) : 0;
         }
 
         /**
@@ -281,21 +335,29 @@ final class DeviceLocation {
          */
         private static byte[] read(Arena arena, PropertyCall call) {
             var length = arena.allocate(JAVA_INT);
-            var size = new PropertyBuffer(MemorySegment.NULL, length);
+            var result = result(call, new PropertyBuffer(MemorySegment.NULL, length));
+            if (result != CR_BUFFER_SMALL && result != CR_SUCCESS) {
+                return null;
+            }
+            var bytes = length.get(JAVA_INT, 0);
+            if (bytes <= 0 || bytes > MAX_PROPERTY) {
+                return null;
+            }
+            var buffer = arena.allocate(bytes);
+            if (result(call, new PropertyBuffer(buffer, length)) != CR_SUCCESS) {
+                return null;
+            }
+            return buffer.asSlice(0, Math.min(bytes, length.get(JAVA_INT, 0))).toArray(JAVA_BYTE);
+        }
+
+        /**
+         * Calls a property getter once.
+         *
+         * @return the {@code CONFIGRET}
+         */
+        private static int result(PropertyCall call, PropertyBuffer size) {
             try {
-                var result = call.invoke(size);
-                if (result != CR_BUFFER_SMALL && result != CR_SUCCESS) {
-                    return null;
-                }
-                var bytes = length.get(JAVA_INT, 0);
-                if (bytes <= 0 || bytes > MAX_PROPERTY) {
-                    return null;
-                }
-                var buffer = arena.allocate(bytes);
-                if (call.invoke(new PropertyBuffer(buffer, length)) != CR_SUCCESS) {
-                    return null;
-                }
-                return buffer.asSlice(0, Math.min(bytes, length.get(JAVA_INT, 0))).toArray(JAVA_BYTE);
+                return call.invoke(size);
             } catch (Throwable failure) {
                 throw Native.rethrow(failure);
             }
