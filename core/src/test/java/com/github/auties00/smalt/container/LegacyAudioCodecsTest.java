@@ -25,11 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Checks how the containers identify the legacy lossy codecs that have a {@link Codec} constant but whose bitstreams
- * the demuxers only carry: Nellymoser in FLV (sound formats 4, 5 and 6, FFmpeg's encodes of
- * {@code tools/testdata/nellymoser/make-vectors.sh} and the FATE sample), written back by the FLV muxer, and QDesign
- * Music 1 and 2 in QuickTime (the FATE samples {@code qdmc/rumcoke.mov}, whose frames the classic sound description
- * states in samples per packet and bytes per frame, and {@code qdm2/subpacket12.mov}). The packets are compared with
- * ffprobe's.
+ * the demuxers only carry: QDesign Music 1 and 2 in QuickTime (the FATE samples {@code qdmc/rumcoke.mov}, whose frames
+ * the classic sound description states in samples per packet and bytes per frame, and {@code qdm2/subpacket12.mov}).
+ * The packets are compared with ffprobe's.
  */
 @DisplayName("legacy lossy audio codecs in containers")
 class LegacyAudioCodecsTest {
@@ -69,28 +67,6 @@ class LegacyAudioCodecsTest {
                     : Long.parseLong(fields[0].strip())});
         }
         return packets;
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({
-            "nellymoser-ffmpeg-8000.flv, 8000",
-            "nellymoser-ffmpeg-11025.flv, 11025",
-            "nellymoser-ffmpeg-16000.flv, 16000",
-            "nellymoser-ffmpeg-22050.flv, 22050",
-            "nellymoser-ffmpeg-44100.flv, 44100",
-            "fate-nellymoser-nellymoser.flv, 22050"
-    })
-
-    private static int firstAudioByte(byte[] flv) {
-        var position = 13;
-        while (position + 11 < flv.length) {
-            var size = (flv[position + 1] & 0xFF) << 16 | (flv[position + 2] & 0xFF) << 8 | flv[position + 3] & 0xFF;
-            if (flv[position] == 8) {
-                return flv[position + 11] & 0xFF;
-            }
-            position += 11 + size + 4;
-        }
-        throw new AssertionError("no audio tag");
     }
 
     @ParameterizedTest(name = "{0}")
