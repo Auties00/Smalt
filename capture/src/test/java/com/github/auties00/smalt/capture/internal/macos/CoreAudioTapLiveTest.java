@@ -327,11 +327,21 @@ class CoreAudioTapLiveTest {
                     assertCaptures(tap, "process loopback of this process");
                 }
                 try (var tap = AudioDevices.openProcessLoopback(self, ProcessLoopbackMode.EXCLUDE_TREE, tapOptions)) {
+                    // the tap delivers nothing while no other process plays, so the wait for its frames is bounded
                     var window = tap.sampleRate() / 2;
-                    var captured = new float[window * tap.channels()];
-                    assertEquals(window, tap.read(captured, 0, window), "the tap runs on the device's clock");
-                    var correlation = bestCorrelation(mono(captured, tap.channels()), tap.sampleRate());
-                    System.out.println("process loopback without this process: correlation " + correlation);
+                    var deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+                    while (tap.available() < window && System.nanoTime() < deadline) {
+                        Thread.sleep(20);
+                    }
+                    var frames = Math.min(window, tap.available());
+                    var captured = new float[frames * tap.channels()];
+                    if (frames > 0) {
+                        assertEquals(frames, tap.read(captured, 0, frames));
+                    }
+                    // a few milliseconds of other sound may match any signal
+                    var correlation = frames < tap.sampleRate() / 10 ? 0
+                            : bestCorrelation(mono(captured, tap.channels()), tap.sampleRate());
+                    System.out.println("process loopback without this process: " + frames + " frames, correlation " + correlation);
                     assertTrue(correlation < 0.3, "the signal of this process is left out: " + correlation);
                 }
             } finally {
