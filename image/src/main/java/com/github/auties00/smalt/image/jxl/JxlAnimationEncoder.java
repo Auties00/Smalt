@@ -36,6 +36,9 @@ import java.util.Objects;
  * <p>Nothing reaches the output before {@link #finish(MediaSink)}. Each frame is encoded on the shared threads
  * {@link com.github.auties00.smalt.MediaRuntime MediaRuntime} describes as it is added; the file does not depend
  * on the thread count. Instances are not thread-safe.
+ *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
+ * was: the frame is not taken, the file is not finished, and the same call can be made again.
  */
 public final class JxlAnimationEncoder {
     private static final int TICKS_PER_SECOND = 1000;
@@ -177,7 +180,8 @@ public final class JxlAnimationEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (finished) {
@@ -342,6 +346,8 @@ public final class JxlAnimationEncoder {
 
     /**
      * Completes the animation and writes the file to a sink.
+     *
+     * <p>A call that fails, or that an interrupt ends, leaves the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the animation is finished

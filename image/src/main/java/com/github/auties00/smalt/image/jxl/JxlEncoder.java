@@ -491,7 +491,8 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");

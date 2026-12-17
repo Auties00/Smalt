@@ -1352,6 +1352,20 @@ final class FrameEncoder implements FilterTarget {
     }
 
     /**
+     * Keeps the samples of the reused pictures a frame is coded into as well, for {@link #restoreSamples()}.
+     */
+    void saveSamples() {
+        pool.save();
+    }
+
+    /**
+     * Puts the reused pictures back as they were at {@link #saveSamples()}, after {@link #restore()}.
+     */
+    void restoreSamples() {
+        pool.restore();
+    }
+
+    /**
      * Lets go of the references {@link #save(boolean)} kept.
      */
     void release() {

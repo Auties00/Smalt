@@ -81,10 +81,13 @@ public final class InterruptedVideoEncoder {
      * @param width the width, even
      * @param height the height, even
      * @param count the number of frames
-     * @param cut the first frame of the second scene, {@code count} for none
+     * @param cut the first frame of the second scene, {@code count} for none; negative for {@link #screen}
      * @return the frames
      */
     public static List<VideoFrame> frames(int width, int height, int count, int cut) {
+        if (cut < 0) {
+            return screen(width, height, count);
+        }
         var frames = new ArrayList<VideoFrame>();
         for (var index = 0; index < count; index++) {
             var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
@@ -111,6 +114,39 @@ public final class InterruptedVideoEncoder {
                 }
             }
             frames.add(new VideoFrame(picture, index, 1, false));
+        }
+        return frames;
+    }
+
+    /**
+     * Returns frames whose timestamps are their indices: a page of glyphs a window moves over, with one textured
+     * picture between, so that an encoder switches its tools for screen content on and off.
+     *
+     * @param width the width, even
+     * @param height the height, even
+     * @param count the number of frames
+     * @return the frames
+     */
+    public static List<VideoFrame> screen(int width, int height, int count) {
+        var frames = frames(width, height, count, count);
+        for (var index = 0; index < count; index++) {
+            if (index == 2) {
+                continue;
+            }
+            var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
+            for (var row = 0; row < height; row++) {
+                for (var column = 0; column < width; column++) {
+                    var glyph = column % 24 < 10 && row % 20 < 12 && (column % 24 * 7 + row % 20 * 5) % 11 < 6;
+                    var left = (20 + index * 30) % (width / 2);
+                    var top = (40 + index * 12) % (height / 2);
+                    var window = column >= left && column < left + 80 && row >= top && row < top + 50;
+                    var chroma = row / 2 * picture.uvStride() + column / 2;
+                    picture.y()[row * picture.yStride() + column] = (byte) (window ? 90 + column / 40 * 20 : glyph ? 30 : 235);
+                    picture.u()[chroma] = (byte) (window ? 90 : 128);
+                    picture.v()[chroma] = (byte) (window ? 170 : 128);
+                }
+            }
+            frames.set(index, new VideoFrame(picture, index, 1, false));
         }
         return frames;
     }

@@ -367,7 +367,8 @@ class ImageEncoderInterruptContractTest {
         } finally {
             checks = Integer.MAX_VALUE - ParallelBands.disarm();
         }
-        assertTrue(checks >= 2, input + " checks the interrupt status " + checks + " times");
+        // the helpers of the pool take most units of some encoders, and the calling thread counts its own only
+        assertTrue(checks >= 1, input + " never checks the interrupt status");
         var count = Math.min(checks, points);
         var interrupted = 0;
         for (var index = 0; index < count; index++) {

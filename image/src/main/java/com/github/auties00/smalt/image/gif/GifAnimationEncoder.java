@@ -37,6 +37,9 @@ import java.util.Objects;
  * canvas-sized buffers and the datastream written so far; nothing reaches a sink before
  * {@link #finish(MediaSink)}. Instances are not thread-safe.
  *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
+ * was: the frame is not taken, the file is not finished, and the same call can be made again.
+ *
  * @apiNote Browsers display frames whose delay is 0 or 1 hundredth of a second for about 10
  * hundredths; the encoder stores the delays as given.
  */
@@ -202,7 +205,8 @@ public final class GifAnimationEncoder {
     /**
      * Finishes the animation and writes the datastream to a sink, from its position.
      *
-     * <p>The bytes written are those {@link #finish()} returns.
+     * <p>The bytes written are those {@link #finish()} returns. A call that fails, or that an interrupt ends, leaves
+     * the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position; not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished

@@ -29,6 +29,9 @@ import java.util.Objects;
  * run in parallel on the shared threads {@link com.github.auties00.smalt.MediaRuntime MediaRuntime}
  * describes while later frames are added, and {@link #finish()} waits for them; the file does not
  * depend on the thread count. Instances are not thread-safe.
+ *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
+ * was: the frame is not taken, the file is not finished, and the same call can be made again.
  */
 public final class WebpAnimationEncoder {
     /**
@@ -213,7 +216,8 @@ public final class WebpAnimationEncoder {
     /**
      * Finishes the animation and writes the file to a sink.
      *
-     * <p>The bytes written are those {@link #finish()} returns.
+     * <p>The bytes written are those {@link #finish()} returns. A call that fails, or that an interrupt ends, leaves
+     * the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished

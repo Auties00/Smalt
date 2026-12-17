@@ -217,8 +217,10 @@ public final class SharpYuv {
      * @param targetUv the chroma of the source
      * @param w the even width
      * @param h the even height
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void refine(short[] bestY, short[] targetY, short[] bestUv, short[] targetUv, int w, int h) {
+    private static void refine(short[] bestY, short[] targetY, short[] bestUv, short[] targetUv, int w, int h)
+            throws InterruptedException {
         var uvW = w >> 1;
         var src1 = new short[3 * w];
         var src2 = new short[3 * w];
@@ -231,6 +233,7 @@ public final class SharpYuv {
             var prev = 0;
             long diff = 0;
             for (var j = 0; j < h; j += 2) {
+                ParallelBands.checkStop();
                 var next = cur + (j < h - 2 ? 3 * uvW : 0);
                 interpolateTwoRows(bestY, j * w, bestUv, prev, cur, next, w, src1, src2);
                 prev = cur;
