@@ -74,6 +74,27 @@ public final class ByteWriter {
     }
 
     /**
+     * Saves the bytes and the open boxes, for a call of a writer that may be taken back. Copies the whole buffer: once
+     * per call, never per packet.
+     *
+     * @return puts the writer back to its state at the time of this call
+     */
+    public Runnable undo() {
+        var buffer = this.buffer;
+        var bytes = buffer.clone();
+        var size = this.size;
+        var open = this.open.clone();
+        var depth = this.depth;
+        return () -> {
+            System.arraycopy(bytes, 0, buffer, 0, bytes.length);
+            this.buffer = buffer;
+            this.size = size;
+            System.arraycopy(open, 0, this.open, 0, open.length);
+            this.depth = depth;
+        };
+    }
+
+    /**
      * Discards every byte written and every open box, keeping the capacity.
      */
     public void reset() {

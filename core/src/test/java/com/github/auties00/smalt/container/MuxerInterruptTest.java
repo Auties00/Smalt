@@ -20,6 +20,8 @@ import com.github.auties00.smalt.container.subtitle.AssScriptType;
 import com.github.auties00.smalt.container.subtitle.SubRipMuxer;
 import com.github.auties00.smalt.container.subtitle.TtmlMuxer;
 import com.github.auties00.smalt.container.subtitle.WebVttMuxer;
+import com.github.auties00.smalt.container.ts.TsMuxer;
+import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.container.wav.WavMuxer;
 import com.github.auties00.smalt.container.wav.WavMuxerOptions;
 import com.github.auties00.smalt.io.MediaSink;
@@ -70,7 +72,7 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of("PackedAudioMuxer", "WebmSegmentMuxer");
 
     /**
      * Muxers that only pass calls on.
@@ -124,6 +126,7 @@ class MuxerInterruptTest {
         var ebmlScratch = Set.of("EbmlOutput.buffer", "MatroskaMuxer.blockHeader", "MatroskaMuxer.blockTrailer",
                 "CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
         var progressive = Mp4MuxerOptions.builder().fastStart(false).interleaveMicros(40_000);
+        var ts = Set.of("TsMuxer.packet");
         var cenc = Set.of("CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
         var encryption = CommonEncryption.builder().keyId(new byte[16]).key(new byte[16]).initializationVector(new byte[8])
                 .build();
@@ -187,7 +190,17 @@ class MuxerInterruptTest {
                         FragmentedMp4MuxerOptions.cmaf().toBuilder().fragmentMicros(40_000).noProducerReferenceTimes()
                                 .build()), cenc).segments(),
                 new Sample("subtitle/cues.vtt", sink -> new FragmentedMp4Muxer(new SegmentsInSink(sink),
-                        fragments().build()), cenc).segments());
+                        fragments().build()), cenc).segments(),
+                new Sample("ts/h264-aac.ts", TsMuxer::new, ts),
+                new Sample("matroska/h264-opus.mkv", sink -> new TsMuxer(sink, TsMuxerOptions.m2ts().toBuilder()
+                        .muxRate(4_000_000).build()), ts),
+                new Sample("ts/mpeg4-lpcm.m2ts", TsMuxer::new, ts),
+                new Sample("ts/h264-aac.ts", sink -> new TsMuxer(sink, TsMuxerOptions.builder().sampleAes(new byte[16],
+                        new byte[16]).build()), Set.of("TsMuxer.packet", "SampleAesEncryptor.nal",
+                        "SampleAesEncryptor.subsamples", "CencCipher.block", "CencCipher.chain", "CencCipher.spanCount",
+                        "CencCipher.spans")),
+                new Sample("ts/h264-aac.ts", sink -> new TsMuxer(new SegmentsInSink(sink), TsMuxerOptions.builder()
+                        .segmentMicros(100_000).build()), ts).segments());
     }
 
     private static FragmentedMp4MuxerOptions.Builder fragments() {
