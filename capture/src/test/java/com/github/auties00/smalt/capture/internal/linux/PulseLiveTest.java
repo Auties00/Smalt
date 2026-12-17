@@ -72,6 +72,8 @@ class PulseLiveTest {
         assertEquals(1, outputs.stream().filter(AudioDevice::defaultDevice).count(), outputs.toString());
         assertEquals(Optional.of(PulseDevices.PREFIX + snapshot.defaultSink()), AudioDevices.defaultOutput().map(AudioDevice::id));
         assertEquals(Optional.of(PulseDevices.PREFIX + snapshot.defaultSource()), AudioDevices.defaultInput().map(AudioDevice::id));
+        assertTrue(outputs.getFirst().defaultDevice(), outputs.toString());
+        assertTrue(inputs.getFirst().defaultDevice(), inputs.toString());
         for (var sink : snapshot.sinks()) {
             assertTrue(outputs.stream().anyMatch(device -> device.id().equals(PulseDevices.PREFIX + sink.name())), sink.name());
             assertTrue(inputs.stream().anyMatch(device -> device.id().equals(PulseDevices.PREFIX + sink.monitor())), sink.monitor());
