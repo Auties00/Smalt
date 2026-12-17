@@ -46,6 +46,7 @@ class ReaderStatesTest {
             named("ConcatDemuxer", OPENED, "durations"),
             named("ConcatDemuxer", SET, "listener"),
             named("DashDemuxer", KNOWN, "found", "foundInManifest"),
+            named("DashDemuxer", OPENED, "offsets"),
             named("DashLiveStream", KNOWN, "listed", "listedChunk", "listedEvents"),
             named("DashLiveStream", STEPS, "chunk", "chunkEvents", "last", "period", "progress", "representation"),
             named("DtsFramesDemuxer", CACHE, "buffer", "bufferLength", "bufferStart", "header", "window"),
@@ -75,6 +76,7 @@ class ReaderStatesTest {
             named("SelfDelimitedOpusDemuxer", SCRATCH, "header"),
             named("SubRipDemuxer", OPENED, "packets", "starts", "ends"),
             named("TsDemuxer", OPENED, "mapsDiscovered", "versions"),
+            named("TsKeyFrames", OPENED, "keys"),
             named("TtmlDemuxer", OPENED, "packets", "starts", "ends"),
             named("WebVttDemuxer", OPENED, "packets", "starts", "ends"));
 
