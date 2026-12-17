@@ -181,10 +181,10 @@
             artifacts), GPG signatures, and the upload by central-publishing-maven-plugin. Run by
             .github/workflows/release.yml; by hand:
                 mvn -B -Prelease -pl !it,!kernel-lint deploy -DskipTests
-            The it module stays out: it needs the modules' test jars, which this profile does not build because
-            they are not published. The upload ignores maven.deploy.skip, so excludeArtifacts names the modules that
-            must never be part of it. smalt-core's test jar, the test kit, is built and uploaded with smalt-core
-            (classifier tests), because the other modules' tests compile against it.
+            The it module stays out: it needs the modules' test jars, which are not published. The upload takes every
+            jar attached to a module and ignores maven.deploy.skip: it has no switch for one jar, so this profile
+            builds no test jar, smalt-core's test kit included, and neither compiles nor runs the tests (the profile
+            of the same name in the root pom), and excludeArtifacts names the modules that must never be part of it.
             Credentials: a server with id "central" (a Central Portal user token) in settings.xml, the signing
             key in the local GPG keyring, and its passphrase in MAVEN_GPG_PASSPHRASE.
             -Dcentral.autoPublish=false -Dcentral.waitUntil=validated uploads and validates without publishing;
