@@ -1,15 +1,13 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.CallOutput;
+import com.github.auties00.smalt.internal.io.ScratchFile;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 
 /**
@@ -17,9 +15,9 @@ import java.util.Arrays;
  *
  * <p>Data accumulates in memory up to {@value #MEMORY_LIMIT} bytes and then moves to a temporary
  * file that is deleted when the spool is closed (and by the operating system if the process dies
- * first, where it supports delete-on-close). Appends are sequential; {@link #transferTo} copies
- * everything, or a range, to the output in one pass, through the channel-to-channel transfer of the
- * file when the data spilled to disk.
+ * first, where it supports delete-on-close). Appends are sequential; {@link #read} gives the bytes
+ * back for {@link CallOutput#copy}. Neither appends nor reads answer an interrupt, which a muxer
+ * answers itself, so the file never loses what was spooled. {@link #undo} takes appends back.
  *
  * <p>In memory the data is a sequence of segments: ranges of blocks that {@link #write} copies
  * into, and whole arrays that {@link #hold} keeps by reference because they are immutable packet
@@ -31,7 +29,7 @@ import java.util.Arrays;
  * {@value #STAGING} bytes at a time, into one staging buffer per output write, which keeps the
  * number of writes as low as with copied blocks.
  */
-final class MdatSpool implements AutoCloseable {
+final class MdatSpool implements AutoCloseable, CallOutput.Stored {
     /**
      * The largest amount of data kept in memory.
      */
@@ -91,7 +89,7 @@ final class MdatSpool implements AutoCloseable {
     /**
      * The temporary file, or {@code null} while the data is in memory.
      */
-    private FileChannel file;
+    private ScratchFile file;
 
     /**
      * The number of bytes appended.
@@ -126,9 +124,8 @@ final class MdatSpool implements AutoCloseable {
      * @param offset the index of the first byte
      * @param length the number of bytes
      * @throws IOException if the temporary file cannot be created or written
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void write(byte[] data, int offset, int length) throws IOException, InterruptedException {
+    void write(byte[] data, int offset, int length) throws IOException {
         if (segments != null && size + length <= MEMORY_LIMIT) {
             var from = offset;
             var left = length;
@@ -163,9 +160,8 @@ final class MdatSpool implements AutoCloseable {
      *
      * @param data the bytes
      * @throws IOException if the temporary file cannot be created or written
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    void hold(byte[] data) throws IOException, InterruptedException {
+    void hold(byte[] data) throws IOException {
         if (segments != null && size + data.length <= MEMORY_LIMIT) {
             if (data.length > 0) {
                 addSegment(data, 0, data.length);
@@ -203,16 +199,12 @@ final class MdatSpool implements AutoCloseable {
      * @param offset the index of the first byte
      * @param length the number of bytes
      * @throws IOException if the temporary file cannot be created or written
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeToFile(byte[] data, int offset, int length) throws IOException, InterruptedException {
+    private void writeToFile(byte[] data, int offset, int length) throws IOException {
         if (file == null) {
             spill();
         }
-        var buffer = ByteBuffer.wrap(data, offset, length);
-        while (buffer.hasRemaining()) {
-            file.write(buffer, size + (length - buffer.remaining()));
-        }
+        file.write(size, data, offset, length);
         size += length;
     }
 
@@ -220,23 +212,24 @@ final class MdatSpool implements AutoCloseable {
      * Moves the in-memory data to a new temporary file.
      *
      * @throws IOException if the file cannot be created or written
-     * @throws InterruptedException if the thread is interrupted while it writes the file, which closes it
-     */
-    private void spill() throws IOException, InterruptedException {
-        var path = directory == null ? Files.createTempFile("smalt-mp4-", ".mdat")
-                : Files.createTempFile(directory, "smalt-mp4-", ".mdat");
+         */
+    private void spill() throws IOException {
+        var spilled = ScratchFile.create(directory, "smalt-mp4-", ".mdat");
         try {
-            file = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE);
+            var position = new long[1];
+            drain((data, offset, length) -> {
+                spilled.write(position[0], data, offset, length);
+                position[0] += length;
+            });
         } catch (Throwable exception) {
-            Files.deleteIfExists(path);
+            try {
+                spilled.close();
+            } catch (IOException closeFailure) {
+                exception.addSuppressed(closeFailure);
+            }
             throw exception;
         }
-        var channel = file;
-        drain(buffer -> {
-            while (buffer.hasRemaining()) {
-                channel.write(buffer);
-            }
-        });
+        file = spilled;
         release();
     }
 
@@ -246,11 +239,12 @@ final class MdatSpool implements AutoCloseable {
      * <p>Segments smaller than the staging buffer are gathered into it, so each output write
      * carries up to {@value #STAGING} bytes.
      *
+     * @param <X> the exception of the destination
      * @param output the destination
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the destination
+     * @throws X if the destination fails otherwise
      */
-    private void drain(Output output) throws IOException, InterruptedException {
+    private <X extends Exception> void drain(Output<X> output) throws IOException, X {
         byte[] staging = null;
         var staged = 0;
         for (var index = 0; index < segmentCount; index++) {
@@ -283,16 +277,17 @@ final class MdatSpool implements AutoCloseable {
     /**
      * Writes a range of bytes completely.
      *
+     * @param <X> the exception of the destination
      * @param output the destination
      * @param data the bytes
      * @param offset the index of the first byte
      * @param length the number of bytes
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the destination
+     * @throws X if the destination fails otherwise
      */
-    private static void writeFully(Output output, byte[] data, int offset, int length)
-            throws IOException, InterruptedException {
-        output.write(ByteBuffer.wrap(data, offset, length));
+    private static <X extends Exception> void writeFully(Output<X> output, byte[] data, int offset, int length)
+            throws IOException, X {
+        output.write(data, offset, length);
     }
 
     /**
@@ -315,7 +310,7 @@ final class MdatSpool implements AutoCloseable {
      */
     void transferTo(MediaSink sink) throws IOException, InterruptedException {
         if (segments != null) {
-            drain(sink::write);
+            drain((data, offset, length) -> sink.write(ByteBuffer.wrap(data, offset, length)));
             return;
         }
         transferTo(sink, 0, size);
@@ -335,7 +330,7 @@ final class MdatSpool implements AutoCloseable {
         if (from < 0 || length < 0 || from > size - length) {
             throw new IndexOutOfBoundsException("range " + from + " + " + length + " outside " + size + " bytes");
         }
-        Output output = sink::write;
+        Output<InterruptedException> output = (data, start, count) -> sink.write(ByteBuffer.wrap(data, start, count));
         if (segments != null) {
             var start = 0L;
             for (var index = 0; index < segmentCount && length > 0; index++) {
@@ -353,17 +348,96 @@ final class MdatSpool implements AutoCloseable {
         }
         var position = from;
         var end = from + length;
-        var buffer = ByteBuffer.allocate((int) Math.min(1 << 20, end - position));
+        var chunk = new byte[(int) Math.min(1 << 20, end - position)];
         while (position < end) {
-            buffer.clear().limit((int) Math.min(buffer.capacity(), end - position));
-            var read = file.read(buffer, position);
-            if (read <= 0) {
-                throw new EOFException("media data spool ended at " + position + " of " + size + " bytes");
-            }
-            buffer.flip();
-            sink.write(buffer);
+            var read = read(position, chunk, (int) Math.min(chunk.length, end - position));
+            sink.write(ByteBuffer.wrap(chunk, 0, read));
             position += read;
         }
+    }
+
+    /**
+     * Reads appended bytes, whatever interrupts the thread.
+     *
+     * @param from the index of the first byte
+     * @param target the array to fill from its start
+     * @param length the most bytes to read, positive
+     * @return the number of bytes read, positive
+     * @throws IOException if the temporary file cannot be read or the range starts past the appended bytes
+     */
+    @Override
+    public int read(long from, byte[] target, int length) throws IOException {
+        if (from < 0 || from >= size) {
+            throw new EOFException("media data spool ended at " + from + " of " + size + " bytes");
+        }
+        length = (int) Math.min(length, size - from);
+        if (segments == null) {
+            var read = file.read(from, target, 0, length);
+            if (read <= 0) {
+                throw new EOFException("media data spool ended at " + from + " of " + size + " bytes");
+            }
+            return read;
+        }
+        var start = 0L;
+        var done = 0;
+        for (var index = 0; index < segmentCount && done < length; index++) {
+            var segmentLength = segmentLengths[index];
+            if (start + segmentLength > from) {
+                var skip = (int) (from - start);
+                var count = Math.min(segmentLength - skip, length - done);
+                System.arraycopy(segments[index], segmentOffsets[index] + skip, target, done, count);
+                done += count;
+                from += count;
+            }
+            start += segmentLength;
+        }
+        return done;
+    }
+
+    /**
+     * Saves what later appends change, for a call of a muxer that may be taken back.
+     *
+     * @return puts the spool back to its state at the time of this call, its file too if it was created since
+     */
+    Runnable undo() {
+        var segments = this.segments;
+        var segmentOffsets = this.segmentOffsets;
+        var segmentLengths = this.segmentLengths;
+        var segmentCount = this.segmentCount;
+        var lastLength = segments != null && segmentCount > 0 ? segmentLengths[segmentCount - 1] : 0;
+        var block = this.block;
+        var blockUsed = this.blockUsed;
+        var file = this.file;
+        var size = this.size;
+        return () -> {
+            if (this.file != file) {
+                try {
+                    this.file.close();
+                } catch (IOException _) {
+                    // a copy of data the spool still holds in memory
+                }
+            }
+            if (segments != null) {
+                // what appends added past the saved count was zero before
+                Arrays.fill(segments, segmentCount, segments.length, null);
+                Arrays.fill(segmentOffsets, segmentCount, segmentOffsets.length, 0);
+                Arrays.fill(segmentLengths, segmentCount, segmentLengths.length, 0);
+                if (segmentCount > 0) {
+                    segmentLengths[segmentCount - 1] = lastLength;
+                }
+            }
+            if (block != null) {
+                Arrays.fill(block, blockUsed, block.length, (byte) 0);
+            }
+            this.segments = segments;
+            this.segmentOffsets = segmentOffsets;
+            this.segmentLengths = segmentLengths;
+            this.segmentCount = segmentCount;
+            this.block = block;
+            this.blockUsed = blockUsed;
+            this.file = file;
+            this.size = size;
+        };
     }
 
     /**
@@ -387,17 +461,21 @@ final class MdatSpool implements AutoCloseable {
     }
 
     /**
-     * Receives the bytes the spool copies out: its temporary file or a muxer's sink.
+     * The destination of {@link #drain}.
+     *
+     * @param <X> the exception of the destination
      */
     @FunctionalInterface
-    private interface Output {
+    private interface Output<X extends Exception> {
         /**
-         * Writes every remaining byte of a buffer.
+         * Writes bytes.
          *
-         * @param buffer the bytes, consumed by the call
+         * @param data the bytes
+         * @param offset the index of the first byte
+         * @param length the number of bytes
          * @throws IOException if writing fails
-         * @throws InterruptedException if the thread is interrupted while it waits for the destination
+         * @throws X if the destination fails otherwise
          */
-        void write(ByteBuffer buffer) throws IOException, InterruptedException;
+        void write(byte[] data, int offset, int length) throws IOException, X;
     }
 }

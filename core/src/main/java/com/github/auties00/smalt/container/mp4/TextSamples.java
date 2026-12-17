@@ -35,13 +35,17 @@ import java.util.List;
  * image resources comes with its sub-samples ({@link TtmlEntries#subsamples(byte[], int, int)}).
  *
  * <p>Instances are not thread-safe.
+ *
+ * @param <X> the exception of the sink that is not an {@link IOException} or a {@link MediaException}
  */
-final class TextSamples {
+final class TextSamples<X extends Exception> {
     /**
      * Receives the samples.
+     *
+     * @param <X> the exception of the sink
      */
     @FunctionalInterface
-    interface Sink {
+    interface Sink<X extends Exception> {
         /**
          * Receives one sample.
          *
@@ -53,10 +57,10 @@ final class TextSamples {
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the data is corrupt
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
-         * @throws InterruptedException if the thread is interrupted
+         * @throws X if the sink fails otherwise
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException;
+                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, X;
     }
 
     /**
@@ -73,7 +77,7 @@ final class TextSamples {
     /**
      * The receiver of the samples.
      */
-    private final Sink sink;
+    private final Sink<X> sink;
 
     /**
      * The end of the last TTML sample, in track time-base units.
@@ -83,7 +87,7 @@ final class TextSamples {
     /**
      * The cutter of the timeline.
      */
-    private final CueSegmenter<Object> segmenter;
+    private final CueSegmenter<Object, X> segmenter;
 
     /**
      * The packet without a duration waiting for the next start, or {@code null}.
@@ -96,7 +100,7 @@ final class TextSamples {
      * @param track a track {@link #handles(Track)} accepts
      * @param sink the receiver of the samples
      */
-    TextSamples(Track track, Sink sink) {
+    TextSamples(Track track, Sink<X> sink) {
         var trackId = track.id();
         this.trackId = trackId;
         this.codec = track.codec();
@@ -149,10 +153,10 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted
+     * @throws X if the sink fails otherwise
      */
     void offer(Packet packet) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            InterruptedException {
+            X {
         var start = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         if (start == Packet.NO_TIMESTAMP) {
             start = codec == Codec.TTML ? position : segmenter.position();
@@ -171,9 +175,25 @@ final class TextSamples {
     /**
      * Emits the remaining samples.
      */
-    void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+    void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, X {
         open = null;
         segmenter.finish();
+    }
+
+    /**
+     * Saves the state that {@link #finish()} changes, for a call of a muxer that may be taken back.
+     *
+     * @return puts the track back to its state at the time of this call
+     */
+    Runnable undo() {
+        var position = this.position;
+        var open = this.open;
+        var segmenter = this.segmenter.undo();
+        return () -> {
+            this.position = position;
+            this.open = open;
+            segmenter.run();
+        };
     }
 
     /**
@@ -194,7 +214,7 @@ final class TextSamples {
      * @param end the cue end
      */
     private void add(Packet packet, long start, long end) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.CapacityExceeded, X {
         if (codec == Codec.TTML) {
             addDocument(packet, start, end);
         } else if (codec == Codec.MOV_TEXT) {
@@ -222,10 +242,10 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted
+     * @throws X if the sink fails otherwise
      */
     private void addDocument(Packet packet, long start, long end) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.CapacityExceeded, X {
         if (start < 0) {
             throw new IllegalArgumentException("a TTML packet of track " + trackId + " starts at " + start
                     + ", before the start of the track");

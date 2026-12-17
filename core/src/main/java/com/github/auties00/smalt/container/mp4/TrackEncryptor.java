@@ -377,6 +377,47 @@ final class TrackEncryptor {
     }
 
     /**
+     * Saves the state that later samples change, for a call of a muxer that may be taken back.
+     *
+     * @return puts the encryptor back to its state at the time of this call
+     */
+    Runnable undo() {
+        var iv = this.iv.clone();
+        var period = this.period;
+        var periodKey = this.periodKey;
+        var ciphers = new HashMap<>(this.ciphers);
+        var keysUsed = new LinkedHashMap<>(this.keysUsed);
+        var groups = new HashMap<>(this.groups);
+        var fileGroups = List.copyOf(this.fileGroups);
+        var stored = this.stored == null ? null : List.copyOf(this.stored);
+        var av1Configured = this.av1Configured;
+        var pairs = this.pairs.clone();
+        var pairCount = this.pairCount;
+        var pendingClear = this.pendingClear;
+        return () -> {
+            System.arraycopy(iv, 0, this.iv, 0, iv.length);
+            this.period = period;
+            this.periodKey = periodKey;
+            this.ciphers.clear();
+            this.ciphers.putAll(ciphers);
+            this.keysUsed.clear();
+            this.keysUsed.putAll(keysUsed);
+            this.groups.clear();
+            this.groups.putAll(groups);
+            this.fileGroups.clear();
+            this.fileGroups.addAll(fileGroups);
+            if (stored != null) {
+                this.stored.clear();
+                this.stored.addAll(stored);
+            }
+            this.av1Configured = av1Configured;
+            this.pairs = pairs;
+            this.pairCount = pairCount;
+            this.pendingClear = pendingClear;
+        };
+    }
+
+    /**
      * Keeps the encryption of a sample of a progressive file.
      */
     private void record(Encrypted result) {

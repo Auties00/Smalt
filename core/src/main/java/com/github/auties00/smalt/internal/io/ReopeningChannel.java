@@ -1,4 +1,4 @@
-package com.github.auties00.smalt.io;
+package com.github.auties00.smalt.internal.io;
 
 import com.github.auties00.smalt.internal.task.Uninterruptible;
 
@@ -15,12 +15,12 @@ import java.util.Objects;
  *
  * <p>Reads and writes state their position and are safe for concurrent calls.
  */
-final class ReopeningChannel implements AutoCloseable {
+public final class ReopeningChannel implements AutoCloseable {
     /**
      * Opens the file again after an interrupt.
      */
     @FunctionalInterface
-    interface Opener {
+    public interface Opener {
         /**
          * Opens the file.
          *
@@ -56,7 +56,7 @@ final class ReopeningChannel implements AutoCloseable {
      * @param channel the open channel
      * @param opener opens the file again
      */
-    ReopeningChannel(FileChannel channel, Opener opener) {
+    public ReopeningChannel(FileChannel channel, Opener opener) {
         this.channel = Objects.requireNonNull(channel, "channel");
         this.opener = Objects.requireNonNull(opener, "opener");
         this.lock = new Object();
@@ -71,13 +71,13 @@ final class ReopeningChannel implements AutoCloseable {
      * @throws IOException if the read fails, or the file cannot be opened again after an interrupt
      * @throws InterruptedException if the thread is interrupted; the next call opens the file again
      */
-    int read(ByteBuffer target, long position) throws IOException, InterruptedException {
+    public int read(ByteBuffer target, long position) throws IOException, InterruptedException {
         while (true) {
             var channel = current();
             try {
                 return channel.read(target, position);
             } catch (ClosedByInterruptException exception) {
-                throw Interrupts.of(exception, "interrupted while reading " + target.remaining() + " bytes at offset "
+                throw interrupted(exception, "interrupted while reading " + target.remaining() + " bytes at offset "
                         + position);
             } catch (ClosedChannelException exception) {
                 // another thread was interrupted in the channel, unless close() ran
@@ -96,7 +96,7 @@ final class ReopeningChannel implements AutoCloseable {
      * @param position the offset in the file
      * @throws IOException if a read fails, or the file cannot be opened again after an interrupt
      */
-    void readUninterruptibly(ByteBuffer target, long position) throws IOException {
+    public void readUninterruptibly(ByteBuffer target, long position) throws IOException {
         transferUninterruptibly(target, position, FileChannel::read);
     }
 
@@ -107,7 +107,7 @@ final class ReopeningChannel implements AutoCloseable {
      * @param position the offset in the file
      * @throws IOException if a write fails, or the file cannot be opened again after an interrupt
      */
-    void writeUninterruptibly(ByteBuffer source, long position) throws IOException {
+    public void writeUninterruptibly(ByteBuffer source, long position) throws IOException {
         transferUninterruptibly(source, position, FileChannel::write);
     }
 
@@ -155,6 +155,13 @@ final class ReopeningChannel implements AutoCloseable {
             closed = true;
             channel.close();
         }
+    }
+
+    private static InterruptedException interrupted(ClosedByInterruptException closed, String message) {
+        Thread.interrupted();
+        var interrupted = new InterruptedException(message);
+        interrupted.initCause(closed);
+        return interrupted;
     }
 
     /**

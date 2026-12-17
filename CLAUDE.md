@@ -254,7 +254,9 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   a reason in `ReaderStatesTest`, which finds forgotten ones by reflection (`testkit.io.ReaderStates`); `DemuxerAsserts`
   interrupts every sample at each source read and check (`testkit.io.InterruptedReaders.insist`).
   Sources keep the bytes they took when an interrupt ends a read: `MediaSource.of(Path)` opens its file again
-  (`ReopeningChannel`), and a spill file is read and written uninterruptibly. Only a channel the caller gave stays closed.
+  (`internal.io.ReopeningChannel`), and a spill file is read and written uninterruptibly. Only a channel the caller gave
+  stays closed. A writer's own temporary file (a muxer spool) is an `internal.io.ScratchFile`, never a plain
+  `FileChannel`, which an interrupt would close with the spooled bytes.
 - **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |
   ByteBuffer | MemorySegment)` returns), whose reads neither fail nor wait. A parser that a source and memory both feed
   is written once, generic over `internal.io.Input<X, Y, E>` (`X` a failed read, `Y` an interrupted wait, `E` an exact

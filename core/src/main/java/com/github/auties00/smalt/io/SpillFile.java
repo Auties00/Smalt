@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.io;
 
+import com.github.auties00.smalt.internal.io.ReopeningChannel;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;

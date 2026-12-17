@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.internal.io.LocalSource;
+import com.github.auties00.smalt.internal.io.ReopeningChannel;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

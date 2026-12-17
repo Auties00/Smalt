@@ -239,7 +239,7 @@ public final class FragmentedMp4Muxer implements Muxer {
     /**
      * The sample writers of the text subtitle tracks, which turn cue packets into samples.
      */
-    private final List<TextSamples> textTracks = new ArrayList<>();
+    private final List<TextSamples<InterruptedException>> textTracks = new ArrayList<>();
 
     /**
      * The track that decides fragment boundaries and indexes: the first video track, or the
@@ -482,7 +482,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         }
         tracks.add(added);
         if (TextSamples.handles(track)) {
-            textTracks.add(new TextSamples(track, this::acceptTextSample));
+            textTracks.add(new TextSamples<>(track, this::acceptTextSample));
         }
     }
 
