@@ -6,6 +6,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Interlacing;
@@ -56,14 +58,36 @@ public final class Y4mReader implements Demuxer {
     /** The offset of the first frame line. */
     private final long dataStart;
 
-    /** The offset of the next frame line. */
-    private long position;
+    /**
+     * What changes while the demuxer reads.
+     */
+    private static final class State implements ReaderState<State> {
+        /** The offset of the next frame line. */
+        private long position;
 
-    /** The index of the next frame. */
-    private long next;
+        /** The index of the next frame. */
+        private long next;
 
-    /** Whether the stream ended. */
-    private boolean ended;
+        /** Whether the stream ended. */
+        private boolean ended;
+
+        @Override
+        public void copyFrom(State from) {
+            position = from.position;
+            next = from.next;
+            ended = from.ended;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * Opens a y4m file.
@@ -80,7 +104,7 @@ public final class Y4mReader implements Demuxer {
                 || (header.length() > MAGIC.length() && header.charAt(MAGIC.length()) != ' ')) {
             throw new MediaException.Malformed("not a YUV4MPEG2 file");
         }
-        this.dataStart = position;
+        this.dataStart = state.position;
         var width = -1;
         var height = -1;
         Rational frameRate = null;
@@ -268,14 +292,14 @@ public final class Y4mReader implements Demuxer {
         var line = new ByteArrayOutputStream();
         var chunk = new byte[256];
         while (true) {
-            var read = source.read(position, chunk, 0, chunk.length);
+            var read = source.read(state.position, chunk, 0, chunk.length);
             if (read <= 0) {
                 return null;
             }
             for (var i = 0; i < read; i++) {
                 if (chunk[i] == '\n') {
                     line.write(chunk, 0, i);
-                    position += i + 1;
+                    state.position += i + 1;
                     return line.toString(StandardCharsets.ISO_8859_1);
                 }
             }
@@ -283,7 +307,7 @@ public final class Y4mReader implements Demuxer {
                 throw new MediaException.Malformed("a YUV4MPEG2 line exceeds " + MAX_LINE + " bytes");
             }
             line.write(chunk, 0, read);
-            position += read;
+            state.position += read;
         }
     }
 
@@ -295,13 +319,13 @@ public final class Y4mReader implements Demuxer {
      */
     private boolean frameLine() throws IOException, MediaException.Malformed, InterruptedException {
         var line = readLine();
-        if (line == null || line.isBlank() && (source.size() < 0 || position >= source.size())) {
+        if (line == null || line.isBlank() && (source.size() < 0 || state.position >= source.size())) {
             return false;
         }
         if (!line.startsWith("FRAME") || (line.length() > 5 && line.charAt(5) != ' ')) {
-            throw new MediaException.Malformed("expected a FRAME line at offset " + position);
+            throw new MediaException.Malformed("expected a FRAME line at offset " + state.position);
         }
-        return source.size() < 0 || source.size() - position >= frameSize;
+        return source.size() < 0 || source.size() - state.position >= frameSize;
     }
 
     @Override
@@ -330,26 +354,30 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
-        if (ended) {
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, InterruptedException {
+        if (state.ended) {
             return null;
         }
         if (!frameLine()) {
-            ended = true;
+            state.ended = true;
             return null;
         }
         var data = new byte[Math.toIntExact(frameSize)];
         var filled = 0;
         while (filled < data.length) {
-            var read = source.read(position + filled, data, filled, data.length - filled);
+            var read = source.read(state.position + filled, data, filled, data.length - filled);
             if (read <= 0) {
-                ended = true;
+                state.ended = true;
                 return null;
             }
             filled += read;
         }
-        position += frameSize;
-        var time = next++;
+        state.position += frameSize;
+        var time = state.next++;
         return new Packet(1, data, time, time, 1, true);
     }
 
@@ -359,19 +387,23 @@ public final class Y4mReader implements Demuxer {
     }
 
     @Override
-    public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
         var target = Math.max(0, Math.floorDiv(micros * track.timeBase().denominator(),
                 1_000_000L * track.timeBase().numerator()));
-        position = dataStart;
-        next = 0;
-        ended = false;
-        while (next < target) {
+        state.position = dataStart;
+        state.next = 0;
+        state.ended = false;
+        while (state.next < target) {
             if (!frameLine()) {
-                ended = true;
+                state.ended = true;
                 return;
             }
-            position += frameSize;
-            next++;
+            state.position += frameSize;
+            state.next++;
         }
     }
 }

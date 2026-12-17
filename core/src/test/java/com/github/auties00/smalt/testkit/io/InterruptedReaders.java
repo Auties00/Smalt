@@ -1,8 +1,14 @@
 package com.github.auties00.smalt.testkit.io;
 
+import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.track.Packet;
 import org.opentest4j.AssertionFailedError;
+
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Checks the rule every Smalt reader keeps: a call that ended with {@link InterruptedException} had no effect, so the
@@ -112,6 +118,69 @@ public final class InterruptedReaders {
     public static <T> T insist(String behavior, Interrupter interrupter, Throwing.Supplier<T> call) throws Exception {
         return insist(behavior, interrupter, call, () -> {
         });
+    }
+
+    /**
+     * Interrupts every wait of a demuxer in turn and compares what it returns, from where it is, after seeks to times
+     * over the whole presentation and after seeks given up, with a demuxer that is not interrupted.
+     *
+     * @param plain the demuxer that is not interrupted, over the same content
+     * @param demuxer the demuxer, where {@code plain} is
+     * @param interrupter arms the interrupts of the waits of {@code demuxer}
+     * @param seeks how many times to seek to; not used when the demuxer cannot seek
+     */
+    public static void assertRetries(Demuxer plain, Demuxer demuxer, Interrupter interrupter, int seeks)
+            throws Exception {
+        assertSameRest(plain, demuxer, interrupter);
+        if (!plain.isSeekable()) {
+            return;
+        }
+        var duration = Math.max(1_000_000, insist("duration", interrupter, demuxer::durationMicros));
+        for (var index = 0; index < seeks; index++) {
+            var target = duration * (2L * index - 1) / (2L * seeks - 4);
+            plain.seek(target);
+            insist("seek to " + target, interrupter, () -> {
+                demuxer.seek(target);
+                return null;
+            });
+            for (var count = 0; count < 3; count++) {
+                assertEquals(line(plain.read()), line(demuxer.read()));
+            }
+            var elsewhere = duration - target;
+            for (var point = 1; point < 40; point += 1 + point / 2) {
+                interrupter.arm(point);
+                try {
+                    demuxer.seek(elsewhere);
+                } catch (InterruptedException expected) {
+                    // the demuxer is where it was
+                    continue;
+                } finally {
+                    interrupter.disarm();
+                }
+                plain.seek(elsewhere);
+                break;
+            }
+            assertSameRest(plain, demuxer, interrupter);
+        }
+    }
+
+    private static void assertSameRest(Demuxer plain, Demuxer demuxer, Interrupter interrupter) throws Exception {
+        Packet expected;
+        do {
+            expected = plain.read();
+            assertEquals(line(expected), line(insist("read", interrupter, demuxer::read)));
+        } while (expected != null);
+    }
+
+    private static String line(Packet packet) {
+        if (packet == null) {
+            return "end";
+        }
+        var sideData = packet.sideData();
+        return packet.trackId() + " " + packet.pts() + " " + packet.dts() + " " + packet.duration() + " "
+                + packet.flags() + " " + Arrays.hashCode(packet.data()) + " "
+                + sideData.newCodecConfig().map(Arrays::hashCode).orElse(0) + " " + sideData.discardStart() + " "
+                + sideData.discardEnd();
     }
 
     /**

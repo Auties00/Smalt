@@ -7,6 +7,8 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.tags.MatroskaTags;
 import com.github.auties00.smalt.io.DataReference;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -28,6 +30,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -166,46 +169,100 @@ final class MatroskaTimeline implements AutoCloseable {
     private final List<ChapterEdition> editions;
 
     /**
-     * The state of each track, by track identifier.
+     * Where the timeline is and what it holds back: the object changes while the timeline is read, a step at a time
+     * once the step's packet was read, and a seek replaces it.
      */
-    private final Map<Integer, TrackState> states;
+    private static final class Place {
+        /**
+         * The state of each track, by track identifier.
+         */
+        private final Map<Integer, TrackState> states;
+
+        /**
+         * The packets ready to return.
+         */
+        private final ArrayDeque<Packet> out;
+
+        /**
+         * The index of the part being read, or of the last part read.
+         */
+        private int partIndex;
+
+        /**
+         * The part being read, or {@code null} between parts.
+         */
+        private Part part;
+
+        /**
+         * The number of audio and video tracks of the part being read that may still have frames before its end.
+         */
+        private int openTracks;
+
+        /**
+         * Whether every part was read.
+         */
+        private boolean finished;
+
+        /**
+         * The filter trimming the packets read after a seek that starts in an earlier hard-linked segment, or
+         * {@code null}.
+         */
+        private SeekFilter filter;
+
+        /**
+         * The number of frame payload bytes read from the segments, dropped frames included, since the start or the
+         * last seek.
+         */
+        private long readBytes;
+
+        /**
+         * The count of the segment of {@link #part} up to which its bytes are in {@link #readBytes}.
+         */
+        private long countedBytes;
+
+        /**
+         * Whether each segment stands at its start, so that a part from the start needs no seek.
+         */
+        private final Map<Segment, Boolean> atStart;
+
+        private Place(List<Track> tracks, Segment first, Map<Segment, Boolean> atStart) {
+            this.states = new HashMap<>();
+            for (var track : tracks) {
+                var state = new TrackState(track);
+                state.configSegment = first;
+                states.put(track.id(), state);
+            }
+            this.out = new ArrayDeque<>();
+            this.partIndex = -1;
+            this.atStart = new IdentityHashMap<>(atStart);
+        }
+
+        private boolean isAtStart(Segment segment) {
+            return atStart.getOrDefault(segment, true);
+        }
+    }
 
     /**
-     * The packets ready to return.
+     * What a seek replaces.
      */
-    private final ArrayDeque<Packet> out;
+    private static final class State implements ReaderState<State> {
+        private Place place;
+
+        @Override
+        public void copyFrom(State from) {
+            place = from.place;
+        }
+    }
 
     /**
-     * The index of the part being read, or of the last part read.
+     * Runs the calls of the timeline, which an interrupt leaves as it was.
      */
-    private int partIndex;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The part being read, or {@code null} between parts.
+     * The state {@link #calls} saves.
      */
-    private Part part;
-
-    /**
-     * The number of audio and video tracks of the part being read that may still have frames before its end.
-     */
-    private int openTracks;
-
-    /**
-     * Whether every part was read.
-     */
-    private boolean finished;
-
-    /**
-     * The filter trimming the packets read after a seek that starts in an earlier hard-linked segment, or
-     * {@code null}.
-     */
-    private SeekFilter filter;
-
-    /**
-     * The number of frame payload bytes read from the segments, dropped frames included, since the start or the
-     * last seek.
-     */
-    private long readBytes;
+    private final State now = calls.state();
 
     /**
      * The most payload bytes read from the segments between seeks.
@@ -236,14 +293,7 @@ final class MatroskaTimeline implements AutoCloseable {
         this.segments = segments;
         this.durationNanos = durationNanos;
         this.editions = editions;
-        this.states = new HashMap<>();
-        for (var track : tracks) {
-            var state = new TrackState(track);
-            state.configSegment = segments.getFirst();
-            states.put(track.id(), state);
-        }
-        this.out = new ArrayDeque<>();
-        this.partIndex = -1;
+        now.place = new Place(tracks, segments.getFirst(), Map.of());
         var size = 0L;
         for (var segment : segments) {
             var length = segment.demuxer.rawSourceSize();
@@ -339,11 +389,6 @@ final class MatroskaTimeline implements AutoCloseable {
         private final Map<Integer, Integer> trackMap;
 
         /**
-         * Whether the demuxer is positioned at the start of the segment.
-         */
-        private boolean atStart;
-
-        /**
          * The presentation time of the first key frame of the segment's first video track, in nanoseconds, for a
          * segment of a hard-linked chain: {@link Long#MIN_VALUE} when it has no video track, {@link Long#MAX_VALUE}
          * when none of its first frames is a key frame.
@@ -366,7 +411,6 @@ final class MatroskaTimeline implements AutoCloseable {
                 tracks.put(track.id(), track);
             }
             this.trackMap = mapTracks(demuxer.rawTracks(), timelineTracks);
-            this.atStart = true;
             if (source != null) {
                 demuxer.retainSource();
             }
@@ -748,8 +792,8 @@ final class MatroskaTimeline implements AutoCloseable {
          * @return the time in nanoseconds, {@link Long#MIN_VALUE} when the segment has no video track that feeds the
          * timeline, or {@link Long#MAX_VALUE} when none of its first {@value #MAX_KEY_SEARCH} frames is a key frame
          */
-        private static long firstKey(Segment segment) throws IOException, MediaException.Malformed,
-                MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
+        private static long firstKey(Segment segment) throws IOException, MediaException,
+                InterruptedException {
             Track video = null;
             for (var track : segment.demuxer.rawTracks()) {
                 if (track instanceof VideoTrack && segment.trackMap.containsKey(track.id())) {
@@ -773,7 +817,6 @@ final class MatroskaTimeline implements AutoCloseable {
                 return Long.MAX_VALUE;
             } finally {
                 segment.demuxer.rewind();
-                segment.atStart = true;
             }
         }
     }
@@ -912,26 +955,28 @@ final class MatroskaTimeline implements AutoCloseable {
      * segments, or {@link MediaLimits#maxBytes()} bytes when that is more, since the start or the last seek
      * @throws InterruptedException if the thread is interrupted
      */
-    Packet read() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.MissingKey,
-            MediaException.LimitExceeded, InterruptedException {
-        if (filter == null) {
+    Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextFiltered);
+    }
+
+    private Packet nextFiltered() throws IOException, MediaException, InterruptedException {
+        if (now.place.filter == null) {
             return next();
         }
         while (true) {
-            var packet = filter.poll();
+            var packet = now.place.filter.poll();
             if (packet != null) {
                 return packet;
             }
-            if (filter.isTransparent()) {
-                filter = null;
+            if (now.place.filter.isTransparent()) {
+                now.place.filter = null;
                 return next();
             }
             var next = next();
             if (next == null) {
-                filter.finish();
+                now.place.filter.finish();
             } else {
-                filter.offer(next);
+                now.place.filter.offer(next);
             }
         }
     }
@@ -941,33 +986,36 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @return the packet, or {@code null} after the last part
      */
-    private Packet next() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
+    private Packet next() throws IOException, MediaException, InterruptedException {
         while (true) {
-            var ready = out.poll();
+            var ready = now.place.out.poll();
             if (ready != null) {
                 return ready;
             }
-            if (finished) {
+            if (now.place.finished) {
                 return null;
             }
-            if (part == null) {
-                if (!startPart(partIndex + 1)) {
-                    finished = true;
+            // each step reads first and then changes the place: what was done before the read stays
+            segments.getFirst().demuxer.progress();
+            if (now.place.part == null) {
+                if (!startPart(now.place.partIndex + 1)) {
+                    now.place.finished = true;
                 }
                 continue;
             }
-            var segment = part.segment();
-            var before = segment.demuxer.frameBytesRead();
+            var segment = now.place.part.segment();
             var packet = segment.demuxer.rawRead();
-            segment.atStart = false;
-            readBytes += segment.demuxer.frameBytesRead() - before;
+            now.place.atStart.put(segment, false);
+            var bytes = segment.demuxer.frameBytesRead();
+            now.place.readBytes += bytes - now.place.countedBytes;
+            now.place.countedBytes = bytes;
             if (packet == null) {
                 endPart();
             } else {
-                if (readBytes > budget) {
-                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES, readBytes, budget,
-                            "the virtual timeline read more than " + budget + " bytes since the last seek: the "
+                if (now.place.readBytes > budget) {
+                    throw new MediaException.LimitExceeded(MediaException.LimitExceeded.Limit.BYTES,
+                            now.place.readBytes, budget, "the virtual timeline read more than " + budget
+                            + " bytes since the last seek: the "
                             + "larger of the byte limit and " + READ_FACTOR + " times the size of its segments");
                 }
                 process(packet);
@@ -983,22 +1031,16 @@ final class MatroskaTimeline implements AutoCloseable {
      *
      * @param micros the time on the timeline, in microseconds
      */
-    void seek(long micros) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, InterruptedException {
+    void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         var target = micros <= Long.MIN_VALUE / 1000 ? Long.MIN_VALUE : micros >= Long.MAX_VALUE / 1000
                 ? Long.MAX_VALUE : micros * 1000;
         if (target < parts.getFirst().offsetNanos()) {
             // the first part is entered as a read reaches it, with its decode-only frames
-            filter = null;
-            out.clear();
-            part = null;
-            readBytes = 0;
-            for (var state : states.values()) {
-                state.reset(true);
-                state.configSegment = segments.getFirst();
-            }
-            finished = false;
-            partIndex = -1;
+            now.place = new Place(tracks, segments.getFirst(), now.place.atStart);
             return;
         }
         var index = -1;
@@ -1009,10 +1051,10 @@ final class MatroskaTimeline implements AutoCloseable {
             index = candidate;
         }
         var past = index < 0 || durationNanos >= 0 && target - tailNanos >= durationNanos;
+        var first = index;
         if (!past) {
             // a hard-linked segment that starts before its first key frame continues the segment before it
             var time = Math.max(target, parts.get(index).offsetNanos());
-            var first = index;
             while (index > 0 && parts.get(index).whole() && parts.get(index - 1).whole()
                     && parts.get(index).segment().firstKeyNanos > time) {
                 index--;
@@ -1023,25 +1065,19 @@ final class MatroskaTimeline implements AutoCloseable {
                 source = Math.min(source, parts.get(index + 1).offsetNanos() - 1);
             }
             chosen.segment().demuxer.rawSeek(Math.floorDiv(source, 1000L));
-            chosen.segment().atStart = false;
-            // the segment is read from its last key frames, and every track restarts within the later segments
-            filter = index < first ? new SeekFilter(tracks, micros) : null;
-        } else {
-            filter = null;
         }
-        out.clear();
-        part = null;
-        readBytes = 0;
-        for (var state : states.values()) {
-            state.reset(true);
-            state.configSegment = segments.getFirst();
-        }
+        var place = new Place(tracks, segments.getFirst(), now.place.atStart);
+        now.place = place;
         if (past) {
-            finished = true;
-            partIndex = parts.size();
+            place.finished = true;
+            place.partIndex = parts.size();
             return;
         }
-        finished = false;
+        place.atStart.put(parts.get(index).segment(), false);
+        if (index < first) {
+            // the segment is read from its last key frames, and every track restarts within the later segments
+            place.filter = new SeekFilter(tracks, micros);
+        }
         enterPart(index);
     }
 
@@ -1051,22 +1087,21 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param index the index of the part
      * @return {@code false} when there is no such part
      */
-    private boolean startPart(int index) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+    private boolean startPart(int index) throws IOException, MediaException, InterruptedException {
         if (index >= parts.size()) {
             return false;
         }
         var next = parts.get(index);
         var segment = next.segment();
         var atBeginning = next.whole() || next.startNanos() <= 0;
-        if (!(segment.atStart && atBeginning)) {
+        if (!(now.place.isAtStart(segment) && atBeginning)) {
             if (next.whole()) {
                 segment.demuxer.rewind();
             } else {
                 segment.demuxer.rawSeek(Math.floorDiv(next.startNanos(), 1000L), track -> prerollLead(segment,
                         track));
             }
-            segment.atStart = atBeginning;
+            now.place.atStart.put(segment, atBeginning);
         }
         enterPart(index);
         return true;
@@ -1078,29 +1113,30 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param index the index of the part
      */
     private void enterPart(int index) {
-        partIndex = index;
-        part = parts.get(index);
-        for (var state : states.values()) {
+        now.place.partIndex = index;
+        now.place.part = parts.get(index);
+        now.place.countedBytes = now.place.part.segment().demuxer.frameBytesRead();
+        for (var state : now.place.states.values()) {
             state.reset(false);
         }
-        openTracks = 0;
+        now.place.openTracks = 0;
         var counted = new HashSet<Integer>();
-        for (var entry : part.segment().trackMap.entrySet()) {
+        for (var entry : now.place.part.segment().trackMap.entrySet()) {
             var mapped = entry.getValue();
-            var state = states.get(mapped);
+            var state = now.place.states.get(mapped);
             if (state == null) {
                 continue;
             }
             if (state.audioOrVideo && counted.add(mapped)) {
-                openTracks++;
+                now.place.openTracks++;
             }
-            var source = part.segment().tracks.get(entry.getKey());
-            if (source instanceof AudioTrack && !part.whole()) {
+            var source = now.place.part.segment().tracks.get(entry.getKey());
+            if (source instanceof AudioTrack && !now.place.part.whole()) {
                 var base = state.track.timeBase();
                 state.sourceDelay = codecDelay(source);
                 state.shift = state.delay - rescaleDuration(state.sourceDelay, source.timeBase(), base);
                 // the decoder drops its priming once, from the start of the timeline
-                state.priming = Math.max(0, state.delay - NANOS.rescale(part.offsetNanos(), base));
+                state.priming = Math.max(0, state.delay - NANOS.rescale(now.place.part.offsetNanos(), base));
             }
         }
     }
@@ -1109,14 +1145,14 @@ final class MatroskaTimeline implements AutoCloseable {
      * Ends the part being read, dropping what it holds back.
      */
     private void endPart() {
-        for (var state : states.values()) {
+        for (var state : now.place.states.values()) {
             for (var held : state.held) {
                 state.remember(held);
             }
             state.held.clear();
             state.dropPreroll();
         }
-        part = null;
+        now.place.part = null;
     }
 
     /**
@@ -1128,14 +1164,14 @@ final class MatroskaTimeline implements AutoCloseable {
      * @param packet the packet, in the segment's terms
      */
     private void process(Packet packet) {
-        var segment = part.segment();
+        var segment = now.place.part.segment();
         var mapped = segment.trackMap.get(packet.trackId());
         var source = segment.tracks.get(packet.trackId());
-        var state = mapped == null ? null : states.get(mapped);
+        var state = mapped == null ? null : now.place.states.get(mapped);
         if (state == null || source == null) {
             return;
         }
-        if (part.whole()) {
+        if (now.place.part.whole()) {
             var base = source.timeBase();
             var target = state.track.timeBase();
             emit(state, source, packet, rescale(packet.pts(), base, target), rescaleDuration(packet.duration(), base,
@@ -1152,8 +1188,8 @@ final class MatroskaTimeline implements AutoCloseable {
             }
             return;
         }
-        var start = part.startNanos();
-        var end = part.endNanos();
+        var start = now.place.part.startNanos();
+        var end = now.place.part.endNanos();
         var time = source.timeBase().rescale(pts, NANOS);
         var effective = effectiveDuration(packet, source);
         var length = effective >= 0 ? source.timeBase().rescale(effective, NANOS) : -1;
@@ -1199,7 +1235,7 @@ final class MatroskaTimeline implements AutoCloseable {
         state.inRange = time >= start || finish > start;
         if (time < start) {
             if (finish > start) {
-                emit(state, source, packet, NANOS.rescale(part.offsetNanos(), base),
+                emit(state, source, packet, NANOS.rescale(now.place.part.offsetNanos(), base),
                         NANOS.rescale(Math.min(finish, end) - start, base), false, 0, 0);
             } else if (source instanceof VideoTrack) {
                 emitDiscarded(state, source, packet);
@@ -1210,8 +1246,8 @@ final class MatroskaTimeline implements AutoCloseable {
         }
         var mappedPts = map(pts, source, state);
         if (finish > end) {
-            emit(state, source, packet, mappedPts, Math.max(0, NANOS.rescale(part.offsetNanos() + end - start, base)
-                    - mappedPts), false, 0, 0);
+            emit(state, source, packet, mappedPts, Math.max(0, NANOS.rescale(now.place.part.offsetNanos()
+                    + end - start, base) - mappedPts), false, 0, 0);
             return;
         }
         emit(state, source, packet, mappedPts, rescaleDuration(packet.duration(), source.timeBase(), base), false, 0,
@@ -1238,8 +1274,8 @@ final class MatroskaTimeline implements AutoCloseable {
         var base = state.track.timeBase();
         var pts = packet.pts();
         var opus = source.codec() == Codec.OPUS;
-        var played = NANOS.rescale(part.startNanos(), sourceBase) + state.sourceDelay;
-        var end = NANOS.rescale(part.endNanos(), sourceBase) + state.sourceDelay;
+        var played = NANOS.rescale(now.place.part.startNanos(), sourceBase) + state.sourceDelay;
+        var end = NANOS.rescale(now.place.part.endNanos(), sourceBase) + state.sourceDelay;
         var start = opus ? played : played - rescaleDuration(state.priming, base, sourceBase);
         var finish = effective >= 0 ? pts + effective : -1;
         if (pts >= end) {
@@ -1471,7 +1507,7 @@ final class MatroskaTimeline implements AutoCloseable {
             return;
         }
         state.done = true;
-        if (state.audioOrVideo && --openTracks <= 0) {
+        if (state.audioOrVideo && --now.place.openTracks <= 0) {
             endPart();
         }
     }
@@ -1488,6 +1524,7 @@ final class MatroskaTimeline implements AutoCloseable {
      * @return the time on the timeline
      */
     private long map(long value, Track source, TrackState state) {
+        var part = now.place.part;
         var base = state.track.timeBase();
         if (source.timeBase().equals(base)) {
             return value + NANOS.rescale(part.offsetNanos() - part.startNanos(), base) + state.shift;
@@ -1551,10 +1588,10 @@ final class MatroskaTimeline implements AutoCloseable {
     private void emit(TrackState state, Track source, Packet packet, long pts, long duration, boolean discard,
                       long discardStart, long discardEnd) {
         var base = state.track.timeBase();
-        var whole = part.whole();
+        var whole = now.place.part.whole();
         var natural = packet.pts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP
                 : whole ? rescale(packet.pts(), source.timeBase(), base) : map(packet.pts(), source, state);
-        var offset = whole ? 0 : NANOS.rescale(part.offsetNanos(), base);
+        var offset = whole ? 0 : NANOS.rescale(now.place.part.offsetNanos(), base);
         var dts = packet.dts();
         if (dts != Packet.NO_TIMESTAMP) {
             dts = dts == packet.pts() ? natural : whole ? rescale(dts, source.timeBase(), base)
@@ -1588,7 +1625,7 @@ final class MatroskaTimeline implements AutoCloseable {
         if (own != null) {
             state.activeConfig = own;
         }
-        state.configSegment = part.segment();
+        state.configSegment = now.place.part.segment();
         state.pendingConfig = null;
         if (discardStart > 0 || discardEnd > 0 || change != null) {
             var builder = sideData.toBuilder();
@@ -1602,7 +1639,7 @@ final class MatroskaTimeline implements AutoCloseable {
             }
             sideData = builder.build();
         }
-        out.add(new Packet(state.track.id(), packet.data(), pts, dts, duration, flags, sideData));
+        now.place.out.add(new Packet(state.track.id(), packet.data(), pts, dts, duration, flags, sideData));
     }
 
     /**
@@ -1622,7 +1659,7 @@ final class MatroskaTimeline implements AutoCloseable {
         if (state.pendingConfig != null) {
             return state.pendingConfig;
         }
-        if (state.configSegment != part.segment()) {
+        if (state.configSegment != now.place.part.segment()) {
             var config = source.codecConfig().orElse(null);
             if (config != null && !Arrays.equals(config, state.activeConfig)) {
                 return config;

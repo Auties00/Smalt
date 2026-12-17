@@ -3,6 +3,9 @@ package com.github.auties00.smalt.container.hls;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.Backlog;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
@@ -15,7 +18,6 @@ import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -102,12 +104,17 @@ final class DiscontinuityDemuxer implements Demuxer {
     /**
      * The sections, in playlist order; {@code null} for a section of a live demuxer closed once read.
      */
-    private final List<Section> sections = new ArrayList<>();
+    private final List<SectionReader> sections = new ArrayList<>();
 
     /**
      * Whether the demuxer grows as a live playlist does.
      */
     private final boolean live;
+
+    /**
+     * The first section, which a live demuxer closes and drops once it was read.
+     */
+    private final SectionReader first;
 
     /**
      * The format of the first section.
@@ -140,96 +147,267 @@ final class DiscontinuityDemuxer implements Demuxer {
     private final List<Set<TrackDisposition>> trackDispositions = new ArrayList<>();
 
     /**
-     * The outer identifier of each inner track, by section; empty for a closed section.
+     * The payloads of the packets of a data track at its last time, the last one first.
+     *
+     * @param data the payload
+     * @param before the ones before it, or {@code null} for none
      */
-    private final List<Map<Integer, Integer>> outerIds = new ArrayList<>();
+    private record Payloads(byte[] data, Payloads before) {
+    }
 
     /**
-     * The inner tracks, by section and inner identifier; empty for a closed section.
+     * What changes while the demuxer reads, beside its sections.
      */
-    private final List<Map<Integer, Track>> innerTracks = new ArrayList<>();
+    private static final class State implements ReaderState<State> {
+        /**
+         * The section being read.
+         */
+        private int index;
+
+        /**
+         * Whether the section being read has been prepared.
+         */
+        private boolean entered;
+
+        /**
+         * The codec configuration a reader of each track has last been given, by identifier less one; {@code null}
+         * for none.
+         */
+        private final byte[][] current;
+
+        /**
+         * The configuration the next packet of each track carries, by identifier less one, or {@code null}.
+         */
+        private final byte[][] pending;
+
+        /**
+         * Whether the packets of each track in the section being read are in the track's time base already, by
+         * identifier less one.
+         */
+        private final boolean[] sameTimeBase;
+
+        /**
+         * The decoding time, in the track's time base, of the last packet returned of each track of a live demuxer, by
+         * identifier less one; {@link Packet#NO_TIMESTAMP} before the first.
+         */
+        private final long[] lastTimes;
+
+        /**
+         * The discontinuity sequence number of the section of the last packet returned of each track of a live demuxer,
+         * by identifier less one.
+         */
+        private final long[] lastNumbers;
+
+        /**
+         * The payloads of the packets of each data track of a live demuxer returned at its last decoding time, by
+         * identifier less one.
+         */
+        private final Payloads[] lastPayloads;
+
+        private State(int count) {
+            current = new byte[count][];
+            pending = new byte[count][];
+            sameTimeBase = new boolean[count];
+            lastTimes = new long[count];
+            lastNumbers = new long[count];
+            lastPayloads = new Payloads[count];
+        }
+
+        @Override
+        public void copyFrom(State from) {
+            index = from.index;
+            entered = from.entered;
+            System.arraycopy(from.current, 0, current, 0, current.length);
+            System.arraycopy(from.pending, 0, pending, 0, pending.length);
+            System.arraycopy(from.sameTimeBase, 0, sameTimeBase, 0, sameTimeBase.length);
+            System.arraycopy(from.lastTimes, 0, lastTimes, 0, lastTimes.length);
+            System.arraycopy(from.lastNumbers, 0, lastNumbers, 0, lastNumbers.length);
+            System.arraycopy(from.lastPayloads, 0, lastPayloads, 0, lastPayloads.length);
+        }
+    }
 
     /**
-     * The codec configuration a reader of each track has last been given, by identifier less one; {@code null}
-     * for none.
+     * A section with the packets read ahead of it and its place on the timeline. Its calls are taken back on their own,
+     * so that a seek saves only the sections it touches.
      */
-    private final byte[][] current;
+    static final class SectionReader {
+        private final Section section;
+
+        /**
+         * The track of each of the section's demuxer, by its identifier there.
+         */
+        private final Map<Integer, Track> innerTracks = new HashMap<>();
+
+        /**
+         * The identifier of each track outside, by its identifier in the section's demuxer.
+         */
+        private final Map<Integer, Integer> outerIds = new HashMap<>();
+
+        private final ReaderCalls<SectionState> calls = new ReaderCalls<>(SectionState::new);
+
+        private final SectionState state = calls.state();
+
+        /**
+         * The first section with the same discontinuity number, which shares its offset.
+         */
+        private SectionReader leader = this;
+
+        /**
+         * The earliest time of the section's packets, in its own time, or {@link #UNMEASURED}.
+         */
+        private long start = UNMEASURED;
+
+        /**
+         * Where the section starts on the timeline in microseconds, for a leader after the first.
+         */
+        private long target;
+
+        /**
+         * The offset {@link #place} gave the section, or {@link #UNMEASURED}.
+         */
+        private long placed = UNMEASURED;
+
+        private SectionReader(Section section) {
+            this.section = section;
+            for (var track : section.demuxer().tracks()) {
+                innerTracks.put(track.id(), track);
+            }
+        }
+
+        private Packet read() throws IOException, MediaException, InterruptedException {
+            return calls.call(() -> {
+                state.pristine = false;
+                var packet = state.lookahead.poll();
+                return packet != null ? packet : section.demuxer().read();
+            });
+        }
+
+        private void seek(long micros) throws IOException, MediaException, InterruptedException {
+            calls.seek(() -> {
+                state.lookahead.clear();
+                state.pristine = false;
+                state.rewind = false;
+                section.demuxer().seek(micros);
+            });
+        }
+
+        /**
+         * Goes back to the start of the section if a seek before it asked for that.
+         */
+        private void rewind() throws IOException, MediaException, InterruptedException {
+            if (state.rewind) {
+                seek(startMicros());
+            }
+        }
+
+        private void rewindLater() {
+            calls.move(() -> state.rewind |= !state.pristine);
+        }
+
+        /**
+         * Returns the earliest time of the section's packets in microseconds, in the time of the section, reading
+         * packets ahead the first time it is needed.
+         *
+         * <p>The packets read ahead stay, whatever becomes of the call they are read for: they are what the section
+         * returns next.
+         */
+        long startMicros() throws IOException, MediaException, InterruptedException {
+            if (start == UNMEASURED) {
+                ReaderCalls.apart(() -> calls.run(this::measure));
+            }
+            return start;
+        }
+
+        private void measure() throws IOException, MediaException, InterruptedException {
+            var seen = new HashSet<Integer>();
+            var earliest = Long.MAX_VALUE;
+            var bytes = 0L;
+            // an interrupted measurement left its packets
+            for (var packet : state.lookahead) {
+                earliest = Math.min(earliest, note(packet, seen));
+                bytes += packet.data().length;
+            }
+            while (state.lookahead.size() < MAX_LOOKAHEAD && bytes < MAX_LOOKAHEAD_BYTES
+                    && (seen.size() < innerTracks.size() || state.lookahead.size() < MIN_LOOKAHEAD)) {
+                var packet = section.demuxer().read();
+                if (packet == null) {
+                    break;
+                }
+                state.lookahead.add(packet);
+                calls.progress();
+                bytes += packet.data().length;
+                earliest = Math.min(earliest, note(packet, seen));
+            }
+            start = earliest == Long.MAX_VALUE ? 0 : earliest;
+        }
+
+        private long note(Packet packet, Set<Integer> seen) throws MediaException.Malformed {
+            var track = innerTracks.get(packet.trackId());
+            if (track == null) {
+                return Long.MAX_VALUE;
+            }
+            seen.add(packet.trackId());
+            var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+            return time == Packet.NO_TIMESTAMP ? Long.MAX_VALUE : micros(track.timeBase(), time);
+        }
+
+        /**
+         * {@return whether a packet read ahead at the start of the section has a time}
+         */
+        boolean isTimed() throws IOException, MediaException, InterruptedException {
+            startMicros();
+            for (var packet : state.lookahead) {
+                if (packet.pts() != Packet.NO_TIMESTAMP || packet.dts() != Packet.NO_TIMESTAMP) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Closes the demuxer and the sources of the section.
+         */
+        void close() {
+            DiscontinuityDemuxer.close(List.of(this));
+        }
+    }
 
     /**
-     * The configuration the next packet of each track carries, by identifier less one, or {@code null}.
+     * What changes in a section while it is read.
      */
-    private final byte[][] pending;
+    private static final class SectionState implements ReaderState<SectionState> {
+        /**
+         * The packets read to measure the section and not returned yet.
+         */
+        private final Backlog<Packet> lookahead = new Backlog<>();
+
+        /**
+         * Whether no packet of the section was returned or passed over yet.
+         */
+        private boolean pristine = true;
+
+        /**
+         * Whether the section must be read from its start again when it is entered.
+         */
+        private boolean rewind;
+
+        @Override
+        public void copyFrom(SectionState from) {
+            lookahead.copyFrom(from.lookahead);
+            pristine = from.pristine;
+            rewind = from.rewind;
+        }
+    }
 
     /**
-     * Whether the packets of each track in the section being read are in the track's time base already, by
-     * identifier less one.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private final boolean[] sameTimeBase;
+    private final ReaderCalls<State> calls;
 
     /**
-     * The decoding time, in the track's time base, of the last packet returned of each track of a live demuxer, by
-     * identifier less one; {@link Packet#NO_TIMESTAMP} before the first.
+     * The state {@link #calls} saves.
      */
-    private final long[] lastTimes;
-
-    /**
-     * The discontinuity sequence number of the section of the last packet returned of each track of a live demuxer,
-     * by identifier less one.
-     */
-    private final long[] lastNumbers;
-
-    /**
-     * The payloads of the packets of each data track of a live demuxer returned at its last decoding time, by
-     * identifier less one.
-     */
-    private final List<List<byte[]>> lastPayloads = new ArrayList<>();
-
-    /**
-     * The first section of each section's discontinuity sequence number, by section; a section placed by
-     * {@link #place(int, long)} is its own.
-     */
-    private int[] leaders;
-
-    /**
-     * The earliest presentation time of each section's inner timeline, in microseconds, or {@link #UNMEASURED}.
-     */
-    private long[] starts;
-
-    /**
-     * The target of each section, in microseconds; zero for the sections of the first section's number.
-     */
-    private long[] targets;
-
-    /**
-     * The offset {@link #place(int, long)} gave each section, in microseconds, or {@link #UNMEASURED}.
-     */
-    private long[] placed;
-
-    /**
-     * The packets read ahead of each section.
-     */
-    private final List<ArrayDeque<Packet>> lookahead = new ArrayList<>();
-
-    /**
-     * Whether each section is unread: its demuxer is where it was opened but for the packets read ahead, and none of
-     * those has been returned.
-     */
-    private boolean[] pristine;
-
-    /**
-     * Whether each section's demuxer must be moved back to its start when the section is reached.
-     */
-    private boolean[] rewind;
-
-    /**
-     * The section being read.
-     */
-    private int index;
-
-    /**
-     * Whether the section being read has been prepared.
-     */
-    private boolean entered;
+    private final State state;
 
     /**
      * Joins the sections of a playlist that ends and matches their tracks.
@@ -254,32 +432,19 @@ final class DiscontinuityDemuxer implements Demuxer {
         }
         this.live = live;
         var count = sections.size();
-        this.leaders = new int[count];
-        this.starts = new long[count];
-        this.targets = new long[count];
-        this.placed = new long[count];
-        this.pristine = new boolean[count];
-        this.rewind = new boolean[count];
-        Arrays.fill(starts, UNMEASURED);
-        Arrays.fill(placed, UNMEASURED);
-        Arrays.fill(pristine, true);
         var counts = new ArrayList<Integer>();
         for (var position = 0; position < count; position++) {
             var section = sections.get(position);
-            this.sections.add(section);
-            leaders[position] = position;
+            var reader = new SectionReader(section);
             for (var earlier = 0; earlier < position; earlier++) {
                 if (sections.get(earlier).discontinuity() == section.discontinuity()) {
-                    leaders[position] = earlier;
+                    reader.leader = this.sections.get(earlier);
                     break;
                 }
             }
-            lookahead.add(new ArrayDeque<>());
-            var mapping = new HashMap<Integer, Integer>();
-            var inner = new HashMap<Integer, Track>();
+            this.sections.add(reader);
             var taken = new HashSet<Integer>();
             for (var track : section.demuxer().tracks()) {
-                inner.put(track.id(), track);
                 var outer = position == 0 ? -1 : match(track, taken);
                 if (outer < 0) {
                     outer = tracks.size();
@@ -289,29 +454,24 @@ final class DiscontinuityDemuxer implements Demuxer {
                     counts.add(0);
                 }
                 taken.add(outer);
-                mapping.put(track.id(), outer + 1);
+                reader.outerIds.put(track.id(), outer + 1);
                 counts.set(outer, counts.get(outer) + 1);
             }
-            outerIds.add(mapping);
-            innerTracks.add(inner);
         }
-        var first = sections.getFirst().demuxer();
-        this.format = first.format();
-        this.formatName = first.formatName();
-        this.metadata = Map.copyOf(first.metadata());
-        this.current = new byte[tracks.size()][];
-        this.pending = new byte[tracks.size()][];
-        this.sameTimeBase = new boolean[tracks.size()];
-        this.lastTimes = new long[tracks.size()];
-        this.lastNumbers = new long[tracks.size()];
-        Arrays.fill(lastTimes, Packet.NO_TIMESTAMP);
+        this.first = this.sections.getFirst();
+        var opening = first.section.demuxer();
+        this.format = opening.format();
+        this.formatName = opening.formatName();
+        this.metadata = Map.copyOf(opening.metadata());
+        this.calls = new ReaderCalls<>(() -> new State(tracks.size()));
+        this.state = calls.state();
+        Arrays.fill(state.lastTimes, Packet.NO_TIMESTAMP);
         for (var track = 0; track < tracks.size(); track++) {
             if (live || counts.get(track) > 1) {
                 // the duration the introducing section declares ends where the next section continues the track
                 tracks.set(track, withoutDuration(tracks.get(track)));
             }
-            current[track] = tracks.get(track).codecConfig().orElse(null);
-            lastPayloads.add(new ArrayList<>());
+            state.current[track] = tracks.get(track).codecConfig().orElse(null);
         }
     }
 
@@ -334,62 +494,40 @@ final class DiscontinuityDemuxer implements Demuxer {
     }
 
     /**
-     * Appends a section to a live demuxer: the segments a reload of the playlist lists after the sections given so
-     * far. Its tracks continue the stream's tracks of the same kind and codec, and its other tracks are left out.
-     * The section must be {@link #place(int, long) placed} before it is read.
+     * Opens the reader of a section for {@link #append}, so that it can be measured before the demuxer changes.
      *
-     * @param section the segments the reload lists after the sections given so far
-     * @return its index
-     * @throws IllegalStateException if the demuxer is not live
+     * @param section the section
+     * @return the reader
      */
-    int append(Section section) {
-        if (!live) {
-            throw new IllegalStateException("not a live demuxer");
-        }
-        var position = sections.size();
-        if (position == leaders.length) {
-            var capacity = position * 2;
-            leaders = Arrays.copyOf(leaders, capacity);
-            starts = Arrays.copyOf(starts, capacity);
-            targets = Arrays.copyOf(targets, capacity);
-            placed = Arrays.copyOf(placed, capacity);
-            pristine = Arrays.copyOf(pristine, capacity);
-            rewind = Arrays.copyOf(rewind, capacity);
-        }
-        sections.add(section);
-        leaders[position] = position;
-        starts[position] = UNMEASURED;
-        targets[position] = 0;
-        placed[position] = UNMEASURED;
-        pristine[position] = true;
-        rewind[position] = false;
-        lookahead.add(new ArrayDeque<>());
-        var mapping = new HashMap<Integer, Integer>();
-        var inner = new HashMap<Integer, Track>();
-        var taken = new HashSet<Integer>();
-        for (var track : section.demuxer().tracks()) {
-            inner.put(track.id(), track);
-            var outer = match(track, taken);
-            if (outer >= 0) {
-                taken.add(outer);
-                mapping.put(track.id(), outer + 1);
-            }
-        }
-        outerIds.add(mapping);
-        innerTracks.add(inner);
-        return position;
+    static SectionReader prepare(Section section) {
+        return new SectionReader(section);
     }
 
     /**
-     * Places an appended section on the stream's timeline.
+     * Adds a section of a followed live playlist after the last one, at a place of its own on the timeline. A track of
+     * the section that matches none of the tracks of the first sections is dropped.
      *
-     * @param section the section index
-     * @param offsetMicros the time added to its timestamps
+     * @param reader the section, whose start is measured
+     * @param offsetMicros what is added to the times of the section, in microseconds
      */
-    void place(int section, long offsetMicros) throws IOException, MediaException, InterruptedException {
-        placed[section] = offsetMicros;
-        leaders[section] = section;
-        targets[section] = saturatedAdd(startMicros(section), offsetMicros);
+    void append(SectionReader reader, long offsetMicros) {
+        if (!live) {
+            throw new IllegalStateException("not a live demuxer");
+        }
+        if (reader.start == UNMEASURED) {
+            throw new IllegalArgumentException("a section not measured yet");
+        }
+        sections.add(reader);
+        var taken = new HashSet<Integer>();
+        for (var track : reader.section.demuxer().tracks()) {
+            var outer = match(track, taken);
+            if (outer >= 0) {
+                taken.add(outer);
+                reader.outerIds.put(track.id(), outer + 1);
+            }
+        }
+        reader.placed = offsetMicros;
+        reader.target = saturatedAdd(reader.start, offsetMicros);
     }
 
     /**
@@ -405,7 +543,8 @@ final class DiscontinuityDemuxer implements Demuxer {
             throw new IllegalArgumentException("one target per section");
         }
         for (var position = 0; position < sections.size(); position++) {
-            targets[position] = leaders[position] == leaders[0] ? 0 : sectionTargets[leaders[position]];
+            var reader = sections.get(position);
+            reader.target = reader.leader == first ? 0 : sectionTargets[sections.indexOf(reader.leader)];
         }
     }
 
@@ -420,51 +559,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted
      */
     long startMicros(int section) throws IOException, MediaException, InterruptedException {
-        if (starts[section] != UNMEASURED) {
-            return starts[section];
-        }
-        var demuxer = sections.get(section).demuxer();
-        var queue = lookahead.get(section);
-        var inner = innerTracks.get(section);
-        var seen = new HashSet<Integer>();
-        var earliest = Long.MAX_VALUE;
-        var bytes = 0L;
-        while (queue.size() < MAX_LOOKAHEAD && bytes < MAX_LOOKAHEAD_BYTES
-                && (seen.size() < inner.size() || queue.size() < MIN_LOOKAHEAD)) {
-            var packet = demuxer.read();
-            if (packet == null) {
-                break;
-            }
-            queue.add(packet);
-            bytes += packet.data().length;
-            var track = inner.get(packet.trackId());
-            if (track == null) {
-                continue;
-            }
-            seen.add(packet.trackId());
-            var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
-            if (time != Packet.NO_TIMESTAMP) {
-                earliest = Math.min(earliest, micros(track.timeBase(), time));
-            }
-        }
-        starts[section] = earliest == Long.MAX_VALUE ? 0 : earliest;
-        return starts[section];
-    }
-
-    /**
-     * Returns whether a section's first packets carry a timestamp, measuring its start when needed.
-     *
-     * @param section the section index
-     * @return {@code true} when a packet read ahead of it has a timestamp
-     */
-    boolean isTimed(int section) throws IOException, MediaException, InterruptedException {
-        startMicros(section);
-        for (var packet : lookahead.get(section)) {
-            if (packet.pts() != Packet.NO_TIMESTAMP || packet.dts() != Packet.NO_TIMESTAMP) {
-                return true;
-            }
-        }
-        return false;
+        return sections.get(section).startMicros();
     }
 
     /**
@@ -474,14 +569,14 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return the offset in microseconds
      */
     long offsetMicros(int section) throws IOException, MediaException, InterruptedException {
-        if (placed[section] != UNMEASURED) {
-            return placed[section];
+        var reader = sections.get(section);
+        if (reader.placed != UNMEASURED) {
+            return reader.placed;
         }
-        var leader = leaders[section];
-        if (leader == leaders[0]) {
+        if (reader.leader == first) {
             return 0;
         }
-        return targets[leader] - startMicros(leader);
+        return reader.leader.target - reader.leader.startMicros();
     }
 
     /**
@@ -546,17 +641,13 @@ final class DiscontinuityDemuxer implements Demuxer {
      * start, and queues the codec configuration its first packets carry.
      */
     private void enter() throws IOException, MediaException, InterruptedException {
-        entered = true;
-        var section = sections.get(index);
-        if (rewind[index]) {
-            rewind[index] = false;
-            lookahead.get(index).clear();
-            section.demuxer().seek(startMicros(index));
-        } else {
-            startMicros(index);
-        }
-        offsetMicros(index);
-        queueConfigs(index);
+        var reader = sections.get(state.index);
+        reader.rewind();
+        reader.startMicros();
+        offsetMicros(state.index);
+        // nothing waits from here on
+        state.entered = true;
+        queueConfigs(state.index);
     }
 
     /**
@@ -566,15 +657,15 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      */
     private void queueConfigs(int section) {
-        var inner = innerTracks.get(section);
-        for (var entry : outerIds.get(section).entrySet()) {
+        var reader = sections.get(section);
+        for (var entry : reader.outerIds.entrySet()) {
             var outer = entry.getValue() - 1;
-            var track = inner.get(entry.getKey());
-            sameTimeBase[outer] = track.timeBase().reduce().equals(tracks.get(outer).timeBase().reduce());
+            var track = reader.innerTracks.get(entry.getKey());
+            state.sameTimeBase[outer] = track.timeBase().reduce().equals(tracks.get(outer).timeBase().reduce());
             var config = track.codecConfig().orElse(null);
-            pending[outer] = null;
-            if (config != null && !Arrays.equals(config, current[outer])) {
-                pending[outer] = config;
+            state.pending[outer] = null;
+            if (config != null && !Arrays.equals(config, state.current[outer])) {
+                state.pending[outer] = config;
             }
         }
     }
@@ -629,30 +720,33 @@ final class DiscontinuityDemuxer implements Demuxer {
             return -1;
         }
         var last = sections.size() - 1;
-        var inner = sections.get(last).demuxer().durationMicros();
+        var inner = sections.get(last).section.demuxer().durationMicros();
         return inner < 0 ? -1 : inner + offsetMicros(last);
     }
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        while (index < sections.size()) {
-            if (!entered) {
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException, InterruptedException {
+        while (state.index < sections.size()) {
+            if (!state.entered) {
                 enter();
             }
-            pristine[index] = false;
-            var packet = lookahead.get(index).poll();
-            if (packet == null) {
-                packet = sections.get(index).demuxer().read();
-            }
+            // only the read of the section waits: the sections entered and the packets dropped before it stay so
+            calls.progress();
+            var packet = sections.get(state.index).read();
             if (packet == null) {
                 if (live) {
-                    release(index);
+                    release(state.index);
                 }
-                index++;
-                entered = false;
+                state.index++;
+                state.entered = false;
+                calls.progress();
                 continue;
             }
-            var outer = outerIds.get(index).get(packet.trackId());
+            var outer = sections.get(state.index).outerIds.get(packet.trackId());
             if (outer == null || overruns(packet, outer) || live && repeats(packet, outer)) {
                 continue;
             }
@@ -667,11 +761,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @param section the section index
      */
     private void release(int section) {
-        var closed = sections.set(section, null);
-        lookahead.get(section).clear();
-        outerIds.set(section, Map.of());
-        innerTracks.set(section, Map.of());
-        close(List.of(closed));
+        sections.set(section, null).close();
     }
 
     /**
@@ -691,9 +781,8 @@ final class DiscontinuityDemuxer implements Demuxer {
         }
         var track = outer - 1;
         var moved = outerTime(packet, outer, time);
-        var number = sections.get(index).discontinuity();
-        var last = lastNumbers[track] == number ? lastTimes[track] : Packet.NO_TIMESTAMP;
-        var payloads = lastPayloads.get(track);
+        var number = sections.get(state.index).section.discontinuity();
+        var last = state.lastNumbers[track] == number ? state.lastTimes[track] : Packet.NO_TIMESTAMP;
         if (last != Packet.NO_TIMESTAMP) {
             if (moved < last) {
                 return true;
@@ -702,20 +791,20 @@ final class DiscontinuityDemuxer implements Demuxer {
                 if (tracks.get(track).kind() != TrackKind.DATA) {
                     return true;
                 }
-                for (var payload : payloads) {
-                    if (Arrays.equals(payload, packet.data())) {
+                for (var payload = state.lastPayloads[track]; payload != null; payload = payload.before()) {
+                    if (Arrays.equals(payload.data(), packet.data())) {
                         return true;
                     }
                 }
             }
         }
         if (moved != last) {
-            payloads.clear();
+            state.lastPayloads[track] = null;
         }
-        lastTimes[track] = moved;
-        lastNumbers[track] = number;
+        state.lastTimes[track] = moved;
+        state.lastNumbers[track] = number;
         if (tracks.get(track).kind() == TrackKind.DATA) {
-            payloads.add(packet.data());
+            state.lastPayloads[track] = new Payloads(packet.data(), state.lastPayloads[track]);
         }
         return false;
     }
@@ -730,15 +819,19 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return {@code true} to leave the packet out
      */
     private boolean overruns(Packet packet, int outer) throws IOException, MediaException, InterruptedException {
-        var next = index + 1;
-        if (next >= sections.size() || leaders[next] != next || !outerIds.get(next).containsValue(outer)
-                || sections.get(next).discontinuity() == sections.get(index).discontinuity()
+        var next = state.index + 1;
+        if (next >= sections.size()) {
+            return false;
+        }
+        var following = sections.get(next);
+        if (following.leader != following || !following.outerIds.containsValue(outer)
+                || following.section.discontinuity() == sections.get(state.index).section.discontinuity()
                 || !packet.keyframe() || packet.pts() == Packet.NO_TIMESTAMP
                 || tracks.get(outer - 1).kind() == TrackKind.VIDEO) {
             return false;
         }
-        var time = micros(innerTracks.get(index).get(packet.trackId()).timeBase(), packet.pts());
-        return time + offsetMicros(index) >= targets[next];
+        var time = micros(sections.get(state.index).innerTracks.get(packet.trackId()).timeBase(), packet.pts());
+        return time + offsetMicros(state.index) >= following.target;
     }
 
     /**
@@ -755,11 +848,11 @@ final class DiscontinuityDemuxer implements Demuxer {
      */
     private long outerTime(Packet packet, int outer, long time) throws IOException, MediaException,
             InterruptedException {
-        var from = innerTracks.get(index).get(packet.trackId()).timeBase();
+        var from = sections.get(state.index).innerTracks.get(packet.trackId()).timeBase();
         var to = tracks.get(outer - 1).timeBase();
         try {
-            return Math.addExact(sameTimeBase[outer - 1] ? time : from.rescale(time, to),
-                    Rational.MICROSECONDS.rescale(offsetMicros(index), to));
+            return Math.addExact(state.sameTimeBase[outer - 1] ? time : from.rescale(time, to),
+                    Rational.MICROSECONDS.rescale(offsetMicros(state.index), to));
         } catch (ArithmeticException exception) {
             throw new MediaException.Malformed("an HLS segment timestamp beyond 63 bits");
         }
@@ -777,13 +870,15 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted
      */
     private Packet move(Packet packet, int outer) throws IOException, MediaException, InterruptedException {
-        var from = innerTracks.get(index).get(packet.trackId()).timeBase();
+        var from = sections.get(state.index).innerTracks.get(packet.trackId()).timeBase();
         var to = tracks.get(outer - 1).timeBase();
-        var same = sameTimeBase[outer - 1];
+        var same = state.sameTimeBase[outer - 1];
         var sideData = packet.sideData();
         try {
-            var pts = packet.pts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : outerTime(packet, outer, packet.pts());
-            var dts = packet.dts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : outerTime(packet, outer, packet.dts());
+            var pts = packet.pts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP
+                    : outerTime(packet, outer, packet.pts());
+            var dts = packet.dts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP
+                    : outerTime(packet, outer, packet.dts());
             var duration = same || packet.duration() <= 0 ? packet.duration() : from.rescale(packet.duration(), to);
             if (!same && (sideData.discardStart() > 0 || sideData.discardEnd() > 0)) {
                 sideData = sideData.toBuilder().discard(from.rescale(sideData.discardStart(), to),
@@ -791,12 +886,12 @@ final class DiscontinuityDemuxer implements Demuxer {
             }
             var own = sideData.newCodecConfig().orElse(null);
             if (own != null) {
-                current[outer - 1] = own;
-                pending[outer - 1] = null;
-            } else if (pending[outer - 1] != null) {
-                sideData = sideData.toBuilder().newCodecConfig(pending[outer - 1]).build();
-                current[outer - 1] = pending[outer - 1];
-                pending[outer - 1] = null;
+                state.current[outer - 1] = own;
+                state.pending[outer - 1] = null;
+            } else if (state.pending[outer - 1] != null) {
+                sideData = sideData.toBuilder().newCodecConfig(state.pending[outer - 1]).build();
+                state.current[outer - 1] = state.pending[outer - 1];
+                state.pending[outer - 1] = null;
             }
             return new Packet(outer, packet.data(), pts, dts, duration, packet.flags(), sideData);
         } catch (ArithmeticException exception) {
@@ -810,7 +905,7 @@ final class DiscontinuityDemuxer implements Demuxer {
             return false;
         }
         for (var section : sections) {
-            if (!section.demuxer().isSeekable()) {
+            if (!section.section.demuxer().isSeekable()) {
                 return false;
             }
         }
@@ -833,6 +928,10 @@ final class DiscontinuityDemuxer implements Demuxer {
         if (live) {
             throw new UnsupportedOperationException("a followed live playlist cannot seek");
         }
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         var target = 0;
         for (var position = 1; position < sections.size(); position++) {
             if (approximateStart(position) <= micros - SEEK_OVERLAP_MICROS) {
@@ -840,21 +939,16 @@ final class DiscontinuityDemuxer implements Demuxer {
             }
         }
         var offset = offsetMicros(target);
-        for (var position = 0; position < sections.size(); position++) {
-            if (position > target && !pristine[position]) {
-                rewind[position] = true;
-            }
+        for (var position = target + 1; position < sections.size(); position++) {
+            sections.get(position).rewindLater();
         }
-        lookahead.get(target).clear();
-        pristine[target] = false;
-        rewind[target] = false;
-        sections.get(target).demuxer().seek(micros - offset);
+        sections.get(target).seek(micros - offset);
         for (var track = 0; track < tracks.size(); track++) {
-            current[track] = tracks.get(track).codecConfig().orElse(null);
-            pending[track] = null;
+            state.current[track] = tracks.get(track).codecConfig().orElse(null);
+            state.pending[track] = null;
         }
-        index = target;
-        entered = true;
+        state.index = target;
+        state.entered = true;
         queueConfigs(target);
     }
 
@@ -866,9 +960,10 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @return the time in microseconds
      */
     private long approximateStart(int section) throws IOException, MediaException, InterruptedException {
-        var leader = leaders[section];
-        var base = leader == leaders[0] ? startMicros(leaders[0]) : targets[leader];
-        return base + sections.get(section).positionMicros() - sections.get(leader).positionMicros();
+        var reader = sections.get(section);
+        var leader = reader.leader;
+        var base = leader == first ? leader.startMicros() : leader.target;
+        return base + reader.section.positionMicros() - leader.section.positionMicros();
     }
 
     @Override
@@ -881,12 +976,13 @@ final class DiscontinuityDemuxer implements Demuxer {
      *
      * @param closing the sections, {@code null} for one closed already
      */
-    private static void close(List<Section> closing) {
+    private static void close(List<SectionReader> closing) {
         RuntimeException failure = null;
-        for (var section : closing) {
-            if (section == null) {
+        for (var reader : closing) {
+            if (reader == null) {
                 continue;
             }
+            var section = reader.section;
             try {
                 section.demuxer().close();
             } catch (RuntimeException exception) {

@@ -12,6 +12,9 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.container.DemuxerAsserts;
+import com.github.auties00.smalt.testkit.io.InterruptedFiles;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
+import com.github.auties00.smalt.testkit.io.ReaderStates;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -381,6 +384,16 @@ class MatroskaTimelineTest {
         @Override
         public void close() {
             closed = true;
+        }
+    }
+
+    private static void assertRetries(byte[] main, Library library) throws Exception {
+        var interrupts = new InterruptedFiles();
+        var options = DemuxerOptions.builder().dataReferences(interrupts.of(library)).build();
+        try (var plain = open(main, library.options());
+             var demuxer = new MatroskaDemuxer(interrupts.of(MediaSource.of(main)), options)) {
+            assertTrue(demuxer.isVirtualTimeline());
+            InterruptedReaders.assertRetries(plain, demuxer, interrupts, 15);
         }
     }
 
@@ -824,6 +837,23 @@ class MatroskaTimelineTest {
         }
 
         @Test
+        @DisplayName("keeps what changes while it is read in the state an interrupted call puts back")
+        void state() throws Exception {
+            try (var demuxer = open(main(), library().options())) {
+                var field = MatroskaDemuxer.class.getDeclaredField("timeline");
+                field.setAccessible(true);
+                ReaderStates.assertComplete(MatroskaTimeline.class, Map.of(), ReaderStates.references(
+                        field.get(demuxer)));
+            }
+        }
+
+        @Test
+        @DisplayName("goes on after an interrupt of any read of any segment as if there had been none")
+        void interrupted() throws Exception {
+            assertRetries(main(), library());
+        }
+
+        @Test
         @DisplayName("plays spans and editions of other segments, skipping missing segments and cyclic editions")
         void medium() throws IOException, MediaException, InterruptedException {
             var library = library();
@@ -1131,6 +1161,7 @@ class MatroskaTimelineTest {
             assertEquals(List.of(new DataReference(DataReference.Kind.MATROSKA_SEGMENT, hex(FIRST), "first.mkv"),
                     new DataReference(DataReference.Kind.MATROSKA_SEGMENT, hex(LAST), ""),
                     new DataReference(DataReference.Kind.MATROSKA_NEXT_SEGMENT, hex(LAST), "")), library.asked);
+            assertRetries(middle, new Library().add(FIRST, first).add(LAST, last));
             DemuxerAsserts.of("matroska/hard-linked", middle).factory(source -> new MatroskaDemuxer(source,
                     new Library().add(FIRST, first).add(LAST, last).options())).noDump().run();
         }

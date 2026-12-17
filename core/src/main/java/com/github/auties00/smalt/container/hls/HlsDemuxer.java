@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
@@ -146,8 +147,6 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static final String WEBVTT = "WEBVTT";
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The streams.
      */
@@ -167,6 +166,36 @@ public final class HlsDemuxer implements Demuxer {
      * The date ranges of the playlists read, merged by identifier, in the order they were first read.
      */
     private final Map<String, DateRangeState> dateRanges = new LinkedHashMap<>();
+
+    /**
+     * The date ranges of {@link #dateRanges}, which {@link #dateRanges()} returns once the call that found them ends.
+     */
+    private List<HlsDateRange> found = List.of();
+
+    /**
+     * What changes while the demuxer reads, beside its streams.
+     */
+    private static final class State implements ReaderState<State> {
+        /**
+         * The date ranges of the playlists loaded by the calls that ended.
+         */
+        private List<HlsDateRange> dateRanges = List.of();
+
+        @Override
+        public void copyFrom(State from) {
+            dateRanges = from.dateRanges;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * Opens a presentation under the default options, which resolve no file: a playlist that names a file fails,
@@ -364,6 +393,7 @@ public final class HlsDemuxer implements Demuxer {
             throw exception;
         }
         this.merge = new StreamMerge(built);
+        state.dateRanges = found;
         this.playlistDuration = followed ? -1 : duration;
         if (start != null && !followed && !planned.isEmpty()) {
             try {
@@ -591,6 +621,7 @@ public final class HlsDemuxer implements Demuxer {
                 dateRanges.put(id, new DateRangeState(known.attributes(), start, placed));
             }
         }
+        found = resolvedDateRanges();
     }
 
     /**
@@ -1456,34 +1487,38 @@ public final class HlsDemuxer implements Demuxer {
      * @return the date ranges
      */
     public List<HlsDateRange> dateRanges() {
+        return state.dateRanges;
+    }
+
+    private List<HlsDateRange> resolvedDateRanges() {
         var states = new ArrayList<>(dateRanges.values());
-        states.removeIf(state -> state.startDateMicros() == HlsPlaylist.Segment.NO_DATE);
+        states.removeIf(dated -> dated.startDateMicros() == HlsPlaylist.Segment.NO_DATE);
         states.sort(Comparator.comparingLong(DateRangeState::startDateMicros));
         var result = new ArrayList<HlsDateRange>();
         for (var index = 0; index < states.size(); index++) {
-            var state = states.get(index);
-            var attributes = state.attributes();
+            var dated = states.get(index);
+            var attributes = dated.attributes();
             Instant end = null;
             var endDate = attributes.get("END-DATE");
             var endMicros = endDate == null ? HlsPlaylist.Segment.NO_DATE : HlsPlaylist.date(endDate.strip());
             if (endMicros != HlsPlaylist.Segment.NO_DATE) {
                 end = instant(endMicros);
             }
-            var range = new HlsDateRange(attributes.get("ID"), instant(state.startDateMicros()), null,
-                    state.timeMicros(), attributes);
+            var range = new HlsDateRange(attributes.get("ID"), instant(dated.startDateMicros()), null,
+                    dated.timeMicros(), attributes);
             if (end == null && range.duration().isPresent()) {
                 end = range.startDate().plus(range.duration().get());
             }
             if (end == null && range.endsOnNext()) {
                 for (var later = index + 1; later < states.size() && end == null; later++) {
                     var next = states.get(later);
-                    if (next.startDateMicros() > state.startDateMicros()
+                    if (next.startDateMicros() > dated.startDateMicros()
                             && Objects.equals(next.attributes().get("CLASS"), attributes.get("CLASS"))) {
                         end = instant(next.startDateMicros());
                     }
                 }
             }
-            result.add(end == null ? range : new HlsDateRange(range.id(), range.startDate(), end, state.timeMicros(),
+            result.add(end == null ? range : new HlsDateRange(range.id(), range.startDate(), end, dated.timeMicros(),
                     attributes));
         }
         return List.copyOf(result);
@@ -1536,7 +1571,7 @@ public final class HlsDemuxer implements Demuxer {
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readDuration);
+        return calls.call(this::readDuration);
     }
 
     private long readDuration() throws IOException, MediaException, InterruptedException {
@@ -1549,7 +1584,13 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(merge::read);
+        return calls.call(() -> {
+            try {
+                return merge.read();
+            } finally {
+                state.dateRanges = found;
+            }
+        });
     }
 
     @Override
@@ -1559,7 +1600,7 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> merge.seek(micros));
+        calls.seek(() -> merge.seek(micros));
     }
 
     @Override

@@ -10,6 +10,8 @@ import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.DtsConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SlicedSource;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -139,9 +141,29 @@ public final class DtsReader implements Demuxer {
     private final byte[] substreamHeader = new byte[4096];
 
     /**
-     * The timestamp of the next access unit.
+     * What changes while the demuxer reads.
      */
-    private long timestamp;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The timestamp of the next access unit.
+         */
+        private long timestamp;
+
+        @Override
+        public void copyFrom(State from) {
+            timestamp = from.timestamp;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls;
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state;
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -172,6 +194,8 @@ public final class DtsReader implements Demuxer {
             this.repacked = new DtsFramesDemuxer(source, 0, source.size(), limits, ContainerFormat.OTHER);
             this.source = source;
             this.reader = null;
+            this.calls = new ReaderCalls<>(State::new, reader);
+            this.state = calls.state();
             this.track = (AudioTrack) repacked.tracks().getFirst();
             this.tracks = repacked.tracks();
             this.start = 0;
@@ -212,6 +236,8 @@ public final class DtsReader implements Demuxer {
             this.source = chunked || dataStart > 0
                     ? new SlicedSource(source, dataStart, dataEnd < 0 ? -1 : dataEnd - dataStart) : source;
             this.reader = SourceReader.of(this.source, 16 * 1024);
+            this.calls = new ReaderCalls<>(State::new, reader);
+            this.state = calls.state();
             var first = findUnit(0, MAX_LEADING);
             if (first < 0) {
                 throw new MediaException.Malformed("no DTS frame found");
@@ -539,6 +565,10 @@ public final class DtsReader implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (repacked != null) {
             repacked.seek(micros);
             return;
@@ -547,16 +577,16 @@ public final class DtsReader implements Demuxer {
             throw new UnsupportedOperationException("a DTS stream of unknown size cannot seek");
         }
         var position = reader.position();
-        var current = timestamp;
+        var current = state.timestamp;
         try {
             locate(micros);
         } catch (MediaException exception) {
             reader.seek(position);
-            timestamp = current;
+            state.timestamp = current;
             throw exception;
         } catch (RuntimeException exception) {
             reader.seek(position);
-            timestamp = current;
+            state.timestamp = current;
             throw new MediaException.Malformed("invalid DTS stream", exception);
         }
     }
@@ -568,7 +598,7 @@ public final class DtsReader implements Demuxer {
         if (index != null) {
             if (target >= units || index.size() == 0) {
                 reader.seek(source.size());
-                timestamp = units * unitSamples;
+                state.timestamp = units * unitSamples;
                 return;
             }
             var entry = Math.max(0, index.floor(target));
@@ -583,7 +613,7 @@ public final class DtsReader implements Demuxer {
                 reader.seek(position + bytes.length);
                 unit++;
             }
-            timestamp = unit * unitSamples;
+            state.timestamp = unit * unitSamples;
             return;
         }
         var position = start + target * unitSamples * bitrate / 8 / clockRate;
@@ -593,11 +623,15 @@ public final class DtsReader implements Demuxer {
             return;
         }
         reader.seek(found);
-        timestamp = (found - start) * 8 * clockRate / bitrate / unitSamples * unitSamples;
+        state.timestamp = (found - start) * 8 * clockRate / bitrate / unitSamples * unitSamples;
     }
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException, InterruptedException {
         if (repacked != null) {
             return repacked.read();
         }
@@ -609,10 +643,10 @@ public final class DtsReader implements Demuxer {
                 var position = reader.position();
                 var unit = readUnit();
                 if (unit != null) {
-                    var packet = new Packet(track.id(), unit, timestamp, timestamp, unitSamples, true);
-                    timestamp += unitSamples;
+                    var packet = new Packet(track.id(), unit, state.timestamp, state.timestamp, unitSamples, true);
+                    state.timestamp += unitSamples;
                     reader.seek(position + unit.length);
-                    ForwardOnlySource.release(source, reader.position());
+                    calls.release(source, reader.position());
                     return packet;
                 }
                 var found = findUnit(position + 1, MAX_LEADING);

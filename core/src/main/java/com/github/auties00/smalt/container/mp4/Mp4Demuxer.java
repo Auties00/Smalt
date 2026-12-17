@@ -17,14 +17,16 @@ import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.heif.DataReferences;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.FourCc;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -52,7 +54,6 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -308,8 +309,6 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private static final Set<PacketFlag> KEY_DISCARD_FLAGS = Set.of(PacketFlag.KEY, PacketFlag.DISCARD);
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source being demuxed.
      */
@@ -336,46 +335,166 @@ public final class Mp4Demuxer implements Demuxer {
     private final boolean keepsEncryption;
 
     /**
-     * The protection system specific headers of the {@code moov} and of the fragments read so far, each once.
+     * What changes while the demuxer reads.
      */
-    private final List<ProtectionSystem> protectionSystems = new ArrayList<>();
+    private static final class State implements ReaderState<State> {
+        /**
+         * The protection system specific headers of the {@code moov} and of the fragments read so far, each once.
+         */
+        private final Backlog<ProtectionSystem> protectionSystems = new Backlog<>();
+
+        /**
+         * The event messages of the {@code emsg} boxes read so far, in file order.
+         */
+        private final Backlog<EventMessage> events = new Backlog<>();
+
+        /**
+         * The producer reference times of the {@code prft} boxes read so far, in file order.
+         */
+        private final Backlog<ProducerReferenceTime> referenceTimes = new Backlog<>();
+
+        /**
+         * The subsegments of the {@code ssix} boxes read so far, in file order.
+         */
+        private final Backlog<SubsegmentLevels> subsegments = new Backlog<>();
+
+        /**
+         * The version 0 {@code emsg} boxes waiting for the movie fragment whose earliest presentation time places them,
+         * whole, with an 8-byte header.
+         */
+        private final Backlog<byte[]> unplacedEvents = new Backlog<>();
+
+        /**
+         * The earliest presentation time and timescale of the last {@code sidx} box after the last movie fragment,
+         * which places the version 0 {@code emsg} boxes after it, or {@code null}.
+         */
+        private long[] indexedStart;
+
+        /**
+         * Whether the {@code emsg} boxes left waiting at the end of the file were placed.
+         */
+        private boolean eventsEnded;
+
+        /**
+         * The end of the furthest sample, past which the read-ahead window never reads.
+         */
+        private long dataEnd;
+
+        /**
+         * The highest offset a forward-only source was told it will not be read below again; a seek
+         * that would read a sample below it is refused unless the source still holds the bytes.
+         */
+        private long released;
+
+        /**
+         * The offset of the next top-level box to walk for {@code moof} boxes, or {@code -1} when
+         * every fragment is indexed; only a forward-only source indexes fragments as the demux
+         * reaches them.
+         */
+        private long fragmentScan;
+
+        /**
+         * The offset of the last {@code styp} box the walk of the fragments met, or {@code -1}: the start of the
+         * segment that holds the next {@code moof}.
+         */
+        private long segmentStart = -1;
+
+        /**
+         * The compressed boxes walked so far, which map the offsets the file stores to offsets in the
+         * file, or {@code null} while none was met.
+         */
+        private CompressedBoxes compression;
+
+        /**
+         * The index of the next sample of each active track.
+         */
+        private final int[] cursors;
+
+        /**
+         * The sample description whose codec configuration the packets of each active track last
+         * established: the track's own until a sample of another description is returned.
+         */
+        private final int[] descriptions;
+
+        /**
+         * A binary min-heap of active track indices ordered by the file offset of their next sample.
+         */
+        private final int[] heap;
+
+        /**
+         * The number of entries in {@link #heap}.
+         */
+        private int heapSize;
+
+        /**
+         * The cue packets of a WebVTT sample not returned yet.
+         */
+        private final Backlog<Packet> pendingCues = new Backlog<>();
+
+        /**
+         * How long the tables of the fragmented tracks are, which only grow, or {@code null} when every fragment was
+         * indexed at construction.
+         */
+        private FragmentTables tables;
+
+        private State(int count) {
+            cursors = new int[count];
+            descriptions = new int[count];
+            heap = new int[count];
+        }
+
+        @Override
+        public void copyFrom(State from) {
+            protectionSystems.copyFrom(from.protectionSystems);
+            events.copyFrom(from.events);
+            referenceTimes.copyFrom(from.referenceTimes);
+            subsegments.copyFrom(from.subsegments);
+            unplacedEvents.copyFrom(from.unplacedEvents);
+            indexedStart = from.indexedStart;
+            eventsEnded = from.eventsEnded;
+            dataEnd = from.dataEnd;
+            released = from.released;
+            fragmentScan = from.fragmentScan;
+            segmentStart = from.segmentStart;
+            compression = from.compression;
+            System.arraycopy(from.cursors, 0, cursors, 0, cursors.length);
+            System.arraycopy(from.descriptions, 0, descriptions, 0, descriptions.length);
+            System.arraycopy(from.heap, 0, heap, 0, heap.length);
+            heapSize = from.heapSize;
+            pendingCues.copyFrom(from.pendingCues);
+            tables = from.tables;
+        }
+
+        @Override
+        public void restored() {
+            if (tables != null) {
+                tables.restore();
+                if (compression != null) {
+                    compression.truncate(tables.compressedBoxes());
+                }
+            }
+        }
+    }
 
     /**
-     * The event messages of the {@code emsg} boxes read so far, in file order.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private final List<EventMessage> events = new ArrayList<>();
+    private final ReaderCalls<State> calls;
 
     /**
-     * The producer reference times of the {@code prft} boxes read so far, in file order.
+     * The state {@link #calls} saves.
      */
-    private final List<ProducerReferenceTime> referenceTimes = new ArrayList<>();
-
-    /**
-     * The subsegments of the {@code ssix} boxes read so far, in file order.
-     */
-    private final List<SubsegmentLevels> subsegments = new ArrayList<>();
+    private final State state;
 
     /**
      * The entries of the {@code leva} box of the movie.
      */
-    private List<LevelAssignment> levels = List.of();
+    private final List<LevelAssignment> levels;
 
     /**
-     * The version 0 {@code emsg} boxes waiting for the movie fragment whose earliest presentation time places them,
-     * whole, with an 8-byte header.
+     * The list {@link #eventMessages()} returns, made again when the number of events differs.
      */
-    private final List<byte[]> unplacedEvents = new ArrayList<>();
-
-    /**
-     * The earliest presentation time and timescale of the last {@code sidx} box after the last movie fragment, which
-     * places the version 0 {@code emsg} boxes after it, or {@code null}.
-     */
-    private long[] indexedStart;
-
-    /**
-     * Whether the {@code emsg} boxes left waiting at the end of the file were placed.
-     */
-    private boolean eventsEnded;
+    private List<EventMessage> eventList = List.of();
 
     /**
      * The cipher of each key identifier a protected sample used, by the identity of the identifier array of its
@@ -474,34 +593,10 @@ public final class Mp4Demuxer implements Demuxer {
     private final Timecode timecode;
 
     /**
-     * The end of the furthest sample, past which the read-ahead window never reads.
-     */
-    private long dataEnd;
-
-    /**
      * Whether the source reads its input once, front to back, and is told which bytes the demux
      * no longer needs.
      */
     private final boolean forwardOnly;
-
-    /**
-     * The highest offset a forward-only source was told it will not be read below again; a seek
-     * that would read a sample below it is refused unless the source still holds the bytes.
-     */
-    private long released;
-
-    /**
-     * The offset of the next top-level box to walk for {@code moof} boxes, or {@code -1} when
-     * every fragment is indexed; only a forward-only source indexes fragments as the demux
-     * reaches them.
-     */
-    private long fragmentScan;
-
-    /**
-     * The offset of the last {@code styp} box the walk of the fragments met, or {@code -1}: the start of the segment
-     * that holds the next {@code moof}.
-     */
-    private long segmentStart = -1;
 
     /**
      * Every track of the movie, which the fragments indexed after construction extend, or
@@ -510,36 +605,9 @@ public final class Mp4Demuxer implements Demuxer {
     private final List<Mp4Track> fragmentTracks;
 
     /**
-     * The compressed boxes walked so far, which map the offsets the file stores to offsets in the
-     * file, or {@code null} while none was met.
-     */
-    private CompressedBoxes compression;
-
-    /**
-     * The index of the next sample of each active track.
-     */
-    private final int[] cursors;
-
-    /**
-     * The sample description whose codec configuration the packets of each active track last
-     * established: the track's own until a sample of another description is returned.
-     */
-    private final int[] descriptions;
-
-    /**
      * The movie timescale, in which the edit lists of the tracks count.
      */
     private final long movieTimescale;
-
-    /**
-     * A binary min-heap of active track indices ordered by the file offset of their next sample.
-     */
-    private final int[] heap;
-
-    /**
-     * The number of entries in {@link #heap}.
-     */
-    private int heapSize;
 
     /**
      * The identifiers of the WebVTT tracks, whose samples are split into one packet per cue.
@@ -556,11 +624,6 @@ public final class Mp4Demuxer implements Demuxer {
      * constructs.
      */
     private final Set<Integer> captionTracks;
-
-    /**
-     * The cue packets of a WebVTT sample not returned yet.
-     */
-    private final ArrayDeque<Packet> pendingCues = new ArrayDeque<>();
 
     /**
      * The read-ahead window, allocated on first use.
@@ -671,6 +734,8 @@ public final class Mp4Demuxer implements Demuxer {
                     ? Arrays.copyOfRange(movie, (int) (offset - moviePayload), (int) (offset - moviePayload) + length)
                     : readAuxiliary(offset, length);
             parser.parse(BoxCursor.of(movie, BoxTypes.MOOV));
+            this.calls = new ReaderCalls<>(() -> new State(parser.tracks.size()));
+            this.state = calls.state();
             collectProtectionSystems(movie);
             checkKeys(parser.tracks);
             var movieSamples = new int[parser.tracks.size()];
@@ -713,9 +778,9 @@ public final class Mp4Demuxer implements Demuxer {
                     placeEvents(parser.tracks, counts);
                 }
             }
-            if (compression != null) {
+            if (state.compression != null) {
                 for (var index = 0; index < movieSamples.length; index++) {
-                    compression.relocate(parser.tracks.get(index).samples, 0, movieSamples[index]);
+                    state.compression.relocate(parser.tracks.get(index).samples, 0, movieSamples[index]);
                 }
             }
             this.levels = parser.levels;
@@ -724,9 +789,10 @@ public final class Mp4Demuxer implements Demuxer {
                 indexFragments(scan.next, parser.tracks);
                 lazy = false;
             }
-            this.fragmentScan = lazy ? scan.next : -1;
-            this.segmentStart = scan.segmentStart;
+            state.fragmentScan = lazy ? scan.next : -1;
+            state.segmentStart = scan.segmentStart;
             this.fragmentTracks = lazy ? parser.tracks : null;
+            state.tables = lazy ? FragmentTables.of(parser.tracks, state.compression) : null;
             if (!lazy) {
                 endEvents(parser.tracks);
             }
@@ -785,10 +851,7 @@ public final class Mp4Demuxer implements Demuxer {
             this.metadata = Collections.unmodifiableMap(buildMetadata(scan.fileType, parser.metadata));
             this.durationMicros = computeDuration(parser, !scan.fragments.isEmpty());
             this.active = activeTracks.toArray(new Mp4Track[0]);
-            this.dataEnd = dataEnd(active);
-            this.cursors = new int[active.length];
-            this.heap = new int[active.length];
-            this.descriptions = new int[active.length];
+            state.dataEnd = dataEnd(active);
             this.movieTimescale = parser.movieTimescale;
             this.allTracks = parser.tracks.toArray(new Mp4Track[0]);
             for (var track : allTracks) {
@@ -875,8 +938,8 @@ public final class Mp4Demuxer implements Demuxer {
             var whole = ByteBuffer.allocate(8 + body.length).putInt(8 + body.length).putInt(BoxTypes.PSSH).put(body);
             try {
                 var system = ProtectionSystem.parse(whole.array());
-                if (!protectionSystems.contains(system)) {
-                    protectionSystems.add(system);
+                if (!copyOf(state.protectionSystems).contains(system)) {
+                    state.protectionSystems.add(system);
                 }
             } catch (IllegalArgumentException ignored) {
                 // a header no system can use leaves the samples readable
@@ -895,7 +958,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the headers, a new unmodifiable list
      */
     public List<ProtectionSystem> protectionSystems() {
-        return List.copyOf(protectionSystems);
+        return copyOf(state.protectionSystems);
     }
 
     /**
@@ -1383,7 +1446,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted
      */
     public long sampleCount(int trackId) throws IOException, MediaException, InterruptedException {
-        return guard.call(() -> countSamples(trackId));
+        return calls.call(() -> countSamples(trackId));
     }
 
     private long countSamples(int trackId) throws IOException, MediaException, InterruptedException {
@@ -1407,7 +1470,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted
      */
     public long sampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
-        return guard.call(() -> sumSampleBytes(trackId));
+        return calls.call(() -> sumSampleBytes(trackId));
     }
 
     private long sumSampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
@@ -1430,10 +1493,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the map
      */
     private CompressedBoxes compressed() {
-        if (compression == null) {
-            compression = new CompressedBoxes();
+        if (state.compression == null) {
+            state.compression = new CompressedBoxes();
         }
-        return compression;
+        return state.compression;
     }
 
     /**
@@ -1480,7 +1543,7 @@ public final class Mp4Demuxer implements Demuxer {
         var packed = (int) box[3] == BoxTypes.COMPRESSED_MOOF;
         var name = packed ? "!mof" : "moof";
         var data = payload != null ? payload : readBox(position, (int) box[1], box[2], name);
-        if (!packed && compression == null) {
+        if (!packed && state.compression == null) {
             var payloadStart = position + box[1];
             var held = data;
             FragmentParser.parse(BoxCursor.of(data, BoxTypes.MOOF), position, box[4], tracks,
@@ -1531,9 +1594,9 @@ public final class Mp4Demuxer implements Demuxer {
     private void walkLater(long position, long[] box, List<Mp4Track> tracks) throws IOException,
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var type = (int) box[2];
-        var entry = new long[]{position, box[0], box[1], type, segmentStart};
+        var entry = new long[]{position, box[0], box[1], type, state.segmentStart};
         if (type == BoxTypes.STYP) {
-            segmentStart = position;
+            state.segmentStart = position;
         } else if (type == BoxTypes.MOOF || type == BoxTypes.COMPRESSED_MOOF) {
             var counts = sampleCounts(tracks);
             parseFragment(entry, null, tracks);
@@ -1597,7 +1660,7 @@ public final class Mp4Demuxer implements Demuxer {
             }
             var timescale = ByteArrays.i32be(header, 8) & 0xFFFFFFFFL;
             var earliest = header[0] == 0 ? ByteArrays.i32be(header, 12) & 0xFFFFFFFFL : ByteArrays.i64be(header, 12);
-            indexedStart = timescale > 0 && earliest >= 0 ? new long[]{earliest, timescale} : null;
+            state.indexedStart = timescale > 0 && earliest >= 0 ? new long[]{earliest, timescale} : null;
             return;
         }
         var payload = readBox(position, headerSize, size, "emsg");
@@ -1606,11 +1669,12 @@ public final class Mp4Demuxer implements Demuxer {
         }
         var box = ByteBuffer.allocate(8 + payload.length).putInt(8 + payload.length).putInt(BoxTypes.EMSG)
                 .put(payload).array();
-        if (payload.length > 0 && payload[0] == 0 && indexedStart == null) {
-            unplacedEvents.add(box);
+        if (payload.length > 0 && payload[0] == 0 && state.indexedStart == null) {
+            state.unplacedEvents.add(box);
             return;
         }
-        addEvent(box, indexedStart != null ? indexedStart[0] : 0, indexedStart != null ? indexedStart[1] : 1);
+        var start = state.indexedStart;
+        addEvent(box, start != null ? start[0] : 0, start != null ? start[1] : 1);
     }
 
     /**
@@ -1633,10 +1697,10 @@ public final class Mp4Demuxer implements Demuxer {
             if (type == BoxTypes.PRFT) {
                 var time = ProducerReferenceTime.parse(BoxCursor.of(payload, type));
                 if (time != null) {
-                    referenceTimes.add(time);
+                    state.referenceTimes.add(time);
                 }
             } else {
-                subsegments.addAll(SubsegmentLevels.parseAll(BoxCursor.of(payload, type), payload.length / 4));
+                state.subsegments.addAll(SubsegmentLevels.parseAll(BoxCursor.of(payload, type), payload.length / 4));
             }
         } catch (MediaException.Malformed ignored) {
             // an index a client cannot use leaves the media readable
@@ -1652,7 +1716,7 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private void addEvent(byte[] box, long segmentStart, long timescale) {
         try {
-            events.add(EventMessage.parse(box, segmentStart, timescale));
+            state.events.add(EventMessage.parse(box, segmentStart, timescale));
         } catch (IllegalArgumentException | ArithmeticException ignored) {
             // an event no scheme can use leaves the media readable
         }
@@ -1667,8 +1731,8 @@ public final class Mp4Demuxer implements Demuxer {
      * @param counts the number of samples each track had before the fragment
      */
     private void placeEvents(List<Mp4Track> tracks, int[] counts) {
-        indexedStart = null;
-        if (unplacedEvents.isEmpty()) {
+        state.indexedStart = null;
+        if (state.unplacedEvents.isEmpty()) {
             return;
         }
         for (var index = 0; index < counts.length; index++) {
@@ -1681,10 +1745,10 @@ public final class Mp4Demuxer implements Demuxer {
             for (var sample = counts[index]; sample < samples.count; sample++) {
                 earliest = Math.min(earliest, samples.pts(sample));
             }
-            for (var box : unplacedEvents) {
+            for (var box : state.unplacedEvents) {
                 addEvent(box, Math.max(0, earliest), track.timescale);
             }
-            unplacedEvents.clear();
+            state.unplacedEvents.clear();
             return;
         }
     }
@@ -1696,19 +1760,25 @@ public final class Mp4Demuxer implements Demuxer {
      * @param tracks every track of the movie
      */
     private void endEvents(List<Mp4Track> tracks) {
-        if (eventsEnded) {
+        if (state.eventsEnded) {
             return;
         }
-        eventsEnded = true;
+        state.eventsEnded = true;
         var track = tracks.isEmpty() ? null : tracks.getFirst();
-        for (var box : unplacedEvents) {
+        for (var box : state.unplacedEvents) {
             if (track != null && track.timescale > 0) {
                 addEvent(box, Math.max(0, track.nextFragmentDts), track.timescale);
             } else {
                 addEvent(box, 0, 1);
             }
         }
-        unplacedEvents.clear();
+        state.unplacedEvents.clear();
+    }
+
+    private static <T> List<T> copyOf(Backlog<T> elements) {
+        var copy = new ArrayList<T>(elements.size());
+        elements.forEach(copy::add);
+        return Collections.unmodifiableList(copy);
     }
 
     /**
@@ -1723,10 +1793,14 @@ public final class Mp4Demuxer implements Demuxer {
      * before a fragment join the list when its packets are read; {@link #seek(long)} and the sample statistics read
      * every fragment.
      *
-     * @return the events, a new unmodifiable list
+     * @return the events, an unmodifiable list
      */
     public List<EventMessage> eventMessages() {
-        return List.copyOf(events);
+        if (eventList.size() != state.events.size()) {
+            // the events of a source are always the same ones in the same order
+            eventList = copyOf(state.events);
+        }
+        return eventList;
     }
 
     /**
@@ -1740,7 +1814,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the reference times, a new unmodifiable list
      */
     public List<ProducerReferenceTime> producerReferenceTimes() {
-        return List.copyOf(referenceTimes);
+        return copyOf(state.referenceTimes);
     }
 
     /**
@@ -1765,7 +1839,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the subsegments, a new unmodifiable list
      */
     public List<SubsegmentLevels> subsegmentLevels() {
-        return List.copyOf(subsegments);
+        return copyOf(state.subsegments);
     }
 
     /**
@@ -2044,7 +2118,7 @@ public final class Mp4Demuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -2061,18 +2135,18 @@ public final class Mp4Demuxer implements Demuxer {
                     lowest = Math.min(lowest, track.samples.offsets[starts[index]]);
                 }
             }
-            if (lowest < released && !isHeld(lowest)) {
+            if (lowest < state.released && !isHeld(lowest)) {
                 throw new MediaException.Unsupported.Feature("seek", "seeking to " + micros
                         + " us needs the bytes at"
                         + " offset " + lowest + ", which a source read once no longer holds");
             }
         }
-        pendingCues.clear();
-        System.arraycopy(starts, 0, cursors, 0, starts.length);
+        state.pendingCues.clear();
+        System.arraycopy(starts, 0, state.cursors, 0, starts.length);
         resetDescriptions();
-        heapSize = 0;
+        state.heapSize = 0;
         for (var index = 0; index < active.length; index++) {
-            if (cursors[index] < active[index].samples.count) {
+            if (state.cursors[index] < active[index].samples.count) {
                 heapPush(index);
             }
         }
@@ -2131,12 +2205,12 @@ public final class Mp4Demuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readNextPacket);
+        return calls.call(this::readNextPacket);
     }
 
     private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
-            var pending = pendingCues.pollFirst();
+            var pending = state.pendingCues.poll();
             if (pending != null) {
                 return pending;
             }
@@ -2152,7 +2226,7 @@ public final class Mp4Demuxer implements Demuxer {
             }
             for (var cue : WebVttSamples.decode(packet.data())) {
                 var sideData = WebVttSamples.sideData(PacketSideData.NONE, cue.identifier(), cue.settings());
-                pendingCues.addLast(new Packet(packet.trackId(), cue.payload().getBytes(StandardCharsets.UTF_8),
+                state.pendingCues.add(new Packet(packet.trackId(), cue.payload().getBytes(StandardCharsets.UTF_8),
                         packet.pts(), packet.dts(), packet.duration(), KEY_FLAGS, sideData, packet.sampleIndex()));
             }
         }
@@ -2165,10 +2239,10 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         loadFragments();
-        if (heapSize == 0) {
+        if (state.heapSize == 0) {
             return null;
         }
-        var trackIndex = heap[0];
+        var trackIndex = state.heap[0];
         var index = advance();
         var track = active[trackIndex];
         var samples = track.samples;
@@ -2178,17 +2252,19 @@ public final class Mp4Demuxer implements Demuxer {
         if (track.encrypted) {
             decrypt(track, index, data, 0, data.length);
         }
-        var held = referencedSamples.get(track);
-        if (held != null) {
-            held.put(index, data);
-            if (held.size() > REFERENCED_SAMPLES) {
-                held.pollFirstEntry();
-            }
-        }
+        var sample = data;
         if (isLayered(track)) {
             reconstructed.clear();
             reconstructed.add(track);
             data = reconstruct(track, samples.dts[index], data, 0);
+        }
+        var held = referencedSamples.get(track);
+        if (held != null) {
+            // after the last wait, as an interrupted read must not push another sample out
+            held.put(index, sample);
+            if (held.size() > REFERENCED_SAMPLES) {
+                held.pollFirstEntry();
+            }
         }
         releaseConsumed();
         var decode = samples.dts[index] + track.shift;
@@ -2549,14 +2625,14 @@ public final class Mp4Demuxer implements Demuxer {
     private DescriptionChange descriptionChange(int trackIndex, int index) throws MediaException {
         var track = active[trackIndex];
         var description = track.samples.description(index);
-        var current = descriptions[trackIndex];
+        var current = state.descriptions[trackIndex];
         if (description == current) {
             return null;
         }
         var next = track.configOf(description);
         var previous = track.configOf(current);
         var switched = !track.continues(current, description);
-        descriptions[trackIndex] = description;
+        state.descriptions[trackIndex] = description;
         if (switched) {
             return new DescriptionChange(next, track.trackOf(description));
         }
@@ -2590,7 +2666,7 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private void resetDescriptions() {
         for (var index = 0; index < active.length; index++) {
-            descriptions[index] = active[index].baseDescription;
+            state.descriptions[index] = active[index].baseDescription;
         }
     }
 
@@ -2613,7 +2689,7 @@ public final class Mp4Demuxer implements Demuxer {
                 track.compositionShift = track.mediaCompositionShift;
                 track.trimIndex = new int[0];
                 track.trimAmounts = new long[0];
-                dataEnd = Math.max(dataEnd, dataEnd(active));
+                state.dataEnd = Math.max(state.dataEnd, dataEnd(active));
                 rewind();
                 return track.editsInMediaUnits(movieTimescale);
             }
@@ -2628,12 +2704,12 @@ public final class Mp4Demuxer implements Demuxer {
      * of the heap
      */
     private int advance() {
-        var trackIndex = heap[0];
-        var index = cursors[trackIndex]++;
-        if (cursors[trackIndex] == active[trackIndex].samples.count) {
-            heap[0] = heap[--heapSize];
+        var trackIndex = state.heap[0];
+        var index = state.cursors[trackIndex]++;
+        if (state.cursors[trackIndex] == active[trackIndex].samples.count) {
+            state.heap[0] = state.heap[--state.heapSize];
         }
-        if (heapSize > 0) {
+        if (state.heapSize > 0) {
             siftDown(0);
         }
         return index;
@@ -2701,10 +2777,9 @@ public final class Mp4Demuxer implements Demuxer {
      * {@return the identifier of the track of the sample {@link #nextSample(SampleInfo)} returns next, or
      * {@code -1} when every sample was returned}
      */
-    int nextSampleTrack() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, InterruptedException {
-        loadFragments();
-        return heapSize == 0 ? -1 : active[heap[0]].id;
+    int nextSampleTrack() throws IOException, MediaException, InterruptedException {
+        calls.run(this::loadFragments);
+        return state.heapSize == 0 ? -1 : active[state.heap[0]].id;
     }
 
     /**
@@ -2714,11 +2789,15 @@ public final class Mp4Demuxer implements Demuxer {
      * @return {@code false} when every sample was returned
      */
     boolean nextSample(SampleInfo info) throws IOException, MediaException, InterruptedException {
+        return calls.call(() -> describeNextSample(info));
+    }
+
+    private boolean describeNextSample(SampleInfo info) throws IOException, MediaException, InterruptedException {
         loadFragments();
-        if (heapSize == 0) {
+        if (state.heapSize == 0) {
             return false;
         }
-        var trackIndex = heap[0];
+        var trackIndex = state.heap[0];
         var track = active[trackIndex];
         var index = advance();
         var samples = track.samples;
@@ -2754,11 +2833,15 @@ public final class Mp4Demuxer implements Demuxer {
         if (keepsEncryption) {
             throw new IllegalStateException("protected samples passed through encrypted are read as packets");
         }
+        return calls.call(() -> locateNextSample(info));
+    }
+
+    private boolean locateNextSample(SampleInfo info) throws IOException, MediaException, InterruptedException {
         loadFragments();
-        if (heapSize == 0) {
+        if (state.heapSize == 0) {
             return false;
         }
-        var trackIndex = heap[0];
+        var trackIndex = state.heap[0];
         var track = active[trackIndex];
         var index = advance();
         var samples = track.samples;
@@ -2888,9 +2971,9 @@ public final class Mp4Demuxer implements Demuxer {
      * {@link #nextSample(SampleInfo)} start over.
      */
     void rewind() {
-        Arrays.fill(cursors, 0);
+        Arrays.fill(state.cursors, 0);
         resetDescriptions();
-        heapSize = 0;
+        state.heapSize = 0;
         for (var index = 0; index < active.length; index++) {
             if (active[index].samples.count > 0) {
                 heapPush(index);
@@ -2907,18 +2990,21 @@ public final class Mp4Demuxer implements Demuxer {
         if (forwardOnly && !mixedSources) {
             var next = Long.MAX_VALUE;
             if (external.isEmpty()) {
-                next = heapSize > 0 ? active[heap[0]].samples.offsets[cursors[heap[0]]] : Long.MAX_VALUE;
+                if (state.heapSize > 0) {
+                    var first = state.heap[0];
+                    next = active[first].samples.offsets[state.cursors[first]];
+                }
             } else {
                 for (var index = 0; index < active.length; index++) {
                     var track = active[index];
-                    if (cursors[index] < track.samples.count && sourceOf(track, cursors[index]) == null) {
-                        next = Math.min(next, track.samples.offsets[cursors[index]]);
+                    if (state.cursors[index] < track.samples.count && sourceOf(track, state.cursors[index]) == null) {
+                        next = Math.min(next, track.samples.offsets[state.cursors[index]]);
                     }
                 }
             }
-            var watermark = fragmentScan >= 0 ? Math.min(next, fragmentScan) : next;
-            released = Math.max(released, watermark);
-            ForwardOnlySource.release(source, watermark);
+            var watermark = state.fragmentScan >= 0 ? Math.min(next, state.fragmentScan) : next;
+            state.released = Math.max(state.released, watermark);
+            calls.release(source, watermark);
         }
     }
 
@@ -2958,7 +3044,7 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private void loadFragments() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, InterruptedException {
-        while (heapSize == 0 && fragmentScan >= 0) {
+        while (state.heapSize == 0 && state.fragmentScan >= 0) {
             loadFragment();
         }
     }
@@ -2968,7 +3054,7 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private void loadAllFragments() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, InterruptedException {
-        while (fragmentScan >= 0) {
+        while (state.fragmentScan >= 0) {
             loadFragment();
         }
     }
@@ -2989,13 +3075,22 @@ public final class Mp4Demuxer implements Demuxer {
      */
     private void loadFragment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, InterruptedException {
-        while (fragmentScan >= 0) {
-            var position = fragmentScan;
+        try {
+            walkToFragment();
+        } finally {
+            state.tables = FragmentTables.of(fragmentTracks, state.compression);
+        }
+    }
+
+    private void walkToFragment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, InterruptedException {
+        while (state.fragmentScan >= 0) {
+            var position = state.fragmentScan;
             var box = TopLevelScan.readHeader(source, position, sourceSize);
             if (box == null || box[1] < 0 || (sourceSize >= 0 && position + box[1] > sourceSize)) {
-                fragmentScan = -1;
+                state.fragmentScan = -1;
             } else {
-                fragmentScan = position + box[1];
+                state.fragmentScan = position + box[1];
             }
             if (box == null || box[1] < 0) {
                 continue;
@@ -3009,26 +3104,28 @@ public final class Mp4Demuxer implements Demuxer {
                 counts[index] = active[index].samples.count;
             }
             walkLater(position, box, fragmentTracks);
-            if (fragmentScan >= 0) {
-                var data = TopLevelScan.readHeader(source, fragmentScan, sourceSize);
+            if (state.fragmentScan >= 0) {
+                var data = TopLevelScan.readHeader(source, state.fragmentScan, sourceSize);
                 if (data != null && (int) data[2] == BoxTypes.MDAT) {
-                    fragmentScan = data[1] < 0 || (sourceSize >= 0 && fragmentScan + data[1] > sourceSize)
-                            ? -1 : fragmentScan + data[1];
+                    state.fragmentScan = data[1] < 0
+                            || (sourceSize >= 0 && state.fragmentScan + data[1] > sourceSize)
+                            ? -1 : state.fragmentScan + data[1];
                 }
             }
             for (var index = 0; index < active.length; index++) {
                 var samples = active[index].samples;
                 for (var sample = counts[index]; sample < samples.count; sample++) {
                     if (sourceOf(active[index], sample) == null) {
-                        dataEnd = Math.max(dataEnd, samples.offsets[sample] + Math.max(0, samples.sizes[sample]));
+                        state.dataEnd = Math.max(state.dataEnd,
+                                samples.offsets[sample] + Math.max(0, samples.sizes[sample]));
                     }
                 }
-                var wasEmpty = cursors[index] >= counts[index];
-                if (wasEmpty && cursors[index] < samples.count) {
+                var wasEmpty = state.cursors[index] >= counts[index];
+                if (wasEmpty && state.cursors[index] < samples.count) {
                     heapPush(index);
                 }
             }
-            if (fragmentScan < 0) {
+            if (state.fragmentScan < 0) {
                 endEvents(fragmentTracks);
             }
             return;
@@ -3169,7 +3266,8 @@ public final class Mp4Demuxer implements Demuxer {
         }
         windowStart = offset;
         windowLength = keep;
-        var wanted = (int) Math.min(WINDOW_SIZE, (sourceSize >= 0 ? Math.min(sourceSize, dataEnd) : dataEnd) - offset);
+        var end = sourceSize >= 0 ? Math.min(sourceSize, state.dataEnd) : state.dataEnd;
+        var wanted = (int) Math.min(WINDOW_SIZE, end - offset);
         if (wanted < needed) {
             wanted = sourceSize >= 0 ? (int) Math.min(WINDOW_SIZE, sourceSize - offset) : WINDOW_SIZE;
         }
@@ -3198,8 +3296,8 @@ public final class Mp4Demuxer implements Demuxer {
     private boolean before(int a, int b) {
         var trackA = active[a];
         var trackB = active[b];
-        var indexA = cursors[a];
-        var indexB = cursors[b];
+        var indexA = state.cursors[a];
+        var indexB = state.cursors[b];
         if (!external.isEmpty() && sourceOf(trackA, indexA) != sourceOf(trackB, indexB)) {
             var decodeA = trackA.samples.dts[indexA] + trackA.shift - trackA.compositionShift;
             var decodeB = trackB.samples.dts[indexB] + trackB.shift - trackB.compositionShift;
@@ -3218,16 +3316,16 @@ public final class Mp4Demuxer implements Demuxer {
      * @param trackIndex the index
      */
     private void heapPush(int trackIndex) {
-        var position = heapSize++;
-        heap[position] = trackIndex;
+        var position = state.heapSize++;
+        state.heap[position] = trackIndex;
         while (position > 0) {
             var parent = (position - 1) >>> 1;
-            if (!before(heap[position], heap[parent])) {
+            if (!before(state.heap[position], state.heap[parent])) {
                 break;
             }
-            var swap = heap[parent];
-            heap[parent] = heap[position];
-            heap[position] = swap;
+            var swap = state.heap[parent];
+            state.heap[parent] = state.heap[position];
+            state.heap[position] = swap;
             position = parent;
         }
     }
@@ -3240,16 +3338,17 @@ public final class Mp4Demuxer implements Demuxer {
     private void siftDown(int position) {
         while (true) {
             var left = 2 * position + 1;
-            if (left >= heapSize) {
+            if (left >= state.heapSize) {
                 return;
             }
-            var smallest = left + 1 < heapSize && before(heap[left + 1], heap[left]) ? left + 1 : left;
-            if (!before(heap[smallest], heap[position])) {
+            var right = left + 1;
+            var smallest = right < state.heapSize && before(state.heap[right], state.heap[left]) ? right : left;
+            if (!before(state.heap[smallest], state.heap[position])) {
                 return;
             }
-            var swap = heap[smallest];
-            heap[smallest] = heap[position];
-            heap[position] = swap;
+            var swap = state.heap[smallest];
+            state.heap[smallest] = state.heap[position];
+            state.heap[position] = swap;
             position = smallest;
         }
     }

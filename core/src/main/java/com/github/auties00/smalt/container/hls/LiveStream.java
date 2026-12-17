@@ -6,6 +6,8 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.StreamMerge;
 import com.github.auties00.smalt.container.internal.WebVttSegmentReader;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -190,6 +192,17 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * The media sequence number and part index of the preload hint last requested, or {@code null}.
      */
     private long[] hinted;
+
+    /**
+     * Whether the wait before the next load of the playlist is over, so that a load given up is not waited for twice.
+     */
+    private boolean waited;
+
+    /**
+     * Runs the calls of the stream. An interrupt has nothing to put back: each step of a refill waits first and changes
+     * the stream afterwards, so that the call made again goes on with the step that was interrupted.
+     */
+    private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
     /**
      * Follows a playlist whose first segments are read.
@@ -394,6 +407,10 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
 
     @Override
     public boolean refill() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::loadNext);
+    }
+
+    private boolean loadNext() throws IOException, MediaException, InterruptedException {
         while (true) {
             completeSegment();
             var usable = partsUsable(playlist, shared.hlsOptions());
@@ -408,10 +425,14 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
             var hint = playlist.hint();
             if (usable && hint != null && hint.segment().sequence() == nextSequence && hint.index() == nextPart
                     && (hinted == null || hinted[0] != nextSequence || hinted[1] != nextPart)) {
+                var before = hinted;
                 hinted = new long[]{nextSequence, nextPart};
                 try {
                     append(List.of(new Item(hint.segment(), hint.index())));
                     return true;
+                } catch (InterruptedException exception) {
+                    hinted = before;
+                    throw exception;
                 } catch (MediaException.Unsupported exception) {
                     // the server does not hold the hinted part (rfc8216bis clause 6.2.6): reload the playlist
                 }
@@ -451,29 +472,45 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
     private void append(List<Item> items) throws IOException, MediaException, InterruptedException {
         var segments = items.stream().map(Item::segment).toList();
         var groups = HlsDemuxer.sections(segments);
-        var opened = new ArrayList<HlsDemuxer.Opened>();
+        var readers = new ArrayList<DiscontinuityDemuxer.SectionReader>();
+        var origins = new ArrayList<Long>();
+        var timed = new ArrayList<Boolean>();
         try {
             for (var group : groups) {
-                var section = HlsDemuxer.open(plan, group, shared.resolver(), shared.options(), shared.keys());
-                opened.add(section);
-                if ((section.demuxer() == null) != cues) {
-                    throw new MediaException.Malformed("an HLS media playlist whose segments change between WebVTT "
-                            + "and media segments");
+                var opened = HlsDemuxer.open(plan, group, shared.resolver(), shared.options(), shared.keys());
+                var demuxer = opened.demuxer();
+                try {
+                    if ((demuxer == null) != cues) {
+                        throw new MediaException.Malformed("an HLS media playlist whose segments change between WebVTT "
+                                + "and media segments");
+                    }
+                    if (cues) {
+                        demuxer = cueReader(opened, group);
+                    }
+                } catch (Throwable exception) {
+                    HlsDemuxer.closeQuietly(demuxer, opened.resources());
+                    throw exception;
                 }
+                var head = group.getFirst();
+                var reader = DiscontinuityDemuxer.prepare(new DiscontinuityDemuxer.Section(demuxer, opened.resources(),
+                        head.discontinuity(), head.positionMicros()));
+                readers.add(reader);
+                origins.add(HlsDemuxer.originOf(opened));
+                timed.add(reader.isTimed());
             }
         } catch (Throwable exception) {
-            for (var section : opened) {
-                HlsDemuxer.closeQuietly(section.demuxer(), section.resources());
+            for (var reader : readers) {
+                try {
+                    reader.close();
+                } catch (RuntimeException closing) {
+                    exception.addSuppressed(closing);
+                }
             }
             throw exception;
         }
+        // every section was opened and measured: the stream changes without a wait from here on
         for (var position = 0; position < groups.size(); position++) {
-            var section = opened.get(position);
-            var head = groups.get(position).getFirst();
-            var demuxer = cues ? cueReader(section, groups.get(position)) : section.demuxer();
-            var index = joined.append(new DiscontinuityDemuxer.Section(demuxer, section.resources(),
-                    head.discontinuity(), head.positionMicros()));
-            place(index, head, HlsDemuxer.originOf(section));
+            place(readers.get(position), groups.get(position).getFirst(), origins.get(position), timed.get(position));
         }
         var last = items.getLast();
         advance(segments, last.part());
@@ -501,14 +538,15 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
     }
 
     /**
-     * Places an appended section on the stream's timeline.
+     * Places a section on the stream's timeline and appends it, without a wait.
      *
-     * @param index the section index
+     * @param reader the section, which was measured
      * @param head its first segment
      * @param origin its 90 kHz MPEG-2 origin, or {@code null}
+     * @param timed whether a packet at its start has a time
      */
-    private void place(int index, HlsPlaylist.Segment head, Long origin) throws IOException, MediaException,
-            InterruptedException {
+    private void place(DiscontinuityDemuxer.SectionReader reader, HlsPlaylist.Segment head, Long origin,
+                       boolean timed) throws IOException, MediaException, InterruptedException {
         var number = head.discontinuity();
         var position = head.positionMicros() + shift;
         var offset = 0L;
@@ -529,16 +567,16 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
                             : position - anchorPosition);
                     shared.starts().put(number, target);
                 }
-                offset = target - streamOffset - joined.startMicros(index);
+                offset = target - streamOffset - reader.startMicros();
                 if (origin != null) {
                     shared.cueTimelines().putIfAbsent(number, new long[]{origin, offset + streamOffset});
                 }
                 references.put(number, new Reference(offset, origin, 0));
             }
         }
-        joined.place(index, offset);
-        if (!cues && joined.isTimed(index)) {
-            anchorTime = joined.startMicros(index) + offset;
+        joined.append(reader, offset);
+        if (!cues && timed) {
+            anchorTime = reader.startMicros() + offset;
             anchorPosition = position;
             anchorDate = head.dateMicros();
         }
@@ -580,20 +618,33 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
         if (!changed) {
             var limit = shared.hlsOptions().liveStallTimeout().map(timeout -> timeout.toNanos() / 1000)
                     .orElse(6 * target);
-            if (stalled >= limit) {
+            if (!waited && stalled >= limit) {
                 return false;
             }
-            sleep(Math.max(1, interval / 2));
-            stalled += Math.max(1, interval / 2);
-        } else if (!blocking) {
+            if (!waited) {
+                sleep(Math.max(1, interval / 2));
+                stalled += Math.max(1, interval / 2);
+                waited = true;
+            }
+        } else if (!blocking && !waited) {
             sleep(interval);
+            waited = true;
         }
         var uri = plan.uri();
         if (blocking) {
             uri += (uri.indexOf('?') >= 0 ? "&" : "?") + "_HLS_msn=" + nextSequence
                     + (partsUsable ? "&_HLS_part=" + nextPart : "");
         }
-        var loaded = HlsDemuxer.fetch(uri, shared.resolver(), shared.options());
+        String loaded;
+        try {
+            loaded = HlsDemuxer.fetch(uri, shared.resolver(), shared.options());
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            waited = false;
+            throw exception;
+        }
+        waited = false;
         if (loaded.equals(text)) {
             changed = false;
             return true;
@@ -714,7 +765,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        var packet = joined.read();
+        var packet = calls.call(joined::read);
         if (packet != null) {
             var track = tracks.get(packet.trackId() - 1);
             var time = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
