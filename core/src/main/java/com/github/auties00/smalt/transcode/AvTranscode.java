@@ -13,6 +13,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
@@ -1845,8 +1846,12 @@ final class AvTranscode {
             if (!container.supports(codec)) {
                 return container + " cannot carry " + codec.displayName();
             }
-            if (container.needsConfig(codec) && track.codecConfig().isEmpty()) {
+            if (container.needsConfig(codec) && track.codecConfig().filter(config -> config.length > 0).isEmpty()) {
                 return "the track has no codec configuration";
+            }
+            if (codec == Codec.RAW_VIDEO && !(container == OutputContainer.MOV ? RawVideoTags.hasSampleEntry(track)
+                    : RawVideoTags.hasMatroskaCodec(track))) {
+                return container + " cannot store the frame layout";
             }
             if (settings.codec().isPresent() && settings.codec().get() != codec) {
                 return "the options ask for " + settings.codec().get().displayName();
@@ -1937,7 +1942,8 @@ final class AvTranscode {
             String reason = null;
             if (!container.supports(codec)) {
                 reason = container + " cannot carry " + codec.displayName();
-            } else if (container.needsConfig(codec) && track.codecConfig().isEmpty()) {
+            } else if (container.needsConfig(codec)
+                    && track.codecConfig().filter(config -> config.length > 0).isEmpty()) {
                 reason = "the track has no codec configuration";
             } else if (container == OutputContainer.MPEG_TS && !TsMuxer.supports(track)) {
                 reason = container + " carries PCM at 48, 96 or 192 kHz with one to eight channels only";

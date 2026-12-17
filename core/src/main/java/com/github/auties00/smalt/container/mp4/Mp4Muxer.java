@@ -894,7 +894,9 @@ public final class Mp4Muxer implements Muxer {
      * references through {@code tref/tmcd}. Without a video track that declares a frame rate, only a drop-frame
      * address is written, at 30000/1001 frames per second.
      *
-     * @throws IllegalArgumentException if the {@code timecode} tag is not a time address
+     * @throws IllegalArgumentException if the {@code timecode} tag is not a time address, or not one the tracks
+     * declared so far can count: it is invalid at the nominal rate of the first video track's frame rate, or there is
+     * no such rate and it is not a drop-frame address
      * @throws MediaException.Unsupported if the value of an iTunes integer atom is not an integer
      * the atom holds, or a value of the {@code loci} key is not ISO 6709 coordinates
      */
@@ -906,7 +908,7 @@ public final class Mp4Muxer implements Muxer {
         }
         var timecode = tags.get(TIMECODE_TAG).orElse(null);
         if (timecode != null) {
-            checkTimecode(timecode.strip());
+            checkTimecode(timecode.strip(), !tracks.isEmpty(), timecodeRate());
         }
         var quickTime = options.brand() == Mp4MuxerOptions.Brand.QUICKTIME;
         var userData = MuxerTags.mp4UserData(tags.toBuilder().remove(TIMECODE_TAG).build(), quickTime);
@@ -922,14 +924,20 @@ public final class Mp4Muxer implements Muxer {
     }
 
     /**
-     * Checks that a {@code timecode} tag is a time address at some nominal rate, before the rate it is counted at
-     * is known.
+     * Checks that a {@code timecode} tag is a time address at the rate the declared tracks count it at or, before any
+     * track is declared, at some nominal rate.
      *
      * @param text the tag value
-     * @throws IllegalArgumentException if the value is no time address at the highest nominal rate, or for a
-     * drop-frame address at the highest multiple of 30
+     * @param declared whether a track is declared
+     * @param rate the frame rate of the first declared video track that has one, or {@code null}
+     * @throws IllegalArgumentException if the value is no time address at that rate; before any track is declared, if
+     * it is none at the highest nominal rate, or for a drop-frame address at the highest multiple of 30
      */
-    static void checkTimecode(String text) {
+    static void checkTimecode(String text, boolean declared, Rational rate) {
+        if (declared) {
+            Mp4TimecodeTrack.of(text, rate);
+            return;
+        }
         try {
             Timecode.parse(text, 255);
         } catch (IllegalArgumentException exception) {
@@ -1427,6 +1435,19 @@ public final class Mp4Muxer implements Muxer {
     }
 
     /**
+     * {@return the frame rate a {@code timecode} tag counts at, of the first declared video track that has one, or
+     * {@code null}}
+     */
+    private Rational timecodeRate() {
+        for (var track : tracks) {
+            if (track.track instanceof VideoTrack video && video.frameRate().isPresent()) {
+                return video.frameRate().get();
+            }
+        }
+        return null;
+    }
+
+    /**
      * {@inheritDoc}
      *
      * @throws IllegalArgumentException if the {@code timecode} tag is not a valid address at the nominal rate of
@@ -1444,14 +1465,7 @@ public final class Mp4Muxer implements Muxer {
             throw new IllegalStateException("the muxer is already finished");
         }
         if (timecodeText != null && !tracks.isEmpty()) {
-            Rational rate = null;
-            for (var track : tracks) {
-                if (track.track instanceof VideoTrack video && video.frameRate().isPresent()) {
-                    rate = video.frameRate().get();
-                    break;
-                }
-            }
-            timecodeTrack = Mp4TimecodeTrack.of(timecodeText, rate);
+            timecodeTrack = Mp4TimecodeTrack.of(timecodeText, timecodeRate());
         }
         for (var text : textTracks) {
             text.finish();
