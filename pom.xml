@@ -96,8 +96,7 @@
             reads neither, so the check stays off there.
         -->
         <smalt.forbiddenapis.skip>true</smalt.forbiddenapis.skip>
-        <!-- The release profile sets it: the test jars, core's test kit included, serve only this repository's tests and
-             are not published -->
+        <!-- A module whose tests no other module uses sets it. The release profile builds no test jar whatever it says -->
         <smalt.skipTestJar>false</smalt.skipTestJar>
     </properties>
 
@@ -636,14 +635,13 @@ java.lang.Thread#interrupt()
         <!--
             The release profile itself is in smalt-build; here it keeps the tests out of the release. The upload takes
             every jar attached to a module, so no test jar may be built, and without core's (the test kit) no module
-            can resolve its test dependencies: every goal that asks for them is unbound, the compilation and the run
-            of the tests first. The verify job of release.yml runs the tests before, in the ordinary build.
+            can resolve its test dependencies. Maven resolves them for every bound goal that asks for them, skipped or
+            not, so this unbinds those goals: the compilation and the run of the tests, the test jars and the
+            forbidden-apis check of the test classes. The verify job of release.yml runs them all before, in the
+            ordinary build.
         -->
         <profile>
             <id>release</id>
-            <properties>
-                <smalt.skipTestJar>true</smalt.skipTestJar>
-            </properties>
             <build>
                 <plugins>
                     <plugin>
@@ -666,7 +664,16 @@ java.lang.Thread#interrupt()
                             </execution>
                         </executions>
                     </plugin>
-                    <!-- Its testCheck reads the test classes -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>test-jar</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <groupId>de.thetaphi</groupId>
                         <artifactId>forbiddenapis</artifactId>
