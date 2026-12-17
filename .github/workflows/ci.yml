@@ -98,11 +98,13 @@ jobs:
         shell: bash
         run: echo "SMALT_TEST_NATIVE_CRASH_DUMPS=$RUNNER_TEMP/crash-dumps" >> "$GITHUB_ENV"
 
+      # Every module's tests run even when an earlier module's fail; the failed ones are listed at the end and fail
+      # the job.
       - name: Build and test
         id: test
         shell: bash
         run: >
-          mvn -B -ntp -fae ${{ matrix.modules }} verify $SMALT_TEST_FORKS -Dsmalt.test.simd=${{ matrix.simd == 'vector' }}
+          bash .github/scripts/mvn-tests.sh ${{ matrix.modules }} verify $SMALT_TEST_FORKS -Dsmalt.test.simd=${{ matrix.simd == 'vector' }}
           ${{ matrix.tests != '' && format('-Dtest={0} -Dsurefire.failIfNoSpecifiedTests=false', matrix.tests) || '' }}
 
       # Every skip carries a reason id, and no count may grow over tools/testdata/skip-baseline.tsv.
@@ -209,6 +211,23 @@ jobs:
           fi
           exit $status
 
+  # The fuzzing runs fail on pages of their own, which are easily overlooked: every CI run names their findings that no
+  # test of the commit replays yet, as warnings on its own page.
+  fuzz-findings:
+    name: open fuzzing findings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Name the findings of the latest fuzzing runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fuzz-findings.sh fuzz-findings
+
   # Hostile inputs within the means of a small deployment: every fuzz seed and saved finding, and the
   # decompression-bomb, cyclic-offset and deep-nesting tests of it, in a 256 MiB heap (at the JVM's default
   # thread stack, as every test runs), so that an allocation the limits do not bound fails as an
@@ -238,7 +257,7 @@ jobs:
       - name: Replay the fuzz inputs and run the hostile-input tests
         shell: bash
         run: >
-          mvn -B -ntp -fae -pl core,image,audio,video,mpeg,it -am verify
+          bash .github/scripts/mvn-tests.sh -pl core,image,audio,video,mpeg,it -am verify
           -Dtest='**/fuzz/FuzzRegressionTest,**/hostile/**' -Dsurefire.failIfNoSpecifiedTests=false
           -Dsmalt.test.jvmArgs=-Xmx256m
 
@@ -305,6 +324,10 @@ jobs:
       # The benchmark tool of .github/workflows/bench.yml, against a stand-in for the JVM.
       - name: Benchmark tool tests
         run: python -m unittest discover -s tools/bench -p "test_*.py"
+
+      # The summary of fuzzing findings (tools/fuzz/fuzz.py), over directories laid out as the fuzzing runs leave them.
+      - name: Fuzzing tool tests
+        run: python -m unittest discover -s tools/fuzz -p "test_*.py"
 
       # The scripts that take an optional output path refuse an option in its place instead of writing under it.
       - name: Test data tool tests

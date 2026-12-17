@@ -117,6 +117,7 @@ class DBusMessageTest {
         properties.put("position", new DBusMessage.Variant("(ii)", List.of(1920, 0)));
         properties.put("size", new DBusMessage.Variant("(ii)", List.of(1280, 720)));
         properties.put("source_type", new DBusMessage.Variant("u", 1L));
+        properties.put("pipewire-serial", new DBusMessage.Variant("t", 5_000_000_000L));
         var results = new LinkedHashMap<String, DBusMessage.Variant>();
         results.put("streams", new DBusMessage.Variant("a(ua{sv})", List.of(List.of(57L, properties))));
         results.put("restore_token", new DBusMessage.Variant("s", "x"));
@@ -126,7 +127,7 @@ class DBusMessageTest {
         assertEquals(DBusMessage.SIGNAL, decoded.type());
         assertEquals(":1.5", decoded.sender());
         var streams = ScreenCastPortal.streams((Map<?, ?>) decoded.body().get(1));
-        assertEquals(List.of(new ScreenCastPortal.Stream(57, 1920, 0, 1280, 720, 1)), streams);
+        assertEquals(List.of(new ScreenCastPortal.Stream(57, 1920, 0, 1280, 720, 1, 5_000_000_000L)), streams);
         assertEquals(List.of(), ScreenCastPortal.streams(Map.of()));
     }
 

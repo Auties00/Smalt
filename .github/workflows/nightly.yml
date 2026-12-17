@@ -72,7 +72,7 @@ jobs:
 
       - name: Build and test (Vector API), including the JIT guard
         id: test
-        run: mvn -B -ntp -fae verify
+        run: bash .github/scripts/mvn-tests.sh verify
 
       - name: Check the skips against the baseline
         if: always() && steps.test.outcome != 'skipped'
@@ -132,7 +132,7 @@ jobs:
 
       - name: Build and test (Vector API), including the JIT guard
         id: test
-        run: mvn -B -ntp -fae verify
+        run: bash .github/scripts/mvn-tests.sh verify
 
       - name: Check the skips against the baseline
         if: always() && steps.test.outcome != 'skipped'
@@ -203,7 +203,7 @@ jobs:
         id: test
         shell: bash
         run: >
-          mvn -B -ntp -fae -pl it -am verify
+          bash .github/scripts/mvn-tests.sh -pl it -am verify
           -Dtest='**/*KernelGuardTest,**/KernelGuardSelfTest,**/JitStressTest' -Dsurefire.failIfNoSpecifiedTests=false
           -Dsmalt.jit.scenarios=nightly -Dsmalt.jit.stress=true
 
@@ -276,7 +276,7 @@ jobs:
         id: test
         shell: bash
         run: >
-          mvn -B -ntp -fae -pl core,image,audio,video,mpeg verify
+          bash .github/scripts/mvn-tests.sh -pl core,image,audio,video,mpeg verify
           -Dtest='**/*Conformance*Test,**/*Golden*Test,**/*Behavior*Test,**/*Suite*Test,**/*Differential*Test,**/*Vectors*Test'
           -Dsurefire.failIfNoSpecifiedTests=false -Dsmalt.test.simd=${{ matrix.simd }} "-Dsmalt.test.jvmArgs=${{ matrix.flags }}"
 
@@ -378,6 +378,11 @@ jobs:
           shard=$(( 10#$(date -u +%j) % 4 ))
           python tools/fuzz/fuzz.py budget --online --no-seeds --time 45 --memory 256 --select "shard=$shard/4"
 
+      - name: Name the findings on the page of the run
+        if: failure()
+        shell: bash
+        run: if [ -d target/fuzz ]; then python tools/fuzz/fuzz.py summary target/fuzz; fi
+
       - name: Upload the findings
         if: failure()
         uses: actions/upload-artifact@v4
@@ -421,7 +426,7 @@ jobs:
         run: |
           java -version
           release=$(java -XshowSettings:properties -version 2>&1 | awk '/java.specification.version/ {print $3}')
-          mvn -B -ntp -fae verify -Dsmalt.java.release="$release"
+          bash .github/scripts/mvn-tests.sh verify -Dsmalt.java.release="$release"
 
   # After oracles-desktop, whose cache entries hold the Windows and macOS ffmpeg that JavaSoundReadTest compares with.
   capture:
@@ -584,17 +589,19 @@ jobs:
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         shell: bash
         run: |
-          mvn -B -ntp -fae -pl core,audio,image,video,mpeg -am verify -Dsmalt.fuzz.writeSeeds=true \
+          status=0
+          bash .github/scripts/mvn-tests.sh -pl core,audio,image,video,mpeg -am verify -Dsmalt.fuzz.writeSeeds=true \
             -Dsmalt.fuzz.xaacenc="$HOME/.smalt/xaacenc/xaacenc" \
-            -Dtest='FuzzSeedWriter,*Test#fuzzSeeds' -Dsurefire.failIfNoSpecifiedTests=false
+            -Dtest='FuzzSeedWriter,*Test#fuzzSeeds' -Dsurefire.failIfNoSpecifiedTests=false || status=$?
           {
             echo "### Fuzz seeds that differ from the committed ones"
             echo '```'
             git status --short -- '*/src/test/resources/**/*Inputs/**'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          mvn -B -ntp -fae -pl core,audio,image,video,mpeg -am verify -Dtest=FuzzRegressionTest \
-            -Dsurefire.failIfNoSpecifiedTests=false
+          bash .github/scripts/mvn-tests.sh -pl core,audio,image,video,mpeg -am verify -Dtest=FuzzRegressionTest \
+            -Dsurefire.failIfNoSpecifiedTests=false || status=$?
+          exit "$status"
 
       - name: Soak for ten minutes
         id: soak

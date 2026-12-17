@@ -21,7 +21,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * A local HTTP/1.1 server of in-memory resources for the HTTP source tests, which counts every request and the body
  * bytes it sends, honors single byte ranges and {@code If-Range} unless told not to, and injects transient statuses,
- * truncated and stalled bodies, capped parts, redirects and header checks on demand.
+ * truncated and stalled bodies, capped parts, redirects and header checks on demand. It counts the bytes before it sends
+ * them: a client that has its body may go on to read or reset the counts before the handler runs again.
  */
 final class FixtureServer implements AutoCloseable {
     /** One resource and how the server misbehaves when serving it. */
@@ -202,10 +203,10 @@ final class FixtureServer implements AutoCloseable {
                 if (resource.truncations.getAndUpdate(count -> Math.max(0, count - 1)) > 0) {
                     sent = length / 2;
                 }
+                bodyBytes.addAndGet(sent);
                 exchange.getResponseBody().write(data, (int) first, sent);
                 // a cut body is flushed, since closing a short fixed-length body drops what is buffered
                 exchange.getResponseBody().flush();
-                bodyBytes.addAndGet(sent);
                 return;
             }
             if (resource.encoding != null) {
@@ -228,8 +229,8 @@ final class FixtureServer implements AutoCloseable {
             if (stall(resource, exchange, data, 0, data.length)) {
                 return;
             }
-            exchange.getResponseBody().write(data);
             bodyBytes.addAndGet(data.length);
+            exchange.getResponseBody().write(data);
         } catch (IOException exception) {
             // the client closed the connection before the body was sent: expected for dropped responses
         }
@@ -243,9 +244,9 @@ final class FixtureServer implements AutoCloseable {
         if (resource.stalls.getAndUpdate(count -> Math.max(0, count - 1)) <= 0) {
             return false;
         }
+        bodyBytes.addAndGet(length / 2);
         exchange.getResponseBody().write(data, offset, length / 2);
         exchange.getResponseBody().flush();
-        bodyBytes.addAndGet(length / 2);
         try {
             Thread.sleep(3000);
         } catch (InterruptedException exception) {

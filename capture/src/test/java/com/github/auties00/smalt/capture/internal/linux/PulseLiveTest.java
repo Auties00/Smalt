@@ -54,7 +54,7 @@ class PulseLiveTest {
      */
     private static final Duration EVENT_LATENCY = Duration.ofSeconds(4);
 
-    private static PulseServer.Snapshot snapshot() {
+    static PulseServer.Snapshot snapshot() {
         try (var server = PulseServer.connect()) {
             Skip.unlessDevice(server != null, "sound-server", "no PulseAudio or PipeWire server answers");
             var snapshot = server.snapshot();
@@ -350,11 +350,13 @@ class PulseLiveTest {
         return best;
     }
 
-    private static String pactl(String... arguments) throws IOException, InterruptedException {
+    static String pactl(String... arguments) throws IOException, InterruptedException {
         var command = new java.util.ArrayList<String>();
         command.add("pactl");
         command.addAll(List.of(arguments));
-        var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        var builder = new ProcessBuilder(command).redirectErrorStream(true);
+        builder.environment().put("LC_ALL", "C");
+        var process = builder.start();
         var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(process.waitFor(30, TimeUnit.SECONDS), String.join(" ", command));
         assertEquals(0, process.exitValue(), String.join(" ", command) + ": " + output);

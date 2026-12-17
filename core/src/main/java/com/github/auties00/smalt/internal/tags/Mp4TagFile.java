@@ -895,7 +895,8 @@ final class Mp4TagFile implements TagFile {
             MediaException.LimitExceeded {
         var children = Mp4Boxes.children(moov, trak.payload(), trak.end(), limits);
         var tkhd = Mp4Boxes.find(children, "tkhd");
-        var enabled = tkhd == null || tkhd.size() < 12 || (moov[tkhd.payload() + 3] & Mp4TrackMetadata.ENABLED) != 0;
+        var enabled = tkhd == null || tkhd.payloadSize() < 4
+                || (moov[tkhd.payload() + 3] & Mp4TrackMetadata.ENABLED) != 0;
         var disposition = EnumSet.noneOf(TrackDisposition.class);
         if (enabled) {
             disposition.add(TrackDisposition.DEFAULT);
@@ -1364,7 +1365,7 @@ final class Mp4TagFile implements TagFile {
      * @return the text, or {@code null} when the child is not such an atom
      */
     private String quickTimeText(Mp4Boxes.Box child) {
-        if (child.type().charAt(0) != COPYRIGHT_SIGN || child.size() < 12) {
+        if (child.type().charAt(0) != COPYRIGHT_SIGN || child.payloadSize() < 4) {
             return null;
         }
         var length = ByteArrays.u16be(moov, child.payload());
@@ -1382,7 +1383,7 @@ final class Mp4TagFile implements TagFile {
      */
     private boolean isItunesMeta(Mp4Boxes.Box meta) throws MediaException.LimitExceeded {
         var hdlr = Mp4Boxes.find(Mp4Boxes.children(moov, metaChildren(meta), meta.end(), limits), "hdlr");
-        return hdlr == null || hdlr.size() < 20 || Mp4Boxes.type(moov, hdlr.payload() + 8).equals("mdir");
+        return hdlr == null || hdlr.payloadSize() < 12 || Mp4Boxes.type(moov, hdlr.payload() + 8).equals("mdir");
     }
 
     /**
@@ -1420,7 +1421,7 @@ final class Mp4TagFile implements TagFile {
                 case "mean" -> mean = text(part, 4);
                 case "name" -> name = text(part, 4);
                 case "data" -> {
-                    if (part.size() >= 16) {
+                    if (part.payloadSize() >= 8) {
                         data.add(part);
                     }
                 }
@@ -1671,7 +1672,7 @@ final class Mp4TagFile implements TagFile {
      */
     private long movieDurationUnits() throws MediaException.LimitExceeded {
         var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
-        if (mvhd == null || mvhd.size() < 32) {
+        if (mvhd == null || mvhd.payloadSize() < 24) {
             return -1;
         }
         var position = mvhd.payload();
@@ -1679,7 +1680,7 @@ final class Mp4TagFile implements TagFile {
         long timescale;
         long duration;
         if (version == 1) {
-            if (mvhd.size() < 44) {
+            if (mvhd.payloadSize() < 32) {
                 return -1;
             }
             timescale = ByteArrays.u32be(moov, position + 20);
@@ -2174,7 +2175,7 @@ final class Mp4TagFile implements TagFile {
         for (var child : Mp4Boxes.children(box, from, to, limits)) {
             if (child.type().equals("traf")) {
                 patched |= patchFragment(box, child.payload(), child.end(), depth + 1, delta, limits);
-            } else if (child.type().equals("tfhd") && child.size() >= 24) {
+            } else if (child.type().equals("tfhd") && child.payloadSize() >= 16) {
                 var flags = ByteArrays.u32be(box, child.payload()) & 0xFFFFFF;
                 if ((flags & 1) != 0) {
                     var at = child.payload() + 8;
@@ -2270,7 +2271,7 @@ final class Mp4TagFile implements TagFile {
         var mdia = Mp4Boxes.find(Mp4Boxes.children(moov, trak.payload(), trak.end(), limits), "mdia");
         var hdlr = mdia == null ? null : Mp4Boxes.find(Mp4Boxes.children(moov, mdia.payload(), mdia.end(), limits),
                 "hdlr");
-        return hdlr == null || hdlr.size() < 20 ? "" : Mp4Boxes.type(moov, hdlr.payload() + 8);
+        return hdlr == null || hdlr.payloadSize() < 12 ? "" : Mp4Boxes.type(moov, hdlr.payload() + 8);
     }
 
     /**
@@ -2856,6 +2857,9 @@ final class Mp4TagFile implements TagFile {
          */
         private byte[] withNextTrackId(Mp4Boxes.Box mvhd) {
             var box = copy(mvhd);
+            if (mvhd.payloadSize() < 4) {
+                return box;
+            }
             var at = mvhd.header() + nextTrackIdIndex(box[mvhd.header()]);
             var newest = Math.max(largestTrackId,
                     Math.max(chapterTrack != null ? chapterId : 0, timecodeTrack != null ? timecodeId : 0));
@@ -2955,7 +2959,7 @@ final class Mp4TagFile implements TagFile {
                     }
                     case "tkhd" -> {
                         var tkhd = copy(child);
-                        if (described != null && child.size() >= child.header() + 4) {
+                        if (described != null && child.payloadSize() >= 4) {
                             var at = child.header() + 3;
                             tkhd[at] = (byte) (enabledTracks.get(id) ? tkhd[at] | Mp4TrackMetadata.ENABLED
                                     : tkhd[at] & ~Mp4TrackMetadata.ENABLED);
@@ -3192,7 +3196,7 @@ final class Mp4TagFile implements TagFile {
      * @return the identifier, or {@code 0} when the box is missing or too short
      */
     private long nextTrackId(Mp4Boxes.Box mvhd) {
-        if (mvhd == null || mvhd.size() < mvhd.header() + 4) {
+        if (mvhd == null || mvhd.payloadSize() < 4) {
             return 0;
         }
         var at = mvhd.payload() + nextTrackIdIndex(moov[mvhd.payload()]);
@@ -3204,7 +3208,7 @@ final class Mp4TagFile implements TagFile {
      */
     private long movieTimescale() throws MediaException.LimitExceeded {
         var mvhd = Mp4Boxes.find(Mp4Boxes.children(moov, moovPayload(), moov.length, limits), "mvhd");
-        if (mvhd == null || mvhd.size() < 32) {
+        if (mvhd == null || mvhd.payloadSize() < 24) {
             return 1000;
         }
         var position = mvhd.payload();
@@ -3223,7 +3227,7 @@ final class Mp4TagFile implements TagFile {
     private static long trackId(byte[] data, Mp4Boxes.Box trak, MediaLimits limits)
             throws MediaException.LimitExceeded {
         var tkhd = Mp4Boxes.find(Mp4Boxes.children(data, trak.payload(), trak.end(), limits), "tkhd");
-        if (tkhd == null || tkhd.size() < 24) {
+        if (tkhd == null || tkhd.payloadSize() < 16) {
             return -1;
         }
         var version = data[tkhd.payload()] & 0xFF;
@@ -4126,7 +4130,7 @@ final class Mp4TagFile implements TagFile {
          */
         private void patchIndex(byte[] box) throws MediaException.LimitExceeded {
             for (var child : Mp4Boxes.children(box, 8, box.length, limits)) {
-                if (!child.type().equals("tfra") || child.size() < 24) {
+                if (!child.type().equals("tfra") || child.payloadSize() < 16) {
                     continue;
                 }
                 var position = child.payload();

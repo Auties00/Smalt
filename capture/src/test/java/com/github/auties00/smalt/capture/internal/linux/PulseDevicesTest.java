@@ -21,18 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("sound-server devices")
 class PulseDevicesTest {
     private static final PulseServer.Device ANALOG = new PulseServer.Device("alsa_output.pci-0000_00_1f.3.analog-stereo",
-            "Built-in Audio Analog Stereo", 48_000, 2, "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor", "0", "0", false);
+            "Built-in Audio Analog Stereo", 48_000, 2, "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor", "0", "0", false, null, false);
     private static final PulseServer.Device HDMI = new PulseServer.Device("alsa_output.pci-0000_01_00.1.hdmi-stereo",
-            "HDMI Audio", 48_000, 2, "alsa_output.pci-0000_01_00.1.hdmi-stereo.monitor", "1", "3", false);
+            "HDMI Audio", 48_000, 2, "alsa_output.pci-0000_01_00.1.hdmi-stereo.monitor", "1", "3", false, null, false);
     private static final PulseServer.Device BLUETOOTH = new PulseServer.Device("bluez_output.00_11_22_33_44_55.1",
-            "Headphones", 44_100, 2, null, null, null, false);
+            "Headphones", 44_100, 2, null, null, null, false, null, false);
     private static final PulseServer.Device NULL_SINK = new PulseServer.Device("smalt", "Smalt", 44_100, 2, "smalt.monitor",
-            null, null, false);
+            null, null, false, null, false);
     private static final PulseServer.Device MIC = new PulseServer.Device("alsa_input.pci-0000_00_1f.3.analog-stereo",
-            "Built-in Audio Analog Stereo", 48_000, 2, null, "0", "0", true);
+            "Built-in Audio Analog Stereo", 48_000, 2, null, "0", "0", true, null, false);
     private static final PulseServer.Device MONITOR = new PulseServer.Device("smalt.monitor", "Monitor of Smalt", 44_100, 2,
-            "smalt", null, null, true);
-    private static final PulseServer.Device BROKEN = new PulseServer.Device("odd", "Odd", 0, 0, null, null, null, true);
+            "smalt", null, null, true, null, false);
+    private static final PulseServer.Device BROKEN = new PulseServer.Device("odd", "Odd", 0, 0, null, null, null, true, null, false);
 
     private static final PulseServer.Snapshot SNAPSHOT = new PulseServer.Snapshot("pulseaudio",
             List.of(ANALOG, HDMI, BLUETOOTH, NULL_SINK), List.of(MIC, MONITOR, BROKEN), "smalt", "smalt.monitor");
@@ -48,6 +48,30 @@ class PulseDevicesTest {
         assertEquals(Optional.of(Pulse.DEFAULT_SINK), PulseDevices.serverTarget(new AudioDevice.Output("default", "Default", false, List.of())));
         assertEquals(Optional.of(Pulse.DEFAULT_SOURCE), PulseDevices.serverTarget(new AudioDevice.Input("pipewire", "PipeWire", false, List.of())));
         assertEquals(Optional.empty(), PulseDevices.serverTarget(new AudioDevice.Output("hw:CARD=PCH,DEV=0", "HDA", false, List.of())));
+    }
+
+    @Test
+    @DisplayName("a stream of a named device goes on only on it or on a filter of it, one of a default device also on another")
+    void serves() {
+        var mic = MIC.name();
+        var other = new PulseServer.Device("webcam", "Webcam", 48_000, 1, null, null, null, true, null, false);
+        var cancelled = new PulseServer.Device(mic + ".echo-cancel", "Echo canceled", 48_000, 1, null, null, null, true, mic, false);
+        var smart = new PulseServer.Device("effect", "Effect", 48_000, 2, null, null, null, false, null, true);
+        var snapshot = new PulseServer.Snapshot("pulseaudio", List.of(ANALOG, NULL_SINK, smart),
+                List.of(MIC, MONITOR, other, cancelled), "smalt", mic);
+        assertTrue(PulseDevices.serves(snapshot, false, mic, mic));
+        assertTrue(PulseDevices.serves(snapshot, false, cancelled.name(), mic));
+        assertTrue(PulseDevices.serves(snapshot, false, null, mic), "a server that does not say");
+        assertFalse(PulseDevices.serves(snapshot, false, "webcam", mic));
+        assertFalse(PulseDevices.serves(snapshot, false, cancelled.name(), "webcam"), "the filter of another source");
+        assertFalse(PulseDevices.serves(snapshot, false, mic, "smalt.monitor"), "a microphone in place of a loopback");
+        assertFalse(PulseDevices.serves(snapshot, false, "unplugged", mic));
+        assertTrue(PulseDevices.serves(snapshot, true, "effect", "smalt"));
+        assertFalse(PulseDevices.serves(snapshot, true, ANALOG.name(), "smalt"));
+        assertTrue(PulseDevices.serves(snapshot, true, ANALOG.name(), Pulse.DEFAULT_SINK));
+        assertTrue(PulseDevices.serves(snapshot, false, "webcam", Pulse.DEFAULT_SOURCE));
+        assertTrue(PulseDevices.serves(snapshot, false, "smalt.monitor", Pulse.DEFAULT_MONITOR));
+        assertFalse(PulseDevices.serves(snapshot, false, mic, Pulse.DEFAULT_MONITOR), "a microphone in place of the default output");
     }
 
     private static Optional<String> monitor(String id) {

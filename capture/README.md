@@ -57,7 +57,7 @@ The module reaches the OS through Java's Foreign Function & Memory API (`java.la
 | `libXfixes.so.3` | The pointer in X11 captures |
 | `libpipewire-0.3.so.0` | Wayland screens and windows, `libcamera` cameras, cameras in a Flatpak or Snap sandbox |
 | `libasound.so.2` | ALSA audio devices |
-| `libpulse.so.0`, `libpulse-simple.so.0` | PulseAudio or PipeWire devices, loopback, process loopback, voice processing, volume |
+| `libpulse.so.0` | PulseAudio or PipeWire devices, loopback, process loopback, voice processing, volume |
 
 </details>
 
@@ -500,6 +500,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - V4L2: packed Bayer (`pBAA` and the like) and compressed formats other than MJPEG, JPEG, H.264 and HEVC are not supported.
 - V4L2 has no roll control; a position comes only from drivers with `V4L2_CID_CAMERA_ORIENTATION`.
 - Exclusive audio works on ALSA devices only, not on `pulse:` devices.
+- A session of a `pulse:` device stays on it: a mixer such as `pavucontrol` cannot move it, and it fails when the device goes away, also when a Bluetooth headset changes its profile. Open the ALSA `default` device to follow the server's default.
 - Loopback needs a PulseAudio or PipeWire server; bare ALSA has none. So do process loopback, voice processing and volume, which throw `Unsupported` on a bare ALSA device (`hw:...`).
 - Process loopback finds a process by the `application.process.id` the client set; streams that set none are recorded only by `EXCLUDE_TREE`. The streams are mixed by the session, so they may be offset by up to one period.
 - Voice processing works where the server applies `filter.want=echo-cancel` (PulseAudio's default `module-filter-apply`); PipeWire's `pipewire-pulse` records unprocessed.

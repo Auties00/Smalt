@@ -10,6 +10,8 @@ Usage:
   python tools/testdata/skips.py outcomes --job JOB [--out FILE] write the outcome of every test case of the build
   python tools/testdata/skips.py cover FILE... [--evidence FILE]... [--families F,F] [--impossible FILE]
                                                                  fail if a skipped test passed in no other job
+  python tools/testdata/skips.py failures [--since SECONDS] [--log FILE]
+                                                                 list the failed tests of the build and fail if any
 
 Every skip message of a Smalt test starts with a reason id in brackets, "[family:name] detail" (the test kit's
 Skip class, and the disabledReason of JUnit's conditions). The reports are the surefire XML files under
@@ -40,6 +42,11 @@ method or class (an assumption in a parameter source, a disabled class), any pas
 provision): reason id, job glob, test class glob and the reason, one per row; cover accepts the skips that match a
 row, and the skips of a test that another job enabled and a matching row then stopped (an opt-in device test that
 the capture job runs and that finds no camera there), and lists them.
+
+failures is for a build that ignores test failures so that every module's tests run (.github/scripts/mvn-tests.sh). It
+lists each failed test case of the reports, those written since the given time when --since names one, and on CI adds
+them to the job summary and annotates the first. --log names the output of that build: a failure Maven reported there
+and no report holds (a test JVM that timed out) fails the command too.
 
 The families match the test kit's Skip.Family (core's SkipTest checks it):
 """
@@ -237,6 +244,73 @@ def read_outcomes(path):
     return rows
 
 
+Failure = collections.namedtuple('Failure', 'module cls name message')
+
+# What surefire logs when a build ignores its failures (SurefireHelper.createErrorMessage): a timeout, or where the
+# reports of the failed tests are.
+IGNORED_FAILURE = re.compile(r'\bThere was a timeout in the fork\b|\bSee .* for the individual test results\.')
+
+
+def failures(root, since=0):
+    """Returns the Failure of every failed test case of the surefire reports under root written at or after a time in
+    seconds since the epoch."""
+    rows = []
+    for path in sorted(glob.glob(os.path.join(root, '*', 'target', 'surefire-reports', 'TEST-*.xml'))):
+        # a report is written after the build started; a filesystem may keep whole seconds
+        if os.path.getmtime(path) < since - 1:
+            continue
+        module = os.path.relpath(path, root).replace('\\', '/').split('/')[0]
+        try:
+            tree = ElementTree.parse(path)
+        except ElementTree.ParseError as error:
+            rows.append(Failure(module, os.path.basename(path), '', 'the report cannot be parsed: %s' % error))
+            continue
+        for case in tree.iter('testcase'):
+            problem = next((found for found in (case.find('failure'), case.find('error')) if found is not None), None)
+            if problem is None:
+                continue
+            text = problem.get('message') or (problem.text or '').strip() or problem.get('type') or 'no message'
+            rows.append(Failure(module, case.get('classname') or tree.getroot().get('name') or '',
+                                ' '.join((case.get('name') or '').split()), text.strip().splitlines()[0][:300]))
+    return rows
+
+
+def unreported(log):
+    """Returns the lines of a build's output in which surefire reports failures that it ignored."""
+    with open(log, encoding='utf-8', errors='replace') as file:
+        return [line.strip() for line in file if IGNORED_FAILURE.search(line)]
+
+
+def list_failures(rows, ignored):
+    """Prints the failed tests, on CI also as annotations and in the job summary; returns the exit status."""
+    if not rows:
+        if not ignored:
+            print('no failed test')
+            return 0
+        print('Maven reported failed tests that no report holds:')
+        for line in ignored:
+            print('  ' + line)
+        return 1
+    print('%d failed tests:' % len(rows))
+    for row in rows:
+        print('  %s  %s.%s\n      %s' % (row.module, row.cls, row.name, row.message))
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        # GitHub shows ten annotations of a step
+        for row in rows[:10]:
+            message = '%s.%s: %s' % (row.cls, row.name, row.message)
+            print('::error title=Failed test in %s::%s' % (row.module, message.replace('%', '%25')))
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a', encoding='utf-8') as file:
+            file.write('### %d failed tests\n\n| Module | Test | Failure |\n|---|---|---|\n' % len(rows))
+            for row in rows:
+                cells = (row.module, '%s.%s' % (row.cls, row.name), row.message)
+                file.write('| %s |\n' % ' | '.join('`%s`' % cell.replace('|', '\\|').replace('`', "'")
+                                                  for cell in cells))
+            file.write('\n')
+    return 1
+
+
 def method_of(name):
     """Returns the method part of a case name: without its parameters and invocation index."""
     return re.sub(r'[\[(].*$', '', name).strip()
@@ -291,7 +365,7 @@ def cover(checked, evidence, families):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=['report', 'check', 'update', 'accept', 'shrink-only', 'outcomes',
-                                            'cover'])
+                                            'cover', 'failures'])
     parser.add_argument('old', nargs='*', help='the base baseline, for shrink-only; the outcome files, for cover')
     parser.add_argument('--evidence', action='append', default=[],
                         help='cover: outcome files of another run, read as passes only')
@@ -303,8 +377,14 @@ def main():
     parser.add_argument('--report', help='read the counts of a report file instead of the surefire reports')
     parser.add_argument('--out', help='report, outcomes: the file to write (default: target/skips-<job>.tsv, '
                                       'target/outcomes-<job>.tsv)')
+    parser.add_argument('--since', type=float, default=0,
+                        help='failures: read only the reports written since this time, in seconds since the epoch')
+    parser.add_argument('--log', help='failures: the output of the build')
     parser.add_argument('--environment', action='store_true', help='accept: also raise environment families')
     args = parser.parse_args()
+
+    if args.command == 'failures':
+        return list_failures(failures(args.root, args.since), unreported(args.log) if args.log else [])
 
     if args.command == 'cover':
         if not args.old:

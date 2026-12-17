@@ -518,8 +518,8 @@ final class PulseServer implements AutoCloseable {
     }
 
     /**
-     * Returns the main loop, whose lock guards the streams a {@link PulseRecorder} creates on this
-     * connection's context.
+     * Returns the main loop, whose lock guards the streams a {@link PulseStream} or {@link PulseRecorder} creates
+     * on this connection's context.
      *
      * @return the {@code pa_threaded_mainloop}
      */
@@ -528,7 +528,7 @@ final class PulseServer implements AutoCloseable {
     }
 
     /**
-     * Returns the context, on which a {@link PulseRecorder} creates its streams.
+     * Returns the context, on which a {@link PulseStream} or {@link PulseRecorder} creates its streams.
      *
      * @return the {@code pa_context}
      */
@@ -646,7 +646,8 @@ final class PulseServer implements AutoCloseable {
                     }
                     received.add(new Device(name, Objects.requireNonNullElse(Pulse.string(view.get(ADDRESS, Pulse.INFO_DESCRIPTION)), name),
                             view.get(JAVA_INT, Pulse.INFO_RATE), Byte.toUnsignedInt(view.get(JAVA_BYTE, Pulse.INFO_CHANNELS)),
-                            Pulse.string(view.get(ADDRESS, Pulse.INFO_MONITOR_NAME)), card, device, receivingSources));
+                            Pulse.string(view.get(ADDRESS, Pulse.INFO_MONITOR_NAME)), card, device, receivingSources,
+                            Pulse.property(proplist, "device.master_device"), "true".equals(Pulse.property(proplist, "filter.smart"))));
                 }
             }
             if (eol != 0) {
@@ -727,9 +728,12 @@ final class PulseServer implements AutoCloseable {
      * @param alsaCard the number of the ALSA card behind the device, or {@code null}
      * @param alsaDevice the number of the ALSA PCM device behind the device, or {@code null}
      * @param source whether the device is a source
+     * @param master the name of the device this one filters ({@code device.master_device}), or {@code null}
+     * @param smartFilter whether PipeWire's session manager places this filter before its target by itself
+     * ({@code filter.smart})
      */
     record Device(String name, String description, int sampleRate, int channels, String monitor, String alsaCard,
-                  String alsaDevice, boolean source) {
+                  String alsaDevice, boolean source, String master, boolean smartFilter) {
     }
 
     /**

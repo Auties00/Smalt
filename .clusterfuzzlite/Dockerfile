@@ -3,11 +3,16 @@
 FROM gcr.io/oss-fuzz-base/base-builder-jvm
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz \
-    | tar -xz -C /opt
-RUN mkdir -p /opt/jdk-26 \
-    && curl -fsSL https://api.adoptium.net/v3/binary/latest/26/ga/linux/x64/jdk/hotspot/normal/eclipse \
-    | tar -xz -C /opt/jdk-26 --strip-components=1
+# Downloaded to a file, so that a retry after a failure in the middle starts the archive over.
+RUN curl -fsSL --retry 5 --retry-all-errors -o /tmp/maven.tar.gz \
+        https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz \
+    && tar -xzf /tmp/maven.tar.gz -C /opt \
+    && rm /tmp/maven.tar.gz
+RUN curl -fsSL --retry 5 --retry-all-errors -o /tmp/jdk.tar.gz \
+        https://api.adoptium.net/v3/binary/latest/26/ga/linux/x64/jdk/hotspot/normal/eclipse \
+    && mkdir -p /opt/jdk-26 \
+    && tar -xzf /tmp/jdk.tar.gz -C /opt/jdk-26 --strip-components=1 \
+    && rm /tmp/jdk.tar.gz
 ENV SMALT_JDK=/opt/jdk-26
 ENV SMALT_MAVEN=/opt/apache-maven-3.9.9
 COPY . $SRC/smalt

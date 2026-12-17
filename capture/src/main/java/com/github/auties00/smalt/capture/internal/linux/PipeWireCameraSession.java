@@ -38,7 +38,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * {@link RawFrameExchange}, from which {@link #read()} converts the newest frame to 4:2:0
  * ({@link FrameConverter}); the frames of a session opened {@linkplain #openCompressed compressed} are
  * queued undecoded in a {@link PacketQueue}. The layout of a raw frame follows the strides of the first
- * buffer; a node that later changes them ends the session with a failure. The stream ends when the node
+ * buffer; a node that later changes them ends the session with a failure. The session manager must link the
+ * stream to that node and no other ({@link PipeWire#ONLY_TARGET}). The stream ends when the node
  * goes away (the camera was unplugged, or the user revoked the portal's permission): {@link #read()}
  * then returns {@code null}.
  *
@@ -105,11 +106,6 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * The negotiated format's color; written by the loop's thread.
      */
     private volatile ColorInfo color;
-
-    /**
-     * The stream's last state; written by the loop's thread.
-     */
-    private volatile int state = PipeWire.STATE_UNCONNECTED;
 
     /**
      * Whether the stream reached the streaming state.
@@ -316,7 +312,8 @@ final class PipeWireCameraSession implements CameraCaptureSession {
         var loop = graph.loop();
         PipeWire.lock(loop);
         try {
-            stream = PipeWire.streamNew(graph.core(), "smalt-camera", "media.type=Video media.category=Capture media.role=Camera");
+            stream = PipeWire.streamNew(graph.core(), "smalt-camera",
+                    "media.type=Video media.category=Capture media.role=Camera " + PipeWire.ONLY_TARGET);
             if (stream.equals(MemorySegment.NULL)) {
                 throw new CaptureException.DeviceFailure("pw_stream_new", "cannot create a PipeWire stream");
             }
@@ -327,7 +324,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                         "cannot connect to the camera " + camera.name() + " (" + connected + ")");
             }
             var deadline = System.nanoTime() + FORMAT_TIMEOUT_SECONDS * 1_000_000_000L;
-            while (color == null && state != PipeWire.STATE_ERROR) {
+            while (color == null && error == null) {
                 var left = (deadline - System.nanoTime()) / 1_000_000_000L;
                 if (left <= 0) {
                     break;
@@ -339,7 +336,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
             }
             if (color == null) {
                 throw new CaptureException.DeviceFailure("pw_stream_connect", "the camera " + camera.name() + " did not negotiate a format: "
-                        + (state == PipeWire.STATE_ERROR ? "the stream failed: " + error
+                        + (error != null ? "the stream failed: " + error
                         : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
             }
         } finally {
@@ -352,10 +349,10 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      */
     private void onState(MemorySegment data, int old, int current, MemorySegment message) {
         try {
-            state = current;
             if (current == PipeWire.STATE_ERROR) {
-                error = message.equals(MemorySegment.NULL) ? "unknown error" : message.reinterpret(4096).getString(0);
-                end(new CaptureException.DeviceFailure("pw_stream", "the camera " + camera.name() + " failed: " + error));
+                error = PipeWire.errorMessage(current, message);
+                end(streamed && PipeWire.targetMissing(error) ? null
+                        : new CaptureException.DeviceFailure("pw_stream", "the camera " + camera.name() + " failed: " + error));
             } else if (current == PipeWire.STATE_STREAMING) {
                 streamed = true;
             } else if (current == PipeWire.STATE_UNCONNECTED && streamed) {

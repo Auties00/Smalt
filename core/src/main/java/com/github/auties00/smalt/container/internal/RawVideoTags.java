@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.container.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.RawPixelFormat;
 import com.github.auties00.smalt.video.RawVideoFormat;
 
@@ -219,6 +221,45 @@ public final class RawVideoTags {
         }
         return sameLayout(sampleEntry("raw ", bits, palette), format, width)
                 ? new SampleEntryType("raw ", bits, palette) : null;
+    }
+
+    /**
+     * Returns whether a QuickTime sample entry stores the frames of an uncompressed video track.
+     *
+     * @param track the uncompressed video track
+     * @return {@code false} too when the track has no configuration that names a format
+     */
+    public static boolean hasSampleEntry(VideoTrack track) {
+        var format = formatOf(track);
+        return format != null && sampleEntryOf(format, track.width()) != null;
+    }
+
+    /**
+     * Returns whether a Matroska codec identifier stores the frames of an uncompressed video track: a FourCC, a
+     * bitmap header or a QuickTime sample entry other than {@code raw }.
+     *
+     * @param track the uncompressed video track
+     * @return {@code false} too when the track has no configuration that names a format
+     */
+    public static boolean hasMatroskaCodec(VideoTrack track) {
+        var format = formatOf(track);
+        if (format == null) {
+            return false;
+        }
+        if (fourCcOf(format, track.width()) != null || bitmapInfo(format, track.width(), track.height()) != null) {
+            return true;
+        }
+        var entry = sampleEntryOf(format, track.width());
+        return entry != null && !entry.type().equals("raw ");
+    }
+
+    private static RawVideoFormat formatOf(VideoTrack track) {
+        var config = track.codecConfig().orElse(null);
+        try {
+            return config == null ? null : RawVideoFormat.fromCodecConfig(config);
+        } catch (MediaException.Malformed | MediaException.Unsupported exception) {
+            return null;
+        }
     }
 
     /**

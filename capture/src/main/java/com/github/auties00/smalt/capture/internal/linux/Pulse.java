@@ -20,15 +20,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 /**
  * Binds the parts of the PulseAudio client library this backend calls: the threaded main loop and
  * context of {@code libpulse.so.0}, which list the server's sinks, sources and playback streams,
- * report their changes and set their volumes, its asynchronous record streams, and the blocking
- * streams of {@code libpulse-simple.so.0}.
+ * report their changes and set their volumes, and its asynchronous streams.
  *
- * <p>Both libraries speak the PulseAudio protocol, which PulseAudio itself and PipeWire's
+ * <p>The library speaks the PulseAudio protocol, which PulseAudio itself and PipeWire's
  * {@code pipewire-pulse} server answer. The structure layouts are those of a 64-bit Linux (LP64)
  * process; only the leading fields of {@code pa_sink_info}, {@code pa_source_info},
  * {@code pa_sink_input_info} and {@code pa_server_info}, which every release since 0.9.15 shares,
- * are read. The libraries are
- * looked up by name on first use; without them {@link #available()} is {@code false}.
+ * are read. The library is looked up by name on first use; without it {@link #available()} is {@code false}.
  */
 @SuppressWarnings("restricted")
 final class Pulse {
@@ -61,16 +59,6 @@ final class Pulse {
      * The {@code PA_SUBSCRIPTION_MASK_SINK}, {@code _SOURCE}, {@code _SERVER} and {@code _CARD} bits.
      */
     static final int SUBSCRIPTION_MASK = 0x0001 | 0x0002 | 0x0080 | 0x0200;
-
-    /**
-     * The {@code PA_STREAM_PLAYBACK} direction of a simple stream.
-     */
-    static final int STREAM_PLAYBACK = 1;
-
-    /**
-     * The {@code PA_STREAM_RECORD} direction of a simple stream.
-     */
-    static final int STREAM_RECORD = 2;
 
     /**
      * The {@code PA_SAMPLE_FLOAT32LE} sample format.
@@ -118,8 +106,14 @@ final class Pulse {
     static final int STREAM_TERMINATED = 4;
 
     /**
-     * {@code PA_STREAM_DONT_MOVE}: the server ends the stream instead of moving it, as when the sink
-     * input a monitor stream follows moves to another sink.
+     * {@code PA_STREAM_INTERPOLATE_TIMING} and {@code PA_STREAM_AUTO_TIMING_UPDATE}, with which the library keeps the
+     * latency of a stream up to date.
+     */
+    static final int STREAM_INTERPOLATE_TIMING = 0x0002, STREAM_AUTO_TIMING_UPDATE = 0x0008;
+
+    /**
+     * {@code PA_STREAM_DONT_MOVE}: the server ends the stream instead of moving it, as when its device is removed or
+     * the sink input a monitor stream follows moves to another sink.
      */
     static final int STREAM_DONT_MOVE = 0x0200;
 
@@ -127,6 +121,11 @@ final class Pulse {
      * {@code PA_STREAM_ADJUST_LATENCY}: the server sizes its buffers by the fragment asked for.
      */
     static final int STREAM_ADJUST_LATENCY = 0x2000;
+
+    /**
+     * {@code PA_SEEK_RELATIVE}: a write goes after what was written before.
+     */
+    private static final int SEEK_RELATIVE = 0;
 
     /**
      * {@code PA_VOLUME_NORM}: the volume of a channel at its normal level.
@@ -352,7 +351,7 @@ final class Pulse {
     }
 
     /**
-     * The bound functions, or {@code null} when a library is missing.
+     * The bound functions, or {@code null} when the library is missing.
      */
     private record Functions(MethodHandle mainloopNew, MethodHandle mainloopStart, MethodHandle mainloopStop,
                              MethodHandle mainloopFree, MethodHandle mainloopLock, MethodHandle mainloopUnlock,
@@ -361,13 +360,10 @@ final class Pulse {
                              MethodHandle contextState, MethodHandle contextErrno, MethodHandle contextDisconnect, MethodHandle contextUnref,
                              MethodHandle sinkList, MethodHandle sourceList, MethodHandle serverInfo,
                              MethodHandle subscribe, MethodHandle subscribeCallback, MethodHandle operationState,
-                             MethodHandle operationUnref, MethodHandle proplistGets, MethodHandle strerror,
-                             MethodHandle simpleNew, MethodHandle simpleRead, MethodHandle simpleWrite,
-                             MethodHandle simpleLatency, MethodHandle simpleFree) {
+                             MethodHandle operationUnref, MethodHandle proplistGets, MethodHandle strerror) {
         static Functions load() {
             var pulse = Native.library("libpulse.so.0").orElse(null);
-            var simple = Native.library("libpulse-simple.so.0").orElse(null);
-            if (pulse == null || simple == null) {
+            if (pulse == null) {
                 return null;
             }
             try {
@@ -396,13 +392,7 @@ final class Pulse {
                         Native.function(pulse, "pa_operation_get_state", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
                         Native.function(pulse, "pa_operation_unref", FunctionDescriptor.ofVoid(ADDRESS)),
                         Native.function(pulse, "pa_proplist_gets", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS)),
-                        Native.function(pulse, "pa_strerror", FunctionDescriptor.of(ADDRESS, JAVA_INT)),
-                        Native.function(simple, "pa_simple_new", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS,
-                                ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)),
-                        Native.function(simple, "pa_simple_read", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)),
-                        Native.function(simple, "pa_simple_write", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS)),
-                        Native.function(simple, "pa_simple_get_latency", FunctionDescriptor.of(JAVA_LONG, ADDRESS, ADDRESS)),
-                        Native.function(simple, "pa_simple_free", FunctionDescriptor.ofVoid(ADDRESS)));
+                        Native.function(pulse, "pa_strerror", FunctionDescriptor.of(ADDRESS, JAVA_INT)));
             } catch (RuntimeException | UnsatisfiedLinkError exception) {
                 return null;
             }
@@ -415,8 +405,11 @@ final class Pulse {
      */
     private record Streams(MethodHandle proplistNew, MethodHandle proplistSets, MethodHandle proplistFree,
                            MethodHandle streamNew, MethodHandle streamSetMonitor, MethodHandle streamConnectRecord,
-                           MethodHandle streamState, MethodHandle streamStateCallback, MethodHandle streamReadCallback,
-                           MethodHandle streamPeek, MethodHandle streamDrop, MethodHandle streamDisconnect,
+                           MethodHandle streamConnectPlayback, MethodHandle streamState, MethodHandle streamStateCallback,
+                           MethodHandle streamReadCallback, MethodHandle streamWriteCallback, MethodHandle streamPeek,
+                           MethodHandle streamDrop, MethodHandle streamWritable, MethodHandle streamWrite,
+                           MethodHandle streamLatency, MethodHandle streamDeviceIndex, MethodHandle streamDeviceName,
+                           MethodHandle streamDisconnect,
                            MethodHandle streamUnref, MethodHandle sinkInputList, MethodHandle sinkByName,
                            MethodHandle sourceByName, MethodHandle setSinkVolume, MethodHandle setSourceVolume,
                            MethodHandle setSinkMute, MethodHandle setSourceMute, MethodHandle cvolumeScale,
@@ -439,11 +432,20 @@ final class Pulse {
                         Native.function(pulse, "pa_stream_set_monitor_stream", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT)),
                         Native.function(pulse, "pa_stream_connect_record", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS,
                                 ADDRESS, JAVA_INT)),
+                        Native.function(pulse, "pa_stream_connect_playback", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS,
+                                ADDRESS, JAVA_INT, ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_stream_get_state", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
                         Native.function(pulse, "pa_stream_set_state_callback", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_stream_set_read_callback", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)),
+                        Native.function(pulse, "pa_stream_set_write_callback", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_stream_peek", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_stream_drop", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
+                        Native.function(pulse, "pa_stream_writable_size", FunctionDescriptor.of(JAVA_LONG, ADDRESS)),
+                        Native.function(pulse, "pa_stream_write", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG,
+                                ADDRESS, JAVA_LONG, JAVA_INT)),
+                        Native.function(pulse, "pa_stream_get_latency", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS)),
+                        Native.function(pulse, "pa_stream_get_device_index", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
+                        Native.function(pulse, "pa_stream_get_device_name", FunctionDescriptor.of(ADDRESS, ADDRESS)),
                         Native.function(pulse, "pa_stream_disconnect", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
                         Native.function(pulse, "pa_stream_unref", FunctionDescriptor.ofVoid(ADDRESS)),
                         Native.function(pulse, "pa_context_get_sink_input_info_list", FunctionDescriptor.of(ADDRESS, ADDRESS,
@@ -463,7 +465,7 @@ final class Pulse {
     }
 
     /**
-     * Returns whether both libraries were found.
+     * Returns whether the library was found.
      *
      * @return whether the PulseAudio protocol can be spoken
      */
@@ -525,7 +527,7 @@ final class Pulse {
     }
 
     /**
-     * Creates a record stream of 32-bit floats with {@code pa_stream_new_with_proplist}.
+     * Creates a stream of 32-bit floats with {@code pa_stream_new_with_proplist}.
      *
      * @param name the name the server shows for the stream
      * @param rate the sample rate
@@ -556,16 +558,19 @@ final class Pulse {
     }
 
     /**
-     * Calls {@code pa_stream_set_state_callback} and {@code pa_stream_set_read_callback}.
+     * Calls {@code pa_stream_set_state_callback}, {@code pa_stream_set_read_callback} and
+     * {@code pa_stream_set_write_callback}.
      *
      * @param state the {@link #STREAM_NOTIFY_CALLBACK} stub, or {@link MemorySegment#NULL}
-     * @param read the {@link #STREAM_REQUEST_CALLBACK} stub, or {@link MemorySegment#NULL}
+     * @param ready the {@link #STREAM_REQUEST_CALLBACK} stub called when a record stream can be read or a
+     * playback stream written, or {@link MemorySegment#NULL}
      * @param userdata passed back to both
      */
-    static void setStreamCallbacks(MemorySegment stream, MemorySegment state, MemorySegment read, MemorySegment userdata) {
+    static void setStreamCallbacks(MemorySegment stream, MemorySegment state, MemorySegment ready, MemorySegment userdata) {
         try {
             streams().streamStateCallback.invokeExact(stream, state, userdata);
-            streams().streamReadCallback.invokeExact(stream, read, userdata);
+            streams().streamReadCallback.invokeExact(stream, ready, userdata);
+            streams().streamWriteCallback.invokeExact(stream, ready, userdata);
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
@@ -587,20 +592,22 @@ final class Pulse {
     }
 
     /**
-     * Calls {@code pa_stream_connect_record} with a fragment size.
+     * Calls {@code pa_stream_connect_playback} or {@code pa_stream_connect_record}.
      *
-     * @param source the source's name, or {@code null} for the default source
-     * @param fragmentBytes the fragment size asked of the server
+     * @param playback whether the stream plays
+     * @param device the name of the sink or source
+     * @param bufferBytes the target length of a playback buffer or the fragment size of a recording
      * @param flags the {@code pa_stream_flags_t}
      * @return {@code 0}, or a negative error
      */
-    static int connectRecord(MemorySegment stream, String source, int fragmentBytes, int flags) {
+    static int connectStream(MemorySegment stream, boolean playback, String device, int bufferBytes, int flags) {
         try (var arena = Arena.ofConfined()) {
             var attributes = arena.allocate(BUFFER_ATTR);
             attributes.fill((byte) -1);
-            attributes.set(JAVA_INT, BUFFER_ATTR.byteOffset(groupElement("fragsize")), fragmentBytes);
-            MemorySegment name = source == null ? MemorySegment.NULL : arena.allocateFrom(source);
-            return (int) streams().streamConnectRecord.invokeExact(stream, name, attributes, flags);
+            attributes.set(JAVA_INT, BUFFER_ATTR.byteOffset(groupElement(playback ? "tlength" : "fragsize")), bufferBytes);
+            var name = arena.allocateFrom(device);
+            return playback ? (int) streams().streamConnectPlayback.invokeExact(stream, name, attributes, flags, MemorySegment.NULL, MemorySegment.NULL)
+                    : (int) streams().streamConnectRecord.invokeExact(stream, name, attributes, flags);
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
@@ -640,6 +647,80 @@ final class Pulse {
     static void drop(MemorySegment stream) {
         try {
             var ignored = (int) streams().streamDrop.invokeExact(stream);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Calls {@code pa_stream_writable_size}.
+     *
+     * @return the bytes a playback stream takes now, or {@code -1} when the stream failed
+     */
+    static long writable(MemorySegment stream) {
+        try {
+            return (long) streams().streamWritable.invokeExact(stream);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Calls {@code pa_stream_write}, which copies whole frames after those already written.
+     *
+     * @return {@code 0}, or a negative error
+     */
+    static int write(MemorySegment stream, MemorySegment samples) {
+        try {
+            return (int) streams().streamWrite.invokeExact(stream, samples, samples.byteSize(), MemorySegment.NULL, 0L, SEEK_RELATIVE);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Calls {@code pa_stream_get_latency}.
+     *
+     * @return how long ago the next frame read was recorded, or how long the next frame written waits before it
+     * is heard, in microseconds; {@code 0} for a monitored frame not heard yet; {@code -1} before the server
+     * reported its timing
+     */
+    static long latency(MemorySegment stream) {
+        try (var arena = Arena.ofConfined()) {
+            var micros = arena.allocate(JAVA_LONG);
+            var negative = arena.allocate(JAVA_INT);
+            if ((int) streams().streamLatency.invokeExact(stream, micros, negative) < 0) {
+                return -1;
+            }
+            return negative.get(JAVA_INT, 0) != 0 ? 0 : micros.get(JAVA_LONG, 0);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Calls {@code pa_stream_get_device_index}.
+     *
+     * @return the index of the sink or source a ready stream is connected to, which changes when the server
+     * moves it
+     */
+    static int deviceIndex(MemorySegment stream) {
+        try {
+            return (int) streams().streamDeviceIndex.invokeExact(stream);
+        } catch (Throwable throwable) {
+            throw Native.rethrow(throwable);
+        }
+    }
+
+    /**
+     * Calls {@code pa_stream_get_device_name}.
+     *
+     * @return the name of the sink or source a ready stream is connected to, or {@code null} when the server
+     * did not say
+     */
+    static String deviceName(MemorySegment stream) {
+        try {
+            return string((MemorySegment) streams().streamDeviceName.invokeExact(stream));
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
@@ -1033,99 +1114,6 @@ final class Pulse {
         }
         try (var arena = Arena.ofConfined()) {
             return string((MemorySegment) functions().proplistGets.invokeExact(proplist, arena.allocateFrom(key)));
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
-    }
-
-    /**
-     * Opens a blocking stream with {@code pa_simple_new}, in 32-bit float samples.
-     *
-     * @param direction {@link #STREAM_PLAYBACK} or {@link #STREAM_RECORD}
-     * @param device the sink or source name, or {@code null} for the default
-     * @param streamName the name the server shows for the stream
-     * @param rate the sample rate
-     * @param channels the channel count
-     * @param bufferBytes the target length of a playback buffer or the fragment size of a recording
-     * @return the stream
-     * @throws CaptureException if the server refuses the stream
-     */
-    static MemorySegment simpleNew(int direction, String device, String streamName, int rate, int channels, int bufferBytes)
-            throws CaptureException {
-        try (var arena = Arena.ofConfined()) {
-            var spec = arena.allocate(SAMPLE_SPEC);
-            spec.set(JAVA_INT, SAMPLE_SPEC.byteOffset(groupElement("format")), SAMPLE_FLOAT32LE);
-            spec.set(JAVA_INT, SAMPLE_SPEC.byteOffset(groupElement("rate")), rate);
-            spec.set(JAVA_BYTE, SAMPLE_SPEC.byteOffset(groupElement("channels")), (byte) channels);
-            var attributes = arena.allocate(BUFFER_ATTR);
-            attributes.fill((byte) -1);
-            if (direction == STREAM_PLAYBACK) {
-                attributes.set(JAVA_INT, BUFFER_ATTR.byteOffset(groupElement("tlength")), bufferBytes);
-            } else {
-                attributes.set(JAVA_INT, BUFFER_ATTR.byteOffset(groupElement("fragsize")), bufferBytes);
-            }
-            var error = arena.allocate(JAVA_INT);
-            MemorySegment name = device == null ? MemorySegment.NULL : arena.allocateFrom(device);
-            var stream = (MemorySegment) functions().simpleNew.invokeExact(MemorySegment.NULL, arena.allocateFrom("Smalt"),
-                    direction, name, arena.allocateFrom(streamName), spec, MemorySegment.NULL, attributes, error);
-            if (stream.equals(MemorySegment.NULL)) {
-                throw failure("pa_simple_new", "cannot open the PulseAudio " + (direction == STREAM_PLAYBACK ? "sink " : "source ")
-                        + (device == null ? "(default)" : device), error.get(JAVA_INT, 0));
-            }
-            return stream;
-        } catch (Throwable throwable) {
-            throw Native.raise(throwable);
-        }
-    }
-
-    /**
-     * Calls {@code pa_simple_read}, which blocks until the buffer is full.
-     *
-     * @param error a 4-byte slot receiving the error
-     * @return {@code 0}, or a negative value with the error in {@code error}
-     */
-    static int read(MemorySegment stream, MemorySegment buffer, long bytes, MemorySegment error) {
-        try {
-            return (int) functions().simpleRead.invokeExact(stream, buffer, bytes, error);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
-    }
-
-    /**
-     * Calls {@code pa_simple_write}, which blocks until the server took the samples.
-     *
-     * @param error a 4-byte slot receiving the error
-     * @return {@code 0}, or a negative value with the error in {@code error}
-     */
-    static int write(MemorySegment stream, MemorySegment buffer, long bytes, MemorySegment error) {
-        try {
-            return (int) functions().simpleWrite.invokeExact(stream, buffer, bytes, error);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
-    }
-
-    /**
-     * Calls {@code pa_simple_get_latency}.
-     *
-     * @param error a 4-byte slot receiving the error
-     * @return the latency in microseconds, or {@code -1}
-     */
-    static long latency(MemorySegment stream, MemorySegment error) {
-        try {
-            return (long) functions().simpleLatency.invokeExact(stream, error);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
-    }
-
-    /**
-     * Calls {@code pa_simple_free}.
-     */
-    static void simpleFree(MemorySegment stream) {
-        try {
-            functions().simpleFree.invokeExact(stream);
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }

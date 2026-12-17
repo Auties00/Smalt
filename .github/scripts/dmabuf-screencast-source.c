@@ -17,6 +17,7 @@
  *   1  the same image at (400,200), in buffers with no pixels and no bitmap
  *   2  no pointer (id 0), in buffers with no pixels
  *   3  a green ARGB image stored bottom-up (negative stride) at (100,100), hot spot (0,0), with a full frame
+ * It prints "node ID SERIAL" once its node exists, and the node goes away with the process.
  * The upper half of each 16x16 image is opaque and the lower half transparent. A bitmap is sent only when it changes.
  */
 #define _GNU_SOURCE
@@ -338,6 +339,10 @@ static void on_timeout(void *userdata, uint64_t expirations) {
 static void on_state_changed(void *userdata, enum pw_stream_state old, enum pw_stream_state state, const char *error) {
 	struct data *data = userdata;
 	printf("stream state: %s %s\n", pw_stream_state_as_string(state), error == NULL ? "" : error);
+	if (old == PW_STREAM_STATE_CONNECTING && state == PW_STREAM_STATE_PAUSED) {
+		const char *serial = pw_properties_get(pw_stream_get_properties(data->stream), PW_KEY_OBJECT_SERIAL);
+		printf("node %u %s\n", pw_stream_get_node_id(data->stream), serial == NULL ? "0" : serial);
+	}
 	fflush(stdout);
 	struct timespec value = {0, 1}, interval = {0, 1000000000 / 30};
 	if (state == PW_STREAM_STATE_STREAMING) {
@@ -365,6 +370,7 @@ int main(int argc, char **argv) {
 	}
 	data.mode = strcmp(argv[2], "zero") == 0 ? MODE_ZERO : strcmp(argv[2], "both") == 0 ? MODE_BOTH
 			: strcmp(argv[2], "tiled") == 0 ? MODE_TILED : strcmp(argv[2], "resize") == 0 ? MODE_RESIZE : MODE_DMABUF;
+	setvbuf(stdout, NULL, _IOLBF, 0);
 	close(allocate_dmabuf()); /* the fixture itself: a real DMA-BUF must be available */
 	pw_init(&argc, &argv);
 	data.loop = pw_main_loop_new(NULL);

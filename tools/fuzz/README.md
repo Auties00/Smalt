@@ -113,6 +113,9 @@ writers; it runs only with `-Dsmalt.fuzz.writeSeeds=true`:
 mvn -pl image -am test -Dtest=FuzzSeedWriter -Dsmalt.fuzz.writeSeeds=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
+The demuxer seeds of codecs that Smalt reads out of a container and never writes (VC-1, VVC, JPEG XS, and GSM, MACE
+and iLBC in CAF) have no writer: their files are kept as they are.
+
 The MP4 tag seeds of track keyed metadata, fragmented timecode tracks and compressed movie fragments
 (`valid-track-keyed.mov`, `valid-timecode-fragmented.mp4`, `valid-compressed-fragments.mp4`) are written by
 `make-mp4-tag-seeds.py`, from ffmpeg-made files with the boxes added by the script.
@@ -128,8 +131,13 @@ MCU too large for one interleaved scan, and `six-components.jpg`) are written by
 `fuzz.py package --out $OUT`, which lays out one launcher per target, the bundled JDK, the class paths, the seed
 corpus zips and the dictionaries. `cflite_pr.yml` fuzzes every pull request that touches code for 30 minutes
 shared by the targets; `cflite_batch.yml` fuzzes every night for three and a half hours, which grows the corpus the pull
-request runs start from, and then prunes it. A crash fails the job; download the artifact and follow
+request runs start from, and then prunes it. Both hand the build container the Maven repository of the test jobs
+(`.github/actions/maven-cache`). A crash fails the job; download the artifact and follow
 [Reproducing and saving a finding](#reproducing-and-saving-a-finding).
+
+`fuzz.py summary` names the findings of a fuzzing run (target, exception, where, input) on its page. The job "open
+fuzzing findings" of every CI run (`.github/scripts/fuzz-findings.sh`) repeats those of the newest batch run and of
+the last four nightly shards as warnings, until their inputs are saved or a fuzzing run no longer finds them.
 
 ## Notes
 
