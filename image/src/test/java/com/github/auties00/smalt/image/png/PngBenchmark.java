@@ -50,7 +50,7 @@ public class PngBenchmark {
 
     @Benchmark
     public byte[] encodeLevel6Adaptive() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return PngEncoder.encode(picture, PngEncoderOptions.defaults());
     }
 }

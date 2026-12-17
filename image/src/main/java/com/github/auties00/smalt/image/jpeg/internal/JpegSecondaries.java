@@ -35,8 +35,9 @@ final class JpegSecondaries {
          * @param image the JPEG file to transform
          * @return the transformed image, or {@code null} when it cannot be carried
          * @throws MediaException if the image cannot be transformed
+         * @throws InterruptedException if the thread is interrupted
          */
-        byte[] apply(byte[] image) throws MediaException;
+        byte[] apply(byte[] image) throws MediaException, InterruptedException;
     }
 
     /**
@@ -99,9 +100,11 @@ final class JpegSecondaries {
      * @throws MediaException.Unsupported if {@link JpegTransformOptions#perfect()} is set and the transform is not
      * perfect for an image
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     static JpegSecondaries transform(byte[] data, JpegTransformOptions options, Transform transform)
-            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            InterruptedException {
         if (options.wipe().isPresent() || options.dropImage().isPresent()) {
             return null;
         }

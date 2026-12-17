@@ -321,37 +321,6 @@ final class DecoderFrame {
     final int[][] refId;
 
     /**
-     * The {@code view_id} of the list 0 reference picture of each 8x8 partition, indexed
-     * {@code mbIndex * 4 + partition}, or -1 when list 0 is unused; recorded for the texture pictures of
-     * 3D-AVC streams, whose neighboring block disparity derivation reads it, and {@code null} until then.
-     */
-    short[] refView;
-
-    /**
-     * The copy of the luma samples of the depth view component the 3D-AVC texture coding tools of this picture
-     * sample, reused across pictures, or {@code null} until a picture needs one.
-     */
-    byte[] avc3dDepth;
-
-    /**
-     * The nearest depth of the camera of this picture's view in its 3D-AVC camera parameters, 0 without
-     * camera parameters.
-     */
-    double depthNear;
-
-    /**
-     * The farthest depth of the camera of this picture's view in its 3D-AVC camera parameters, 0 without
-     * camera parameters.
-     */
-    double depthFar;
-
-    /**
-     * The {@link #decodeIndex} of the depth picture {@link #avc3dDepth} holds for the picture being decoded,
-     * or 0.
-     */
-    long avc3dDepthIndex;
-
-    /**
      * The macroblock flags ({@code MB_*} constants) per macroblock.
      */
     final int[] mbType;
@@ -439,12 +408,6 @@ final class DecoderFrame {
      * {@code frame_num}, or a loss was reported between the previous picture and the gap.
      */
     boolean lostStandIn;
-
-    /**
-     * The table mapping the luma samples of a depth view component to uniformly quantized disparity, or
-     * {@code null}.
-     */
-    int[] depthLut;
 
     /**
      * Whether the frame is an IDR picture.
@@ -587,29 +550,6 @@ final class DecoderFrame {
      * {@code null}.
      */
     H264SpsExtension auxiliary;
-
-    /**
-     * The view order index of the view the frame belongs to, 0 for the base view.
-     */
-    int voIdx;
-
-    /**
-     * The {@code view_id} of the view the frame belongs to.
-     */
-    int viewId;
-
-    /**
-     * The {@code DQId} of the scalable layer the frame was decoded at, or -1 for a frame the
-     * scalable decoder did not decode.
-     */
-    int scalableLayer = -1;
-
-    /**
-     * Whether the frame stays in the buffer until its access unit ends, because the view
-     * components of other views of the access unit may predict from it.
-     */
-    boolean interViewHold;
-
 
     /**
      * The number of the coded video sequence (between IDR pictures or memory management
@@ -1281,20 +1221,6 @@ final class DecoderFrame {
         Arrays.fill(refId[0], -1);
         Arrays.fill(refId[1], -1);
         Arrays.fill(mbType, MB_INTRA);
-    }
-
-    /**
-     * Copies the motion data of another frame of the same size into this one.
-     *
-     * @param source the frame whose motion vectors, reference indices and macroblock types are copied
-     */
-    void copyMotionFrom(DecoderFrame source) {
-        for (var list = 0; list < 2; list++) {
-            System.arraycopy(source.mv[list], 0, mv[list], 0, mv[list].length);
-            System.arraycopy(source.ref[list], 0, ref[list], 0, ref[list].length);
-            System.arraycopy(source.refId[list], 0, refId[list], 0, refId[list].length);
-        }
-        System.arraycopy(source.mbType, 0, mbType, 0, mbType.length);
     }
 
     /**

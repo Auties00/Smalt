@@ -4,7 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 
 /**
  * Maps a value to a result computed from an {@link Input}, failing as the input does or with a
- * {@link MediaException}.
+ * {@link MediaException}, and stopping when its thread is interrupted.
  *
  * <p>A generic caller names the input's exceptions explicitly, as for {@link InputSupplier}.
  *
@@ -23,6 +23,7 @@ public interface InputFunction<T, R, X extends Exception, Y extends Exception> {
      * @throws X if reading the input fails
      * @throws MediaException if the content is invalid, unsupported or over a limit
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted while the result is computed
      */
-    R apply(T value) throws X, MediaException, Y;
+    R apply(T value) throws X, MediaException, Y, InterruptedException;
 }

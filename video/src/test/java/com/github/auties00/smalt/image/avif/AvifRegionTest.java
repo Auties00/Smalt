@@ -73,7 +73,7 @@ class AvifRegionTest {
     }
 
     static Map<String, byte[]> encoded() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         var rgb = picture(200, 150, false, 1);
         var rgba = picture(170, 130, true, 2);
@@ -176,7 +176,7 @@ class AvifRegionTest {
     @TestFactory
     @DisplayName("a region of every encoded grid equals the crop of the whole image")
     Stream<DynamicTest> encodedGrids() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return cases(encoded(), optionSets());
     }
 

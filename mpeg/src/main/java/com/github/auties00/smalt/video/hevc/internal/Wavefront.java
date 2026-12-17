@@ -62,7 +62,8 @@ final class Wavefront {
      *
      * @param row the row of the block
      * @param x the column of the block
-     * @throws MediaException.Malformed if a row of the batch failed
+     * @throws MediaException.Malformed if a row of the batch failed, or the work around the decoding was asked to
+     * stop (a still image decoded tile by tile), which then reports the stop
      */
     void awaitAbove(int row, int x) throws MediaException.Malformed {
         if (row != firstRow && !progress.await(row - 1 - firstRow, Math.min(x + 2, width))) {

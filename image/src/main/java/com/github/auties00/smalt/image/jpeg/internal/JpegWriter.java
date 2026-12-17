@@ -221,11 +221,12 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     private JpegWriter(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, int restartInterval,
                        List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0, boolean quantTables,
                        boolean huffmanTables, int threads)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         this.width = picture.width();
         this.height = picture.height();
         if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -309,9 +310,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encode(Picture picture, int quality, ChromaFormat format, boolean optimize, int restartInterval,
-                                byte[] iccProfile) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                                byte[] iccProfile)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, optimize, restartInterval, iccProfile,
                 JFIF);
@@ -335,10 +338,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, byte[] iccProfile, byte[] app0) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, lumaTable, chromaTable, format, optimize, restartInterval, List.of(), iccProfile, app0);
     }
 
@@ -360,10 +364,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the profile needs more than 255 segments
+     * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, int[] lumaTable, int[] chromaTable, ChromaFormat format, boolean optimize,
                          int restartInterval, List<byte[]> metadataSegments, byte[] iccProfile, byte[] app0)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, lumaTable, chromaTable, format, restartInterval, metadataSegments, iccProfile,
                 app0, true, true, 0).encode(optimize);
     }
@@ -389,10 +394,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encodeMotion(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                       int restartInterval, byte[] app0, boolean huffmanTables, int threads)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(),
                 null, app0 == null ? JFIF : app0, true, huffmanTables, threads).encode(optimize);
@@ -413,10 +419,11 @@ public final class JpegWriter {
      * @throws IllegalArgumentException if the picture exceeds 65535 pixels per side
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] encodeAbbreviated(Picture picture, int quality, ChromaFormat format, boolean optimize,
                                            int restartInterval) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return new JpegWriter(picture, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality),
                 scaledTable(JpegTables.STD_CHROMINANCE_QUANT, quality), format, restartInterval, List.of(), null, null,
                 false, optimize, 0).encode(optimize);
@@ -484,13 +491,14 @@ public final class JpegWriter {
      *
      * @param optimize whether to build optimal Huffman tables
      * @return the JPEG file
+     * @throws InterruptedException if the thread is interrupted
      */
-    private byte[] encode(boolean optimize) {
+    private byte[] encode(boolean optimize) throws InterruptedException {
         var perMcu = blocksPerMcu();
         var bands = ParallelBands.bands(mcusHigh, (long) mcusWide * mcusHigh * perMcu * BLOCK_WORK);
         var bandCount = threads > 0 ? Math.min(bands, threads) : bands;
         var stores = new BlockStore[bandCount];
-        ParallelBands.run(bandCount, band -> stores[band] = new BandEncoder().transform(
+        ParallelBands.runInterruptibly(bandCount, band -> stores[band] = new BandEncoder().transform(
                 ParallelBands.start(band, bandCount, mcusHigh), ParallelBands.start(band + 1, bandCount, mcusHigh)));
         var tables = components == 1 ? 1 : 2;
         var dcCounts = new long[tables][256];
@@ -521,7 +529,7 @@ public final class JpegWriter {
         writeHeaders(dc, ac);
         if (restartInterval == 0 && stores.length > 1) {
             var raws = new JpegBitWriter[stores.length];
-            ParallelBands.run(stores.length, band -> raws[band] = code(stores[band], dc, ac));
+            ParallelBands.runInterruptibly(stores.length, band -> raws[band] = code(stores[band], dc, ac));
             for (var raw : raws) {
                 out.appendRaw(raw);
             }
@@ -609,8 +617,10 @@ public final class JpegWriter {
      * @param stores the kept blocks of every band, in band order, with DC differences
      * @param dc the DC tables by slot
      * @param ac the AC tables by slot
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void replay(BlockStore[] stores, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac) {
+    private void replay(BlockStore[] stores, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac)
+            throws InterruptedException {
         var componentOf = mcuComponents();
         var perMcu = componentOf.length;
         var mcu = 0L;
@@ -619,6 +629,9 @@ public final class JpegWriter {
             var masks = store.masks;
             var position = 0;
             for (var block = 0; block < store.blocks; ) {
+                if ((mcu & 1023) == 0) {
+                    ParallelBands.checkStop();
+                }
                 if (restartInterval != 0 && mcu != 0 && mcu % restartInterval == 0) {
                     out.flushBits();
                     out.writeMarker(0xD0 + (int) ((mcu / restartInterval - 1) & 7));
@@ -639,8 +652,10 @@ public final class JpegWriter {
      * @param dc the DC tables by slot
      * @param ac the AC tables by slot
      * @return a writer without stuffing holding the band's bits
+     * @throws InterruptedException if the thread is interrupted
      */
-    private JpegBitWriter code(BlockStore store, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac) {
+    private JpegBitWriter code(BlockStore store, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac)
+            throws InterruptedException {
         var componentOf = mcuComponents();
         var perMcu = componentOf.length;
         var raw = new JpegBitWriter(Math.max(1024, store.count), false);
@@ -648,6 +663,9 @@ public final class JpegWriter {
         var masks = store.masks;
         var position = 0;
         for (var block = 0; block < store.blocks; block++) {
+            if ((block & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var table = componentOf[block % perMcu] == 0 ? 0 : 1;
             position = raw.writeStoredBlock(dc[table], ac[table], masks[block], values, position);
         }
@@ -907,10 +925,12 @@ public final class JpegWriter {
          * @param first the first MCU row
          * @param last the MCU row after the last one
          * @return the kept blocks, with absolute DC coefficients
+     * @throws InterruptedException if the thread is interrupted
          */
-        BlockStore transform(int first, int last) {
+        BlockStore transform(int first, int last) throws InterruptedException {
             var store = new BlockStore((long) (last - first) * mcusWide * blocksPerMcu());
             for (var mcuY = first; mcuY < last; mcuY++) {
+                ParallelBands.checkStop();
                 fillBands(mcuY);
                 if (!batched) {
                     transformBlocks(store, mcuY);

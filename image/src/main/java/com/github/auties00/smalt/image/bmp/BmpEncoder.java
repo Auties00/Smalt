@@ -10,6 +10,8 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ImageQuantization;
 import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.quantize.PictureQuantizer;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -89,9 +91,11 @@ public final class BmpEncoder {
      * @return the complete file
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, BmpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, BmpEncoderOptions.defaults());
     }
 
@@ -103,9 +107,10 @@ public final class BmpEncoder {
      * @return the complete file
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var sink = MediaSink.memory();
         writer(picture, options).write(com.github.auties00.smalt.internal.io.Output.of(sink), true);
         return sink.toByteArray();
@@ -123,7 +128,7 @@ public final class BmpEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -139,13 +144,13 @@ public final class BmpEncoder {
      * @return the writer
      */
     private static Writer writer(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         var rgba = ImageOps.toRgba(picture);
         var requested = options.headerVersion().orElse(null);
-        var format = options.pixelFormat().orElseGet(() -> choose(rgba, options.isRunLength(),
-                requested != HeaderVersion.INFO));
+        var format = options.pixelFormat().isPresent() ? options.pixelFormat().get()
+                : choose(rgba, options.isRunLength(), requested != HeaderVersion.INFO);
         var version = requested != null ? requested : format == PixelFormat.ARGB_8888
                 || options.colorProfile().isPresent() ? HeaderVersion.V5 : HeaderVersion.INFO;
         return new Writer(rgba, format, version, options);
@@ -158,8 +163,10 @@ public final class BmpEncoder {
      * @param runLength whether the indices are run-length encoded
      * @param alpha whether the header can hold an alpha mask
      * @return the smallest lossless layout
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static PixelFormat choose(RgbaPicture picture, boolean runLength, boolean alpha) {
+    private static PixelFormat choose(RgbaPicture picture, boolean runLength, boolean alpha)
+            throws InterruptedException {
         if (!runLength && alpha && hasTranslucency(picture)) {
             return PixelFormat.ARGB_8888;
         }
@@ -180,13 +187,15 @@ public final class BmpEncoder {
      * {@return whether a picture has alpha and some pixel is not opaque}
      *
      * @param picture the 8-bit picture to inspect
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static boolean hasTranslucency(RgbaPicture picture) {
+    private static boolean hasTranslucency(RgbaPicture picture) throws InterruptedException {
         if (!picture.hasAlpha()) {
             return false;
         }
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var at = y * picture.stride() + 3;
             for (var x = 0; x < picture.width(); x++, at += 4) {
                 if (pixels[at] != (byte) 0xFF) {
@@ -203,13 +212,15 @@ public final class BmpEncoder {
      * @param picture the 8-bit picture to inspect
      * @param bound the count at which counting stops
      * @return the number of colors, at most {@code bound}
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static int countColors(RgbaPicture picture, int bound) {
+    private static int countColors(RgbaPicture picture, int bound) throws InterruptedException {
         var table = new int[1024];
         Arrays.fill(table, -1);
         var count = 0;
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var at = y * picture.stride();
             for (var x = 0; x < picture.width(); x++, at += 4) {
                 var color = (pixels[at] & 0xFF) << 16 | (pixels[at + 1] & 0xFF) << 8 | (pixels[at + 2] & 0xFF);
@@ -290,7 +301,7 @@ public final class BmpEncoder {
          */
         <X extends Exception, Y extends Exception> void write(com.github.auties00.smalt.internal.io.Output<X, Y> sink,
                                                               boolean array)
-                throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y {
+                throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             if (bitCount <= 8) {
@@ -409,9 +420,10 @@ public final class BmpEncoder {
         /**
          * Builds the color table and the index of every pixel.
          */
-        private void quantize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        private void quantize()
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var opaque = RgbaPicture.of(picture.width(), picture.height(), picture.stride(), picture.pixels(), false);
-            var quantized = ImageQuantization.quantize(opaque, QuantizeOptions.builder().colors(1 << bitCount)
+            var quantized = PictureQuantizer.quantize(opaque, QuantizeOptions.builder().colors(1 << bitCount)
                     .method(options.method()).dithering(options.dithering()).build());
             palette = quantized.palette();
             indices = quantized.indices();
@@ -425,12 +437,13 @@ public final class BmpEncoder {
          */
         private <X extends Exception, Y extends Exception> void writeRows(
                 com.github.auties00.smalt.internal.io.Output<X, Y> sink, int stride)
-                throws X, Y {
+                throws X, Y, InterruptedException {
             var height = picture.height();
             var rowsPerChunk = Math.max(1, CHUNK / stride);
             var chunk = new byte[stride * Math.min(rowsPerChunk, height)];
             var filled = 0;
             for (var stored = 0; stored < height; stored++) {
+                ParallelBands.checkStop();
                 var y = options.isTopDown() ? stored : height - 1 - stored;
                 Arrays.fill(chunk, filled, filled + stride, (byte) 0);
                 convert(y, chunk, filled);
@@ -508,11 +521,12 @@ public final class BmpEncoder {
          *
          * @return the encoded rows
          */
-        private byte[] runLength() throws MediaException.CapacityExceeded {
+        private byte[] runLength() throws MediaException.CapacityExceeded, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             var out = new Output(width * height / 2 + height * 4 + 16);
             for (var stored = 0; stored < height; stored++) {
+                ParallelBands.checkStop();
                 var base = (height - 1 - stored) * width;
                 if (bitCount == 8) {
                     encodeRle8(out, base, width);

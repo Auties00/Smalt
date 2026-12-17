@@ -118,7 +118,7 @@ public final class SharpYuv {
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) throws MediaException.LimitExceeded {
+                                      MediaLimits limits) throws MediaException.LimitExceeded, InterruptedException {
         if (width < MIN_DIMENSION || height < MIN_DIMENSION) {
             return YuvConverter.fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }
@@ -135,11 +135,12 @@ public final class SharpYuv {
         var targetUv = new short[3 * uvW * uvH];
         var pairs = uvH;
         var bands = ParallelBands.bands(pairs, (long) w * h * 16);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var src1 = new short[3 * w];
             var src2 = new short[3 * w];
             for (var pair = ParallelBands.start(band, bands, pairs); pair < ParallelBands.start(band + 1, bands,
                     pairs); pair++) {
+                ParallelBands.checkStop();
                 var j = 2 * pair;
                 importRow(rgba, j * stride, width, w, src1);
                 if (j + 1 < height) {
@@ -160,9 +161,10 @@ public final class SharpYuv {
         var u = new byte[uvW * uvH];
         var v = new byte[uvW * uvH];
         var rows = ParallelBands.bands(height, (long) width * height * 4);
-        ParallelBands.run(rows, band -> {
+        ParallelBands.runInterruptibly(rows, band -> {
             for (var j = ParallelBands.start(band, rows, height); j < ParallelBands.start(band + 1, rows, height);
                  j++) {
+                ParallelBands.checkStop();
                 var yRow = j * w;
                 var uvRow = 3 * uvW * (j >> 1);
                 for (var i = 0; i < width; i++) {
@@ -214,8 +216,10 @@ public final class SharpYuv {
      * @param targetUv the chroma of the source
      * @param w the even width
      * @param h the even height
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void refine(short[] bestY, short[] targetY, short[] bestUv, short[] targetUv, int w, int h) {
+    private static void refine(short[] bestY, short[] targetY, short[] bestUv, short[] targetUv, int w, int h)
+            throws InterruptedException {
         var uvW = w >> 1;
         var src1 = new short[3 * w];
         var src2 = new short[3 * w];
@@ -228,6 +232,7 @@ public final class SharpYuv {
             var prev = 0;
             long diff = 0;
             for (var j = 0; j < h; j += 2) {
+                ParallelBands.checkStop();
                 var next = cur + (j < h - 2 ? 3 * uvW : 0);
                 interpolateTwoRows(bestY, j * w, bestUv, prev, cur, next, w, src1, src2);
                 prev = cur;

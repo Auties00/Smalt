@@ -24,11 +24,25 @@ import java.util.Optional;
  * <p>The caller owns the packets it polls: the encoder never changes or reuses them. Packets not polled yet wait in
  * the encoder, in order, while more frames are encoded.
  *
+ * <p>A call that encodes ({@code encode}, {@code poll}, {@code finish}) answers an interrupt of its thread: it checks
+ * the interrupt status when it starts and at every unit of work inside it (a row or tile of a picture, a picture of
+ * a group, a block of samples); once it sees the interrupt, the encoder's worker threads stop at their next unit,
+ * the call waits for them and throws {@link InterruptedException} with the interrupt status clear, so nothing the
+ * call started still runs when it returns. An interrupted {@code encode} or {@code poll} has no effect: the encoder
+ * is exactly as it was before the call (the input was not taken, nothing was queued, rate control and reference
+ * pictures are unchanged), so the caller may make the same call again and gets the same packets, byte for byte, as
+ * without the interrupt, go on with other calls, or close the encoder. {@code finish} codes the input it holds one
+ * picture or frame at a time: an interrupted {@code finish} keeps the packets it completed queued for {@code poll},
+ * and calling {@code finish} again goes on with the rest. An interrupt that arrives after the last check of a call
+ * lets it complete with the interrupt status still set, so that the next call throws at its start.
+ *
  * @implSpec
  * Implementations must accept pictures of exactly {@link #width()} by {@link #height()} pixels in
  * any {@link com.github.auties00.smalt.image.Picture} representation, converting color as
  * needed, and must not retain the frame after {@link #encode(VideoFrame)} returns unless they
- * copied it.
+ * copied it. They must check the interrupt status at the start of every method that declares
+ * {@link InterruptedException} and at every unit of work, keep the effect of an interrupted call as described above,
+ * and have no thread of theirs running for the call when they throw it.
  */
 public interface VideoEncoder extends AutoCloseable {
     /**
@@ -77,21 +91,25 @@ public interface VideoEncoder extends AutoCloseable {
      * with {@link com.github.auties00.smalt.image.ops.ImageOps}, which reports it as
      * {@link MediaException.Unsupported})
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
+     * @throws InterruptedException if the thread is interrupted
      */
-    void encode(VideoFrame frame);
+    void encode(VideoFrame frame) throws InterruptedException;
 
     /**
      * Returns the next packet that is complete, in decoding order.
      *
      * @return the packet, which the caller owns, or {@code null} when the encoder needs more frames
+     * @throws InterruptedException if the thread is interrupted
      */
-    Packet poll();
+    Packet poll() throws InterruptedException;
 
     /**
      * Ends the stream after the last frame: completes every packet the encoder still holds, which {@link #poll()} then
-     * returns.
+     * returns. An encoder may code the pictures it holds as they are polled, so poll until {@code null}.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
-    void finish();
+    void finish() throws InterruptedException;
 
     /**
      * Requests that the next frame passed to {@link #encode(VideoFrame)} be coded as a

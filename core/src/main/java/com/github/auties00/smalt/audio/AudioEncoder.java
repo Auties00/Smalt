@@ -23,6 +23,18 @@ import java.util.Optional;
  * <p>The caller owns the packets it polls: the encoder never changes or reuses them. Packets not polled yet wait in
  * the encoder, in order, while more input is encoded.
  *
+ * <p>A call that encodes ({@code encode}, {@code poll}, {@code finish}) answers an interrupt of its thread: it checks
+ * the interrupt status when it starts and at every unit of work inside it (a row or tile of a picture, a picture of
+ * a group, a block of samples); once it sees the interrupt, the encoder's worker threads stop at their next unit,
+ * the call waits for them and throws {@link InterruptedException} with the interrupt status clear, so nothing the
+ * call started still runs when it returns. An interrupted {@code encode} or {@code poll} has no effect: the encoder
+ * is exactly as it was before the call (the input was not taken, nothing was queued, rate control and reference
+ * pictures are unchanged), so the caller may make the same call again and gets the same packets, byte for byte, as
+ * without the interrupt, go on with other calls, or close the encoder. {@code finish} codes the input it holds one
+ * picture or frame at a time: an interrupted {@code finish} keeps the packets it completed queued for {@code poll},
+ * and calling {@code finish} again goes on with the rest. An interrupt that arrives after the last check of a call
+ * lets it complete with the interrupt status still set, so that the next call throws at its start.
+ *
  * <p>Packet timestamps are in units of {@code 1 / sampleRate()} and start at zero for the first input sample; the
  * {@link #delay()} priming samples at the start of the decoded output are signaled to the container rather than
  * subtracted from the timestamps.
@@ -34,7 +46,10 @@ import java.util.Optional;
  * @implSpec
  * Implementations must accept blocks whose layout and rate match {@link #layout()} and
  * {@link #sampleRate()} and reject any other with {@link IllegalArgumentException}, must clip
- * samples outside {@code [-1, 1]} rather than wrap them, and must not retain the input buffer.
+ * samples outside {@code [-1, 1]} rather than wrap them, and must not retain the input buffer. They must check the
+ * interrupt status at the start of every method that declares {@link InterruptedException} and at every unit of work,
+ * keep the effect of an interrupted call as described above, and have no thread of theirs running for the call when
+ * they throw it.
  */
 public interface AudioEncoder extends AutoCloseable {
     /**
@@ -100,15 +115,17 @@ public interface AudioEncoder extends AutoCloseable {
      * @param input the samples to encode, of any length
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
+     * @throws InterruptedException if the thread is interrupted
      */
-    void encode(AudioBuffer input);
+    void encode(AudioBuffer input) throws InterruptedException;
 
     /**
      * Returns the next packet that is complete.
      *
      * @return the packet, which the caller owns, or {@code null} when the encoder needs more input
+     * @throws InterruptedException if the thread is interrupted
      */
-    Packet poll();
+    Packet poll() throws InterruptedException;
 
     /**
      * Returns whether the encoder also takes integer samples through
@@ -133,8 +150,9 @@ public interface AudioEncoder extends AutoCloseable {
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
      * @throws UnsupportedOperationException if {@link #supportsIntegerInput()} is {@code false}
+     * @throws InterruptedException if the thread is interrupted
      */
-    default void encode(IntegerAudioBuffer input) {
+    default void encode(IntegerAudioBuffer input) throws InterruptedException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " takes no integer input");
     }
 
@@ -160,16 +178,19 @@ public interface AudioEncoder extends AutoCloseable {
      * @throws IllegalArgumentException if the input layout or rate differs from the encoder's
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
      * @throws UnsupportedOperationException if {@link #supportsDoubleInput()} is {@code false}
+     * @throws InterruptedException if the thread is interrupted
      */
-    default void encode(DoubleAudioBuffer input) {
+    default void encode(DoubleAudioBuffer input) throws InterruptedException {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " takes no double input");
     }
 
     /**
      * Ends the stream: encodes the buffered partial frame, padded with silence, and completes every remaining packet,
      * which {@link #poll()} then returns.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
-    void finish();
+    void finish() throws InterruptedException;
 
     /**
      * Changes the target bitrate of the frames coded from now on, without restarting the stream.

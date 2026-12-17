@@ -42,7 +42,7 @@ public final class ImageRegions {
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(ImageDecoderOptions options, IoSupplier<ImageInfo, MediaException> probe,
                                       IoFunction<ImageDecoderOptions, DecodedImage, MediaException> decoder)
@@ -66,10 +66,12 @@ public final class ImageRegions {
      * @throws X if reading the input fails
      * @throws MediaException if the image is corrupt, unsupported or over a limit
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted while the image is decoded
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeInput(
             ImageDecoderOptions options, InputSupplier<ImageInfo, X, Y> probe,
-            InputFunction<ImageDecoderOptions, DecodedImage, X, Y> decoder) throws X, MediaException, Y {
+            InputFunction<ImageDecoderOptions, DecodedImage, X, Y> decoder)
+            throws X, MediaException, Y, InterruptedException {
         var region = options.region();
         if (region.isEmpty()) {
             return decoder.apply(options);

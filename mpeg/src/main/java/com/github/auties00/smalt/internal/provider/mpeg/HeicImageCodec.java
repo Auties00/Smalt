@@ -43,7 +43,7 @@ public final class HeicImageCodec implements HeifImageCodec {
 
     @Override
     public <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.probe(source, limits);
         }
@@ -52,7 +52,7 @@ public final class HeicImageCodec implements HeifImageCodec {
     @Override
     public <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
                                                                           ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.decode(source, options);
         }
@@ -73,7 +73,7 @@ public final class HeicImageCodec implements HeifImageCodec {
     @Override
     public <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
                                                                                       ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.decodeGainMap(source, options);
         }
@@ -92,7 +92,7 @@ public final class HeicImageCodec implements HeifImageCodec {
     public <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
                                                                                         int index,
                                                                                         ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.decodeAuxiliaryImage(source, index, options);
         }
@@ -122,7 +122,7 @@ public final class HeicImageCodec implements HeifImageCodec {
     @Override
     public <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source, HeifFile file,
                                                                           HeifItem item, ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.decodeItem(source, file, item, options);
         }
@@ -132,7 +132,7 @@ public final class HeicImageCodec implements HeifImageCodec {
     public <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
                                                                                HeifItem item, MediaLimits limits,
                                                                                boolean highBitDepth, int depth)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         return StillDecoder.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 }

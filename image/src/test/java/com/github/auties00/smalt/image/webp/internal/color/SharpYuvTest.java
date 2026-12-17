@@ -80,7 +80,7 @@ class SharpYuvTest {
     @ParameterizedTest(name = "{0}x{1}")
     @CsvSource({"3,3", "1,9", "9,2", "3,100"})
     @DisplayName("pictures under 4 pixels on a side use the plain conversion")
-    void tiny(int width, int height) throws MediaException.LimitExceeded {
+    void tiny(int width, int height) throws MediaException.LimitExceeded, InterruptedException {
         var rgba = random(width, height, width * 7L + height, true);
         assertArrayEquals(planes(YuvConverter.fromRgba(rgba, width * 4, width, height, true, MediaLimits.DEFAULT)),
                 planes(SharpYuv.fromRgba(rgba, width * 4, width, height, true, MediaLimits.DEFAULT)));
@@ -88,7 +88,7 @@ class SharpYuvTest {
 
     @Test
     @DisplayName("gray input gives neutral chroma and the luma of the plain conversion")
-    void gray() throws MediaException.LimitExceeded {
+    void gray() throws MediaException.LimitExceeded, InterruptedException {
         var width = 34;
         var height = 21;
         var rgba = new byte[width * height * 4];
@@ -116,7 +116,7 @@ class SharpYuvTest {
 
     @Test
     @DisplayName("alpha is copied as is and does not weigh the chroma")
-    void alpha() throws MediaException.LimitExceeded {
+    void alpha() throws MediaException.LimitExceeded, InterruptedException {
         var width = 40;
         var height = 30;
         var rgba = random(width, height, 11, true);
@@ -138,7 +138,7 @@ class SharpYuvTest {
 
     @Test
     @DisplayName("dithering moves samples by at most one level, is deterministic and differs from plain rounding")
-    void dithering() throws MediaException.LimitExceeded {
+    void dithering() throws MediaException.LimitExceeded, InterruptedException {
         var width = 64;
         var height = 47;
         var rgba = random(width, height, 9, true);

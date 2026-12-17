@@ -1095,7 +1095,7 @@ class LosslessVariantsTest {
 
         @Test
         @DisplayName("Motion-JPEG decodes arithmetic multi-scan lossless frames and refuses five components")
-        void motionJpeg() throws MediaException {
+        void motionJpeg() throws MediaException, InterruptedException {
             var factors = new int[][]{{2, 1}, {1, 1}, {1, 1}};
             var source = planes(26, 14, factors, 8, 21);
             var jpeg = LosslessSubsampledTest.withJfif(Lj92Encoder.encodeFrame(source, 26, 14, factors, 8, true,

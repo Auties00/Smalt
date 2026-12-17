@@ -69,7 +69,7 @@ class Vp8KeyFrameDecodeTest {
     }
 
     static void assertMatchesDwebp(byte[] webp) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var vp8 = Ivf.vp8Chunk(webp);
         var picture = Vp8.decodeKeyFrame(vp8, 0, vp8.length, MediaLimits.DEFAULT);
         assertEquals(ChromaFormat.YUV420, picture.chromaFormat());
@@ -84,7 +84,7 @@ class Vp8KeyFrameDecodeTest {
     @MethodSource("qualityMethod")
     @DisplayName("matches dwebp for every quality and method")
     void qualities(List<String> options) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png(SOURCE, 320, 240), options));
     }
 
@@ -92,7 +92,7 @@ class Vp8KeyFrameDecodeTest {
     @MethodSource("variants")
     @DisplayName("matches dwebp for filter, noise shaping and segment variants")
     void variantsMatch(List<String> options) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png(SOURCE, 320, 240), options));
     }
 
@@ -100,14 +100,14 @@ class Vp8KeyFrameDecodeTest {
     @MethodSource("sizes")
     @DisplayName("matches dwebp for odd and tiny sizes")
     void oddSizes(int width, int height) throws IOException, MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png("testsrc2=size=320x240:rate=1", width, height), List.of("-q", "75")));
     }
 
     @Test
     @DisplayName("matches dwebp for a noisy photographic-like image")
     void noise() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         assertMatchesDwebp(WebpTools.cwebp(WebpTools.png("mandelbrot=size=640x480:rate=1", 640, 480), List.of("-q", "80")));
     }
 

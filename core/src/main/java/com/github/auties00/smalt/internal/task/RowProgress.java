@@ -17,8 +17,9 @@ import java.util.concurrent.locks.LockSupport;
  *
  * @implNote This implementation spins briefly and then parks, and wakes a parked row as soon as
  * the row it waits on advances instead of letting it poll: a short timed park lasts a whole timer
- * period on some platforms (about a millisecond on Windows). The timed park remains only as a
- * safety net. A parked row is declared to {@link ParallelBands#beginBlocking()}.
+ * period on some platforms (about a millisecond on Windows). The timed park remains as a safety
+ * net, and so that a parked row sees the stop of its work within a park. A parked row is declared to
+ * {@link ParallelBands#beginBlocking()}.
  */
 public final class RowProgress {
     /**
@@ -71,12 +72,18 @@ public final class RowProgress {
     }
 
     /**
-     * Waits until a row has reached a progress value or the batch failed.
+     * Waits until a row has reached a progress value, the batch failed, or the interruptible work the calling
+     * thread runs was asked to stop.
+     *
+     * <p>An interrupt of the thread that made the call, inside interruptible work, requests the stop of that work
+     * ({@link ParallelBands#stopOnInterrupt()}) and ends the wait; any other interrupt leaves the thread waiting
+     * and stays set. A wait given up for a stop returns {@code false}, as for a failed batch; the caller tells the
+     * two apart with {@link ParallelBands#stopRequested()}.
      *
      * @param row the row waited on, from 0 to the batch size minus one
      * @param needed the progress the caller needs
-     * @return {@code true} once the row reached {@code needed}, {@code false} when the batch failed
-     * first
+     * @return {@code true} once the row reached {@code needed}, {@code false} when the batch failed or the work
+     * was asked to stop first
      */
     public boolean await(int row, int needed) {
         if (progress.get(row) >= needed) {
@@ -96,10 +103,12 @@ public final class RowProgress {
         var interrupted = false;
         try {
             while (progress.get(row) < needed) {
-                if (failed) {
+                if (failed || ParallelBands.stopRequested()) {
                     return false;
                 }
-                interrupted |= Uninterruptible.parkNanos(this, PARK_NANOS);
+                if (Uninterruptible.parkNanos(this, PARK_NANOS)) {
+                    interrupted |= !ParallelBands.stopOnInterrupt();
+                }
             }
             return true;
         } finally {

@@ -696,7 +696,7 @@ class ExtendedFormatsTest {
 
         @ParameterizedTest(name = "{0}, {1} layers, CAVLC {2}")
         @MethodSource("layered")
-        @DisplayName("temporal layers of an extended stream decode on their own, by dropping packets and by maxTemporalId")
+        @DisplayName("temporal layers of an extended stream decode on their own, by dropping packets")
         void layers(H264FieldCoding coding, int layers, boolean cavlc) throws Exception {
             var width = 64;
             var height = 64;
@@ -744,16 +744,6 @@ class ExtendedFormatsTest {
                     }
                 }
                 assertSame(expected, decodeSmalt(kept), "layers to " + top);
-                var selected = new ArrayList<short[][]>();
-                try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true)
-                        .maxTemporalId(top).build())) {
-                    for (var packet : run.packets()) {
-                        TolerantDecoding.decode(decoder, packet.withTrackId(1),
-                                (frame, damaged) -> selected.add(planes(frame.picture())));
-                    }
-                    TolerantDecoding.finish(decoder, (frame, damaged) -> selected.add(planes(frame.picture())));
-                }
-                assertSame(expected, selected, "maxTemporalId " + top);
                 if (Oracle.find(Oracle.Tool.FFMPEG).isPresent()) {
                     var stream = new ByteArrayOutputStream();
                     kept.forEach(packet -> stream.writeBytes(packet.data()));

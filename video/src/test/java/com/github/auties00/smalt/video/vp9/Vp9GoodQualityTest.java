@@ -69,7 +69,7 @@ class Vp9GoodQualityTest {
     }
 
     static Vp9FirstPassStats firstPass(Vp9EncoderOptions options, List<? extends Picture> pictures)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var pass = new Vp9FirstPass(WIDTH, HEIGHT, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -208,7 +208,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics of another picture size are rejected")
-        void statsSize() throws MediaException.LimitExceeded {
+        void statsSize() throws MediaException.LimitExceeded, InterruptedException {
             var options = Vp9EncoderOptions.ofBitrate(300_000);
             var stats = firstPass(options, clip(3));
             var second = options.toBuilder().firstPassStats(stats).build();
@@ -240,7 +240,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics survive serialization and reject malformed data")
-        void serialization() throws MediaException {
+        void serialization() throws MediaException, InterruptedException {
             var stats = firstPass(Vp9EncoderOptions.ofBitrate(300_000), clip(5));
             var bytes = stats.toByteArray();
             var restored = Vp9FirstPassStats.fromByteArray(bytes);

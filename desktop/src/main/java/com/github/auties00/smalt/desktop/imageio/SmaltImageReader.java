@@ -788,6 +788,8 @@ public final class SmaltImageReader extends ImageReader {
                 throw failure(exception);
             }
         } catch (InterruptedException exception) {
+            // an interrupt ends a page reader: the next call opens another
+            closePages();
             throw Interruptions.restore(exception);
         }
     }
@@ -811,6 +813,7 @@ public final class SmaltImageReader extends ImageReader {
             }
             return page;
         } catch (InterruptedException exception) {
+            closePages();
             throw Interruptions.restore(exception);
         }
     }
@@ -871,6 +874,8 @@ public final class SmaltImageReader extends ImageReader {
                 throw failure(exception);
             }
         } catch (InterruptedException exception) {
+            // an interrupt ends an animation reader: the next call opens another
+            closeAnimation();
             throw Interruptions.restore(exception);
         }
     }
@@ -1173,10 +1178,7 @@ public final class SmaltImageReader extends ImageReader {
      */
     private void clear() {
         closeAnimation();
-        if (pages != null) {
-            pages.close();
-            pages = null;
-        }
+        closePages();
         pageIndex = -1;
         page = null;
         tiffDirectories = null;
@@ -1188,6 +1190,16 @@ public final class SmaltImageReader extends ImageReader {
         thumbnails.clear();
         widened = null;
         widenedRgba = null;
+    }
+
+    /**
+     * Closes the open pages, if any.
+     */
+    private void closePages() {
+        if (pages != null) {
+            pages.close();
+            pages = null;
+        }
     }
 
     /**

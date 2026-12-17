@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.gif;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -73,7 +75,12 @@ final class GifLzwDecoder {
     }
 
     /**
-     * Decodes one image's LZW data.
+     * The number of indices decoded between two checks of the interrupt status.
+     */
+    private static final int CHECK_INTERVAL = 1 << 16;
+
+    /**
+     * Decodes one image's LZW data, checking the interrupt status every {@link #CHECK_INTERVAL} indices.
      *
      * @param data            the concatenated sub-block payloads
      * @param dataLength      the number of valid bytes in {@code data}
@@ -81,8 +88,10 @@ final class GifLzwDecoder {
      * @param output          the destination of the color indices
      * @param count           the number of indices the image needs; at most {@code output.length}
      * @return the number of indices produced, from 0 to {@code count}
+     * @throws InterruptedException if the decoding was stopped
      */
-    int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count) {
+    int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count)
+            throws InterruptedException {
         if (minimumCodeSize < 1 || minimumCodeSize >= MAX_CODE_SIZE || count <= 0) {
             return 0;
         }
@@ -100,7 +109,12 @@ final class GifLzwDecoder {
         var available = 0;
         var position = 0;
         var written = 0;
+        var check = CHECK_INTERVAL;
         while (written < count) {
+            if (written >= check) {
+                ParallelBands.checkStop();
+                check = written + CHECK_INTERVAL;
+            }
             if (available < codeSize) {
                 if (position + 8 <= dataLength) {
                     bits |= (long) LONG_LE.get(data, position) << available;

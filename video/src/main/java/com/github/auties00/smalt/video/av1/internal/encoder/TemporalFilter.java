@@ -244,8 +244,10 @@ final class TemporalFilter {
      * motion search finds a large DC difference
      * @param threads the most threads to use
      * @return the filtered picture and its difference statistics
+     * @throws InterruptedException if the thread is interrupted
      */
-    static Result filter(List<Picture> frames, int center, int qindex, int strength, boolean key, int threads) {
+    static Result filter(List<Picture> frames, int center, int qindex, int strength, boolean key, int threads)
+            throws InterruptedException {
         var target = frames.get(center);
         var width = target.width();
         var height = target.height();
@@ -269,12 +271,13 @@ final class TemporalFilter {
         var bands = Math.max(1, Math.min(threads, mbRows));
         var sums = new long[bands];
         var sses = new double[bands];
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var worker = new Worker(padded, center, width, height, noise, qFactor, strength, key, planes, ssHor, ssVer,
                     bitDepth);
             var first = ParallelBands.start(band, bands, mbRows);
             var end = ParallelBands.start(band + 1, bands, mbRows);
             for (var r = first; r < end; r++) {
+                ParallelBands.checkStop();
                 for (var c = 0; c < mbCols; c++) {
                     worker.block(r, c, out);
                 }

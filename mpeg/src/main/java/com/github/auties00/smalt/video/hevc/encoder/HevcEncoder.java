@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -107,6 +108,11 @@ public final class HevcEncoder implements VideoEncoder {
     private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
+     * Whether {@link #finish()} ran and the pictures still held are coded as they are polled.
+     */
+    private boolean finishing;
+
+    /**
      * Constructs an encoder for a picture size with {@link HevcEncoderOptions#defaults()}.
      *
      * <p>Odd sizes are handled as {@link #HevcEncoder(int, int, HevcEncoderOptions)} describes.
@@ -206,36 +212,59 @@ public final class HevcEncoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Without B pictures the encoder completes exactly one packet per picture, before this method returns: one per
-     * frame, or two for an interlaced frame. With B pictures it completes none until a group of pictures is
-     * complete and then one packet per picture of the group, and {@link #finish()} completes the rest.
+     * <p>Every call codes at most one picture, or two for an interlaced frame. Without B pictures the encoder so
+     * completes exactly one packet per picture before this method returns. With B pictures it completes none until a
+     * group of pictures is complete; the calls that follow code its pictures one by one while they take the frames of
+     * the next group, so that the encoder holds at most {@link HevcEncoderOptions#bFrames()} frames, and
+     * {@link #finish()} completes the rest.
      *
      * @param frame the next frame in presentation order
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link HevcEncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or the profile is a still picture profile and
      * the stream already holds its picture
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData(), packets::add);
-    }
-
-    @Override
-    public Packet poll() {
-        return packets.poll();
+        finishing = false;
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>Codes the frames still held for a group of B pictures, the last of them as a P picture. Without B
-     * pictures the encoder holds none. Later frames continue the stream.
+     * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
+     * {@link #stats()} are those of the packet polled last.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
-        engine.finish(packets::add);
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
+        var packet = packets.poll();
+        if (packet == null && finishing) {
+            finishing = engine.finish(packets::add);
+            packet = packets.poll();
+        }
+        return packet;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Codes the frames still held, those of an incomplete group of B pictures with the last of them as a P
+     * picture, one by one as they are polled. Without B pictures the encoder holds none. Later frames continue the
+     * stream.
+     *
+     * @throws InterruptedException if the thread is interrupted
+     */
+    @Override
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
+        finishing = engine.finish(packets::add);
     }
 
     /**

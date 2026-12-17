@@ -24,7 +24,7 @@ package com.github.auties00.smalt.video.vp9.internal;
  * {@code vp9_encodedframe_overshoot}), without lag, two-pass, VBR, spatial
  * layers or dynamic resize.
  */
-final class Vp9RtRateControl {
+final class Vp9RtRateControl implements Cloneable {
     /**
      * The quantizer index range ({@code QINDEX_RANGE}).
      */
@@ -197,12 +197,12 @@ final class Vp9RtRateControl {
     /**
      * The rate correction factors per rate factor level.
      */
-    final double[] rateCorrectionFactors = {1.0, 1.0, 1.0, 1.0, 1.0};
+    double[] rateCorrectionFactors = {1.0, 1.0, 1.0, 1.0, 1.0};
 
     /**
      * Whether the damped adjustment applies to each level.
      */
-    final boolean[] dampedAdjustment = new boolean[5];
+    boolean[] dampedAdjustment = new boolean[5];
 
     /**
      * The quantizer index of the previous frame ({@code q_1_frame}).
@@ -433,6 +433,21 @@ final class Vp9RtRateControl {
         totalTargetBits = o.totalTargetBits;
         framesDroppedInRow = o.framesDroppedInRow;
     }
+    /**
+     * {@return an independent copy of the state, to go back to when a frame is given up}
+     */
+    @Override
+    protected Vp9RtRateControl clone() {
+        try {
+            var copy = (Vp9RtRateControl) super.clone();
+            copy.rateCorrectionFactors = rateCorrectionFactors.clone();
+            copy.dampedAdjustment = dampedAdjustment.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
 
     /**
      * Initializes the state for a quantizer window ({@code vp9_rc_init}).

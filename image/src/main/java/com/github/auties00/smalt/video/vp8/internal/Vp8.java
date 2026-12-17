@@ -53,9 +53,11 @@ public final class Vp8 {
      * @throws MediaException.Malformed if the frame is not a key frame, is truncated, or is corrupt
      * @throws MediaException.Unsupported.Feature if the frame is flagged as not displayable
      * @throws MediaException.LimitExceeded if the frame exceeds {@code limits}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeKeyFrame(byte[] data, int offset, int length, MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(data, "data");
             Objects.requireNonNull(limits, "limits");
@@ -98,9 +100,10 @@ public final class Vp8 {
      * @throws IllegalArgumentException if the picture is not 4:2:0 or exceeds 16383 pixels per side
      * @throws MediaException.CapacityExceeded if the first partition exceeds the 512 KiB the format
      * allows, which only extremely large pictures reach
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeKeyFrame(YuvPicture picture, Vp8KeyFrameSettings options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");

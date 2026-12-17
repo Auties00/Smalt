@@ -156,7 +156,7 @@ final class Av1RtQualityTool {
     }
 
     static Point vp9(List<YuvPicture> source, int width, int height, int speed, int tiles, int kbps)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var enc = new Vp9RtEncoder(width, height, 1, tiles, 1, MediaLimits.DEFAULT);
         enc.configure(com.github.auties00.smalt.video.vp9.Vp9EncoderOptions.builder().bitrate(kbps * 1000L)
                 .speed(com.github.auties00.smalt.video.vp9.Vp9EncoderSpeed.of(speed)).noPeriodicKeyframes()

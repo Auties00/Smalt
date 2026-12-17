@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
@@ -145,6 +146,8 @@ public final class HlsDemuxer implements Demuxer {
      */
     private static final String WEBVTT = "WEBVTT";
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The streams.
      */
@@ -174,7 +177,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if a playlist or a segment is malformed
      * @throws MediaException.Unsupported if a file the playlist names cannot be resolved
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public HlsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -193,7 +196,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public HlsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -218,7 +221,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public HlsDemuxer(MediaSource source, DemuxerOptions options, HlsDemuxerOptions hlsOptions) throws IOException,
             MediaException, InterruptedException {
@@ -858,7 +861,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static HlsDemuxer open(Path playlist) throws IOException, MediaException, InterruptedException {
         return open(playlist, DemuxerOptions.defaults());
@@ -879,7 +882,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static HlsDemuxer open(Path playlist, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -904,7 +907,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static HlsDemuxer open(Path playlist, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
             throws IOException, MediaException, InterruptedException {
@@ -948,7 +951,7 @@ public final class HlsDemuxer implements Demuxer {
      * the playlist does not name by a URI of the {@code identity} key format
      * @throws MediaException.LimitExceeded if a playlist or a decrypted segment exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static HlsDemuxer open(String uri, DemuxerOptions options, HlsDemuxerOptions hlsOptions)
             throws IOException, MediaException, InterruptedException {
@@ -1167,7 +1170,7 @@ public final class HlsDemuxer implements Demuxer {
      * @param source the segments
      * @return {@code true} for AC-3 or E-AC-3 packed audio
      * @throws IOException if reading the segments fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static boolean isAc3(MediaSource source) throws IOException, InterruptedException {
         var header = new byte[4096];
@@ -1260,7 +1263,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the key is not 16 bytes
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static byte[] keyBytes(String uri, DataReferenceResolver resolver, DemuxerOptions options)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -1295,7 +1298,7 @@ public final class HlsDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if the options give no key and the key format is not {@code identity} or
      * the key has no URI
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static SampleAesKey sampleAesKey(HlsPlaylist.Key key, long sequence, DataReferenceResolver resolver,
                                              DemuxerOptions options, Map<String, byte[]> fetched) throws IOException,
@@ -1529,10 +1532,14 @@ public final class HlsDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
      * above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         if (playlistDuration < 0) {
             return -1;
         }
@@ -1542,7 +1549,7 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return merge.read();
+        return guard.call(merge::read);
     }
 
     @Override
@@ -1552,7 +1559,7 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        merge.seek(micros);
+        guard.run(() -> merge.seek(micros));
     }
 
     @Override

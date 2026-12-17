@@ -265,8 +265,9 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * @param strides the row stride of each plane
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
      * @throws IllegalStateException if {@link #MAX_ANCHOR_FRAMES} anchor frames are coded
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encodeAnchor(short[][] planes, int[] strides) {
+    public byte[] encodeAnchor(short[][] planes, int[] strides) throws InterruptedException {
         if (anchors.size() == MAX_ANCHOR_FRAMES) {
             throw new IllegalStateException("a light field holds at most " + MAX_ANCHOR_FRAMES + " anchor frames");
         }
@@ -321,8 +322,9 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * @return the temporal unit: a temporal delimiter, the camera frame header OBU when it was not
      * written since the last anchor frame, and the tile list OBU
      * @throws IllegalStateException if a coded tile exceeds {@link #MAX_TILE_BYTES}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) {
+    public byte[] encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) throws InterruptedException {
         var count = tiles.size();
         var coded = new byte[count][];
         var done = new boolean[count];

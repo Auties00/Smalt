@@ -591,8 +591,6 @@ class StreamToolsTest {
                     }
                 }
                 assertFrames(expected, decodeSmalt(kept, H264DecoderOptions.defaults()), "Smalt, layers to " + top);
-                assertFrames(expected, decodeSmalt(run.packets(), H264DecoderOptions.builder().maxTemporalId(top)
-                        .build()), "Smalt with maxTemporalId " + top);
                 if (Oracle.find(Oracle.Tool.FFMPEG).isPresent()) {
                     var stream = new ByteArrayOutputStream();
                     kept.forEach(packet -> stream.writeBytes(packet.data()));

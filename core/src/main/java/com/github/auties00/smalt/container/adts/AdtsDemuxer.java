@@ -16,6 +16,7 @@ import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
@@ -177,6 +178,8 @@ public final class AdtsDemuxer implements Demuxer {
      */
     private static final int MAX_FRAME_LENGTH = (1 << 13) - 1;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The source read.
      */
@@ -311,7 +314,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AdtsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -325,7 +328,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1034,10 +1037,14 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (audioEnd < 0) {
             throw new UnsupportedOperationException("an ADTS stream of unknown size cannot seek");
         }
@@ -1143,6 +1150,10 @@ public final class AdtsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         while (pending.isEmpty()) {
             if (finished || !readFrame()) {
                 finished = true;
@@ -1187,7 +1198,7 @@ public final class AdtsDemuxer implements Demuxer {
      * inside the frame
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a raw data block position is invalid
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, MediaException.Malformed,
             InterruptedException {

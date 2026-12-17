@@ -53,8 +53,8 @@ import java.util.Optional;
  * <p>A file shows its primary item when it has one, the image HEIF designates for display, and
  * the first frame of its image sequence otherwise. In place of the primary item it shows the
  * first item its alternatives group ({@code altr}) lists before it that is not a thumbnail and
- * that this decoder reconstructs, such as the layered HEVC enhancement of an HEVC or AVC base
- * image; when that item turns out to be corrupt or to use a feature this decoder lacks, the
+ * that this decoder reconstructs, such as a layered HEVC item of more layers than the primary
+ * item; when that item turns out to be corrupt or to use a feature this decoder lacks, the
  * primary item is shown after all. An
  * animation is opened over the sequence whenever the file has an HEVC or AVC color track, and over the
  * primary image as a single frame otherwise.
@@ -173,7 +173,7 @@ public final class HeicFiles {
      */
     private static <X extends Exception, Y extends Exception> HeifStill decodeShown(Input<X, Y, ?> source,
             HeifFile file, HeifItem primary, MediaLimits limits, boolean highBitDepth, Region region)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var shown = shown(file, primary);
         if (shown != primary) {
             try {
@@ -200,9 +200,10 @@ public final class HeicFiles {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var file = HeifFile.parse(source, limits, false);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -260,9 +261,11 @@ public final class HeicFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeItem(Input<X, Y, ?> source,
-            HeifFile file, HeifItem item, ImageDecoderOptions options) throws X, MediaException, Y {
+            HeifFile file, HeifItem item, ImageDecoderOptions options)
+                    throws X, MediaException, Y, InterruptedException {
         return finish(decodeStill(source, file, item, options), options);
     }
 
@@ -427,9 +430,10 @@ public final class HeicFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
-            ImageDecoderOptions options) throws X, MediaException, Y {
+            ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -533,9 +537,10 @@ public final class HeicFiles {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> Optional<DecodedImage> decodeStereoView(Input<X, Y,
-            ?> source, int view, ImageDecoderOptions options) throws X, MediaException, Y {
+            ?> source, int view, ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var file = HeifFile.parse(source, options.limits(), false, options.dataReferences());
         var primary = file.primaryItem();
         if (primary == null) {
@@ -594,7 +599,7 @@ public final class HeicFiles {
      * @return the decoded image and the rectangle of its picture to keep
      */
     private static <X extends Exception, Y extends Exception> Still decodeStill(Input<X, Y, ?> source, HeifFile file,
-            HeifItem primary, ImageDecoderOptions options) throws X, MediaException, Y {
+            HeifItem primary, ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var region = options.region().orElse(null);
         var hinted = ImageRegions.hinted(options);
@@ -809,9 +814,10 @@ public final class HeicFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
-            ImageDecoderOptions options) throws X, MediaException, Y {
+            ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -893,9 +899,10 @@ public final class HeicFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
-            int index, ImageDecoderOptions options) throws X, MediaException, Y {
+            int index, ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var file = HeifFile.parse(source, limits, false, options.dataReferences());
         var foreign = foreign(source, file, limits);

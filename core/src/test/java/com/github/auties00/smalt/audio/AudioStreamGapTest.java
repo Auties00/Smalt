@@ -41,7 +41,7 @@ class AudioStreamGapTest {
 
     /** Decodes packets and returns the output as the integer sample values. */
     static int[] decode(AudioTrack track, AudioStreamDecoderOptions options, List<Packet> packets)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         try (var decoder = AudioStreamDecoder.create(track, options)) {
             for (var packet : packets) {
                 decoder.decode(packet);
@@ -53,7 +53,7 @@ class AudioStreamGapTest {
         }
     }
 
-    static int[] decode(AudioTrack track, List<Packet> packets) throws MediaException {
+    static int[] decode(AudioTrack track, List<Packet> packets) throws MediaException, InterruptedException {
         return decode(track, AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER).build(), packets);
     }
 
@@ -73,7 +73,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("fills a gap between packets in sample timestamps to the sample")
-    void sampleTimestamps() throws MediaException {
+    void sampleTimestamps() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 2001, 1000),
                 packet(4, 1000, 3001, 1000), packet(5, 500, 4501, 500));
@@ -83,7 +83,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("fills a gap in millisecond timestamps and ignores their rounding")
-    void millisecondTimestamps() throws MediaException {
+    void millisecondTimestamps() throws MediaException, InterruptedException {
         // 1024 samples at 44.1 kHz last 23.22 ms, so the rounded timestamps of contiguous packets differ from
         // their sample counts by up to a millisecond either way
         var track = track(44_100, Rational.MILLISECONDS);
@@ -114,7 +114,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("ignores millisecond rounding in timestamps reported in samples and fills a real gap")
-    void millisecondsInSamples() throws MediaException {
+    void millisecondsInSamples() throws MediaException, InterruptedException {
         // Matroska stores milliseconds and reports audio timestamps in samples: 1024-sample packets at 48 kHz
         // start up to 24 samples early or late, so a packet starts up to 48 samples after the one before ends
         var track = track(48_000, Rational.timeBaseOf(48_000));
@@ -143,7 +143,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("keeps the samples joined when the timestamps drift from them in every packet")
-    void drift() throws MediaException {
+    void drift() throws MediaException, InterruptedException {
         // 960-sample packets whose container counts 1024 samples each, so every packet starts 64 samples late
         var track = track(48_000, Rational.timeBaseOf(48_000));
         var packets = new ArrayList<Packet>();
@@ -159,7 +159,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("keeps overlapping packets whole")
-    void overlap() throws MediaException {
+    void overlap() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 1500, 1000),
                 packet(4, 1000, 2500, 1000));
@@ -168,7 +168,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("opens no gap after a single timestamp that jumps back")
-    void backwardGlitch() throws MediaException {
+    void backwardGlitch() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 0, 1000),
                 packet(4, 1000, 3000, 1000), packet(5, 1000, 4000, 1000));
@@ -177,7 +177,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("measures gaps again after timestamps that restart")
-    void restartedTimestamps() throws MediaException {
+    void restartedTimestamps() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 0, 1000),
                 packet(4, 1000, 1000, 1000), packet(5, 1000, 3000, 1000));
@@ -187,7 +187,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("fills the gap of a single timestamp that jumps forward and joins the overlap after it")
-    void forwardGlitch() throws MediaException {
+    void forwardGlitch() throws MediaException, InterruptedException {
         // a forward jump cannot be told from a gap until the next packet, so it is filled
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 5000, 1000),
@@ -198,7 +198,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("places packets without timestamps after the samples before them")
-    void missingTimestamps() throws MediaException {
+    void missingTimestamps() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000),
                 packet(3, 1000, Packet.NO_TIMESTAMP, 1000), packet(4, 1000, 4000, 1000));
@@ -207,7 +207,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("ignores a one-sample difference in a time base finer than the samples")
-    void fineTimeBase() throws MediaException {
+    void fineTimeBase() throws MediaException, InterruptedException {
         // 90 kHz timestamps truncated rather than rounded: 1001 samples at 8 kHz are 11261.25 ticks
         var track = track(8000, new Rational(1, 90_000));
         var packets = new ArrayList<Packet>();
@@ -226,7 +226,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("fills the time of a discarded packet and of a discard start the timestamps keep")
-    void discards() throws MediaException {
+    void discards() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000),
                 packet(3, 1000, 2000, 1000).withFlags(java.util.Set.of(com.github.auties00.smalt.track.PacketFlag.KEY,
@@ -239,7 +239,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("counts the silence toward the declared duration")
-    void declaredDuration() throws MediaException {
+    void declaredDuration() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000)).toBuilder().duration(2500).build();
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000), packet(3, 1000, 3000, 1000));
         assertEquals(List.of("1x1000", "2x1000", "0x500"), runs(decode(track, packets)));
@@ -247,7 +247,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("drops the priming before the silence it reaches")
-    void priming() throws MediaException {
+    void priming() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000)).toBuilder().skipSamples(1500).build();
         var packets = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 2000, 1000), packet(3, 1000, 3000, 1000));
         assertEquals(List.of("0x500", "2x1000", "3x1000"), runs(decode(track, packets)));
@@ -255,7 +255,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("converts the silence to another layout and sample format")
-    void converted() throws MediaException {
+    void converted() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var packets = List.of(packet(16_384, 1000, 0, 1000), packet(16_384, 1000, 1000, 1000),
                 packet(16_384, 1000, 2500, 1000));
@@ -277,7 +277,7 @@ class AudioStreamGapTest {
 
     @Test
     @DisplayName("rejects a gap whose silence exceeds the byte limit")
-    void limit() throws MediaException {
+    void limit() throws MediaException, InterruptedException {
         var track = track(8000, Rational.timeBaseOf(8000));
         var options = AudioStreamDecoderOptions.builder().sampleFormat(SampleFormat.INTEGER)
                 .limits(MediaLimits.builder().maxBytes(1 << 20).build()).build();

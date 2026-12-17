@@ -63,6 +63,12 @@ public final class Av1SvcEncoder implements Av1Engine {
      */
     private int lastSpatialId;
 
+    private Av1RtEncoder savedLast;
+
+    private int savedOrderHint;
+
+    private int savedLastSpatialId;
+
     /**
      * Creates the loop of a picture size.
      *
@@ -166,6 +172,39 @@ public final class Av1SvcEncoder implements Av1Engine {
     }
 
     /**
+     * Keeps the state before a call that codes one picture, for {@link #restore()}.
+     */
+    public void save() {
+        for (var layer : layers) {
+            layer.save();
+        }
+        savedLast = last;
+        savedOrderHint = orderHint;
+        savedLastSpatialId = lastSpatialId;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        for (var layer : layers) {
+            layer.restore();
+        }
+        last = savedLast;
+        orderHint = savedOrderHint;
+        lastSpatialId = savedLastSpatialId;
+    }
+
+    /**
+     * Lets go of what {@link #save()} kept of the references, once the call is complete.
+     */
+    public void release() {
+        for (var layer : layers) {
+            layer.release();
+        }
+    }
+
+    /**
      * Encodes one picture into a temporal unit holding a frame of each spatial layer.
      *
      * @param picture the picture of the top layer's size, chroma format and bit depth, a
@@ -176,7 +215,7 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) throws InterruptedException {
         var out = new ByteArrayOutputStream();
         var base = layers[0];
         var interLayerSlot = -1;

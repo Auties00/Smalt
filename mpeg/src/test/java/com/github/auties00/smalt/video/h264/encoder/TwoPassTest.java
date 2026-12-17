@@ -83,7 +83,7 @@ class TwoPassTest {
 
     /** Runs the first pass over pictures, one frame per time base unit. */
     static H264FirstPassStats firstPass(int width, int height, H264EncoderOptions options,
-                                        List<? extends Picture> pictures) throws MediaException.LimitExceeded {
+                                        List<? extends Picture> pictures) throws MediaException.LimitExceeded, InterruptedException {
         var pass = new H264FirstPass(width, height, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i, 0, false));
@@ -457,7 +457,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("are the same object on every finish")
-        void finishTwice() throws MediaException.LimitExceeded {
+        void finishTwice() throws MediaException.LimitExceeded, InterruptedException {
             var pass = new H264FirstPass(64, 48, base(200_000).build());
             for (var i = 0; i < 5; i++) {
                 pass.add(new VideoFrame(EncoderHarness.synthetic(64, 48, i, 1, 1.0), i, 0, false));
@@ -472,7 +472,7 @@ class TwoPassTest {
         @Test
         @DisplayName("convert other picture representations as the encoder does")
         void rgbInput() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var options = base(200_000).build();
             var yuv = EncoderHarness.sequence(64, 48, 12, 4, 2.0);
             var rgb = new ArrayList<Picture>();
@@ -623,7 +623,7 @@ class TwoPassTest {
 
         @Test
         @DisplayName("the first pass rejects pictures of another size and timestamps that do not increase")
-        void frames() throws MediaException.LimitExceeded {
+        void frames() throws MediaException.LimitExceeded, InterruptedException {
             var pass = new H264FirstPass(64, 48, base(200_000).build());
             assertThrows(IllegalArgumentException.class,
                     () -> pass.add(new VideoFrame(EncoderHarness.synthetic(64, 64, 0, 1, 1.0), 0, 0, false)));

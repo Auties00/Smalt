@@ -31,25 +31,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Covers the in-memory metadata methods: {@link ImageMetadata#read(byte[])}, {@link ImageMetadata#read(byte[],
  * com.github.auties00.smalt.MediaLimits)}, the {@code byte[]} methods of {@link ImageMetadataEditor} and
  * {@link ExifWriter#rewrite(byte[], ExifData)}. Each call goes through a helper whose {@code throws} clause names
- * only {@link MediaException}, which proves at compile time that they declare neither {@link java.io.IOException}
- * nor {@link InterruptedException}; each result equals the one of the {@link MediaSource} methods, and an input cut
+ * only {@link MediaException} and {@link InterruptedException}, which proves at compile time that they do not declare
+ * {@link java.io.IOException}; each result equals the one of the {@link MediaSource} methods, and an input cut
  * short fails as through a source (an exact read past the end being {@link MediaException.Malformed}).
  */
 @DisplayName("image metadata in memory")
 class InMemoryMetadataTest {
-    private static ImageMetadata readInMemory(byte[] image) throws MediaException {
+    private static ImageMetadata readInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadata.read(image);
     }
 
-    private static byte[] applyInMemory(byte[] image, ImageMetadataEdit edit) throws MediaException {
+    private static byte[] applyInMemory(byte[] image, ImageMetadataEdit edit) throws MediaException, InterruptedException {
         return ImageMetadataEditor.apply(image, edit);
     }
 
-    private static byte[] stripLocationInMemory(byte[] image) throws MediaException {
+    private static byte[] stripLocationInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadataEditor.stripLocation(image);
     }
 
-    private static byte[] stripAllInMemory(byte[] image) throws MediaException {
+    private static byte[] stripAllInMemory(byte[] image) throws MediaException, InterruptedException {
         return ImageMetadataEditor.stripAll(image);
     }
 

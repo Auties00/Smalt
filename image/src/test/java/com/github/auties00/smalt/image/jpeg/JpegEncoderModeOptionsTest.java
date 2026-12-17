@@ -213,7 +213,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("an interleaved MCU holds at most 10 blocks")
-        void mcuSize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void mcuSize() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var options = JpegEncoderOptions.builder().samplingFactors(Sampling.of(4, 2), Sampling.of(2, 1),
                     Sampling.of(1, 1)).build();
             assertThrows(IllegalArgumentException.class, () -> JpegEncoder.encode(picture(16, 16), options));
@@ -224,7 +224,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("a lossless restart interval must be a whole number of MCU rows")
-        void losslessRestart() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void losslessRestart() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var picture = picture(10, 6);
             var options = JpegEncoderOptions.ofLossless().toBuilder().restartInterval(15).build();
             assertThrows(IllegalArgumentException.class, () -> JpegEncoder.encode(picture, options));
@@ -233,7 +233,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("the point transform must be below the automatic precision")
-        void automaticPrecision() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void automaticPrecision() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var options = JpegEncoderOptions.builder().lossless(true).pointTransform(8).build();
             assertThrows(IllegalArgumentException.class, () -> JpegEncoder.encode(picture(8, 8), options));
             assertTrue(JpegEncoder.encode(picture(8, 8), options.toBuilder().pointTransform(7).build()).length > 0);
@@ -241,7 +241,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("a progressive bit position beyond 10 needs 12 bits")
-        void bitPosition() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void bitPosition() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var script = JpegEncoderOptions.builder().progressive(true).scanScript(Scan.of(0, 0, 0, 12, 0, 1, 2),
                     Scan.of(0, 0, 12, 11, 0, 1, 2)).build();
             assertThrows(IllegalArgumentException.class, () -> JpegEncoder.encode(picture(8, 8), script));
@@ -263,7 +263,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("YCbCr carries a JFIF segment with the density, the other color spaces an Adobe segment")
-        void headers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void headers() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var picture = picture(20, 12);
             var dpi = JpegEncoder.encode(picture, JpegEncoderOptions.builder().density(PixelDensity.ofDotsPerInch(300, 150))
                     .build());
@@ -294,7 +294,7 @@ class JpegEncoderModeOptionsTest {
 
         @Test
         @DisplayName("a lossless 9-bit YCbCr file of 1x1 components carries an Adobe segment of transform 1")
-        void ninebitLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void ninebitLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var lossless = JpegEncoderOptions.builder().lossless(true).precision(9).chromaFormat(ChromaFormat.YUV444)
                     .density(PixelDensity.ofDotsPerInch(72, 72)).build();
             var jpeg = JpegEncoder.encode(picture(20, 12), lossless);

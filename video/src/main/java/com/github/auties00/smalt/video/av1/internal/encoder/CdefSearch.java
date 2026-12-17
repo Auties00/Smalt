@@ -60,7 +60,7 @@ final class CdefSearch {
      * @param fe the frame, with its reconstruction deblocked
      * @param level the search level, 0 for the quantizer model, 1 (two strengths) to 6 (all 64)
      */
-    static void pick(FilterTarget fe, int level) {
+    static void pick(FilterTarget fe, int level) throws InterruptedException {
         var hdr = fe.header();
         var f = fe.context();
         var mono = fe.layout() == SequenceHeader.LAYOUT_I400;
@@ -90,11 +90,12 @@ final class CdefSearch {
         var rows = fe.sbRows();
         var bands = !fe.parallel() ? 1 : ParallelBands.bands(rows, (long) fe.width() * fe.height() * ns);
         var workers = new Worker[bands];
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var w = new Worker(fe, candidates);
             workers[band] = w;
             var last = ParallelBands.start(band + 1, bands, rows);
             for (var sby = ParallelBands.start(band, bands, rows); sby < last; sby++) {
+                ParallelBands.checkStop();
                 for (var sbx = 0; sbx < fe.sbCols(); sbx++) {
                     var fb = sby * fe.sbCols() + sbx;
                     if (coded[fb]) {

@@ -210,7 +210,7 @@ class JpegGainMapXmpTest {
 
         @Test
         @DisplayName("writes the Ultra HDR description first, in the main packet, with the caller's own after it")
-        void layout() throws MediaException {
+        void layout() throws MediaException, InterruptedException {
             var base = JpegGainMapTest.sdr(32, 32);
             var file = JpegEncoder.encode(base, gainMap(base, false), primaryOptions(primaryXmp()),
                     gainMapOptions(null));
@@ -266,7 +266,7 @@ class JpegGainMapXmpTest {
 
         @Test
         @DisplayName("writes nothing for a packet left with only a stale Extended XMP note")
-        void staleExtendedNote() throws MediaException {
+        void staleExtendedNote() throws MediaException, InterruptedException {
             var base = JpegGainMapTest.sdr(24, 24);
             var gainMap = gainMap(base, false);
             var note = XmpPacket.empty().with(XmpPacket.XMP_NOTE, "HasExtendedXMP",
@@ -326,7 +326,7 @@ class JpegGainMapXmpTest {
 
         @Test
         @DisplayName("writes the same file without packets as with packets holding only Ultra HDR properties")
-        void unchangedWithoutPackets() throws MediaException {
+        void unchangedWithoutPackets() throws MediaException, InterruptedException {
             var base = JpegGainMapTest.sdr(40, 24);
             var gainMap = gainMap(base, true);
             var plain = JpegEncoder.encode(base, gainMap, primaryOptions(null), gainMapOptions(null));
@@ -435,7 +435,7 @@ class JpegGainMapXmpTest {
         @ParameterizedTest(name = "large {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("exiftool reads the caller's properties, the container directory and the hdrgm metadata")
-        void exiftool(boolean large) throws IOException, MediaException {
+        void exiftool(boolean large) throws IOException, MediaException, InterruptedException {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var base = JpegGainMapTest.sdr(64, 48);
             var gainMap = gainMap(base, false);

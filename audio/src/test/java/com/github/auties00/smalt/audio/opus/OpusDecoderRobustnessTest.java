@@ -163,7 +163,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("mixes array and pull calls between packets, with the samples of one form")
-    void arraysAndPolls() throws IOException, MediaException {
+    void arraysAndPolls() throws IOException, MediaException, InterruptedException {
         var packets = OpusVectors.readBit(OpusVectors.directory().resolve("testvector02.bit")).subList(0, 40);
         var head = OpusHead.family0(1, 0, 48000).toBytes();
         try (var pulled = new OpusDecoder(track(head)); var mixed = new OpusDecoder(track(head))) {
@@ -194,7 +194,7 @@ class OpusDecoderRobustnessTest {
 
     @Test
     @DisplayName("a reset gives up the output still due")
-    void resetDiscards() throws MediaException {
+    void resetDiscards() throws MediaException, InterruptedException {
         try (var decoder = new OpusDecoder(track(OpusHead.family0(1, 0, 48000).toBytes()))) {
             assertEquals(48_000, decoder.conceal(48_000));
             assertEquals(5760, decoder.poll().frames());

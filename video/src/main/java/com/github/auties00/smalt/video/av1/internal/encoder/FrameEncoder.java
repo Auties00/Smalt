@@ -254,6 +254,19 @@ final class FrameEncoder implements FilterTarget {
     private final ArrayDeque<RefMvs.Temporal> freeMvs = new ArrayDeque<>();
 
     /**
+     * The buffers of the references replaced since the last frame started, which keep their content until the next one
+     * starts: {@link #restore()} may need them.
+     */
+    private final ArrayDeque<RefFrame> retiredRefs = new ArrayDeque<>();
+
+    private final ArrayDeque<RefMvs.Temporal> retiredMvs = new ArrayDeque<>();
+
+    /**
+     * What {@link #save(boolean)} kept.
+     */
+    private final Checkpoint checkpoint = new Checkpoint();
+
+    /**
      * The segment map storage, kept while segmentation is off.
      */
     private byte[] segmapStore;
@@ -1170,7 +1183,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] encode(Picture in, FrameParams p) {
+    byte[] encode(Picture in, FrameParams p) throws InterruptedException {
         load(in);
         analyze(Integer.MAX_VALUE);
         return encode(p);
@@ -1221,6 +1234,7 @@ final class FrameEncoder implements FilterTarget {
      */
     void installKeyFrame(Av1Picture recon, FrameHeader hdr) {
         Arrays.fill(resampledFrom, null);
+        reuseRetired();
         var padded = freeRefs.isEmpty() ? new RefFrame() : freeRefs.pop();
         padded.build(recon, recon.w, recon.h, lastThreads);
         padded.orderHint = hdr.frameOffset;
@@ -1229,7 +1243,7 @@ final class FrameEncoder implements FilterTarget {
             var old = slotRef[i];
             slotRef[i] = padded;
             if (old != null && old != padded && !held(old)) {
-                freeRefs.push(old);
+                retiredRefs.push(old);
             }
             if (refPic[i] != null) {
                 refPic[i].release();
@@ -1280,7 +1294,7 @@ final class FrameEncoder implements FilterTarget {
                 return;
             }
         }
-        freeMvs.push(mvs);
+        retiredMvs.push(mvs);
     }
 
     /**
@@ -1318,6 +1332,44 @@ final class FrameEncoder implements FilterTarget {
         } catch (MediaException.LimitExceeded exception) {
             throw new AssertionError("the constructor checked this geometry against the same limits", exception);
         }
+    }
+
+    /**
+     * Keeps the state before a frame is loaded and coded, for {@link #restore()}.
+     *
+     * @param references whether the frame may be {@linkplain #commit() committed} before the caller is done, so that
+     * the references are kept too, until {@link #restore()} or {@link #release()}
+     */
+    void save(boolean references) {
+        checkpoint.save(references);
+    }
+
+    /**
+     * Goes back to the state {@link #save(boolean)} kept, when the frame is given up.
+     */
+    void restore() {
+        checkpoint.restore();
+    }
+
+    /**
+     * Keeps the samples of the reused pictures a frame is coded into as well, for {@link #restoreSamples()}.
+     */
+    void saveSamples() {
+        pool.save();
+    }
+
+    /**
+     * Puts the reused pictures back as they were at {@link #saveSamples()}, after {@link #restore()}.
+     */
+    void restoreSamples() {
+        pool.restore();
+    }
+
+    /**
+     * Lets go of the references {@link #save(boolean)} kept.
+     */
+    void release() {
+        checkpoint.release();
     }
 
     /**
@@ -1407,7 +1459,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] encode(FrameParams p) {
+    byte[] encode(FrameParams p) throws InterruptedException {
         var data = code(p);
         commit();
         return data;
@@ -1421,10 +1473,50 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      */
-    byte[] code(FrameParams p) {
+    byte[] code(FrameParams p) throws InterruptedException {
         if (pending != null) {
             discard();
         }
+        reuseRetired();
+        var mvs = f.mvs;
+        var coded = false;
+        try {
+            var data = codeFrame(p);
+            coded = true;
+            return data;
+        } finally {
+            if (!coded) {
+                abandon(mvs);
+            }
+        }
+    }
+
+    /**
+     * Releases the pictures of a frame whose coding stopped, which leaves the references as they are.
+     *
+     * @param mvs the motion vector buffer the frame started with, or {@code null}
+     */
+    private void abandon(RefMvs.Temporal mvs) {
+        if (f.cur != null) {
+            discard();
+        }
+        if (mvs == null && f.mvs != null) {
+            freeMvs.push(f.mvs);
+            f.mvs = null;
+        }
+    }
+
+    /**
+     * Makes the buffers of the references that earlier frames replaced free for the next frame.
+     */
+    private void reuseRetired() {
+        freeRefs.addAll(retiredRefs);
+        retiredRefs.clear();
+        freeMvs.addAll(retiredMvs);
+        retiredMvs.clear();
+    }
+
+    private byte[] codeFrame(FrameParams p) throws InterruptedException {
         this.params = p;
         if (p.goodSpeed > 0) {
             if (speed.goodLevel != Math.clamp(p.goodSpeed, 2, 6)) {
@@ -1461,50 +1553,53 @@ final class FrameEncoder implements FilterTarget {
         var rows = hdr.tilingRows;
         var bands = Math.min(cols, threads);
         rowParallel = hdr.isInterOrSwitch() && (good || (threads > 1 && f.sbh > 1));
-        ParallelBands.Pending<Void, RuntimeException> replay = null;
+        ParallelBands.InterruptiblePending<Void, RuntimeException> replay = null;
         deblockedInLoop = false;
         deferCdef = good;
         if (good) {
             encodeGood(hdr, threads, sizes, data);
         } else if (rowParallel) {
             replay = encodeRows(hdr, threads, sizes, data);
-        } else if (bands <= 1) {
-            for (var i = 0; i < nTiles; i++) {
-                sizes[i] = tiles[i].encode(i / cols, i % cols);
-                data[i] = tiles[i].ec.buffer();
-            }
-        } else {
-            ParallelBands.run(bands, band -> {
-                for (var col = band; col < cols; col += bands) {
-                    for (var row = 0; row < rows; row++) {
-                        var i = row * cols + col;
-                        sizes[i] = tiles[i].encode(row, col);
+        }
+        var replayed = replay == null;
+        try {
+            if (!good && !rowParallel) {
+                if (bands <= 1) {
+                    for (var i = 0; i < nTiles; i++) {
+                        sizes[i] = tiles[i].encode(i / cols, i % cols);
                         data[i] = tiles[i].ec.buffer();
                     }
+                } else {
+                    ParallelBands.runInterruptibly(bands, band -> {
+                        for (var col = band; col < cols; col += bands) {
+                            for (var row = 0; row < rows; row++) {
+                                var i = row * cols + col;
+                                sizes[i] = tiles[i].encode(row, col);
+                                data[i] = tiles[i].ec.buffer();
+                            }
+                        }
+                    });
                 }
-            });
-        }
-        filterTask.f = f;
-        var filtered = false;
-        try {
+            }
+            filterTask.f = f;
             if (good) {
                 deferCdef = false;
             } else if (f.haveTt) {
                 filterRows(threads);
             } else {
                 for (var sby = 0; sby < f.sbh; sby++) {
+                    ParallelBands.checkStop();
                     EncoderBridge.filterSbrow(filterTask, f, sby);
                 }
             }
-            filtered = true;
-        } finally {
             if (replay != null) {
-                // a failure of the filters propagates; the follower only has to end before the frame is given up
-                if (filtered) {
-                    replay.join();
-                } else {
-                    replay.cancel();
-                }
+                replay.join();
+                replayed = true;
+            }
+        } finally {
+            if (!replayed) {
+                // a failure before the join leaves the follower coding the symbols of the rows: stop and join it
+                replay.cancel();
             }
         }
         if (f.resized()) {
@@ -1576,7 +1671,9 @@ final class FrameEncoder implements FilterTarget {
      * @param data receives the coded bytes of each tile
      * @return the handle of the follower
      */
-    private ParallelBands.Pending<Void, RuntimeException> encodeRows(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
+    private ParallelBands.InterruptiblePending<Void, RuntimeException> encodeRows(FrameHeader hdr, int threads,
+                                                                          int[] sizes, byte[][] data)
+                                                                                  throws InterruptedException {
         var cols = hdr.tilingCols;
         var units = 0;
         for (var tileRow = 0; tileRow < hdr.tilingRows; tileRow++) {
@@ -1660,7 +1757,7 @@ final class FrameEncoder implements FilterTarget {
      * @param sizes receives the coded size of each tile
      * @param data receives the coded bytes of each tile
      */
-    private void encodeGood(FrameHeader hdr, int threads, int[] sizes, byte[][] data) {
+    private void encodeGood(FrameHeader hdr, int threads, int[] sizes, byte[][] data) throws InterruptedException {
         var cols = hdr.tilingCols;
         var units = layoutUnits(hdr);
         var participants = Math.min(threads, units);
@@ -1684,6 +1781,7 @@ final class FrameEncoder implements FilterTarget {
         Arrays.fill(sbCdef, 0);
         LoopFilterSearch.pick(this, params.loopFilterSearch);
         for (var sby = 0; sby < f.sbh; sby++) {
+            ParallelBands.checkStop();
             EncoderBridge.deblockSbrow(f, sby);
         }
         deblockedInLoop = true;
@@ -1822,8 +1920,9 @@ final class FrameEncoder implements FilterTarget {
      *
      * @param threads the most threads to use
      */
-    private void filterRows(int threads) {
+    private void filterRows(int threads) throws InterruptedException {
         for (var sby = 0; !deblockedInLoop && sby < f.sbh; sby++) {
+            ParallelBands.checkStop();
             EncoderBridge.deblockSbrow(f, sby);
         }
         if (!f.seqHdr.cdef) {
@@ -1838,11 +1937,12 @@ final class FrameEncoder implements FilterTarget {
             }
             filterTasks = grown;
         }
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var t = filterTasks[band];
             t.f = f;
             var last = ParallelBands.start(band + 1, bands, rows);
             for (var sby = ParallelBands.start(band, bands, rows); sby < last; sby++) {
+                ParallelBands.checkStop();
                 EncoderBridge.cdefSbrow(t, f, sby);
             }
         });
@@ -2256,7 +2356,7 @@ final class FrameEncoder implements FilterTarget {
                 var old = slotRef[i];
                 slotRef[i] = padded;
                 if (old != null && old != padded && !held(old)) {
-                    freeRefs.push(old);
+                    retiredRefs.push(old);
                 }
                 if (refPic[i] != null) {
                     refPic[i].release();
@@ -2399,6 +2499,7 @@ final class FrameEncoder implements FilterTarget {
      * Releases the reference pictures.
      */
     void close() {
+        release();
         for (var i = 0; i < SLOTS; i++) {
             if (refPic[i] != null) {
                 refPic[i].release();
@@ -2406,6 +2507,176 @@ final class FrameEncoder implements FilterTarget {
             }
             refHdr[i] = null;
             refCdf[i] = null;
+        }
+    }
+
+    /**
+     * The state of the encoder before a frame. The frame writes into buffers of its own until it is committed.
+     */
+    private final class Checkpoint {
+        private Av1Picture source;
+
+        private Av1Picture lastSource;
+
+        private CyclicRefresh cyclicRefresh;
+
+        private long frameSourceSad;
+
+        private long avgSourceSad;
+
+        private boolean highSourceSad;
+
+        private int avgFrameLowMotion;
+
+        private int framesSinceGolden;
+
+        private int lastThreads;
+
+        private int grainSeed;
+
+        private FrameTiming timing;
+
+        /**
+         * The motion vector rows of {@link #f} and of {@link #tileMvs} after the first.
+         */
+        private RefMvs.Frame[] rows = new RefMvs.Frame[0];
+
+        private RefMvs.Frame[] tileMvs = new RefMvs.Frame[0];
+
+        private final ArrayList<RefFrame> freeRefs = new ArrayList<>();
+
+        private final ArrayList<RefMvs.Temporal> freeMvs = new ArrayList<>();
+
+        /**
+         * Whether the references are kept; the fields after this one hold them.
+         */
+        private boolean references;
+
+        private final Av1Picture[] refPic = new Av1Picture[SLOTS];
+
+        private final FrameHeader[] refHdr = new FrameHeader[SLOTS];
+
+        /**
+         * The symbol contexts of each slot, or {@code null} for a slot without them.
+         */
+        private final char[][] refCdf = new char[SLOTS][];
+
+        private final char[][] cdfStore = new char[SLOTS][];
+
+        private final int[] refOrderHint = new int[SLOTS];
+
+        private final RefFrame[] slotRef = new RefFrame[SLOTS];
+
+        private final RefMvs.Temporal[] slotMvs = new RefMvs.Temporal[SLOTS];
+
+        private final int[][] slotRefPoc = new int[SLOTS][7];
+
+        private void save(boolean references) {
+            source = FrameEncoder.this.source;
+            lastSource = FrameEncoder.this.lastSource;
+            cyclicRefresh = FrameEncoder.this.cyclicRefresh;
+            frameSourceSad = FrameEncoder.this.frameSourceSad;
+            avgSourceSad = FrameEncoder.this.avgSourceSad;
+            highSourceSad = FrameEncoder.this.highSourceSad;
+            avgFrameLowMotion = FrameEncoder.this.avgFrameLowMotion;
+            framesSinceGolden = FrameEncoder.this.framesSinceGolden;
+            lastThreads = FrameEncoder.this.lastThreads;
+            grainSeed = FrameEncoder.this.grainSeed;
+            timing = FrameEncoder.this.timing == null ? null : FrameEncoder.this.timing.clone();
+            tileMvs = FrameEncoder.this.tileMvs;
+            var count = Math.max(1, tileMvs.length);
+            if (rows.length != count) {
+                rows = new RefMvs.Frame[count];
+                for (var i = 0; i < count; i++) {
+                    rows[i] = new RefMvs.Frame();
+                }
+            }
+            for (var i = 0; i < count; i++) {
+                rows[i].copyRows(i == 0 ? f.rf : tileMvs[i]);
+            }
+            reuseRetired();
+            freeRefs.clear();
+            freeRefs.addAll(FrameEncoder.this.freeRefs);
+            freeMvs.clear();
+            freeMvs.addAll(FrameEncoder.this.freeMvs);
+            release();
+            this.references = references;
+            for (var i = 0; references && i < SLOTS; i++) {
+                refPic[i] = FrameEncoder.this.refPic[i] == null ? null : FrameEncoder.this.refPic[i].retain();
+                refHdr[i] = FrameEncoder.this.refHdr[i];
+                refCdf[i] = null;
+                if (FrameEncoder.this.refCdf[i] != null) {
+                    if (cdfStore[i] == null) {
+                        cdfStore[i] = new char[Cdf.SIZE];
+                    }
+                    System.arraycopy(FrameEncoder.this.refCdf[i], 0, cdfStore[i], 0, Cdf.SIZE);
+                    refCdf[i] = cdfStore[i];
+                }
+                refOrderHint[i] = FrameEncoder.this.refOrderHint[i];
+                slotRef[i] = FrameEncoder.this.slotRef[i];
+                slotMvs[i] = FrameEncoder.this.slotMvs[i];
+                System.arraycopy(FrameEncoder.this.slotRefPoc[i], 0, slotRefPoc[i], 0, 7);
+            }
+        }
+
+        private void restore() {
+            if (pending != null) {
+                discard();
+            }
+            FrameEncoder.this.source = source;
+            FrameEncoder.this.lastSource = lastSource;
+            FrameEncoder.this.cyclicRefresh = cyclicRefresh;
+            FrameEncoder.this.frameSourceSad = frameSourceSad;
+            FrameEncoder.this.avgSourceSad = avgSourceSad;
+            FrameEncoder.this.highSourceSad = highSourceSad;
+            FrameEncoder.this.avgFrameLowMotion = avgFrameLowMotion;
+            FrameEncoder.this.framesSinceGolden = framesSinceGolden;
+            FrameEncoder.this.lastThreads = lastThreads;
+            FrameEncoder.this.grainSeed = grainSeed;
+            FrameEncoder.this.timing = timing;
+            FrameEncoder.this.tileMvs = tileMvs;
+            for (var i = 0; i < rows.length; i++) {
+                (i == 0 ? f.rf : tileMvs[i]).copyRows(rows[i]);
+            }
+            // what the frames given up replaced is in use again, here or in the encoder of another spatial layer
+            retiredRefs.clear();
+            FrameEncoder.this.freeRefs.clear();
+            FrameEncoder.this.freeRefs.addAll(freeRefs);
+            retiredMvs.clear();
+            FrameEncoder.this.freeMvs.clear();
+            FrameEncoder.this.freeMvs.addAll(freeMvs);
+            if (!references) {
+                return;
+            }
+            references = false;
+            for (var i = 0; i < SLOTS; i++) {
+                if (FrameEncoder.this.refPic[i] != null) {
+                    FrameEncoder.this.refPic[i].release();
+                }
+                FrameEncoder.this.refPic[i] = refPic[i];
+                refPic[i] = null;
+                FrameEncoder.this.refHdr[i] = refHdr[i];
+                FrameEncoder.this.refCdf[i] = null;
+                if (refCdf[i] != null) {
+                    System.arraycopy(refCdf[i], 0, refCdfStore[i], 0, Cdf.SIZE);
+                    FrameEncoder.this.refCdf[i] = refCdfStore[i];
+                }
+                FrameEncoder.this.refOrderHint[i] = refOrderHint[i];
+                FrameEncoder.this.slotRef[i] = slotRef[i];
+                FrameEncoder.this.slotMvs[i] = slotMvs[i];
+                System.arraycopy(slotRefPoc[i], 0, FrameEncoder.this.slotRefPoc[i], 0, 7);
+            }
+            Arrays.fill(resampledFrom, null);
+        }
+
+        private void release() {
+            for (var i = 0; references && i < SLOTS; i++) {
+                if (refPic[i] != null) {
+                    refPic[i].release();
+                    refPic[i] = null;
+                }
+            }
+            references = false;
         }
     }
 }

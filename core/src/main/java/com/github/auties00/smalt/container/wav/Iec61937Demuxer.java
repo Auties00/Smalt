@@ -384,7 +384,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     Iec61937Demuxer(MediaSource source, long dataStart, long dataEnd, MediaLimits limits, Start start)
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
@@ -438,7 +438,7 @@ final class Iec61937Demuxer implements Demuxer {
          * @param track the track as described
          * @return the refined track
          */
-        AudioTrack refine(AudioTrack track) {
+        AudioTrack refine(AudioTrack track) throws InterruptedException {
             return codec == Codec.AAC && AacExtensions.mayRefine(track) ? AacExtensions.refine(track, firstUnit) : track;
         }
     }
@@ -450,7 +450,7 @@ final class Iec61937Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the first bursts do not carry a valid access unit
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private Description describe() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {

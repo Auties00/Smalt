@@ -36,6 +36,7 @@ import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.io.Input;
@@ -295,7 +296,7 @@ public final class Containers {
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Demuxer openDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openDemuxer(source, DemuxerOptions.defaults());
@@ -313,11 +314,12 @@ public final class Containers {
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException.LimitExceeded if a size, count or nesting the container declares exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         return open(source, options);
     }
 
@@ -330,7 +332,7 @@ public final class Containers {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the content is not a recognized container
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Demuxer open(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {

@@ -127,7 +127,7 @@ class JpegEncodingTest {
         @MethodSource("baselineFrames")
         @DisplayName("writes the baseline writer's bytes for RGB and planar input")
         void equalsBaselineWriter(int width, int height, ChromaFormat format, boolean optimize, int restart)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var options = JpegEncoderOptions.builder().quality(83).chromaQuality(61).chromaFormat(format)
                     .optimizeHuffman(optimize).restartInterval(restart).build();
             for (var picture : List.<Picture>of(rgba(width, height, width * 31L + height), yuv(width, height,
@@ -139,7 +139,7 @@ class JpegEncodingTest {
 
         @Test
         @DisplayName("narrows 16-bit pictures to 8 bits as the baseline writer does")
-        void sixteenBit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void sixteenBit() throws Exception {
             var options = JpegEncoderOptions.ofQuality(90);
             var picture = rgba16(45, 31, 3);
             assertArrayEquals(JpegEncoding.encode(picture, options, true), JpegEncoding.encode(picture, options, false));
@@ -382,7 +382,7 @@ class JpegEncodingTest {
         // of one MCU row. Without its COM segment the stream is exactly what the encoder writes for its samples.
         @Test
         @DisplayName("is what the arithmetic lossless encoder writes for its samples, byte for byte")
-        void reencoded() throws IOException {
+        void reencoded() throws IOException, InterruptedException {
             var expected = withoutComments(entry("T83_process15/P1.JPG"));
             var layout = new FrameLayout(255, 257, 8, true, ColorSpace.CMYK, new int[]{200, 150, 100, 50},
                     new int[]{1, 1, 3, 1}, new int[]{1, 2, 1, 4}, new int[4], new int[]{0, 1, 2, 3});
@@ -449,7 +449,7 @@ class JpegEncodingTest {
 
     @Test
     @DisplayName("encodes random combinations of settings and pictures into files the decoder reads back")
-    void randomSettings() throws IOException, MediaException, InterruptedException {
+    void randomSettings() throws Exception {
         var random = new Random(20261022);
         var spaces = ColorSpace.values();
         for (var round = 0; round < 400; round++) {
@@ -527,7 +527,7 @@ class JpegEncodingTest {
 
     @Test
     @DisplayName("names the frame process in the SOF marker")
-    void processMarkers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void processMarkers() throws Exception {
         var picture = rgba(40, 20, 1);
         var cases = new Object[][]{
                 {JpegEncoderOptions.defaults(), 0xC0},

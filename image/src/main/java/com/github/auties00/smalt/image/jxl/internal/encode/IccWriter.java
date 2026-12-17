@@ -18,8 +18,9 @@ final class IccWriter {
      *
      * @param w the output
      * @param icc the profile bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void write(JxlBitWriter w, byte[] icc) {
+    static void write(JxlBitWriter w, byte[] icc) throws InterruptedException {
         var encoded = encode(icc);
         w.writeU64(encoded.length);
         var tokens = new Tokens(encoded.length);

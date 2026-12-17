@@ -149,7 +149,7 @@ class WebpLosslessEncoderTest {
     @MethodSource("cwebpMatrix")
     @DisplayName("writes the same bytes as cwebp -lossless")
     void identicalToCwebp(Source source, int method, int quality, boolean exact) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded {
+            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = source.png();
         var out = WebpTestSupport.scratchPath("cwebp-ll-" + source + "-m" + method + "-q" + quality + (exact ? "-exact" : "") + ".webp");
@@ -167,7 +167,7 @@ class WebpLosslessEncoderTest {
     @ParameterizedTest(name = "method {0}")
     @ValueSource(ints = {0, 2, 4, 6})
     @DisplayName("stays within 10% of cwebp -lossless at equal method on a 320x240 frame")
-    void sizeVsCwebp(int method) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+    void sizeVsCwebp(int method) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = Fixtures.testImage("png", 320, 240, List.of("-pix_fmt", "rgba"));
         var picture = RgbaPicture.of(320, 240, 320 * 4, Oracle.decodeVideo(png, "rgba", 1), true);
@@ -268,7 +268,7 @@ class WebpLosslessEncoderTest {
     class Container {
         @Test
         @DisplayName("writes a simple VP8L file by default")
-        void simple() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void simple() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = WebpEncoder.encode(random(9, 7, 1, true), WebpEncoderOptions.lossless());
             var chunks = WebpStructure.validate(file);
             assertEquals(List.of("VP8L"), chunks.stream().map(WebpStructure.RawChunk::tag).toList());
@@ -292,7 +292,7 @@ class WebpLosslessEncoderTest {
 
         @Test
         @DisplayName("is described consistently by webpmux -info")
-        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+        void webpmux() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = WebpEncoder.encode(random(9, 7, 1, true), WebpEncoderOptions.lossless().toBuilder()
                     .extendedFormat(true).build());
             var path = WebpTestSupport.scratch("ll-extended.webp", file);

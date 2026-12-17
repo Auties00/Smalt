@@ -291,7 +291,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the AVIF gain map target: AVIF files with a tmap item that Smalt writes")
-    void gainMaps() throws IOException, MediaException {
+    void gainMaps() throws IOException, MediaException, InterruptedException {
         var base = com.github.auties00.smalt.image.RgbaPicture.allocate(24, 16, false);
         var bright = com.github.auties00.smalt.image.Rgba16Picture.allocate(24, 16, false);
         for (var i = 0; i < 24 * 16; i++) {

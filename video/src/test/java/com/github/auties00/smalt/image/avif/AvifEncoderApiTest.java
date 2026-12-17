@@ -151,7 +151,7 @@ class AvifEncoderApiTest {
     @Test
     @DisplayName("channel pictures are coded as their RGBA conversion of their own depth")
     void channelPictures() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var cmyk = com.github.auties00.smalt.image.Channel8Picture.allocate(24, 16,
                 com.github.auties00.smalt.image.PixelLayout.CMYK);
         var deep = com.github.auties00.smalt.image.Channel16Picture.allocate(24, 16,

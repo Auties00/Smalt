@@ -181,6 +181,16 @@ public final class Av1Decoder implements VideoDecoder {
     private boolean closed;
 
     /**
+     * The packet the decoding context is still to take, or {@code null}.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the end of the stream is still to be passed on to the decoding context.
+     */
+    private boolean ending;
+
+    /**
      * The information of the frame polled last, or {@code null} before the first.
      */
     private Av1FrameInfo frameInfo;
@@ -192,8 +202,9 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Av1Decoder(VideoTrack track) throws MediaException {
+    public Av1Decoder(VideoTrack track) throws MediaException, InterruptedException {
         this(track, Av1DecoderOptions.defaults());
     }
 
@@ -206,8 +217,9 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException {
+    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.AV1) {
@@ -251,17 +263,35 @@ public final class Av1Decoder implements VideoDecoder {
      * earlier units whose decoding completed.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
-        try (var _ = ParallelBands.operation(operation)) {
-            var data = packet.data();
-            context.submit(data, 0, data.length, packet.pts(), packet.duration());
-        }
+        ParallelBands.checkStop();
+        submitted = packet;
         output.open();
+    }
+
+    /**
+     * Passes the packet or the end of the stream that is due on to the decoding context: the first poll after
+     * {@link #decode(Packet)} or {@link #finish()} does it, so that an interrupt of the work leaves it due for the
+     * next poll, which resumes it where it stopped.
+     *
+     * @throws InterruptedException if the thread is interrupted; what is not passed on stays due
+     */
+    private void feed() throws InterruptedException {
+        if (submitted != null) {
+            var data = submitted.data();
+            context.submit(data, 0, data.length, submitted.pts(), submitted.duration());
+            submitted = null;
+        }
+        if (ending) {
+            context.finish();
+            ending = false;
+        }
     }
 
     /**
@@ -272,14 +302,22 @@ public final class Av1Decoder implements VideoDecoder {
      * frame of an earlier unit that became due is corrupt, or a tile list of the unit uses an anchor
      * frame whose size, chroma format or bit depth differs from the camera frame's
      * @throws MediaException.LimitExceeded if a frame exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         checkOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
         try (var _ = ParallelBands.operation(operation)) {
+            try {
+                feed();
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
             var decoded = context.next();
             if (decoded == null) {
                 return null;
@@ -300,14 +338,14 @@ public final class Av1Decoder implements VideoDecoder {
      * <p>With a frame delay above 1 the frames of the last units become due, which this call finishes decoding.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         checkOpen();
         output.requireDrained();
-        try (var _ = ParallelBands.operation(operation)) {
-            context.finish();
-        }
+        ParallelBands.checkStop();
+        ending = true;
         output.open();
     }
 

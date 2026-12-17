@@ -20,7 +20,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
  * not have, is the overshoot branch of its two-pass recode loop ({@code av1/encoder/rc_utils.h})
  * restricted to key frames: a key frame several times its target starves the frames after it.
  */
-final class RateControl {
+final class RateControl implements Cloneable {
     /**
      * The smallest number of bits a frame is assumed to cost.
      */
@@ -258,7 +258,7 @@ final class RateControl {
     /**
      * The coded shares of the boosted segments of the last frame.
      */
-    private final double[] weights = new double[2];
+    private double[] weights = new double[2];
 
     /**
      * The number of temporal layers of the stream, which scales the first key frame's target.
@@ -297,6 +297,20 @@ final class RateControl {
      * The largest quantizer index a key frame recode may use ({@code top_index}).
      */
     private int recodeHigh;
+
+    /**
+     * {@return a copy of the state, to go back to when a frame is given up; it shares the cyclic refresh}
+     */
+    @Override
+    protected RateControl clone() {
+        try {
+            var copy = (RateControl) super.clone();
+            copy.weights = weights.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
 
     /**
      * Creates a rate control.

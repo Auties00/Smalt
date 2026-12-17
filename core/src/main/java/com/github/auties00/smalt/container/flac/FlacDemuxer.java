@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
@@ -120,6 +121,8 @@ public final class FlacDemuxer implements Demuxer {
      * The result of a strict frame scan that found no confirming boundary.
      */
     private static final long UNCONFIRMED = -2;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source being read.
@@ -272,7 +275,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public FlacDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -287,7 +290,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the stream is not FLAC or its metadata is corrupt
      * @throws MediaException.LimitExceeded if a metadata block or the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public FlacDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -415,6 +418,10 @@ public final class FlacDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         return nextFrame();
     }
 
@@ -536,10 +543,14 @@ public final class FlacDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the size of the source is unknown or the stream holds no frame
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }
@@ -722,7 +733,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no frame is found within the search window
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private long findFirstFrame(long position) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -816,7 +827,7 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.Malformed if no boundary is found within the largest possible frame size and the audio
      * continues past it
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private long scanFrame(boolean strict) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {

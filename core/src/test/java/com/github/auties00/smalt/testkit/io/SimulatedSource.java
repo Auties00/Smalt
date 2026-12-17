@@ -76,6 +76,7 @@ public final class SimulatedSource implements MediaSource {
     private final AtomicInteger closes = new AtomicInteger();
     private final AtomicInteger readsAfterClose = new AtomicInteger();
     private volatile long failArmed;
+    private volatile boolean interruptArmed;
 
     private SimulatedSource(byte[] data, boolean sized, Chunking chunking, long seed, long failAt, boolean permanent) {
         this.data = Objects.requireNonNull(data, "data");
@@ -155,9 +156,19 @@ public final class SimulatedSource implements MediaSource {
     }
 
     /**
-     * Cancels a fault armed by {@link #failNextRead()} that no read has consumed yet.
+     * Makes the next counted read throw {@link InterruptedException} once, as if the thread had been interrupted while
+     * it waited for the source.
+     */
+    public void interruptNextRead() {
+        interruptArmed = true;
+    }
+
+    /**
+     * Cancels a fault armed by {@link #failNextRead()}, or an interrupt armed by {@link #interruptNextRead()}, that no
+     * read has consumed yet.
      */
     public void disarm() {
+        interruptArmed = false;
         if (!permanent) {
             failArmed = -1;
         }
@@ -169,7 +180,7 @@ public final class SimulatedSource implements MediaSource {
     }
 
     @Override
-    public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault {
+    public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault, InterruptedException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (position < 0) {
             throw new IndexOutOfBoundsException("negative position " + position);
@@ -181,6 +192,10 @@ public final class SimulatedSource implements MediaSource {
             return 0;
         }
         var index = reads.getAndIncrement();
+        if (interruptArmed) {
+            interruptArmed = false;
+            throw new InterruptedException("injected interrupt at read " + index);
+        }
         var armed = failArmed;
         if (armed >= 0 && (index == armed || permanent && index > armed)) {
             if (!permanent) {

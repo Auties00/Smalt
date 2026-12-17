@@ -62,7 +62,7 @@ public final class Vp9FirstPassRunner {
      * @param source the picture, of the pass's size and chroma format, or 4:4:4 for 4:4:0
      * @param durationTicks the picture's duration in {@link Vp9RtEncoder#TICKS_PER_SECOND} ticks
      */
-    public void add(YuvPicture source, long durationTicks) {
+    public void add(YuvPicture source, long durationTicks) throws InterruptedException {
         picture.copyFrom(source, threads);
         measure(durationTicks);
     }
@@ -74,7 +74,7 @@ public final class Vp9FirstPassRunner {
      * 4:4:0
      * @param durationTicks the picture's duration in ticks
      */
-    public void add(Yuv16Picture source, long durationTicks) {
+    public void add(Yuv16Picture source, long durationTicks) throws InterruptedException {
         picture.copyFrom(source, threads);
         measure(durationTicks);
     }
@@ -84,7 +84,7 @@ public final class Vp9FirstPassRunner {
      *
      * @param durationTicks the picture's duration in ticks
      */
-    private void measure(long durationTicks) {
+    private void measure(long durationTicks) throws InterruptedException {
         if ((count + 1) * FIELDS > records.length) {
             records = Arrays.copyOf(records, records.length * 2);
         }

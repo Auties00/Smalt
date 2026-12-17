@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.aac.internal.EncoderMetadata;
 import com.github.auties00.smalt.audio.aac.internal.drc.UniDrcWriter;
 import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -300,9 +301,10 @@ public final class AacEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -311,6 +313,7 @@ public final class AacEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + options.sampleRate() + " Hz " + options.layout().speakers());
         }
+        ParallelBands.checkStop();
         var planes = input.planes();
         var offset = 0;
         var remaining = input.frames();
@@ -329,7 +332,8 @@ public final class AacEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -337,9 +341,12 @@ public final class AacEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * <p>The encoder accepts no further input.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

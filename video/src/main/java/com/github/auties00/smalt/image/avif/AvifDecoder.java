@@ -155,7 +155,7 @@ public final class AvifDecoder {
      * @throws MediaException.Malformed   if the file structure is invalid or truncated
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
@@ -175,8 +175,9 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the
      * {@linkplain MediaLimits#DEFAULT default limits}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return AvifFiles.probe(Input.of(source), MediaLimits.DEFAULT);
@@ -194,7 +195,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException            if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -210,9 +211,10 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -236,7 +238,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported   if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -263,8 +265,10 @@ public final class AvifDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -282,7 +286,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source)
@@ -312,7 +316,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -332,9 +336,11 @@ public final class AvifDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source)
+            throws MediaException, InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -354,9 +360,10 @@ public final class AvifDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -374,7 +381,7 @@ public final class AvifDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source)
             throws IOException, MediaException, InterruptedException {
@@ -396,7 +403,7 @@ public final class AvifDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {
@@ -414,8 +421,10 @@ public final class AvifDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or ends early
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -429,9 +438,10 @@ public final class AvifDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or ends early
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
@@ -452,7 +462,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index)
@@ -476,7 +486,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -502,9 +512,11 @@ public final class AvifDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index)
+            throws MediaException, InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -525,9 +537,11 @@ public final class AvifDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
-                                                    ImageDecoderOptions options) throws MediaException {
+                                                    ImageDecoderOptions options)
+                                                            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         DecodedImage image;
@@ -565,7 +579,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException            if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source)
@@ -591,7 +605,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported   if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -613,7 +627,7 @@ public final class AvifDecoder {
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -650,7 +664,7 @@ public final class AvifDecoder {
      * @throws MediaException.Unsupported if the image the file shows has a coding no artifact at hand decodes
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static PageReader openPages(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {

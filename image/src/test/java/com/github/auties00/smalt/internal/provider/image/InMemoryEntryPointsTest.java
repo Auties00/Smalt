@@ -58,8 +58,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Covers the {@link MemoryMediaSource} overloads of the decoder entry points beyond probe and decode (gain maps, the
  * JPEG XT image, auxiliary images, JPEG XL previews, boxes, float planes and JPEG reconstruction, PNG ancillary
  * chunks, GIF plain texts, icon entries), of {@link JpegTransforms} and of {@link JxlEncoder#recompressJpeg}. Each
- * call goes through a helper whose {@code throws} clause names only {@link MediaException}, which proves at compile
- * time that the in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each
+ * call goes through a helper whose {@code throws} clause names only {@link MediaException} and
+ * {@link InterruptedException}, which proves at compile time that the in-memory path does not declare
+ * {@link java.io.IOException}; each
  * result is compared with the one of the {@link MediaSource} path (a source of static type {@link MediaSource}, so
  * that the source overload is called), and an input cut short is {@link MediaException.Malformed}.
  */
@@ -149,43 +150,43 @@ class InMemoryEntryPointsTest {
     @Nested
     @DisplayName("JPEG decoder")
     class Jpeg {
-        private static byte[] ultraHdr() throws MediaException {
+        private static byte[] ultraHdr() throws MediaException, InterruptedException {
             return JpegEncoder.encode(photo(64, 48, 1), sampleGainMap(32, 24));
         }
 
-        private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException {
+        private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JpegDecoder.decodeGainMap(source);
         }
 
         private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JpegDecoder.decodeGainMap(source, options);
         }
 
-        private static Optional<DecodedImage> hdrInMemory(MemoryMediaSource source) throws MediaException {
+        private static Optional<DecodedImage> hdrInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JpegDecoder.decodeHdr(source);
         }
 
         private static Optional<DecodedImage> hdrInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JpegDecoder.decodeHdr(source, options);
         }
 
-        private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException {
+        private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JpegDecoder.auxiliaryImages(source);
         }
 
         private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source, MediaLimits limits)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JpegDecoder.auxiliaryImages(source, limits);
         }
 
-        private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException {
+        private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException, InterruptedException {
             return JpegDecoder.decodeAuxiliaryImage(source, index);
         }
 
         private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index,
-                                                      ImageDecoderOptions options) throws MediaException {
+                                                      ImageDecoderOptions options) throws MediaException, InterruptedException {
             return JpegDecoder.decodeAuxiliaryImage(source, index, options);
         }
 
@@ -254,12 +255,12 @@ class InMemoryEntryPointsTest {
          * One transformation through both overloads.
          */
         interface Transform {
-            byte[] inMemory(MemoryMediaSource source) throws MediaException;
+            byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException;
 
             byte[] overSource(MediaSource source) throws Exception;
         }
 
-        private static byte[] jpeg(int width, int height, int seed) throws MediaException {
+        private static byte[] jpeg(int width, int height, int seed) throws MediaException, InterruptedException {
             return JpegEncoder.encode(photo(width, height, seed));
         }
 
@@ -268,7 +269,7 @@ class InMemoryEntryPointsTest {
             var crop = new Region(16, 16, 32, 16);
             return List.of(
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.transform(source, options);
                         }
 
@@ -277,7 +278,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.rotate(source, 90);
                         }
 
@@ -286,7 +287,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.flipHorizontal(source);
                         }
 
@@ -295,7 +296,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.flipVertical(source);
                         }
 
@@ -304,7 +305,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.crop(source, crop);
                         }
 
@@ -313,7 +314,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.wipe(source, crop);
                         }
 
@@ -322,7 +323,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.drop(source, memory(dropped), 16, 16);
                         }
 
@@ -331,7 +332,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.grayscale(source);
                         }
 
@@ -340,7 +341,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.progressive(source);
                         }
 
@@ -349,7 +350,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.sequential(source);
                         }
 
@@ -358,7 +359,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.autoOrient(source);
                         }
 
@@ -367,7 +368,7 @@ class InMemoryEntryPointsTest {
                         }
                     },
                     new Transform() {
-                        public byte[] inMemory(MemoryMediaSource source) throws MediaException {
+                        public byte[] inMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
                             return JpegTransforms.autoOrient(source, options);
                         }
 
@@ -418,62 +419,62 @@ class InMemoryEntryPointsTest {
     @Nested
     @DisplayName("JPEG XL")
     class Jxl {
-        private static Optional<DecodedImage> previewInMemory(MemoryMediaSource source) throws MediaException {
+        private static Optional<DecodedImage> previewInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JxlDecoder.decodePreview(source);
         }
 
         private static Optional<DecodedImage> previewInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlDecoder.decodePreview(source, options);
         }
 
-        private static Optional<JxlGainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException {
+        private static Optional<JxlGainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JxlDecoder.decodeGainMap(source);
         }
 
         private static Optional<JxlGainMap> gainMapInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlDecoder.decodeGainMap(source, options);
         }
 
-        private static List<JxlBox> boxesInMemory(MemoryMediaSource source) throws MediaException {
+        private static List<JxlBox> boxesInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JxlDecoder.readBoxes(source);
         }
 
         private static List<JxlBox> boxesInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlDecoder.readBoxes(source, options);
         }
 
-        private static JxlFloatImage floatInMemory(MemoryMediaSource source) throws MediaException {
+        private static JxlFloatImage floatInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JxlDecoder.decodeFloat(source);
         }
 
         private static JxlFloatImage floatInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlDecoder.decodeFloat(source, options);
         }
 
-        private static Optional<byte[]> reconstructInMemory(MemoryMediaSource source) throws MediaException {
+        private static Optional<byte[]> reconstructInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return JxlDecoder.reconstructJpeg(source);
         }
 
         private static Optional<byte[]> reconstructInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlDecoder.reconstructJpeg(source, options);
         }
 
-        private static byte[] recompressInMemory(MemoryMediaSource jpeg) throws MediaException {
+        private static byte[] recompressInMemory(MemoryMediaSource jpeg) throws MediaException, InterruptedException {
             return JxlEncoder.recompressJpeg(jpeg);
         }
 
         private static byte[] recompressInMemory(MemoryMediaSource jpeg, JxlEncoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return JxlEncoder.recompressJpeg(jpeg, options);
         }
 
         private static byte[] recompressInMemory(MemoryMediaSource jpeg, JxlEncoderOptions options,
-                                                 MediaLimits limits) throws MediaException {
+                                                 MediaLimits limits) throws MediaException, InterruptedException {
             return JxlEncoder.recompressJpeg(jpeg, options, limits);
         }
 
@@ -565,42 +566,42 @@ class InMemoryEntryPointsTest {
     @Nested
     @DisplayName("PNG, GIF and ICO")
     class Others {
-        private static PngAncillaryChunks ancillaryInMemory(MemoryMediaSource source) throws MediaException {
+        private static PngAncillaryChunks ancillaryInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return PngDecoder.readAncillaryChunks(source);
         }
 
         private static PngAncillaryChunks ancillaryInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return PngDecoder.readAncillaryChunks(source, options);
         }
 
-        private static List<GifPlainText> plainTextsInMemory(MemoryMediaSource source) throws MediaException {
+        private static List<GifPlainText> plainTextsInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return GifDecoder.readPlainTexts(source);
         }
 
         private static List<GifPlainText> plainTextsInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return GifDecoder.readPlainTexts(source, options);
         }
 
-        private static List<IcoEntry> entriesInMemory(MemoryMediaSource source) throws MediaException {
+        private static List<IcoEntry> entriesInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
             return IcoDecoder.entries(source);
         }
 
         private static List<IcoEntry> entriesInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return IcoDecoder.entries(source, options);
         }
 
         private static DecodedImage entryInMemory(MemoryMediaSource source, int index, ImageDecoderOptions options)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             return IcoDecoder.decode(source, index, options);
         }
 
         /**
          * {@return a PNG datastream with a {@code bKGD} and a {@code tIME} chunk after its header}
          */
-        private static byte[] pngWithChunks() throws MediaException {
+        private static byte[] pngWithChunks() throws MediaException, InterruptedException {
             var png = PngEncoder.encode(photo(20, 10, 11));
             var headerEnd = 8 + 8 + 13 + 4;
             var out = new ByteArrayOutputStream();
@@ -632,7 +633,7 @@ class InMemoryEntryPointsTest {
         /**
          * {@return a GIF datastream with a Plain Text Extension before its first image}
          */
-        private static byte[] gifWithText() throws MediaException {
+        private static byte[] gifWithText() throws MediaException, InterruptedException {
             var gif = GifEncoder.encode(photo(20, 10, 12));
             var flags = gif[10] & 0xFF;
             var at = 13 + ((flags & 0x80) != 0 ? 3 << ((flags & 0x07) + 1) : 0);

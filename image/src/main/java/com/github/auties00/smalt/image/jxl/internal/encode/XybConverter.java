@@ -32,8 +32,9 @@ final class XybConverter {
      * @param source the source, its color planes in the space its color encoding describes
      * @param intensityTarget the intensity target of the image header, in nits
      * @return the X, Y and B planes, {@code ceil(width / 8) * 8} samples wide
+     * @throws InterruptedException if the thread is interrupted
      */
-    static float[][] convert(JxlImageEncoder.Source source, float intensityTarget) {
+    static float[][] convert(JxlImageEncoder.Source source, float intensityTarget) throws InterruptedException {
         var width = source.width();
         var height = source.height();
         var pw = (width + 7) / 8 * 8;
@@ -69,10 +70,11 @@ final class XybConverter {
         var t = toSrgb;
         // About 16 sample operations per color sample: the transfer function and the cube roots.
         var bands = ParallelBands.bands(height, (long) width * height * 3 * 16);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var y0 = (int) ((long) height * band / bands);
             var y1 = (int) ((long) height * (band + 1) / bands);
             for (var y = y0; y < y1; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     var i = y * width + x;
                     float r;

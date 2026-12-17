@@ -199,7 +199,7 @@ final class TplModel {
      * @param pictureHeight the picture height
      * @param threads the most threads to use
      */
-    static void run(Frame[] frames, int pictureWidth, int pictureHeight, int threads) {
+    static void run(Frame[] frames, int pictureWidth, int pictureHeight, int threads) throws InterruptedException {
         var half = (long) pictureWidth * pictureHeight >= DOWNSCALE_SAMPLES;
         var width = half ? pictureWidth >> 1 : pictureWidth;
         var height = half ? pictureHeight >> 1 : pictureHeight;
@@ -227,18 +227,20 @@ final class TplModel {
             coded.add(frame);
         }
         var bands = Math.max(1, Math.min(threads, rows));
-        ParallelBands.run(coded.size() * bands, task -> {
+        ParallelBands.runInterruptibly(coded.size() * bands, task -> {
             var frame = coded.get(task / bands);
             var band = task % bands;
             var worker = new Worker(frames, frame, width, height, cols);
             var end = ParallelBands.start(band + 1, bands, rows);
             for (var r = ParallelBands.start(band, bands, rows); r < end; r++) {
+                ParallelBands.checkStop();
                 for (var c = 0; c < cols; c++) {
                     worker.block(r, c);
                 }
             }
         });
         for (var i = frames.length - 1; i >= 0; i--) {
+            ParallelBands.checkStop();
             var frame = frames[i];
             if (!frame.coded) {
                 continue;

@@ -25,7 +25,9 @@
  * A run fails with every behavior that broke: a result that differs from the reference, an injected fault that
  * was swallowed or surfaced as anything but a {@link com.github.auties00.smalt.exception.IOException} caused by
  * it, a source closed by the parser, a seek that lands elsewhere than the contract says or leaves a failed seek
- * moved, and a parser that does not finish within its time limit.
+ * moved, a reader that goes on after one of its calls was interrupted
+ * ({@link com.github.auties00.smalt.testkit.io.InterruptedReaders}), and a parser that does not finish within its time
+ * limit.
  *
  * <h2>Adding a container or a codec</h2>
  * A package that adds or changes a demuxer, a decoder or a parser covers it with these harnesses:

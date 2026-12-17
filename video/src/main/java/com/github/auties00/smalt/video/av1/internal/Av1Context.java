@@ -383,6 +383,52 @@ public final class Av1Context {
     private MediaException deferred;
 
     /**
+     * The unit an interrupt stopped, by identity, or {@code null}: the next {@link #submit} of the same unit resumes
+     * after the OBUs it took.
+     */
+    private byte[] resumeData;
+
+    /**
+     * The offset of the stopped unit.
+     */
+    private int resumeOffset;
+
+    /**
+     * The length of the stopped unit.
+     */
+    private int resumeLength;
+
+    /**
+     * The number of entries {@link #outputs} held before the stopped unit.
+     */
+    private int resumeUnitStart;
+
+    /**
+     * The number of OBUs of the unit being taken that were parsed, in the length-delimited format.
+     */
+    private int taken;
+
+    /**
+     * The index after the last OBU of the unit being taken that was parsed, in the low overhead format.
+     */
+    private int takenEnd;
+
+    /**
+     * The number of OBUs of the unit being taken reached so far, in the length-delimited format.
+     */
+    private int reached;
+
+    /**
+     * The most frames in flight the OBU loop leaves before it goes on, or -1 when no retirement is due.
+     */
+    private int retireLimit = -1;
+
+    /**
+     * Whether the due retirement ends the unit on a corrupt frame.
+     */
+    private boolean retireStrict;
+
+    /**
      * The scheduler of the frames decoded in two passes.
      */
     private final FrameScheduler scheduler = new FrameScheduler();
@@ -669,8 +715,9 @@ public final class Av1Context {
      * @param config the record
      * @throws MediaException.Malformed if the configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeConfig(byte[] config) throws MediaException {
+    public void decodeConfig(byte[] config) throws MediaException, InterruptedException {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
             return;
         }
@@ -703,9 +750,10 @@ public final class Av1Context {
      * would be returned now is
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the decoding was stopped
      */
     public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         submit(data, offset, length, pts, duration, annexB);
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -723,7 +771,7 @@ public final class Av1Context {
      * @param pts the presentation timestamp of the unit
      * @param duration the duration of the unit
      */
-    public void submit(byte[] data, int offset, int length, long pts, long duration) {
+    public void submit(byte[] data, int offset, int length, long pts, long duration) throws InterruptedException {
         submit(data, offset, length, pts, duration, annexB);
     }
 
@@ -737,23 +785,44 @@ public final class Av1Context {
      * @param duration the duration of the unit
      * @param lengthDelimited whether the unit is in the length-delimited format of Annex B
      */
-    private void submit(byte[] data, int offset, int length, long pts, long duration, boolean lengthDelimited) {
-        this.pts = pts;
-        this.duration = duration;
-        releaseShown();
-        unitMetadata.clear();
-        var unitStart = outputs.size();
+    private void submit(byte[] data, int offset, int length, long pts, long duration, boolean lengthDelimited)
+            throws InterruptedException {
+        var resuming = data == resumeData && offset == resumeOffset && length == resumeLength;
+        resumeData = null;
+        int unitStart;
+        if (resuming) {
+            unitStart = resumeUnitStart;
+        } else {
+            this.pts = pts;
+            this.duration = duration;
+            releaseShown();
+            unitMetadata.clear();
+            unitStart = outputs.size();
+            taken = 0;
+            takenEnd = offset;
+        }
         try {
-            var pos = offset;
+            reached = 0;
             var end = offset + length;
             if (lengthDelimited) {
-                parseAnnexB(data, pos, end);
+                parseAnnexB(data, offset, end);
             } else {
+                var pos = takenEnd;
                 while (pos < end) {
+                    settle();
+                    ParallelBands.checkStop();
                     pos += parseObu(data, pos, end - pos);
+                    takenEnd = pos;
                 }
             }
+            settle();
             retainPendingTiles();
+        } catch (InterruptedException interrupted) {
+            resumeData = data;
+            resumeOffset = offset;
+            resumeLength = length;
+            resumeUnitStart = unitStart;
+            throw interrupted;
         } catch (MediaException exception) {
             frameHdr = null;
             nTiles = 0;
@@ -794,7 +863,7 @@ public final class Av1Context {
      * Retires every frame in flight, which makes every frame still to show due. Frames still due from the call before
      * are dropped.
      */
-    public void finish() {
+    public void finish() throws InterruptedException {
         releaseShown();
         while (!inFlight.isEmpty()) {
             retireDeferring();
@@ -808,8 +877,9 @@ public final class Av1Context {
      * @param out receives the shown pictures, which the caller releases, also those received before a failure
      * @throws MediaException.Malformed if a frame in flight is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the decoding was stopped
      */
-    public void flush(List<Av1Picture> out) throws MediaException {
+    public void flush(List<Av1Picture> out) throws MediaException, InterruptedException {
         finish();
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
@@ -948,7 +1018,11 @@ public final class Av1Context {
     public void reset() {
         while (!inFlight.isEmpty()) {
             var job = inFlight.pollFirst();
-            scheduler.await(job);
+            if (job.f.twoPass) {
+                scheduler.awaitUninterruptibly(job);
+            } else {
+                job.abandonSinglePass();
+            }
             retire(job);
         }
         for (var entry : outputs) {
@@ -1092,7 +1166,7 @@ public final class Av1Context {
      * @param offset the first byte of the {@code temporal_unit_size} field
      * @param end the end of the unit's bytes
      */
-    private void parseAnnexB(byte[] data, int offset, int end) throws MediaException {
+    private void parseAnnexB(byte[] data, int offset, int end) throws MediaException, InterruptedException {
         if (offset == end) {
             return;
         }
@@ -1114,8 +1188,13 @@ public final class Av1Context {
                 if (obuLength > frameEnd - pos) {
                     throw malformed("OBU exceeds the frame unit");
                 }
-                if (parseObu(data, pos, (int) obuLength) != obuLength) {
-                    throw malformed("obu_size disagrees with obu_length");
+                if (reached++ >= taken) {
+                    settle();
+                    ParallelBands.checkStop();
+                    if (parseObu(data, pos, (int) obuLength) != obuLength) {
+                        throw malformed("obu_size disagrees with obu_length");
+                    }
+                    taken = reached;
                 }
                 pos += (int) obuLength;
             }
@@ -1158,7 +1237,7 @@ public final class Av1Context {
      * @param length the bytes left in the unit
      * @return the size of the OBU
      */
-    private int parseObu(byte[] data, int offset, int length) throws MediaException {
+    private int parseObu(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         gb.init(data, offset, length);
         gb.bit();
         var type = gb.bits(4);
@@ -1533,9 +1612,14 @@ public final class Av1Context {
      * forced). The output does not depend on the bands, and the failure of the first tile that fails
      * to decode is raised.
      *
+     * <p>The frames in flight are retired, and each tile is decoded, as a unit of work: an interrupt leaves the
+     * frames not retired in flight and no output queued, and the OBU is decoded again whole by the next call.
+     *
      * @param data the buffer of the packet, the reader being positioned at the OBU payload
+     * @throws MediaException if the tile list or a tile is corrupt, or cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted; the OBU was not taken
      */
-    private void decodeTileList(byte[] data) throws MediaException {
+    private void decodeTileList(byte[] data) throws MediaException, InterruptedException {
         var hdr = cameraHdr;
         if (hdr == null) {
             throw malformed("tile list without a camera frame header");
@@ -1615,10 +1699,12 @@ public final class Av1Context {
                 setupCameraFrame(camera, hdr, seq, bpc);
             }
             Arrays.fill(entryFailure, 0, count, null);
-            ParallelBands.run(bands, band -> {
+            // each tile is a unit of work; an interrupt leaves the OBU to be decoded again whole
+            ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
                 var camera = cameraBands.get(band);
                 var end = ParallelBands.start(band + 1, bands, count);
                 for (var tile = ParallelBands.start(band, bands, count); tile < end; tile++) {
+                    ParallelBands.checkStop();
                     try {
                         useAnchor(camera.job.f, hdr, entryAnchor[tile]);
                         decodeCameraTile(camera.job, entryRow[tile], entryCol[tile], data, entryOffset[tile],
@@ -1972,7 +2058,7 @@ public final class Av1Context {
      *
      * @param hdr the frame header
      */
-    private void submitFrame(FrameHeader hdr) throws MediaException {
+    private void submitFrame(FrameHeader hdr) throws MediaException, InterruptedException {
         var async = asynchronous();
         if (!async) {
             while (!inFlight.isEmpty()) {
@@ -2102,8 +2188,9 @@ public final class Av1Context {
         f.frameThreaded = async;
         inFlight.addLast(job);
         if (!f.twoPass) {
-            job.decodeSinglePass();
-            retireOldest();
+            // the retirement decodes it, between two OBUs, so that an interrupt leaves it in flight
+            job.beginSinglePass();
+            retireAfter(0, true);
             return;
         }
         job.resetSchedule();
@@ -2120,12 +2207,58 @@ public final class Av1Context {
         }
         scheduler.submit(job);
         if (!async) {
-            retireOldest();
+            retireAfter(0, true);
             return;
         }
-        while (inFlight.size() >= frameDelay) {
-            retireDeferring();
+        retireAfter(frameDelay - 1, false);
+    }
+
+    /**
+     * Asks the OBU loop to retire the oldest frames in flight until at most {@code limit} remain, before it takes the
+     * next OBU or ends the unit, so that every wait for a frame lies between two OBUs: an interrupted wait leaves the
+     * frames in flight, and the unit resumes with the wait.
+     *
+     * @param limit the most frames in flight once the frames are retired
+     * @param strict whether the failure of a retired frame ends the unit, as for a frame decoded before the call
+     * returns, instead of waiting for the end of the call
+     */
+    private void retireAfter(int limit, boolean strict) {
+        retireLimit = limit;
+        retireStrict = strict;
+    }
+
+    /**
+     * Retires the frames that {@link #retireAfter} asked for; before a unit is taken without frame threading, every
+     * frame in flight.
+     *
+     * @throws MediaException.Malformed if a frame retired strictly is corrupt
+     * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted while it waits; the frames not retired stay in
+     * flight and the retirement stays due
+     */
+    private void settle() throws MediaException, InterruptedException {
+        var limit = retireLimit;
+        var strict = retireStrict;
+        if (limit < 0) {
+            if (asynchronous() || inFlight.isEmpty()) {
+                return;
+            }
+            limit = 0;
+            strict = false;
         }
+        while (inFlight.size() > limit) {
+            if (strict) {
+                try {
+                    retireOldest();
+                } catch (MediaException failure) {
+                    retireLimit = -1;
+                    throw failure;
+                }
+            } else {
+                retireDeferring();
+            }
+        }
+        retireLimit = -1;
     }
 
     /**
@@ -2133,7 +2266,7 @@ public final class Av1Context {
      * the end of the call ({@link #deferred}) so that the call still submits the rest of its
      * temporal unit.
      */
-    private void retireDeferring() {
+    private void retireDeferring() throws InterruptedException {
         try {
             retireOldest();
         } catch (MediaException failure) {
@@ -2145,14 +2278,41 @@ public final class Av1Context {
 
     /**
      * Waits for the oldest frame in flight, helping with the decoding of the frames in flight
-     * meanwhile, and retires it.
+     * meanwhile, or decodes it here if it is not decoded in two passes, and retires it.
      *
      * @throws MediaException.Malformed if the frame is corrupt or predicts from a corrupt frame
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the decoding was stopped
      */
-    private void retireOldest() throws MediaException {
-        var job = inFlight.pollFirst();
-        scheduler.await(job);
+    private void retireOldest() throws MediaException, InterruptedException {
+        var job = inFlight.peekFirst();
+        // an interrupted wait leaves the frame in flight, its remaining tasks queued, for the next call to resume
+        var settled = false;
+        try {
+            if (job.f.twoPass) {
+                scheduler.await(job);
+            } else {
+                job.decodeSinglePass();
+            }
+            settled = true;
+        } catch (InterruptedException interrupted) {
+            settled = true;
+            throw interrupted;
+        } finally {
+            if (!settled) {
+                // a task of the frame failed with a defect of the decoder, which propagates: the frame is retired as
+                // corrupt, so that the failure propagates once
+                inFlight.pollFirst();
+                job.f.srCur.progress.fail();
+                for (var i = 0; i < 8; i++) {
+                    if (refPic[i] == job.f.srCur) {
+                        clearSlot(i);
+                    }
+                }
+                retire(job);
+            }
+        }
+        inFlight.pollFirst();
         MediaException error = job.error;
         var srCur = job.f.srCur;
         if (error == null && job.f.frameHdr.isInterOrSwitch()) {

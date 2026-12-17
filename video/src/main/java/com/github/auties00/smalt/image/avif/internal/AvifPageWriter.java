@@ -87,8 +87,9 @@ public final class AvifPageWriter implements PageWriter {
         if (written.isEmpty()) {
             throw new IllegalStateException("an image collection needs at least one page");
         }
+        var file = AvifStillEncoder.encodePages(written);
         finished = true;
-        sink.write(AvifStillEncoder.encodePages(written));
+        sink.write(file);
     }
 
     @Override

@@ -418,7 +418,7 @@ class JxlEncoderFeaturesTest {
         @Test
         @DisplayName("are left out of an image without repeated pieces")
         void none() throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var source = photo(128, 96, false, 81);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless().toBuilder().patches(true).build());
             assertEquals(FrameHeader.REGULAR, firstFrame(file).frameType);

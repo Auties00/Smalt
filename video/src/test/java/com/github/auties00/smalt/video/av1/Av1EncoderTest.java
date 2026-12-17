@@ -160,7 +160,7 @@ class Av1EncoderTest {
         @ParameterizedTest
         @ValueSource(ints = {300_000, 600_000, 1_200_000})
         @DisplayName("the first key frame stays within one and a half times the key frame limit")
-        void firstKey(int bitrate) throws MediaException.LimitExceeded {
+        void firstKey(int bitrate) throws MediaException.LimitExceeded, InterruptedException {
             var pictures = Vp9TestVideo.synthesize(320, 240, 2);
             try (var encoder = new Av1Encoder(320, 240, Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate)
                     .build())) {
@@ -403,7 +403,7 @@ class Av1EncoderTest {
 
         @Test
         @DisplayName("timestamps must increase and a closed encoder refuses frames")
-        void contract() throws MediaException.LimitExceeded {
+        void contract() throws MediaException.LimitExceeded, InterruptedException {
             var pictures = Vp9TestVideo.synthesize(64, 64, 2);
             var encoder = new Av1Encoder(64, 64, Av1EncoderOptions.defaults());
             var packet = encoder.encodeFrame(new VideoFrame(pictures.get(0), 10, 1, false)).orElse(null);

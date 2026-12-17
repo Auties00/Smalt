@@ -87,7 +87,7 @@ class WebpEdgeCaseTest {
 
     /** Returns the VP8L chunk (header included) of a lossless encode of solid or random pixels. */
     static byte[] vp8lChunk(int width, int height, boolean alpha, long seed) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var rgba = new byte[width * height * 4];
         new Random(seed).nextBytes(rgba);
         var file = WebpEncoder.encode(RgbaPicture.of(width, height, width * 4, rgba, alpha),
@@ -128,7 +128,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("enforce caller limits before allocating")
-        void callerLimits() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void callerLimits() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = riff(vp8lChunk(40, 30, false, 2));
             var limits = MediaLimits.builder().maxDimension(32).maxPixels(1L << 20).maxFrames(10).maxChannels(4)
                     .maxBytes(1L << 20).build();
@@ -156,7 +156,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject a VP8X canvas that disagrees with the image")
-        void canvasMismatch() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void canvasMismatch() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = riff(vp8x(0, 5, 4), vp8lChunk(4, 4, false, 3));
             assertThrows(MediaException.Malformed.class, () -> WebpDecoder.decode(MediaSource.of(file), ImageDecoderOptions.defaults()));
             assertThrows(MediaException.Malformed.class, () -> WebpDecoder.probe(MediaSource.of(file)));
@@ -189,7 +189,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject every truncation of a still file")
-        void truncation() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void truncation() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = riff(vp8x(0x10, 16, 9), vp8lChunk(16, 9, true, 6));
             for (var length = 0; length < file.length; length++) {
                 var truncated = Arrays.copyOf(file, length);
@@ -200,7 +200,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject a bitstream cut short inside a consistent container")
-        void shortBitstream() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void shortBitstream() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var image = vp8lChunk(32, 32, true, 7);
             var payload = Arrays.copyOfRange(image, 8, 8 + (image.length - 8) / 2);
             var file = riff(chunk("VP8L", payload));
@@ -209,7 +209,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject bad signatures, versions and first chunks")
-        void headers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void headers() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var image = vp8lChunk(4, 4, false, 8);
             var badSignature = image.clone();
             badSignature[8] = 0x2E;
@@ -250,7 +250,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject frames extending past the canvas")
-        void outsideCanvas() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void outsideCanvas() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var file = riff(vp8x(0x02, 10, 6), anim(0, 0), anmf(8, 0, 4, 2, 40, 0, solid(4, 2, 0xFF0000FF)));
             assertThrows(MediaException.Malformed.class, () -> WebpAnimationTest.decodeAll(file));
             assertThrows(MediaException.Malformed.class, () -> WebpDecoder.probe(MediaSource.of(file)));
@@ -258,7 +258,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("reject animations without ANIM or without frames")
-        void incomplete() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void incomplete() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var noAnim = riff(vp8x(0x02, 4, 2), anmf(0, 0, 4, 2, 40, 0, solid(4, 2, 0xFF0000FF)));
             assertThrows(MediaException.Malformed.class, () -> WebpDecoder.probe(MediaSource.of(noAnim)));
             var noFrames = riff(vp8x(0x02, 4, 2), anim(0, 0));
@@ -278,7 +278,7 @@ class WebpEdgeCaseTest {
 
         @Test
         @DisplayName("enforce the frame-count limit")
-        void frameLimit() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void frameLimit() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var frame = anmf(0, 0, 4, 2, 10, 0, solid(4, 2, 0xFF0000FF));
             var file = riff(vp8x(0x02, 4, 2), anim(0, 0), frame, frame, frame);
             var limits = MediaLimits.builder().maxDimension(16384).maxPixels(1L << 20).maxFrames(2).maxChannels(4)
@@ -291,7 +291,7 @@ class WebpEdgeCaseTest {
 
     /** Returns the VP8L chunk of a solid-color image, RGBA given as {@code 0xRRGGBBAA}. */
     static byte[] solid(int width, int height, int rgba) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var pixels = new byte[width * height * 4];
         for (var i = 0; i < pixels.length; i += 4) {
             pixels[i] = (byte) (rgba >>> 24);

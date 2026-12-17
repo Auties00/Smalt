@@ -55,7 +55,7 @@ class Eac3MultiProgramEncoderTest {
         return frames;
     }
 
-    private static List<Packet> encode(List<Eac3EncoderOptions> programs, List<AudioBuffer> inputs) {
+    private static List<Packet> encode(List<Eac3EncoderOptions> programs, List<AudioBuffer> inputs) throws InterruptedException {
         var packets = new ArrayList<Packet>();
         try (var encoder = new Eac3MultiProgramEncoder(programs)) {
             encoder.encode(inputs);
@@ -65,7 +65,7 @@ class Eac3MultiProgramEncoderTest {
         return packets;
     }
 
-    private static void drain(Eac3MultiProgramEncoder encoder, List<Packet> packets) {
+    private static void drain(Eac3MultiProgramEncoder encoder, List<Packet> packets) throws InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             packets.add(packet);
         }
@@ -197,7 +197,7 @@ class Eac3MultiProgramEncoderTest {
 
     @Test
     @DisplayName("reject program lists and inputs a stream cannot hold")
-    void validation() {
+    void validation() throws InterruptedException {
         var stereo = Eac3EncoderOptions.of(48000, ChannelLayout.STEREO);
         assertThrows(IllegalArgumentException.class, () -> new Eac3MultiProgramEncoder(List.of()));
         assertThrows(IllegalArgumentException.class, () -> new Eac3MultiProgramEncoder(java.util.Collections.nCopies(9,

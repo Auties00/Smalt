@@ -3,6 +3,8 @@
    3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.vardct;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Computes the initial quantization field of a lossy frame from the visual masking of its XYB planes: busy areas
  * hide more quantization error than flat ones, dark and saturated blue areas less.
@@ -34,8 +36,9 @@ final class AdaptiveQuantization {
      * @param distance the distance target the field is computed for
      * @param scale the multiplier of the field, the AC quantization of the distance
      * @return the quantization field, one value per block
+     * @throws InterruptedException if the thread is interrupted
      */
-    static float[] field(float[][] xyb, int bw, int bh, float distance, float scale) {
+    static float[] field(float[][] xyb, int bw, int bh, float distance, float scale) throws InterruptedException {
         var w = bw * 8;
         var h = bh * 8;
         var y = xyb[1];
@@ -77,6 +80,7 @@ final class AdaptiveQuantization {
         var mul = scale * dampen;
         var add = (1.0f - dampen) * baseLevel;
         for (var by = 0; by < bh; by++) {
+            ParallelBands.checkStop();
             for (var bx = 0; bx < bw; bx++) {
                 var v = computeMask(aq[by * bw + bx]);
                 v = hfModulation(bx * 8, by * 8, y, w, v);

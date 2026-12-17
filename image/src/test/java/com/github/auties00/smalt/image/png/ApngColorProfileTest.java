@@ -44,7 +44,7 @@ class ApngColorProfileTest {
     }
 
     private static byte[] encode(List<RgbaPicture> frames, ApngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var encoder = new ApngEncoder(48, 32, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 10);

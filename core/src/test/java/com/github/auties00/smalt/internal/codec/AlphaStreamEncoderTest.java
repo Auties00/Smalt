@@ -145,9 +145,10 @@ class AlphaStreamEncoderTest {
     class Pairing {
         @Test
         @DisplayName("each shown packet carries the coded alpha plane of the picture pushed at its timestamp")
-        void attaches() {
+        void attaches() throws InterruptedException {
             var engine = new LumaEngine();
-            var stream = new AlphaStreamEncoder(engine, ColorInfo.BT601_LIMITED);
+            var stream = new AlphaStreamEncoder(engine, () -> {
+            }, ColorInfo.BT601_LIMITED);
             var pictures = new ArrayList<YuvPicture>();
             for (var index = 0; index < 4; index++) {
                 pictures.add(withAlpha(index));
@@ -167,9 +168,10 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("pictures whose packets never come (dropped frames) are skipped")
-        void dropped() {
+        void dropped() throws InterruptedException {
             var engine = new LumaEngine();
-            var stream = new AlphaStreamEncoder(engine, ColorInfo.BT601_LIMITED);
+            var stream = new AlphaStreamEncoder(engine, () -> {
+            }, ColorInfo.BT601_LIMITED);
             for (var index = 0; index < 5; index++) {
                 stream.push(withAlpha(index), index, 1);
             }
@@ -180,9 +182,10 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("hidden packets, packets without a pushed picture and frames the engine drops get no alpha frame")
-        void untouched() {
+        void untouched() throws InterruptedException {
             var engine = new LumaEngine();
-            var stream = new AlphaStreamEncoder(engine, ColorInfo.BT601_LIMITED);
+            var stream = new AlphaStreamEncoder(engine, () -> {
+            }, ColorInfo.BT601_LIMITED);
             stream.push(withAlpha(1), 5, 1);
             var hidden = new Packet(0, new byte[]{7}, 5, 5, 0, Set.of(PacketFlag.DISCARD), PacketSideData.NONE);
             assertSame(hidden, stream.attach(hidden));
@@ -201,10 +204,11 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("an engine packet of another picture's timestamp is never attached")
-        void otherTimestamp() {
+        void otherTimestamp() throws InterruptedException {
             var engine = new LumaEngine();
             engine.shift = -1;
-            var stream = new AlphaStreamEncoder(engine, ColorInfo.BT601_LIMITED);
+            var stream = new AlphaStreamEncoder(engine, () -> {
+            }, ColorInfo.BT601_LIMITED);
             stream.push(withAlpha(1), 4, 1);
             var packet = packet(4, true);
             assertSame(packet, stream.attach(packet));
@@ -213,8 +217,9 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("keeps the other side data of the packet")
-        void keepsSideData() {
-            var stream = new AlphaStreamEncoder(new LumaEngine(), ColorInfo.BT601_LIMITED);
+        void keepsSideData() throws InterruptedException {
+            var stream = new AlphaStreamEncoder(new LumaEngine(), () -> {
+            }, ColorInfo.BT601_LIMITED);
             stream.push(withAlpha(3), 0, 1);
             var side = PacketSideData.builder().hdr10Plus(new byte[]{1, 2}).discard(1, 2).build();
             var attached = stream.attach(new Packet(0, new byte[]{1}, 0, 0, 5, Set.of(PacketFlag.KEY), side));
@@ -227,7 +232,8 @@ class AlphaStreamEncoderTest {
         @Test
         @DisplayName("rejects a picture of another size")
         void size() {
-            var stream = new AlphaStreamEncoder(new LumaEngine(), ColorInfo.BT601_LIMITED);
+            var stream = new AlphaStreamEncoder(new LumaEngine(), () -> {
+            }, ColorInfo.BT601_LIMITED);
             assertThrows(IllegalArgumentException.class, () -> stream.push(RgbaPicture.allocate(4, 3, true), 0, 1));
         }
     }

@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Refines an LZ77 parse with a shortest-path search: the cost of reaching every pixel is
  * minimized over literals, cache hits and the copies of the hash chain, with symbol costs taken
@@ -119,8 +121,10 @@ final class TraceBackwards {
      * @param chain     the hash chain whose matches are considered
      * @param refsSrc   the initial parse, whose statistics define the costs
      * @param refsDst   the destination
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void run(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refsSrc, BackwardRefs refsDst) {
+    static void run(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refsSrc, BackwardRefs refsDst)
+            throws InterruptedException {
         var pixCount = xsize * ysize;
         var search = new TraceBackwards(pixCount, cacheBits);
         search.distanceOnly(xsize, ysize, argb, cacheBits, chain, refsSrc);
@@ -483,8 +487,10 @@ final class TraceBackwards {
      * @param cacheBits the color cache width, or {@code 0}
      * @param chain     the matches considered
      * @param refs      the initial parse defining the cost model
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void distanceOnly(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refs) {
+    private void distanceOnly(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refs)
+            throws InterruptedException {
         var pixCount = xsize * ysize;
         var cache = cacheBits > 0 ? new ColorCache(cacheBits) : null;
         buildCostModel(xsize, cacheBits, refs);
@@ -497,6 +503,9 @@ final class TraceBackwards {
         distArray[0] = 0;
         addSingleLiteral(argb, cache, 0, 0);
         for (var i = 1; i < pixCount; i++) {
+            if ((i & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var prevCost = costs[i - 1];
             var offset = chain.offset(i);
             var len = chain.length(i);

@@ -53,40 +53,38 @@ import java.util.Objects;
  * and the range extension coding tools (cross-component prediction, implicit and explicit residual
  * DPCM, transform skip rotation, contexts and blocks up to 32x32, extended precision processing,
  * persistent Rice adaptation, CABAC bypass alignment, chroma QP offset lists, SAO offset scaling,
- * disabled intra smoothing and high precision weighted prediction offsets), 4:4:4 pictures coded as
+ * disabled intra smoothing and high precision weighted prediction offsets), and 4:4:4 pictures coded as
  * three separate color planes ({@code separate_colour_plane_flag}, each plane decoded as a monochrome
- * picture at the luma bit depth) and the screen content coding extensions: palette mode with
- * predictor initializers in the sequence and picture parameter sets, intra block copy through
- * references to the current picture, the adaptive color transform with its QP offsets, adaptive
- * motion vector resolution and disabled intra boundary filtering. Output is bit-exact with the
- * normative decoding process.
+ * picture at the luma bit depth). Output is bit-exact with the normative decoding process. A stream whose
+ * parameter sets enable a coding tool of the screen content coding extensions (palette mode, current picture
+ * referencing, the adaptive colour transform, integer motion vector resolution or disabled intra boundary
+ * filtering) is refused, since its pictures cannot be decoded without them: each packet holding a slice of such a
+ * stream raises {@link MediaException.Unsupported} naming the feature {@code "hevc screen content coding"}. A screen
+ * content coding extension that enables none of those tools is ignored.
  *
- * <p>Streams of several layers (ITU-T H.265 Annexes F, G and H) are decoded too: the multiview
- * extension (MV-HEVC, the Multiview Main profile, such as stereoscopic video), the scalable extension
- * (SHVC, the Scalable Main, Scalable Main 10 and Scalable Monochrome profiles: spatial, quality, bit
- * depth and color gamut scalability with the resampling of inter-layer reference pictures, their
- * motion and the colour mapping table), and auxiliary alpha and depth layers. Which layers are output
+ * <p>Streams of several layers (ITU-T H.265 Annexes F and G) are decoded too: the multiview
+ * extension (MV-HEVC, the Multiview Main profile, such as stereoscopic video and Apple spatial video), and
+ * auxiliary alpha and depth layers. Which layers are output
  * follows {@link HevcDecoderOptions#outputLayerSet()}, by default the base layer alone; the pictures
  * of an access unit are output one after the other in increasing layer order, all with the same
  * timestamp, each frame naming its layer in {@link FrameSideData#layer()} when more than the base
  * layer is output. With {@link HevcDecoderOptions#alpha()}, the alpha auxiliary layer of an output
- * layer is attached to the layer's frames as their alpha plane. The texture and depth views of
- * 3D-HEVC streams (Annex I, the 3D Main profile) are decoded with every coding tool: for the texture
- * views, the inter-view predicted, shifted and disparity merging candidates with sub-block partition
- * motion, neighboring block disparity vectors (with {@code depth_ref_enabled_flag} refined from the
- * depth view, without their vertical component; as in the reference decoder, the refinement takes place
- * only together with depth-based block partitioning), the view scaling of inter-view motion vectors,
- * advanced residual prediction, illumination compensation, view synthesis prediction and depth-based
- * block partitioning; for the depth views, whose motion vectors count whole samples, the texture
- * merging candidate with its sub-block partitions, the wedgelet and contour intra modes, the DC coding
- * of intra and inter coding units with the depth look-up tables, the intra skip modes and the coding
- * quadtree and partitioning predicted from the texture. The depth views are output as
- * {@link VideoLayer.Type#DEPTH} layers. A depth layer with chroma samples that uses the depth intra
- * modes or the DC coding, or a 4:2:2 texture layer that uses depth-based block partitioning,
- * which the 3D Main profile excludes and Annex I does not specify, raises
- * {@link MediaException.Unsupported} naming the feature ({@code "hevc 3D depth coding tools"} or
- * {@code "hevc 3D depth-based block partitioning"}); a stream whose base layer is coded outside it,
- * with another codec, raises it naming {@code "hevc external base layer"}.
+ * layer is attached to the layer's frames as their alpha plane; an auxiliary depth layer ({@code AuxId} 2) is output
+ * as a {@link VideoLayer.Type#DEPTH} layer.
+ *
+ * <p>The scalable extension (SHVC, Annex H: spatial, quality, bit depth and color gamut scalability) and the 3D
+ * extension (3D-HEVC, Annex I: depth views and the 3D coding tools) are not implemented, but such a stream decodes
+ * its base layer, a conforming single-layer stream: by default only the base layer is decoded anyway, and an output
+ * layer set that needs a scalable enhancement layer (a layer of a scalable profile, or with a {@code DependencyId}
+ * other than 0) or a 3D layer (a depth layer, or a layer of the 3D Main profile) falls back to output layer set 0,
+ * the base layer with its alpha layers. The fallback raises {@link MediaException.Unsupported} once, naming the
+ * feature {@code "hevc scalable layers"} or {@code "hevc 3D layers"}, after the frames of the packet in which it was
+ * found, and the base layer keeps decoding through the next packets. A picture whose inter-layer reference would need
+ * the resampling or colour mapping of the scalable extension (a reference layer picture of another size, chroma
+ * format or bit depth, reference layer offsets, or a colour mapping table) is found while decoding and refused the
+ * same way, naming {@code "hevc scalable layers"}. A stream whose base layer is coded outside it, with another codec
+ * (hybrid codec scalability), cannot be separated from its base: each access unit of its layers raises
+ * {@link MediaException.Unsupported} naming {@code "hevc external base layer"}.
  *
  * <p>Packet format follows the track: when {@link VideoTrack#codecConfig()} holds an
  * {@code HEVCDecoderConfigurationRecord} ({@code hvcC}), packets are NAL units prefixed by their
@@ -172,11 +170,9 @@ import java.util.Objects;
  * recovery point message that is truncated, or whose {@code recovery_poc_cnt} lies outside
  * {@code -MaxPicOrderCntLsb / 2} to {@code MaxPicOrderCntLsb / 2 - 1}, is ignored. The layers
  * above the base layer start at their own IRAP pictures once their reference layers have started.
- * Every profile of version 1, of the range extensions and of the screen content coding extensions
- * is decoded: Main, Main 10, Main Still Picture, Main 12, Main 4:2:2 10 and 12, Main 4:4:4 (8, 10,
- * 12 and 16 Intra, with their Intra and Still Picture variants), Monochrome (8, 12 and 16), High
- * Throughput 4:4:4 16 Intra, Screen-Extended Main, Main 10, Main 4:4:4 and Main 4:4:4 10, and
- * Screen-Extended High Throughput 4:4:4, 4:4:4 10 and 4:4:4 14, with every coding tool of those
+ * Every profile of version 1 and of the range extensions is decoded: Main, Main 10, Main Still Picture,
+ * Main 12, Main 4:2:2 10 and 12, Main 4:4:4 (8, 10, 12 and 16 Intra, with their Intra and Still Picture
+ * variants), Monochrome (8, 12 and 16) and High Throughput 4:4:4 16 Intra, with every coding tool of those
  * extensions. A picture coded with separate color planes that lacks the slices of a plane raises
  * {@link MediaException.Malformed}, its missing plane mid-gray. A corrupt slice raises
  * {@link MediaException.Malformed} once its picture is finished; the rest of the picture is still
@@ -232,6 +228,43 @@ public final class HevcDecoder implements VideoDecoder {
      * The failure of the last call, raised once the frames it made due are polled, or {@code null}.
      */
     private MediaException failure;
+
+    /**
+     * The packet the engine is still to take, or {@code null}: a packet is fed to the engine at the first poll after
+     * it, so that an interrupt between two of its NAL units leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the engine began {@link #submitted}.
+     */
+    private boolean begun;
+
+    /**
+     * The number of NAL units of {@link #submitted} the engine has taken.
+     */
+    private int fed;
+
+    /**
+     * The number of NAL units of the packet being fed reached so far.
+     */
+    private int reached;
+
+    /**
+     * Whether the engine ended the access unit of {@link #submitted}.
+     */
+    private boolean ended;
+
+    /**
+     * Whether the stream ended and the engine is still to complete it: the end is processed at the first poll after
+     * {@link #finish()}, so that an interrupt while it waits for the pictures in flight leaves it due.
+     */
+    private boolean endDue;
+
+    /**
+     * Whether the engine finished the picture the end of the stream completes.
+     */
+    private boolean endBegun;
 
     /**
      * Whether the stream ended and the fields waiting for their pair are due after the engine's pictures.
@@ -467,8 +500,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track) throws MediaException {
+    public HevcDecoder(VideoTrack track) throws MediaException, InterruptedException {
         this(track, HevcDecoderOptions.defaults());
     }
 
@@ -482,8 +516,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer and {@link HevcDecoderOptions#dolbyVisionBaseLayer()} is clear
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException {
+    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.HEVC) {
@@ -524,8 +559,9 @@ public final class HevcDecoder implements VideoDecoder {
      * @return the NAL unit length prefix size of the packets, or 0 for Annex B packets
      * @throws MediaException.Malformed if the configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int loadConfiguration(byte[] config) throws MediaException {
+    private int loadConfiguration(byte[] config) throws MediaException, InterruptedException {
         if (config == null || config.length == 0) {
             return 0;
         }
@@ -550,33 +586,95 @@ public final class HevcDecoder implements VideoDecoder {
      * <p>Packets may follow {@link #finish()}.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        submitted = packet;
+        begun = false;
+        ended = false;
+        fed = 0;
+        output.open();
+    }
+
+    /**
+     * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
+     *
+     * <p>Each NAL unit is a unit of work, and so is each row of coding tree blocks of a picture the calling thread
+     * decodes and each picture in flight waited for: the interrupt status is checked before each NAL unit and before
+     * the end of the access unit, and an interrupt leaves the units not taken due, with the engine as it was after
+     * the last unit it took, except for the progress of the pictures it decodes, which the next poll continues.
+     *
+     * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
+     */
+    private void decodeSubmitted() throws InterruptedException {
+        var packet = submitted;
         var taken = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
-            engine.beginPacket(packet.pts(), packet.duration());
+            if (!begun) {
+                engine.beginPacket(packet.pts(), packet.duration());
+                begun = true;
+            }
             var data = packet.data();
+            reached = 0;
             if (lengthSize > 0
                     && !(NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
                 feedLengthPrefixed(data);
-                engine.endAccessUnit();
+                if (!ended) {
+                    ParallelBands.checkStop();
+                    engine.endAccessUnit();
+                    ended = true;
+                }
             } else {
-                NalUnits.forEachAnnexB(data, engine::decodeNal);
+                NalUnits.forEachAnnexB(data, this::feedNal);
             }
+            engine.settleOutput();
             taken = true;
+            // the layers refused while the packet was decoded, the base layer of the packet being decoded
+            refused();
         } catch (MediaException exception) {
             taken = true;
             failure = exception;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!taken) {
+            if (!taken && !interrupted) {
+                // an unchecked exception or an error ends the packet
                 discardDue();
+                submitted = null;
+                begun = false;
+                ended = false;
+                fed = 0;
             }
         }
-        output.open();
+        submitted = null;
+        begun = false;
+        ended = false;
+        fed = 0;
+    }
+
+    /**
+     * Feeds one NAL unit of the packet being decoded to the engine, unless the engine took it before an interrupt.
+     *
+     * @param data the packet payload
+     * @param offset the index of the unit's header byte
+     * @param length the unit length in bytes
+     * @throws MediaException if the unit is corrupt or cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted before the unit
+     */
+    private void feedNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
+        if (reached++ < fed) {
+            return;
+        }
+        ParallelBands.checkStop();
+        engine.decodeNal(data, offset, length);
+        fed = reached;
     }
 
     /**
@@ -586,12 +684,26 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
+        }
+        if (submitted != null || endDue) {
+            try {
+                if (submitted != null) {
+                    decodeSubmitted();
+                } else {
+                    endStream();
+                }
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
         }
         var converted = false;
         try (var _ = ParallelBands.operation(operation)) {
@@ -648,25 +760,64 @@ public final class HevcDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        endDue = true;
+        endBegun = false;
+        output.open();
+    }
+
+    /**
+     * Completes the end of the stream that is due: finishes the last picture, waits for every picture in flight and
+     * outputs the pictures still buffered, keeping the failure for the poll after the frames it makes due.
+     *
+     * @throws InterruptedException if the thread is interrupted while it decodes or waits for a picture; the end
+     * stays due and the next poll continues it
+     */
+    private void endStream() throws InterruptedException {
         var flushed = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (!endBegun) {
+                engine.finishStream();
+                endBegun = true;
+            }
+            engine.settleAll();
             engine.flush();
             flushed = true;
+            refused();
         } catch (MediaException exception) {
             flushed = true;
             failure = exception;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!flushed) {
-                discardDue();
+            if (!interrupted) {
+                if (!flushed) {
+                    // an unchecked exception or an error ends the stream
+                    discardDue();
+                }
+                endDue = false;
             }
         }
         finishing = true;
-        output.open();
+    }
+
+    /**
+     * Keeps the oldest refusal of the layers of an output layer set the engine recorded, if any, as the failure the
+     * poll after the frames due raises; the base layer of the stream keeps decoding.
+     */
+    private void refused() {
+        var refusal = engine.takeLayerRefusal();
+        if (refusal != null) {
+            failure = refusal;
+        }
     }
 
     /**
@@ -712,9 +863,10 @@ public final class HevcDecoder implements VideoDecoder {
      * @param data the packet payload
      * @throws MediaException.Malformed if a length prefix runs past the end of the packet
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void feedLengthPrefixed(byte[] data) throws MediaException {
-        var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, engine::decodeNal);
+    private void feedLengthPrefixed(byte[] data) throws MediaException, InterruptedException {
+        var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, this::feedNal);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {
                 throw new MediaException.Malformed("truncated NAL unit length prefix");
@@ -845,7 +997,7 @@ public final class HevcDecoder implements VideoDecoder {
      * @return the layer
      */
     private static VideoLayer layerOf(HevcFrame frame) {
-        var type = frame.depthLayer ? VideoLayer.Type.DEPTH : switch (frame.auxId) {
+        var type = switch (frame.auxId) {
             case 0 -> VideoLayer.Type.PRIMARY;
             case HevcVps.AUX_ALPHA -> VideoLayer.Type.ALPHA;
             case HevcVps.AUX_DEPTH -> VideoLayer.Type.DEPTH;

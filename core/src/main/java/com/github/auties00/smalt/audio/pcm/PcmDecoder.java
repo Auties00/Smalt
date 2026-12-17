@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -248,7 +249,8 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet.data();
@@ -256,7 +258,8 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
@@ -325,9 +328,11 @@ public final class PcmDecoder implements AudioDecoder {
      *
      * @return {@code samples}, the span being produced exactly
      * @throws IllegalArgumentException {@inheritDoc}
+     * @throws InterruptedException {@inheritDoc}
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         var block = Math.max(1, sampleRate / 50);
@@ -339,9 +344,13 @@ public final class PcmDecoder implements AudioDecoder {
         return samples;
     }
 
-    /** @throws UnsupportedOperationException if the format has no integer output */
+    /**
+     * @throws UnsupportedOperationException if the format has no integer output
+     * @throws InterruptedException if the thread is interrupted
+     */
     @Override
-    public IntegerAudioBuffer pollIntegers() throws MediaException {
+    public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (integerBits == 0) {
             throw new UnsupportedOperationException(codec + " has no integer output");
         }
@@ -367,7 +376,8 @@ public final class PcmDecoder implements AudioDecoder {
     }
 
     @Override
-    public DoubleAudioBuffer pollDoubles() throws MediaException {
+    public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         var data = takeExact();
         if (data == null) {
             return null;
@@ -389,9 +399,12 @@ public final class PcmDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>No block is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         output.open();
     }

@@ -338,7 +338,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG: the JFIF resolution and unit")
-        void jpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
+        void jpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerCentimeter(40, 41)).build());
             var tags = MetadataSupport.exiftoolRead(jpeg, "density.jpg");
@@ -350,7 +350,7 @@ class PixelDensityFormatsTest {
         @Test
         @DisplayName("PNG: the pHYs pixels per unit and unit")
         void png() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300, 150)).build());
             var tags = MetadataSupport.exiftoolRead(png, "density.png");
@@ -477,7 +477,7 @@ class PixelDensityFormatsTest {
 
         /** Returns a JPEG without JFIF segment holding the given segments after its SOI. */
         private static byte[] withSegments(byte[]... segments) throws MediaException.Unsupported,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.RGB).build());
             var out = new ByteArrayOutputStream();
@@ -571,7 +571,7 @@ class PixelDensityFormatsTest {
 
         /** Inserts chunks before the first chunk of a type in a PNG without pHYs. */
         private static byte[] insertBefore(String type, byte[]... chunks) throws MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var png = PngEncoder.encode(picture());
             var position = 8;
             while (!new String(png, position + 4, 4, StandardCharsets.ISO_8859_1).equals(type)) {

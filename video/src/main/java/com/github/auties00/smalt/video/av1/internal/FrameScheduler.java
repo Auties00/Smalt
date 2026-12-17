@@ -2,8 +2,10 @@ package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
@@ -38,6 +40,15 @@ import java.util.concurrent.locks.ReentrantLock;
  * and for the parsing of its own superblocks, which queued it and is therefore running.
  * Tasks therefore may run in any thread, nested in any wait of the module's pool, without risk
  * of deadlock. Every output depends only on the frames, never on the scheduling.
+ *
+ * <p>The frames in flight outlive the call that submitted them, so a task is never stopped halfway: tasks run
+ * outside any interruptible work ({@link ParallelBands#capture}, {@link ParallelBands#startDetached}), and an
+ * interrupt of the decoding thread is observed between tasks. A thread waiting for a frame in
+ * {@link #await(FrameJob)} that sees it stops the worker loops at their next task boundary, joins them, and
+ * throws {@link InterruptedException}: no task runs once it returns, every running task ended at a row boundary,
+ * and the tasks not yet run stay queued, so the next {@link #submit} or {@link #await} resumes the frames in
+ * flight exactly where they stopped. A waiting reconstruction never waits for a task that a stop could keep queued,
+ * since it only waits for tasks that started before it.
  *
  * @implNote This implementation follows the task threading of dav1d ({@code src/thread_task.c}):
  * the task types, their dependencies, the priority of entropy decoding and the
@@ -77,6 +88,33 @@ final class FrameScheduler {
      * The task that post-filters a superblock row.
      */
     private static final int POST = 3;
+
+    /**
+     * One worker loop, run on a helper thread of the module's pool.
+     */
+    private final class Loop implements ParallelBands.Action<RuntimeException> {
+        /**
+         * The handle of the loop on the pool, set right after the loop is posted.
+         */
+        volatile ParallelBands.Pending<Void, RuntimeException> pending;
+
+        /**
+         * Whether the loop ended, or will never run; guarded by the scheduler's lock, read without it by a thread
+         * stopping the loops.
+         */
+        volatile boolean ended;
+
+        /**
+         * Creates a loop.
+         */
+        Loop() {
+        }
+
+        @Override
+        public void run() {
+            work(this);
+        }
+    }
 
     /**
      * One queued task.
@@ -139,6 +177,16 @@ final class FrameScheduler {
     private int workers;
 
     /**
+     * The worker loops started and not yet ended, including those about to be posted.
+     */
+    private final ArrayList<Loop> loops = new ArrayList<>();
+
+    /**
+     * Whether a thread stops the worker loops: a loop takes no task and none starts until it is done.
+     */
+    private boolean stopping;
+
+    /**
      * The number of worker loops running a task, which take no queued task until it ends.
      */
     private int busy;
@@ -149,9 +197,9 @@ final class FrameScheduler {
     private final int maxWorkers = ParallelBands.enabled() ? ParallelBands.THREADS - 1 : 0;
 
     /**
-     * The worker loops to start once the lock is released.
+     * The worker loops to post on the pool once the lock is released.
      */
-    private int toStart;
+    private final ArrayDeque<Loop> toStart = new ArrayDeque<>();
 
     /**
      * The number of threads waiting in {@link #await(FrameJob)}.
@@ -159,32 +207,10 @@ final class FrameScheduler {
     private int waiting;
 
     /**
-     * The worker loops that a task ended with an unchecked exception or an error, until
-     * {@link #await(FrameJob)} rethrows it for the task's frame.
+     * How long a thread waiting for a frame waits for a task to end before it looks for a stop again, in
+     * nanoseconds; a task's end, or a frame's, wakes it earlier.
      */
-    private final ArrayDeque<Loop> broken = new ArrayDeque<>();
-
-    /**
-     * One worker loop, started on a helper thread of the module's pool.
-     */
-    private final class Loop implements ParallelBands.Action<RuntimeException> {
-        /**
-         * The handle of the loop, which rethrows the failure of the task that ended it; {@code null}
-         * until the thread that started the loop records it, under the lock.
-         */
-        ParallelBands.Pending<Void, RuntimeException> handle;
-
-        /**
-         * The frame of the task that ended the loop with an unchecked exception or an error, or
-         * {@code null}.
-         */
-        FrameJob failed;
-
-        @Override
-        public void run() {
-            work(this);
-        }
-    }
+    private static final long STOP_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     /**
      * Creates a scheduler with no frame.
@@ -201,6 +227,7 @@ final class FrameScheduler {
     void submit(FrameJob job) {
         lock.lock();
         try {
+            resume();
             jobs.addLast(job);
             queueParse(job);
         } finally {
@@ -211,79 +238,187 @@ final class FrameScheduler {
     /**
      * Waits until a frame is done, running queued tasks meanwhile.
      *
-     * <p>A task that ends with an unchecked exception or an error, a defect of the decoder, fails
-     * its frame without a media failure and ends its frame's parsing, so that no wait depends on
-     * it. Run here, it propagates from this call at once; run by a worker loop, it propagates from
-     * this call for its frame, unchanged, once the frame is done.
+     * <p>Every task of the frame has ended when this returns: a frame is done only once each task it queued ran,
+     * whether it completed or failed. An interrupt of the calling thread, seen between tasks
+     * ({@link ParallelBands#checkStop()}), stops the worker loops at their next task boundary and waits for them;
+     * the frames in flight then stay as they were, with their remaining tasks queued, and the next call resumes
+     * them.
      *
      * @param job the frame
+     * @throws RuntimeException if a task of the frame failed with one, a bug
+     * @throws Error if a task of the frame failed with one
+     * @throws InterruptedException if the calling thread was interrupted; no task runs any more
      */
-    void await(FrameJob job) {
-        Loop failed = null;
+    void await(FrameJob job) throws InterruptedException {
+        try {
+            awaitDone(job, true);
+        } catch (InterruptedException interrupted) {
+            stopWorkers();
+            throw interrupted;
+        }
+        rethrowBug(job);
+    }
+
+    /**
+     * Waits until a frame is done, running queued tasks meanwhile, as {@link #await(FrameJob)} does, but without
+     * stopping on an interrupt, which stays set; for releasing the frames in flight.
+     *
+     * @param job the frame
+     * @throws RuntimeException if a task of the frame failed with one, a bug
+     * @throws Error if a task of the frame failed with one
+     */
+    void awaitUninterruptibly(FrameJob job) {
+        Uninterruptible.run(() -> awaitDone(job, false));
+        rethrowBug(job);
+    }
+
+    /**
+     * Waits until a frame is done, running queued tasks meanwhile.
+     *
+     * @param job the frame
+     * @param interruptible whether an interrupt of the calling thread ends the wait
+     * @throws InterruptedException if {@code interruptible} and the calling thread was interrupted
+     */
+    private void awaitDone(FrameJob job, boolean interruptible) throws InterruptedException {
         lock.lock();
         try {
+            resume();
             while (!job.done) {
+                if (interruptible) {
+                    ParallelBands.checkStop();
+                }
                 var task = poll();
                 if (task != null) {
                     lock.unlock();
                     try {
-                        run(task, null);
+                        run(task, false);
                     } finally {
                         lock.lock();
                     }
                     continue;
                 }
                 waiting++;
-                changed.awaitUninterruptibly();
-                waiting--;
-            }
-            failed = takeBroken(job);
-            while (failed != null && failed.handle == null) {
-                changed.awaitUninterruptibly();
+                try {
+                    if (!interruptible) {
+                        changed.awaitUninterruptibly();
+                    } else if (Uninterruptible.awaitNanos(changed, STOP_POLL_NANOS)) {
+                        // seen by the check at the top of the loop, which requests the stop of the call's work
+                        Uninterruptible.restore(true);
+                    }
+                } finally {
+                    waiting--;
+                }
             }
         } finally {
             unlockAndStart();
         }
-        if (failed != null) {
-            failed.handle.join();
-        }
     }
 
     /**
-     * Forgets the worker loops that a task of a frame ended, and returns the first; called with the
-     * lock held.
+     * Rethrows the failure of a task of a done frame, which only a bug causes.
      *
      * @param job the frame
-     * @return the loop whose failure to rethrow, or {@code null} when no task of the frame failed on
-     * a worker loop
+     * @throws RuntimeException if a task of the frame failed with one
+     * @throws Error if a task of the frame failed with one
      */
-    private Loop takeBroken(FrameJob job) {
-        if (broken.isEmpty()) {
-            return null;
-        }
-        Loop first = null;
-        for (var iterator = broken.iterator(); iterator.hasNext(); ) {
-            var loop = iterator.next();
-            if (loop.failed == job) {
-                iterator.remove();
-                if (first == null) {
-                    first = loop;
-                }
+    private static void rethrowBug(FrameJob job) {
+        switch (job.bug) {
+            case null -> {
             }
+            case RuntimeException runtime -> throw runtime;
+            case Error error -> throw error;
+            default -> throw new AssertionError("an av1 decoding task failed with an undeclared exception", job.bug);
         }
-        return first;
     }
 
     /**
-     * Runs queued tasks until none is left or {@link #WORKER_SLICE_NANOS} have passed, then, if
-     * tasks are left, posts the loop again behind the work queued on the module's pool meanwhile;
-     * the body of the worker loops.
+     * Stops the worker loops at their next task boundary and waits for each to end, uninterruptibly; the queued
+     * tasks stay queued. Called by the decoding thread, without the lock, while it runs no task.
+     */
+    private void stopWorkers() {
+        Loop[] running;
+        lock.lock();
+        try {
+            stopping = true;
+            for (Loop loop; (loop = toStart.poll()) != null; ) {
+                endLoop(loop);
+            }
+            running = loops.toArray(new Loop[0]);
+        } finally {
+            lock.unlock();
+        }
+        try {
+            for (var loop : running) {
+                ParallelBands.Pending<Void, RuntimeException> pending;
+                // a loop another thread is posting right now gets its handle in a moment
+                while ((pending = loop.pending) == null && !loop.ended) {
+                    Thread.onSpinWait();
+                }
+                if (pending != null) {
+                    // never runs if no thread claimed it, otherwise ends at its next task boundary
+                    pending.cancel();
+                }
+                lock.lock();
+                try {
+                    if (!loop.ended) {
+                        endLoop(loop);
+                    }
+                } finally {
+                    lock.unlock();
+                }
+            }
+        } finally {
+            lock.lock();
+            try {
+                stopping = false;
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Starts the worker loops the queued tasks ask for, after a stop left tasks queued with no loop to run them;
+     * called with the lock held.
+     */
+    private void resume() {
+        while (workers < maxWorkers && workers - busy + waiting < size) {
+            startLoop();
+        }
+    }
+
+    /**
+     * Counts a new worker loop, posted on the pool once the lock is released; called with the lock held.
+     */
+    private void startLoop() {
+        // a new loop each time: a loop is posted once, so its handle is never confused with an earlier posting's
+        var loop = new Loop();
+        workers++;
+        loops.add(loop);
+        toStart.add(loop);
+    }
+
+    /**
+     * Records the end of a worker loop, or that it will never run; called with the lock held.
+     *
+     * @param loop the worker loop that ended or will never run
+     */
+    private void endLoop(Loop loop) {
+        loop.ended = true;
+        workers--;
+        loops.remove(loop);
+    }
+
+    /**
+     * Runs queued tasks until none is left, {@link #WORKER_SLICE_NANOS} have passed, or a thread stops the loops,
+     * then, if tasks are left and no thread stops the loops, posts a loop again behind the work queued on the
+     * module's pool meanwhile; the body of the worker loops.
      *
      * <p>Frames in flight keep tasks queued for as long as a stream decodes, so a loop that ran
      * until the queue is empty would hold its helper thread for the whole stream, and the work
      * that other codecs and decoders post on the pool would wait for it.
      *
-     * @param loop the worker loop being run, whose handle reports the failure of a task that ends it
+     * @param loop the worker loop this body runs for
      */
     private void work(Loop loop) {
         var start = System.nanoTime();
@@ -291,22 +426,21 @@ final class FrameScheduler {
             Task task;
             lock.lock();
             try {
-                task = poll();
+                task = stopping ? null : poll();
                 if (task == null) {
-                    workers--;
+                    endLoop(loop);
                     return;
                 }
                 busy++;
             } finally {
                 lock.unlock();
             }
-            run(task, loop);
+            run(task, true);
             if (System.nanoTime() - start >= WORKER_SLICE_NANOS) {
                 lock.lock();
-                if (size > 0) {
-                    toStart++;
-                } else {
-                    workers--;
+                endLoop(loop);
+                if (size > 0 && !stopping) {
+                    startLoop();
                 }
                 unlockAndStart();
                 return;
@@ -315,88 +449,71 @@ final class FrameScheduler {
     }
 
     /**
-     * Releases the lock and starts the worker loops queued tasks asked for.
+     * Releases the lock and posts the worker loops queued tasks asked for, outside any interruptible work, since
+     * they outlive the call that starts them.
      */
     private void unlockAndStart() {
-        var n = toStart;
-        toStart = 0;
+        if (toStart.isEmpty()) {
+            lock.unlock();
+            return;
+        }
+        if (toStart.size() == 1) {
+            var loop = toStart.poll();
+            lock.unlock();
+            loop.pending = ParallelBands.startDetached(loop);
+            return;
+        }
+        var started = toStart.toArray(new Loop[0]);
+        toStart.clear();
         lock.unlock();
-        for (var i = 0; i < n; i++) {
-            var loop = new Loop();
-            var handle = ParallelBands.start(loop);
-            lock.lock();
-            try {
-                loop.handle = handle;
-                if (loop.failed != null) {
-                    changed.signalAll();
-                }
-            } finally {
-                lock.unlock();
-            }
+        for (var loop : started) {
+            loop.pending = ParallelBands.startDetached(loop);
         }
     }
 
     /**
-     * Runs one task and records its completion, also when it ends with an unchecked exception or
-     * an error, which then propagates.
+     * Runs one task and records its completion.
      *
      * @param task the task, no longer queued
-     * @param loop the worker loop that runs it, counted in {@link #busy}, or {@code null} for a
-     * thread waiting in {@link #await(FrameJob)}
+     * @param worker whether a worker loop runs it, counted in {@link #busy}
      */
-    private void run(Task task, Loop loop) {
+    private void run(Task task, boolean worker) {
         var job = task.job;
         var row = task.row;
-        var completed = false;
-        try {
-            switch (task.kind) {
+        var kind = task.kind;
+        // a task that fails, which only a bug does, fails its frame and is still counted as ended, so that the
+        // frame completes and the thread that waits for it rethrows the failure instead of waiting forever
+        var failure = ParallelBands.capture(() -> {
+            switch (kind) {
                 case PARSE -> parse(job, row);
                 case RECON -> reconstruct(job, row);
                 case DEBLOCK -> deblock(job, row);
                 default -> postFilter(job, row);
             }
-            completed = true;
+        });
+        var endParse = false;
+        lock.lock();
+        try {
+            if (worker) {
+                busy--;
+            }
+            if (failure != null) {
+                if (job.bug == null) {
+                    job.bug = failure;
+                }
+                job.failed = true;
+                endParse = kind == PARSE && !job.parseEnded;
+                job.parseEnded |= kind == PARSE;
+            }
+            task.job = null;
+            freeTasks.push(task);
+            job.pending--;
+            finishIfDone(job);
         } finally {
-            lock.lock();
-            try {
-                if (loop != null) {
-                    busy--;
-                }
-                if (!completed) {
-                    abandon(job, loop);
-                }
-                task.job = null;
-                freeTasks.push(task);
-                job.pending--;
-                finishIfDone(job);
-            } finally {
-                unlockAndStart();
-            }
+            unlockAndStart();
         }
-    }
-
-    /**
-     * Records that a task of a frame ended with an unchecked exception or an error: the frame
-     * fails without a media failure, its parsing ends and its reconstruction stops waiting for it,
-     * and a worker loop, which the failure ends, is kept for {@link #await(FrameJob)}; called with
-     * the lock held.
-     *
-     * @param job the frame
-     * @param loop the worker loop that ran the task, or {@code null}
-     */
-    private void abandon(FrameJob job, Loop loop) {
-        job.failed = true;
-        if (!job.parseEnded) {
-            job.parseEnded = true;
+        if (endParse) {
             job.f.wavefront.endParse(true);
-            for (var next : jobs) {
-                queueParse(next);
-            }
-        }
-        if (loop != null) {
-            workers--;
-            loop.failed = job;
-            broken.addLast(loop);
         }
     }
 
@@ -864,9 +981,8 @@ final class FrameScheduler {
         if (waiting > 0) {
             changed.signal();
         }
-        if (workers < maxWorkers && workers - busy + waiting < size) {
-            workers++;
-            toStart++;
+        if (!stopping && workers < maxWorkers && workers - busy + waiting < size) {
+            startLoop();
         }
     }
 

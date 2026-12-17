@@ -697,6 +697,14 @@ final class NoiseModel {
             this.eqns = new Equations(n);
             this.solver = new StrengthSolver(bitDepth);
         }
+
+        private void copyFrom(State other) {
+            eqns.copyFrom(other.eqns);
+            solver.eqns.copyFrom(other.solver.eqns);
+            solver.numEquations = other.solver.numEquations;
+            numObservations = other.numObservations;
+            arGain = other.arGain;
+        }
     }
 
     /**
@@ -730,6 +738,11 @@ final class NoiseModel {
     private final State[] latest = new State[3];
 
     /**
+     * What {@link #save()} kept of {@link #combined}.
+     */
+    private final State[] saved = new State[3];
+
+    /**
      * Creates a model of square neighborhoods of a lag ({@code aom_noise_model_init}).
      *
      * @param lag the lag, from 1 to 3
@@ -753,6 +766,7 @@ final class NoiseModel {
         for (var c = 0; c < 3; c++) {
             combined[c] = new State(n + (c > 0 ? 1 : 0), bitDepth);
             latest[c] = new State(n + (c > 0 ? 1 : 0), bitDepth);
+            saved[c] = new State(n + (c > 0 ? 1 : 0), bitDepth);
         }
     }
 
@@ -1120,15 +1134,29 @@ final class NoiseModel {
     }
 
     /**
+     * Keeps the combined estimate before a picture joins it, for {@link #restore()}.
+     */
+    void save() {
+        for (var c = 0; c < 3; c++) {
+            saved[c].copyFrom(combined[c]);
+        }
+    }
+
+    /**
+     * Goes back to the estimate {@link #save()} kept.
+     */
+    void restore() {
+        for (var c = 0; c < 3; c++) {
+            combined[c].copyFrom(saved[c]);
+        }
+    }
+
+    /**
      * Replaces the combined estimate with the latest frame's ({@code aom_noise_model_save_latest}).
      */
     void saveLatest() {
         for (var c = 0; c < 3; c++) {
-            combined[c].eqns.copyFrom(latest[c].eqns);
-            combined[c].solver.eqns.copyFrom(latest[c].solver.eqns);
-            combined[c].solver.numEquations = latest[c].solver.numEquations;
-            combined[c].numObservations = latest[c].numObservations;
-            combined[c].arGain = latest[c].arGain;
+            combined[c].copyFrom(latest[c]);
         }
     }
 

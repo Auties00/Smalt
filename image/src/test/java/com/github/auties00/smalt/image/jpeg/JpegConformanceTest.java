@@ -32,7 +32,7 @@ class JpegConformanceTest {
     class Baseline {
         @Test
         @DisplayName("testorig.jpg decodes to IJG's djpeg -dct int reference (testimg.ppm) bit for bit")
-        void testorig() throws IOException, MediaException, InterruptedException {
+        void testorig() throws Exception {
             var picture = decodeYuv(JpegTestVectors.testorig());
             assertEquals(ChromaFormat.YUV420, picture.chromaFormat());
             var reference = parsePnm(JpegTestVectors.ijgTestimgPpm());
@@ -45,7 +45,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("testimgint.jpg decodes to the same coefficients as testimgari.jpg")
-        void intVersusArithmetic() throws IOException, MediaException {
+        void intVersusArithmetic() throws Exception {
             var huffman = new JpegReader(JpegTestVectors.testimgint(), 0, JpegTestVectors.testimgint().length, MediaLimits.DEFAULT)
                     .decodeCoefficients();
             var arithmeticBytes = JpegTestVectors.testimgari();
@@ -62,7 +62,7 @@ class JpegConformanceTest {
     class Progressive {
         @Test
         @DisplayName("IJG testprog.jpg decodes to the same pixels as testorig.jpg (testimg.ppm)")
-        void testprog() throws IOException, MediaException, InterruptedException {
+        void testprog() throws Exception {
             var picture = decodeYuv(JpegTestVectors.ijgTestprog());
             var reference = parsePnm(JpegTestVectors.ijgTestimgPpm());
             assertArrayEquals(reference.pixels(), toRgb(picture, true));
@@ -70,7 +70,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("IJG testprog.jpg holds exactly the coefficients of testorig.jpg")
-        void coefficients() throws IOException, MediaException {
+        void coefficients() throws Exception {
             var progressiveBytes = JpegTestVectors.ijgTestprog();
             var baselineBytes = JpegTestVectors.testorig();
             var progressive = new JpegReader(progressiveBytes, 0, progressiveBytes.length, MediaLimits.DEFAULT).decodeCoefficients();
@@ -111,7 +111,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("testorig12.jpg decodes by default to an 8-bit picture of its samples rounded to 8 bits")
-        void eightBitByDefault() throws IOException, MediaException, InterruptedException {
+        void eightBitByDefault() throws Exception {
             var data = JpegTestVectors.testorig12();
             var narrow = decodeYuv(data);
             var wide = (Yuv16Picture) JpegDecoder.decode(MediaSource.of(data),
@@ -135,7 +135,7 @@ class JpegConformanceTest {
 
         @Test
         @DisplayName("testorig12.jpg holds the coefficients of its progressive transcode by jpegtran")
-        void progressiveCoefficients() throws IOException, MediaException, InterruptedException {
+        void progressiveCoefficients() throws Exception {
             var data = JpegTestVectors.testorig12();
             var progressive = JpegTransforms.progressive(MediaSource.of(data));
             assertEquals(0xC2, progressive[findSof(progressive)] & 0xFF);
@@ -159,7 +159,7 @@ class JpegConformanceTest {
         return at + 1;
     }
 
-    private static byte[] toRgb12Pnm(Yuv16Picture picture) {
+    private static byte[] toRgb12Pnm(Yuv16Picture picture) throws InterruptedException {
         return com.github.auties00.smalt.image.jpeg.internal.Djpeg12Support.djpegOutput(picture, true);
     }
 }

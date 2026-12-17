@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
@@ -109,6 +110,8 @@ public final class CafDemuxer implements Demuxer {
      */
     private static final int MAX_SMALL_CHUNK = 1 << 20;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The source read.
      */
@@ -196,7 +199,7 @@ public final class CafDemuxer implements Demuxer {
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public CafDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -213,7 +216,7 @@ public final class CafDemuxer implements Demuxer {
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public CafDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -836,6 +839,7 @@ public final class CafDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws MediaException {
+        guard.check();
         var frame = micros <= 0 ? 0 : micros >= Long.MAX_VALUE / rate ? Long.MAX_VALUE : micros * rate / 1_000_000;
         if (frames == null) {
             var index = frame / packetFrames;
@@ -925,10 +929,14 @@ public final class CafDemuxer implements Demuxer {
      *
      * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (packetIndex >= packetCount) {
             return null;
         }

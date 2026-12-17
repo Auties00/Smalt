@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
 import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.tags.TagFiles;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -149,8 +150,8 @@ import java.util.Objects;
  * {@link TagWriteOptions#apeMode()} and {@link TagWriteOptions#id3v1Mode()} decide; the APE and
  * ID3v1 tags store what their format can hold.
  *
- * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they declare neither
- * {@link IOException} nor {@link InterruptedException}.
+ * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they never declare
+ * {@link IOException}, and declare {@link InterruptedException} as every entry point over a whole input does.
  *
  * <p>The class is stateless and thread-safe; editing the same file from several threads at once
  * is not.
@@ -211,7 +212,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaTags read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, TagReadOptions.defaults());
@@ -228,12 +229,13 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaTags read(MediaSource source, TagReadOptions options) throws IOException, MediaException,
             InterruptedException {
         Objects.requireNonNull(source, "source");
         var limits = options.limits();
+        ParallelBands.checkStop();
         return TagFiles.open(source, limits).read();
     }
 
@@ -246,9 +248,10 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #read(byte[], TagReadOptions)
      */
-    public static MediaTags read(byte[] file) throws MediaException {
+    public static MediaTags read(byte[] file) throws MediaException, InterruptedException {
         return read(file, TagReadOptions.defaults());
     }
 
@@ -263,8 +266,9 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException {
+    public static MediaTags read(byte[] file, TagReadOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         var limits = options.limits();
         return InMemory.run(() -> TagFiles.open(MediaSource.of(file), limits).read());
@@ -280,7 +284,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaTags read(Path file) throws IOException, MediaException, InterruptedException {
         return read(file, TagReadOptions.defaults());
@@ -297,7 +301,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not recognized or not supported
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaTags read(Path file, TagReadOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -319,7 +323,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static TagWriteResult write(Path file, MediaTags tags) throws IOException, MediaException,
             InterruptedException {
@@ -343,7 +347,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static TagWriteResult write(Path file, MediaTags tags, TagWriteOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -374,7 +378,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void write(MediaSource source, MediaSink sink, MediaTags tags, TagWriteOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -382,6 +386,7 @@ public final class TagEditor {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
     }
 
@@ -395,7 +400,7 @@ public final class TagEditor {
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws IOException if reading or writing fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #stripLocation(Path, TagWriteOptions)
      */
     public static TagWriteResult stripLocation(Path file) throws IOException, MediaException, InterruptedException {
@@ -418,7 +423,7 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static TagWriteResult stripLocation(Path file, TagWriteOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -443,8 +448,10 @@ public final class TagEditor {
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] stripLocation(byte[] file, TagWriteOptions options) throws MediaException {
+    public static byte[] stripLocation(byte[] file, TagWriteOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(options, "options");
         var tags = read(file, TagReadOptions.builder().limits(options.limits()).build());
@@ -467,8 +474,10 @@ public final class TagEditor {
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException.CapacityExceeded if the edited file does not fit an array
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options) throws MediaException {
+    public static byte[] write(byte[] file, MediaTags tags, TagWriteOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");

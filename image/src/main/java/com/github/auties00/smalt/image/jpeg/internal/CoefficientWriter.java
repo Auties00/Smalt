@@ -5,6 +5,7 @@ package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -335,9 +336,10 @@ final class CoefficientWriter {
      * @param ycbcr whether the components are YCbCr, which selects the progressive script
      * @return the file
      * @throws MediaException.Malformed if a coefficient is too large for the precision
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] write(Header header, List<MarkerSegment> markers, boolean progressive, boolean arithmetic,
-                 boolean optimize, boolean ycbcr) throws MediaException.Malformed {
+                 boolean optimize, boolean ycbcr) throws MediaException.Malformed, InterruptedException {
         var interleave = interleavable();
         var scans = progressive ? progressiveScript(components.length, ycbcr, interleave)
                 : sequentialScans(interleave);
@@ -373,9 +375,10 @@ final class CoefficientWriter {
      * 12-bit Huffman file, and meaningless for arithmetic coding
      * @return the file
      * @throws MediaException.Malformed if a coefficient is too large for the precision
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] write(Header header, List<MarkerSegment> markers, List<Scan> scans, boolean progressive,
-                 boolean arithmetic, boolean optimize) throws MediaException.Malformed {
+                 boolean arithmetic, boolean optimize) throws MediaException.Malformed, InterruptedException {
         this.arithmetic = arithmetic;
         if (arithmetic) {
             coder = new ArithmeticEncoder(out);
@@ -719,7 +722,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void gatherPass(Scan scan, boolean progressive) throws MediaException.Malformed {
+    private void gatherPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         gather = true;
         for (var counts : dcCounts) {
             Arrays.fill(counts, 0);
@@ -777,7 +780,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void outputPass(Scan scan, boolean progressive) throws MediaException.Malformed {
+    private void outputPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         if (arithmetic) {
             startArithmetic(scan, progressive);
             encodeScan(scan, progressive);
@@ -825,7 +828,7 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      */
-    private void encodeScan(Scan scan, boolean progressive) throws MediaException.Malformed {
+    private void encodeScan(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         Arrays.fill(lastDc, 0);
         eobRun = 0;
         bufferedBits = 0;
@@ -836,6 +839,7 @@ final class CoefficientWriter {
             var component = components[members[0]];
             var plane = component.plane;
             for (var row = 0; row < component.blocksHigh; row++) {
+                ParallelBands.checkStop();
                 for (var column = 0; column < component.blocksWide; column++) {
                     if (plane.contains(column, row)) {
                         mcuData[0] = plane.data;
@@ -853,6 +857,7 @@ final class CoefficientWriter {
             var mcusWide = JpegFrame.ceilDiv(width, maxSamplingX * 8);
             var mcusHigh = JpegFrame.ceilDiv(height, maxSamplingY * 8);
             for (var mcuY = 0; mcuY < mcusHigh; mcuY++) {
+                ParallelBands.checkStop();
                 for (var mcuX = 0; mcuX < mcusWide; mcuX++) {
                     var count = 0;
                     for (var member = 0; member < members.length; member++) {

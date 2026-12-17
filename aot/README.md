@@ -177,7 +177,7 @@ Also trained: the voice processor in several layouts.
 
 | Group | Decode | Encode |
 |-------|--------|--------|
-| H.264 | 1/2 threads, realtime, Extended, separate planes, film grain, SVC, 3D-AVC | Realtime, Main, High, Baseline, Extended, separate planes; sessions |
+| H.264 | 1/2 threads, realtime, Extended, separate planes, film grain | Realtime, Main, High, Baseline, Extended, separate planes; sessions |
 | HEVC | 1/2 threads, realtime, Dolby Vision profile 5, HEIC | Realtime, fast, balanced, Main10, 4:4:4 lossless, 4:2:2 Main10, still, HEIC |
 | AAC | LC, HE, HEv2, USAC | LC, 960 surround, HE, HEv2, realtime |
 | Dolby | AC-3, E-AC-3; AC-3 and AAC as IEC 61937 in WAV | AC-3 and E-AC-3 (file, realtime) |
@@ -198,8 +198,8 @@ Also trained: the voice processor in several layouts.
 <details>
 <summary>What ships inside the jar</summary>
 
-- About 46 KB of bundled streams (13 files) train decoders that Smalt's own encoders cannot feed.
-- Formats Smalt does not encode: SVC, 3D-AVC, USAC.
+- About 31 KB of bundled streams (6 files) train decoders that Smalt's own encoders cannot feed.
+- Formats Smalt does not encode: USAC.
 - Coding tools Smalt's encoders do not use: H.264 CAVLC separate planes.
 - They come from reference encoders, Smalt's test-data scripts, and synthetic streams written by Smalt's tests.
 - In-code writers generate Dolby Vision RPUs and the rarer PNG, GIF, BMP, JPEG and TIFF layouts.

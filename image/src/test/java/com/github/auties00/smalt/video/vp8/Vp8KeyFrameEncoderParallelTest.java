@@ -81,7 +81,7 @@ class Vp8KeyFrameEncoderParallelTest {
     @ParameterizedTest(name = "m{0} {1}")
     @MethodSource("modes")
     @DisplayName("automatic filtering, passes and PSNR targets do not depend on the thread count")
-    void sameOutputModes(int method, Vp8KeyFrameSettings settings) throws MediaException.CapacityExceeded {
+    void sameOutputModes(int method, Vp8KeyFrameSettings settings) throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var picture = picture(1001, 777, method * 17L);
             var single = new Vp8KeyFrameEncoder(picture, settings);
@@ -95,7 +95,7 @@ class Vp8KeyFrameEncoderParallelTest {
     @MethodSource("cases")
     @DisplayName("the bytes and the reconstruction do not depend on the thread count")
     void sameOutput(int width, int height, int quality, int method, int segments, int partitions, int filter)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var picture = picture(width, height, quality * 31L + method);
             var settings = new Vp8KeyFrameSettings(quality, method, segments, filter, 0, partitions, 50);

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
@@ -11,7 +12,6 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.vp8.Vp8Decoder;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderSpeed;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -86,7 +86,7 @@ class GoodEncoderTest {
     }
 
     static Coded encode(List<YuvPicture> pictures, GoodEncoder.Settings settings, int threads)
-            throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var options = Vp8EncoderOptions.ofBitrate(settings.bitrate()).toBuilder()
                 .speed(Vp8EncoderSpeed.of(settings.speed())).threads(threads).build();
         var good = new GoodEncoder(WIDTH, HEIGHT, options);
@@ -95,7 +95,7 @@ class GoodEncoderTest {
         engine.keepReconstruction(true);
         var packets = new ArrayList<GoodEncoder.Packet>();
         var recons = new ArrayList<byte[]>();
-        Consumer<GoodEncoder.Packet> sink = packet -> {
+        CheckedConsumer<GoodEncoder.Packet, InterruptedException> sink = packet -> {
             packets.add(packet);
             if (!packet.hidden()) {
                 var recon = YuvPicture.allocate(WIDTH, HEIGHT, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
@@ -106,11 +106,13 @@ class GoodEncoderTest {
         for (var i = 0; i < pictures.size(); i++) {
             good.encode(pictures.get(i), i * 3000L, 3000, TICK, false, sink);
         }
-        good.finish(sink);
+        while (good.finishNext(sink)) {
+            // codes the frames still held
+        }
         return new Coded(packets, recons, good);
     }
 
-    static double[] firstPass(List<YuvPicture> pictures) throws MediaException.LimitExceeded {
+    static double[] firstPass(List<YuvPicture> pictures) throws MediaException.LimitExceeded, InterruptedException {
         var analyzer = new FirstPassAnalyzer(WIDTH, HEIGHT, com.github.auties00.smalt.MediaLimits.DEFAULT);
         var records = new double[pictures.size() * FirstPassAnalyzer.FIELDS];
         for (var i = 0; i < pictures.size(); i++) {
@@ -176,7 +178,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the stream does not depend on the threads")
-    void threads() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    void threads() throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var pictures = clip(40, 25);
         var one = encode(pictures, settings(0, 200_000, 20, 7, 4, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, 4, null, 0), 4);
@@ -188,7 +190,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the speed 0 stream, with its regular quantizer and coefficient optimization, does not depend on the threads")
-    void threadsSpeed0() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    void threadsSpeed0() throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var pictures = clip(20, 12);
         var one = encode(pictures, settings(0, 200_000, 20, 7, 0, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, 0, null, 0), 4);
@@ -200,7 +202,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("the best-quality stream does not depend on the threads and differs from the speed 0 stream")
-    void threadsBest() throws MediaException.LimitExceeded, MediaException.CapacityExceeded {
+    void threadsBest() throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var pictures = clip(20, 12);
         var one = encode(pictures, settings(0, 200_000, 20, 7, -1, null, 0), 1);
         var four = encode(pictures, settings(0, 200_000, 20, 7, -1, null, 0), 4);
@@ -238,7 +240,7 @@ class GoodEncoderTest {
 
     @Test
     @DisplayName("first-pass records do not depend on the threads")
-    void firstPassThreads() throws MediaException.LimitExceeded {
+    void firstPassThreads() throws MediaException.LimitExceeded, InterruptedException {
         var pictures = clip(12, 6);
         var one = firstPass(pictures);
         var analyzer = new FirstPassAnalyzer(WIDTH, HEIGHT, com.github.auties00.smalt.MediaLimits.DEFAULT);

@@ -94,7 +94,7 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("quality 0 codes as quality 1, as libjpeg does")
-    void qualityZero() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void qualityZero() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var picture = gradient();
         assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(1)),
                 JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(0)));

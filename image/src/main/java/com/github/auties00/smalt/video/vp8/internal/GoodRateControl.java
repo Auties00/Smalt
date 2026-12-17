@@ -44,7 +44,7 @@ import static com.github.auties00.smalt.video.vp8.internal.FirstPassAnalyzer.SSI
  * which takes the boosted frames' quantizers from the quality level as the two-pass active best
  * quality does, are Smalt's.
  */
-final class GoodRateControl {
+final class GoodRateControl implements Cloneable {
     /**
      * The variable bitrate mode.
      */
@@ -308,17 +308,17 @@ final class GoodRateControl {
     /**
      * The sum of every record.
      */
-    private final double[] totalStats = new double[FIELDS];
+    private double[] totalStats = new double[FIELDS];
 
     /**
      * The sum of the records of the frames not yet coded.
      */
-    private final double[] totalLeftStats = new double[FIELDS];
+    private double[] totalLeftStats = new double[FIELDS];
 
     /**
      * A scratch sum of records.
      */
-    private final double[] sectionStats = new double[FIELDS];
+    private double[] sectionStats = new double[FIELDS];
 
     /**
      * The bits left for the rest of the clip.
@@ -488,7 +488,7 @@ final class GoodRateControl {
     /**
      * The quantizer index of the last key frame and of the last inter frame.
      */
-    private final int[] lastQ = new int[2];
+    private int[] lastQ = new int[2];
 
     /**
      * The rate correction factor of inter frames.
@@ -660,6 +660,28 @@ final class GoodRateControl {
         this.mbs = mbs;
         this.area = area;
     }
+    /**
+     * {@return a copy of the rate control's state, to go back to when a frame is given up}
+     *
+     * <p>The copy shares the records of the frames, which are only ever added, past the count each of the two holds.
+     */
+    @Override
+    protected GoodRateControl clone() {
+        try {
+            var copy = (GoodRateControl) super.clone();
+            copy.totalStats = totalStats.clone();
+            copy.totalLeftStats = totalLeftStats.clone();
+            copy.sectionStats = sectionStats.clone();
+            copy.lastQ = lastQ.clone();
+            copy.motion = motion.clone();
+            copy.arfBoosts = arfBoosts.clone();
+            copy.recentDecay = recentDecay.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
 
     /**
      * Configures the rate control before the first frame.
@@ -956,7 +978,7 @@ final class GoodRateControl {
      * The accumulated motion statistics of a boost scan: the current frame's in-out measure,
      * the signed and absolute in-out sums and the motion ratio sum.
      */
-    private final double[] motion = new double[4];
+    private double[] motion = new double[4];
 
     /**
      * Adds a frame's motion to the scan accumulators {@link #motion}
@@ -1053,12 +1075,12 @@ final class GoodRateControl {
     /**
      * The forward and backward boosts of the last {@link #arfBoost}.
      */
-    private final int[] arfBoosts = new int[2];
+    private int[] arfBoosts = new int[2];
 
     /**
      * The prediction decay of the last eight frames of the key frame scan.
      */
-    private final double[] recentDecay = new double[8];
+    private double[] recentDecay = new double[8];
 
     /**
      * Plans the golden frame group starting at a frame: its length, boost and alternate

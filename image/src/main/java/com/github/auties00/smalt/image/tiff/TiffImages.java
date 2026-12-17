@@ -225,8 +225,9 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public DecodedImage read(int index) throws X, MediaException, Y {
+    public DecodedImage read(int index) throws X, MediaException, Y, InterruptedException {
         Objects.checkIndex(index, pages.length);
         return decode(index);
     }
@@ -238,7 +239,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @param index the page index
      * @return the decoded image
      */
-    private DecodedImage decode(int index) throws X, MediaException, Y {
+    private DecodedImage decode(int index) throws X, MediaException, Y, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             var directory = file.pages().get(index);
             var full = pageDecoder(directory);
@@ -300,7 +301,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @return the masked image, or {@code image} itself when no decodable mask applies
      */
     private DecodedImage masked(int index, DecodedImage image, Region area, int width, int height)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var mask = maskOf(index);
         if (mask == null) {
             return image;
@@ -448,7 +449,8 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * @return the decoded image
      */
     private DecodedImage image(TiffDirectory<X, Y> directory, TiffPageDecoder<X, Y> decoder, TiffPageDecoder<X, Y> page,
-                               Optional<byte[]> icc, Optional<byte[]> exif, Region area) throws X, MediaException, Y {
+                               Optional<byte[]> icc, Optional<byte[]> exif, Region area)
+                                       throws X, MediaException, Y, InterruptedException {
         var orientation = page.orientation();
         var left = area.x();
         var top = area.y();
@@ -563,7 +565,7 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture cmykToSrgb(TiffDirectory<X, Y> directory,
             Optional<byte[]> icc, Region area)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         if (icc.isEmpty()) {
             return null;
         }
@@ -587,14 +589,17 @@ final class TiffImages<X extends Exception, Y extends Exception> {
         var width = raw.width();
         var height = raw.height();
         var bands = ParallelBands.bands(height, 32L * width * height);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var top = ParallelBands.start(band, bands, height);
             var bottom = ParallelBands.start(band + 1, bands, height);
-            var start = top * width * 4;
-            var end = bottom * width * 4;
-            transform.transform(samples, start, 4, samples, start, 4, (bottom - top) * width);
-            for (var i = start + 3; i < end; i += 4) {
-                samples[i] = (byte) 0xFF;
+            for (var row = top; row < bottom; row++) {
+                // a row is a unit of work; the transform converts each pixel alone
+                ParallelBands.checkStop();
+                var start = row * width * 4;
+                transform.transform(samples, start, 4, samples, start, 4, width);
+                for (var i = start + 3; i < start + width * 4; i += 4) {
+                    samples[i] = (byte) 0xFF;
+                }
             }
         });
         return RgbaPicture.of(width, height, width * 4, samples, false);

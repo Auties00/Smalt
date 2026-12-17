@@ -84,9 +84,11 @@ public final class WebpEncoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, WebpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, WebpEncoderOptions.defaults());
     }
 
@@ -102,7 +104,7 @@ public final class WebpEncoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -129,9 +131,10 @@ public final class WebpEncoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, WebpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");
@@ -149,7 +152,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] encodeLossless(Picture picture, WebpEncoderOptions options, byte[] icc)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var width = picture.width();
         var height = picture.height();
         int[] argb;
@@ -196,7 +199,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] encodeLossy(Picture picture, WebpEncoderOptions options, byte[] icc)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var width = picture.width();
         var height = picture.height();
         var limits = MediaLimits.DEFAULT;
@@ -214,8 +217,8 @@ public final class WebpEncoder {
                         : prepareLossyRgba(ImageOps.toRgba(eight), options, limits);
             }
         };
-        var first = ParallelBands.<byte[], MediaException.CapacityExceeded>invokeAll(
-                List.<ParallelBands.Task<byte[], MediaException.CapacityExceeded>>of(
+        var first = ParallelBands.<byte[], MediaException.CapacityExceeded>invokeAllInterruptibly(
+                List.<ParallelBands.InterruptibleTask<byte[], MediaException.CapacityExceeded>>of(
                         () -> FrameEncoder.encodeAlpha(yuv, options.alphaQuality(),
                                 alphaFilterMode(options.alphaFilter()), options.method()),
                         () -> FrameEncoder.encodeVp8(yuv, vp8Settings(options, options.quality()))));
@@ -236,7 +239,7 @@ public final class WebpEncoder {
             var lows = new float[nodes + 1];
             var highs = new float[nodes + 1];
             var mids = new float[nodes + 1];
-            var tasks = new ArrayList<ParallelBands.Task<byte[], MediaException.CapacityExceeded>>(nodes);
+            var tasks = new ArrayList<ParallelBands.InterruptibleTask<byte[], MediaException.CapacityExceeded>>(nodes);
             lows[1] = low;
             highs[1] = high;
             for (var node = 1; node <= nodes; node++) {
@@ -250,7 +253,7 @@ public final class WebpEncoder {
                 }
                 tasks.add(() -> lossyFile(yuv, alph, mid, options, icc));
             }
-            var attempts = ParallelBands.invokeAll(tasks);
+            var attempts = ParallelBands.invokeAllInterruptibly(tasks);
             var node = 1;
             for (var level = 0; level < levels; level++, step++) {
                 var attempt = attempts.get(node - 1);
@@ -299,7 +302,7 @@ public final class WebpEncoder {
      * @return the file
      */
     private static byte[] lossyFile(YuvPicture yuv, byte[] alph, float quality, WebpEncoderOptions options,
-                                    byte[] icc) throws MediaException.CapacityExceeded {
+                                    byte[] icc) throws MediaException.CapacityExceeded, InterruptedException {
         var vp8 = FrameEncoder.encodeVp8(yuv, vp8Settings(options, quality));
         var image = new FrameEncoder.EncodedImage(vp8, false, alph, alph != null);
         return assemble(image, yuv.width(), yuv.height(), options, icc);
@@ -344,8 +347,10 @@ public final class WebpEncoder {
      * @param options the settings
      * @param limits the bounds of the conversion's allocations
      * @return the prepared picture
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits) {
+    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits)
+            throws InterruptedException {
         try {
             return FrameEncoder.prepareLossy(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(),
                     rgba.hasAlpha(), options.exact(), options.sharpYuv(), ditheringAmplitude(options), limits);

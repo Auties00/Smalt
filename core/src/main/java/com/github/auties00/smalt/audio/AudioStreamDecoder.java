@@ -742,7 +742,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the container or too many consecutive packets are corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -920,8 +920,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the silence filling a gap before a packet needs more bytes
      *                                  than {@link AudioStreamDecoderOptions#limits()} allow
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the stream is finished");
@@ -1101,8 +1102,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the silence filling a gap before the last packet needs more
      * bytes than {@link AudioStreamDecoderOptions#limits()} allow
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         if (finished) {
             return;
         }
@@ -1217,8 +1219,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the silence filling a gap exceeds the byte limit; the codec's
      * remaining blocks are then dropped, so that it takes the next packet
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void receive() throws MediaException {
+    private void receive() throws MediaException, InterruptedException {
         try {
             for (var block = pollCodec(); block != null; block = pollCodec()) {
                 produce(block, switch (block) {
@@ -1247,7 +1250,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @return the next {@link AudioBuffer}, {@link IntegerAudioBuffer} or {@link DoubleAudioBuffer}, valid until the
      * next call on the codec, or {@code null} when none is due
      */
-    private Object pollCodec() throws MediaException {
+    private Object pollCodec() throws MediaException, InterruptedException {
         return switch (format) {
             case FLOAT -> decoder.poll();
             case INTEGER -> decoder.pollIntegers();
@@ -1260,7 +1263,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      *
      * @param last whether it is the track's last packet, whose declared duration trims it
      */
-    private void decodeHeld(boolean last) throws MediaException {
+    private void decodeHeld(boolean last) throws MediaException, InterruptedException {
         var packet = pending;
         pending = null;
         ConfigChanges.rejectSwitch(packet);
@@ -1301,8 +1304,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Unsupported if the codec cannot be created for the configuration, or
      * has no integer output when the output is integer
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void reconfigure(byte[] newConfig) throws MediaException {
+    private void reconfigure(byte[] newConfig) throws MediaException, InterruptedException {
         var builder = track.toBuilder().codecConfig(newConfig);
         if (track.codec() == Codec.AAC) {
             try {

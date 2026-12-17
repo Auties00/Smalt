@@ -74,7 +74,7 @@ public class WebpBenchmark {
         byte[] alph;
 
         @Setup(Level.Trial)
-        public void setup() throws IOException {
+        public void setup() throws IOException, InterruptedException {
             var png = Fixtures.ffmpeg("png", List.of("-f", "lavfi", "-i", "testsrc2=size=512x512"),
                     List.of("-frames:v", "1", "-vf", "format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
                             + ":a='clip(400-hypot(X-256,Y-256)*2,0,255)'"));
@@ -95,22 +95,22 @@ public class WebpBenchmark {
 
     @Benchmark
     public byte[] encodeLossless512(StickerState state) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return WebpEncoder.encode(state.picture, WebpEncoderOptions.lossless());
     }
 
     @Benchmark
-    public byte[] encodeAlpha512(StickerState state) {
+    public byte[] encodeAlpha512(StickerState state) throws Exception {
         return AlphaEncoder.encode(state.alphaPlane, 512, 512, 100, AlphaEncoder.FILTER_FAST, 4);
     }
 
     @Benchmark
-    public byte[] decodeAlpha512(StickerState state) throws MediaException.Malformed, MediaException.LimitExceeded {
+    public byte[] decodeAlpha512(StickerState state) throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         return AlphaDecoder.decode(state.alph, 0, state.alph.length, 512, 512, MediaLimits.DEFAULT);
     }
 
     @Benchmark
-    public YuvPicture rgbaToYuva512(StickerState state) throws MediaException.LimitExceeded {
+    public YuvPicture rgbaToYuva512(StickerState state) throws MediaException.LimitExceeded, InterruptedException {
         var yuv = YuvConverter.fromRgba(state.picture.pixels(), 2048, 512, 512, true, MediaLimits.DEFAULT);
         YuvConverter.cleanupTransparentArea(yuv);
         return yuv;

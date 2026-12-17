@@ -40,9 +40,10 @@ final class DctFrameEncoder {
      * @param planes the planes in the frame's subsampling, or {@code null}
      * @param quantTables the natural-order quantization table of each slot, {@code null} when unused
      * @return the coefficient plane of each component
+     * @throws InterruptedException if the thread is interrupted
      */
     static CoefficientPlane[] transform(FrameLayout layout, SampleRows rows, ComponentBands.Planes planes,
-                                        int[][] quantTables) {
+                                        int[][] quantTables) throws InterruptedException {
         var count = layout.count;
         var planesOut = new CoefficientPlane[count];
         long blocks = 0;
@@ -76,12 +77,13 @@ final class DctFrameEncoder {
             }
         }
         var bandCount = ParallelBands.bands(layout.imcuRows, blocks * BLOCK_WORK);
-        ParallelBands.run(bandCount, band -> {
+        ParallelBands.runInterruptibly(bandCount, band -> {
             var worker = new Worker(layout, rows, planes, minimumStride, quantTables, divisors, bytePath, batched,
                     planesOut);
             var first = ParallelBands.start(band, bandCount, layout.imcuRows);
             var last = ParallelBands.start(band + 1, bandCount, layout.imcuRows);
             for (var imcu = first; imcu < last; imcu++) {
+                ParallelBands.checkStop();
                 worker.transform(imcu);
             }
         });

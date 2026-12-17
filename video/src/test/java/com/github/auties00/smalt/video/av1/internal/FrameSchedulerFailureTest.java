@@ -106,7 +106,7 @@ class FrameSchedulerFailureTest {
     /**
      * Polls until the output is drained, accepting the failures of corrupt frames.
      */
-    private static void drain(Av1Decoder decoder) {
+    private static void drain(Av1Decoder decoder) throws InterruptedException {
         while (true) {
             try {
                 if (decoder.poll() == null) {

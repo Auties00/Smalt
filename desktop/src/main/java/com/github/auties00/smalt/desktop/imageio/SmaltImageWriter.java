@@ -325,9 +325,56 @@ public final class SmaltImageWriter extends ImageWriter {
      * than four or signed 16-bit samples
      * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
      * @throws IOException if writing the sink fails
+     * @throws java.io.InterruptedIOException if the thread is interrupted, with the interrupt status set again
      */
     @Override
     public void write(IIOMetadata streamMetadata, IIOImage image, ImageWriteParam param) throws IOException {
+        reportingInterrupts(() -> writeImage(streamMetadata, image, param));
+    }
+
+    /**
+     * The body of a write that may be interrupted.
+     */
+    @FunctionalInterface
+    private interface WriterAction {
+        /**
+         * Runs the write.
+         *
+         * @throws IOException if writing the sink fails
+         * @throws InterruptedException if the thread is interrupted
+         */
+        void run() throws IOException, InterruptedException;
+    }
+
+    /**
+     * Runs a write and reports an interrupt the way the JDK interfaces do.
+     *
+     * @param action the write
+     * @throws IOException if writing the sink fails
+     * @throws java.io.InterruptedIOException if the thread is interrupted, with the interrupt status set again
+     */
+    private static void reportingInterrupts(WriterAction action) throws IOException {
+        try {
+            action.run();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
+        }
+    }
+
+    /**
+     * Writes a complete image, as {@link #write(IIOMetadata, IIOImage, ImageWriteParam)} does.
+     *
+     * @param streamMetadata the stream metadata, ignored
+     * @param image the image to write
+     * @param param the write parameters, or {@code null}
+     * @throws IllegalArgumentException if the source region selects no pixel, or a raster has no band, more
+     * than four or signed 16-bit samples
+     * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void writeImage(IIOMetadata streamMetadata, IIOImage image, ImageWriteParam param)
+            throws IOException, InterruptedException {
         if (output == null) {
             throw new IllegalStateException("no output set");
         }
@@ -410,7 +457,7 @@ public final class SmaltImageWriter extends ImageWriter {
      */
     @Override
     public void writeToSequence(IIOImage image, ImageWriteParam param) throws IOException {
-        try {
+        reportingInterrupts(() -> {
             if (sequenceSink == null) {
                 throw new IllegalStateException("no sequence is being written");
             }
@@ -448,9 +495,7 @@ public final class SmaltImageWriter extends ImageWriter {
             }
             processImageProgress(100.0f);
             processImageComplete();
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
-        }
+        });
     }
 
     /**
@@ -464,7 +509,7 @@ public final class SmaltImageWriter extends ImageWriter {
      */
     @Override
     public void endWriteSequence() throws IOException {
-        try {
+        reportingInterrupts(() -> {
             if (sequenceSink == null) {
                 throw new IllegalStateException("no sequence is being written");
             }
@@ -493,9 +538,7 @@ public final class SmaltImageWriter extends ImageWriter {
                 }
             }
             ((ImageOutputStream) output).write(sink.toByteArray());
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
-        }
+        });
     }
 
     /**
@@ -614,8 +657,10 @@ public final class SmaltImageWriter extends ImageWriter {
      * @return the options
      * @throws IIOException if encoding the thumbnail fails or the EXIF block is invalid
      * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted
      */
-    private ImageEncoderOptions withThumbnail(ImageEncoderOptions options, IIOImage image) throws IOException {
+    private ImageEncoderOptions withThumbnail(ImageEncoderOptions options, IIOImage image)
+            throws IOException, InterruptedException {
         var count = image.getNumThumbnails();
         if (count == 0) {
             return options;

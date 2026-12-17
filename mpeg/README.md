@@ -133,8 +133,8 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 
 | Format | Decode | Encode | Notes |
 |---|:-:|:-:|---|
-| H.264 / AVC | ✅ | ✅ | Every profile up to High 4:4:4; MVC, SVC and 3D-AVC decode |
-| HEVC / H.265 | ✅ | ✅ | Main, 4:4:4 and screen content (RExt, SCC), multilayer decode; 8 to 12-bit encode |
+| H.264 / AVC | ✅ | ✅ | Every profile up to High 4:4:4; the base layer or view of SVC, MVC and 3D-AVC streams decodes |
+| HEVC / H.265 | ✅ | ✅ | Main, 4:4:4 (RExt), MV-HEVC and auxiliary layers; the base layer of SHVC and 3D-HEVC streams decodes; 8 to 12-bit encode |
 
 ✅ supported · ❌ not supported · ➖ not applicable
 
@@ -181,8 +181,8 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - Baseline (with FMO and ASO), Extended (SP/SI, data partitioning), Main, High, High 10, High 4:2:2, High 4:4:4 Predictive and the Intra profiles.
 - 4:0:0 to 4:4:4, 8 to 14 bit, separate color planes, lossless macroblocks, CABAC and CAVLC.
 - Field pictures and MBAFF; output matches the normative decoding process.
-- Multiview: MVC (Multiview High, Stereo High), MFC High, Multiview Depth High, MFC Depth High and 3D-AVC.
-- Scalable: Scalable Baseline, High and High Intra (CGS, MGS, spatial); pick a layer with `targetLayer`.
+- Scalable (SVC), multiview (MVC, MFC, MVCD) and 3D-AVC streams decode to their base layer or base view: the NAL
+  units of the other layers and views are skipped.
 - Alpha auxiliary pictures, film grain, and frame-parallel threads.
 - Frame side data from SEI: frame packing, display orientation, captions, ambient viewing environment, content colour
   volume, sample aspect ratio and 360-degree (omnidirectional) video messages, HDR10+ (SMPTE ST 2094-40), active
@@ -213,8 +213,11 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 
 **HEVC decode**
 
-- Main, Main 10, Main Still Picture, every RExt profile and every SCC profile: 4:0:0 to 4:4:4, 8 to 16 bit.
-- MV-HEVC, SHVC and 3D-HEVC, plus alpha and depth auxiliary layers (Apple HEVC with alpha included).
+- Main, Main 10, Main Still Picture and every RExt profile: 4:0:0 to 4:4:4, 8 to 16 bit.
+- MV-HEVC (Apple spatial video included), plus alpha and depth auxiliary layers (Apple HEVC with alpha included).
+- Scalable (SHVC) and 3D-HEVC streams decode to their base layer: asking for an output layer set with their
+  enhancement, depth or 3D layers throws `Unsupported` once (`hevc scalable layers` or `hevc 3D layers`), then the base
+  layer goes on decoding.
 - Dolby Vision streams decode as their base layer, each frame carrying its reference processing unit (RPU) in its
   side data.
 - Film grain, decoded picture hash checks, and threads across pictures, rows and planes.
@@ -307,8 +310,6 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 
 - CABAC slice data partitioning throws `MediaException.Unsupported`.
 - Deeper than 8-bit output is rounded to 8 bit unless `highBitDepth` is set.
-- SVC layers decode only as 4:2:0 8 bit, on the calling thread.
-- 3D-AVC texture tools with field coding, more than 8 bit or non-4:2:0 drop those views.
 - Film grain matches SMPTE RDD 5 exactly only for 8-bit 4:2:0.
 - A stream that starts on a non-IDR picture decodes from the first I picture or recovery point.
 - Encoder: lossless needs a 4:4:4 profile; separate planes and the identity matrix need 4:4:4.
@@ -327,12 +328,16 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 <details>
 <summary><b>HEVC</b></summary>
 
-- HEVC with an external base layer (one carried outside the stream) throws `Unsupported`, except as a layered HEIC item.
+- HEVC with an external base layer (one carried outside the stream, such as an AVC base) throws `Unsupported`; a layered
+  HEIC item that references one shows the file's base item instead.
+- SHVC enhancement layers and 3D-HEVC depth and 3D layers are not decoded: an output layer set that needs them throws
+  `Unsupported` once and falls back to the base layer.
+- HEVC streams that enable the screen content coding tools (SCC) throw `Unsupported`.
 - Non-backward-compatible Dolby Vision throws `Unsupported` unless `dolbyVisionBaseLayer` is set.
 - A stream that starts at a recovery point outputs nothing before it.
 - HEVC: the cubemap projection SEI message (payload type 151) is not reported; the generalized cubemap projection is.
 - HEVC encoder: pan-scan rectangles of frames are not written.
-- HEVC encoder: no 16 bit (Monochrome 16), SCC, PCM or long-term references.
+- HEVC encoder: no 16 bit (Monochrome 16), PCM or long-term references.
 - HEVC encoder: no transform skip, adaptive quantization or RDOQ.
 - HEVC encoder: no B-frames in real-time mode, with still picture profiles, intra refresh or temporal layers.
 - HEVC encoder: tiles replace the wavefront substreams; intra refresh takes no tiles; HRD signalling takes one

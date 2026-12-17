@@ -21,8 +21,9 @@ public final class GainMapWriter {
      * @param codestream the gain map image, a bare codestream
      * @return the box content
      * @throws IllegalArgumentException if the metadata exceeds 65535 bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] write(byte[] metadata, byte[] alternateIcc, byte[] codestream) {
+    public static byte[] write(byte[] metadata, byte[] alternateIcc, byte[] codestream) throws InterruptedException {
         if (metadata.length > 0xFFFF) {
             throw new IllegalArgumentException("gain map metadata of " + metadata.length
                     + " bytes exceeds the 65535 a jhgm box holds");

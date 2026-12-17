@@ -269,7 +269,7 @@ try (var source = MediaSource.of(Path.of("talk.mp4"));
 |---|---|
 | `IOException` | Reading the source or writing the sink failed; the content may be fine. |
 | `MediaException` | The content is malformed, needs a codec artifact or a feature that is missing, is encrypted without its key, exceeds your `MediaLimits` or the output format's capacity. Retrying never helps. |
-| `InterruptedException` | The thread was interrupted while it waited for a source, a sink or a device. |
+| `InterruptedException` | The thread was interrupted, while it waited for a source, a sink or a device or while a codec computed. An interrupted codec call has no effect: call it again, or close the codec. |
 | `CaptureException` | A camera, screen, microphone or speaker is gone, busy, denied, lacks a capability or failed (`smalt-capture`). |
 
 `MediaException` is sealed, so a `switch` over it is exhaustive:
@@ -548,9 +548,7 @@ Smalt's own.
 | [libavif](https://github.com/AOMediaCodec/libavif) | AVIF, gain maps, HEIF canvas |
 | [JM](https://vcgit.hhi.fraunhofer.de/jvet/JM) reference software | H.264 |
 | [OpenH264](https://github.com/cisco/openh264) | H.264 tables and motion search |
-| 3DV-ATM 14.0 reference software (ITU-T H.264.2) | 3D-AVC decoding |
-| [HM](https://vcgit.hhi.fraunhofer.de/jvet/HM) reference software, with SCM | HEVC, screen content coding |
-| [HTM](https://vcgit.hhi.fraunhofer.de/jvet/HTM) 16.3 reference software | 3D-HEVC decoding |
+| [HM](https://vcgit.hhi.fraunhofer.de/jvet/HM) reference software | HEVC |
 | [dovi_tool](https://github.com/quietvoid/dovi_tool) (quietvoid) | Dolby Vision RPU parser |
 
 </details>
@@ -637,7 +635,7 @@ Much of Smalt is written from the specifications alone. Thank you to the bodies 
 |---|---|
 | [FFmpeg](https://ffmpeg.org/) 7.1 and ffprobe | Main black-box test oracle |
 | Reference tools of libvpx, libaom, dav1d, libwebp, libjxl, libjpeg-turbo, LibTIFF, libFLAC, libopus | Decoders and encoders to compare against |
-| HM, JM, JMVC, JSVM, [SHM](https://vcgit.hhi.fraunhofer.de/jvet/SHM), x264, x265 | Makers and decoders of test streams |
+| HM, [HTM](https://vcgit.hhi.fraunhofer.de/jvet/HTM), JM, JSVM, [SHM](https://vcgit.hhi.fraunhofer.de/jvet/SHM), x264, x265 | Makers and decoders of test streams |
 | [libheif](https://github.com/strukturag/libheif), libavif, libultrahdr | HEIF, AVIF and gain map oracles |
 | [ExifTool](https://exiftool.org/) | Metadata checks |
 | [GPAC](https://gpac.io/) MP4Box, [MKVToolNix](https://mkvtoolnix.download/), mkvalidator, [TSDuck](https://tsduck.io/) | Container checks |

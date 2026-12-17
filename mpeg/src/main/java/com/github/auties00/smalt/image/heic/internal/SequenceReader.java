@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.heif.HeifCanvas;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifGeometry;
@@ -76,6 +77,8 @@ public final class SequenceReader implements AnimationReader {
      */
     private static final Predicate<String> CODED = entry -> entry.equals("hvc1") || entry.equals("hev1")
             || entry.equals("avc1") || entry.equals("avc3");
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The demuxer of the file.
@@ -318,7 +321,7 @@ public final class SequenceReader implements AnimationReader {
          * @param copier copies the decoded pictures out of the decoder
          * @param configuration the configuration record of the track, or {@code null}
          */
-        private void start(Copier<T> copier, byte[] configuration) throws MediaException {
+        private void start(Copier<T> copier, byte[] configuration) throws MediaException, InterruptedException {
             this.copier = copier;
             this.configuration = configuration;
             decoder.open();
@@ -329,7 +332,7 @@ public final class SequenceReader implements AnimationReader {
          * Discards the decoding state and the pictures not read, and opens the decoder again for
          * samples that start at a sync sample.
          */
-        private void restart() throws MediaException {
+        private void restart() throws MediaException, InterruptedException {
             decoder.open();
             decoder.configure(configuration);
             pictures.clear();
@@ -718,6 +721,10 @@ public final class SequenceReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextFrame);
+    }
+
+    private AnimationFrame nextFrame() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -814,6 +821,10 @@ public final class SequenceReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         seekFrom(Math.max(0, micros));
     }
 

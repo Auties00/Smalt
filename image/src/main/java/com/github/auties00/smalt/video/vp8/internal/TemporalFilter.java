@@ -137,7 +137,7 @@ final class TemporalFilter {
     /**
      * The filtering of one band of rows.
      */
-    private final ParallelBands.Band<RuntimeException> body = this::band;
+    private final ParallelBands.InterruptibleBand<RuntimeException> body = this::band;
 
     /**
      * The pictures of the filtering in progress, in display order.
@@ -215,7 +215,8 @@ final class TemporalFilter {
      * @param threads the most threads to use
      * @return the filtered picture, valid until the next call, with extended borders
      */
-    FrameBuffer filter(FrameBuffer[] frames, int count, int center, int strength, int threads) {
+    FrameBuffer filter(FrameBuffer[] frames, int count, int center, int strength, int threads)
+            throws InterruptedException {
         this.frames = frames;
         this.frameCount = count;
         this.center = center;
@@ -230,7 +231,7 @@ final class TemporalFilter {
         }
         try {
             if (bandCount > 1) {
-                ParallelBands.run(bandCount, body);
+                ParallelBands.runInterruptibly(bandCount, body);
             } else {
                 band(0);
             }
@@ -249,10 +250,11 @@ final class TemporalFilter {
      *
      * @param band the index of the band, from zero
      */
-    private void band(int band) {
+    private void band(int band) throws InterruptedException {
         var state = bands[band];
         var end = ParallelBands.start(band + 1, bandCount, mbRows);
         for (var r = ParallelBands.start(band, bandCount, mbRows); r < end; r++) {
+            ParallelBands.checkStop();
             for (var c = 0; c < mbCols; c++) {
                 macroblock(state, r, c);
             }

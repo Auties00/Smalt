@@ -157,7 +157,9 @@ final class Av1GoodQualityTool {
         for (var i = 0; i < clip.frames.size(); i++) {
             enc.encode(clip.frames.get(i), i, 1, false, sink);
         }
-        enc.finish(sink);
+        while (enc.finishNext(sink)) {
+            // codes the frames still held
+        }
         var seconds = (System.nanoTime() - t0) / 1e9;
         enc.close();
         Files.write(out, Av1EncTesting.ivf(clip.width, clip.height, units));

@@ -1,19 +1,19 @@
 # image dump of heif-items/valid-lhv1.heic; regenerate with -Dsmalt.test.updateDumps=true
 format HEIC
-info ImageInfo[format=HEIC, width=128, height=96, hasAlpha=false, animated=false, frameCount=1, orientation=NORMAL]
+info ImageInfo[format=HEIC, width=64, height=48, hasAlpha=false, animated=false, frameCount=1, orientation=NORMAL]
 decode
-picture 128x96 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=1e02f5d6 u=aefa0692 v=da48070b
-  format=HEIC orientation=NORMAL source=128x96
+picture 64x48 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=13661ff7 u=642aeecb v=e8b30d74
+  format=HEIC orientation=NORMAL source=64x48
   icc=none exif=none xmp=none
   profile=none
-scaled 32x24
-picture 128x96 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=1e02f5d6 u=aefa0692 v=da48070b
-  format=HEIC orientation=NORMAL source=128x96
+scaled 16x12
+picture 64x48 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=13661ff7 u=642aeecb v=e8b30d74
+  format=HEIC orientation=NORMAL source=64x48
   icc=none exif=none xmp=none
   profile=none
 pages 1
-page 0 ImageInfo[format=HEIC, width=128, height=96, hasAlpha=false, animated=false, frameCount=1, orientation=NORMAL]
-picture 128x96 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=1e02f5d6 u=aefa0692 v=da48070b
-  format=HEIC orientation=NORMAL source=128x96
+page 0 ImageInfo[format=HEIC, width=64, height=48, hasAlpha=false, animated=false, frameCount=1, orientation=NORMAL]
+picture 64x48 yuv8 YUV420 color=BT601/FULL/BT709/SRGB y=13661ff7 u=642aeecb v=e8b30d74
+  format=HEIC orientation=NORMAL source=64x48
   icc=none exif=none xmp=none
   profile=none

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -133,10 +134,13 @@ public final class RawVideoEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>Every frame is coded at once, so each call completes exactly one packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("a " + picture.width() + "x" + picture.height()
@@ -177,7 +181,8 @@ public final class RawVideoEncoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -185,9 +190,12 @@ public final class RawVideoEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this completes no packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
     }
 
     /**

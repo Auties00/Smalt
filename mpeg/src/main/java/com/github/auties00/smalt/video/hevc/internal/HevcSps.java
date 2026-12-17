@@ -9,7 +9,10 @@ import java.util.Arrays;
 /**
  * Holds a parsed sequence parameter set (ITU-T H.265 7.3.2.2) with the variables derived from it.
  *
- * <p>Parsing accepts every syntax element of the specification, the 3D-HEVC extension included.
+ * <p>Parsing accepts every syntax element of the specification. Of the extensions, the range extension is read in
+ * full, the multilayer extension's only flag is kept, and of the screen content coding extension only the flags
+ * that enable its tools; the 3D extension (Annex I), which nothing decoded reads, is skipped with the extension data
+ * that follows it.
  */
 public final class HevcSps implements Cloneable {
     /**
@@ -435,122 +438,17 @@ public final class HevcSps implements Cloneable {
     public int log2TransformRangeChroma = 15;
 
     /**
-     * Whether the set carries a 3D extension ({@code sps_3d_extension()}).
-     */
-    public boolean extension3d;
-
-    /**
-     * {@code iv_di_mc_enabled_flag}, by {@code DepthFlag}.
-     */
-    public final boolean[] ivDiMcEnabled = new boolean[2];
-
-    /**
-     * {@code iv_mv_scal_enabled_flag}, by {@code DepthFlag}.
-     */
-    public final boolean[] ivMvScalEnabled = new boolean[2];
-
-    /**
-     * {@code log2_ivmc_sub_pb_size_minus3[ 0 ] + 3}, or -1 until the set is parsed, which then
-     * infers it.
-     */
-    public int log2IvmcSubPbSize = -1;
-
-    /**
-     * {@code iv_res_pred_enabled_flag[ 0 ]}.
-     */
-    public boolean ivResPredEnabled;
-
-    /**
-     * {@code depth_ref_enabled_flag[ 0 ]}.
-     */
-    public boolean depthRefEnabled;
-
-    /**
-     * {@code vsp_mc_enabled_flag[ 0 ]}.
-     */
-    public boolean vspMcEnabled;
-
-    /**
-     * {@code dbbp_enabled_flag[ 0 ]}.
-     */
-    public boolean dbbpEnabled;
-
-    /**
-     * {@code tex_mc_enabled_flag[ 1 ]}.
-     */
-    public boolean texMcEnabled;
-
-    /**
-     * {@code log2_texmc_sub_pb_size_minus3[ 1 ] + 3}, or -1 when absent.
-     */
-    public int log2TexmcSubPbSize = -1;
-
-    /**
-     * {@code intra_contour_enabled_flag[ 1 ]}.
-     */
-    public boolean intraContourEnabled;
-
-    /**
-     * {@code intra_dc_only_wedge_enabled_flag[ 1 ]}.
-     */
-    public boolean intraDcOnlyWedgeEnabled;
-
-    /**
-     * {@code cqt_cu_part_pred_enabled_flag[ 1 ]}.
-     */
-    public boolean cqtCuPartPredEnabled;
-
-    /**
-     * {@code inter_dc_only_enabled_flag[ 1 ]}.
-     */
-    public boolean interDcOnlyEnabled;
-
-    /**
-     * {@code skip_intra_enabled_flag[ 1 ]}.
-     */
-    public boolean skipIntraEnabled;
-
-    /**
      * Whether the set carries a screen content coding extension ({@code sps_scc_extension()}).
      */
     public boolean sccExtension;
 
     /**
-     * {@code sps_curr_pic_ref_enabled_flag}.
+     * Whether the screen content coding extension enables a coding tool of the screen content coding extensions
+     * (current picture referencing, palette mode, integer motion vector resolution or disabled intra boundary
+     * filtering), which this decoder does not implement.
      */
-    public boolean currPicRefEnabled;
+    public boolean screenContentTools;
 
-    /**
-     * {@code palette_mode_enabled_flag}.
-     */
-    public boolean paletteModeEnabled;
-
-    /**
-     * {@code palette_max_size}.
-     */
-    public int paletteMaxSize;
-
-    /**
-     * {@code PaletteMaxPredictorSize}: {@code palette_max_size + delta_palette_max_predictor_size}.
-     */
-    public int paletteMaxPredictorSize;
-
-    /**
-     * {@code sps_palette_predictor_initializer}, indexed {@code [comp][i]}, or {@code null} when
-     * {@code sps_palette_predictor_initializers_present_flag} is clear.
-     */
-    public int[][] paletteInitializers;
-
-    /**
-     * {@code motion_vector_resolution_control_idc}: 0 for quarter-sample motion vectors, 1 for
-     * integer ones, 2 for a choice per slice.
-     */
-    public int mvResolutionControl;
-
-    /**
-     * {@code intra_boundary_filtering_disabled_flag}.
-     */
-    public boolean intraBoundaryFilteringDisabled;
 
     /**
      * {@code CtbSizeY}.
@@ -615,8 +513,7 @@ public final class HevcSps implements Cloneable {
      * @param reader the reader positioned after the NAL unit header
      * @param nuhLayerId the {@code nuh_layer_id} of the NAL unit
      * @param vpsTable the video parameter sets by identifier, which give a set with
-     * {@code MultiLayerExtSpsFlag} the bit depths of its palette predictor initializers, or
-     * {@code null}
+     * {@code MultiLayerExtSpsFlag} its sub-layer count and provisional picture format, or {@code null}
      * @return the sequence parameter set
      * @throws MediaException.Malformed if a field is out of range or the payload is truncated
      */
@@ -777,12 +674,9 @@ public final class HevcSps implements Cloneable {
             if (multilayerExtension) {
                 sps.interViewMvVertConstraint = reader.readFlag();
             }
-            sps.extension3d = extension3d;
-            if (extension3d) {
-                parse3dExtension(reader, sps);
-            }
-            // the multiview, scalable and 3D profiles have no screen content coding extension: their sets may
-            // carry the bit of a later version's extension data there, which is ignored
+            // the 3D extension is not read, so the screen content coding extension that would follow it is not
+            // either; the multiview, scalable and 3D profiles have no screen content coding extension: their sets
+            // may carry the bit of a later version's extension data there, which is ignored
             var multiLayerProfile = sps.multiLayerExt || sps.profileIdc == 6 || sps.profileIdc == 7
                     || sps.profileIdc == 8 || sps.profileIdc == 10;
             if (sccExtension && !extension3d && !multiLayerProfile) {
@@ -793,46 +687,10 @@ public final class HevcSps implements Cloneable {
         if (reader.overrun()) {
             throw new MediaException.Malformed("truncated sequence parameter set");
         }
-        if (sps.log2IvmcSubPbSize < 0) {
-            sps.log2IvmcSubPbSize = sps.log2CtbSize;
-        }
         if (sps.width > 0) {
             sps.derive();
         }
         return sps;
-    }
-
-    /**
-     * Parses a {@code sps_3d_extension()} structure (I.7.3.2.2.5).
-     *
-     * @param reader the reader, positioned at the syntax structure
-     * @param sps the set being parsed
-     * @throws MediaException.Malformed if a sub-block size is out of range
-     */
-    private static void parse3dExtension(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
-        for (var d = 0; d <= 1; d++) {
-            sps.ivDiMcEnabled[d] = reader.readFlag();
-            sps.ivMvScalEnabled[d] = reader.readFlag();
-            if (d == 0) {
-                sps.log2IvmcSubPbSize = reader.readUe(3, "log2_ivmc_sub_pb_size_minus3") + 3;
-                sps.ivResPredEnabled = reader.readFlag();
-                sps.depthRefEnabled = reader.readFlag();
-                sps.vspMcEnabled = reader.readFlag();
-                sps.dbbpEnabled = reader.readFlag();
-            } else {
-                sps.texMcEnabled = reader.readFlag();
-                sps.log2TexmcSubPbSize = reader.readUe(3, "log2_texmc_sub_pb_size_minus3") + 3;
-                sps.intraContourEnabled = reader.readFlag();
-                sps.intraDcOnlyWedgeEnabled = reader.readFlag();
-                sps.cqtCuPartPredEnabled = reader.readFlag();
-                sps.interDcOnlyEnabled = reader.readFlag();
-                sps.skipIntraEnabled = reader.readFlag();
-            }
-        }
-        if (sps.log2IvmcSubPbSize < sps.log2MinCbSize || sps.log2IvmcSubPbSize > sps.log2CtbSize
-                || sps.log2TexmcSubPbSize < sps.log2MinCbSize || sps.log2TexmcSubPbSize > sps.log2CtbSize) {
-            throw new MediaException.Malformed("3D-HEVC sub-block partition size out of range");
-        }
     }
 
     /**
@@ -934,28 +792,6 @@ public final class HevcSps implements Cloneable {
     }
 
     /**
-     * Returns a set describing the pictures of a base layer coded outside the stream: the format
-     * of its representation format, intra pictures of 16x16 coding tree blocks with no other tool.
-     *
-     * @param format the representation format of the base layer
-     * @return the set
-     * @throws MediaException.Malformed if the picture size is not a multiple of 8
-     */
-    public static HevcSps external(HevcVps.RepFormat format) throws MediaException.Malformed {
-        var sps = new HevcSps();
-        sps.applyRepFormat(format);
-        sps.maxSubLayers = 1;
-        sps.maxDecPicBuffering[0] = 1;
-        sps.log2MaxPocLsb = 16;
-        sps.log2MinCbSize = 3;
-        sps.log2CtbSize = 4;
-        sps.log2MinTbSize = 2;
-        sps.log2MaxTbSize = 4;
-        sps.derive();
-        return sps;
-    }
-
-    /**
      * The copies {@link #forLayer} resolved, by layer identifier, or {@code null}.
      */
     private HevcSps[] resolved;
@@ -976,8 +812,8 @@ public final class HevcSps implements Cloneable {
     private HevcSps resolvedScalingSource;
 
     /**
-     * Returns a copy of this set that shares its immutable parts (the reference picture sets, the
-     * scaling lists and the palette predictor initializers).
+     * Returns a copy of this set that shares its immutable parts (the reference picture sets and the
+     * scaling lists).
      *
      * @return the copy
      */
@@ -1027,40 +863,17 @@ public final class HevcSps implements Cloneable {
     }
 
     /**
-     * Parses a {@code sps_scc_extension()} structure (ITU-T H.265 7.3.2.2.3).
+     * Reads the flags of a {@code sps_scc_extension()} structure (ITU-T H.265 7.3.2.2.3) that enable its coding tools,
+     * as far as {@link #screenContentTools} needs them: the palette predictor initializers that follow an enabled
+     * palette mode are not read, since nothing the decoder reads comes after the structure.
      *
      * @param reader the reader, positioned at the syntax structure
-     * @param sps the sequence parameter set being parsed, with its chroma format and bit depths known
-     * @throws MediaException.Malformed if a field is out of range
+     * @param sps the sequence parameter set being parsed
      */
-    private static void parseSccExtension(H264BitReader reader, HevcSps sps) throws MediaException.Malformed {
-        sps.currPicRefEnabled = reader.readFlag();
-        sps.paletteModeEnabled = reader.readFlag();
-        if (sps.paletteModeEnabled) {
-            sps.paletteMaxSize = reader.readUe(64, "palette_max_size");
-            sps.paletteMaxPredictorSize = sps.paletteMaxSize
-                    + reader.readUe(128 - sps.paletteMaxSize, "delta_palette_max_predictor_size");
-            if (reader.readFlag()) {
-                var count = reader.readUe(Math.max(0, sps.paletteMaxPredictorSize - 1),
-                        "sps_num_palette_predictor_initializers_minus1") + 1;
-                if (count > sps.paletteMaxPredictorSize) {
-                    throw new MediaException.Malformed("more palette predictor initializers than predictor entries");
-                }
-                var components = sps.chromaFormatIdc == 0 ? 1 : 3;
-                sps.paletteInitializers = new int[components][count];
-                for (var c = 0; c < components; c++) {
-                    var bits = c == 0 ? sps.bitDepthLuma : sps.bitDepthChroma;
-                    for (var i = 0; i < count; i++) {
-                        sps.paletteInitializers[c][i] = reader.readBits(bits);
-                    }
-                }
-            }
-        }
-        sps.mvResolutionControl = reader.readBits(2);
-        if (sps.mvResolutionControl == 3) {
-            throw new MediaException.Malformed("motion_vector_resolution_control_idc is 3");
-        }
-        sps.intraBoundaryFilteringDisabled = reader.readFlag();
+    private static void parseSccExtension(H264BitReader reader, HevcSps sps) {
+        var currPicRef = reader.readFlag();
+        var palette = reader.readFlag();
+        sps.screenContentTools = currPicRef || palette || reader.readBits(2) != 0 || reader.readFlag();
     }
 
     /**

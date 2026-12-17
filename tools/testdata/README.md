@@ -508,19 +508,13 @@ same frames as HM's output, and records in `vectors.tsv` the SHA-256 of each str
 picture order counts in decoding order and the MD5 of every output frame. HM's encoder output is deterministic;
 x265's depends on its version.
 
-## HEVC screen content coding and separate color plane vectors
+## HEVC separate color plane vectors
 
-`HevcSccConformanceTest` of `smalt-mpeg` decodes, next to the JCT-VC screen content coding conformance streams
-(`hevc-scc-*.zip` in `vectors.tsv`, hosted, not committed, because their licence is unstated), short streams the HM-SCM reference
-encoder coded from ffmpeg's `testsrc` pattern (`mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/scc/`):
-all intra and low delay 4:4:4 at 8 bits with palette mode (predictor initializers in the SPS and the PPS), intra
-block copy, the adaptive color transform, adaptive motion vector resolution, wavefronts and tiles; random access
-4:2:0 at 10 bits; low delay monochrome at 8 bits and 4:2:2 at 10 bits with palettes small enough to need escape
-samples; lossless 4:4:4, lossless and lossy coding units mixed, and 8-bit luma with 10-bit chroma.
-`python -I tools/testdata/hevc-scc/make-vectors.py <HM bin> <HM cfg> <that directory>` codes them
-with HM-16.21+SCM-8.8 (the `HM-SCC-extensions` branch of HM, BSD-3-Clause, built with CMake as a black box), fails
-unless HM's decoder verifies every MD5 picture hash, and records the SHA-256 of each stream and of HM's output and
-the MD5 of every output frame in `scc.tsv`.
+The decoder refuses the screen content coding tools; `HevcDecoderTest` checks the refusal on
+`mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/scc/scc-ld-400-8.hevc`, a low delay monochrome
+stream with palette mode that `python -I tools/testdata/hevc-scc/make-vectors.py <HM bin> <HM cfg> <directory>`
+codes with HM-16.21+SCM-8.8 (the `HM-SCC-extensions` branch of HM, BSD-3-Clause, built with CMake as a black box)
+from ffmpeg's `testsrc` pattern, among the other screen content streams it writes.
 
 `HevcSeparatePlanesTest` decodes 4:4:4 streams coded with `separate_colour_plane_flag`
 (`mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/planes/`), which no encoder writes:
@@ -559,39 +553,35 @@ own reconstruction also matches.
 
 ## HEVC multi-layer vectors
 
-`HevcMultilayerConformanceTest` of `smalt-mpeg` decodes the JCT-VC SHVC and JCT-3V MV-HEVC conformance streams
-(`hevc-shvc-*.zip` and `hevc-mvhevc-*.zip` in `vectors.tsv`, hosted, not committed, because their licence is unstated) and compares
-every output layer set with the archive's output picture log, or each layer's whole output with its MD5.
+`HevcMultilayerConformanceTest` of `smalt-mpeg` decodes the JCT-3V MV-HEVC conformance streams and, of the JCT-VC SHVC
+suite, the auxiliary alpha layer of ALPHA_A (`hevc-mvhevc-*.zip` and `hevc-shvc-ALPHA_A_BBC_1.zip` in `vectors.tsv`,
+hosted, not committed, because their licence is unstated) and compares every output layer set with the archive's
+output picture log, or each layer's whole output with its MD5. The decoder does not implement the scalable extension
+(SHVC) or the 3D extension (3D-HEVC); the other SHVC streams and the 3D-HEVC ones left `vectors.tsv` with them.
 `HevcMultilayerVectorTest` decodes short streams the SHM reference encoder of the scalable and multiview extensions
 coded from ffmpeg's `testsrc` pattern (`mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/multilayer/`):
-spatial scalability at 2x (low delay) and 1.5x (random access with a CRA picture), quality scalability from an 8-bit
-base to a 10-bit enhancement, two MV-HEVC views (which ffmpeg's MV-HEVC decoder must decode to the same pictures),
-an alpha auxiliary layer with an alpha channel information SEI message, and a 2x enhancement over an external AVC
-base layer coded by x264. `python -I tools/testdata/hevc-multilayer/make-vectors.py <SHM bin> <SHM cfg> <that
-directory>` codes them with SHM-12.4 (BSD-3-Clause, compiled with g++ as a black box), fails unless SHM's decoder
-verifies every MD5 picture hash of every layer and decodes the encoder's reconstruction, and records the SHA-256 of
-each stream and the MD5 of every output frame of each layer in `multilayer.tsv`.
+two MV-HEVC views (which ffmpeg's MV-HEVC decoder must decode to the same pictures) and an alpha auxiliary layer with
+an alpha channel information SEI message, and, for the refusal of the scalable layers, spatial scalability at 2x and
+a 2x enhancement over an external AVC base layer coded by x264. `python -I
+tools/testdata/hevc-multilayer/make-vectors.py <SHM bin> <SHM cfg> <that directory>` codes them with SHM-12.4
+(BSD-3-Clause, compiled with g++ as a black box), fails unless SHM's decoder verifies every MD5 picture hash of every
+layer and decodes the encoder's reconstruction, and records the SHA-256 of each stream and the MD5 of every output
+frame of each layer the test decodes in `multilayer.tsv`. The same directory keeps `3dhevc-ivmc-arp.hevc` for the
+refusal of the 3D layers: two texture views and their depth views of a synthetic scene, with inter-view motion and
+advanced residual prediction, coded by the 3D-HEVC reference encoder HTM-16.3 (BSD-3-Clause, a black box), whose
+decoder verified every MD5 picture hash of every layer; its row of `multilayer.tsv` holds the MD5s of its base
+layer, a Main profile stream that HM and ffmpeg decode to the same pictures.
 
-`HeicMultilayerTest` decodes the layered `lhv1` items of Nokia's multilayer001, 004 (an AVC base item referenced
-with `exbl`) and 005 (MV-HEVC with a layer selector) conformance files, whose expected pictures
-`python -I tools/testdata/hevc-multilayer/make-references.py <TAppDecoder> <directory of the files>` prints: the
-item's `lhvC` parameter sets and data turned into an Annex B stream, decoded by SHM with the item's target output
-layer set (with ffmpeg's decode of the AVC base item as SHM's external base layer pictures, and ffmpeg's MV-HEVC
-decoder cross-checking the views). It also builds `lhv1` items around the first access unit of the SHM streams above.
+`HeicMultilayerTest` decodes the layered `lhv1` item of Nokia's multilayer005 (MV-HEVC with a layer selector)
+conformance file, and checks that the scalable items of multilayer001 and 004 (an AVC base item referenced with
+`exbl`) are refused so that the files show their primary items; `python -I
+tools/testdata/hevc-multilayer/make-references.py <TAppDecoder> <directory of the files>` prints the expected
+pictures: the item's `lhvC` parameter sets and data turned into an Annex B stream, decoded by SHM with the item's
+target output layer set (with ffmpeg's decode of the AVC base item as SHM's external base layer pictures, and
+ffmpeg's MV-HEVC decoder cross-checking the views). It also builds `lhv1` items around the first access unit of the
+SHM streams above.
 `HevcAppleAlphaTest` runs on macOS only: avconvert's `PresetHEVCHighestQualityWithAlpha` codes an ffmpeg-made ProRes
 4444 clip with alpha, and the test keeps the result in `target/media-fixtures/apple-hevc-alpha.mov`.
-
-## HEVC 3D vectors
-
-`Hevc3dConformanceTest` of `smalt-mpeg` decodes the JCT-3V 3D-HEVC conformance streams (`hevc-3dhevc-*.zip` in
-`vectors.tsv`, hosted, not committed, because their licence is unstated) and compares the MD5 of every output picture of every
-layer with `mpeg/src/test/resources/com/github/auties00/smalt/video/hevc/threeD/frame-md5.txt`, which `python -I
-tools/testdata/hevc-3d/frame-md5.py` writes from the output of the 3D-HEVC reference decoder HTM-16.3 (BSD-3-Clause,
-compiled with `HEVC_EXT=2` and run as a black box), and each layer's whole output with the MD5 the archive ships.
-`Hevc3dVectorTest` decodes five short streams HTM-16.3's encoder coded from a synthetic scene (two texture views
-with their depth views; three with the texture tools, two with the depth tools as well):
-`python -I tools/testdata/hevc-3d/make-vectors.py <TAppEncoder> <TAppDecoder> <HTM cfg> <that threeD directory>` codes them, fails unless HTM's decoder verifies every MD5 picture hash of every layer, and
-records the SHA-256 of each stream and the MD5 of every output frame of each layer in `threeD/vectors.tsv`.
 
 ## H.264 auxiliary alpha vectors
 
@@ -603,101 +593,6 @@ stream from two JM 19.1 encodes made with the same parameters (its docstring exp
 decoder reproduces each encoder's reconstruction, and writes the rows of `streams.tsv` and `frames.tsv`: per
 frame the MD5 of the primary picture as the JM decoder outputs it and the MD5 of its alpha plane. The inputs are
 synthetic and the JM encoder is deterministic, so the streams' SHA-256 checksums are reproduced.
-
-## H.264 multiview and scalable conformance oracles
-
-The multiview (MVC) and scalable (SVC) conformance streams of ITU-T H.264.1 (`h264-MVC-*` in `vectors.tsv`, and the
-archive sets `h264-SVC-*` of `archives.tsv`) are checked by `H264MvcConformanceTest` and `H264SvcConformanceTest` of
-`smalt-mpeg`. The MVC streams ship without decoded views, so the expected MD5 of each view is the output of JM 19.1
-(`ldecod -p DecodeAllLayers=1`) for the two-view streams and of JMVC 8.5 (`H264AVCDecoderLibTestStatic <stream>
-<out> <views>`) for the others; the two agree on every view they both decode. Each SVC zip holds the sub-bitstream
-of every layer the stream defines and its reference decoding, whose MD5 the test pins; the archive set of each zip
-holds only its sub-bitstreams, and the pinned MD5s were taken by streaming each reference decoding out of the
-zip with HTTP range requests. Where the reference decoding predates the deblocking rule of the Scalable Baseline
-profile for macroblocks with transform coefficients from the reference layer (ITU-T H.264 F.8.7.4.3, the
-`profile_idc` 83 condition), which changes a few samples by a few levels, the pinned MD5 is that of the JSVM 9.19.15
-decoder, which applies the rule, and the test marks it. The `.txt` description of a few layers lists the wrong frame
-size, frame count or temporal level, so the operating points come from the sub-bitstreams themselves (their highest
-DQId and `temporal_id`); the full stream of SVCBMST-1 is a copy of its second layer, so the test decodes the
-sub-bitstream of the highest layer to select the others; and three layers of SVCHMTS-1 keep their quality layers in
-some temporal levels only, which no target layer and temporal level select, so only their own sub-bitstreams are
-decoded. Every reference decoder is ITU-T and ISO/IEC reference software, built from source (JM from jvet/JM, JMVC
-8.5 and JSVM 9.19.15 from the ITU-T JVT site, with `g++ -DMSYS_WIN32` and the library defines of their projects) and
-run as a black box.
-
-## H.264 multiview with depth and 3D-AVC conformance oracles
-
-The frame-compatible stereo (MFC, MFCD), multiview with depth (MVCD) and 3D-AVC streams of ITU-T H.264.1
-(02/2016) (archive sets `h264-MFC-2016`, `h264-MFCD-2016`, `h264-MVCD-2016` and `h264-3DAVC-2016` of
-`archives.tsv`) are checked by `H264DepthConformanceTest` and `H264Avc3dConformanceTest` of `smalt-mpeg` against
-the md5 file of each stream. Where that file is wrong, the pinned MD5 is the output of the 3DV-ATM 14.0 decoder
-of ITU-T H.264.2 (02/2016) (`ldecod -d decoder.cfg -p NormalizeDepth=0 -p PostDilation=0 -p InputFile=<stream>`,
-built from source with MinGW: the POSIX branch, `O_BINARY` and `-fcommon`), and the tests mark it: MVDIV-1 view 6
-and MVPCT-2 view 5 were made without the rule of ITU-T H.264 G.8.4 that makes `colZeroFlag` 0 for an inter-view
-reference (3DV-ATM patched to follow it), the md5 file of MVDDR-4 lists depth view 5 in place of depth view 4,
-the depth views of MVDCT-4 were hashed after the decoder's optional depth normalization and dilation
-(`NormalizeDepth=1`, `PostDilation=1`, non-normative output processing), and the md5 file of MVDCT-10 holds
-another decoding of view 4, texture and depth, than 3DV-ATM 14.0 produces. 3DV-ATM reproduces every other md5 of
-the 3D-AVC and MVCD suites, MVDDR-1_r2 and MVDDR-2_r2 (3D-AVC NAL units without the 3D-AVC tools) included.
-`H264Avc3dSyntaxTest` decodes `mpeg/src/test/resources/com/github/auties00/smalt/video/h264/avc3d/syntax.264`, which
-`python -I tools/testdata/h264-3davc/make-stream.py <stream> [<fuzz seed>]` writes from scratch (pinned in the
-`streams.tsv` beside it, and the seed of the `h264Layers` fuzz target): two views of 32x16 samples with a texture
-and a depth view each, I_PCM base view components and skipped other view components, every slice header prediction
-source and a depth parameter set with a non-linear depth representation, so every expected sample follows from
-the coded ones. 3DV-ATM stops on CAVLC 3D-AVC streams, so this stream has no reference decoding.
-`make-stream.py --high-bit-depth-texture` writes `syntax-high-bit-depth-texture.264`, the same stream with 10-bit
-texture views whose P slices set `dmvp_flag`, which the Enhanced Multiview Depth High profile forbids; the test
-expects those views dropped as malformed and the base view and depth views decoded as before.
-`H264Avc3dEncodedTest` decodes the `atm-*.264` streams beside it, which `tools/testdata/h264-3davc/atm-streams.sh
-<3DV-ATM 14.0 tree> <work directory>` codes with the 3DV-ATM 14.0 encoder (built from source with MinGW, its
-user data SEI UUID made constant by `atm-encoder-fix.py`, so the bytes are reproducible) from the synthetic
-two-view sequences of `atm-inputs.py` (128x96 texture, 64x48 depth, rectangles moving at a disparity that follows
-their depth) and the configurations of `atm-configs.py`, pinned in the same `streams.tsv`: depth-range-based
-weighted prediction of P depth slices with a depth range per view and of P and B depth slices with a depth
-parameter set per access unit, depth-based motion vector prediction in CAVLC slices in depth-first and
-texture-first coding, and every texture tool of CABAC slices in texture-first coding. A second encoder build,
-patched by `atm-encoder-cavlc.py`, codes the texture tools in CAVLC slices with the syntax of ITU-T H.264
-I.7.3.4.1 and I.7.3.6 (`mb_skip_type_flag`, `mb_direct_type_flag`, `mb_alc_flag` and `bvsp_flag_lX` as `u(1)`),
-which the unpatched encoder crashes on: it restricts the mode decision to what that syntax carries (one skip type
-per P skip run, no adaptive luminance compensation skip, no block-based view synthesis prediction without a coded
-reference index) and, with `ATM_VSP_BIAS=n` in the environment, divides the rate-distortion cost of view synthesis
-predictions by n, since the synthetic depth does not give the textures' disparities and the encoder would
-otherwise almost never choose them. `atm-cavlc-tools-texture-first` (n = 8) and `atm-cavlc-tools` (n = 24,
-depth-first) code every CAVLC tool flag, both values of each in the first, and `atm-tools-monochrome` (n = 8)
-every CABAC tool on 4:0:0 textures (its luma-only reconstructions hashed with 4:2:0 chroma planes of 128, as the
-3DV-ATM decoder writes them). The expected MD5 of each view is that of the encoder's reconstruction, which the
-3DV-ATM 14.0 decoder reproduces for the CABAC streams; the decoder stops on the CAVLC ones. `atm-tools-texture-first`,
-`atm-drwp-b`, `atm-cavlc-tools-texture-first` and `atm-tools-monochrome` are also seeds of the `h264Layers` fuzz
-target.
-
-## H.264 scalable vectors
-
-`H264SvcStreamsTest` of `smalt-mpeg` decodes six small scalable streams coded by the JSVM 9.19.15 reference
-encoder (`mpeg/src/test/resources/com/github/auties00/smalt/video/h264/svc/`): coarse-grain quality scalability
-over three temporal layers of hierarchical P pictures, medium-grain quality scalability with hierarchical B
-pictures, CABAC and key pictures that store reference base pictures, three spatial layers (dyadic CAVLC, then
-1.5 times larger with CABAC), and three interlaced streams of macroblock-adaptive frames: quality scalability over
-an interlaced base, dyadic spatial scalability between two interlaced layers, and an interlaced layer over a
-progressive base. Field pictures are left out: with field pictures in a scalable layer the JSVM encoder writes
-access units whose layer representations its own decoder rejects. `python -I tools/testdata/h264-svc/make-vectors.py <JSVM bin directory> <JSVM data
-directory> <output directory>` codes them from a synthetic scene drawn at each layer's size, extracts the
-sub-bitstream of every layer with JSVM's BitStreamExtractor (built without optimization, which the MinGW build
-needs to run) and records in `streams.tsv` the SHA-256 of each stream and, per layer, its DQId, highest
-`temporal_id`, frame count and the MD5 of the JSVM decoder's output. The JSVM encoder is deterministic, so the
-streams' checksums are reproduced. The streams are also the seeds of the scalable fuzz target.
-
-`H264SvcWrapperTest` runs the field and macroblock-adaptive codings of the AVC conformance streams
-(`h264-AVCv1-*` and `h264-FRExt-*` of `vectors.tsv`) through the scalable decoding process: the test wraps each
-stream into a scalable stream whose base layer is the AVC stream, with a prefix NAL unit before every base layer
-slice, a subset sequence parameter set per sequence parameter set and a skipped quality refinement slice
-(`quality_id` 1) over every slice, and decodes its highest layer. With transform coefficient level prediction
-(`seq_tcoeff_level_prediction_flag` 1) the refinement reconstructs the base layer's own decoding, so the output
-must match the stream's reference decoding, except in streams whose macroblocks change the quantization parameter:
-there the refinement rescales the base layer's levels from each macroblock's quantization parameter to that of
-its slice, and the expected MD5 is the JSVM decoder's decoding of the wrapped stream. Without level prediction
-the refinement predicts its intra macroblocks as Intra_Base macroblocks, and the expected MD5 of the
-macroblock-adaptive streams is the JSVM decoder's decoding of the wrapped stream (the JSVM decoder stops with a
-failed assertion on the wrapped streams of field pictures, which are therefore checked with level prediction only).
 
 ## Opus oracle
 

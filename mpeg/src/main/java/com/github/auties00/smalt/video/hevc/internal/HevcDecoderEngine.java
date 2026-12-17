@@ -1,6 +1,3 @@
-/* Ports the slice-level 3D-HEVC variables (disparity candidate pictures, default reference view, alternative and
-   residual prediction reference indices) of HTM-16.3 (source/Lib/TLibCommon/TComSlice.cpp, TComPic.cpp).
-   Copyright (c) 2010-2016, ITU/ISO/IEC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.MediaLimits;
@@ -45,16 +42,23 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * precede the recovery point in output order are decoded but not output, until the next IRAP
  * picture that starts a coded video sequence.
  *
- * <p>Streams whose video parameter set describes several layers (Annexes F, G and H) are decoded
+ * <p>Streams whose video parameter set describes several layers (Annex F) are decoded
  * as a single layer stream, ignoring the NAL units of the other layers, unless the target output
  * layer set holds more than the base layer or an alpha auxiliary layer is to be attached to an
  * output layer. The layers decoded are then the necessary layers of the target output layer set
  * (F.8.1.2) and the alpha auxiliary layers of its primary output layers with their reference
  * layers; each follows the multi-layer picture order count (F.8.3.1), reference picture set
- * (F.8.3.2) and reference picture list (F.8.3.4) processes, with the inter-layer reference
- * pictures of H.8.1.3 and H.8.1.4, and the pictures of an access unit are output together in
+ * (F.8.3.2) and reference picture list (F.8.3.4) processes, with the reference layer pictures themselves as
+ * inter-layer reference pictures (G.8.1.3), and the pictures of an access unit are output together in
  * increasing layer order (F.13.5.2), an alpha picture attached to its primary picture
  * ({@link HevcFrame#alpha}) instead of being output by itself.
+ *
+ * <p>The multiview layers (Annex G) and the auxiliary layers decode so; the depth and 3D layers (Annex I) and the
+ * enhancement layers of the scalable extension (Annex H), whose inter-layer reference pictures are resampled or
+ * colour mapped, do not. An output layer set that needs one of them falls back to output layer set 0, the base layer
+ * (with its alpha layers when they decode), and records the refusal once for {@link #takeLayerRefusal()}; a picture
+ * found to need a resampled reference while decoding drops its layers the same way. A stream whose base layer is
+ * coded outside it raises {@link MediaException.Unsupported} for each access unit of its other layers.
  *
  * <p>Instances are not thread-safe.
  */
@@ -91,11 +95,6 @@ public final class HevcDecoderEngine {
     private final List<HevcFrame> pool = new ArrayList<>();
 
     /**
-     * Inter-layer reference pictures no longer read, kept for reuse.
-     */
-    private final List<HevcFrame> interLayerPool = new ArrayList<>();
-
-    /**
      * The pictures due, in output order.
      */
     private final ArrayDeque<HevcFrame> due = new ArrayDeque<>();
@@ -125,11 +124,6 @@ public final class HevcDecoderEngine {
      * The idle picture decoders shared by the jobs of the engine.
      */
     private final Queue<PictureDecoder> idleDecoders = new ConcurrentLinkedQueue<>();
-
-    /**
-     * The idle working memories of the inter-layer reference picture derivations.
-     */
-    private final Queue<InterLayerPicture.Scratch> idleScratches = new ConcurrentLinkedQueue<>();
 
     /**
      * The started jobs that may still be running, in start order.
@@ -256,12 +250,6 @@ public final class HevcDecoderEngine {
      * than the base layer.
      */
     private boolean layeredOutput;
-
-    /**
-     * The source of the base layer pictures of a stream whose base layer is coded outside it, or
-     * {@code null}.
-     */
-    private ExternalBaseLayer externalBase;
 
     /**
      * Whether decoding may start at any picture, as if each picture without a recovery point carried one with a
@@ -456,39 +444,6 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Supplies the decoded pictures of a base layer coded outside the stream (F.8.1.8), one per
-     * access unit that holds a picture of another layer.
-     */
-    public interface ExternalBaseLayer {
-        /**
-         * Returns the base layer picture of the next access unit, in decoding order.
-         *
-         * <p>The picture takes the picture order count of the access unit (F.8.1.9), which the
-         * access unit's first picture derives once the base layer picture is known; its
-         * {@code slice_pic_order_cnt_lsb} identifies the access unit to a source that keeps its
-         * pictures in output order.
-         *
-         * @param format the representation format the video parameter set gives the base layer
-         * @param pocLsb the {@code slice_pic_order_cnt_lsb} of the access unit's first picture
-         * @return the picture, holding its samples in the format of {@code format}, or
-         * {@code null} when the access unit has none
-         */
-        Picture next(HevcVps.RepFormat format, int pocLsb) throws MediaException.Malformed,
-                MediaException.Unsupported.Feature, MediaException.LimitExceeded;
-
-        /**
-         * A decoded base layer picture.
-         *
-         * @param frame the samples, the size and format of the base layer's representation format
-         * @param irap whether the picture is an IRAP picture ({@code BlIrapPicFlag})
-         * @param nalType the {@code nal_unit_type} of an IRAP picture: {@link HevcNal#IDR_W_RADL},
-         * {@link HevcNal#CRA_NUT} or {@link HevcNal#BLA_W_LP}
-         */
-        record Picture(HevcFrame frame, boolean irap, int nalType) {
-        }
-    }
-
-    /**
      * Constructs an engine that decodes the base layer of a stream.
      *
      * @implNote This implementation starts no threads of its own: with several threads, each
@@ -540,16 +495,6 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Sets the source of the base layer pictures of a stream whose video parameter set says its
-     * base layer is coded outside it ({@code vps_base_layer_internal_flag} clear).
-     *
-     * @param source the source, or {@code null} for none, which leaves such streams undecodable
-     */
-    public void externalBaseLayer(ExternalBaseLayer source) {
-        this.externalBase = source;
-    }
-
-    /**
      * Lets decoding start at a picture that is neither an IRAP picture nor carries a recovery point, such as a
      * HEIF image item coded as an intra trailing picture, as if it carried a recovery point SEI message with a
      * {@code recovery_poc_cnt} of 0: the picture is output and the references it names are generated (8.3.3.2).
@@ -596,8 +541,9 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Unsupported if the stream uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the pictures exceed the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the call was interrupted before the engine changed
      */
-    public void decodeNal(byte[] data, int offset, int length) throws MediaException {
+    public void decodeNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         if (length < 2) {
             return;
         }
@@ -726,14 +672,124 @@ public final class HevcDecoderEngine {
     /**
      * Finishes the current picture, keeping a failure of its slices for {@link #throwDeferred()}
      * so that the NAL unit that ended the picture is still decoded.
+     *
+     * @throws InterruptedException if the call was interrupted before the engine changed, as
+     * {@link #finishPictureInterruptibly()} describes
      */
-    private void finishPictureDeferred() {
+    private void finishPictureDeferred() throws InterruptedException {
         try {
-            finishPicture();
+            finishPictureInterruptibly();
         } catch (MediaException failure) {
             if (deferred == null) {
                 deferred = failure;
             }
+        }
+    }
+
+    /**
+     * Finishes the current picture as {@link #finishPicture()} does, first doing on the calling thread, answering an
+     * interrupt of its call, the work it may have to wait for: on one thread the decoding of the picture, a row of
+     * coding tree blocks a unit; with pictures decoded on the pool the oldest pictures in flight, until fewer than
+     * the most pictures in flight are and a helper is free to claim the oldest. An interrupt leaves the engine as it
+     * was before the call except for that progress, which a later call keeps, so that the NAL unit or the end of the
+     * access unit that finishes the picture can be processed again.
+     *
+     * @throws MediaException.Malformed if a slice of the picture was corrupt or its hash mismatched
+     * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the call was interrupted: the picture is not finished yet
+     */
+    private void finishPictureInterruptibly() throws MediaException, InterruptedException {
+        if (current == null) {
+            return;
+        }
+        if (parallel) {
+            while (inFlight.size() >= threads) {
+                joinOldestInterruptibly();
+            }
+            while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
+                joinOldestInterruptibly();
+            }
+        } else {
+            prepareHash(currentJob, currentLayer);
+            currentJob.decodeHere();
+        }
+        finishPicture();
+    }
+
+    /**
+     * Hands the decoded picture hash of the current picture to its job, when it is checked.
+     *
+     * @param job the job of the current picture
+     * @param state the layer of the current picture
+     */
+    private void prepareHash(PictureJob job, LayerState state) {
+        if (checkHashes && pendingHash >= 0 && hashVerifiable) {
+            job.hashType = pendingHash;
+            job.hash = new byte[][]{state.sei.hash[0].clone(), state.sei.hash[1].clone(), state.sei.hash[2].clone()};
+        }
+    }
+
+    /**
+     * Waits for the oldest picture in flight, decoding it on the calling thread when no helper has claimed it, then
+     * retires the finished jobs.
+     *
+     * @throws InterruptedException if the call was interrupted: the picture stays in flight, continued on the pool
+     * if it was decoded here
+     */
+    private void joinOldestInterruptibly() throws InterruptedException {
+        var job = inFlight.peekFirst();
+        if (job.claim()) {
+            job.decodeHere();
+        } else {
+            job.awaitInterruptibly();
+        }
+        joinOldest();
+    }
+
+    /**
+     * Makes the decoded pictures due at the end of a packet, waiting for the oldest pictures in flight while more
+     * pictures wait for output than threads decode, so that the output keeps up with the input; answers an
+     * interrupt of the call at its units of work.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    public void settleOutput() throws InterruptedException {
+        if (!parallel) {
+            return;
+        }
+        drainOutput(false);
+        while (outputQueue.size() > threads && !inFlight.isEmpty()) {
+            joinOldestInterruptibly();
+            drainOutput(false);
+        }
+    }
+
+    /**
+     * Finishes the last picture at the end of the stream, the first step of the end of the stream before
+     * {@link #settleAll()} and {@link #flush()}, keeping its failure for {@link #flush()}.
+     *
+     * @throws InterruptedException if the call was interrupted before the engine changed
+     */
+    public void finishStream() throws InterruptedException {
+        try {
+            finishPictureInterruptibly();
+            endAccessUnitPictures();
+        } catch (MediaException failure) {
+            if (deferred == null) {
+                deferred = failure;
+            }
+        }
+    }
+
+    /**
+     * Waits for every picture in flight, decoding on the calling thread those no helper has claimed, answering an
+     * interrupt of the call at its units of work.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    public void settleAll() throws InterruptedException {
+        while (!inFlight.isEmpty()) {
+            joinOldestInterruptibly();
         }
     }
 
@@ -798,7 +854,7 @@ public final class HevcDecoderEngine {
      * @param length the NAL unit length in bytes
      */
     private void decodeRbsp(int type, int layerId, int temporalId, byte[] data, int offset, int length)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var size = unescape(data, offset + 2, length - 2);
         reader.init(rbsp, 0, size);
         switch (type) {
@@ -887,55 +943,27 @@ public final class HevcDecoderEngine {
      * layers of the target output layer set, and, when alpha layers are attached, the alpha
      * auxiliary layers associated with its primary output layers with their reference layers.
      *
+     * <p>When those layers include a layer this decoder cannot decode, a depth layer or a layer of the 3D Main profile
+     * (Annex I), or a spatial or quality enhancement layer of the scalable extension (a layer other than an auxiliary
+     * one with a {@code DependencyId} other than 0, or of a scalable profile, Annex H), the refusal is recorded for
+     * {@link #takeLayerRefusal()} and output layer set 0, the base layer, is chosen instead, with its alpha layers
+     * attached when they can be decoded, else alone. The choice holds for the set until a set of other content
+     * replaces it; a set whose layers were refused while decoding ({@link #refuseLayersOf}) keeps that refusal.
+     *
      * @param vps the video parameter set
      */
     private void plan(HevcVps vps) {
-        Arrays.fill(decodedLayers, false);
-        Arrays.fill(outputLayers, false);
-        Arrays.fill(attachedAlpha, false);
-        Arrays.fill(alphaLayerOf, -1);
         planVps = vps;
-        var count = vps.numOutputLayerSets();
-        var ols = requestedOls < 0 || requestedOls >= count ? count - 1 : requestedOls;
-        if (!vps.baseLayerInternal && ols == 0 && count > 1) {
-            // the output layer set of the base layer alone cannot be decoded from the stream
-            ols = 1;
+        var level = vps == refusedVps ? refusedLevel : 0;
+        var refused = choose(vps, level);
+        while (refused != null) {
+            refuse(refused[0], refused[1]);
+            level++;
+            refusedVps = vps;
+            refusedLevel = level;
+            refused = choose(vps, level);
         }
-        targetOls = ols;
-        var list = vps.layerSetLayerIdList[vps.olsIdxToLsIdx[ols]];
-        for (var j = 0; j < list.length; j++) {
-            if (vps.necessaryLayerFlag[ols][j]) {
-                decodedLayers[list[j]] = true;
-            }
-            if (vps.outputLayerFlag[ols][j]) {
-                outputLayers[list[j]] = true;
-            }
-        }
-        if (attachAlpha && vps.extension) {
-            for (var i = 0; i < vps.maxLayers; i++) {
-                var alpha = vps.layerIdInNuh[i];
-                if (vps.auxId[alpha] != HevcVps.AUX_ALPHA) {
-                    continue;
-                }
-                // the primary layer whose scalability identifiers the alpha layer shares, else the one of its view
-                var primary = associatedPrimary(vps, i, true);
-                if (primary < 0) {
-                    primary = associatedPrimary(vps, i, false);
-                }
-                if (primary >= 0) {
-                    alphaLayerOf[primary] = alpha;
-                    attachedAlpha[alpha] = true;
-                    outputLayers[alpha] = true;
-                    decodedLayers[alpha] = true;
-                    for (var reference : vps.idRefLayer[alpha]) {
-                        decodedLayers[reference] = true;
-                    }
-                }
-            }
-        }
-        if (vps.baseLayerInternal) {
-            decodedLayers[0] = true;
-        }
+        planLevel = level;
         var decoded = 0;
         var output = 0;
         var nonBase = false;
@@ -965,6 +993,233 @@ public final class HevcDecoderEngine {
             }
         }
     }
+
+    /**
+     * Fills the layers to decode and output for a video parameter set at a fallback level: 0 for the requested output
+     * layer set with the alpha layers {@link #attachAlpha} asks for, 1 for output layer set 0 with them, 2 for output
+     * layer set 0 alone, which is always decodable.
+     *
+     * @param vps the video parameter set
+     * @param level the fallback level
+     * @return the feature and the detail of the first layer chosen that this decoder cannot decode, or {@code null}
+     * when it can decode all of them
+     */
+    private String[] choose(HevcVps vps, int level) {
+        Arrays.fill(decodedLayers, false);
+        Arrays.fill(outputLayers, false);
+        Arrays.fill(attachedAlpha, false);
+        Arrays.fill(alphaLayerOf, -1);
+        var count = vps.numOutputLayerSets();
+        var ols = level > 0 ? 0 : requestedOls < 0 || requestedOls >= count ? count - 1 : requestedOls;
+        if (!vps.baseLayerInternal && ols == 0 && count > 1) {
+            // the output layer set of the base layer alone cannot be decoded from the stream
+            ols = 1;
+        }
+        targetOls = ols;
+        var list = vps.layerSetLayerIdList[vps.olsIdxToLsIdx[ols]];
+        for (var j = 0; j < list.length; j++) {
+            if (vps.necessaryLayerFlag[ols][j]) {
+                decodedLayers[list[j]] = true;
+            }
+            if (vps.outputLayerFlag[ols][j]) {
+                outputLayers[list[j]] = true;
+            }
+        }
+        if (attachAlpha && level < 2 && vps.extension) {
+            for (var i = 0; i < vps.maxLayers; i++) {
+                var alpha = vps.layerIdInNuh[i];
+                if (vps.auxId[alpha] != HevcVps.AUX_ALPHA) {
+                    continue;
+                }
+                // the primary layer whose scalability identifiers the alpha layer shares, else the one of its view
+                var primary = associatedPrimary(vps, i, true);
+                if (primary < 0) {
+                    primary = associatedPrimary(vps, i, false);
+                }
+                if (primary >= 0) {
+                    alphaLayerOf[primary] = alpha;
+                    attachedAlpha[alpha] = true;
+                    outputLayers[alpha] = true;
+                    decodedLayers[alpha] = true;
+                    for (var reference : vps.idRefLayer[alpha]) {
+                        decodedLayers[reference] = true;
+                    }
+                }
+            }
+        }
+        if (vps.baseLayerInternal) {
+            decodedLayers[0] = true;
+        }
+        if (level == 2 || !vps.baseLayerInternal) {
+            return null;
+        }
+        var refused = refusedLayer(vps, ols, decodedLayers);
+        if (refused != null) {
+            refused[1] += level == 0 ? "; output layer set 0 is decoded instead" : "; the base layer is decoded alone";
+        }
+        return refused;
+    }
+
+    /**
+     * Finds the first layer this decoder cannot decode among the layers an output layer set needs: a depth layer or a
+     * layer of the 3D Main profile (Annex I), or a spatial or quality enhancement layer of the scalable extension
+     * (Annex H).
+     *
+     * @param vps the video parameter set
+     * @param ols the output layer set index
+     * @param needed whether each {@code nuh_layer_id} is needed
+     * @return the feature and the detail of the layer, or {@code null} when every needed layer can be decoded
+     */
+    private static String[] refusedLayer(HevcVps vps, int ols, boolean[] needed) {
+        for (var id = 1; id < 64; id++) {
+            if (!needed[id]) {
+                continue;
+            }
+            var profile = vps.profileOf(ols, id);
+            if (vps.depthLayer[id] || profile == PROFILE_3D_MAIN) {
+                return new String[]{LAYERS_3D, "output layer set " + ols + " needs layer " + id
+                        + ", a layer of the 3D extension (ITU-T H.265 Annex I)"};
+            }
+            if (vps.auxId[id] == 0 && (vps.dependencyId[id] != 0 || profile == PROFILE_SCALABLE
+                    || profile == PROFILE_SCALABLE_RANGE)) {
+                return new String[]{LAYERS_SCALABLE, "output layer set " + ols + " needs layer " + id
+                        + ", an enhancement layer of the scalable extension (ITU-T H.265 Annex H)"};
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the refusal that decoding an output layer set of a stream would end in, from its video parameter set
+     * alone: the set needs a layer this decoder cannot decode, or the base layer is coded outside the stream. A set
+     * that passes may still be refused while decoding, when a picture needs the resampling of the scalable extension.
+     *
+     * @param unit the video parameter set NAL unit, with its header
+     * @param outputLayerSet the target output layer set index; past the last one it selects the last one
+     * @return the refusal, or {@code null} when the parameter set shows none
+     * @throws MediaException.Malformed if the parameter set is corrupt
+     */
+    public static MediaException.Unsupported.Feature layerRefusal(byte[] unit, int outputLayerSet)
+            throws MediaException.Malformed {
+        if (unit.length < 2) {
+            throw new MediaException.Malformed("hevc: truncated video parameter set");
+        }
+        var payload = new byte[unit.length - 2 + H264BitReader.PADDING];
+        var size = NalUnits.unescape(unit, 2, unit.length - 2, payload);
+        Arrays.fill(payload, size, payload.length, (byte) 0);
+        var bits = new H264BitReader();
+        bits.init(payload, 0, size);
+        var vps = HevcVps.parse(bits);
+        if (!vps.baseLayerInternal) {
+            return new MediaException.Unsupported.Feature(EXTERNAL_BASE_LAYER,
+                    "the video parameter set " + vps.id + " names a base layer coded outside the stream");
+        }
+        var ols = Math.min(outputLayerSet, vps.numOutputLayerSets() - 1);
+        var list = vps.layerSetLayerIdList[vps.olsIdxToLsIdx[ols]];
+        var needed = new boolean[64];
+        for (var j = 0; j < list.length; j++) {
+            needed[list[j]] = vps.necessaryLayerFlag[ols][j];
+        }
+        var refused = refusedLayer(vps, ols, needed);
+        return refused == null ? null : new MediaException.Unsupported.Feature(refused[0], refused[1]);
+    }
+
+    /**
+     * Records the refusal of a feature for {@link #takeLayerRefusal()}, once per feature.
+     *
+     * @param feature the short name of the refused feature, {@link #LAYERS_3D} or {@link #LAYERS_SCALABLE}
+     * @param detail what needs it and what is decoded instead
+     */
+    private void refuse(String feature, String detail) {
+        if (!refusedFeatures.contains(feature)) {
+            refusedFeatures.add(feature);
+            pendingRefusals.addLast(new MediaException.Unsupported.Feature(feature, detail));
+        }
+    }
+
+    /**
+     * Drops the layers of a picture found to need an inter-layer reference picture this decoder cannot derive, with
+     * every layer that decoding them needed: ends the access unit in progress, records the refusal and chooses the
+     * next fallback of {@link #plan} for the video parameter set.
+     *
+     * @param vps the active video parameter set
+     * @param reason what needs the resampling
+     */
+    private void refuseLayersOf(HevcVps vps, String reason) throws MediaException {
+        endAccessUnitPictures();
+        var level = Math.min(planLevel + 1, 2);
+        refuse(LAYERS_SCALABLE, reason + " (inter-layer resampling or colour mapping, ITU-T H.265 Annex H)"
+                + (level == 1 ? "; output layer set 0 is decoded instead" : "; the base layer is decoded alone"));
+        refusedVps = vps;
+        refusedLevel = level;
+        plan(vps);
+    }
+
+    /**
+     * Returns the oldest refusal of the layers of an output layer set not taken yet: the layers the stream asked to
+     * decode included one this decoder cannot decode, and fewer layers are decoded instead, the base layer at least.
+     * Each feature ({@code "hevc 3D layers"} or {@code "hevc scalable layers"}) is refused once per engine.
+     *
+     * @return the refusal, or {@code null} when none is pending
+     */
+    public MediaException.Unsupported.Feature takeLayerRefusal() {
+        return pendingRefusals.pollFirst();
+    }
+
+    /**
+     * The feature name of the refused depth and 3D layers.
+     */
+    public static final String LAYERS_3D = "hevc 3D layers";
+
+    /**
+     * The feature name of the refused scalable enhancement layers.
+     */
+    public static final String LAYERS_SCALABLE = "hevc scalable layers";
+
+    /**
+     * The feature name of a base layer coded outside the stream.
+     */
+    public static final String EXTERNAL_BASE_LAYER = "hevc external base layer";
+
+    /**
+     * The {@code general_profile_idc} of the Scalable Main and Scalable Main 10 profiles (H.11.1).
+     */
+    private static final int PROFILE_SCALABLE = 7;
+
+    /**
+     * The {@code general_profile_idc} of the 3D Main profile (I.11.1).
+     */
+    private static final int PROFILE_3D_MAIN = 8;
+
+    /**
+     * The {@code general_profile_idc} of the scalable range extensions profiles, such as Scalable Monochrome (H.11.1).
+     */
+    private static final int PROFILE_SCALABLE_RANGE = 10;
+
+    /**
+     * The refusals not taken yet, oldest first.
+     */
+    private final ArrayDeque<MediaException.Unsupported.Feature> pendingRefusals = new ArrayDeque<>();
+
+    /**
+     * The features refused so far.
+     */
+    private final List<String> refusedFeatures = new ArrayList<>(2);
+
+    /**
+     * The video parameter set whose layers were refused, or {@code null}.
+     */
+    private HevcVps refusedVps;
+
+    /**
+     * The fallback level of {@link #choose} the layers of {@link #refusedVps} start at.
+     */
+    private int refusedLevel;
+
+    /**
+     * The fallback level of {@link #choose} the active plan was made at.
+     */
+    private int planLevel;
 
     /**
      * Returns the primary output layer an alpha layer belongs to that has no alpha layer yet.
@@ -1043,13 +1298,18 @@ public final class HevcDecoderEngine {
      * @param temporalId the temporal identifier
      * @param size the unescaped payload size in {@link #rbsp}
      */
-    private void slice(int type, int layerId, int temporalId, int size) throws MediaException {
+    private void slice(int type, int layerId, int temporalId, int size) throws MediaException, InterruptedException {
         var state = layer(layerId);
         var sameLayer = current != null && currentLayer == state;
         var header = HevcSliceHeader.parse(reader, type, temporalId, ppsTable, spsTable,
                 independent != null && sameLayer ? independent : null, sliceLayer(layerId));
         if (header.firstSliceSegmentInPic && !continuesPlanes(header, state)) {
             finishPictureDeferred();
+            if (parallel && waitsForAllPictures(header)) {
+                // the start of the picture waits for every picture in flight: done here, where an interrupt leaves
+                // the NAL unit to be fed again, and without making a picture due earlier
+                settleAll();
+            }
             startPicture(state, header);
         } else if (current == null || skipping || currentLayer != state) {
             return;
@@ -1082,12 +1342,6 @@ public final class HevcDecoderEngine {
         if (!header.isIntra()) {
             buildRefLists(header);
             lists = refList;
-            if (header.tools3d != null) {
-                header.interView = interViewContext(header);
-            }
-        }
-        if (header.tools3d != null && header.tools3d.depth) {
-            header.texturePicture = texturePicture(header.tools3d.viewIdx);
         }
         var sliceIndex = recordSlice(header);
         if (lists != null) {
@@ -1107,196 +1361,6 @@ public final class HevcDecoderEngine {
      * {@code NumActiveRefLayerPics} of the current picture.
      */
     private int activeRefLayerPics;
-
-    /**
-     * Derives the variables a P or B slice of a layer decoded with the process of Annex I derives at
-     * its start (I.8.1.2): the candidate pictures for disparity vector derivation (I.8.3.1), the
-     * default reference view (I.8.3.2), the alternative target reference indices of temporal merging
-     * candidates (I.8.3.4) and the target reference indices of residual prediction with their
-     * reference pictures (I.8.3.5), as the reference decoder derives them.
-     *
-     * @param header the slice segment header, whose reference picture lists are built
-     * @return the context
-     */
-    private InterViewContext interViewContext(HevcSliceHeader header) {
-        var vps = planVps;
-        var tools = header.tools3d;
-        var context = new InterViewContext(tools);
-        context.viewOrderIdx = vps.viewOrderIdx;
-        context.viewIdVal = vps.viewIdVal;
-        var viewIdx = tools.viewIdx;
-        context.viewId = viewIdx < vps.viewIdVal.length ? vps.viewIdVal[viewIdx] : 0;
-        var lists = header.sliceType == HevcSliceHeader.B ? 2 : 1;
-        var poc = current.poc;
-        for (var list = 0; list < 2; list++) {
-            for (var i = 0; i < header.numRefIdx[list]; i++) {
-                var ref = refList[list][i];
-                var view = vps.viewOrderIdx[ref.layerId];
-                context.refViewIdx[list][i] = view;
-                context.refViewId[list][i] = view < vps.viewIdVal.length ? vps.viewIdVal[view] : 0;
-            }
-        }
-        for (var view = 0; view < InterViewContext.MAX_VIEWS; view++) {
-            context.textureLayer[view] = vps.viewCompLayerId(view, false);
-        }
-        for (var frame : accessUnit) {
-            if (frame != current && sameSize(frame)) {
-                if (frame.depthLayer) {
-                    context.depthPicture[frame.viewIdx] = frame;
-                } else if (frame.layerId == context.textureLayer[frame.viewIdx]) {
-                    context.texture[frame.viewIdx] = frame;
-                }
-            }
-        }
-        if (header.temporalMvpEnabled && !tools.depth) {
-            var colFromL0 = header.collocatedFromL0 ? 1 : 0;
-            var colList = header.sliceType == HevcSliceHeader.B ? 1 - colFromL0 : 0;
-            context.ddvCandPic[0] = refList[colList][header.collocatedRefIdx];
-            context.numDdvCandPics = 1;
-            var colPoc = context.ddvCandPic[0].poc;
-            var minTemporalId = 7;
-            search:
-            for (var k = 0; k < lists; k++) {
-                var x = k == 1 ? colFromL0 : 1 - colFromL0;
-                for (var i = 0; i < header.numRefIdx[x]; i++) {
-                    var ref = refList[x][i];
-                    if (context.refViewIdx[x][i] == viewIdx && (x == colFromL0 || ref.poc != colPoc)) {
-                        if (ref.viewIdx > 0 && ref.irap) {
-                            context.ddvCandPic[context.numDdvCandPics++] = ref;
-                            break search;
-                        }
-                        minTemporalId = Math.min(minTemporalId, ref.temporalId);
-                    }
-                }
-            }
-            if (context.numDdvCandPics == 1) {
-                var minPocDiff = 255;
-                HevcFrame candidate = null;
-                for (var k = 0; k < lists; k++) {
-                    var x = k == 1 ? colFromL0 : 1 - colFromL0;
-                    for (var i = 0; i < header.numRefIdx[x]; i++) {
-                        var ref = refList[x][i];
-                        var diff = Math.abs(ref.poc - poc);
-                        if (context.refViewIdx[x][i] == viewIdx && (x == colFromL0 || ref.poc != colPoc)
-                                && ref.temporalId == minTemporalId && diff < minPocDiff) {
-                            minPocDiff = diff;
-                            candidate = ref;
-                        }
-                    }
-                }
-                if (candidate != null) {
-                    context.ddvCandPic[context.numDdvCandPics++] = candidate;
-                }
-            }
-        }
-        search:
-        for (var view = 0; view < viewIdx; view++) {
-            for (var list = 0; list < lists; list++) {
-                for (var i = 0; i < header.numRefIdx[list]; i++) {
-                    if (refList[list][i].poc == poc && context.refViewIdx[list][i] == view) {
-                        context.defaultRefViewIdx = view;
-                        context.dispAvail = true;
-                        break search;
-                    }
-                }
-            }
-        }
-        for (var list = 0; list < lists; list++) {
-            if (header.numRefIdx[list] == 0) {
-                continue;
-            }
-            var zeroLongTerm = longTermEntry(refList[list][0]);
-            for (var i = 1; i < header.numRefIdx[list]; i++) {
-                if (zeroLongTerm != longTermEntry(refList[list][i])) {
-                    context.altRefIdx[list] = i;
-                    break;
-                }
-            }
-        }
-        if (tools.ivResPred && !HevcNal.isIrap(header.nalType)) {
-            for (var list = 0; list < lists; list++) {
-                var best = Integer.MAX_VALUE;
-                for (var i = 0; i < header.numRefIdx[list]; i++) {
-                    var diff = Math.abs(refList[list][i].poc - poc);
-                    if (diff != 0 && diff < best) {
-                        best = diff;
-                        context.rpRefIdx[list] = i;
-                    }
-                }
-            }
-            context.rpRefPicAvail = (context.rpRefIdx[0] >= 0 || context.rpRefIdx[1] >= 0) && context.dispAvail;
-        }
-        if (context.rpRefPicAvail) {
-            for (var list = 0; list < lists; list++) {
-                if (context.rpRefIdx[list] < 0) {
-                    continue;
-                }
-                var target = refList[list][context.rpRefIdx[list]].poc;
-                for (var refLayer : header.refPicLayerId) {
-                    var view = vps.viewOrderIdx[refLayer];
-                    if (view >= InterViewContext.MAX_VIEWS) {
-                        continue;
-                    }
-                    var picV = context.texture[view];
-                    if (picV != null) {
-                        for (var value : picV.rpsCurrPoc) {
-                            if (value == target) {
-                                context.refRpRefAvail[list][view] = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            var textures = new ArrayList<HevcFrame>();
-            for (var frame : dpb) {
-                if (!frame.generated && !frame.depthLayer && frame != current && sameSize(frame)) {
-                    textures.add(frame);
-                }
-            }
-            context.textures = textures.toArray(new HevcFrame[0]);
-        }
-        return context;
-    }
-
-    /**
-     * Returns {@code TexturePic} of a depth picture: the texture picture of its view in the
-     * access unit, when it has the size of the current picture.
-     *
-     * @param viewIdx the view order index of the depth picture
-     * @return the texture picture, or {@code null}
-     */
-    private HevcFrame texturePicture(int viewIdx) {
-        var layer = planVps.viewCompLayerId(viewIdx, false);
-        for (var frame : accessUnit) {
-            if (frame != current && !frame.generated && frame.layerId == layer && sameSize(frame)) {
-                return frame;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns whether a picture has the size of the current picture, which the 3D-HEVC tools
-     * require of the pictures of the other views they read at the coordinates of the current one.
-     *
-     * @param frame the picture
-     * @return {@code true} when the luma sizes match
-     */
-    private boolean sameSize(HevcFrame frame) {
-        return frame.width == current.width && frame.height == current.height;
-    }
-
-    /**
-     * Returns whether a reference picture is marked as a long-term reference while the current
-     * picture is decoded, as {@link #recordSlice} records it.
-     *
-     * @param ref the reference picture
-     * @return {@code true} for a long-term reference
-     */
-    private boolean longTermEntry(HevcFrame ref) {
-        return ref == current || ref.longTerm || isInterLayer(ref);
-    }
 
     /**
      * Returns the start of each substream of a slice segment in the unescaped payload, when its
@@ -1347,6 +1411,21 @@ public final class HevcDecoderEngine {
             starts[k] = (int) start;
         }
         return starts;
+    }
+
+    /**
+     * Returns whether starting a picture waits for every picture in flight: when its picture parameter set was active
+     * for another sequence parameter set ({@link #activate}), and, in a multi-layer stream, when it resets the picture
+     * order count (an over-approximation of the resets that wait).
+     *
+     * @param header the header of the picture's first slice segment
+     * @return whether the start of the picture may wait for every picture in flight
+     */
+    private boolean waitsForAllPictures(HevcSliceHeader header) {
+        if (!header.pps.isActiveFor(header.sps)) {
+            return true;
+        }
+        return multiLayer && header.pocResetIdc != 0;
     }
 
     /**
@@ -1621,17 +1700,6 @@ public final class HevcDecoderEngine {
         frame.layerId = state.id;
         frame.viewId = planVps != null ? planVps.viewId[state.id] : 0;
         frame.auxId = planVps != null ? planVps.auxId[state.id] : 0;
-        frame.viewIdx = planVps != null ? planVps.viewOrderIdx[state.id] : 0;
-        frame.depthLayer = planVps != null && planVps.depthLayer[state.id];
-        frame.temporalId = header.temporalId;
-        var rpsPocs = new int[rpsCount[0] + rpsCount[1] + rpsCount[2]];
-        var rpsN = 0;
-        for (var set = 0; set < 3; set++) {
-            for (var i = 0; i < rpsCount[set]; i++) {
-                rpsPocs[rpsN++] = rps[set][i].poc;
-            }
-        }
-        frame.rpsCurrPoc = rpsPocs;
         frame.layered = layeredOutput;
         frame.irap = irap;
         frame.recoveryPoint = recoveryPoint;
@@ -1669,7 +1737,6 @@ public final class HevcDecoderEngine {
         }
         frame.beginDecoding();
         currentJob = new PictureJob(frame, states, ++submittedJobs, idleDecoders, parallel);
-        currentJob.scratches = idleScratches;
         independent = null;
         pendingHash = -1;
         state.sei.hashType = -1;
@@ -1720,7 +1787,8 @@ public final class HevcDecoderEngine {
      * @param state the layer of the picture
      * @param header the header of the picture's first slice segment
      */
-    private void startLayerPicture(LayerState state, HevcSliceHeader header) throws MediaException {
+    private void startLayerPicture(LayerState state, HevcSliceHeader header)
+            throws MediaException {
         var vps = planVps;
         var layerId = state.id;
         var type = header.nalType;
@@ -1732,7 +1800,17 @@ public final class HevcDecoderEngine {
         }
         var firstInAccessUnit = accessUnitLayer < 0;
         if (firstInAccessUnit && layerId > 0 && !vps.baseLayerInternal) {
-            provideExternalBase(vps, header);
+            throw new MediaException.Unsupported.Feature(EXTERNAL_BASE_LAYER,
+                    "the stream codes its base layer outside it, with another codec");
+        }
+        if (header.numActiveRefLayerPics > 0) {
+            var reason = resampledReference(header);
+            if (reason != null) {
+                // the layer and those above it are dropped here, before the picture changes any state
+                refuseLayersOf(vps, reason);
+                skipping = true;
+                return;
+            }
         }
         var irap = HevcNal.isIrap(type);
         var smallest = layerId == smallestLayerId(vps);
@@ -1746,10 +1824,6 @@ public final class HevcDecoderEngine {
                         other.started = false;
                         other.firstPicDecoded = false;
                     }
-                }
-                if (externalBase != null && !vps.baseLayerInternal) {
-                    layer(0).started = true;
-                    layer(0).firstPicDecoded = true;
                 }
             }
             noClrasOutputFlag = noClrasOutput;
@@ -1816,10 +1890,6 @@ public final class HevcDecoderEngine {
             endAccessUnitPictures();
             firstInAccessUnit = true;
         }
-        if (externalPending != null) {
-            externalPending.poc = poc;
-            externalPending = null;
-        }
         Arrays.fill(interLayerCount, 0);
         activeRefLayerPics = header.numActiveRefLayerPics;
         applyReferencePictureSet(state, header, poc, irap && noRaslOutput);
@@ -1861,7 +1931,7 @@ public final class HevcDecoderEngine {
             throw new MediaException.Malformed("decoded picture buffer overflow");
         }
         if (header.numActiveRefLayerPics > 0) {
-            buildInterLayerSet(state, header, frame);
+            buildInterLayerSet(state, header);
         }
     }
 
@@ -2093,184 +2163,131 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Supplies the base layer picture of the access unit a picture of a layer above the base
-     * layer starts, for a stream whose base layer is coded outside it (F.8.1.8 and F.8.1.9).
-     *
-     * @param vps the active video parameter set
-     * @param header the header of the first slice segment of the access unit's first picture
-     */
-    private void provideExternalBase(HevcVps vps, HevcSliceHeader header)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
-        if (externalBase == null) {
-            throw new MediaException.Unsupported.Feature("hevc external base layer",
-                    "the stream codes its base layer outside it, with another codec");
-        }
-        var format = vps.repFormatOf(0);
-        if (format == null) {
-            throw new MediaException.Malformed("external base layer without a representation format");
-        }
-        if (parallel) {
-            // the previous external picture may still be read by the pictures in flight
-            awaitAllJobs();
-        }
-        var picture = externalBase.next(format, header.pocLsb);
-        if (picture == null) {
-            return;
-        }
-        var base = layer(0);
-        if (picture.irap()) {
-            var first = base.firstPicture;
-            var noClras = first || picture.nalType() == HevcNal.BLA_W_LP;
-            if (noClras) {
-                for (var other : layers) {
-                    if (other != null && other.id > 0) {
-                        other.started = false;
-                        other.firstPicDecoded = false;
-                    }
-                }
-            }
-        }
-        base.started = true;
-        base.firstPicDecoded = true;
-        base.firstPicture = false;
-        // the sub-DPB of the base layer holds the picture of the current access unit only
-        for (var i = dpb.size() - 1; i >= 0; i--) {
-            var frame = dpb.get(i);
-            if (frame.layerId == 0) {
-                dpb.remove(i);
-                release(frame);
-            }
-        }
-        var frame = picture.frame();
-        var sps = baseLayerSps(vps, frame);
-        frame.reset(sps.sizeInCtbs);
-        Arrays.fill(frame.ctbSlice, -1);
-        frame.sps = sps;
-        frame.layerId = 0;
-        frame.irap = picture.irap();
-        frame.id = nextId++;
-        frame.longTerm = true;
-        frame.shortTerm = false;
-        frame.neededForOutput = false;
-        frame.picOutputFlag = false;
-        frame.externalPoc = true;
-        dpb.add(frame);
-        accessUnit.add(frame);
-        externalPending = frame;
-    }
-
-    /**
-     * The external base layer picture of the access unit in progress whose picture order count is
-     * set by the first picture of the access unit (F.8.1.9), or {@code null}.
-     */
-    private HevcFrame externalPending;
-
-    /**
-     * Derives the inter-layer reference picture set of the current picture (G.8.1.3 and H.8.1.3):
-     * the picture of each active reference layer in the access unit, or the inter-layer reference
-     * picture derived from it (H.8.1.4).
+     * Derives the inter-layer reference picture set of the current picture (G.8.1.3): the picture of each active
+     * reference layer in the access unit, which {@link #resampledReference} found to serve as the inter-layer
+     * reference picture itself.
      *
      * @param state the layer of the picture
      * @param header the header of the picture's first slice segment
-     * @param frame the current picture
      * @throws MediaException.Malformed if an active reference layer has no picture in the access
      * unit
-     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
-    private void buildInterLayerSet(LayerState state, HevcSliceHeader header, HevcFrame frame)
-            throws MediaException.Malformed, MediaException.LimitExceeded {
+    private void buildInterLayerSet(LayerState state, HevcSliceHeader header) throws MediaException.Malformed {
         var vps = planVps;
-        var layerId = state.id;
-        var currentView = vps.viewId[layerId];
+        var currentView = vps.viewId[state.id];
         var baseView = vps.viewId[0];
-        var layerIdx = vps.layerIndex(layerId);
         for (var i = 0; i < header.numActiveRefLayerPics; i++) {
             var refLayerId = header.refPicLayerId[i];
             var refView = vps.viewId[refLayerId];
             var list = currentView <= baseView && currentView <= refView || currentView >= baseView && currentView >= refView
                     ? 0 : 1;
-            HevcFrame picture = null;
-            for (var candidate : accessUnit) {
-                if (candidate.layerId == refLayerId) {
-                    picture = candidate;
-                }
-            }
+            var picture = accessUnitPicture(refLayerId);
             if (picture == null) {
                 throw new MediaException.Malformed("an active reference layer has no picture in the access unit");
             }
-            var refLayerIdx = vps.layerIndex(refLayerId);
-            var samples = refLayerIdx >= 0 && vps.samplePrediction[layerIdx][refLayerIdx];
-            var motion = refLayerIdx >= 0 && vps.motionPrediction[layerIdx][refLayerIdx];
-            var location = header.pps.refLocations[refLayerId];
-            var geometry = InterLayerPicture.geometry(header.sps, picture.sps,
-                    location != null ? location : HevcPps.RefLocation.NONE);
-            if (geometry == null) {
-                throw new MediaException.Malformed("reference layer offsets leave no reference region");
-            }
-            var mapping = header.pps.colourMapping != null && header.pps.colourMapping.appliesTo(refLayerId)
-                    ? header.pps.colourMapping : null;
-            HevcFrame reference;
-            if (InterLayerPicture.identity(geometry, header.sps, picture.sps, mapping != null)) {
-                reference = picture;
-            } else {
-                reference = obtainInterLayerFrame(header.sps);
-                reference.reset(header.sps.sizeInCtbs);
-                reference.id = nextId++;
-                reference.poc = picture.poc;
-                reference.layerId = refLayerId;
-                reference.sps = header.sps;
-                reference.syncPlanes();
-                currentJob.interLayers.add(new PictureJob.InterLayer(picture, reference, geometry, mapping, samples,
-                        motion));
-            }
-            interLayer[list][interLayerCount[list]++] = reference;
+            interLayer[list][interLayerCount[list]++] = picture;
         }
     }
 
     /**
-     * Returns the sequence parameter set describing an external base layer picture: the
-     * representation format of the base layer, with the coding block sizes of the current picture.
+     * Returns the last picture of a layer in the access unit in progress.
      *
-     * @param vps the active video parameter set
-     * @param frame the external picture
-     * @return the set
+     * @param layerId the {@code nuh_layer_id}
+     * @return the picture, or {@code null} when the access unit holds none
      */
-    private HevcSps baseLayerSps(HevcVps vps, HevcFrame frame) throws MediaException.Malformed {
-        var cached = externalSps;
-        if (cached != null && cached.width == frame.width && cached.height == frame.height
-                && cached.chromaFormatIdc == frame.chromaFormat) {
-            return cached;
+    private HevcFrame accessUnitPicture(int layerId) {
+        HevcFrame picture = null;
+        for (var candidate : accessUnit) {
+            if (candidate.layerId == layerId) {
+                picture = candidate;
+            }
         }
-        externalSps = HevcSps.external(vps.repFormatOf(0));
-        if (externalSps.width != frame.width || externalSps.height != frame.height
-                || externalSps.chromaFormatIdc != frame.chromaFormat) {
-            throw new MediaException.Malformed("external base layer picture does not match its representation format");
-        }
-        return externalSps;
+        return picture;
     }
 
     /**
-     * The sequence parameter set describing the external base layer pictures, or {@code null}.
-     */
-    private HevcSps externalSps;
-
-    /**
-     * Returns an inter-layer reference picture buffer for a sequence parameter set, reusing a
-     * pooled one when it fits.
+     * Returns why the picture a slice segment header starts needs an inter-layer reference picture other than a
+     * reference layer picture itself (H.8.1.4.1): one of its active reference layers has a picture in the access unit
+     * of another size, chroma sampling or bit depth, or with reference layer location offsets or phases that change
+     * its sampling grid, or its colour mapping table maps the reference layer. Such a reference picture is resampled
+     * or colour mapped (H.8.1.4.2 to H.8.1.4.4), as the spatial, bit depth and colour gamut scalability of the
+     * scalable extension (Annex H) does, which this decoder does not implement. A reference layer without a picture
+     * in the access unit is left to {@link #buildInterLayerSet}.
      *
-     * @param sps the sequence parameter set of the current picture
-     * @return the picture
+     * @param header the header of the picture's first slice segment
+     * @return the reason, or {@code null} when every reference layer picture serves as it is
+     * @throws MediaException.Malformed if the reference layer location offsets leave no reference region
      */
-    private HevcFrame obtainInterLayerFrame(HevcSps sps) throws MediaException.Malformed, MediaException.LimitExceeded {
-        for (var i = interLayerPool.size() - 1; i >= 0; i--) {
-            var frame = interLayerPool.remove(i);
-            if (frame.fits(sps)) {
-                return frame;
+    private String resampledReference(HevcSliceHeader header) throws MediaException.Malformed {
+        var current = header.sps;
+        var pps = header.pps;
+        for (var i = 0; i < header.numActiveRefLayerPics; i++) {
+            var refLayerId = header.refPicLayerId[i];
+            var picture = accessUnitPicture(refLayerId);
+            if (picture == null) {
+                continue;
+            }
+            var reference = picture.sps;
+            if (pps.colourMappingLayers != null && contains(pps.colourMappingLayers, refLayerId)) {
+                return "layer " + header.layerId + " colour maps the pictures of layer " + refLayerId;
+            }
+            var location = pps.refLocations[refLayerId];
+            if (!sameGrid(current, reference, location != null ? location : HevcPps.RefLocation.NONE)) {
+                return "layer " + header.layerId + " resamples the pictures of layer " + refLayerId;
+            }
+            // two monochrome pictures have no chroma arrays, so their chroma bit depths need not agree
+            var monochrome = reference.chromaFormatIdc == 0 && current.chromaFormatIdc == 0;
+            var sameChroma = monochrome || reference.bitDepthChroma == current.bitDepthChroma
+                    && reference.chromaFormatIdc == current.chromaFormatIdc;
+            if (reference.bitDepthLuma != current.bitDepthLuma || !sameChroma) {
+                return "layer " + header.layerId + " converts the bit depth or chroma format of layer " + refLayerId;
             }
         }
-        LimitChecks.checkAllocation(limits, (long) sps.width * sps.height * 2 * 2);
-        return new HevcFrame(sps.width, sps.height, sps.chromaFormatIdc, HevcFrame.eightBit(sps),
-                sps.separateColorPlane);
+        return null;
+    }
+
+    /**
+     * Returns whether the pictures of a layer and of one of its reference layers share their sampling grid
+     * (H.8.1.4.1): the same luma size, scaled reference layer offsets equal to the reference region offsets, and every
+     * resampling phase 0 ({@code equalPictureSizeAndOffsetFlag} with zero phases).
+     *
+     * @param current the sequence parameter set of the current picture
+     * @param reference the sequence parameter set of the reference layer picture
+     * @param location the reference layer location offsets of the picture parameter set for the reference layer
+     * @return {@code true} when no resampling applies
+     * @throws MediaException.Malformed if the offsets leave no reference region, or one larger than the scaled one
+     */
+    private static boolean sameGrid(HevcSps current, HevcSps reference, HevcPps.RefLocation location)
+            throws MediaException.Malformed {
+        var subWidthRef = 1 << reference.chromaShiftX;
+        var subHeightRef = 1 << reference.chromaShiftY;
+        var subWidthCur = 1 << current.chromaShiftX;
+        var subHeightCur = 1 << current.chromaShiftY;
+        var refLeft = location.regionLeft() * subWidthRef;
+        var refTop = location.regionTop() * subHeightRef;
+        var refRight = location.regionRight() * subWidthRef;
+        var refBottom = location.regionBottom() * subHeightRef;
+        var refRegionWidth = reference.width - refLeft - refRight;
+        var refRegionHeight = reference.height - refTop - refBottom;
+        var scaledLeft = location.scaledLeft() * subWidthCur;
+        var scaledTop = location.scaledTop() * subHeightCur;
+        var scaledRight = location.scaledRight() * subWidthCur;
+        var scaledBottom = location.scaledBottom() * subHeightCur;
+        var scaledWidth = current.width - scaledLeft - scaledRight;
+        var scaledHeight = current.height - scaledTop - scaledBottom;
+        if (refRegionWidth <= 0 || refRegionHeight <= 0 || scaledWidth < refRegionWidth
+                || scaledHeight < refRegionHeight || scaledWidth / subWidthCur <= 0 || scaledHeight / subHeightCur <= 0) {
+            throw new MediaException.Malformed("reference layer offsets leave no reference region");
+        }
+        var phaseVerChromaPlus8 = location.phaseVerChromaPlus8();
+        if (phaseVerChromaPlus8 < 0) {
+            phaseVerChromaPlus8 = current.chromaFormatIdc == 3 ? 8
+                    : (4 * scaledHeight + refRegionHeight / 2) / refRegionHeight + 4;
+        }
+        return current.width == reference.width && current.height == reference.height
+                && scaledLeft == refLeft && scaledTop == refTop && scaledRight == refRight && scaledBottom == refBottom
+                && location.phaseHorLuma() == 0 && location.phaseVerLuma() == 0
+                && location.phaseHorChromaPlus8() == 8 && phaseVerChromaPlus8 == 8;
     }
 
     /**
@@ -2729,8 +2746,7 @@ public final class HevcDecoderEngine {
      * @throws MediaException.Malformed if the picture has no reference pictures
      */
     private void buildRefLists(HevcSliceHeader header) throws MediaException.Malformed {
-        var self = header.pps.currPicRefEnabled;
-        var total = rpsCount[0] + rpsCount[1] + rpsCount[2] + interLayerCount[0] + interLayerCount[1] + (self ? 1 : 0);
+        var total = rpsCount[0] + rpsCount[1] + rpsCount[2] + interLayerCount[0] + interLayerCount[1];
         if (total == 0) {
             throw new MediaException.Malformed("inter slice without reference pictures");
         }
@@ -2756,20 +2772,9 @@ public final class HevcDecoderEngine {
                 for (var i = 0; i < interLayerCount[second] && r < count; i++) {
                     temp[r++] = interLayer[second][i];
                 }
-                if (self && r < count) {
-                    temp[r++] = current;
-                }
             }
             for (var i = 0; i < header.numRefIdx[list]; i++) {
                 refList[list][i] = header.listModification[list] ? temp[header.listEntry[list][i]] : temp[i];
-            }
-            if (self && list == 0 && !header.listModification[0] && count > header.numRefIdx[0]) {
-                refList[0][header.numRefIdx[0] - 1] = current;
-            }
-            for (var i = 0; i < header.numRefIdx[list]; i++) {
-                if ((refList[list][i] == current) != header.currentPictureEntry[list][i]) {
-                    throw new MediaException.Malformed("reference picture lists do not match the slice header");
-                }
             }
         }
     }
@@ -2798,10 +2803,6 @@ public final class HevcDecoderEngine {
      * @param frame the picture
      */
     private void release(HevcFrame frame) {
-        if (frame.externalPoc) {
-            // an external base layer picture belongs to its provider
-            return;
-        }
         if (parallel || frame.awaitingOutput) {
             frame.releaseAfter = submittedJobs;
             pendingRelease.add(frame);
@@ -2930,7 +2931,6 @@ public final class HevcDecoderEngine {
     private void retire(PictureJob job, boolean keep) {
         finishedJobs = job.sequence;
         statePool.addAll(Arrays.asList(job.states));
-        recycleInterLayers(job);
         var failure = job.error();
         if (failure != null && deferred == null) {
             deferred = failure;
@@ -2938,20 +2938,6 @@ public final class HevcDecoderEngine {
         if (keep && job.broken()) {
             failedJobs.addLast(job);
         }
-    }
-
-    /**
-     * Returns the inter-layer reference pictures of a finished job to their pool.
-     *
-     * @param job the finished picture job whose inter-layer pictures are no longer read
-     */
-    private void recycleInterLayers(PictureJob job) {
-        for (var task : job.interLayers) {
-            if (interLayerPool.size() < 2 * threads + 8) {
-                interLayerPool.add(task.target());
-            }
-        }
-        job.interLayers.clear();
     }
 
     /**
@@ -2973,14 +2959,15 @@ public final class HevcDecoderEngine {
     }
 
     /**
-     * Starts the job of the picture that has received all its slices, then decodes on the
-     * calling thread the oldest started pictures that no helper is free to claim.
+     * Starts the job of the picture that has received all its slices; the next
+     * {@link #finishPictureInterruptibly()} decodes on the calling thread the oldest started pictures that no helper
+     * is free to claim.
      *
      * @param job the decoding of the next picture
-     * @implNote This implementation asks {@link ParallelBands#idle()}, not
-     * {@link ParallelBands#available()}: a picture has to be decoded anyway, so only a
-     * busy set of helpers, not the load of other operations, is a reason for the caller
-     * to stop parsing ahead and decode it itself.
+     * @implNote This implementation leaves to {@link #finishPictureInterruptibly()}, which asks
+     * {@link ParallelBands#idle()}, not {@link ParallelBands#available()}, whether the caller decodes a picture
+     * itself: a picture has to be decoded anyway, so only a busy set of helpers, not the load of other operations,
+     * is a reason for the caller to stop parsing ahead and decode it itself.
      */
     private void startJob(PictureJob job) {
         while (inFlight.size() >= threads) {
@@ -2988,9 +2975,6 @@ public final class HevcDecoderEngine {
         }
         inFlight.addLast(job);
         job.start();
-        while (!inFlight.isEmpty() && ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed()) {
-            joinOldest();
-        }
         retireFinishedJobs();
     }
 
@@ -3182,16 +3166,15 @@ public final class HevcDecoderEngine {
      * Makes the pictures bumped out of the decoded picture buffer due, in output order,
      * as their decoding finishes.
      *
-     * @param wait whether to wait for every queued picture; otherwise the call waits only while
-     * more pictures are queued than threads decode, and returns at the first picture
-     * still being decoded
+     * @param wait whether to wait for every queued picture; otherwise the call returns at the first picture still
+     * being decoded, and {@link #settleOutput()} waits while more pictures are queued than threads decode
      */
     private void drainOutput(boolean wait) {
         while (!outputQueue.isEmpty()) {
             var frame = outputQueue.peekFirst();
             var alpha = frame.alpha;
             if (!frame.isDone() || alpha != null && !alpha.isDone()) {
-                if (!wait && outputQueue.size() <= threads) {
+                if (!wait) {
                     return;
                 }
                 awaitFrame(frame);
@@ -3235,18 +3218,16 @@ public final class HevcDecoderEngine {
         var sps = frame.sps;
         var job = currentJob;
         currentJob = null;
-        if (checkHashes && pendingHash >= 0 && hashVerifiable) {
-            job.hashType = pendingHash;
-            job.hash = new byte[][]{state.sei.hash[0].clone(), state.sei.hash[1].clone(), state.sei.hash[2].clone()};
-        }
+        prepareHash(job, state);
         MediaException failure = null;
         if (parallel) {
             startJob(job);
         } else {
-            job.run();
+            if (!job.isDone()) {
+                job.run();
+            }
             failure = job.error();
             statePool.addAll(Arrays.asList(job.states));
-            recycleInterLayers(job);
         }
         pendingHash = -1;
         state.sei.hashType = -1;
@@ -3288,9 +3269,9 @@ public final class HevcDecoderEngine {
      * Finishes the current picture at the end of an access unit, for packets that each hold one
      * whole access unit.
      */
-    public void endAccessUnit() throws MediaException {
+    public void endAccessUnit() throws MediaException, InterruptedException {
         try {
-            finishPicture();
+            finishPictureInterruptibly();
             endAccessUnitPictures();
         } catch (MediaException failure) {
             if (deferred == null) {

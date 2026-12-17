@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -443,9 +444,11 @@ public final class Ac3Decoder implements AudioDecoder {
      * packet is dropped.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -463,9 +466,11 @@ public final class Ac3Decoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.Malformed if the packet is damaged beyond what concealment absorbs
      * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         checkOpen();
         if (!output.take()) {
             return null;
@@ -783,9 +788,11 @@ public final class Ac3Decoder implements AudioDecoder {
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         checkOpen();
         output.requireDrained();
@@ -1262,9 +1269,11 @@ public final class Ac3Decoder implements AudioDecoder {
      * packet making {@link #delay()} samples fewer due than its access unit holds.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         checkOpen();
         output.requireDrained();
         finishing = objects != null;

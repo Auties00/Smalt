@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.vorbis.internal.HeaderWriter;
 import com.github.auties00.smalt.audio.vorbis.internal.VorbisAnalyzer;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
 import com.github.auties00.smalt.internal.header.XiphLacing;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -219,9 +220,10 @@ public final class VorbisEncoder implements AudioEncoder {
      *
      * @throws IllegalArgumentException if the input's rate or layout differs from the encoder's
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -230,6 +232,7 @@ public final class VorbisEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + options.sampleRate() + " Hz " + options.layout().speakers());
         }
+        ParallelBands.checkStop();
         var count = input.frames();
         if (count == 0) {
             return;
@@ -253,7 +256,8 @@ public final class VorbisEncoder implements AudioEncoder {
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -262,9 +266,12 @@ public final class VorbisEncoder implements AudioEncoder {
      *
      * <p>The encoder accepts no further input. Without any input, no packet is
      * produced.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

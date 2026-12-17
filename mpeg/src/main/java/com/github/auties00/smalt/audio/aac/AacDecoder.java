@@ -14,6 +14,7 @@ import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -390,9 +391,11 @@ public final class AacDecoder implements AudioDecoder {
      * lacks
      * @throws MediaException.LimitExceeded if the packet switches to a USAC configuration of more channels than the
      * limits allow
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         var data = packet.data();
@@ -410,9 +413,11 @@ public final class AacDecoder implements AudioDecoder {
      * check that {@link com.github.auties00.smalt.audio.AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
@@ -518,9 +523,11 @@ public final class AacDecoder implements AudioDecoder {
      * state of each channel apart, where libxaac skips the first frame after a loss and shares that state between
      * channels.
      * @throws IllegalArgumentException if {@code samples} is not positive
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         var unit = frameLength();
@@ -536,9 +543,12 @@ public final class AacDecoder implements AudioDecoder {
      * <p>AAC buffers nothing beyond the overlap of the last frame, which belongs to the priming
      * of a frame that never comes, so this makes no block due, except for a stream decoded through
      * the MPEG-D DRC decoder, where the samples its delay still holds become due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         stage.finish();
         finishing = true;

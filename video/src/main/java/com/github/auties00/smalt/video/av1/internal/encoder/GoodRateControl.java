@@ -32,7 +32,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
  * keep the constant-quality pyramid offsets from one leaf quantizer instead of libaom's per-frame
  * bit targets.
  */
-final class GoodRateControl {
+final class GoodRateControl implements Cloneable {
     /**
      * The boost below which alternate references use the high motion quantizer table
      * ({@code gf_low}).
@@ -122,7 +122,7 @@ final class GoodRateControl {
     /**
      * The size correction factor of each rate control class ({@link FrameUpdateType#rateClass}).
      */
-    private final double[] correction = {1.0, 1.0, 1.0, 1.0};
+    private double[] correction = {1.0, 1.0, 1.0, 1.0};
 
     /**
      * The bits the coded frames were given as targets, summed.
@@ -275,6 +275,20 @@ final class GoodRateControl {
             modifiedErrorLeft += modifiedErrors[i];
         }
         bitsLeft = totalBits;
+    }
+
+    /**
+     * {@return an independent copy of the rate control's state, to go back to when a picture is given up}
+     */
+    @Override
+    protected GoodRateControl clone() {
+        try {
+            var copy = (GoodRateControl) super.clone();
+            copy.correction = correction.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**

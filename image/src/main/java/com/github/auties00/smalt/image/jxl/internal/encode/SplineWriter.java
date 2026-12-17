@@ -90,8 +90,9 @@ public final class SplineWriter {
      *
      * @param splines the quantized splines, at least one
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static void write(Splines splines, JxlBitWriter w) {
+    public static void write(Splines splines, JxlBitWriter w) throws InterruptedException {
         var tokens = new Tokens(256);
         var list = splines.splines();
         tokens.add(2, list.size() - 1);

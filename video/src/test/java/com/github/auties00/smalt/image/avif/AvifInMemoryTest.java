@@ -92,55 +92,55 @@ class AvifInMemoryTest {
         return Images.detect(data);
     }
 
-    private static ImageInfo probeInMemory(byte[] data) throws MediaException {
+    private static ImageInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.probe(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.decode(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException, InterruptedException {
         return Images.decode(data, options);
     }
 
-    private static ImageInfo probeWithDecoder(MemoryMediaSource source) throws MediaException {
+    private static ImageInfo probeWithDecoder(MemoryMediaSource source) throws MediaException, InterruptedException {
         return AvifDecoder.probe(source);
     }
 
-    private static DecodedImage decodeWithDecoder(MemoryMediaSource source) throws MediaException {
+    private static DecodedImage decodeWithDecoder(MemoryMediaSource source) throws MediaException, InterruptedException {
         return AvifDecoder.decode(source);
     }
 
     private static DecodedImage decodeWithDecoder(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return AvifDecoder.decode(source, options);
     }
 
-    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException {
+    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
         return AvifDecoder.decodeGainMap(source);
     }
 
     private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return AvifDecoder.decodeGainMap(source, options);
     }
 
-    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException {
+    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
         return AvifDecoder.auxiliaryImages(source);
     }
 
     private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return AvifDecoder.auxiliaryImages(source, limits);
     }
 
-    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException {
+    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException, InterruptedException {
         return AvifDecoder.decodeAuxiliaryImage(source, index);
     }
 
     private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return AvifDecoder.decodeAuxiliaryImage(source, index, options);
     }
 

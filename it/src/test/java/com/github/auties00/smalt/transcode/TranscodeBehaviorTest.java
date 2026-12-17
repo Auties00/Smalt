@@ -6,8 +6,10 @@ import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
 import java.io.IOException;
@@ -19,8 +21,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -118,6 +123,33 @@ class TranscodeBehaviorTest {
             assertTrue(job[0].isCanceled());
             assertTrue(reports.getLast().positionMicros() < 1_500_000, "stopped early");
             assertThrows(IllegalStateException.class, job[0]::run, "a job runs once");
+        }
+
+        @Test
+        @DisplayName("stops while it codes a picture when another thread cancels, and leaves nothing running")
+        void cancelFromAnotherThread() throws Exception {
+            var canceled = 0;
+            for (var delay : new int[]{0, 30, 100, 300}) {
+                try (var in = MediaSource.of(clip())) {
+                    var job = Transcoder.job(in, MediaSink.memory(), TranscodeOptions.of(OutputContainer.WEBM));
+                    var requested = new AtomicLong();
+                    var canceler = Thread.ofPlatform().start(() -> {
+                        Uninterruptible.await(new CountDownLatch(1), Duration.ofMillis(delay));
+                        requested.set(System.nanoTime());
+                        job.cancel();
+                    });
+                    var outcome = job.run();
+                    var end = System.nanoTime();
+                    assertFalse(Thread.currentThread().isInterrupted(), "a request is no interrupt");
+                    if (outcome instanceof TranscodeOutcome.Canceled) {
+                        TimedInterrupts.assertIdle("canceled transcode");
+                        assertTrue(end - requested.get() < TimedInterrupts.BOUND_NANOS, "stops promptly");
+                        canceled++;
+                    }
+                    canceler.join();
+                }
+            }
+            assertTrue(canceled > 0, "a transcode takes longer than the request");
         }
 
         @Test

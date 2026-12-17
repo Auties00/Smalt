@@ -271,7 +271,7 @@ final class FrameConverter {
      * unusable: shorter than {@link #requiredBytes()}, or a JPEG image that does not
      * decode or has another size
      */
-    YuvPicture convert(byte[] frame, int length) {
+    YuvPicture convert(byte[] frame, int length) throws InterruptedException {
         if (length < requiredBytes || length > frame.length) {
             return null;
         }
@@ -573,7 +573,7 @@ final class FrameConverter {
      * @param length the number of bytes of the frame
      * @return the picture, or {@code null} when the frame does not decode or has another size
      */
-    private YuvPicture jpeg(byte[] frame, int length) {
+    private YuvPicture jpeg(byte[] frame, int length) throws InterruptedException {
         YuvPicture reduced;
         try {
             reduced = mjpeg.decode(frame, 0, length);

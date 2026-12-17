@@ -4,11 +4,11 @@ package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP8 encoding loop: a lookahead of source pictures, golden frame groups
@@ -138,7 +138,7 @@ public final class GoodEncoder {
     /**
      * The rate control.
      */
-    private final GoodRateControl rc;
+    private GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -194,6 +194,20 @@ public final class GoodEncoder {
      * Whether the last shown frame was a key frame.
      */
     private boolean lastKey;
+
+    private GoodRateControl savedRc;
+
+    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+
+    private final ArrayDeque<FrameBuffer> savedFree = new ArrayDeque<>();
+
+    private int savedShowIdx;
+
+    private int savedPushed;
+
+    private int savedLastQindex;
+
+    private boolean savedLastKey;
 
     /**
      * Creates the loop of a picture size.
@@ -277,6 +291,40 @@ public final class GoodEncoder {
     }
 
     /**
+     * Keeps the state before one {@link #encode} or {@link #finishNext}, for {@link #restore()}.
+     */
+    public void save() {
+        enc.save();
+        analyzer.save();
+        savedRc = rc.clone();
+        savedQueue.clear();
+        savedQueue.addAll(queue);
+        savedFree.clear();
+        savedFree.addAll(free);
+        savedShowIdx = showIdx;
+        savedPushed = pushed;
+        savedLastQindex = lastQindex;
+        savedLastKey = lastKey;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        enc.restore();
+        analyzer.restore();
+        rc = savedRc;
+        queue.clear();
+        queue.addAll(savedQueue);
+        free.clear();
+        free.addAll(savedFree);
+        showIdx = savedShowIdx;
+        pushed = savedPushed;
+        lastQindex = savedLastQindex;
+        lastKey = savedLastKey;
+    }
+
+    /**
      * Adds a picture to the lookahead and codes the frames it lets out.
      *
      * @param picture the picture, of the loop's size in limited-range BT.601 4:2:0; it is copied
@@ -288,9 +336,11 @@ public final class GoodEncoder {
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) throws MediaException.CapacityExceeded {
+                       CheckedConsumer<Packet, InterruptedException> output)
+                               throws MediaException.CapacityExceeded, InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
                     + " pictures; the second pass received more");
@@ -365,15 +415,21 @@ public final class GoodEncoder {
     }
 
     /**
-     * Codes every picture left in the lookahead.
+     * Codes the next frame, hidden or shown, of the pictures still held at the end of the stream.
      *
-     * @param output the receiver of the packets
+     * @param output receives the frame
+     * @return whether a frame was coded, {@code false} when no picture is left
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a limit of the bitstream
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         rc.finishStats();
-        while (!queue.isEmpty()) {
-            codeNext(output);
+        if (queue.isEmpty()) {
+            return false;
         }
+        codeNext(output);
+        return true;
     }
 
     /**
@@ -381,7 +437,8 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    private void codeNext(CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         if (rc.nextIsArf()) {
             var offset = rc.arfSourceOffset();
             if (offset < queue.size()) {
@@ -407,7 +464,8 @@ public final class GoodEncoder {
      * @param offset the distance
      * @param output the receiver of the packets
      */
-    private void codeAltRef(int offset, Consumer<Packet> output) throws MediaException.CapacityExceeded {
+    private void codeAltRef(int offset, CheckedConsumer<Packet, InterruptedException> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         rc.beginAltRef(showIdx + offset);
         var picture = queued(offset);
         if (settings.filterFrames() > 0) {
@@ -452,7 +510,8 @@ public final class GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      */
-    private byte[] codeFrame(FrameBuffer picture, boolean show) throws MediaException.CapacityExceeded {
+    private byte[] codeFrame(FrameBuffer picture, boolean show)
+            throws MediaException.CapacityExceeded, InterruptedException {
         enc.showFrame = show;
         enc.signBiasAlt = rc.altRefActive();
         enc.srcFrameAltRef = rc.srcFrameAltRef();

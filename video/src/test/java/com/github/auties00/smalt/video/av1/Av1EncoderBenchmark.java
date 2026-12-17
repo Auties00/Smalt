@@ -74,7 +74,7 @@ public class Av1EncoderBenchmark {
     }
 
     @Benchmark
-    public Object encodeFrame() {
+    public Object encodeFrame() throws InterruptedException {
         var period = 2 * frames.size() - 2;
         var phase = (int) (pts % period);
         var picture = frames.get(phase < frames.size() ? phase : period - phase);
@@ -83,7 +83,7 @@ public class Av1EncoderBenchmark {
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"-Xmx1g", "--add-modules", "jdk.incubator.vector", "-Dsmalt.simd=false"})
-    public Object encodeFrameScalar() {
+    public Object encodeFrameScalar() throws InterruptedException {
         return encodeFrame();
     }
 }

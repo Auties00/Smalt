@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 /**
  * Covers the {@code byte[]} forms of the encoders that write as they encode (BMP, ICO and cursors): each call goes
- * through a helper whose {@code throws} clause names only {@link MediaException}, which proves at compile time that
- * they declare neither {@link java.io.IOException} nor {@link InterruptedException}, and each result equals the bytes
+ * through a helper whose {@code throws} clause names only {@link MediaException} and {@link InterruptedException},
+ * which proves at compile time that they do not declare {@link java.io.IOException}, and each result equals the bytes
  * the sink form writes.
  */
 @DisplayName("encoders to byte[]")
@@ -35,28 +35,28 @@ class InMemoryEncodeTest {
         return picture;
     }
 
-    private static byte[] bmp(Picture picture, BmpEncoderOptions options) throws MediaException {
+    private static byte[] bmp(Picture picture, BmpEncoderOptions options) throws MediaException, InterruptedException {
         return BmpEncoder.encode(picture, options);
     }
 
-    private static byte[] bmp(Picture picture) throws MediaException {
+    private static byte[] bmp(Picture picture) throws MediaException, InterruptedException {
         return BmpEncoder.encode(picture);
     }
 
-    private static byte[] ico(Picture picture, IcoEncoderOptions options) throws MediaException {
+    private static byte[] ico(Picture picture, IcoEncoderOptions options) throws MediaException, InterruptedException {
         return IcoEncoder.encode(picture, options);
     }
 
-    private static byte[] ico(Picture picture) throws MediaException {
+    private static byte[] ico(Picture picture) throws MediaException, InterruptedException {
         return IcoEncoder.encode(picture);
     }
 
-    private static byte[] ico(List<? extends Picture> pictures, IcoEncoderOptions options) throws MediaException {
+    private static byte[] ico(List<? extends Picture> pictures, IcoEncoderOptions options) throws MediaException, InterruptedException {
         return IcoEncoder.encode(pictures, options);
     }
 
     private static byte[] cursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return IcoEncoder.encodeCursor(pictures, hotspots, IcoEncoderOptions.defaults());
     }
 

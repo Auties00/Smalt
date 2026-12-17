@@ -160,7 +160,7 @@ class ColorManagedCodecTest {
     @DisplayName("PNG color chunks")
     class PngChunks {
         static byte[] png() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var picture = RgbaPicture.allocate(4, 2, false);
             for (var i = 0; i < picture.pixels().length; i++) {
                 picture.pixels()[i] = (byte) (i * 29);
@@ -281,7 +281,7 @@ class ColorManagedCodecTest {
         @Test
         @DisplayName("without a profile the output is byte-identical to the default")
         void unchangedByDefault() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             assertArrayEquals(JpegEncoder.encode(picture()),
                     JpegEncoder.encode(picture(), JpegEncoderOptions.builder().colorProfile(ColorProfile.srgb())
                             .colorProfile(null).build()));

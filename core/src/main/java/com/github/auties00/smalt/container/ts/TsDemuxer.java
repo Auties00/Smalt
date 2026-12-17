@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.SeekFilter;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
@@ -260,6 +261,8 @@ public final class TsDemuxer implements Demuxer {
      */
     private static final long FIRST_BACKOFF = 90_000L;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The input.
      */
@@ -379,7 +382,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -393,7 +396,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -410,7 +413,7 @@ public final class TsDemuxer implements Demuxer {
      * found
      * @throws MediaException.Unsupported if the requested program does not exist
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -790,7 +793,7 @@ public final class TsDemuxer implements Demuxer {
          */
         Mapper(Tables tables, int programNumber, MapVersion version,
                CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider, VersionListener versions)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             this.scanner = tables.scanner;
             this.tables = tables;
             this.provider = provider;
@@ -812,7 +815,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink the sink of the scan
          */
         private void table(int pid, byte[] bytes, long offset, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             var table = bytes[0] & 0xFF;
             if (pid == 0 && table == Psi.PAT_TABLE) {
                 if (!Psi.isCurrent(bytes)) {
@@ -879,7 +882,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink receives what the dropped parsers still held, or {@code null} at the start of the scan
          */
         private void install(Psi.PmtSection pmt, List<Psi.StreamEntry> entries, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             var kept = new HashSet<Integer>();
             var unchanged = new HashSet<Long>();
             for (var entry : entries) {
@@ -1072,7 +1075,7 @@ public final class TsDemuxer implements Demuxer {
          * @throws MediaException.Malformed if no program is found
          * @throws MediaException.Unsupported if the requested program does not exist
          * @throws MediaException if the content cannot be handled for another reason
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws InterruptedException if the thread is interrupted
          */
         void run() throws IOException, MediaException, InterruptedException {
             var end = geometry.first() + options.probeBytes();
@@ -1160,7 +1163,7 @@ public final class TsDemuxer implements Demuxer {
          * @param sink the sink of the scan
          */
         private void section(int pid, byte[] section, long offset, ElementaryParser.UnitSink sink)
-                throws MediaException {
+                throws MediaException, InterruptedException {
             if (!Psi.isCurrent(section)) {
                 return;
             }
@@ -1194,7 +1197,7 @@ public final class TsDemuxer implements Demuxer {
          * Selects the programs once their map tables are known: the requested program, every program with an
          * exposed stream once every map table was read, or the first program with an exposed stream.
          */
-        private void select() throws MediaException {
+        private void select() throws MediaException, InterruptedException {
             if (!patSeen) {
                 return;
             }
@@ -1236,7 +1239,7 @@ public final class TsDemuxer implements Demuxer {
          *
          * @param tables the PSI PIDs of the scan whose parsers follow the programs
          */
-        private void chooseAll(Tables tables) throws MediaException {
+        private void chooseAll(Tables tables) throws MediaException, InterruptedException {
             for (var number : pmtPids.keySet()) {
                 var pmt = pmts.get(number);
                 if (pmt != null && hasParsers(pmt)) {
@@ -1332,7 +1335,7 @@ public final class TsDemuxer implements Demuxer {
          * @param number the program number
          * @param tables the PSI PIDs of the scan
          */
-        private void choose(int number, Tables tables) throws MediaException {
+        private void choose(int number, Tables tables) throws MediaException, InterruptedException {
             var pmt = pmts.get(number);
             var pmtPid = pmtPids.get(number);
             var first = new MapVersion(geometry.first(), pmtPid, pmt, assign(List.of(), pmt, used));
@@ -1779,7 +1782,7 @@ public final class TsDemuxer implements Demuxer {
      * @param reference the absolute time the first timestamps are unwrapped against, or
      * {@link TsClock#NONE}
      */
-    private void restart(long position, long reference) throws MediaException {
+    private void restart(long position, long reference) throws MediaException, InterruptedException {
         scanner = newScanner(position, Long.MAX_VALUE, reference);
         queue.clear();
         ended = false;
@@ -1794,7 +1797,7 @@ public final class TsDemuxer implements Demuxer {
      * {@link TsClock#NONE}
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference) throws MediaException {
+    private TsScanner newScanner(long position, long end, long reference) throws MediaException, InterruptedException {
         return newScanner(position, end, reference, false);
     }
 
@@ -1808,7 +1811,8 @@ public final class TsDemuxer implements Demuxer {
      * @param search whether the parsers also emit the units before a stream's first key frame
      * @return the scanner
      */
-    private TsScanner newScanner(long position, long end, long reference, boolean search) throws MediaException {
+    private TsScanner newScanner(long position, long end, long reference, boolean search)
+            throws MediaException, InterruptedException {
         var created = new TsScanner(source, geometry, position, end, limits, new TsClock(origin, reference));
         var tables = new Tables(created);
         CheckedFunction<Psi.StreamEntry, ElementaryParser, MediaException> provider = entry -> {
@@ -2105,6 +2109,10 @@ public final class TsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         if (filter != null) {
             while (true) {
                 var packet = filter.poll();
@@ -2166,10 +2174,14 @@ public final class TsDemuxer implements Demuxer {
      * times further each time a video or audio track met no key frame at or before the target,
      * down to the start of the file; it then restarts at the earliest of the tracks' key frames.
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }

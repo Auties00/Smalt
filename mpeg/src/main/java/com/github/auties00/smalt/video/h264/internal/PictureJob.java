@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.h264.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,12 @@ import java.util.Queue;
  * final, so jobs of consecutive pictures overlap safely (frame-level parallelism). A job only
  * ever waits for jobs of the same engine started before it, and the engine waits for its jobs in
  * start order, so every wait ends: see {@link ParallelBands#submit}.
+ *
+ * <p>A job is detached work ({@link ParallelBands#startDetached}): it belongs to the decoder, not to the call that
+ * started it, and a helper decodes it whole. The thread that makes the decoder's calls may decode it too
+ * ({@link #claim()}, {@link #decodeHere()}): it then stops at the end of a macroblock row when its call is
+ * interrupted, and hands the rest of the picture back to the pool, which continues from that row; a call that waits
+ * for a job a helper decodes gives up the wait when it is interrupted ({@link #awaitInterruptibly()}).
  */
 final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
@@ -77,9 +84,25 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     private final List<SliceTask> tasks = new ArrayList<>();
 
     /**
-     * The handle of the started job, or {@code null} before {@link #start()}.
+     * The handle of the started job, or {@code null} before {@link #start()}; replaced when the job is handed back to
+     * the pool part way.
      */
     private ParallelBands.Pending<Void, RuntimeException> pending;
+
+    /**
+     * The picture decoder of the picture while it is part decoded, or {@code null}.
+     */
+    private PictureDecoder decoder;
+
+    /**
+     * The index in {@link #tasks} of the next slice to decode.
+     */
+    private int next;
+
+    /**
+     * Whether the decoding stopped between two slices on an interrupt.
+     */
+    private boolean stopping;
 
     /**
      * The first failure of the picture, read after {@link DecoderFrame#awaitDone()}.
@@ -132,7 +155,7 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
      * Starts decoding the picture, which has received all its slices, on the shared pool.
      */
     void start() {
-        pending = ParallelBands.start(this);
+        pending = ParallelBands.startDetached(this);
     }
 
     /**
@@ -147,10 +170,22 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
     /**
      * Waits until the picture is decoded, decoding it on the calling thread if no other thread
      * has started it; the engine calls it only once every job started before this one has
-     * finished or been claimed.
+     * finished or been claimed. The wait is not interrupted: the picture is decoded whole.
      */
     void join() {
+        if (!broken && isDone()) {
+            // done, possibly by the calling thread itself, with nothing to rethrow
+            return;
+        }
         pending.join();
+    }
+
+    /**
+     * Prevents the job from running if no thread has started it, and otherwise waits until no thread runs it,
+     * ignoring its failure.
+     */
+    void abandon() {
+        pending.cancel();
     }
 
     /**
@@ -202,29 +237,104 @@ final class PictureJob implements ParallelBands.Action<RuntimeException> {
         return error;
     }
 
+    /**
+     * Claims the job for the calling thread, the thread that makes the decoder's calls, if no helper started it.
+     *
+     * @return {@code true} if the caller now decodes the picture with {@link #decodeHere()}, {@code false} if a
+     * helper decodes it or it is done
+     */
+    boolean claim() {
+        return !isDone() && pending.tryCancel();
+    }
+
+    /**
+     * Decodes the picture the calling thread {@linkplain #claim() claimed}, answering an interrupt of its call at the
+     * end of each macroblock row. An unchecked exception or an error propagates and is not rethrown by
+     * {@link #join()}.
+     *
+     * @throws InterruptedException if the call was interrupted: the picture keeps its progress and is handed back to
+     * the pool, which continues it from the macroblock row where it stopped
+     */
+    void decodeHere() throws InterruptedException {
+        var finished = false;
+        try {
+            decode(true);
+            finished = true;
+        } finally {
+            if (!finished && !frame.isDone(structure)) {
+                // paused: the pool continues the picture where it stopped
+                pending = ParallelBands.startDetached(this);
+            }
+        }
+    }
+
+    /**
+     * Waits until a helper has decoded the picture, giving up the wait when the call of the calling thread is
+     * interrupted; the helper goes on.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    void awaitInterruptibly() throws InterruptedException {
+        pending.awaitInterruptibly();
+    }
+
     @Override
     public void run() {
-        var decoder = decoders.poll();
-        if (decoder == null) {
-            decoder = new PictureDecoder();
+        Uninterruptible.run(() -> decode(false));
+    }
+
+    /**
+     * Decodes the picture, or what is left of it after a pause, and publishes it as done.
+     *
+     * @param stoppable whether the decoding answers an interrupt of the calling thread's call between two slices
+     * and at the end of each macroblock row
+     * @throws InterruptedException if {@code stoppable} and the call was interrupted: the job keeps its picture
+     * decoder and its place in the picture
+     */
+    private void decode(boolean stoppable) throws InterruptedException {
+        var decoder = this.decoder;
+        var fresh = decoder == null;
+        if (fresh) {
+            decoder = decoders.poll();
+            if (decoder == null) {
+                decoder = new PictureDecoder();
+            }
+            this.decoder = decoder;
         }
         var completed = false;
         try {
-            decoder.start(frame, structure, mbaff, firstSliceNum, concealSliceNum, concealSource, dsp);
-            for (var task : tasks) {
-                decoder.decodeSlice(task);
+            if (fresh) {
+                next = 0;
+                decoder.start(frame, structure, mbaff, firstSliceNum, concealSliceNum, concealSource, dsp);
+            }
+            decoder.stoppable(stoppable);
+            if (decoder.paused()) {
+                decoder.resumeSlice();
+            }
+            while (next < tasks.size()) {
+                if (stoppable) {
+                    stopping = true;
+                    ParallelBands.checkStop();
+                    stopping = false;
+                }
+                decoder.decodeSlice(tasks.get(next++));
             }
             error = decoder.finish();
             completed = true;
         } finally {
-            if (!completed) {
-                // an unchecked exception or an error, which join() rethrows, leaves the samples unfinished
-                frame.damaged = true;
-                broken = true;
+            if (completed || !stopping && !decoder.paused()) {
+                if (!completed) {
+                    // an unchecked exception or an error leaves the samples unfinished; join() rethrows it when a
+                    // helper ran the job, otherwise it propagated already
+                    frame.damaged = true;
+                    broken = !stoppable;
+                }
+                tasks.clear();
+                this.decoder = null;
+                frame.publishDone(structure);
+                decoders.add(decoder);
             }
-            tasks.clear();
-            frame.publishDone(structure);
-            decoders.add(decoder);
+            stopping = false;
         }
     }
 }

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.ac3.internal.ChannelMap;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderSession;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderTools;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -170,14 +171,17 @@ public final class Eac3Encoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
+        ParallelBands.checkStop();
         session.encode(input);
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return session.poll();
     }
 
@@ -186,9 +190,12 @@ public final class Eac3Encoder implements AudioEncoder {
      *
      * <p>Silence is appended until the frames cover every input sample plus the delay; a second
      * call completes nothing.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         session.finish();
     }
 }

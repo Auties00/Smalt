@@ -59,7 +59,7 @@ class JpegUncompressedThumbnailTest {
     }
 
     static byte[] jpegWith(Map<Integer, ExifValue> ifd1, byte[] samples, boolean little)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var image = JpegEncoder.encode(RgbaPicture.allocate(32, 16, false), JpegEncoderOptions.ofQuality(80));
         var data = new ExifData(Map.of(0x010F, new ExifValue.Ascii("Smalt")), Map.of(), Map.of(), Map.of(), ifd1,
                 Optional.empty()).withUncompressedThumbnail(samples);

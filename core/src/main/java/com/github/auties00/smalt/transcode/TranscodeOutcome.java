@@ -40,7 +40,7 @@ public sealed interface TranscodeOutcome<T> permits TranscodeOutcome.Completed, 
     }
 
     /**
-     * A job that stopped because cancellation was requested, before it started or at a packet or frame boundary.
+     * A job that stopped because cancellation was requested, before it started or while it ran.
      *
      * <p>The outputs are incomplete: the job never closes a sink, and what a sink holds is undefined, so the
      * caller discards it.

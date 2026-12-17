@@ -7,10 +7,10 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.Consumer;
 
 /**
  * Runs the good-quality VP9 encoding loop: a lookahead of source pictures, golden frame groups
@@ -136,7 +136,7 @@ public final class Vp9GoodEncoder {
     /**
      * The rate control.
      */
-    private final Vp9GoodRateControl rc;
+    private Vp9GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -207,6 +207,26 @@ public final class Vp9GoodEncoder {
      * Whether the last shown frame was a key frame.
      */
     private boolean lastKey;
+
+    private Vp9GoodRateControl savedRc;
+
+    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+
+    private final ArrayDeque<Vp9EncPicture> savedFree = new ArrayDeque<>();
+
+    private final byte[][] savedHidden = new byte[8][];
+
+    private final int[] savedHiddenSizes = new int[8];
+
+    private int savedHiddenCount;
+
+    private int savedShowIdx;
+
+    private int savedPushed;
+
+    private int savedLastQindex;
+
+    private boolean savedLastKey;
 
     /**
      * Creates the loop of a picture format.
@@ -326,6 +346,46 @@ public final class Vp9GoodEncoder {
     }
 
     /**
+     * Keeps the state before one {@code encode} or {@link #finishNext}, for {@link #restore()}.
+     */
+    public void save() {
+        enc.save();
+        analyzer.save();
+        savedRc = rc.clone();
+        savedQueue.clear();
+        savedQueue.addAll(queue);
+        savedFree.clear();
+        savedFree.addAll(free);
+        System.arraycopy(hidden, 0, savedHidden, 0, hidden.length);
+        System.arraycopy(hiddenSizes, 0, savedHiddenSizes, 0, hiddenSizes.length);
+        savedHiddenCount = hiddenCount;
+        savedShowIdx = showIdx;
+        savedPushed = pushed;
+        savedLastQindex = lastQindex;
+        savedLastKey = lastKey;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        enc.restore();
+        analyzer.restore();
+        rc = savedRc;
+        queue.clear();
+        queue.addAll(savedQueue);
+        free.clear();
+        free.addAll(savedFree);
+        System.arraycopy(savedHidden, 0, hidden, 0, hidden.length);
+        System.arraycopy(savedHiddenSizes, 0, hiddenSizes, 0, hiddenSizes.length);
+        hiddenCount = savedHiddenCount;
+        showIdx = savedShowIdx;
+        pushed = savedPushed;
+        lastQindex = savedLastQindex;
+        lastKey = savedLastKey;
+    }
+
+    /**
      * Adds an 8-bit picture to the lookahead and codes the frames it lets out.
      *
      * @param picture the picture, of the loop's size and chroma format, or 4:4:4 for 4:4:0; it
@@ -337,9 +397,10 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -357,9 +418,10 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Yuv16Picture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       Consumer<Packet> output) {
+                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -379,7 +441,7 @@ public final class Vp9GoodEncoder {
      * Adds a copied picture to the lookahead.
      */
     private void push(Vp9EncPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                      Consumer<Packet> output) {
+                      CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             free.add(picture);
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -397,15 +459,19 @@ public final class Vp9GoodEncoder {
     }
 
     /**
-     * Codes every picture left in the lookahead.
+     * Codes the next frame, hidden or shown, of the pictures still held at the end of the stream.
      *
-     * @param output the receiver of the packets
+     * @param output receives the packet a shown frame completes
+     * @return whether a frame was coded, {@code false} when no picture is left
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(Consumer<Packet> output) {
+    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         rc.finishStats();
-        while (!queue.isEmpty()) {
-            codeNext(output);
+        if (queue.isEmpty()) {
+            return false;
         }
+        codeNext(output);
+        return true;
     }
 
     /**
@@ -413,7 +479,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(Consumer<Packet> output) {
+    private void codeNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
             codeAltRef(rc.arfSourceOffset());
             return;
@@ -450,7 +516,7 @@ public final class Vp9GoodEncoder {
      *
      * @param offset the distance
      */
-    private void codeAltRef(int offset) {
+    private void codeAltRef(int offset) throws InterruptedException {
         rc.beginFrame(showIdx, false);
         var center = queued(offset);
         var picture = center;
@@ -502,7 +568,7 @@ public final class Vp9GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      */
-    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show) {
+    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show) throws InterruptedException {
         var updateType = rc.updateType();
         enc.beginGoodFrame(picture, key, show, rc.refreshLast(), rc.refreshGolden(), rc.refreshAlt(),
                 rc.srcFrameAltRef(), settings.speed(), settings.best(), Vp9GoodRateControl.RD_FRAME_TYPE_FACTOR[updateType],

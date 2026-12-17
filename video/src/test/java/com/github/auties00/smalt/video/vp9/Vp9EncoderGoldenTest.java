@@ -96,7 +96,7 @@ class Vp9EncoderGoldenTest {
     }
 
     static String digest(Vp9Setup setup, List<YuvPicture> frames, List<Event> events)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var sha = sha256();
         try (var encoder = setup.encoder()) {
             for (var i = 0; i < frames.size(); i++) {
@@ -137,7 +137,7 @@ class Vp9EncoderGoldenTest {
     @MethodSource("synthetic")
     @DisplayName("synthetic motion encodes to the recorded bitstream")
     void synthetic(String name, Vp9Setup setup, List<Event> events, String expected) throws MediaException.Unsupported,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         var frames = Vp9TestVideo.synthesize(setup.width(), setup.height(), 30);
         assertEquals(expected, digest(setup, frames, events), name);
     }
@@ -146,7 +146,7 @@ class Vp9EncoderGoldenTest {
     @MethodSource("natural")
     @DisplayName("a natural clip encodes to the recorded bitstream")
     void natural(String name, String clip, Vp9Setup setup, String expected) throws IOException,
-            MediaException.Unsupported, MediaException.LimitExceeded {
+            MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var path = Vp9TestVideo.clip(clip);
         var frames = Vp9TestVideo.read(path, setup.width(), setup.height(), 0, 40);
         assertEquals(40, frames.size(), "clip " + clip + " is too short");

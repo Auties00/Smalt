@@ -88,9 +88,11 @@ final class StillDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
-            StillPlan plan, MediaLimits limits, boolean highBitDepth) throws X, MediaException, Y {
+            StillPlan plan, MediaLimits limits, boolean highBitDepth)
+                    throws X, MediaException, Y, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, null);
     }
 
@@ -116,9 +118,11 @@ final class StillDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
-            StillPlan plan, MediaLimits limits, boolean highBitDepth, Region region) throws X, MediaException, Y {
+            StillPlan plan, MediaLimits limits, boolean highBitDepth, Region region)
+                    throws X, MediaException, Y, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, true, region);
     }
 
@@ -139,9 +143,11 @@ final class StillDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> Picture reconstruct(Input<X, Y, ?> source, HeifFile file,
-            StillPlan plan, MediaLimits limits, boolean highBitDepth) throws X, MediaException, Y {
+            StillPlan plan, MediaLimits limits, boolean highBitDepth)
+                    throws X, MediaException, Y, InterruptedException {
         return decode(source, file, plan, limits, highBitDepth, false, null).picture();
     }
 
@@ -162,7 +168,7 @@ final class StillDecoder {
      */
     private static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
             StillPlan plan, MediaLimits limits, boolean highBitDepth, boolean crop, Region region)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         Canvas canvas;
         HeifRegions.Window window = null;
         var fullWidth = 0;
@@ -279,11 +285,12 @@ final class StillDecoder {
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     private static <X extends Exception, Y extends Exception> Canvas decodeGrid(Input<X, Y, ?> source, HeifFile file,
             StillPlan plan, MediaLimits limits, ChromaFormat format, int width, int height, int tileWidth,
             int tileHeight, boolean wide, SequenceHeader[] first, Object[] hdr, HeifRegions.Window window)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var grid = plan.grid();
         var target = new Canvas(limits, window.width(), window.height(), format, plan.config().bitDepth(), wide,
                 plan.hasAlpha());
@@ -388,7 +395,7 @@ final class StillDecoder {
      */
     private static <X extends Exception, Y extends Exception> void decodeAlpha(Input<X, Y, ?> source, HeifFile file,
             StillPlan plan, MediaLimits limits, Canvas canvas, HeifRegions.Window window, int width, int height)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var partial = window != null && (window.width() != width || window.height() != height);
         var alphaGrid = plan.alphaGrid();
         if (alphaGrid == null) {
@@ -565,7 +572,7 @@ final class StillDecoder {
      * @return the decoded frame, which the caller releases
      */
     private static <X extends Exception, Y extends Exception> Av1Picture decodeSingle(Input<X, Y, ?> source,
-            HeifFile file, HeifItem item, MediaLimits limits) throws X, MediaException, Y {
+            HeifFile file, HeifItem item, MediaLimits limits) throws X, MediaException, Y, InterruptedException {
         var payload = file.readItem(source, item, limits);
         return new ItemDecoder(limits, true).decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
                 StillPlan.operatingPoint(item), StillPlan.layer(item));
@@ -602,30 +609,34 @@ final class StillDecoder {
      */
     private static <X extends Exception, Y extends Exception> void decodeTiles(Input<X, Y, ?> source, HeifFile file,
             List<HeifItem> tiles, List<Integer> indices, MediaLimits limits, TileSink sink, Object[] hdr)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var count = indices.size();
         var workers = Math.min(count, ParallelBands.enabled() ? 1 + ParallelBands.available() : 1);
         var next = new AtomicInteger();
         ParallelBands.<X, Y>runInput(workers, worker -> {
             var decoder = new ItemDecoder(limits, true);
-            for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
-                var index = (int) indices.get(k);
-                var item = tiles.get(index);
-                var payload = file.readItem(source, item, limits);
-                var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
-                        StillPlan.operatingPoint(item), StillPlan.layer(item));
-                try {
-                    sink.accept(index, frame);
-                } finally {
-                    frame.release();
+            try {
+                for (var k = next.getAndIncrement(); k < count; k = next.getAndIncrement()) {
+                    ParallelBands.checkStop();
+                    var index = (int) indices.get(k);
+                    var item = tiles.get(index);
+                    var payload = file.readItem(source, item, limits);
+                    var frame = decoder.decodeItem(item.property(HeifProperty.Av1Configuration.class), payload,
+                            StillPlan.operatingPoint(item), StillPlan.layer(item));
+                    try {
+                        sink.accept(index, frame);
+                    } finally {
+                        frame.release();
+                    }
+                    if (index == 0) {
+                        hdr[0] = decoder.masteringDisplay();
+                        hdr[1] = decoder.contentLightLevel();
+                    }
+                    ParallelBands.checkpoint();
                 }
-                if (index == 0) {
-                    hdr[0] = decoder.masteringDisplay();
-                    hdr[1] = decoder.contentLightLevel();
-                }
-                ParallelBands.checkpoint();
+            } finally {
+                decoder.close();
             }
-            decoder.close();
         });
     }
 

@@ -69,10 +69,11 @@ import java.util.Optional;
  *   <li>the primary item is a coded item, or a derived image. A coded item is HEVC-coded
  *       ({@code hvc1}) or AVC-coded ({@code avc1}, ISO/IEC 23008-12 Annex E), possibly predicted
  *       from other coded items ({@code pred} references); layered HEVC-coded ({@code lhv1}: the
- *       scalable or multiview layers of its target output layer set {@code tols}, showing the
- *       layer its {@code lsel} property selects or else the highest output layer, over the
- *       picture of the AVC-coded item it references with {@code exbl} when its base layer is coded
- *       outside it), which the file shows in place of the primary item when the alternatives
+ *       multiview and auxiliary layers of its target output layer set {@code tols}, showing the
+ *       layer its {@code lsel} property selects or else the highest output layer; an item that needs
+ *       depth, 3D or scalable enhancement layers, or whose base layer is coded in another item ({@code exbl}),
+ *       cannot be reconstructed and raises {@link MediaException.Unsupported}), which the file shows in place of
+ *       the primary item when the alternatives
  *       group ({@code altr}) of the primary item lists it first and it can be reconstructed;
  *       JPEG-coded ({@code jpeg}, Annex H, its
  *       {@code jpgC} property preceding its data); JPEG 2000-coded ({@code j2k1}, ISO/IEC
@@ -153,7 +154,7 @@ import java.util.Optional;
  * {@link MediaException.Unsupported}; the README lists the unsupported features of JPEG 2000 and
  * uncompressed items. HEVC items of every range extension
  * format decode, such as the 10-bit 4:2:2 grids of camera {@code .hif} files and 4:4:4 images,
- * those coded as separate color planes and with the screen content coding tools included; a
+ * those coded as separate color planes included (not those coded with the screen content coding tools); a
  * picture whose luma and chroma depths differ keeps the larger depth under
  * {@link ImageDecoderOptions#highBitDepth()}, the shallower planes shifted left to it, as
  * {@link com.github.auties00.smalt.video.hevc.HevcDecoder} outputs it.
@@ -188,7 +189,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the
      * {@linkplain MediaLimits#DEFAULT default limits}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
@@ -206,8 +207,9 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the
      * {@linkplain MediaLimits#DEFAULT default limits}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             return HeicFiles.probe(Input.of(Objects.requireNonNull(source, "source")), MediaLimits.DEFAULT);
         }
@@ -224,7 +226,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -241,9 +243,10 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -267,7 +270,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -296,8 +299,10 @@ public final class HeicDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -315,7 +320,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source)
@@ -347,7 +352,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -367,9 +372,11 @@ public final class HeicDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source)
+            throws MediaException, InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -389,9 +396,10 @@ public final class HeicDecoder {
      * another file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -409,7 +417,7 @@ public final class HeicDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source)
             throws IOException, MediaException, InterruptedException {
@@ -431,7 +439,7 @@ public final class HeicDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {
@@ -449,8 +457,10 @@ public final class HeicDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or ends early
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -464,9 +474,10 @@ public final class HeicDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or ends early
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
@@ -487,7 +498,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index)
@@ -511,7 +522,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the image uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -537,9 +548,11 @@ public final class HeicDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index)
+            throws MediaException, InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -560,9 +573,11 @@ public final class HeicDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
-                                                    ImageDecoderOptions options) throws MediaException {
+                                                    ImageDecoderOptions options)
+                                                            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         DecodedImage image;
@@ -602,7 +617,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeStereoView(MediaSource, int, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodeStereoView(MediaSource source, int view)
@@ -634,7 +649,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the view uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<DecodedImage> decodeStereoView(MediaSource source, int view, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -659,10 +674,11 @@ public final class HeicDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeStereoView(MemoryMediaSource, int, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodeStereoView(MemoryMediaSource source, int view)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return decodeStereoView(source, view, ImageDecoderOptions.defaults());
     }
 
@@ -686,9 +702,11 @@ public final class HeicDecoder {
      * file
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<DecodedImage> decodeStereoView(MemoryMediaSource source, int view,
-                                                          ImageDecoderOptions options) throws MediaException {
+                                                          ImageDecoderOptions options)
+                                                                  throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         if (view != 0 && view != 1) {
@@ -710,7 +728,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source)
@@ -736,7 +754,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the file uses a feature this decoder lacks
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -755,7 +773,7 @@ public final class HeicDecoder {
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openPages(MediaSource, ImageDecoderOptions)
      */
     public static PageReader openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -791,7 +809,7 @@ public final class HeicDecoder {
      * @throws MediaException.Unsupported if the image the file shows has a coding no artifact at hand decodes
      * @throws MediaException.LimitExceeded if a declared size or the page count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static PageReader openPages(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {

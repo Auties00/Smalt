@@ -5,6 +5,7 @@ import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -24,7 +25,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers the {@link Av1Decoder} contracts that do not depend on conformance streams: the color
@@ -130,11 +134,91 @@ class Av1DecoderTest {
         }
     }
 
+    @Nested
+    @DisplayName("interrupts")
+    class Interrupts {
+        @Test
+        @DisplayName("an interrupted call has no effect, also with frames in flight: retried, it decodes the same frames")
+        void framesInFlightResume() throws Exception {
+            var packets = encode(16, 320, 240);
+            var options = Av1DecoderOptions.builder().maxFrameDelay(4).build();
+            var expected = decodeAll(packets, options, 0);
+            assertEquals(16, expected.frames().size());
+            var counted = decodeAll(packets, options, Integer.MAX_VALUE);
+            assertEquals(expected.frames(), counted.frames());
+            var checks = Integer.MAX_VALUE - counted.left();
+            assertTrue(checks > 2 * packets.size(), "checks at every OBU and task: " + checks);
+            for (var point = 1; point < checks; point += Math.max(1, checks / 50)) {
+                var run = decodeAll(packets, options, point);
+                assertEquals(expected.frames(), run.frames(), "interrupted at check " + point);
+            }
+            Thread.currentThread().interrupt();
+            try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
+                assertThrows(InterruptedException.class, () -> decoder.decode(packets.getFirst()));
+                assertFalse(Thread.currentThread().isInterrupted());
+            }
+        }
+
+        /**
+         * The frames of a run and the unit checks left of the count it was armed with.
+         */
+        private record Run(List<String> frames, int left) {
+        }
+
+        /**
+         * Decodes packets, the calling thread armed to be interrupted at its {@code point}-th unit check (never when
+         * 0), calling each interrupted call again.
+         */
+        private static Run decodeAll(List<Packet> packets, Av1DecoderOptions options, int point) throws Exception {
+            var frames = new ArrayList<String>();
+            int left;
+            try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
+                ParallelBands.interruptAt(point == 0 ? Integer.MAX_VALUE : point);
+                try {
+                    for (var step = 0; step <= packets.size(); step++) {
+                        while (true) {
+                            try {
+                                if (step < packets.size()) {
+                                    decoder.decode(packets.get(step));
+                                } else {
+                                    decoder.finish();
+                                }
+                                break;
+                            } catch (InterruptedException interrupted) {
+                                assertFalse(Thread.currentThread().isInterrupted());
+                            }
+                        }
+                        while (true) {
+                            VideoFrame frame;
+                            try {
+                                frame = decoder.poll();
+                            } catch (InterruptedException interrupted) {
+                                assertFalse(Thread.currentThread().isInterrupted());
+                                continue;
+                            }
+                            if (frame == null) {
+                                break;
+                            }
+                            frames.add(frame.pts() + ":" + Av1Streams.md5(frame.picture()));
+                        }
+                    }
+                } finally {
+                    left = ParallelBands.disarm();
+                }
+            }
+            return new Run(frames, left);
+        }
+    }
+
     private static List<Packet> encode(int frames) throws Exception {
+        return encode(frames, 64, 48);
+    }
+
+    private static List<Packet> encode(int frames, int width, int height) throws Exception {
         var packets = new ArrayList<Packet>();
-        var pictures = Vp9TestVideo.synthesize(64, 48, frames);
-        try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime().toBuilder().dropFrames(false)
-                .build())) {
+        var pictures = Vp9TestVideo.synthesize(width, height, frames);
+        try (var encoder = new Av1Encoder(width, height, Av1EncoderOptions.forRealtime().toBuilder()
+                .dropFrames(false).build())) {
             for (var i = 0; i < frames; i++) {
                 Codecs.encode(encoder, new VideoFrame(pictures.get(i), i * 3000L, 3000, false), packets::add);
             }
@@ -144,8 +228,12 @@ class Av1DecoderTest {
     }
 
     private static VideoTrack track(Optional<ColorInfo> color) {
-        var builder = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(64)
-                .height(48);
+        return track(color, 64, 48);
+    }
+
+    private static VideoTrack track(Optional<ColorInfo> color, int width, int height) {
+        var builder = VideoTrack.builder().id(1).codec(Codec.AV1).timeBase(new Rational(1, 90_000)).width(width)
+                .height(height);
         color.ifPresent(builder::color);
         return builder.build();
     }

@@ -58,7 +58,7 @@ class JpegStreamTest {
         return JpegDecoder.decode(MediaSource.of(jpeg), ImageDecoderOptions.defaults()).picture();
     }
 
-    static JpegPlanes planes(byte[] jpeg) throws MediaException {
+    static JpegPlanes planes(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodePlanes(0);
     }
 
@@ -454,7 +454,7 @@ class JpegStreamTest {
         @Test
         @DisplayName("names a hierarchical image and the JPG extension marker as unsupported, rejects a 3-byte restart"
                 + " interval and non-JPEG input")
-        void markers() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void markers() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), JpegEncoderOptions.ofQuality(90));
             var dhp = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xDE, 0, 2});
             assertEquals("jpeg hierarchical", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(dhp)).feature());
@@ -469,7 +469,7 @@ class JpegStreamTest {
 
         @Test
         @DisplayName("checks sizes against the limits before allocating")
-        void limits() throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
+        void limits() throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(300, 200, false), JpegEncoderOptions.ofQuality(90));
             var narrow = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(256)
                     .maxPixels(1 << 20).maxFrames(1).maxChannels(1).maxBytes(1 << 30).build()).build();
@@ -519,7 +519,7 @@ class JpegStreamTest {
 
     @Test
     @DisplayName("PSNR of CMYK decoding against the source stays high")
-    void cmykFidelity() throws MediaException {
+    void cmykFidelity() throws MediaException, InterruptedException {
         var writer = fourComponents(new int[]{1, 2, 3, 4});
         writer.jfif = false;
         writer.adobeTransform = 0;

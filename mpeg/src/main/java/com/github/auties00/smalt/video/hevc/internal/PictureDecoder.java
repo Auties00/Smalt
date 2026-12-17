@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.hevc.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.util.Arrays;
 import java.util.Queue;
@@ -26,6 +27,10 @@ import java.util.function.IntConsumer;
  * {@code entropy_coding_sync_enabled_flag} and entry points are decoded concurrently, one row per
  * stage of a {@link ParallelBands#pipeline}. Whichever thread completes a row runs the filters the
  * completed rows allow, one thread at a time.
+ *
+ * <p>A decoder that the thread making the decoder's calls runs ({@code stoppable}) decodes the slice segments one
+ * after the other on that thread and pauses at the end of a row of coding tree blocks when the call is interrupted;
+ * the next {@link #decode} of the same picture continues from there. A paused picture keeps its decoder.
  *
  * <p>A decoder is reused for one picture at a time.
  */
@@ -82,12 +87,6 @@ final class PictureDecoder implements IntConsumer {
     private boolean protect;
 
     /**
-     * Whether the in-loop filters wait for the whole picture: the picture may reference itself,
-     * and intra block copy reads its samples before in-loop filtering.
-     */
-    private boolean deferFilters;
-
-    /**
      * The number of decoded coding tree blocks of each row.
      */
     private AtomicIntegerArray rowCount = new AtomicIntegerArray(0);
@@ -110,9 +109,54 @@ final class PictureDecoder implements IntConsumer {
     private int finalLines;
 
     /**
+     * Whether a picture is being decoded and paused part way: its next {@link #decode} continues it.
+     */
+    private boolean begun;
+
+    /**
+     * The index of the color plane of a picture coded with separate color planes that is decoded next, while
+     * {@link #begun}.
+     */
+    private int nextPlane;
+
+    /**
+     * The first failure of each color plane of a picture coded with separate color planes, while {@link #begun}.
+     */
+    private MediaException[] planeFailures;
+
+    /**
+     * Whether the plane being decoded has started: its row counts and filters are set up.
+     */
+    private boolean planeOpen;
+
+    /**
+     * The index in the job of the next slice segment of the plane being decoded.
+     */
+    private int nextSlice;
+
+    /**
+     * The first failure of the plane being decoded, or {@code null}.
+     */
+    private MediaException planeFailure;
+
+    /**
+     * Whether the decoding stopped between two slice segments on an interrupt.
+     */
+    private boolean stopping;
+
+    /**
      * Constructs a decoder.
      */
     PictureDecoder() {
+    }
+
+    /**
+     * Returns whether the picture is paused part way, by an interrupt of the call that decodes it.
+     *
+     * @return {@code true} until the next {@link #decode} of the picture completes it
+     */
+    boolean paused() {
+        return stopping || slices.paused();
     }
 
     /**
@@ -123,29 +167,53 @@ final class PictureDecoder implements IntConsumer {
      * its work may run on several threads.
      *
      * @param job the picture
+     * @param stoppable whether the decoding runs on the thread that makes the decoder's calls and answers an
+     * interrupt of its call
      * @return the first failure of the picture, or {@code null}
+     * @throws MediaException if a slice segment fails other than as corrupt data
+     * @throws InterruptedException if {@code stoppable} and the call was interrupted: the picture is paused at the
+     * end of a row of coding tree blocks or between two slice segments, and the next call continues it
      */
-    MediaException decode(PictureJob job) throws MediaException {
+    MediaException decode(PictureJob job, boolean stoppable) throws MediaException, InterruptedException {
         var picture = job.frame;
         var sps = job.states[0].sps;
+        slices.stoppable(stoppable);
         MediaException failure = null;
         if (picture.planes == null) {
-            failure = decodePlane(picture, job.states[0], job, -1);
+            failure = decodePlane(picture, job.states[0], job, -1, stoppable);
+        } else if (begun || stoppable || !job.parallel) {
+            if (!begun) {
+                planeFailures = new MediaException[picture.planes.length];
+                nextPlane = 0;
+                begun = true;
+            }
+            try {
+                while (nextPlane < planeFailures.length) {
+                    planeFailures[nextPlane] = colorPlane(job, nextPlane, stoppable);
+                    nextPlane++;
+                }
+            } finally {
+                if (!paused()) {
+                    begun = false;
+                }
+            }
+            for (var k = 0; k < planeFailures.length; k++) {
+                picture.damaged |= picture.planes[k].damaged;
+                if (failure == null) {
+                    failure = planeFailures[k];
+                }
+            }
+            planeFailures = null;
         } else {
             var results = new MediaException[picture.planes.length];
-            if (job.parallel) {
-                // the planes do not depend on one another; a plane waits only for the rows of its references
-                var helpers = new PictureDecoder[]{this, job.borrow(), job.borrow()};
-                try {
-                    ParallelBands.pipeline(results.length, k -> results[k] = helpers[k].colorPlane(job, k));
-                } finally {
-                    job.release(helpers[1]);
-                    job.release(helpers[2]);
-                }
-            } else {
-                for (var k = 0; k < results.length; k++) {
-                    results[k] = colorPlane(job, k);
-                }
+            // the planes do not depend on one another; a plane waits only for the rows of its references
+            var helpers = new PictureDecoder[]{this, job.borrow(), job.borrow()};
+            try {
+                ParallelBands.<MediaException>pipeline(results.length,
+                        k -> results[k] = helpers[k].colorPlaneWhole(job, k));
+            } finally {
+                job.release(helpers[1]);
+                job.release(helpers[2]);
             }
             for (var k = 0; k < results.length; k++) {
                 picture.damaged |= picture.planes[k].damaged;
@@ -167,16 +235,35 @@ final class PictureDecoder implements IntConsumer {
      *
      * @param job the picture holding the slice segments
      * @param plane the {@code colour_plane_id}
+     * @param stoppable whether the decoding answers an interrupt of the call that runs it
      * @return the first failure of the plane, or {@code null}
+     * @throws MediaException if a slice segment fails other than as corrupt data
+     * @throws InterruptedException if {@code stoppable} and the call was interrupted: the plane is paused
      */
-    private MediaException colorPlane(PictureJob job, int plane) throws MediaException {
+    private MediaException colorPlane(PictureJob job, int plane, boolean stoppable) throws MediaException,
+            InterruptedException {
         var target = job.frame.planes[plane];
         try {
-            return hasPlane(job, plane) ? decodePlane(target, job.states[plane], job, plane)
+            return hasPlane(job, plane) ? decodePlane(target, job.states[plane], job, plane, stoppable)
                     : missingPlane(target, job.states[plane].sps, plane);
         } finally {
-            target.publishDone();
+            if (!paused()) {
+                target.publishDone();
+            }
         }
+    }
+
+    /**
+     * Decodes one color plane whole, as {@link #colorPlane(PictureJob, int, boolean)} does, on a helper of the
+     * pipeline of the planes.
+     *
+     * @param job the picture holding the slice segments
+     * @param plane the {@code colour_plane_id}
+     * @return the first failure of the plane, or {@code null}
+     */
+    private MediaException colorPlaneWhole(PictureJob job, int plane) throws MediaException {
+        slices.stoppable(false);
+        return Uninterruptible.call(() -> colorPlane(job, plane, false));
     }
 
     /**
@@ -226,10 +313,80 @@ final class PictureDecoder implements IntConsumer {
      * @param state the coding information of {@code target}
      * @param job the job holding the slices
      * @param plane the {@code colour_plane_id} of the slices to decode, or -1 for every slice
+     * @param stoppable whether the slice segments are decoded one after the other on the calling thread, answering
+     * an interrupt of its call between them and at the end of each row of coding tree blocks
      * @return the first failure, or {@code null}
+     * @throws MediaException if a slice segment fails other than as corrupt data
+     * @throws InterruptedException if {@code stoppable} and the call was interrupted: the plane is paused, and the
+     * next call with the same plane continues it
      */
-    private MediaException decodePlane(HevcFrame target, PictureState state, PictureJob job, int plane)
-            throws MediaException {
+    private MediaException decodePlane(HevcFrame target, PictureState state, PictureJob job, int plane,
+                                       boolean stoppable) throws MediaException, InterruptedException {
+        if (!planeOpen) {
+            openPlane(target, state, job);
+        }
+        var rows = pic.sps.heightInCtbs;
+        try {
+            if (slices.paused()) {
+                try {
+                    slices.resume();
+                } catch (MediaException.Malformed exception) {
+                    fail(exception);
+                }
+            }
+            while (nextSlice < job.slices.size()) {
+                var slice = job.slices.get(nextSlice);
+                if (plane >= 0 && slice.header().colorPlaneId != plane) {
+                    nextSlice++;
+                    continue;
+                }
+                if (stoppable) {
+                    stopping = true;
+                    ParallelBands.checkStop();
+                    stopping = false;
+                }
+                nextSlice++;
+                try {
+                    if (slice.substreams() != null && !stoppable && slice.header().pps.tilesEnabled) {
+                        decodeTiles(slice);
+                    } else if (slice.substreams() != null && !stoppable) {
+                        decodeWavefront(slice);
+                    } else {
+                        // the substreams of tiles and wavefront rows decode in order from the whole payload too
+                        slices.decode(frame, pic, slice.header(), slice.refList(), slice.sliceIndex(), slice.data(),
+                                slice.size(), this);
+                    }
+                } catch (MediaException.Malformed exception) {
+                    fail(exception);
+                }
+            }
+            filterLock.lock();
+            try {
+                filter(rows, frame.height);
+            } finally {
+                filterLock.unlock();
+            }
+        } finally {
+            if (!paused()) {
+                frame.publishRows(frame.height);
+                frame = null;
+                pic = null;
+                planeOpen = false;
+            }
+        }
+        var failure = planeFailure;
+        planeFailure = null;
+        return failure;
+    }
+
+    /**
+     * Sets up the decoding of one picture, or one color plane of it: the row counts, the edges and the filters.
+     *
+     * @param target the picture, or the picture of the color plane
+     * @param state the coding information of {@code target}
+     * @param job the job holding the slices
+     */
+    private void openPlane(HevcFrame target, PictureState state, PictureJob job) {
         frame = target;
         pic = state;
         var sps = pic.sps;
@@ -246,53 +403,25 @@ final class PictureDecoder implements IntConsumer {
         deblockedRows = 0;
         finalLines = 0;
         protect = sps.pcmEnabled && sps.pcmLoopFilterDisabled;
-        deferFilters = false;
         for (var slice : job.slices) {
             protect |= slice.header().pps.transquantBypassEnabled;
-            deferFilters |= slice.header().pps.currPicRefEnabled;
         }
-        MediaException failure = null;
-        try {
-            for (var slice : job.slices) {
-                if (plane >= 0 && slice.header().colorPlaneId != plane) {
-                    continue;
-                }
-                try {
-                    if (slice.substreams() != null && slice.header().pps.tilesEnabled) {
-                        decodeTiles(slice);
-                    } else if (slice.substreams() != null) {
-                        decodeWavefront(slice);
-                    } else {
-                        slices.decode(frame, pic, slice.header(), slice.refList(), slice.sliceIndex(), slice.data(),
-                                slice.size(), this);
-                    }
-                } catch (MediaException.Malformed exception) {
-                    frame.damaged = true;
-                    if (failure == null) {
-                        failure = exception;
-                    }
-                } catch (MediaException exception) {
-                    if (exception instanceof MediaException) {
-                        throw exception;
-                    }
-                    frame.damaged = true;
-                    if (failure == null) {
-                        failure = exception;
-                    }
-                }
-            }
-            filterLock.lock();
-            try {
-                filter(rows, frame.height);
-            } finally {
-                filterLock.unlock();
-            }
-        } finally {
-            frame.publishRows(frame.height);
-            frame = null;
-            pic = null;
+        nextSlice = 0;
+        planeFailure = null;
+        stopping = false;
+        planeOpen = true;
+    }
+
+    /**
+     * Records a corrupt slice segment of the plane being decoded, keeping the first failure.
+     *
+     * @param failure the corrupt data of the slice segment
+     */
+    private void fail(MediaException.Malformed failure) {
+        frame.damaged = true;
+        if (planeFailure == null) {
+            planeFailure = failure;
         }
-        return failure;
     }
 
     /**
@@ -315,7 +444,7 @@ final class PictureDecoder implements IntConsumer {
             var first = batch;
             // A pipeline rather than independent bands: a tile waits for the rows of its reference
             // pictures, which the threads that would otherwise run it may be decoding.
-            ParallelBands.pipeline(Math.min(MAX_STAGES, count - batch), stage -> {
+            ParallelBands.<MediaException>pipeline(Math.min(MAX_STAGES, count - batch), stage -> {
                 var k = first + stage;
                 var decoder = rowDecoders.poll();
                 if (decoder == null) {
@@ -364,7 +493,7 @@ final class PictureDecoder implements IntConsumer {
             var first = batch;
             var stages = Math.min(MAX_STAGES, count - batch);
             tracker.begin(firstRow + first, stages);
-            ParallelBands.pipeline(stages, stage -> {
+            ParallelBands.<MediaException>pipeline(stages, stage -> {
                 var k = first + stage;
                 var decoder = rowDecoders.poll();
                 if (decoder == null) {
@@ -412,9 +541,7 @@ final class PictureDecoder implements IntConsumer {
                 if (decoded > decodedRows) {
                     decodedRows = decoded;
                     frame.publishDecodedRows(decoded << pic.sps.log2CtbSize);
-                    if (!deferFilters) {
-                        filter(decoded, decoded >= rows ? frame.height : (decoded << pic.sps.log2CtbSize) - 4);
-                    }
+                    filter(decoded, decoded >= rows ? frame.height : (decoded << pic.sps.log2CtbSize) - 4);
                 }
             } finally {
                 filterLock.unlock();

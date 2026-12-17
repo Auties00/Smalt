@@ -357,8 +357,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the frame is invalid or uses an LF frame
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public DecodedFrame decodeFirstFrameCoefficients() throws MediaException {
+    public DecodedFrame decodeFirstFrameCoefficients() throws MediaException, InterruptedException {
         var br = readerAt(firstFrame);
         var frame = FrameHeader.read(br, header, false);
         var toc = Toc.read(br, frame, firstFrame, limits);
@@ -378,8 +379,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if the preview frame is invalid, blended or cropped
      * @throws MediaException.LimitExceeded if the preview exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Keyframe decodePreview() throws MediaException {
+    public Keyframe decodePreview() throws MediaException, InterruptedException {
         if (previewFrame < 0) {
             throw new IllegalStateException("the codestream has no preview frame");
         }
@@ -535,8 +537,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Reduced decodeReduced(int factor) throws MediaException {
+    public Reduced decodeReduced(int factor) throws MediaException, InterruptedException {
         var passes = reductionPasses(factor);
         if (passes < 0) {
             throw new IllegalArgumentException("the first frame cannot be reduced by " + factor);
@@ -656,8 +659,9 @@ public final class JxlCodestream {
      * @param clamp whether to clamp the samples to {@code 0..1} before averaging them, as the integer output of
      * the full-size canvas clamps them
      * @return the reduced canvas, {@code ceil(width / factor)} by {@code ceil(height / factor)}
+     * @throws InterruptedException if the call was interrupted, checked at every reduced row of a plane
      */
-    static FrameImage reduce(FrameImage canvas, int factor, boolean clamp) {
+    static FrameImage reduce(FrameImage canvas, int factor, boolean clamp) throws InterruptedException {
         var width = canvas.width;
         var height = canvas.height;
         var outWidth = (width + factor - 1) / factor;
@@ -667,13 +671,14 @@ public final class JxlCodestream {
             planes[c] = new float[outWidth * outHeight];
         }
         var bands = ParallelBands.bands(outHeight, (long) width * height * planes.length);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var from = ParallelBands.start(band, bands, outHeight);
             var to = ParallelBands.start(band + 1, bands, outHeight);
             for (var c = 0; c < planes.length; c++) {
                 var source = canvas.planes[c];
                 var target = planes[c];
                 for (var oy = from; oy < to; oy++) {
+                    ParallelBands.checkStop();
                     var y0 = oy * factor;
                     var y1 = Math.min(y0 + factor, height);
                     for (var ox = 0; ox < outWidth; ox++) {
@@ -704,8 +709,9 @@ public final class JxlCodestream {
      * @throws MediaException.Malformed if a frame is invalid
      * @throws MediaException.LimitExceeded if a frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Keyframe nextKeyframe() throws MediaException {
+    public Keyframe nextKeyframe() throws MediaException, InterruptedException {
         while (!finished) {
             var br = readerAt(nextFrame);
             var frame = FrameHeader.read(br, header, false);
@@ -809,8 +815,9 @@ public final class JxlCodestream {
      * @param frame the header of the frame that completed it
      * @param spotsLinear whether the spot colors were, or are to be, blended in linear light
      * @return the canvas in the output color space
+     * @throws InterruptedException if the call was interrupted; {@code canvas} is unchanged
      */
-    private FrameImage display(FrameImage canvas, FrameHeader frame, boolean spotsLinear) {
+    private FrameImage display(FrameImage canvas, FrameHeader frame, boolean spotsLinear) throws InterruptedException {
         var output = canvas.colorTransformed ? canvas
                 : FrameRenderer.transformColor(canvas.copy(), header, frame, spotsLinear);
         if (renderSpotColors && !spotsLinear && SpotColors.present(header)) {

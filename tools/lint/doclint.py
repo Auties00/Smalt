@@ -26,7 +26,9 @@ Rules on comments (javadoc, block and line comments) of every */src/main/java fi
   ports-header         a package named in tools/notices that has no file with a "/* Ports" header
 Rules on code (comments and literals left out), which keep the exception rules of CLAUDE.md from regressing; their
 baseline is the audited set of sites and only shrinks:
-  catch-interrupted    a catch of InterruptedException (an alternative of a multi-catch included)
+  catch-interrupted    a catch of InterruptedException (an alternative of a multi-catch included), but not one that
+                       ends by rethrowing the caught exception ("throw e;" as its last statement): a call that undoes
+                       its effects before it reports an interrupt, as the interrupt contract requires
   catch-runtime        a catch of RuntimeException
   catch-throwable      a catch of Throwable
   catch-exception      a catch of Exception
@@ -205,6 +207,27 @@ def code_only(source):
     return ''.join(out)
 
 
+def catch_body(code, end):
+    """Returns the body of the catch block whose parameter list ends at end, without its braces."""
+    start = code.find('{', end)
+    if start == -1:
+        return ''
+    depth = 0
+    for i in range(start, len(code)):
+        if code[i] == '{':
+            depth += 1
+        elif code[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return code[start + 1:i]
+    return code[start + 1:]
+
+
+def rethrows(code, end, variable):
+    """Returns whether the catch block whose parameter list ends at end ends by rethrowing its parameter."""
+    return re.search(r'\bthrow\s+' + re.escape(variable) + r'\s*;\s*$', catch_body(code, end)) is not None
+
+
 def check_code(rel, source, report):
     code = code_only(source)
     for m in CATCH.finditer(code):
@@ -214,6 +237,8 @@ def check_code(rel, source, report):
         names = ' '.join(types[:-1]).replace('|', ' ').split() if len(types) > 1 else []
         for name in names:
             rule = CAUGHT.get(name.rsplit('.', 1)[-1] if name.startswith('java.lang.') else name)
+            if rule == 'catch-interrupted' and rethrows(code, m.end(), types[-1]):
+                continue
             if rule:
                 report(rule, line, ' '.join(m.group(0).split()))
     if INTERNAL.search(rel) and not CHECKS.search(rel):

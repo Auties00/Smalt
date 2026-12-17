@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
@@ -146,6 +147,8 @@ public final class MpegAudioDemuxer implements Demuxer {
      */
     private static final int MAX_EXPECTED_KEPT = 1 << 14;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The source being demuxed.
      */
@@ -283,7 +286,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public MpegAudioDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -297,7 +300,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no MPEG audio frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public MpegAudioDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -586,10 +589,14 @@ public final class MpegAudioDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an MPEG audio stream of unknown size cannot seek");
         }
@@ -756,6 +763,10 @@ public final class MpegAudioDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (replaying) {
             var packet = kept.poll();
             if (packet != null || finished) {

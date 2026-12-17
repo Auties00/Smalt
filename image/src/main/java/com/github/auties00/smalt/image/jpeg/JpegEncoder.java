@@ -97,9 +97,11 @@ public final class JpegEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, JpegEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, JpegEncoderOptions.defaults());
     }
 
@@ -117,7 +119,7 @@ public final class JpegEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, JpegEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -137,10 +139,11 @@ public final class JpegEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GainMap, JpegEncoderOptions, JpegEncoderOptions)
      */
     public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, gainMap, JpegEncoderOptions.defaults(), JpegEncoderOptions.ofQuality(95));
     }
 
@@ -160,7 +163,7 @@ public final class JpegEncoder {
      * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
      * packet cannot be split into Extended XMP segments
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                               JpegEncoderOptions gainMapOptions, MediaSink sink)
@@ -208,10 +211,11 @@ public final class JpegEncoder {
      * samples it codes
      * @throws MediaException.CapacityExceeded if a color profile needs more than 255 {@code APP2} segments, or an XMP
      * packet cannot be split into Extended XMP segments
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JpegEncoderOptions options,
                                 JpegEncoderOptions gainMapOptions) throws MediaException.Unsupported,
-                                        MediaException.CapacityExceeded {
+                                        MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -273,9 +277,10 @@ public final class JpegEncoder {
      * samples it codes
      * @throws MediaException.CapacityExceeded if the color profile needs more than 255 {@code APP2} segments, or the
      * XMP packet cannot be split into Extended XMP segments
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, JpegEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {

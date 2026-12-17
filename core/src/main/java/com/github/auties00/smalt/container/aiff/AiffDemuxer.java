@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
 import com.github.auties00.smalt.internal.io.SourceReader;
@@ -87,6 +88,8 @@ public final class AiffDemuxer implements Demuxer {
      */
     private static final int READ_BLOCK = 256 * 1024;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The source read.
      */
@@ -156,7 +159,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AiffDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -172,7 +175,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AiffDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -356,7 +359,7 @@ public final class AiffDemuxer implements Demuxer {
      * @return the rate rounded to the nearest integer
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the rate is not a positive value that fits an {@code int}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static int extendedToRate(SourceReader<IOException, InterruptedException> reader) throws IOException,
             MediaException.Malformed, InterruptedException {
@@ -505,6 +508,7 @@ public final class AiffDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws MediaException {
+        guard.check();
         var frame = frameAt(micros, track.sampleRate()) / frameSamples;
         frameIndex = frame >= totalFrames ? totalFrames : frameSamples > 1 ? frame / packetFrames * packetFrames : frame;
     }
@@ -529,6 +533,10 @@ public final class AiffDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (frameIndex >= totalFrames) {
             return null;
         }

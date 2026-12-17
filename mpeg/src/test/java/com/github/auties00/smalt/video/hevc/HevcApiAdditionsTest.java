@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HevcApiAdditionsTest {
     @Test
     @DisplayName("options() returns the options the decoder was constructed with")
-    void options() throws MediaException {
+    void options() throws MediaException, InterruptedException {
         var options = HevcDecoderOptions.builder().limits(MediaLimits.builder().maxDimension(1024).build()).threads(1)
                 .highBitDepth(true).hashVerification(true).build();
         try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {

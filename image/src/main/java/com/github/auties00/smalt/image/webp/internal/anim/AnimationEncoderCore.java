@@ -157,7 +157,7 @@ public final class AnimationEncoderCore {
     /**
      * The frame being added.
      */
-    private final int[] currCanvas;
+    private int[] currCanvas;
 
     /**
      * The frame being added, possibly modified to compress better.
@@ -172,7 +172,7 @@ public final class AnimationEncoderCore {
     /**
      * The previous canvas.
      */
-    private final int[] prevCanvas;
+    private int[] prevCanvas;
 
     /**
      * The previous canvas with the previous rectangle disposed.
@@ -255,6 +255,11 @@ public final class AnimationEncoderCore {
      * shape does not change reuses its alpha coding from frame to frame.
      */
     private final ArrayDeque<AlphaEntry> alphaMemo = new ArrayDeque<>(ALPHA_MEMO_SIZE);
+
+    /**
+     * The encodes started whose result was not taken yet.
+     */
+    private final List<Work<?>> running = new ArrayList<>();
 
     /**
      * Constructs an encoder.
@@ -425,7 +430,7 @@ public final class AnimationEncoderCore {
          *
          * @return the copy
          */
-        FrameInfo copy() throws MediaException.CapacityExceeded {
+        FrameInfo copy() throws MediaException.CapacityExceeded, InterruptedException {
             var copy = new FrameInfo();
             copy.x = x;
             copy.y = y;
@@ -489,27 +494,37 @@ public final class AnimationEncoderCore {
      * @param previousDuration the duration of the previous frame, ignored for the first frame
      */
     public void add(byte[] rgba, int stride, boolean useAlpha, int previousDuration)
-            throws MediaException.CapacityExceeded {
-        if (!isFirstFrame) {
-            increasePreviousDuration(previousDuration);
-            if (count == frameCapacity) {
-                flushFrames();
+            throws MediaException.CapacityExceeded, InterruptedException {
+        var checkpoint = new Checkpoint();
+        var added = false;
+        try {
+            if (!isFirstFrame) {
+                increasePreviousDuration(previousDuration);
+                if (count == frameCapacity) {
+                    flushFrames();
+                }
+            }
+            var opaque = useAlpha ? 0 : 0xFF000000;
+            for (var y = 0; y < canvasHeight; y++) {
+                ParallelBands.checkStop();
+                var p = y * stride;
+                var d = y * canvasWidth;
+                for (var x = 0; x < canvasWidth; x++, p += 4) {
+                    var abgr = (int) RGBA.get(rgba, p);
+                    currCanvas[d + x] = (abgr & 0xFF00FF00) | ((abgr >>> 16) & 0xFF) | ((abgr & 0xFF) << 16) | opaque;
+                }
+            }
+            currCanvasCopyModified = true;
+            copyCurrentCanvas();
+            cacheFrame();
+            flushFrames();
+            currCanvasCopyModified = true;
+            added = true;
+        } finally {
+            if (!added) {
+                checkpoint.restore();
             }
         }
-        var opaque = useAlpha ? 0 : 0xFF000000;
-        for (var y = 0; y < canvasHeight; y++) {
-            var p = y * stride;
-            var d = y * canvasWidth;
-            for (var x = 0; x < canvasWidth; x++, p += 4) {
-                var abgr = (int) RGBA.get(rgba, p);
-                currCanvas[d + x] = (abgr & 0xFF00FF00) | ((abgr >>> 16) & 0xFF) | ((abgr & 0xFF) << 16) | opaque;
-            }
-        }
-        currCanvasCopyModified = true;
-        copyCurrentCanvas();
-        cacheFrame();
-        flushFrames();
-        currCanvasCopyModified = true;
     }
 
     /**
@@ -518,20 +533,25 @@ public final class AnimationEncoderCore {
      * @param lastDuration the duration of the last frame
      * @return the WebP file
      */
-    public byte[] finish(int lastDuration) throws MediaException.CapacityExceeded {
-        if (!isFirstFrame) {
-            increasePreviousDuration(lastDuration);
-        }
-        flushCount = count;
-        flushFrames();
-        var file = assemble(output);
-        if (output.size() == 1 && !covers(output.getFirst())) {
-            var single = optimizeSingleFrame(output.getFirst());
-            if (single != null && single.length < file.length) {
-                return single;
+    public byte[] finish(int lastDuration) throws MediaException.CapacityExceeded, InterruptedException {
+        var checkpoint = new Checkpoint();
+        try {
+            if (!isFirstFrame) {
+                increasePreviousDuration(lastDuration);
             }
+            flushCount = count;
+            flushFrames();
+            var file = assemble(output);
+            if (output.size() == 1 && !covers(output.getFirst())) {
+                var single = optimizeSingleFrame(output.getFirst());
+                if (single != null && single.length < file.length) {
+                    return single;
+                }
+            }
+            return file;
+        } finally {
+            checkpoint.restore();
         }
-        return file;
     }
 
     /**
@@ -601,8 +621,10 @@ public final class AnimationEncoderCore {
      * @param lossless whether an exact match is required
      * @param quality the lossy quality
      * @return the shrunk rectangle, empty at the origin when nothing changed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Rect minimizeChangeRectangle(int[] src, int[] dst, Rect rect, boolean lossless, float quality) {
+    private Rect minimizeChangeRectangle(int[] src, int[] dst, Rect rect, boolean lossless, float quality)
+            throws InterruptedException {
         var maxAllowed = lossless ? 0 : qualityToMaxDiff(quality);
         var x0 = rect.x();
         var x1 = rect.x() + rect.width();
@@ -611,6 +633,7 @@ public final class AnimationEncoderCore {
         var minY = -1;
         var maxY = -1;
         for (var y = rect.y(); y < rect.y() + rect.height(); y++) {
+            ParallelBands.checkStop();
             var row = y * canvasWidth;
             int first;
             int last;
@@ -658,8 +681,10 @@ public final class AnimationEncoderCore {
      * @param emptyRectAllowed whether an unchanged frame may be skipped
      * @param lossless whether an exact match is required
      * @return the rectangle; empty only when allowed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Rect subRect(int[] prev, boolean isKeyFrame, boolean emptyRectAllowed, boolean lossless, Rect seed) {
+    private Rect subRect(int[] prev, boolean isKeyFrame, boolean emptyRectAllowed, boolean lossless, Rect seed)
+            throws InterruptedException {
         var rect = seed;
         if (!isKeyFrame || isFirstFrame) {
             rect = minimizeChangeRectangle(prev, currCanvasCopy, rect, lossless, quality);
@@ -715,8 +740,9 @@ public final class AnimationEncoderCore {
      * @param prev the previous canvas
      * @param isKeyFrame whether the frame is a key frame
      * @param params the destination
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void subRects(int[] prev, boolean isKeyFrame, SubFrameParams params) {
+    private void subRects(int[] prev, boolean isKeyFrame, SubFrameParams params) throws InterruptedException {
         params.rectLl = subRect(prev, isKeyFrame, params.emptyRectAllowed, true, new Rect(0, 0, canvasWidth, canvasHeight));
         params.rectLossy = subRect(prev, isKeyFrame, params.emptyRectAllowed, false, params.rectLl);
     }
@@ -728,9 +754,11 @@ public final class AnimationEncoderCore {
      * @param src the previous canvas
      * @param rect the rectangle
      * @return whether lossless blending is possible
+     * @throws InterruptedException if the thread is interrupted
      */
-    private boolean losslessBlendingPossible(int[] src, Rect rect) {
+    private boolean losslessBlendingPossible(int[] src, Rect rect) throws InterruptedException {
         for (var j = rect.y(); j < rect.y() + rect.height(); j++) {
+            ParallelBands.checkStop();
             for (var i = rect.x(); i < rect.x() + rect.width(); i++) {
                 var srcPixel = src[j * canvasWidth + i];
                 var dstPixel = currCanvasCopy[j * canvasWidth + i];
@@ -749,10 +777,12 @@ public final class AnimationEncoderCore {
      * @param rect the rectangle
      * @param quality the lossy quality
      * @return whether lossy blending is possible
+     * @throws InterruptedException if the thread is interrupted
      */
-    private boolean lossyBlendingPossible(int[] src, Rect rect, float quality) {
+    private boolean lossyBlendingPossible(int[] src, Rect rect, float quality) throws InterruptedException {
         var maxAllowed = qualityToMaxDiff(quality);
         for (var j = rect.y(); j < rect.y() + rect.height(); j++) {
+            ParallelBands.checkStop();
             for (var i = rect.x(); i < rect.x() + rect.width(); i++) {
                 var srcPixel = src[j * canvasWidth + i];
                 var dstPixel = currCanvasCopy[j * canvasWidth + i];
@@ -770,10 +800,12 @@ public final class AnimationEncoderCore {
      * @param src the previous canvas
      * @param rect the rectangle
      * @return whether a pixel changed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private boolean increaseTransparency(int[] src, Rect rect) {
+    private boolean increaseTransparency(int[] src, Rect rect) throws InterruptedException {
         var modified = false;
         for (var j = rect.y(); j < rect.y() + rect.height(); j++) {
+            ParallelBands.checkStop();
             for (var i = rect.x(); i < rect.x() + rect.width(); i++) {
                 var p = j * canvasWidth + i;
                 if (src[p] == currCanvasCopy[p] && currCanvasCopy[p] != TRANSPARENT) {
@@ -792,8 +824,9 @@ public final class AnimationEncoderCore {
      * @param rect the rectangle
      * @param quality the lossy quality
      * @return whether a pixel changed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private boolean flattenSimilarBlocks(int[] src, Rect rect, float quality) {
+    private boolean flattenSimilarBlocks(int[] src, Rect rect, float quality) throws InterruptedException {
         var maxAllowed = qualityToMaxDiff(quality);
         var modified = false;
         var blockSize = 8;
@@ -802,6 +835,7 @@ public final class AnimationEncoderCore {
         var xStart = (rect.x() + blockSize) & ~(blockSize - 1);
         var xEnd = (rect.x() + rect.width()) & ~(blockSize - 1);
         for (var j = yStart; j < yEnd; j += blockSize) {
+            ParallelBands.checkStop();
             for (var i = xStart; i < xEnd; i += blockSize) {
                 var cnt = 0;
                 var avgR = 0;
@@ -831,6 +865,257 @@ public final class AnimationEncoderCore {
             }
         }
         return modified;
+    }
+
+    /**
+     * Starts an encode on the worker pool.
+     *
+     * @param task the encode
+     * @param <T> the result type
+     * @return the handle of the encode
+     */
+    private <T> Work<T> start(ParallelBands.InterruptibleTask<T, MediaException.CapacityExceeded> task) {
+        var work = new Work<>(task);
+        work.start();
+        running.add(work);
+        return work;
+    }
+
+    /**
+     * Holds an encode that runs on the worker pool, whose result a later call may take: an interrupt of the wait for
+     * it stops it, and the next wait runs it again.
+     *
+     * @param <T> the result type
+     */
+    private static final class Work<T> {
+        /**
+         * The encode.
+         */
+        private final ParallelBands.InterruptibleTask<T, MediaException.CapacityExceeded> task;
+
+        /**
+         * The running encode, or {@code null} once it was stopped or its result taken.
+         */
+        private ParallelBands.InterruptiblePending<T, MediaException.CapacityExceeded> pending;
+
+        /**
+         * The result, once taken.
+         */
+        private T result;
+
+        /**
+         * Whether the result was taken.
+         */
+        private boolean taken;
+
+        /**
+         * Creates an encode that has not started.
+         *
+         * @param task the encode
+         */
+        Work(ParallelBands.InterruptibleTask<T, MediaException.CapacityExceeded> task) {
+            this.task = task;
+        }
+
+        /**
+         * Starts the encode.
+         */
+        void start() {
+            pending = ParallelBands.submitInterruptibly(task);
+        }
+
+        /**
+         * Waits for the result.
+         *
+         * @return the result
+         * @throws MediaException.CapacityExceeded if the encoded frame exceeds what its format can represent
+         * @throws InterruptedException if the thread is interrupted
+         */
+        T join() throws MediaException.CapacityExceeded, InterruptedException {
+            if (!taken) {
+                if (pending == null) {
+                    start();
+                }
+                try {
+                    result = pending.join();
+                    taken = true;
+                } finally {
+                    pending = null;
+                }
+            }
+            return result;
+        }
+
+        /**
+         * Returns whether the result was taken.
+         *
+         * @return whether {@link #join} returned it
+         */
+        boolean taken() {
+            return taken;
+        }
+
+        /**
+         * Stops the encode if it runs, and waits for it to end.
+         */
+        void stop() {
+            if (pending != null) {
+                pending.cancel();
+                pending = null;
+            }
+        }
+    }
+
+    /**
+     * Holds what a call changes, to go back to when it does not end. The canvases are swapped, never written, once a
+     * frame is cached, so the checkpoint keeps the arrays themselves.
+     */
+    private final class Checkpoint {
+        /**
+         * The canvas of the previous frame.
+         */
+        private final int[] shown = prevCanvas;
+
+        /**
+         * The canvas the next frame is read into.
+         */
+        private final int[] spare = currCanvas;
+
+        /**
+         * The cached frames, by slot.
+         */
+        private final EncodedFrame[] slots = encodedFrames.clone();
+
+        /**
+         * The contents of the cached frames, by slot.
+         */
+        private final SlotState[] states = new SlotState[slots.length];
+
+        /**
+         * The alpha planes remembered.
+         */
+        private final List<AlphaEntry> memo = List.copyOf(alphaMemo);
+
+        /**
+         * The number of frames written.
+         */
+        private final int written = output.size();
+
+        private final int savedStart = start;
+        private final int savedCount = count;
+        private final int savedFlushCount = flushCount;
+        private final long savedBestDelta = bestDelta;
+        private final int savedKeyframe = keyframe;
+        private final int savedCountSinceKeyFrame = countSinceKeyFrame;
+        private final boolean savedUndecided = prevCandidateUndecided;
+        private final boolean savedFirst = isFirstFrame;
+        private final boolean savedLossless = lastConfigLossless;
+        private final Rect savedRect = prevRect;
+
+        /**
+         * Records the state before a call.
+         */
+        Checkpoint() {
+            for (var i = 0; i < slots.length; i++) {
+                states[i] = new SlotState(slots[i]);
+            }
+            running.removeIf(Work::taken);
+        }
+
+        /**
+         * Stops every encode that runs and goes back to the recorded state.
+         */
+        void restore() {
+            for (var work : running) {
+                work.stop();
+            }
+            running.removeIf(Work::taken);
+            for (var i = 0; i < slots.length; i++) {
+                encodedFrames[i] = slots[i];
+                states[i].restore(slots[i]);
+            }
+            alphaMemo.clear();
+            alphaMemo.addAll(memo);
+            output.subList(written, output.size()).clear();
+            prevCanvas = shown;
+            currCanvas = spare;
+            currCanvasCopyModified = true;
+            start = savedStart;
+            count = savedCount;
+            flushCount = savedFlushCount;
+            bestDelta = savedBestDelta;
+            keyframe = savedKeyframe;
+            countSinceKeyFrame = savedCountSinceKeyFrame;
+            prevCandidateUndecided = savedUndecided;
+            isFirstFrame = savedFirst;
+            lastConfigLossless = savedLossless;
+            prevRect = savedRect;
+        }
+    }
+
+    /**
+     * The contents of a cached frame that later frames change.
+     *
+     * @param subFrame the sub-frame candidate, or {@code null}
+     * @param keyFrame the key frame candidate, or {@code null}
+     * @param isKeyFrame whether the key frame is the one written
+     * @param subTiming the duration and disposal of the sub-frame
+     * @param keyTiming the duration and disposal of the key frame
+     */
+    private record SlotState(FrameInfo subFrame, FrameInfo keyFrame, boolean isKeyFrame, Timing subTiming,
+                             Timing keyTiming) {
+        /**
+         * Records a cached frame.
+         *
+         * @param frame the slot
+         */
+        SlotState(EncodedFrame frame) {
+            this(frame.subFrame, frame.keyFrame, frame.isKeyFrame, Timing.of(frame.subFrame),
+                    Timing.of(frame.keyFrame));
+        }
+
+        /**
+         * Puts the contents back.
+         *
+         * @param frame the slot
+         */
+        void restore(EncodedFrame frame) {
+            frame.subFrame = subFrame;
+            frame.keyFrame = keyFrame;
+            frame.isKeyFrame = isKeyFrame;
+            subTiming.restore(subFrame);
+            keyTiming.restore(keyFrame);
+        }
+    }
+
+    /**
+     * What later frames change in a coded frame.
+     *
+     * @param duration the duration in milliseconds
+     * @param disposeBackground whether the frame is cleared after it was shown
+     */
+    private record Timing(int duration, boolean disposeBackground) {
+        /**
+         * Records a coded frame.
+         *
+         * @param frame the frame, or {@code null}
+         * @return its state
+         */
+        static Timing of(FrameInfo frame) {
+            return frame == null ? new Timing(0, false) : new Timing(frame.duration, frame.disposeBackground);
+        }
+
+        /**
+         * Puts the state back.
+         *
+         * @param frame the frame, or {@code null}
+         */
+        void restore(FrameInfo frame) {
+            if (frame != null) {
+                frame.duration = duration;
+                frame.disposeBackground = disposeBackground;
+            }
+        }
     }
 
     /**
@@ -872,12 +1157,12 @@ public final class AnimationEncoderCore {
          * The encode producing the bitstream ({@code byte[]} for lossy, the encoded image for
          * lossless), or {@code null} when reused from {@link #same}.
          */
-        ParallelBands.Pending<Object, MediaException.CapacityExceeded> bitstream;
+        Work<Object> bitstream;
 
         /**
          * The encode producing the alpha payload, or {@code null} without transparency.
          */
-        ParallelBands.Pending<byte[], RuntimeException> alpha;
+        Work<byte[]> alpha;
 
         /**
          * Whether {@link #info} holds the encoded image.
@@ -922,7 +1207,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @param payload the encode of the payload, possibly still running
      */
-    private record AlphaEntry(int width, int height, byte[] plane, ParallelBands.Pending<byte[], RuntimeException> payload) {
+    private record AlphaEntry(int width, int height, byte[] plane, Work<byte[]> payload) {
     }
 
     /**
@@ -936,8 +1221,9 @@ public final class AnimationEncoderCore {
      * @param lossless whether to encode losslessly
      * @param useBlending whether the frame will be blended
      * @return the candidate
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Candidate snapshot(Rect rect, boolean lossless, boolean useBlending) {
+    private Candidate snapshot(Rect rect, boolean lossless, boolean useBlending) throws InterruptedException {
         var info = new FrameInfo();
         info.x = rect.x();
         info.y = rect.y();
@@ -967,6 +1253,7 @@ public final class AnimationEncoderCore {
         var alpha = new byte[w * h];
         var opaque = 0xFF;
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             var row = (rect.y() + y) * canvasWidth + rect.x();
             for (var x = 0; x < w; x++) {
                 var pixel = currCanvasCopy[row + x];
@@ -1013,12 +1300,13 @@ public final class AnimationEncoderCore {
             var h = candidate.info.height;
             if (candidate.lossless) {
                 var argb = candidate.argb;
-                candidate.bitstream = ParallelBands.submit(() -> FrameEncoder.encodeLossless(argb, w, h, (int) quality, method, false));
+                candidate.bitstream = start(
+                        () -> FrameEncoder.encodeLossless(argb, w, h, (int) quality, method, false));
                 continue;
             }
             var rgba = candidate.rgba;
             var disableFilter = candidate.info.blend;
-            candidate.bitstream = ParallelBands.submit(() -> {
+            candidate.bitstream = start(() -> {
                 var yuv = prepareLossy(rgba, w, h);
                 return FrameEncoder.encodeVp8(yuv, quality, method, disableFilter);
             });
@@ -1026,7 +1314,8 @@ public final class AnimationEncoderCore {
             if (plane != null) {
                 candidate.alpha = rememberedAlpha(w, h, plane);
                 if (candidate.alpha == null) {
-                    candidate.alpha = ParallelBands.submit(() -> AlphaEncoder.encode(plane, w, h, 100, AlphaEncoder.FILTER_FAST, method));
+                    candidate.alpha = start(
+                            () -> AlphaEncoder.encode(plane, w, h, 100, AlphaEncoder.FILTER_FAST, method));
                     rememberAlpha(w, h, plane, candidate.alpha);
                 }
             }
@@ -1039,7 +1328,7 @@ public final class AnimationEncoderCore {
      *
      * @param info the placement
      */
-    private static void resolve(FrameInfo info) throws MediaException.CapacityExceeded {
+    private static void resolve(FrameInfo info) throws MediaException.CapacityExceeded, InterruptedException {
         var candidate = info.source;
         if (candidate == null || candidate.resolved) {
             return;
@@ -1064,7 +1353,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @return the encode of the payload, or {@code null} when the plane was not coded recently
      */
-    private ParallelBands.Pending<byte[], RuntimeException> rememberedAlpha(int width, int height, byte[] plane) {
+    private Work<byte[]> rememberedAlpha(int width, int height, byte[] plane) {
         for (var entry : alphaMemo) {
             if (entry.width() == width && entry.height() == height && Arrays.equals(entry.plane(), plane)) {
                 return entry.payload();
@@ -1082,7 +1371,7 @@ public final class AnimationEncoderCore {
      * @param plane the alpha samples, row by row
      * @param payload the encode of the payload
      */
-    private void rememberAlpha(int width, int height, byte[] plane, ParallelBands.Pending<byte[], RuntimeException> payload) {
+    private void rememberAlpha(int width, int height, byte[] plane, Work<byte[]> payload) {
         if (rememberedAlpha(width, height, plane) != null) {
             return;
         }
@@ -1097,13 +1386,15 @@ public final class AnimationEncoderCore {
      *
      * @param rect the rectangle
      * @return the color count, 257 meaning more than 256
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int colorCount(Rect rect) {
+    private int colorCount(Rect rect) throws InterruptedException {
         var hashSize = 1024;
         var inUse = new boolean[hashSize];
         var colors = new int[hashSize];
         var numColors = 0;
         for (var j = rect.y(); j < rect.y() + rect.height(); j++) {
+            ParallelBands.checkStop();
             for (var i = rect.x(); i < rect.x() + rect.width(); i++) {
                 var pixel = currCanvasCopy[j * canvasWidth + i];
                 var key = (pixel * 0x1E35A7BD) >>> 22;
@@ -1179,9 +1470,10 @@ public final class AnimationEncoderCore {
      * @param isLossless whether the configuration is lossless
      * @param isKeyFrame whether the frame is a key frame
      * @param params the rectangles
+     * @throws InterruptedException if the thread is interrupted
      */
     private void generateCandidates(FramePlan plan, boolean disposeNone, boolean isLossless, boolean isKeyFrame,
-                                    SubFrameParams params) {
+                                    SubFrameParams params) throws InterruptedException {
         var prev = disposeNone ? prevCanvas : prevCanvasDisposed;
         copyCurrentCanvas();
         var useBlendingLl = !isKeyFrame && losslessBlendingPossible(prev, params.rectLl);
@@ -1223,7 +1515,8 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      * @return whether the frame was skipped because nothing changed
      */
-    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame) throws MediaException.CapacityExceeded {
+    private boolean setFrame(boolean isKeyFrame, EncodedFrame encodedFrame)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var plan = planFrame(isKeyFrame);
         if (plan == null) {
             return true;
@@ -1239,8 +1532,9 @@ public final class AnimationEncoderCore {
      *
      * @param isKeyFrame whether to plan a key frame
      * @return the plan, or {@code null} when the frame is skipped because nothing changed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private FramePlan planFrame(boolean isKeyFrame) {
+    private FramePlan planFrame(boolean isKeyFrame) throws InterruptedException {
         var plan = new FramePlan(isKeyFrame);
         var considerLossless = lossless || allowMixed;
         var considerLossy = !lossless || allowMixed;
@@ -1301,9 +1595,11 @@ public final class AnimationEncoderCore {
      *
      * @param canvas the ARGB canvas, modified in place
      * @param rect the rectangle
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void clearRect(int[] canvas, Rect rect) {
+    private void clearRect(int[] canvas, Rect rect) throws InterruptedException {
         for (var j = rect.y(); j < rect.y() + rect.height(); j++) {
+            ParallelBands.checkStop();
             Arrays.fill(canvas, j * canvasWidth + rect.x(), j * canvasWidth + rect.x() + rect.width(), TRANSPARENT);
         }
     }
@@ -1319,7 +1615,7 @@ public final class AnimationEncoderCore {
      * @param encodedFrame the destination
      */
     private void pickBestCandidate(FrameInfo[] candidates, boolean isKeyFrame, EncodedFrame encodedFrame)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var evaluated = 0;
         for (var candidate : candidates) {
             if (candidate != null) {
@@ -1412,7 +1708,7 @@ public final class AnimationEncoderCore {
     /**
      * Encodes the current frame and decides whether it or an earlier frame becomes a key frame.
      */
-    private void cacheFrame() throws MediaException.CapacityExceeded {
+    private void cacheFrame() throws MediaException.CapacityExceeded, InterruptedException {
         var position = count;
         var encodedFrame = frameAt(position);
         encodedFrame.release();
@@ -1479,14 +1775,16 @@ public final class AnimationEncoderCore {
             }
             return;
         }
-        System.arraycopy(currCanvas, 0, prevCanvas, 0, currCanvas.length);
+        var shown = currCanvas;
+        currCanvas = prevCanvas;
+        prevCanvas = shown;
         isFirstFrame = false;
     }
 
     /**
      * Emits the frames whose key frame decision is final.
      */
-    private void flushFrames() throws MediaException.CapacityExceeded {
+    private void flushFrames() throws MediaException.CapacityExceeded, InterruptedException {
         while (flushCount > 0) {
             var curr = frameAt(0);
             var info = curr.isKeyFrame ? curr.keyFrame : curr.subFrame;
@@ -1563,7 +1861,7 @@ public final class AnimationEncoderCore {
      * @return the still image file, or {@code null} when the frame cannot be decoded
      */
     private byte[] optimizeSingleFrame(FrameInfo frame)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var canvas = new byte[canvasWidth * canvasHeight * 4];
         var stride = canvasWidth * 4;
         var offset = frame.y * stride + frame.x * 4;
@@ -1598,8 +1896,9 @@ public final class AnimationEncoderCore {
      * @param width the width of the region
      * @param height the height of the region
      * @return the prepared picture
+     * @throws InterruptedException if the thread is interrupted
      */
-    private YuvPicture prepareLossy(byte[] rgba, int width, int height) {
+    private YuvPicture prepareLossy(byte[] rgba, int width, int height) throws InterruptedException {
         try {
             return FrameEncoder.prepareLossy(rgba, width * 4, width, height, true, false, limits);
         } catch (MediaException.LimitExceeded exception) {
@@ -1615,7 +1914,8 @@ public final class AnimationEncoderCore {
      * @param lossless whether to encode losslessly
      * @return the WebP file
      */
-    private byte[] encodeStill(byte[] canvas, boolean lossless) throws MediaException.CapacityExceeded {
+    private byte[] encodeStill(byte[] canvas, boolean lossless)
+            throws MediaException.CapacityExceeded, InterruptedException {
         FrameEncoder.EncodedImage image;
         if (lossless) {
             var argb = FrameEncoder.toArgb(canvas, 0, canvasWidth * 4, canvasWidth, canvasHeight, true, false);

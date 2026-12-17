@@ -54,6 +54,23 @@ public final class RealtimeEncoderClock {
      */
     private int lastFrameBytes;
 
+    private long savedPts;
+
+    private long savedFrames;
+
+    private long savedKeyFrames;
+
+    private long savedDropped;
+
+    private long savedBytes;
+
+    private int savedFrameBytes;
+
+    /**
+     * Whether the running call took a key frame request.
+     */
+    private boolean savedRequest;
+
     /**
      * Constructs the state of an encoder that has coded nothing.
      *
@@ -79,6 +96,13 @@ public final class RealtimeEncoderClock {
     }
 
     /**
+     * Takes back the key frame requests no frame took yet.
+     */
+    public void withdrawKeyframe() {
+        keyframeRequested.set(false);
+    }
+
+    /**
      * Consumes a pending key frame request.
      *
      * @param forced whether the caller forces this frame to be a key frame
@@ -86,7 +110,38 @@ public final class RealtimeEncoderClock {
      * consumed either way
      */
     public boolean takeKeyframe(boolean forced) {
-        return keyframeRequested.getAndSet(false) | forced;
+        var requested = keyframeRequested.getAndSet(false);
+        savedRequest |= requested;
+        return requested | forced;
+    }
+
+    /**
+     * Keeps the state before a call of the encoder, for {@link #restore()}.
+     */
+    public void save() {
+        savedPts = clock.lastPts();
+        savedFrames = framesEncoded;
+        savedKeyFrames = keyFramesEncoded;
+        savedDropped = framesDropped;
+        savedBytes = bytesEncoded;
+        savedFrameBytes = lastFrameBytes;
+        savedRequest = false;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted: a key frame request the call
+     * took is pending again.
+     */
+    public void restore() {
+        clock.commit(savedPts);
+        framesEncoded = savedFrames;
+        keyFramesEncoded = savedKeyFrames;
+        framesDropped = savedDropped;
+        bytesEncoded = savedBytes;
+        lastFrameBytes = savedFrameBytes;
+        if (savedRequest) {
+            keyframeRequested.set(true);
+        }
     }
 
     /**

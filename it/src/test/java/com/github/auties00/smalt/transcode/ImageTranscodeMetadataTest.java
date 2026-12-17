@@ -98,7 +98,7 @@ class ImageTranscodeMetadataTest {
         return ExifBlockBuilder.camera(false, 6).build();
     }
 
-    static Source p3Jpeg() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    static Source p3Jpeg() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var options = JpegEncoderOptions.ofQuality(97).toBuilder().colorProfile(ColorProfile.displayP3())
                 .chromaFormat(com.github.auties00.smalt.image.ChromaFormat.YUV444).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 JPEG", JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
@@ -112,7 +112,7 @@ class ImageTranscodeMetadataTest {
                 ColorProfile.adobeRgb());
     }
 
-    static Source cmykJpeg() throws MediaException {
+    static Source cmykJpeg() throws MediaException, InterruptedException {
         var profile = ColorProfile.parse(SyntheticProfiles.cmyk());
         var options = JpegEncoderOptions.ofQuality(97).toBuilder().colorProfile(profile)
                 .colorSpace(JpegEncoderOptions.ColorSpace.CMYK).exif(exif()).xmp(xmp()).build();
@@ -120,7 +120,7 @@ class ImageTranscodeMetadataTest {
     }
 
     static Source p3Avif() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var options = AvifEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3())
                 .orientation(Orientation.ROTATE_90).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 AVIF", AvifEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),

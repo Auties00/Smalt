@@ -145,7 +145,7 @@ final class VideoWorkloads {
      *                transforms of a low-bitrate stream
      * @return the packets
      */
-    private static List<Packet> av1Stream(int bitrate) throws MediaException.LimitExceeded {
+    private static List<Packet> av1Stream(int bitrate) throws MediaException.LimitExceeded, InterruptedException {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).timeBase(TIME_BASE).build();
         var encoder = new Av1Encoder(WIDTH, HEIGHT, bitrate < BITRATE
                 ? options.toBuilder().speed(Av1EncoderSpeed.FASTER).threads(2).tileColumnsLog2(1).build() : options);
@@ -164,7 +164,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload av1DecodeShapes() throws MediaException {
+    private static TrainingWorkload av1DecodeShapes() throws MediaException, InterruptedException {
         var motion = VideoStreams.encodeAll(new Av1Encoder(WIDTH, HEIGHT, Av1EncoderOptions.ofQuality(95).toBuilder()
                 .speed(Av1EncoderSpeed.FASTEST).threads(2).timeBase(TIME_BASE).build()),
                 SyntheticVideo.content(2, WIDTH, HEIGHT, 12));
@@ -219,7 +219,8 @@ final class VideoWorkloads {
      *                        decoder decodes in parallel
      * @return the packets
      */
-    private static List<Packet> vp9Stream(int tileColumnsLog2) throws MediaException.LimitExceeded {
+    private static List<Packet> vp9Stream(int tileColumnsLog2)
+            throws MediaException.LimitExceeded, InterruptedException {
         var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.forRealtime().toBuilder()
                 .timeBase(TIME_BASE).bitrate(BITRATE).tileColumnsLog2(tileColumnsLog2).build());
         return VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES));
@@ -321,7 +322,7 @@ final class VideoWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload av1Decode() throws MediaException {
+    private static TrainingWorkload av1Decode() throws MediaException, InterruptedException {
         var quality = VideoStreams.encodeAll(new Av1Encoder(SMALL_WIDTH, SMALL_HEIGHT,
                 Av1EncoderOptions.ofQuality(50).toBuilder().speed(Av1EncoderSpeed.FASTEST).timeBase(TIME_BASE).build()),
                 SyntheticVideo.natural(SMALL_WIDTH, SMALL_HEIGHT, 16));

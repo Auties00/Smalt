@@ -73,9 +73,10 @@ public final class JpegImages {
      * @throws MediaException.Unsupported if the stream uses an unsupported coding feature
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(byte[] data, int offset, int length, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var reader = new JpegReader(data, offset, length, options.limits());
         var frame = reader.readHeaders();
         reader.checkSupported();
@@ -103,10 +104,11 @@ public final class JpegImages {
      * @return the decoded region, without its pixel density
      * @throws IllegalArgumentException if the region does not lie inside the image
      * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the thread is interrupted
      */
     private static DecodedImage decodeRegion(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
                                              Region region)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var whole = options.toBuilder().wholeImage().build();
         if (!reader.windowable() || frame.height() == 0) {
             // the size of a frame whose height a DNL segment gives is known once decoded
@@ -138,7 +140,7 @@ public final class JpegImages {
      */
     private static DecodedImage decodeImage(JpegReader reader, JpegFrame frame, ImageDecoderOptions options,
                                             Region rectangle)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var reversible = LosslessOutput.reversibleRgb(reader);
         var colorSpace = reversible ? JpegColorSpace.RGB : reader.colorSpace();
         if (colorSpace == JpegColorSpace.UNKNOWN) {
@@ -211,8 +213,7 @@ public final class JpegImages {
      * @return the decoded image
      */
     private static DecodedImage decodeChannels(JpegReader reader, ImageDecoderOptions options, Region rectangle)
-            throws MediaException
-            {
+            throws MediaException, InterruptedException {
         var frame = reader.frame();
         var count = frame.components().size();
         var limits = options.limits();
@@ -359,10 +360,14 @@ public final class JpegImages {
      * @param inverted whether the samples are stored inverted (Adobe convention)
      * @param limits the resource bounds checked before every allocation
      * @return the picture of the {@link PixelLayout#CMYK} layout
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.Unsupported.Feature if the image uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
+     * @throws InterruptedException if the call was interrupted
      */
     private static Channel8Picture keptCmyk(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted,
                                             MediaLimits limits) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var samples = JpegOutput.toCmyk(planes, colorSpace, limits);
         if (inverted) {
             for (var i = 0; i < samples.length; i++) {
@@ -392,10 +397,12 @@ public final class JpegImages {
      * @param icc the embedded ICC profile, or {@code null}
      * @param limits the resource bounds checked before every allocation
      * @return the opaque sRGB picture, or {@code null} when there is no usable CMYK profile
+     * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the call was interrupted, checked at every row
      */
     private static RgbaPicture cmykToSrgb(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted, byte[] icc,
                                           MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         if (icc == null) {
             return null;
         }
@@ -413,19 +420,23 @@ public final class JpegImages {
         var width = planes.width();
         var height = planes.height();
         var bands = ParallelBands.bands(height, 32L * width * height);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var top = ParallelBands.start(band, bands, height);
             var bottom = ParallelBands.start(band + 1, bands, height);
-            var start = top * width * 4;
-            var end = bottom * width * 4;
-            if (inverted) {
-                for (var i = start; i < end; i++) {
-                    samples[i] = (byte) ~samples[i];
+            for (var row = top; row < bottom; row++) {
+                // a row is a unit of work; the transform converts each pixel alone
+                ParallelBands.checkStop();
+                var start = row * width * 4;
+                var end = start + width * 4;
+                if (inverted) {
+                    for (var i = start; i < end; i++) {
+                        samples[i] = (byte) ~samples[i];
+                    }
                 }
-            }
-            transform.transform(samples, start, 4, samples, start, 4, (bottom - top) * width);
-            for (var i = start + 3; i < end; i += 4) {
-                samples[i] = (byte) 0xFF;
+                transform.transform(samples, start, 4, samples, start, 4, width);
+                for (var i = start + 3; i < end; i += 4) {
+                    samples[i] = (byte) 0xFF;
+                }
             }
         });
         return RgbaPicture.of(width, height, width * 4, samples, false);

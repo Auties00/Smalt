@@ -29,7 +29,7 @@ public class GifKernelBenchmark {
     private GifLzwEncoder lzw;
 
     @Setup(Level.Trial)
-    public void setup() throws java.io.IOException {
+    public void setup() throws java.io.IOException, InterruptedException {
         var frame = GifEncoderBenchmark.frames().getFirst();
         var pixels = new int[frame.width() * frame.height()];
         var p = frame.pixels();
@@ -45,7 +45,7 @@ public class GifKernelBenchmark {
     }
 
     @Benchmark
-    public int lzw() throws MediaException.CapacityExceeded {
+    public int lzw() throws MediaException.CapacityExceeded, InterruptedException {
         var out = new GifOutput(indices.length);
         lzw.encode(indices, 0, indices.length, 8, out);
         return out.size();

@@ -31,20 +31,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers {@link Media#probe(byte[])} and {@link Media#probe(byte[], ProbeOptions)}: each call goes through a helper
- * whose {@code throws} clause names only {@link MediaException}, which proves at compile time that the in-memory
- * probe declares neither {@link java.io.IOException} nor {@link InterruptedException}; each description equals the
- * one of {@link Media#probe(MediaSource, ProbeOptions)}, an input cut short fails as through a source (an exact read
+ * whose {@code throws} clause names only {@link MediaException} and {@link InterruptedException}, which proves at
+ * compile time that the in-memory probe does not declare {@link java.io.IOException}; each description equals the one of {@link Media#probe(MediaSource, ProbeOptions)}, an input cut short fails as through a source (an exact read
  * past the end being {@link MediaException.Malformed}), and the presentations of many files are refused.
  */
 @DisplayName("Media.probe(byte[])")
 class ProbeInMemoryTest {
     private static final Path SAMPLES = Path.of("src", "test", "resources", "samples");
 
-    private static MediaInfo probeInMemory(byte[] data) throws MediaException {
+    private static MediaInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Media.probe(data);
     }
 
-    private static MediaInfo probeInMemory(byte[] data, ProbeOptions options) throws MediaException {
+    private static MediaInfo probeInMemory(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         return Media.probe(data, options);
     }
 

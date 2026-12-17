@@ -94,7 +94,7 @@ class HevcDamageTest {
         return failures;
     }
 
-    private static int drain(HevcDecoder decoder, List<Decoded> output) throws MediaException {
+    private static int drain(HevcDecoder decoder, List<Decoded> output) throws MediaException, InterruptedException {
         while (true) {
             VideoFrame frame;
             try {

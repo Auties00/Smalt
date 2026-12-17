@@ -155,8 +155,9 @@ final class ModularSections {
      * @param encoder the encoder built from these streams
      * @param lfGroup the LF group index
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    void writeLfGroup(ModularEncoder encoder, int lfGroup, JxlBitWriter w) {
+    void writeLfGroup(ModularEncoder encoder, int lfGroup, JxlBitWriter w) throws InterruptedException {
         if (lfGroups[lfGroup] != null) {
             encoder.writeStream(lfGroups[lfGroup], w);
         }
@@ -169,8 +170,9 @@ final class ModularSections {
      * @param pass the pass index
      * @param group the group index
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    void writePassGroup(ModularEncoder encoder, int pass, int group, JxlBitWriter w) {
+    void writePassGroup(ModularEncoder encoder, int pass, int group, JxlBitWriter w) throws InterruptedException {
         if (passGroups[pass][group] != null) {
             encoder.writeStream(passGroups[pass][group], w);
         }

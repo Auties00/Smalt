@@ -32,10 +32,16 @@ import java.util.Set;
  * decodes correctly and a caller that wants sample-accurate output discards what precedes the
  * requested time. Demuxers that cannot seek report {@code false} from {@link #isSeekable()}.
  *
+ * <p>An interrupt ends a demuxer: a call that throws {@link InterruptedException} loses what it had read of the source,
+ * so every later call that reads or seeks throws {@link IllegalStateException}, and the caller closes the demuxer and
+ * opens the source again. What the demuxer already holds, such as its tracks and metadata, is still returned.
+ *
  * @implSpec
  * Implementations must raise {@link MediaException.Malformed} for a corrupt container rather than
  * any unchecked runtime exception, must bound every size they read from the input before
- * allocating, and must terminate on every input, including cyclic or self-referencing structures.
+ * allocating, and must terminate on every input, including cyclic or self-referencing structures. Once
+ * a call ended with {@link InterruptedException}, they must reject every later {@link #read()} and
+ * {@link #seek(long)} with {@link IllegalStateException}.
  */
 public interface Demuxer extends AutoCloseable {
     /**
@@ -111,7 +117,7 @@ public interface Demuxer extends AutoCloseable {
      *
      * @return the chapters; unmodifiable
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default List<Chapter> chapters() throws IOException, InterruptedException {
         return List.of();
@@ -128,7 +134,7 @@ public interface Demuxer extends AutoCloseable {
      *
      * @return the editions; unmodifiable
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default List<ChapterEdition> chapterEditions() throws IOException, InterruptedException {
         var chapters = chapters();
@@ -177,7 +183,7 @@ public interface Demuxer extends AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
      * above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     long durationMicros() throws IOException, MediaException, InterruptedException;
 
@@ -188,7 +194,7 @@ public interface Demuxer extends AutoCloseable {
      * @throws IOException        if reading the source fails
      * @throws MediaException.Malformed if the container is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     Packet read() throws IOException, MediaException, InterruptedException;
 
@@ -214,7 +220,8 @@ public interface Demuxer extends AutoCloseable {
      * a caller that decodes resets or recreates them.
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}.
-     * Implementations must leave the demuxer usable after a failed seek, positioned where it was.
+     * Implementations must leave the demuxer usable after a failed seek, positioned where it was, unless an
+     * interrupt ended it.
      *
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the demuxer cannot seek ({@link #isSeekable()} is {@code false}),
@@ -223,7 +230,7 @@ public interface Demuxer extends AutoCloseable {
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException.Unsupported if seeking to this target needs data the demuxer can no longer read
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default void seek(long micros) throws IOException, MediaException, InterruptedException {
         throw new UnsupportedOperationException(format().name().toLowerCase(Locale.ROOT)

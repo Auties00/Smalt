@@ -74,14 +74,16 @@ public final class Vp9FirstPass {
      * previous one by the nominal frame duration
      * @throws IllegalArgumentException if the picture size differs from the pass's or the
      * timestamp does not follow the previous one
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) {
+    public void add(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("picture is " + picture.width() + "x" + picture.height()
                     + ", first pass expects " + width + "x" + height);
         }
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             var timing = clock.resolve(frame);
             var ticks = clock.endTicks(timing, TICKS) - clock.startTicks(timing, TICKS);

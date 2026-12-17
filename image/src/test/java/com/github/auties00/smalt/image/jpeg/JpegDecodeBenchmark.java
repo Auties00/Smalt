@@ -34,7 +34,7 @@ public class JpegDecodeBenchmark {
     private byte[] data;
 
     @Setup
-    public void setup() throws IOException, MediaException {
+    public void setup() throws IOException, MediaException, InterruptedException {
         data = Files.readAllBytes(JpegBenchmarkInputs.ensure(input));
     }
 
@@ -49,7 +49,7 @@ public class JpegDecodeBenchmark {
     }
 
     @Benchmark
-    public Object decodeCoefficients() throws MediaException {
+    public Object decodeCoefficients() throws MediaException, InterruptedException {
         return new JpegReader(data, 0, data.length, com.github.auties00.smalt.MediaLimits.DEFAULT).decodeCoefficients();
     }
 

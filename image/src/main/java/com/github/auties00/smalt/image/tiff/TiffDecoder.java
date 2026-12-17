@@ -218,7 +218,7 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
@@ -236,8 +236,9 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if the BigTIFF offset size is not 8
      * @throws MediaException.LimitExceeded if the page count exceeds the default frame limit
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         var options = ImageDecoderOptions.defaults();
         return new TiffImages<>(TiffFile.open(Input.of(source), options.limits()), options).probe(0);
@@ -254,7 +255,7 @@ public final class TiffDecoder {
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -279,7 +280,7 @@ public final class TiffDecoder {
      * unsupported
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -297,9 +298,10 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if the page uses a compression or layout the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -314,8 +316,10 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if the page uses a compression or layout the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return new TiffImages<>(TiffFile.open(Input.of(source), options.limits()), options).read(0);
@@ -331,7 +335,7 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static TiffPages openPages(MediaSource source) throws IOException, MediaException, InterruptedException {
         return openPages(source, ImageDecoderOptions.defaults());
@@ -349,7 +353,7 @@ public final class TiffDecoder {
      * @throws MediaException.Unsupported if a BigTIFF declares offsets other than 8 bytes
      * @throws MediaException.LimitExceeded if the page count exceeds the frame limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static TiffPages openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {

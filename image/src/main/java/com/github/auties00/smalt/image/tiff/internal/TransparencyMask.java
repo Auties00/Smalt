@@ -43,8 +43,10 @@ public final class TransparencyMask {
      * @param mask the decoded mask, whose red channel holds the mask values
      * @return the masked picture, with alpha; the input picture's arrays are reused unless it is a
      * channel picture without alpha
+     * @throws InterruptedException if the call was interrupted, checked at every row; the input picture is then
+     * partly masked
      */
-    public static Picture apply(Picture picture, RgbaPicture mask) {
+    public static Picture apply(Picture picture, RgbaPicture mask) throws InterruptedException {
         return apply(picture, 0, 0, picture.width(), picture.height(), mask, 0, 0, mask.width(), mask.height());
     }
 
@@ -66,9 +68,12 @@ public final class TransparencyMask {
      * @param maskHeight the height of the whole mask
      * @return the masked picture, with alpha; the input picture's arrays are reused unless it is a
      * channel picture without alpha
+     * @throws InterruptedException if the call was interrupted, checked at every row; the input picture is then
+     * partly masked
      */
     public static Picture apply(Picture picture, int left, int top, int pageWidth, int pageHeight, RgbaPicture mask,
-                                int maskLeft, int maskTop, int maskWidth, int maskHeight) {
+                                int maskLeft, int maskTop, int maskWidth, int maskHeight)
+            throws InterruptedException {
         var width = picture.width();
         var height = picture.height();
         var columns = spans(pageWidth, maskWidth, left, width);
@@ -76,7 +81,7 @@ public final class TransparencyMask {
         var target = withAlpha(picture);
         var opaque = !picture.hasAlpha();
         var bands = ParallelBands.bands(height, (long) mask.width() * mask.height() + (long) width * height);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var first = ParallelBands.start(band, bands, height);
             var last = ParallelBands.start(band + 1, bands, height);
             var pixels = mask.pixels();
@@ -84,6 +89,7 @@ public final class TransparencyMask {
             var sums = new long[width];
             var counts = new long[width];
             for (var y = first; y < last; y++) {
+                ParallelBands.checkStop();
                 var rowSpan = rows[y * 2 + 1] - rows[y * 2];
                 for (var x = 0; x < width; x++) {
                     var sum = 0L;
@@ -154,8 +160,9 @@ public final class TransparencyMask {
      *
      * @param picture the decoded picture
      * @return the picture to scale the alpha of
+     * @throws InterruptedException if the call was interrupted, checked at every row of a copy
      */
-    private static Picture withAlpha(Picture picture) {
+    private static Picture withAlpha(Picture picture) throws InterruptedException {
         if (!(picture instanceof ChannelPicture channels) || channels.layout().alphaIndex() >= 0) {
             return switch (picture) {
                 case RgbaPicture rgba when !rgba.hasAlpha() ->
@@ -178,6 +185,7 @@ public final class TransparencyMask {
                 var out = new byte[width * height * outCount];
                 Arrays.fill(out, (byte) 0xFF);
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     for (var x = 0; x < width; x++) {
                         System.arraycopy(narrow.pixels(), y * narrow.stride() + x * count, out,
                                 (y * width + x) * outCount, count);
@@ -189,6 +197,7 @@ public final class TransparencyMask {
                 var out = new short[width * height * outCount];
                 Arrays.fill(out, (short) 0xFFFF);
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     for (var x = 0; x < width; x++) {
                         System.arraycopy(wide.pixels(), y * wide.stride() + x * count, out,
                                 (y * width + x) * outCount, count);
@@ -200,6 +209,7 @@ public final class TransparencyMask {
                 var out = new float[width * height * outCount];
                 Arrays.fill(out, 1.0F);
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     for (var x = 0; x < width; x++) {
                         System.arraycopy(floating.pixels(), y * floating.stride() + x * count, out,
                                 (y * width + x) * outCount, count);

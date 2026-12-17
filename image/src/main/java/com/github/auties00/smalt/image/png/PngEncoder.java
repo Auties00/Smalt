@@ -105,10 +105,12 @@ public final class PngEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, PngEncoderOptions)
      */
     public static byte[] encode(Picture picture)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         return encode(picture, PngEncoderOptions.defaults());
     }
 
@@ -126,7 +128,7 @@ public final class PngEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, PngEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -154,9 +156,11 @@ public final class PngEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         return encodePicture(picture, options);
     }
 
@@ -171,9 +175,10 @@ public final class PngEncoder {
      * red, green and blue samples are not all equal
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     static byte[] encodePicture(Picture picture, PngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -199,9 +204,10 @@ public final class PngEncoder {
      * @param options the encoder options
      * @return the complete PNG datastream
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     private static byte[] encode(PngLayout layout, int width, int height, PngEncoderOptions options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var scan = new Scan(layout, width, height, options.isInterlaced());
         var out = new PngChunkWriter((int) Math.min(Integer.MAX_VALUE - 16, Math.max(1024, scan.totalBytes / 4)));
         out.header(width, height, layout.bitDepth(), layout.colorType(), options.isInterlaced());
@@ -234,7 +240,7 @@ public final class PngEncoder {
      * @param out the datastream being written
      */
     private static void writeImageData(PngLayout layout, Scan scan, PngEncoderOptions options, PngChunkWriter out)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var starts = scan.bands();
         var bands = starts.length - 1;
         var level = options.compressionLevel();
@@ -242,7 +248,7 @@ public final class PngEncoder {
         var adaptive = type < 0 && layout.filtersAdaptively();
         var fixedType = Math.max(0, type);
         var parts = new Band[bands];
-        ParallelBands.run(bands, band -> parts[band] = encodeBand(layout.copy(), scan, adaptive, fixedType,
+        ParallelBands.runInterruptibly(bands, band -> parts[band] = encodeBand(layout.copy(), scan, adaptive, fixedType,
                 starts[band], starts[band + 1], level, adaptive || fixedType != 0));
         var adler = parts[0].adler();
         for (var band = 1; band < bands; band++) {
@@ -652,9 +658,10 @@ public final class PngEncoder {
      * @param level the compression level, from 0 to 9
      * @param filtered whether matches of five bytes or fewer are discarded
      * @return the compressed band and the checksum of its filtered scanlines
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Band encodeBand(PngLayout layout, Scan scan, boolean adaptive, int fixedType, int from, int to,
-                                   int level, boolean filtered) {
+                                   int level, boolean filtered) throws InterruptedException {
         var picture = layout.direct() && scan.passes == 1 && scan.dx[0] == 1 ? layout.directPicture() : null;
         var filter = new RowFilter(layout, scan, picture, adaptive, fixedType);
         var back = from;
@@ -670,6 +677,7 @@ public final class PngEncoder {
         var skip = collected - used;
         var position = 0;
         for (var k = back; k < from; k++) {
+            ParallelBands.checkStop();
             var row = filter.next(k);
             var stride = scan.strides[scan.pass(k)];
             var start = (int) Math.min(stride, skip);
@@ -678,6 +686,7 @@ public final class PngEncoder {
             position += stride - start;
         }
         for (var k = from; k < to; k++) {
+            ParallelBands.checkStop();
             var row = filter.next(k);
             var stride = scan.strides[scan.pass(k)];
             System.arraycopy(row, 0, buffer, position, stride);

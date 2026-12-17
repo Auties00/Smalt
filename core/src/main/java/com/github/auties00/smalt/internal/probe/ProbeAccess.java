@@ -41,8 +41,9 @@ public final class ProbeAccess {
          * @param options the probe options
          * @return the description
          * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+         * @throws InterruptedException if the thread is interrupted
          */
-        MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException;
+        MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException;
     }
 
     /**
@@ -89,8 +90,9 @@ public final class ProbeAccess {
      * @param options the probe options, whose class initialization registered the implementation
      * @return the description
      * @throws MediaException if the data is corrupt, unsupported or exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
         return probe.probe(data, options);
     }

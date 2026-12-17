@@ -181,17 +181,17 @@ public final class Vp9RtEncoder {
     /**
      * The rate control of the current frame's layer.
      */
-    final Vp9RtRateControl rc = new Vp9RtRateControl();
+    Vp9RtRateControl rc = new Vp9RtRateControl();
 
     /**
      * The cyclic refresh.
      */
-    final Vp9RtCyclicRefresh cr;
+    Vp9RtCyclicRefresh cr;
 
     /**
      * The source noise estimate.
      */
-    final Vp9RtNoiseEstimate noise;
+    Vp9RtNoiseEstimate noise;
 
     /**
      * The skin detector.
@@ -276,6 +276,12 @@ public final class Vp9RtEncoder {
      * The references and motion vectors of the previous frame, four ints per 8x8 block.
      */
     int[] prevFrameMvs;
+
+    /**
+     * The buffers {@link #curFrameMvs} and {@link #prevFrameMvs} take turns in; the third, made when needed, is for the
+     * second frame of a call, which must not write over the vectors the call started with.
+     */
+    private final int[][] frameMvs = new int[3][];
 
     /**
      * The partition context above the current superblock row.
@@ -971,6 +977,16 @@ public final class Vp9RtEncoder {
     private boolean lastFrameDropped;
 
     /**
+     * What the cost tables of the real-time modes were built from, some frames ago.
+     */
+    private CostSources costs = new CostSources(null, null, null, false);
+
+    /**
+     * What the running call goes back to when it fails or is interrupted.
+     */
+    private final Checkpoint checkpoint;
+
+    /**
      * The quantizer index of the previous coded frame.
      */
     private int lastQuantizer;
@@ -1167,6 +1183,8 @@ public final class Vp9RtEncoder {
         }
         curFrameMvs = new int[units * 4];
         prevFrameMvs = new int[units * 4];
+        frameMvs[0] = curFrameMvs;
+        frameMvs[1] = prevFrameMvs;
         var alignedCols = (miCols + 7) & ~7;
         abovePartition = new byte[alignedCols + 8];
         for (var plane = 0; plane < 3; plane++) {
@@ -1230,6 +1248,22 @@ public final class Vp9RtEncoder {
         mvCostRow = mvCostRowLp;
         mvCostCol = mvCostColLp;
         computeTiles();
+        checkpoint = new Checkpoint();
+    }
+
+    /**
+     * Keeps the state before a call that codes a frame, or hidden frames and the shown one after them, for
+     * {@link #restore()}.
+     */
+    public void save() {
+        checkpoint.save();
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        checkpoint.restore();
     }
 
     /**
@@ -1830,7 +1864,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1846,7 +1880,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey) throws InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1932,7 +1966,7 @@ public final class Vp9RtEncoder {
      * this layer's size in each direction, or {@code null} for the base layer
      * @return the coded frame
      */
-    public byte[] codeLayer(Vp9EncPicture below) {
+    public byte[] codeLayer(Vp9EncPicture below) throws InterruptedException {
         interLayerSource = below;
         var size = encodeFrameToDataRate();
         lastFrameDropped = false;
@@ -1993,7 +2027,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      */
-    private byte[] encodeSource(long start, long end, boolean forceKey) {
+    private byte[] encodeSource(long start, long end, boolean forceKey) throws InterruptedException {
         adjustFrameRate(start, end);
         refreshLast = true;
         refreshGolden = false;
@@ -2119,7 +2153,7 @@ public final class Vp9RtEncoder {
      *
      * @return the frame size in bytes, or -1 if the frame was dropped
      */
-    private int encodeFrameToDataRate() {
+    private int encodeFrameToDataRate() throws InterruptedException {
         lfDeltaUpdate = false;
         if (keyFrame) {
             disableSegmentation();
@@ -2175,9 +2209,7 @@ public final class Vp9RtEncoder {
             computeFrameLowMotion();
         }
         if (!errorResilient) {
-            var swap = prevFrameMvs;
             prevFrameMvs = curFrameMvs;
-            curFrameMvs = swap;
         }
         currentFrame++;
         return size;
@@ -2215,7 +2247,7 @@ public final class Vp9RtEncoder {
      *
      * @return whether the frame was coded, {@code false} if it was dropped
      */
-    private boolean encodeWithoutRecodeLoop() {
+    private boolean encodeWithoutRecodeLoop() throws InterruptedException {
         filteredInLoop = false;
         computeSourceSad = lastSource != null;
         if (temporalLayers > 1 && (temporalLayerId < temporalLayers - 1 || currentSuperframe < 1)) {
@@ -2456,16 +2488,50 @@ public final class Vp9RtEncoder {
         if (good) {
             rdCosts.build(fc.probs, keyFrame);
         }
-        if (good || (currentFrame & 7) == 1 || keyFrame) {
-            fillModeCosts();
+        if (good) {
+            fillModeCosts(fc.probs);
             if (!keyFrame) {
-                var probs = fc.probs;
-                Vp9EncMv.buildCostTable(probs, allowHp, mvJointCost, mvCostRow, mvCostCol);
-                for (var i = 0; i < 7; i++) {
-                    Vp9EncTables.costTokens(interModeCost, i * 4, probs, Vp9FrameContext.INTER_MODE + i * 3,
-                            Vp9Trees.INTER_MODE);
-                }
+                fillMotionCosts(fc.probs, allowHp);
             }
+        } else if ((currentFrame & 7) == 1 || keyFrame) {
+            // the tables serve the frames after this one too
+            var probs = fc.probs.clone();
+            fillModeCosts(probs);
+            if (keyFrame) {
+                costs = new CostSources(probs, costs.highPrecision(), costs.lowPrecision(), costs.lastHighPrecision());
+            } else {
+                costs = new CostSources(probs, allowHp ? probs : costs.highPrecision(),
+                        allowHp ? costs.lowPrecision() : probs, allowHp);
+                fillMotionCosts(probs, allowHp);
+            }
+        }
+    }
+
+    /**
+     * Builds the cost tables {@link #costs} describes again, those never built as they were at first.
+     */
+    private void rebuildCosts() {
+        if (costs.modes() != null) {
+            fillModeCosts(costs.modes());
+        }
+        Arrays.fill(mvJointCost, 0);
+        Arrays.fill(interModeCost, 0);
+        for (var high : new boolean[]{!costs.lastHighPrecision(), costs.lastHighPrecision()}) {
+            if (costs.motion(high) != null) {
+                fillMotionCosts(costs.motion(high), high);
+            } else {
+                Arrays.fill(high ? mvCostRowHp : mvCostRowLp, 0);
+                Arrays.fill(high ? mvCostColHp : mvCostColLp, 0);
+            }
+        }
+    }
+
+    private void fillMotionCosts(int[] probs, boolean highPrecision) {
+        Vp9EncMv.buildCostTable(probs, highPrecision, mvJointCost, highPrecision ? mvCostRowHp : mvCostRowLp,
+                highPrecision ? mvCostColHp : mvCostColLp);
+        for (var i = 0; i < 7; i++) {
+            Vp9EncTables.costTokens(interModeCost, i * 4, probs, Vp9FrameContext.INTER_MODE + i * 3,
+                    Vp9Trees.INTER_MODE);
         }
     }
 
@@ -2473,14 +2539,13 @@ public final class Vp9RtEncoder {
      * Computes the costs of the intra modes and interpolation filters ({@code
      * vp9_fill_mode_costs}).
      */
-    private void fillModeCosts() {
+    private void fillModeCosts(int[] probs) {
         for (var i = 0; i < 10; i++) {
             for (var j = 0; j < 10; j++) {
                 Vp9EncTables.costTokens(kfYModeCosts, (i * 10 + j) * 10, Vp9ProbTables.KF_Y_MODE_PROBS,
                         (i * 10 + j) * 9, Vp9Trees.INTRA_MODE);
             }
         }
-        var probs = fc.probs;
         Vp9EncTables.costTokens(mbmodeCost, 0, probs, Vp9FrameContext.Y_MODE + 9, Vp9Trees.INTRA_MODE);
         for (var i = 0; i < 4; i++) {
             Vp9EncTables.costTokens(switchableInterpCosts, i * 3, probs, Vp9FrameContext.SWITCHABLE_INTERP + i * 2,
@@ -2499,7 +2564,8 @@ public final class Vp9RtEncoder {
      * @param finalPass whether the frame will not be coded again, so its reconstruction can be
      * filtered as soon as it is coded
      */
-    private void encodeFrame(boolean finalPass) {
+    private void encodeFrame(boolean finalPass) throws InterruptedException {
+        curFrameMvs = freeFrameMvs();
         frameCounts.clear();
         lossless = baseQindex == 0;
         if (lossless) {
@@ -2663,12 +2729,13 @@ public final class Vp9RtEncoder {
     /**
      * Filters the reconstruction with the current level and deltas.
      */
-    private void applyLoopFilter() {
+    private void applyLoopFilter() throws InterruptedException {
         if (filterLevel == 0) {
             return;
         }
         setFilterLevels();
         for (var sbRow = 0; sbRow < sbRows; sbRow++) {
+            ParallelBands.checkStop();
             loopFilters[0].filterRow(recon, sbRow << 3);
         }
     }
@@ -2720,6 +2787,24 @@ public final class Vp9RtEncoder {
     }
 
     /**
+     * Returns the buffer for the motion vectors of the frame being coded: neither the previous frame's nor that of the
+     * frame before the running call.
+     *
+     * @return the buffer, the same one for every coding of a frame
+     */
+    private int[] freeFrameMvs() {
+        for (var i = 0; i < frameMvs.length; i++) {
+            if (frameMvs[i] == null) {
+                frameMvs[i] = new int[prevFrameMvs.length];
+            }
+            if (frameMvs[i] != prevFrameMvs && frameMvs[i] != checkpoint.prevFrameMvs) {
+                return frameMvs[i];
+            }
+        }
+        throw new AssertionError("no free motion vector buffer");
+    }
+
+    /**
      * Returns a reference picture no slot holds, allocating one when needed.
      *
      * @return the free picture
@@ -2740,7 +2825,7 @@ public final class Vp9RtEncoder {
                     break;
                 }
             }
-            if (!used && candidate != lastSource && candidate != source) {
+            if (!used && candidate != lastSource && candidate != source && !checkpoint.holds(candidate)) {
                 return candidate;
             }
         }
@@ -3123,7 +3208,7 @@ public final class Vp9RtEncoder {
      * @param qindex the quantizer index, from 0 to 255
      * @return the frame size in bytes
      */
-    int codeGoodFrame(int qindex) {
+    int codeGoodFrame(int qindex) throws InterruptedException {
         System.arraycopy(goodRefDeltas, 0, lfLastRefDeltas, 0, 4);
         System.arraycopy(goodModeDeltas, 0, lfLastModeDeltas, 0, 2);
         lfDeltaUpdate = false;
@@ -3174,9 +3259,7 @@ public final class Vp9RtEncoder {
         lastFrameKey = keyFrame;
         lastShowFrame = showFrame;
         lastQuantizer = baseQindex;
-        var swap = prevFrameMvs;
         prevFrameMvs = curFrameMvs;
-        curFrameMvs = swap;
         if (refreshGolden && !keyFrame) {
             framesSinceGolden = 0;
         } else if (showFrame) {
@@ -3217,7 +3300,7 @@ public final class Vp9RtEncoder {
      * levels ({@code search_filter_level} with {@code LPF_PICK_FROM_FULL_IMAGE}); a lossless frame
      * is not filtered.
      */
-    private void searchFilterLevel() {
+    private void searchFilterLevel() throws InterruptedException {
         if (lossless) {
             filterLevel = 0;
             return;
@@ -3287,7 +3370,8 @@ public final class Vp9RtEncoder {
      * @param level the filter level
      * @return the sum of squared luma differences, at the stream's bit depth
      */
-    private long tryFilterLevel(int level) {
+    private long tryFilterLevel(int level) throws InterruptedException {
+        ParallelBands.checkStop();
         filterLevel = level;
         if (level > 0) {
             setFilterLevels();
@@ -3339,5 +3423,383 @@ public final class Vp9RtEncoder {
      */
     byte[] buffer() {
         return bitstream.buffer();
+    }
+
+    /**
+     * The probabilities the cost tables of the real-time modes were built from, {@code null} before they were.
+     *
+     * @param modes those of the mode costs
+     * @param highPrecision those of the costs of high precision motion vectors
+     * @param lowPrecision those of the costs of low precision motion vectors
+     * @param lastHighPrecision whether the former are the later ones, which the inter mode and joint costs go with
+     */
+    private record CostSources(int[] modes, int[] highPrecision, int[] lowPrecision, boolean lastHighPrecision) {
+        private int[] motion(boolean high) {
+            return high ? highPrecision : lowPrecision;
+        }
+    }
+
+    /**
+     * The state a call changes that later frames depend on. The reference pictures and the motion vectors of the
+     * previous frame need no copy: the frames of a call are coded into buffers of their own.
+     */
+    private final class Checkpoint {
+        private final Vp9EncPicture[] slots = new Vp9EncPicture[8];
+
+        private final int[] refSlot = new int[3];
+
+        private final byte[] segmentationMap = new byte[miRows * miCols];
+
+        private final byte[] lastSegMap = new byte[miRows * miCols];
+
+        private final boolean[] segAltQEnabled = new boolean[8];
+
+        private final int[] segAltQ = new int[8];
+
+        private final int[] signBias = new int[4];
+
+        private final byte[] prevPartition = new byte[miRows * miCols];
+
+        private final byte[] prevSegmentId = new byte[sbRows * sbCols];
+
+        private final boolean[] prevVarianceLow = new boolean[sbRows * sbCols * 25];
+
+        private final int[] copiedFrameCnt = new int[sbRows * sbCols];
+
+        private final int[] contentStateSbFd = new int[sbRows * sbCols];
+
+        private final byte[] consecZeroMv = new byte[miRows * miCols];
+
+        private final int[] lfRefDeltas = new int[4];
+
+        private final int[] lfModeDeltas = new int[2];
+
+        private final int[] lfLastRefDeltas = new int[4];
+
+        private final int[] lfLastModeDeltas = new int[2];
+
+        private final long[] layerTarget = new long[3];
+
+        private final double[] layerFramerate = new double[3];
+
+        private final int[] layerAvgFrameSize = new int[3];
+
+        private final int[] slotWidths = new int[8];
+
+        private final int[] slotHeights = new int[8];
+
+        private final int[][] rowThreshFact = new int[Vp9RtEncoder.this.rowThreshFact.length][13 * Vp9RtPickMode.MAX_MODES];
+
+        private final Vp9FrameContext[] frameContexts = {new Vp9FrameContext(), new Vp9FrameContext(),
+                new Vp9FrameContext(), new Vp9FrameContext()};
+
+        private final Vp9RtRateControl[] layerRc = new Vp9RtRateControl[3];
+
+        private Vp9RtRateControl rc;
+
+        private Vp9RtCyclicRefresh cr;
+
+        private final byte[] crMap = new byte[Vp9RtEncoder.this.cr.map.length];
+
+        private final byte[] crLastCodedQMap = new byte[Vp9RtEncoder.this.cr.lastCodedQMap.length];
+
+        private Vp9RtNoiseEstimate noise;
+
+        private CostSources costs;
+
+        private boolean skipEncodeFrame;
+
+        private Vp9EncPicture source;
+
+        private Vp9EncPicture lastSource;
+
+        private int[] prevFrameMvs;
+
+        private int[] mvCostRow;
+
+        private int[] mvCostCol;
+
+        private boolean segEnabled;
+
+        private boolean segUpdateMap;
+
+        private boolean segUpdateData;
+
+        private int referenceMode;
+
+        private boolean errorResilient;
+
+        private double framerate;
+
+        private long firstTimeStamp;
+
+        private long lastTimeStampSeen;
+
+        private long lastEndTimeStampSeen;
+
+        private long currentFrame;
+
+        private boolean keyFrame;
+
+        private boolean lastKeyFrame;
+
+        private int baseQindex;
+
+        private int txMode;
+
+        private boolean lossless;
+
+        private int interpFilter;
+
+        private boolean allowHp;
+
+        private boolean refreshLast;
+
+        private boolean refreshGolden;
+
+        private boolean refreshAlt;
+
+        private int refreshMask;
+
+        private int refFrameFlags;
+
+        private int frameContextIdx;
+
+        private boolean refreshFrameContext;
+
+        private int filterLevel;
+
+        private boolean lfDeltaUpdate;
+
+        private boolean useSkinDetection;
+
+        private int temporalLayerId;
+
+        private boolean nonReferenceFrame;
+
+        private boolean showFrame;
+
+        private boolean lastShowFrame;
+
+        private boolean srcFrameAltRef;
+
+        private int framesSinceGolden;
+
+        private int maxMvMagnitude;
+
+        private boolean lastFrameDropped;
+
+        private int lastQuantizer;
+
+        private boolean lastFrameKey;
+
+        private boolean anyFrameCoded;
+
+        private int nextRefFrameFlags;
+
+        private long codedFrames;
+
+        private long frameInLayer;
+
+        private long currentSuperframe;
+
+        private int lastFilterLevel;
+
+        /**
+         * {@return whether a picture is a reference of the state this holds}
+         */
+        private boolean holds(Vp9EncPicture picture) {
+            for (var slot : slots) {
+                if (slot == picture) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void save() {
+            System.arraycopy(Vp9RtEncoder.this.slots, 0, slots, 0, slots.length);
+            System.arraycopy(Vp9RtEncoder.this.refSlot, 0, refSlot, 0, refSlot.length);
+            System.arraycopy(Vp9RtEncoder.this.segmentationMap, 0, segmentationMap, 0, segmentationMap.length);
+            System.arraycopy(Vp9RtEncoder.this.lastSegMap, 0, lastSegMap, 0, lastSegMap.length);
+            System.arraycopy(Vp9RtEncoder.this.segAltQEnabled, 0, segAltQEnabled, 0, segAltQEnabled.length);
+            System.arraycopy(Vp9RtEncoder.this.segAltQ, 0, segAltQ, 0, segAltQ.length);
+            System.arraycopy(Vp9RtEncoder.this.signBias, 0, signBias, 0, signBias.length);
+            System.arraycopy(Vp9RtEncoder.this.prevPartition, 0, prevPartition, 0, prevPartition.length);
+            System.arraycopy(Vp9RtEncoder.this.prevSegmentId, 0, prevSegmentId, 0, prevSegmentId.length);
+            System.arraycopy(Vp9RtEncoder.this.prevVarianceLow, 0, prevVarianceLow, 0, prevVarianceLow.length);
+            System.arraycopy(Vp9RtEncoder.this.copiedFrameCnt, 0, copiedFrameCnt, 0, copiedFrameCnt.length);
+            System.arraycopy(Vp9RtEncoder.this.contentStateSbFd, 0, contentStateSbFd, 0, contentStateSbFd.length);
+            System.arraycopy(Vp9RtEncoder.this.consecZeroMv, 0, consecZeroMv, 0, consecZeroMv.length);
+            System.arraycopy(Vp9RtEncoder.this.lfRefDeltas, 0, lfRefDeltas, 0, lfRefDeltas.length);
+            System.arraycopy(Vp9RtEncoder.this.lfModeDeltas, 0, lfModeDeltas, 0, lfModeDeltas.length);
+            System.arraycopy(Vp9RtEncoder.this.lfLastRefDeltas, 0, lfLastRefDeltas, 0, lfLastRefDeltas.length);
+            System.arraycopy(Vp9RtEncoder.this.lfLastModeDeltas, 0, lfLastModeDeltas, 0, lfLastModeDeltas.length);
+            System.arraycopy(Vp9RtEncoder.this.layerTarget, 0, layerTarget, 0, layerTarget.length);
+            System.arraycopy(Vp9RtEncoder.this.layerFramerate, 0, layerFramerate, 0, layerFramerate.length);
+            System.arraycopy(Vp9RtEncoder.this.layerAvgFrameSize, 0, layerAvgFrameSize, 0, layerAvgFrameSize.length);
+            System.arraycopy(Vp9RtEncoder.this.slotWidths, 0, slotWidths, 0, slotWidths.length);
+            System.arraycopy(Vp9RtEncoder.this.slotHeights, 0, slotHeights, 0, slotHeights.length);
+            for (var i = 0; i < rowThreshFact.length; i++) {
+                System.arraycopy(Vp9RtEncoder.this.rowThreshFact[i], 0, rowThreshFact[i], 0, rowThreshFact[i].length);
+            }
+            for (var i = 0; i < frameContexts.length; i++) {
+                frameContexts[i].copyFrom(Vp9RtEncoder.this.frameContexts[i]);
+            }
+            for (var i = 0; i < layerRc.length && temporalLayers > 1; i++) {
+                layerRc[i] = Vp9RtEncoder.this.layerRc[i].clone();
+            }
+            rc = Vp9RtEncoder.this.rc.clone();
+            cr = Vp9RtEncoder.this.cr.clone();
+            if (cyclicRefreshEnabled) {
+                System.arraycopy(cr.map, 0, crMap, 0, crMap.length);
+                System.arraycopy(cr.lastCodedQMap, 0, crLastCodedQMap, 0, crLastCodedQMap.length);
+            }
+            noise = Vp9RtEncoder.this.noise.clone();
+            costs = Vp9RtEncoder.this.costs;
+            skipEncodeFrame = sf.skipEncodeFrame;
+            source = Vp9RtEncoder.this.source;
+            lastSource = Vp9RtEncoder.this.lastSource;
+            prevFrameMvs = Vp9RtEncoder.this.prevFrameMvs;
+            mvCostRow = Vp9RtEncoder.this.mvCostRow;
+            mvCostCol = Vp9RtEncoder.this.mvCostCol;
+            segEnabled = Vp9RtEncoder.this.segEnabled;
+            segUpdateMap = Vp9RtEncoder.this.segUpdateMap;
+            segUpdateData = Vp9RtEncoder.this.segUpdateData;
+            referenceMode = Vp9RtEncoder.this.referenceMode;
+            errorResilient = Vp9RtEncoder.this.errorResilient;
+            framerate = Vp9RtEncoder.this.framerate;
+            firstTimeStamp = Vp9RtEncoder.this.firstTimeStamp;
+            lastTimeStampSeen = Vp9RtEncoder.this.lastTimeStampSeen;
+            lastEndTimeStampSeen = Vp9RtEncoder.this.lastEndTimeStampSeen;
+            currentFrame = Vp9RtEncoder.this.currentFrame;
+            keyFrame = Vp9RtEncoder.this.keyFrame;
+            lastKeyFrame = Vp9RtEncoder.this.lastKeyFrame;
+            baseQindex = Vp9RtEncoder.this.baseQindex;
+            txMode = Vp9RtEncoder.this.txMode;
+            lossless = Vp9RtEncoder.this.lossless;
+            interpFilter = Vp9RtEncoder.this.interpFilter;
+            allowHp = Vp9RtEncoder.this.allowHp;
+            refreshLast = Vp9RtEncoder.this.refreshLast;
+            refreshGolden = Vp9RtEncoder.this.refreshGolden;
+            refreshAlt = Vp9RtEncoder.this.refreshAlt;
+            refreshMask = Vp9RtEncoder.this.refreshMask;
+            refFrameFlags = Vp9RtEncoder.this.refFrameFlags;
+            frameContextIdx = Vp9RtEncoder.this.frameContextIdx;
+            refreshFrameContext = Vp9RtEncoder.this.refreshFrameContext;
+            filterLevel = Vp9RtEncoder.this.filterLevel;
+            lfDeltaUpdate = Vp9RtEncoder.this.lfDeltaUpdate;
+            useSkinDetection = Vp9RtEncoder.this.useSkinDetection;
+            temporalLayerId = Vp9RtEncoder.this.temporalLayerId;
+            nonReferenceFrame = Vp9RtEncoder.this.nonReferenceFrame;
+            showFrame = Vp9RtEncoder.this.showFrame;
+            lastShowFrame = Vp9RtEncoder.this.lastShowFrame;
+            srcFrameAltRef = Vp9RtEncoder.this.srcFrameAltRef;
+            framesSinceGolden = Vp9RtEncoder.this.framesSinceGolden;
+            maxMvMagnitude = Vp9RtEncoder.this.maxMvMagnitude;
+            lastFrameDropped = Vp9RtEncoder.this.lastFrameDropped;
+            lastQuantizer = Vp9RtEncoder.this.lastQuantizer;
+            lastFrameKey = Vp9RtEncoder.this.lastFrameKey;
+            anyFrameCoded = Vp9RtEncoder.this.anyFrameCoded;
+            nextRefFrameFlags = Vp9RtEncoder.this.nextRefFrameFlags;
+            codedFrames = Vp9RtEncoder.this.codedFrames;
+            frameInLayer = Vp9RtEncoder.this.frameInLayer;
+            currentSuperframe = Vp9RtEncoder.this.currentSuperframe;
+            lastFilterLevel = Vp9RtEncoder.this.lastFilterLevel;
+        }
+
+        private void restore() {
+            System.arraycopy(slots, 0, Vp9RtEncoder.this.slots, 0, slots.length);
+            System.arraycopy(refSlot, 0, Vp9RtEncoder.this.refSlot, 0, refSlot.length);
+            System.arraycopy(segmentationMap, 0, Vp9RtEncoder.this.segmentationMap, 0, segmentationMap.length);
+            System.arraycopy(lastSegMap, 0, Vp9RtEncoder.this.lastSegMap, 0, lastSegMap.length);
+            System.arraycopy(segAltQEnabled, 0, Vp9RtEncoder.this.segAltQEnabled, 0, segAltQEnabled.length);
+            System.arraycopy(segAltQ, 0, Vp9RtEncoder.this.segAltQ, 0, segAltQ.length);
+            System.arraycopy(signBias, 0, Vp9RtEncoder.this.signBias, 0, signBias.length);
+            System.arraycopy(prevPartition, 0, Vp9RtEncoder.this.prevPartition, 0, prevPartition.length);
+            System.arraycopy(prevSegmentId, 0, Vp9RtEncoder.this.prevSegmentId, 0, prevSegmentId.length);
+            System.arraycopy(prevVarianceLow, 0, Vp9RtEncoder.this.prevVarianceLow, 0, prevVarianceLow.length);
+            System.arraycopy(copiedFrameCnt, 0, Vp9RtEncoder.this.copiedFrameCnt, 0, copiedFrameCnt.length);
+            System.arraycopy(contentStateSbFd, 0, Vp9RtEncoder.this.contentStateSbFd, 0, contentStateSbFd.length);
+            System.arraycopy(consecZeroMv, 0, Vp9RtEncoder.this.consecZeroMv, 0, consecZeroMv.length);
+            System.arraycopy(lfRefDeltas, 0, Vp9RtEncoder.this.lfRefDeltas, 0, lfRefDeltas.length);
+            System.arraycopy(lfModeDeltas, 0, Vp9RtEncoder.this.lfModeDeltas, 0, lfModeDeltas.length);
+            System.arraycopy(lfLastRefDeltas, 0, Vp9RtEncoder.this.lfLastRefDeltas, 0, lfLastRefDeltas.length);
+            System.arraycopy(lfLastModeDeltas, 0, Vp9RtEncoder.this.lfLastModeDeltas, 0, lfLastModeDeltas.length);
+            System.arraycopy(layerTarget, 0, Vp9RtEncoder.this.layerTarget, 0, layerTarget.length);
+            System.arraycopy(layerFramerate, 0, Vp9RtEncoder.this.layerFramerate, 0, layerFramerate.length);
+            System.arraycopy(layerAvgFrameSize, 0, Vp9RtEncoder.this.layerAvgFrameSize, 0, layerAvgFrameSize.length);
+            System.arraycopy(slotWidths, 0, Vp9RtEncoder.this.slotWidths, 0, slotWidths.length);
+            System.arraycopy(slotHeights, 0, Vp9RtEncoder.this.slotHeights, 0, slotHeights.length);
+            for (var i = 0; i < rowThreshFact.length; i++) {
+                System.arraycopy(rowThreshFact[i], 0, Vp9RtEncoder.this.rowThreshFact[i], 0, rowThreshFact[i].length);
+            }
+            for (var i = 0; i < frameContexts.length; i++) {
+                Vp9RtEncoder.this.frameContexts[i].copyFrom(frameContexts[i]);
+            }
+            for (var i = 0; i < layerRc.length && temporalLayers > 1; i++) {
+                Vp9RtEncoder.this.layerRc[i] = layerRc[i];
+            }
+            Vp9RtEncoder.this.rc = rc;
+            Vp9RtEncoder.this.cr = cr;
+            if (cyclicRefreshEnabled) {
+                System.arraycopy(crMap, 0, cr.map, 0, crMap.length);
+                System.arraycopy(crLastCodedQMap, 0, cr.lastCodedQMap, 0, crLastCodedQMap.length);
+            }
+            Vp9RtEncoder.this.noise = noise;
+            if (costs != Vp9RtEncoder.this.costs) {
+                Vp9RtEncoder.this.costs = costs;
+                rebuildCosts();
+            }
+            sf.skipEncodeFrame = skipEncodeFrame;
+            Vp9RtEncoder.this.source = source;
+            Vp9RtEncoder.this.lastSource = lastSource;
+            Vp9RtEncoder.this.prevFrameMvs = prevFrameMvs;
+            Vp9RtEncoder.this.mvCostRow = mvCostRow;
+            Vp9RtEncoder.this.mvCostCol = mvCostCol;
+            Vp9RtEncoder.this.segEnabled = segEnabled;
+            Vp9RtEncoder.this.segUpdateMap = segUpdateMap;
+            Vp9RtEncoder.this.segUpdateData = segUpdateData;
+            Vp9RtEncoder.this.referenceMode = referenceMode;
+            Vp9RtEncoder.this.errorResilient = errorResilient;
+            Vp9RtEncoder.this.framerate = framerate;
+            Vp9RtEncoder.this.firstTimeStamp = firstTimeStamp;
+            Vp9RtEncoder.this.lastTimeStampSeen = lastTimeStampSeen;
+            Vp9RtEncoder.this.lastEndTimeStampSeen = lastEndTimeStampSeen;
+            Vp9RtEncoder.this.currentFrame = currentFrame;
+            Vp9RtEncoder.this.keyFrame = keyFrame;
+            Vp9RtEncoder.this.lastKeyFrame = lastKeyFrame;
+            Vp9RtEncoder.this.baseQindex = baseQindex;
+            Vp9RtEncoder.this.txMode = txMode;
+            Vp9RtEncoder.this.lossless = lossless;
+            Vp9RtEncoder.this.interpFilter = interpFilter;
+            Vp9RtEncoder.this.allowHp = allowHp;
+            Vp9RtEncoder.this.refreshLast = refreshLast;
+            Vp9RtEncoder.this.refreshGolden = refreshGolden;
+            Vp9RtEncoder.this.refreshAlt = refreshAlt;
+            Vp9RtEncoder.this.refreshMask = refreshMask;
+            Vp9RtEncoder.this.refFrameFlags = refFrameFlags;
+            Vp9RtEncoder.this.frameContextIdx = frameContextIdx;
+            Vp9RtEncoder.this.refreshFrameContext = refreshFrameContext;
+            Vp9RtEncoder.this.filterLevel = filterLevel;
+            Vp9RtEncoder.this.lfDeltaUpdate = lfDeltaUpdate;
+            Vp9RtEncoder.this.useSkinDetection = useSkinDetection;
+            Vp9RtEncoder.this.temporalLayerId = temporalLayerId;
+            Vp9RtEncoder.this.nonReferenceFrame = nonReferenceFrame;
+            Vp9RtEncoder.this.showFrame = showFrame;
+            Vp9RtEncoder.this.lastShowFrame = lastShowFrame;
+            Vp9RtEncoder.this.srcFrameAltRef = srcFrameAltRef;
+            Vp9RtEncoder.this.framesSinceGolden = framesSinceGolden;
+            Vp9RtEncoder.this.maxMvMagnitude = maxMvMagnitude;
+            Vp9RtEncoder.this.lastFrameDropped = lastFrameDropped;
+            Vp9RtEncoder.this.lastQuantizer = lastQuantizer;
+            Vp9RtEncoder.this.lastFrameKey = lastFrameKey;
+            Vp9RtEncoder.this.anyFrameCoded = anyFrameCoded;
+            Vp9RtEncoder.this.nextRefFrameFlags = nextRefFrameFlags;
+            Vp9RtEncoder.this.codedFrames = codedFrames;
+            Vp9RtEncoder.this.frameInLayer = frameInLayer;
+            Vp9RtEncoder.this.currentSuperframe = currentSuperframe;
+            Vp9RtEncoder.this.lastFilterLevel = lastFilterLevel;
+        }
     }
 }

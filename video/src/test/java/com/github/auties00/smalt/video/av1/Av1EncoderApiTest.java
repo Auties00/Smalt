@@ -216,7 +216,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("the statistics count the frames and key frames and report the last quantizer index")
-        void stats() throws MediaException.LimitExceeded {
+        void stats() throws MediaException.LimitExceeded, InterruptedException {
             var pictures = Vp9TestVideo.synthesize(64, 48, 3);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 for (var i = 0; i < pictures.size(); i++) {
@@ -271,7 +271,7 @@ class Av1EncoderApiTest {
         @ValueSource(strings = {"matrix", "range"})
         @DisplayName("a 4:2:0 picture of another matrix or range is converted to the options' color before coding")
         void convertsColor(String mismatch) throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var source = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var color = mismatch.equals("matrix") ? ColorInfo.BT709_LIMITED
                     : ColorInfo.BT601_LIMITED.withRange(ColorRange.FULL);
@@ -287,7 +287,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("a frame whose timestamp does not follow the last one is rejected and leaves the clock")
-        void timestamps() throws MediaException.LimitExceeded {
+        void timestamps() throws MediaException.LimitExceeded, InterruptedException {
             var pictures = Vp9TestVideo.synthesize(64, 48, 2);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 encoder.encodeFrame(new VideoFrame(pictures.get(0), 3000, 3000, false));

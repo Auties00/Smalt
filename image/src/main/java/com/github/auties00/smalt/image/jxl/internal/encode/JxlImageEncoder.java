@@ -15,10 +15,10 @@ import com.github.auties00.smalt.image.jxl.internal.vardct.VarDctEncoder;
 import com.github.auties00.smalt.image.jxl.internal.frame.Splines;
 import com.github.auties00.smalt.image.jxl.internal.modular.ForwardTransforms;
 
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Encodes images to JPEG XL codestreams.
@@ -83,8 +83,9 @@ public final class JxlImageEncoder {
      * @param out the output
      * @param s the source
      * @param header the image header
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static void writeHeaders(JxlBitWriter out, Source s, ImageHeader header) {
+    public static void writeHeaders(JxlBitWriter out, Source s, ImageHeader header) throws InterruptedException {
         HeaderWriter.writeImageHeader(out, header);
         if (header.colorEncoding().wantIcc()) {
             IccWriter.write(out, s.icc());
@@ -129,9 +130,10 @@ public final class JxlImageEncoder {
      * @param header the image header
      * @param frame the frame fields; encoding, filters and group size are set here
      * @param effort the effort, from 1 to 10
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void writeLosslessFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                          int effort) {
+                                          int effort) throws InterruptedException {
         writeFrame(out, s, header, frame, Coding.plain(true, 1, effort));
     }
 
@@ -144,9 +146,10 @@ public final class JxlImageEncoder {
      * @param frame the frame fields; encoding and filters are set here
      * @param distance the Butteraugli distance target, above 0
      * @param effort the effort, from 1 to 10
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void writeLossyFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                       float distance, int effort) {
+                                       float distance, int effort) throws InterruptedException {
         writeFrame(out, s, header, frame, Coding.plain(false, distance, effort));
     }
 
@@ -158,9 +161,10 @@ public final class JxlImageEncoder {
      * @param header the image header, XYB-encoded exactly when the coding is lossy
      * @param frame the frame fields; encoding, flags, passes, filters and group size are set here
      * @param coding how the samples are coded
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void writeFrame(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                  Coding coding) {
+                                  Coding coding) throws InterruptedException {
         PatchDictionary patches = null;
         if (coding.patches() && frame.frameType == 0) {
             patches = PatchDictionary.find(s);
@@ -205,7 +209,8 @@ public final class JxlImageEncoder {
      * Writes the reference-only frame the patches of the next frame copy from, saved before the color transform
      * in {@link PatchDictionary#SLOT}: losslessly, as integer XYB samples in an XYB image.
      */
-    private static void writePatchFrame(JxlBitWriter out, Source atlas, ImageHeader header, int effort) {
+    private static void writePatchFrame(JxlBitWriter out, Source atlas, ImageHeader header, int effort)
+            throws InterruptedException {
         var frame = new HeaderWriter.Frame();
         frame.frameType = 2;
         frame.haveCrop = true;
@@ -236,7 +241,8 @@ public final class JxlImageEncoder {
      */
     private static void writeModularPlanes(JxlBitWriter out, List<int[]> color, List<int[]> extra, Source s,
                                            ImageHeader header, HeaderWriter.Frame frame, int effort,
-                                           Consumer<JxlBitWriter> lfGlobalPrefix) {
+                                           CheckedConsumer<JxlBitWriter, InterruptedException> lfGlobalPrefix)
+            throws InterruptedException {
         var channels = new ArrayList<ModularChannel>();
         var width = s.width();
         var height = s.height();
@@ -270,7 +276,7 @@ public final class JxlImageEncoder {
      * the coding asks for it.
      */
     private static void writeSqueezed(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                      Coding coding, PatchDictionary patches, boolean xyb) {
+                                      Coding coding, PatchDictionary patches, boolean xyb) throws InterruptedException {
         var width = s.width();
         var height = s.height();
         var channels = new ArrayList<ModularChannel>();
@@ -371,7 +377,7 @@ public final class JxlImageEncoder {
      * Writes the patches, splines and noise parameters the frame flags announce, in LF global order.
      */
     private static void writeFeatures(JxlBitWriter w, ImageHeader header, PatchDictionary patches, Splines splines,
-                                      HeaderWriter.Frame frame, Coding coding) {
+                                      HeaderWriter.Frame frame, Coding coding) throws InterruptedException {
         if (patches != null) {
             patches.write(header.extraChannels().size(), w);
         }
@@ -387,7 +393,7 @@ public final class JxlImageEncoder {
      * Codes a frame as a VarDCT frame in XYB; the extra channels are coded as modular channels of the same frame.
      */
     private static void writeVarDct(JxlBitWriter out, Source s, ImageHeader header, HeaderWriter.Frame frame,
-                                    Coding coding, PatchDictionary patches) {
+                                    Coding coding, PatchDictionary patches) throws InterruptedException {
         var width = s.width();
         var height = s.height();
         var distance = coding.distance();

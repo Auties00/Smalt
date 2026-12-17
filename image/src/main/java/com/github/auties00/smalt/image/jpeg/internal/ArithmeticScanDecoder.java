@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
 
@@ -237,7 +238,7 @@ final class ArithmeticScanDecoder {
      * @return the number of MCUs decoded while data of the scan remained
      */
     long decode(JpegScan scan, int[] dcLower, int[] dcUpper, int[] acThreshold, int restartInterval,
-                DecodeTarget target, boolean progressive) throws MediaException.Malformed {
+                DecodeTarget target, boolean progressive) throws MediaException.Malformed, InterruptedException {
         var components = scan.components.length;
         this.dcSlots = scan.dcSelectors;
         this.acSlots = scan.acSelectors;
@@ -282,6 +283,7 @@ final class ArithmeticScanDecoder {
         var window = pixels ? target.scanWindow(scan) : null;
         var lastRow = window == null ? scan.mcusHigh : window[3];
         for (var mcuY = 0; mcuY < lastRow; mcuY++) {
+            ParallelBands.checkStop();
             for (var mcuX = 0; mcuX < scan.mcusWide; mcuX++) {
                 if (restartInterval != 0) {
                     if (left == 0) {

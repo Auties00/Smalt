@@ -43,7 +43,7 @@ class ParallelScanTest {
         return picture;
     }
 
-    static Stream<Arguments> streams() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    static Stream<Arguments> streams() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var cases = Stream.<Arguments>builder();
         var formats = new ChromaFormat[]{ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.YUV444, ChromaFormat.MONOCHROME};
         for (var f = 0; f < formats.length; f++) {
@@ -77,7 +77,7 @@ class ParallelScanTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("streams")
     @DisplayName("parallel decoding equals the sequential coefficient decode at every size")
-    void equalsSequential(String name, byte[] jpeg) throws MediaException {
+    void equalsSequential(String name, byte[] jpeg) throws MediaException, InterruptedException {
         for (var shift = 0; shift <= 3; shift++) {
             JpegPlanes planes;
             try {

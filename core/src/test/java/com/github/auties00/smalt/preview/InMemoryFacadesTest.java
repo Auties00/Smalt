@@ -41,9 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Covers the {@code byte[]} forms of the entry points that read their whole input within the call: loudness,
  * silence and ReplayGain, waveforms, thumbnails, subtitles and the fast-start check. Each call goes through a helper
- * whose {@code throws} clause names only {@link MediaException} (or nothing), which proves at compile time that the
- * in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each result is
- * compared with the one of the {@link MediaSource} path, an input cut short fails as {@link MediaException.Malformed}
+ * whose {@code throws} clause names only {@link MediaException} and {@link InterruptedException}, which proves at
+ * compile time that the in-memory path does not declare {@link java.io.IOException}; each result is compared with the one of the {@link MediaSource} path, an input cut short fails as {@link MediaException.Malformed}
  * where the source path fails, and a presentation of many files (HLS, DASH) is refused.
  */
 @DisplayName("whole-input entry points in memory")
@@ -56,75 +55,75 @@ class InMemoryFacadesTest {
     private static final byte[] SUBRIP = ("1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:03,000 --> "
             + "00:00:04,000\nWorld\n\n").getBytes(StandardCharsets.UTF_8);
 
-    private static LoudnessStats measureInMemory(byte[] data) throws MediaException {
+    private static LoudnessStats measureInMemory(byte[] data) throws MediaException, InterruptedException {
         return Loudness.measure(data);
     }
 
-    private static LoudnessStats measureInMemory(byte[] data, LoudnessMeterOptions options) throws MediaException {
+    private static LoudnessStats measureInMemory(byte[] data, LoudnessMeterOptions options) throws MediaException, InterruptedException {
         return Loudness.measure(data, options);
     }
 
-    private static double gainInMemory(byte[] data, LoudnessNormalization normalization) throws MediaException {
+    private static double gainInMemory(byte[] data, LoudnessNormalization normalization) throws MediaException, InterruptedException {
         return Loudness.normalizationGainDb(data, normalization);
     }
 
-    private static List<SilenceRange> silenceInMemory(byte[] data) throws MediaException {
+    private static List<SilenceRange> silenceInMemory(byte[] data) throws MediaException, InterruptedException {
         return Loudness.detectSilence(data);
     }
 
     private static List<SilenceRange> silenceInMemory(byte[] data, SilenceDetectorOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return Loudness.detectSilence(data, options);
     }
 
-    private static ReplayGain replayGainInMemory(ReplayGainScanner scanner, byte[] data) throws MediaException {
+    private static ReplayGain replayGainInMemory(ReplayGainScanner scanner, byte[] data) throws MediaException, InterruptedException {
         return scanner.addTrack(data);
     }
 
-    private static Waveform waveformInMemory(byte[] data) throws MediaException {
+    private static Waveform waveformInMemory(byte[] data) throws MediaException, InterruptedException {
         return Waveform.measure(data);
     }
 
-    private static Waveform waveformInMemory(byte[] data, WaveformOptions options) throws MediaException {
+    private static Waveform waveformInMemory(byte[] data, WaveformOptions options) throws MediaException, InterruptedException {
         return Waveform.measure(data, options);
     }
 
-    private static Thumbnail thumbnailInMemory(byte[] data, long micros) throws MediaException {
+    private static Thumbnail thumbnailInMemory(byte[] data, long micros) throws MediaException, InterruptedException {
         return Thumbnails.at(data, micros);
     }
 
     private static Thumbnail thumbnailInMemory(byte[] data, long micros, ThumbnailOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return Thumbnails.at(data, micros, options);
     }
 
-    private static List<Thumbnail> evenlyInMemory(byte[] data, int count) throws MediaException {
+    private static List<Thumbnail> evenlyInMemory(byte[] data, int count) throws MediaException, InterruptedException {
         return Thumbnails.evenly(data, count);
     }
 
     private static List<Thumbnail> evenlyInMemory(byte[] data, int count, ThumbnailOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return Thumbnails.evenly(data, count, options);
     }
 
-    private static List<SubtitleCue> cuesInMemory(byte[] data) throws MediaException {
+    private static List<SubtitleCue> cuesInMemory(byte[] data) throws MediaException, InterruptedException {
         return Subtitles.read(data);
     }
 
-    private static List<SubtitleCue> cuesInMemory(byte[] data, SubtitleReaderOptions options) throws MediaException {
+    private static List<SubtitleCue> cuesInMemory(byte[] data, SubtitleReaderOptions options) throws MediaException, InterruptedException {
         return Subtitles.read(data, options);
     }
 
-    private static List<BitmapCue> bitmapsInMemory(byte[] data) throws MediaException {
+    private static List<BitmapCue> bitmapsInMemory(byte[] data) throws MediaException, InterruptedException {
         return Subtitles.readBitmaps(data);
     }
 
     private static List<BitmapCue> bitmapsInMemory(byte[] data, SubtitleReaderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return Subtitles.readBitmaps(data, options);
     }
 
-    private static boolean fastStartInMemory(byte[] data) {
+    private static boolean fastStartInMemory(byte[] data) throws InterruptedException {
         return Mp4Remuxer.isFastStart(data);
     }
 
@@ -261,6 +260,6 @@ class InMemoryFacadesTest {
      * An in-memory call of one of the entry points.
      */
     private interface Refusal {
-        Object call(byte[] data) throws MediaException;
+        Object call(byte[] data) throws MediaException, InterruptedException;
     }
 }

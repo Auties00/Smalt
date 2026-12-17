@@ -46,9 +46,10 @@ public final class MjpegReducer {
      * @throws MediaException.Unsupported if the frame uses a JPEG feature the decoder lacks
      * @throws MediaException.LimitExceeded if the frame exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public YuvPicture decode(byte[] data, int offset, int length)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var decoded = (YuvPicture) decoder.decodeFrame(data, offset, length);
         var width = decoded.width() & ~1;
         var height = decoded.height() & ~1;

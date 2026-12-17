@@ -158,7 +158,7 @@ class DolbyVisionReconstructionTest {
         @ParameterizedTest(name = "{0}x{1}, {2} bits, denominator {3}")
         @MethodSource("com.github.auties00.smalt.internal.dolbyvision.DolbyVisionReconstructionTest#shapes")
         @DisplayName("equals the pseudo-code of clause 5.4 exactly")
-        void exact(int width, int height, int depth, int bits) throws MediaException.Malformed {
+        void exact(int width, int height, int depth, int bits) throws Exception {
             var random = new SplittableRandom(width * 1009L + height * 31L + depth * 7L + bits);
             var composer = new DolbyVisionComposer();
             for (var round = 0; round < 4; round++) {
@@ -179,7 +179,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("gives the same samples with any thread count and when re-prepared")
-        void threads() throws MediaException.Malformed {
+        void threads() throws Exception {
             var random = new SplittableRandom(17);
             var mapping = randomMapping(random, 23, true);
             var base = randomBase(random, 640, 360);
@@ -202,7 +202,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("maps with the identity to the base layer scaled to the output depth")
-        void identity() throws MediaException.Malformed {
+        void identity() throws Exception {
             var identity = new DolbyVisionRpu.Piece(false, 1, new long[]{0, 1L << 23});
             var curve = new DolbyVisionRpu.Curve(new int[]{0, 1023}, new DolbyVisionRpu.Piece[]{identity});
             var mapping = new DolbyVisionRpu.Mapping(0, 23, false, new DolbyVisionRpu.Curve[]{curve, curve, curve});
@@ -220,7 +220,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("clamps a sample outside the pivots and takes the last piece at the last pivot")
-        void pivotClamp() throws MediaException.Malformed {
+        void pivotClamp() throws Exception {
             var piece = new DolbyVisionRpu.Piece(false, 1, new long[]{0, 1L << 23});
             var curve = new DolbyVisionRpu.Curve(new int[]{100, 900}, new DolbyVisionRpu.Piece[]{piece});
             var mapping = new DolbyVisionRpu.Mapping(0, 23, false, new DolbyVisionRpu.Curve[]{curve, curve, curve});
@@ -253,7 +253,7 @@ class DolbyVisionReconstructionTest {
     @DisplayName("color conversion")
     class Color {
         private static void assertConversion(DolbyVisionReference.Planes planes, int depth, short[] ycc, long[] offsets,
-                                             short[] lms, int threads) {
+                                             short[] lms, int threads) throws InterruptedException {
             var output = Yuv16Picture.allocate(planes.width(), planes.height(), ChromaFormat.YUV444, depth, false,
                     BASE_COLOR);
             var y = new short[planes.y().length];
@@ -293,7 +293,7 @@ class DolbyVisionReconstructionTest {
         @ParameterizedTest(name = "{0}x{1}, {2} bits")
         @CsvSource({"1,1,12", "2,2,10", "3,5,12", "16,9,12", "17,17,14", "64,36,12", "127,33,10"})
         @DisplayName("agrees with the double precision equations within one code on random pictures")
-        void random(int width, int height, int depth) {
+        void random(int width, int height, int depth) throws Exception {
             var random = new SplittableRandom(width * 131L + height + depth);
             var planes = random(random, width, height, depth);
             assertConversion(planes, depth, DolbyVisionRpus.IPT_PQ_C2_YCC_TO_RGB, DolbyVisionRpus.IPT_PQ_C2_OFFSET,
@@ -306,7 +306,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("agrees on every luma code of a dark and a bright flat picture, where the curves bend most")
-        void ramp() {
+        void ramp() throws Exception {
             var depth = 12;
             var width = 4096;
             var y = new int[width * 2];
@@ -325,7 +325,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("keeps the neutral axis of IPT-PQ-c2 neutral with its intensity as the PQ code")
-        void neutral() {
+        void neutral() throws Exception {
             var picture = Yuv16Picture.allocate(1024, 2, ChromaFormat.YUV444, 12, false, BASE_COLOR);
             var y = new short[1024 * 2];
             var cb = new short[512];
@@ -347,7 +347,7 @@ class DolbyVisionReconstructionTest {
 
         @Test
         @DisplayName("writes 8-bit pictures from the same values")
-        void narrow() {
+        void narrow() throws Exception {
             var random = new SplittableRandom(23);
             var planes = random(random, 32, 18, 12);
             var ycc = DolbyVisionRpus.IPT_PQ_C2_YCC_TO_RGB;

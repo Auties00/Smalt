@@ -41,7 +41,7 @@ public class LosslessStageBenchmark {
     final EntropyMath.Stats stats = new EntropyMath.Stats();
 
     @Setup(Level.Trial)
-    public void setup() throws IOException {
+    public void setup() throws IOException, InterruptedException {
         var picture = StickerFixtures.still(input);
         argb = new int[512 * 512];
         for (var i = 0; i < argb.length; i++) {
@@ -56,37 +56,37 @@ public class LosslessStageBenchmark {
     }
 
     @Benchmark
-    public HashChain hashChain() {
+    public HashChain hashChain() throws Exception {
         chain.fill(32, argb, 512, 512, false);
         return chain;
     }
 
     @Benchmark
-    public BackwardRefs lz77() {
+    public BackwardRefs lz77() throws Exception {
         BackwardReferences.lz77(512, 512, argb, 0, chain, out);
         return out;
     }
 
     @Benchmark
-    public BackwardRefs lz77Box() {
+    public BackwardRefs lz77Box() throws Exception {
         BackwardReferences.lz77Box(512, 512, argb, 0, chain, boxChain, out);
         return out;
     }
 
     @Benchmark
-    public BackwardRefs traceBackwards() {
+    public BackwardRefs traceBackwards() throws Exception {
         TraceBackwards.run(512, 512, argb, 0, chain, refs, out);
         return out;
     }
 
     @Benchmark
-    public BackwardRefs traceBackwardsCache() {
+    public BackwardRefs traceBackwardsCache() throws Exception {
         TraceBackwards.run(512, 512, argb, 6, chain, refs, out);
         return out;
     }
 
     @Benchmark
-    public int cacheSize() {
+    public int cacheSize() throws Exception {
         return BackwardReferences.calculateBestCacheSize(argb, 32, refs, BackwardReferences.MAX_COLOR_CACHE_BITS, stats);
     }
 }

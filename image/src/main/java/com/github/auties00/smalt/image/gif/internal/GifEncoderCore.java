@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.quantize.MedianCut;
 import com.github.auties00.smalt.internal.quantize.NeuQuant;
 import com.github.auties00.smalt.internal.quantize.Palette;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -238,9 +239,10 @@ public final class GifEncoderCore {
      * @throws MediaException.Unsupported.Feature if lossless coding is requested and the frame has
      *                                    translucent pixels or too many colors
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void add(byte[] pixels, int stride, boolean hasAlpha, int delay) throws MediaException.Unsupported.Feature,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         classify(pixels, stride, hasAlpha, incoming);
         if (!hasPending) {
             swapIncoming();
@@ -260,21 +262,29 @@ public final class GifEncoderCore {
     }
 
     /**
-     * Writes the pending frame and the trailer and returns the datastream.
+     * Writes the pending frame and the trailer and returns the datastream. The encoder keeps the state it had, so a
+     * call that fails can be made again.
      *
      * @return the GIF datastream
      * @throws IllegalStateException      if no frame was added
      * @throws MediaException.Unsupported.Feature if lossless coding is requested and the last frame
      *                                    cannot be coded exactly
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
+    public byte[] finish()
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, InterruptedException {
         if (!hasPending) {
             throw new IllegalStateException("no frame was added");
         }
-        write(pending, base, left, top, right, bottom, DISPOSE_NONE, pendingDelay, true);
-        out.write(0x3B);
-        return out.toByteArray();
+        var mark = mark();
+        try {
+            write(pending, base, left, top, right, bottom, DISPOSE_NONE, pendingDelay, true);
+            out.write(0x3B);
+            return out.toByteArray();
+        } finally {
+            reset(mark);
+        }
     }
 
     /**
@@ -283,7 +293,8 @@ public final class GifEncoderCore {
      *
      * @param delay the delay of the incoming frame
      */
-    private void advance(int delay) throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
+    private void advance(int delay)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, InterruptedException {
         var next = incoming;
         var previous = pending;
         var noneLeft = width;
@@ -297,6 +308,7 @@ public final class GifEncoderCore {
         var clearBottom = bottom;
         var unpaint = false;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             for (var x = 0; x < width; x++) {
                 var a = next[row + x];
@@ -323,6 +335,7 @@ public final class GifEncoderCore {
         var backBottom = 0;
         var backCount = 0L;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             var insideRows = y >= clearTop && y < clearBottom;
             for (var x = 0; x < width; x++) {
@@ -341,10 +354,20 @@ public final class GifEncoderCore {
         var clearGrowth = area(clearLeft, clearTop, clearRight, clearBottom) - area(left, top, right, bottom);
         var backCost = cost(backLeft, backTop, backRight, backBottom, backCount) + clearGrowth / 8.0;
         var background = unpaint || backCost < noneCost;
-        if (background) {
-            write(previous, base, clearLeft, clearTop, clearRight, clearBottom, DISPOSE_BACKGROUND, pendingDelay, false);
-        } else {
-            write(previous, base, left, top, right, bottom, DISPOSE_NONE, pendingDelay, false);
+        var mark = mark();
+        var written = false;
+        try {
+            if (background) {
+                write(previous, base, clearLeft, clearTop, clearRight, clearBottom, DISPOSE_BACKGROUND, pendingDelay,
+                        false);
+            } else {
+                write(previous, base, left, top, right, bottom, DISPOSE_NONE, pendingDelay, false);
+            }
+            written = true;
+        } finally {
+            if (!written) {
+                reset(mark);
+            }
         }
         var recycled = base;
         base = previous;
@@ -429,12 +452,14 @@ public final class GifEncoderCore {
      * @param target   the canvas: a color with alpha byte 255 for each opaque pixel, 0 for each
      *                 transparent one
      * @throws MediaException.Unsupported.Feature if lossless coding is requested and a pixel is translucent
+     * @throws InterruptedException if the thread is interrupted
      */
     private void classify(byte[] pixels, int stride, boolean hasAlpha, int[] target)
-            throws MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, InterruptedException {
         var threshold = hasAlpha ? options.alphaThreshold() : 0;
         var strict = hasAlpha && options.isLossless();
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var source = y * stride;
             var row = y * width;
             for (var x = 0; x < width; x++) {
@@ -447,6 +472,28 @@ public final class GifEncoderCore {
                 target[row + x] = alpha >= threshold ? pixel | 0xFF00_0000 : 0;
             }
         }
+    }
+
+    /**
+     * Returns what writing a frame changes, to go back to when it does not end.
+     *
+     * @return the state before the frame
+     */
+    private Mark mark() {
+        return new Mark(out.size(), started, animated, global, globalTransparent);
+    }
+
+    /**
+     * Goes back to the state before a frame.
+     *
+     * @param mark the state
+     */
+    private void reset(Mark mark) {
+        out.truncate(mark.size);
+        started = mark.started;
+        animated = mark.animated;
+        global = mark.global;
+        globalTransparent = mark.globalTransparent;
     }
 
     /**
@@ -465,7 +512,8 @@ public final class GifEncoderCore {
      * @param last    whether no frame follows
      */
     private void write(int[] frame, int[] under, int x0, int y0, int x1, int y1, int dispose, int delay,
-                       boolean last) throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded {
+                       boolean last)
+            throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, InterruptedException {
         var first = !started;
         if (first) {
             animated = !last;
@@ -480,6 +528,7 @@ public final class GifEncoderCore {
         }
         var emitCount = 0;
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             var row = (y0 + y) * width + x0;
             var target = y * w;
             for (var x = 0; x < w; x++) {
@@ -606,8 +655,9 @@ public final class GifEncoderCore {
      * @param count    the number of pixels
      * @param capacity the largest palette size
      * @return the palette entries, packed RGB
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int[] quantize(int count, int capacity) {
+    private int[] quantize(int count, int capacity) throws InterruptedException {
         return switch (options.method()) {
             case NEUQUANT -> NeuQuant.quantize(emitted, count, capacity, options.sampleFactor());
             case MEDIAN_CUT -> MedianCut.quantize(emitted, count, capacity);
@@ -720,5 +770,17 @@ public final class GifEncoderCore {
             }
         }
         return interlacedIndices;
+    }
+
+    /**
+     * What writing a frame changes.
+     *
+     * @param size the bytes written
+     * @param started whether the header is written
+     * @param animated whether the output has several frames
+     * @param global the global color table, or {@code null}
+     * @param globalTransparent the index of the transparent entry of the global color table, or -1
+     */
+    private record Mark(int size, boolean started, boolean animated, Palette global, int globalTransparent) {
     }
 }

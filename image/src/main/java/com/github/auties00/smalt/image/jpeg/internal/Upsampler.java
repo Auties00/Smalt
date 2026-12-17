@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Brings a subsampled component plane to the full picture resolution.
  *
@@ -38,9 +40,11 @@ public final class Upsampler {
      * @param height      the output height
      * @param fancy       whether the triangle filter may be used
      * @return the upsampled plane, {@code width} samples per row with a tight stride
+     * @throws InterruptedException if the call was interrupted
      */
     public static byte[] upsample(byte[] input, int inputStride, int inputWidth, int inputHeight, int h, int v,
-                                  int hMax, int vMax, int width, int height, boolean fancy) {
+                                  int hMax, int vMax, int width, int height, boolean fancy)
+                                          throws InterruptedException {
         var output = new byte[width * height];
         var integral = hMax % h == 0 && vMax % v == 0;
         var rx = hMax / h;
@@ -66,10 +70,13 @@ public final class Upsampler {
      * @param output      the output plane
      * @param width       the output width
      * @param height      the output height, equal to the input height
+     * @throws InterruptedException if the call was interrupted
      */
-    private static void h2v1(byte[] input, int inputStride, int inputWidth, byte[] output, int width, int height) {
+    private static void h2v1(byte[] input, int inputStride, int inputWidth, byte[] output, int width, int height)
+            throws InterruptedException {
         var row = new byte[inputWidth * 2];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var in = y * inputStride;
             var value = input[in] & 0xFF;
             row[0] = (byte) value;
@@ -97,10 +104,12 @@ public final class Upsampler {
      * @param output      the output plane
      * @param width       the output width
      * @param height      the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void h1v2(byte[] input, int inputStride, int inputWidth, int inputHeight, byte[] output,
-                             int width, int height) {
+                             int width, int height) throws InterruptedException {
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var near = y >> 1;
             var far = (y & 1) == 0 ? Math.max(near - 1, 0) : Math.min(near + 1, inputHeight - 1);
             var bias = (y & 1) == 0 ? 1 : 2;
@@ -124,11 +133,13 @@ public final class Upsampler {
      * @param output      the output plane
      * @param width       the output width
      * @param height      the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void h2v2(byte[] input, int inputStride, int inputWidth, int inputHeight, byte[] output,
-                             int width, int height) {
+                             int width, int height) throws InterruptedException {
         var row = new byte[inputWidth * 2];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var near = y >> 1;
             var far = (y & 1) == 0 ? Math.max(near - 1, 0) : Math.min(near + 1, inputHeight - 1);
             var a = near * inputStride;
@@ -167,14 +178,16 @@ public final class Upsampler {
      * @param output      the output plane
      * @param width       the output width
      * @param height      the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void nearest(byte[] input, int inputStride, int inputWidth, int inputHeight, int h, int v,
-                                int hMax, int vMax, byte[] output, int width, int height) {
+                                int hMax, int vMax, byte[] output, int width, int height) throws InterruptedException {
         var columns = new int[width];
         for (var x = 0; x < width; x++) {
             columns[x] = Math.min((int) ((long) x * h / hMax), inputWidth - 1);
         }
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var source = Math.min((int) ((long) y * v / vMax), inputHeight - 1) * inputStride;
             var out = y * width;
             for (var x = 0; x < width; x++) {
@@ -199,9 +212,11 @@ public final class Upsampler {
      * @param height the output height
      * @param fancy whether the triangle filter may be used
      * @return the upsampled plane, {@code width} samples per row with a tight stride
+     * @throws InterruptedException if the call was interrupted
      */
     public static short[] upsample(short[] input, int inputStride, int inputWidth, int inputHeight, int h, int v,
-                                   int hMax, int vMax, int width, int height, boolean fancy) {
+                                   int hMax, int vMax, int width, int height, boolean fancy)
+                                           throws InterruptedException {
         var output = new short[width * height];
         var integral = hMax % h == 0 && vMax % v == 0;
         var rx = hMax / h;
@@ -227,10 +242,13 @@ public final class Upsampler {
      * @param output the output plane
      * @param width the output width
      * @param height the output height, equal to the input height
+     * @throws InterruptedException if the call was interrupted
      */
-    private static void h2v1(short[] input, int inputStride, int inputWidth, short[] output, int width, int height) {
+    private static void h2v1(short[] input, int inputStride, int inputWidth, short[] output, int width, int height)
+            throws InterruptedException {
         var row = new short[inputWidth * 2];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var in = y * inputStride;
             int value = input[in];
             row[0] = (short) value;
@@ -258,10 +276,12 @@ public final class Upsampler {
      * @param output the output plane
      * @param width the output width
      * @param height the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void h1v2(short[] input, int inputStride, int inputWidth, int inputHeight, short[] output,
-                             int width, int height) {
+                             int width, int height) throws InterruptedException {
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var near = y >> 1;
             var far = (y & 1) == 0 ? Math.max(near - 1, 0) : Math.min(near + 1, inputHeight - 1);
             var bias = (y & 1) == 0 ? 1 : 2;
@@ -285,11 +305,13 @@ public final class Upsampler {
      * @param output the output plane
      * @param width the output width
      * @param height the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void h2v2(short[] input, int inputStride, int inputWidth, int inputHeight, short[] output,
-                             int width, int height) {
+                             int width, int height) throws InterruptedException {
         var row = new short[inputWidth * 2];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var near = y >> 1;
             var far = (y & 1) == 0 ? Math.max(near - 1, 0) : Math.min(near + 1, inputHeight - 1);
             var a = near * inputStride;
@@ -328,14 +350,16 @@ public final class Upsampler {
      * @param output the output plane
      * @param width the output width
      * @param height the output height
+     * @throws InterruptedException if the call was interrupted
      */
     private static void nearest(short[] input, int inputStride, int inputWidth, int inputHeight, int h, int v,
-                                int hMax, int vMax, short[] output, int width, int height) {
+                                int hMax, int vMax, short[] output, int width, int height) throws InterruptedException {
         var columns = new int[width];
         for (var x = 0; x < width; x++) {
             columns[x] = Math.min((int) ((long) x * h / hMax), inputWidth - 1);
         }
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var source = Math.min((int) ((long) y * v / vMax), inputHeight - 1) * inputStride;
             var out = y * width;
             for (var x = 0; x < width; x++) {

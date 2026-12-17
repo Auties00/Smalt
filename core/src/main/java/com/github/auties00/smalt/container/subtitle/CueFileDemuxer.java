@@ -178,7 +178,7 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @throws MediaException.Malformed if the source ends before its declared size
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow or than an
      * array can hold
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static String readText(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -195,7 +195,7 @@ abstract sealed class CueFileDemuxer implements Demuxer
      * @throws MediaException.Malformed if the source ends before its declared size
      * @throws MediaException.LimitExceeded if the file is larger than the limits allow or than an
      * array can hold
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static byte[] readBytes(MediaSource source, DemuxerOptions options) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {

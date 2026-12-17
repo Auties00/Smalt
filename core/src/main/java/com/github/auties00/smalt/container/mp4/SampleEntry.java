@@ -219,7 +219,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @throws MediaException.Unsupported if the first entry is encrypted with a scheme other than the Common
      * Encryption ones or stored in another file that no resolver supplies
      * @throws MediaException.LimitExceeded if the first entry's channel count exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static SampleEntry[] parseAll(BoxCursor stsd, int handler, MediaLimits limits,
                                   List<DataReferences.Entry> references, DataReferences external,
@@ -284,7 +284,7 @@ record SampleEntry(int format, Codec codec, byte[] config, int width, int height
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the samples are stored in another file that no resolver supplies
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static MediaSource dataSource(BoxCursor entry, List<DataReferences.Entry> references,
                                           DataReferences external) throws IOException, MediaException.Malformed,

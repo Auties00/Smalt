@@ -164,7 +164,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("a reset decoder keeps its complexity and decodes like a new one")
-        void resetKeepsNeuralMode() throws IOException, MediaException {
+        void resetKeepsNeuralMode() throws IOException, MediaException, InterruptedException {
             var packets = dredPackets();
             var options = OpusDecoderOptions.of(48000, 1).toBuilder().complexity(7).build();
             var used = new OpusDecoder(options);
@@ -201,7 +201,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("conceals with the deep PLC alone when the holder is empty")
-        void emptyHolder() throws IOException, MediaException {
+        void emptyHolder() throws IOException, MediaException, InterruptedException {
             var packets = dredPackets();
             var a = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
             var b = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
@@ -219,7 +219,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("survives corrupted redundancy with finite output")
-        void corrupt() throws IOException, MediaException {
+        void corrupt() throws IOException, MediaException, InterruptedException {
             var random = new Random(42);
             var source = firstDredPacket(200);
             var decoder = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(5).build());
@@ -289,7 +289,7 @@ class OpusDnnApiTest {
             return index >= 50 && index % 50 < 5;
         }
 
-        private static float[] decode(List<byte[]> packets, int complexity, int mode) throws MediaException {
+        private static float[] decode(List<byte[]> packets, int complexity, int mode) throws MediaException, InterruptedException {
             var decoder = new OpusDecoder(OpusDecoderOptions.of(48000, 1).toBuilder().complexity(complexity).build());
             var dred = new OpusDred();
             var out = new ArrayList<float[]>();
@@ -342,7 +342,7 @@ class OpusDnnApiTest {
 
         @Test
         @DisplayName("rebuilds bursts of lost speech closer to the lossless decode than the classic concealment")
-        void dredBeatsClassicConcealment() throws IOException, MediaException {
+        void dredBeatsClassicConcealment() throws IOException, MediaException, InterruptedException {
             var packets = dredPackets();
             var reference = decode(packets, 0, 0);
             var classic = decode(packets, 0, 1);

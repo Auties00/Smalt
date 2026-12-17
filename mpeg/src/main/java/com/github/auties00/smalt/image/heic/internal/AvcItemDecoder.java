@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.heic.internal;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalRecords;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.h264.internal.H264DecoderEngine;
 
@@ -51,7 +52,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) throws MediaException {
+    void configure(byte[] record) throws MediaException, InterruptedException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -69,10 +70,15 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException {
+    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
         engine.beginPacket(pts, duration);
         try {
-            forEachNal(data, engine::decodeNal);
+            forEachNal(data, (unit, offset, length) -> {
+                // the waits for the pictures in flight of a sequence answer an interrupt here, not inside the unit
+                engine.settle();
+                ParallelBands.checkStop();
+                engine.decodeNal(unit, offset, length);
+            });
         } catch (Throwable exception) {
             engine.abandonPacket();
             throw exception;
@@ -81,7 +87,10 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void flush() throws MediaException {
+    void flush() throws MediaException, InterruptedException {
+        engine.finishStream();
+        // the pictures in flight are decoded or waited for here, a macroblock row a unit
+        engine.settleAll();
         engine.flush();
     }
 

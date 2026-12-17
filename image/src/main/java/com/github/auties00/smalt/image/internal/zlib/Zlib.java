@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.internal.zlib;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
@@ -14,6 +16,11 @@ import java.util.zip.Inflater;
  * ancillary chunks. This class is thread-safe.
  */
 public final class Zlib {
+    /**
+     * The bytes compressed or decompressed between two checks for an interrupt.
+     */
+    private static final int PIECE = 1 << 18;
+
     /**
      * Prevents instantiation.
      */
@@ -48,6 +55,40 @@ public final class Zlib {
     }
 
     /**
+     * Compresses bytes as {@link #deflate} does, as a part of a call an interrupt may end: the bytes are passed to the
+     * compressor in pieces, with a check before each.
+     *
+     * @param data the bytes
+     * @param level the {@link Deflater} compression level
+     * @return the zlib stream
+     * @throws InterruptedException if the thread is interrupted
+     */
+    public static byte[] deflateInterruptibly(byte[] data, int level) throws InterruptedException {
+        var deflater = new Deflater(level);
+        try {
+            var output = new byte[Math.max(64, data.length / 4 + 64)];
+            var size = 0;
+            for (var from = 0; from < data.length; from += PIECE) {
+                ParallelBands.checkStop();
+                deflater.setInput(data, from, Math.min(PIECE, data.length - from));
+                var last = from >= data.length - PIECE;
+                if (last) {
+                    deflater.finish();
+                }
+                while (last ? !deflater.finished() : !deflater.needsInput()) {
+                    if (size == output.length) {
+                        output = Arrays.copyOf(output, (int) Math.min(Integer.MAX_VALUE - 16, output.length * 2L));
+                    }
+                    size += deflater.deflate(output, size, output.length - size);
+                }
+            }
+            return Arrays.copyOf(output, size);
+        } finally {
+            deflater.end();
+        }
+    }
+
+    /**
      * Decompresses a zlib stream whose output is expected to be small, giving up past a bound.
      *
      * @param data the array holding the stream
@@ -62,16 +103,35 @@ public final class Zlib {
     }
 
     /**
-     * Decompresses a zlib stream whose output size is known.
+     * Decompresses a zlib stream whose output size is known, as a part of a call an interrupt may end: with a check
+     * before each piece of the output.
      *
      * @param data the stream
      * @param size the size of the output in bytes
      * @return the output, or {@code null} when the stream is corrupt or does not decompress to
      * exactly {@code size} bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] inflate(byte[] data, int size) {
-        var output = inflate(data, 0, data.length, size, size);
-        return output == null || output.length != size ? null : output;
+    public static byte[] inflateInterruptibly(byte[] data, int size) throws InterruptedException {
+        var inflater = new Inflater();
+        try {
+            inflater.setInput(data);
+            var output = new byte[size];
+            var filled = 0;
+            while (filled < size) {
+                ParallelBands.checkStop();
+                var count = inflater.inflate(output, filled, Math.min(PIECE, size - filled));
+                if (count == 0) {
+                    return null;
+                }
+                filled += count;
+            }
+            return inflater.finished() || inflater.inflate(new byte[1]) == 0 && inflater.finished() ? output : null;
+        } catch (DataFormatException exception) {
+            return null;
+        } finally {
+            inflater.end();
+        }
     }
 
     /**

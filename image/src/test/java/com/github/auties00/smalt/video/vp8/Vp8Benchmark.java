@@ -102,17 +102,17 @@ public class Vp8Benchmark {
 
     @Benchmark
     public YuvPicture decodeWebp2048() throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded {
+            MediaException.LimitExceeded, InterruptedException {
         return Vp8.decodeKeyFrame(webpFrame, 0, webpFrame.length, MediaLimits.DEFAULT);
     }
 
     @Benchmark
-    public byte[] encode512() throws MediaException.CapacityExceeded {
+    public byte[] encode512() throws MediaException.CapacityExceeded, InterruptedException {
         return Vp8.encodeKeyFrame(picture512, Vp8KeyFrameSettings.quality(90));
     }
 
     @Benchmark
-    public byte[] encode2048() throws MediaException.CapacityExceeded {
+    public byte[] encode2048() throws MediaException.CapacityExceeded, InterruptedException {
         return Vp8.encodeKeyFrame(picture2048, Vp8KeyFrameSettings.quality(90));
     }
 }

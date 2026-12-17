@@ -114,8 +114,10 @@ final class AcStrategies {
      * @param mask the visual masking of every pixel, or {@code null} below effort 5
      * @param distance the distance target
      * @param effort the encoder effort, from 1 to 10
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void choose(VarDctEncoder e, float[][] xyb, float[] quant, float[] mask, float distance, int effort) {
+    static void choose(VarDctEncoder e, float[][] xyb, float[] quant, float[] mask, float distance, int effort)
+            throws InterruptedException {
         Arrays.fill(e.strategy, TransformType.DCT8);
         if (effort < 5 || quant == null) {
             return;
@@ -128,11 +130,12 @@ final class AcStrategies {
         // disjoint parts of the strategy map.
         var tilesY = (e.bh() + 7) / 8;
         var bands = ParallelBands.bands(tilesY, (long) e.bw() * e.bh() * 64 * 3 * 64);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var s = new AcStrategies(e, xyb, quant, mask, owner, distance);
             for (var ty = ParallelBands.start(band, bands, tilesY); ty < ParallelBands.start(band + 1, bands, tilesY);
                  ty++) {
                 for (var tx = 0; tx < (e.bw() + 7) / 8; tx++) {
+                    ParallelBands.checkStop();
                     s.processTile(tx * 8, ty * 8, Math.min(8, e.bw() - tx * 8), Math.min(8, e.bh() - ty * 8),
                             distance, effort);
                 }
@@ -148,12 +151,14 @@ final class AcStrategies {
      * @param w the width
      * @param h the height
      * @return the masking of every pixel
+     * @throws InterruptedException if the thread is interrupted
      */
-    static float[] mask1x1(float[] y, int w, int h) {
+    static float[] mask1x1(float[] y, int w, int h) throws InterruptedException {
         var raw = new float[w * h];
         var bands = ParallelBands.bands(h, (long) w * h * 32);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             for (var py = ParallelBands.start(band, bands, h); py < ParallelBands.start(band + 1, bands, h); py++) {
+                ParallelBands.checkStop();
                 var y1 = py > 0 ? py - 1 : py;
                 var y2 = py + 1 < h ? py + 1 : py;
                 for (var x = 0; x < w; x++) {
@@ -176,8 +181,9 @@ final class AcStrategies {
         var bigD = n * MASK1X1_FILTER[4];
         var l = n * MASK1X1_FILTER[3];
         var out = new float[w * h];
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             for (var py = ParallelBands.start(band, bands, h); py < ParallelBands.start(band + 1, bands, h); py++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < w; x++) {
                     out[py * w + x] = n * at(raw, w, h, x, py)
                             + r * (at(raw, w, h, x, py - 1) + at(raw, w, h, x, py + 1) + at(raw, w, h, x - 1, py)
