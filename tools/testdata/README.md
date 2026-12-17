@@ -71,9 +71,9 @@ and the ffmpeg builds in Actions cache entries of the default branch, which
 `.github/workflows/warm-caches.yml` fills (when these files change there, and daily) and every other branch
 restores; the `pkg/*` snapshot branches never save copies of their own, except of an entry whose inputs they
 changed (`.github/scripts/cache-policy.sh`). The test data itself is never cached: every job pulls the pinned
-artifacts. The local Maven repository of the test jobs is an entry of the same kind, filled by one job per runner that
-takes a test through the whole reactor (the `maven` job of `.github/workflows/oracle-tools.yml`) and only restored by
-the others (`.github/actions/maven-cache`).
+artifacts. The local Maven repository is an entry of the same kind, filled by one job per runner that resolves what
+every workflow and profile needs (the `maven` job of `.github/workflows/oracle-tools.yml`, which runs
+`.github/scripts/fill-maven-cache.sh`) and only restored by the others (`.github/actions/maven-cache`).
 
 ## Changing the data
 
