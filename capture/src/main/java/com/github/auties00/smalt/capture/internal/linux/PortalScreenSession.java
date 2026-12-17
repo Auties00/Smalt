@@ -49,8 +49,9 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * and the portal can provide it: embedded in the frames, or, when the portal offers only that, drawn here
  * from the buffers' metadata ({@link ScreenCastCursor}).
  *
- * <p>The cast ends when the compositor stops the stream (the monitor was unplugged, or the user
- * revoked the share): {@link #read()} then returns {@code null}.
+ * <p>The session manager must link the stream to the shared node and no other ({@link PipeWire#ONLY_TARGET}): its
+ * default video source would be another screen or the user's camera. The cast ends when the compositor stops the stream
+ * (the monitor was unplugged, or the user revoked the share): {@link #read()} then returns {@code null}.
  */
 final class PortalScreenSession implements VideoCaptureSession {
     /**
@@ -68,6 +69,17 @@ final class PortalScreenSession implements VideoCaptureSession {
      * How long the format negotiation may take.
      */
     private static final int FORMAT_TIMEOUT_SECONDS = 15;
+
+    /**
+     * How long the session manager may report the shared node missing: the compositor creates the node for the
+     * cast, and the session manager prepares it while the stream already connects.
+     */
+    private static final long NODE_TIMEOUT_NANOS = 3_000_000_000L;
+
+    /**
+     * The pause before the stream connects again to a node reported missing, in milliseconds.
+     */
+    private static final int NODE_RETRY_MILLIS = 50;
 
     /**
      * The {@code spa_video_format} ids offered, preferred first: {@code BGRx}, {@code BGRA},
@@ -151,19 +163,15 @@ final class PortalScreenSession implements VideoCaptureSession {
     private volatile SpaPod.VideoFormat format;
 
     /**
-     * The stream's last state; written by the loop's thread.
+     * Whether the stream failed or was disconnected; written by the loop's thread.
      */
-    private volatile int state = PipeWire.STATE_UNCONNECTED;
+    private volatile boolean ended;
 
     /**
-     * The error of a failed stream, or {@code null}; written by the loop's thread.
+     * The first error of the stream, or {@code null}; written by the loop's thread. The session manager removes a
+     * stream it reported an error to, which disconnects it.
      */
     private volatile String error;
-
-    /**
-     * Whether the stream reached the streaming state.
-     */
-    private volatile boolean streamed;
 
     /**
      * The exchange, or {@code null} until the format is known.
@@ -302,7 +310,6 @@ final class PortalScreenSession implements VideoCaptureSession {
         var dmaBuf = SpaPod.videoEnumFormat(FORMATS, cast.stream().width(), cast.stream().height(), fps,
                 new long[]{SpaPod.MODIFIER_LINEAR});
         var params = pods(arena, shared, dmaBuf);
-        var hook = arena.allocate(PipeWire.HOOK);
         PipeWire.lock(loop);
         try {
             context = PipeWire.contextNew(PipeWire.loopOf(loop));
@@ -314,34 +321,27 @@ final class PortalScreenSession implements VideoCaptureSession {
             if (core.equals(MemorySegment.NULL)) {
                 throw new CaptureException.DeviceFailure("pw_context_connect_fd", "cannot connect to PipeWire through the portal");
             }
-            stream = PipeWire.streamNew(core, "smalt-screen", "media.type=Video media.category=Capture media.role=Screen");
-            if (stream.equals(MemorySegment.NULL)) {
-                throw new CaptureException.DeviceFailure("pw_stream_new", "cannot create a PipeWire stream");
-            }
-            PipeWire.addListener(stream, hook, events);
-            var connected = PipeWire.connectStream(stream, cast.stream().node(), params, 2);
-            if (connected < 0) {
-                throw new CaptureException.DeviceFailure("pw_stream_connect", connected,
-                        "cannot connect to the shared PipeWire node (" + connected + ")");
-            }
             if (PipeWire.loopStart(loop) < 0) {
                 throw new CaptureException.DeviceFailure("pw_thread_loop_start", "cannot start the PipeWire loop");
             }
-            var deadline = System.nanoTime() + Duration.ofSeconds(FORMAT_TIMEOUT_SECONDS).toNanos();
-            while (format == null && state != PipeWire.STATE_ERROR) {
-                var left = (deadline - System.nanoTime()) / 1_000_000_000L;
-                if (left <= 0) {
-                    break;
+            var nodeDeadline = System.nanoTime() + NODE_TIMEOUT_NANOS;
+            connect(core, events, params);
+            while (format == null && ended && (error == null || PipeWire.targetMissing(error))
+                    && System.nanoTime() < nodeDeadline) {
+                PipeWire.streamDestroy(stream);
+                stream = MemorySegment.NULL;
+                PipeWire.unlock(loop);
+                try {
+                    Thread.sleep(NODE_RETRY_MILLIS);
+                } finally {
+                    PipeWire.lock(loop);
                 }
-                PipeWire.timedWait(loop, 1);
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
+                connect(core, events, params);
             }
             var negotiated = format;
-            if (negotiated == null) {
+            if (negotiated == null || ended) {
                 throw new CaptureException.DeviceFailure("pw_stream_connect", what + " did not negotiate a format: "
-                        + (state == PipeWire.STATE_ERROR ? "the stream failed: " + error
+                        + (error != null ? "the stream failed: " + error : ended ? "the stream was disconnected"
                         : "no format within " + FORMAT_TIMEOUT_SECONDS + " seconds"));
             }
             if (layout(negotiated.format()) == null || !negotiated.mappable()) {
@@ -363,6 +363,39 @@ final class PortalScreenSession implements VideoCaptureSession {
                     FramePacing.periodNanos(rate), System::nanoTime, originNanos);
         } finally {
             PipeWire.unlock(loop);
+        }
+    }
+
+    /**
+     * Connects a stream to the shared node and waits until it has a format or failed; called with the loop's lock held.
+     *
+     * @param core the connection
+     * @param events the stream's events
+     * @param params the formats offered
+     */
+    private void connect(MemorySegment core, MemorySegment events, MemorySegment params)
+            throws CaptureException.DeviceFailure, InterruptedException {
+        ended = false;
+        error = null;
+        var properties = "media.type=Video media.category=Capture media.role=Screen " + PipeWire.ONLY_TARGET;
+        var serial = cast.stream().serial();
+        stream = PipeWire.streamNew(core, "smalt-screen",
+                serial == 0 ? properties : properties + " target.object=" + Long.toUnsignedString(serial));
+        if (stream.equals(MemorySegment.NULL)) {
+            throw new CaptureException.DeviceFailure("pw_stream_new", "cannot create a PipeWire stream");
+        }
+        PipeWire.addListener(stream, arena.allocate(PipeWire.HOOK), events);
+        var connected = PipeWire.connectStream(stream, cast.stream().node(), params, 2);
+        if (connected < 0) {
+            throw new CaptureException.DeviceFailure("pw_stream_connect", connected,
+                    "cannot connect to the shared PipeWire node (" + connected + ")");
+        }
+        var deadline = System.nanoTime() + Duration.ofSeconds(FORMAT_TIMEOUT_SECONDS).toNanos();
+        while (format == null && !ended && System.nanoTime() < deadline) {
+            PipeWire.timedWait(loop, 1);
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
         }
     }
 
@@ -402,19 +435,19 @@ final class PortalScreenSession implements VideoCaptureSession {
      */
     private void onState(MemorySegment data, int old, int current, MemorySegment message) {
         try {
-            state = current;
-            if (current == PipeWire.STATE_ERROR) {
-                error = message.equals(MemorySegment.NULL) ? "unknown error" : message.reinterpret(4096).getString(0);
-                var target = exchange;
-                if (target != null) {
-                    target.fail(new CaptureException.DeviceFailure("pw_stream", "the screen cast failed: " + error));
+            if (current == PipeWire.STATE_ERROR || current == PipeWire.STATE_UNCONNECTED) {
+                var reason = PipeWire.errorMessage(current, message);
+                if (error == null) {
+                    error = reason;
                 }
-            } else if (current == PipeWire.STATE_STREAMING) {
-                streamed = true;
-            } else if (current == PipeWire.STATE_UNCONNECTED && streamed) {
+                ended = true;
                 var target = exchange;
                 if (target != null) {
-                    target.finish();
+                    if (current == PipeWire.STATE_UNCONNECTED || PipeWire.targetMissing(reason)) {
+                        target.finish();
+                    } else {
+                        target.fail(new CaptureException.DeviceFailure("pw_stream", "the screen cast failed: " + reason));
+                    }
                 }
             }
             PipeWire.signal(loop);

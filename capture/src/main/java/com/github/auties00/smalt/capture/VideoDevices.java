@@ -31,7 +31,8 @@ import java.util.Optional;
  * caller can act on apart: it is gone ({@link CaptureException.DeviceUnavailable}), another application holds
  * it ({@link CaptureException.DeviceBusy}), the system or the user refused access, also by dismissing the
  * dialog that asks ({@link CaptureException.AccessDenied}), or the request cannot be served
- * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}.
+ * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}. A session
+ * never continues on another camera, screen or window than the one it was opened on, so it ends when that goes away.
  *
  * <p>Listing the cameras asks every camera for its modes, which on Windows activates each camera's media
  * source; {@link #defaultCamera()} and {@link #camera(String)} ask only the camera they return.
