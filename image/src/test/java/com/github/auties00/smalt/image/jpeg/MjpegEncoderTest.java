@@ -285,7 +285,8 @@ class MjpegEncoderTest {
     class Timing {
         @Test
         @DisplayName("stamps frames without timestamps at the nominal rate and keeps given ones")
-        void timestamps() throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+        void timestamps()
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new MjpegEncoder(16, 16, MjpegEncoderOptions.builder().frameRate(new Rational(25, 1))
                     .timeBase(new Rational(1, 1000)).build());
             var picture = MotionJpegTesting.pattern(16, 16, 0);

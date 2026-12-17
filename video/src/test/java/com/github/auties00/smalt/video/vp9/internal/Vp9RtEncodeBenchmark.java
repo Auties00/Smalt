@@ -72,7 +72,8 @@ public class Vp9RtEncodeBenchmark {
     }
 
     @Benchmark
-    public Object encodeFrame() throws InterruptedException {
+    public Object encodeFrame()
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var period = 2 * frames.size() - 2;
         var phase = (int) (pts % period);
         var picture = frames.get(phase < frames.size() ? phase : period - phase);
@@ -81,7 +82,8 @@ public class Vp9RtEncodeBenchmark {
 
     @Benchmark
     @Fork(value = 3, jvmArgsAppend = {"-Xmx2g", "--add-modules", "jdk.incubator.vector", "-Dsmalt.simd=false"})
-    public Object encodeFrameScalar() throws InterruptedException {
+    public Object encodeFrameScalar()
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         return encodeFrame();
     }
 }

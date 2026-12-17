@@ -195,7 +195,8 @@ class JpegChannelsTest {
 
         @Test
         @DisplayName("mutated and truncated CMYK streams decode to valid channel pictures or raise MediaException")
-        void robustness() throws IOException, MediaException.Malformed, InterruptedException {
+        void robustness()
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
             var cmyk = JpegStreamTest.fourComponents(new int[]{'C', 'M', 'Y', 'K'});
             cmyk.jfif = false;
             cmyk.adobeTransform = 0;

@@ -144,8 +144,10 @@ final class VideoWorkloads {
      *                {@code FASTER} speed on two tile columns, with the smaller and rectangular
      *                transforms of a low-bitrate stream
      * @return the packets
+     * @throws MediaException if the encoder fails
      */
-    private static List<Packet> av1Stream(int bitrate) throws MediaException.LimitExceeded, InterruptedException {
+    private static List<Packet> av1Stream(int bitrate)
+            throws MediaException, MediaException.LimitExceeded, InterruptedException {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).timeBase(TIME_BASE).build();
         var encoder = new Av1Encoder(WIDTH, HEIGHT, bitrate < BITRATE
                 ? options.toBuilder().speed(Av1EncoderSpeed.FASTER).threads(2).tileColumnsLog2(1).build() : options);
@@ -218,9 +220,10 @@ final class VideoWorkloads {
      * @param tileColumnsLog2 the base-2 logarithm of the tile columns, which a multi-threaded
      *                        decoder decodes in parallel
      * @return the packets
+     * @throws MediaException if the encoder fails
      */
     private static List<Packet> vp9Stream(int tileColumnsLog2)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException, MediaException.LimitExceeded, InterruptedException {
         var encoder = new Vp9Encoder(WIDTH, HEIGHT, Vp9EncoderOptions.forRealtime().toBuilder()
                 .timeBase(TIME_BASE).bitrate(BITRATE).tileColumnsLog2(tileColumnsLog2).build());
         return VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES));

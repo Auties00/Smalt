@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
+
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -85,8 +88,9 @@ public final class JpegBitWriter {
      * written to this writer directly.
      *
      * @param raw the writer without stuffing
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    void appendRaw(JpegBitWriter raw) {
+    void appendRaw(JpegBitWriter raw) throws MediaException.CapacityExceeded {
         var data = raw.buffer;
         for (var i = 0; i < raw.size; i += 8) {
             var word = (long) LONG_BE.get(data, i);
@@ -109,8 +113,9 @@ public final class JpegBitWriter {
      *
      * @param value the field, right-aligned, with no bit set above {@code length}
      * @param length the number of bits, from 0 to 32
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void put(int value, int length) {
+    public void put(int value, int length) throws MediaException.CapacityExceeded {
         if (length < free) {
             bits = (bits << length) | (value & 0xFFFFFFFFL);
             free -= length;
@@ -134,8 +139,10 @@ public final class JpegBitWriter {
      * @param values the stored values
      * @param start the index in {@code values} of the block's DC difference
      * @return the index in {@code values} just after the block
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public int writeStoredBlock(HuffmanEncodingTable dc, HuffmanEncodingTable ac, long mask, short[] values, int start) {
+    public int writeStoredBlock(HuffmanEncodingTable dc, HuffmanEncodingTable ac, long mask, short[] values, int start)
+            throws MediaException.CapacityExceeded {
         var bits = this.bits;
         var free = this.free;
         int diff = values[start];
@@ -213,8 +220,9 @@ public final class JpegBitWriter {
      * Writes 64 completed bits.
      *
      * @param word the bits
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void flushWord(long word) {
+    private void flushWord(long word) throws MediaException.CapacityExceeded {
         ensure(16);
         if (!stuffing) {
             LONG_BE.set(buffer, size, word);
@@ -240,7 +248,7 @@ public final class JpegBitWriter {
      * Writes the pending bits, padding the last partial byte with one bits, and leaves the writer
      * byte-aligned.
      */
-    public void flushBits() {
+    public void flushBits() throws MediaException.CapacityExceeded {
         var valid = 64 - free;
         ensure(16);
         while (valid >= 8) {
@@ -266,8 +274,9 @@ public final class JpegBitWriter {
      * Writes one byte without stuffing; the writer must be byte-aligned.
      *
      * @param value the byte; bits above 8 are ignored
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeByte(int value) {
+    public void writeByte(int value) throws MediaException.CapacityExceeded {
         ensure(1);
         buffer[size++] = (byte) value;
     }
@@ -276,8 +285,9 @@ public final class JpegBitWriter {
      * Writes a big-endian 16-bit value without stuffing; the writer must be byte-aligned.
      *
      * @param value the value; bits above 16 are ignored
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeShort(int value) {
+    public void writeShort(int value) throws MediaException.CapacityExceeded {
         ensure(2);
         buffer[size++] = (byte) (value >>> 8);
         buffer[size++] = (byte) value;
@@ -287,8 +297,9 @@ public final class JpegBitWriter {
      * Writes a marker, {@code 0xFF} followed by its code; the writer must be byte-aligned.
      *
      * @param code the marker code
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeMarker(int code) {
+    public void writeMarker(int code) throws MediaException.CapacityExceeded {
         ensure(2);
         buffer[size++] = (byte) 0xFF;
         buffer[size++] = (byte) code;
@@ -298,8 +309,9 @@ public final class JpegBitWriter {
      * Writes bytes without stuffing; the writer must be byte-aligned.
      *
      * @param data the bytes
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeBytes(byte[] data) {
+    public void writeBytes(byte[] data) throws MediaException.CapacityExceeded {
         ensure(data.length);
         System.arraycopy(data, 0, buffer, size, data.length);
         size += data.length;
@@ -311,8 +323,9 @@ public final class JpegBitWriter {
      * @param slot the table slot, from 0 to 3
      * @param table the 64 quantizer values in natural order
      * @param sixteenBit whether the values are written on 16 bits rather than 8
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeDqt(int slot, int[] table, boolean sixteenBit) {
+    public void writeDqt(int slot, int[] table, boolean sixteenBit) throws MediaException.CapacityExceeded {
         writeMarker(0xDB);
         writeShort(2 + 1 + (sixteenBit ? 128 : 64));
         writeByte(slot | (sixteenBit ? 0x10 : 0));
@@ -331,8 +344,9 @@ public final class JpegBitWriter {
      * @param classAndSlot the table class and slot, {@code (class << 4) | slot}, class 0 for DC and
      * 1 for AC
      * @param spec the table
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeDht(int classAndSlot, HuffmanSpec spec) {
+    public void writeDht(int classAndSlot, HuffmanSpec spec) throws MediaException.CapacityExceeded {
         writeMarker(0xC4);
         writeShort(2 + 1 + 16 + spec.size());
         writeByte(classAndSlot);
@@ -348,8 +362,9 @@ public final class JpegBitWriter {
      * Writes a DRI segment; the writer must be byte-aligned.
      *
      * @param interval the restart interval in MCUs, from 0 to 65535
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public void writeDri(int interval) {
+    public void writeDri(int interval) throws MediaException.CapacityExceeded {
         writeMarker(0xDD);
         writeShort(4);
         writeShort(interval);
@@ -359,17 +374,14 @@ public final class JpegBitWriter {
      * Grows the buffer so that at least {@code bytes} more bytes fit.
      *
      * @param bytes the number of bytes about to be written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void ensure(int bytes) {
-        if (size + bytes > buffer.length) {
-            var grown = Math.max((long) buffer.length * 2, (long) size + bytes);
-            if (grown > Integer.MAX_VALUE - 16) {
-                grown = Integer.MAX_VALUE - 16;
-                if (grown < (long) size + bytes) {
-                    throw new IllegalStateException("JPEG output exceeds the largest Java array");
-                }
-            }
-            buffer = Arrays.copyOf(buffer, (int) grown);
+    private void ensure(int bytes) throws MediaException.CapacityExceeded {
+        if (bytes > buffer.length - size) {
+            var needed = (long) size + bytes;
+            LimitChecks.checkCapacity(needed, "JPEG image");
+            buffer = Arrays.copyOf(buffer,
+                    (int) Math.max(needed, Math.min(buffer.length * 2L, LimitChecks.MAX_ARRAY_BYTES)));
         }
     }
 

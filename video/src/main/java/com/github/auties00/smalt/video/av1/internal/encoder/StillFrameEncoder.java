@@ -424,8 +424,9 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param planes the luma, U and V planes; the chroma planes are ignored for monochrome
      * @param strides the row stride of each plane
      * @return the OBUs
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(short[][] planes, int[] strides) throws InterruptedException {
+    public byte[] encode(short[][] planes, int[] strides) throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
         return encodeLoaded(true);
     }
@@ -437,8 +438,9 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param planes the luma, U and V planes; the chroma planes are ignored for monochrome
      * @param strides the row stride of each plane
      * @return the OBUs
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(byte[][] planes, int[] strides) throws InterruptedException {
+    public byte[] encode(byte[][] planes, int[] strides) throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
         return encodeLoaded(true);
     }
@@ -451,8 +453,10 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encodeKeyFrame(byte[][] planes, int[] strides, int orderHint) throws InterruptedException {
+    public byte[] encodeKeyFrame(byte[][] planes, int[] strides, int orderHint)
+            throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
         this.orderHint = orderHint;
         try {
@@ -471,8 +475,10 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encodeKeyFrame(short[][] planes, int[] strides, int orderHint) throws InterruptedException {
+    public byte[] encodeKeyFrame(short[][] planes, int[] strides, int orderHint)
+            throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
         this.orderHint = orderHint;
         try {
@@ -551,8 +557,10 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      *
      * @param withSequenceHeader whether the output starts with the sequence header OBU
      * @return the sequence header OBU, when requested, and the frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private byte[] encodeLoaded(boolean withSequenceHeader) throws InterruptedException {
+    private byte[] encodeLoaded(boolean withSequenceHeader)
+            throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation()) {
             hdr = buildHeader();
             setupFrame();
@@ -1068,8 +1076,9 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      *
      * @param withSequenceHeader whether the output starts with the sequence header OBU
      * @return the OBUs
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private byte[] assemble(boolean withSequenceHeader) {
+    private byte[] assemble(boolean withSequenceHeader) throws MediaException.CapacityExceeded {
         var cols = hdr.tilingCols;
         var nTiles = cols * hdr.tilingRows;
         var sizes = new int[nTiles];
@@ -1102,6 +1111,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
         }
         hdr.tilingUpdate = 0;
         hdr.tilingNBytes = ObuWriter.tileSizeBytes(maxSize);
+        ObuWriter.checkFrameSize(nTiles, sizes);
         parseBack(hdr);
         var w = headerWriter;
         StillHeaderWriter.frameHeader(w, seq, hdr);

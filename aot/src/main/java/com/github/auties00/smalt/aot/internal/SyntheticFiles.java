@@ -72,10 +72,15 @@ final class SyntheticFiles {
         }
         var video = new ArrayList<Packet>();
         var pts = 0L;
-        for (var picture : SyntheticVideo.natural(width, height, Math.max(1, (int) Math.round(seconds * FRAME_RATE)))) {
-            Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), video::add);
+        try {
+            for (var picture : SyntheticVideo.natural(width, height,
+                    Math.max(1, (int) Math.round(seconds * FRAME_RATE)))) {
+                Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), video::add);
+            }
+            Codecs.finish(encoder, video::add);
+        } catch (MediaException exception) {
+            throw new AssertionError("the synthetic pictures have the encoder's own format", exception);
         }
-        Codecs.finish(encoder, video::add);
         var videoTrack = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(encoder.timeBase())
                 .codecConfig(encoder.codecConfig().orElseThrow()).width(width).height(height)
                 .frameRate(new Rational(FRAME_RATE, 1)).build();

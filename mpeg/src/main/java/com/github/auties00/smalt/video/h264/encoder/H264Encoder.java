@@ -248,10 +248,13 @@ public final class H264Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link H264EncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         if (finishing) {
@@ -273,10 +276,11 @@ public final class H264Encoder implements VideoEncoder {
      * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
      * {@link #stats()} are those of the packet polled last.
      *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         var packet = packets.poll();
         if (packet == null && finishing) {
@@ -293,10 +297,11 @@ public final class H264Encoder implements VideoEncoder {
      * none. Later frames continue the stream.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         var packet = engine.flush();
         if (packet != null) {

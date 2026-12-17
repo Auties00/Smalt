@@ -382,7 +382,7 @@ class JpegEncodingTest {
         // of one MCU row. Without its COM segment the stream is exactly what the encoder writes for its samples.
         @Test
         @DisplayName("is what the arithmetic lossless encoder writes for its samples, byte for byte")
-        void reencoded() throws IOException, InterruptedException {
+        void reencoded() throws IOException, MediaException.CapacityExceeded, InterruptedException {
             var expected = withoutComments(entry("T83_process15/P1.JPG"));
             var layout = new FrameLayout(255, 257, 8, true, ColorSpace.CMYK, new int[]{200, 150, 100, 50},
                     new int[]{1, 1, 3, 1}, new int[]{1, 2, 1, 4}, new int[4], new int[]{0, 1, 2, 3});

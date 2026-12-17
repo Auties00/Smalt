@@ -260,9 +260,11 @@ class Av1EncoderScalabilityTest {
      * @param switchInterval the switch frame interval
      * @param temporal the number of temporal layers
      * @return the packets
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private static List<Packet> encode(List<? extends Picture> pictures, int from, int to, long bitrate, int switchInterval,
-                                       int temporal) throws MediaException.LimitExceeded, InterruptedException {
+                                       int temporal) throws Exception {
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).dropFrames(false)
                 .switchFrameInterval(switchInterval).temporalLayers(temporal).timeBase(TIME_BASE).build();
         var packets = new ArrayList<Packet>();

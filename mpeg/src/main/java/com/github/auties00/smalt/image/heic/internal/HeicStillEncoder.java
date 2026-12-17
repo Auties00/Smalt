@@ -245,6 +245,9 @@ public final class HeicStillEncoder {
             encoder.finish();
             return new Coded(encoder.poll().data(), encoder.codecConfig().orElseThrow(),
                     codedSize(picture.width(), format.shiftX()), codedSize(picture.height(), format.shiftY()));
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded exception) {
+            throw new AssertionError("the picture has the encoder's own format, and hevc and avc hold every picture of "
+                    + "their levels", exception);
         }
     }
 
@@ -308,7 +311,7 @@ public final class HeicStillEncoder {
      */
     private static Image codeImage(EncodeImage image, boolean alpha, int tileSize, int quality,
                                    HeicEncoderOptions options)
-                                           throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.LimitExceeded, InterruptedException {
         var threads = threads(options);
         if (tileSize == 0) {
             return new Image(image.width(), image.height(), image.bitDepth(), image.format(), 0, 0,

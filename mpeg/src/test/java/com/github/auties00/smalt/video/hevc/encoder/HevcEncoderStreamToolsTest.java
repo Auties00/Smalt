@@ -629,7 +629,7 @@ class HevcEncoderStreamToolsTest {
         }
 
         static HevcFirstPassStats firstPass(HevcEncoderOptions options, List<Picture> pictures)
-                throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var pass = new HevcFirstPass(WIDTH, HEIGHT, options);
             for (var i = 0; i < pictures.size(); i++) {
                 pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));

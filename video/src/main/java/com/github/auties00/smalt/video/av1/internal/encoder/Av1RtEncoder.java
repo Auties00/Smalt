@@ -651,8 +651,10 @@ public final class Av1RtEncoder implements Av1Engine {
      * {@code YuvPicture} at 8 bits and a {@code Yuv16Picture} above
      * @param forceKey whether the frame must be a key frame
      * @return the temporal unit, or {@code null} when the rate control dropped the frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(Picture picture, boolean forceKey) throws InterruptedException {
+    public byte[] encode(Picture picture, boolean forceKey)
+            throws MediaException.CapacityExceeded, InterruptedException {
         return encode(picture, forceKey, null, 0);
     }
 
@@ -668,9 +670,11 @@ public final class Av1RtEncoder implements Av1Engine {
      * header
      * @return the temporal unit, or {@code null} when the rate control dropped the frame
      * @throws IllegalArgumentException if the grain cannot be coded in the stream's chroma format
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) throws InterruptedException {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var key = !started || forceKey || resizeKey || (keyInterval > 0 && framesToKey <= 0);
         var position = pictures++;
         var switchFrame = !key && switchInterval > 0 && position > 0 && position % switchInterval == 0;
@@ -691,9 +695,11 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param grain the film grain of the frame, or {@code null} for none
      * @param pts the timestamp of the frame, in time base units
      * @return the frame's OBUs, or {@code null} when the rate control dropped the frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     byte[] code(Picture picture, boolean key, boolean switchFrame, boolean restart, int interLayerSlot,
-                boolean temporalDelimiter, Av1FilmGrain grain, long pts) throws InterruptedException {
+                boolean temporalDelimiter, Av1FilmGrain grain, long pts)
+            throws MediaException.CapacityExceeded, InterruptedException {
         params.grain = grain == null || !frame.seq.filmGrainPresent ? null : FilmGrains.toData(grain, frame.seq);
         params.pts = pts;
         params.temporalDelimiter = temporalDelimiter;

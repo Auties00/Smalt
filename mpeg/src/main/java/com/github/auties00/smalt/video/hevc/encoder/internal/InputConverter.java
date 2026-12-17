@@ -51,8 +51,9 @@ final class InputConverter {
      *
      * @param picture the input, exactly the encoder's size
      * @param d the destination
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    void convert(Picture picture, PictureData d) {
+    void convert(Picture picture, PictureData d) throws MediaException.Unsupported {
         var depth = s.bitDepth;
         try {
             switch (picture) {
@@ -68,8 +69,6 @@ final class InputConverter {
                         identity(rgba, d);
                 default -> copy16(ImageOps.toYuv16(picture, format, s.color, depth), d, 0);
             }
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

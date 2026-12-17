@@ -214,8 +214,10 @@ public final class Av1SvcEncoder implements Av1Engine {
      * stream signals film grain
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts) throws InterruptedException {
+    public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var out = new ByteArrayOutputStream();
         var base = layers[0];
         var interLayerSlot = -1;

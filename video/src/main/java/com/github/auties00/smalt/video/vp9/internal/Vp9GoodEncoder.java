@@ -8,7 +8,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.SavedElements;
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -81,6 +80,21 @@ public final class Vp9GoodEncoder {
      * @param qindex the shown frame's quantizer index
      */
     public record Packet(byte[] data, long pts, long duration, boolean key, int qindex) {
+    }
+
+    /**
+     * Receives the coded frames.
+     */
+    @FunctionalInterface
+    public interface Output {
+        /**
+         * Takes a coded frame.
+         *
+         * @param packet the frame
+         * @throws MediaException.CapacityExceeded if the alpha frame that belongs to it exceeds the largest array
+         * @throws InterruptedException if the thread is interrupted
+         */
+        void accept(Packet packet) throws MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
@@ -395,10 +409,11 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+                       Output output) throws MediaException.CapacityExceeded, InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -416,10 +431,11 @@ public final class Vp9GoodEncoder {
      * @param output the receiver of the packets
      * @throws IllegalStateException if a two-pass encode receives more pictures than its first
      * pass analyzed
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Yuv16Picture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+                       Output output) throws MediaException.CapacityExceeded, InterruptedException {
         var copy = take();
         copy.copyFrom(picture, threads);
         push(copy, pts, duration, durationTicks, forceKey, output);
@@ -439,7 +455,7 @@ public final class Vp9GoodEncoder {
      * Adds a copied picture to the lookahead.
      */
     private void push(Vp9EncPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                      CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+                      Output output) throws MediaException.CapacityExceeded, InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             free.add(picture);
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -461,9 +477,10 @@ public final class Vp9GoodEncoder {
      *
      * @param output receives the packet a shown frame completes
      * @return whether a frame was coded, {@code false} when no picture is left
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+    public boolean finishNext(Output output) throws MediaException.CapacityExceeded, InterruptedException {
         rc.finishStats();
         if (queue.isEmpty()) {
             return false;
@@ -476,8 +493,9 @@ public final class Vp9GoodEncoder {
      * Codes the next step: a group's alternate reference, or the oldest picture of the lookahead.
      *
      * @param output the receiver of the packets
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void codeNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+    private void codeNext(Output output) throws MediaException.CapacityExceeded, InterruptedException {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
             codeAltRef(rc.arfSourceOffset());
             return;
@@ -513,8 +531,9 @@ public final class Vp9GoodEncoder {
      * the next shown frame.
      *
      * @param offset the distance
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void codeAltRef(int offset) throws InterruptedException {
+    private void codeAltRef(int offset) throws MediaException.CapacityExceeded, InterruptedException {
         rc.beginFrame(showIdx, false);
         var center = queued(offset);
         var picture = center;
@@ -565,8 +584,10 @@ public final class Vp9GoodEncoder {
      * @param key whether the frame is a key frame
      * @param show whether the frame is shown
      * @return the coded frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show) throws InterruptedException {
+    private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var updateType = rc.updateType();
         enc.beginGoodFrame(picture, key, show, rc.refreshLast(), rc.refreshGolden(), rc.refreshAlt(),
                 rc.srcFrameAltRef(), settings.speed(), settings.best(), Vp9GoodRateControl.RD_FRAME_TYPE_FACTOR[updateType],

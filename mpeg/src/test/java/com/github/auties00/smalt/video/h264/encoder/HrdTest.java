@@ -285,7 +285,7 @@ class HrdTest {
 
     @Test
     @DisplayName("a constant bitrate stream with filler decodes in ffmpeg to exactly the encoder's reconstruction")
-    void bitExact() throws IOException, MediaException.LimitExceeded, InterruptedException {
+    void bitExact() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var options = cbr(200_000).packetFormat(H264PacketFormat.LENGTH_PREFIXED).build();
         var pictures = clip(WIDTH, HEIGHT);
         var packets = new ArrayList<Packet>();

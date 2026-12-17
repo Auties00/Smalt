@@ -138,8 +138,9 @@ final class TranscodeWorkloads {
      * one output per round in turn.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload transcode() throws IOException, InterruptedException {
+    private static TrainingWorkload transcode() throws IOException, MediaException, InterruptedException {
         var source = SyntheticFiles.mp4(640, 360, 3);
         var outputs = List.of(
                 TranscodeOptions.of(OutputContainer.WEBM),

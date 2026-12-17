@@ -112,8 +112,10 @@ final class VideoStreams {
      * @param encoder the encoder, flushed and closed after the last picture
      * @param pictures the pictures, in presentation order
      * @return the packets, in decoding order
+     * @throws MediaException if the encoder fails
      */
-    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) throws InterruptedException {
+    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures)
+            throws MediaException, InterruptedException {
         var packets = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : pictures) {

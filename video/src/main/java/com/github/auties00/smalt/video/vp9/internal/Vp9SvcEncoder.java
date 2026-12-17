@@ -161,8 +161,10 @@ public final class Vp9SvcEncoder {
      * @param end the end timestamp in ticks
      * @param forceKey whether to start with a key frame
      * @return the superframe, or {@code null} if it was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var top = layers.length - 1;
         for (var k = top - 1; k >= 0; k--) {
             downscale(k == top - 1 ? picture : scaled[k + 1], scaled[k]);

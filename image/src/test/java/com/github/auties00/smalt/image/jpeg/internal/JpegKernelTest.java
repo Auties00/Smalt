@@ -366,7 +366,7 @@ class JpegKernelTest {
     class Bits {
         @Test
         @DisplayName("stuffs 0xFF bytes and pads the last byte with ones")
-        void writer() {
+        void writer() throws Exception {
             var writer = new JpegBitWriter(4);
             writer.put(0xFF, 8);
             writer.put(0x3, 2);

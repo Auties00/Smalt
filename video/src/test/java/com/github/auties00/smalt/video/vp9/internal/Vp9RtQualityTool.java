@@ -99,7 +99,8 @@ final class Vp9RtQualityTool {
     }
 
     static Point encodeOurs(List<YuvPicture> source, int width, int height, int speed, int tiles, int kbps, Path work,
-                            int optimalMillis) throws IOException, MediaException.LimitExceeded, InterruptedException {
+                            int optimalMillis)
+            throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var enc = new Vp9RtEncoder(width, height, 1, tiles, 1, MediaLimits.DEFAULT);
         enc.configure(Vp9TestVideo.rtOptions(kbps * 1000L, speed).errorResilient(true).adaptiveQuantization(true)
                 .optimalBufferLevel(java.time.Duration.ofMillis(optimalMillis)).build());

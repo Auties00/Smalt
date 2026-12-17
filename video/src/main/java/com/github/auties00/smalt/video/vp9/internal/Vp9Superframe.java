@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
+
 /**
  * Packs several VP9 frames into one packet with a superframe index, the container of a hidden
  * frame and the shown frame after it (VP9 bitstream specification, annex B).
@@ -24,8 +27,9 @@ final class Vp9Superframe {
      * @param count the number of frames
      * @return the packet
      * @throws IllegalArgumentException if {@code count} is not between 1 and 8
+     * @throws MediaException.CapacityExceeded if the packet exceeds the largest Java array
      */
-    static byte[] pack(byte[][] frames, int[] sizes, int count) {
+    static byte[] pack(byte[][] frames, int[] sizes, int count) throws MediaException.CapacityExceeded {
         if (count < 1 || count > 8) {
             throw new IllegalArgumentException("a superframe holds 1 to 8 frames, not " + count);
         }
@@ -33,13 +37,15 @@ final class Vp9Superframe {
             return java.util.Arrays.copyOf(frames[0], sizes[0]);
         }
         var largest = 0;
-        var total = 0;
+        var total = 0L;
         for (var i = 0; i < count; i++) {
             largest = Math.max(largest, sizes[i]);
             total += sizes[i];
         }
         var mag = largest < 1 << 8 ? 1 : largest < 1 << 16 ? 2 : largest < 1 << 24 ? 3 : 4;
-        var out = new byte[total + 2 + mag * count];
+        var length = total + 2 + mag * count;
+        LimitChecks.checkCapacity(length, "vp9 packet");
+        var out = new byte[(int) length];
         var pos = 0;
         for (var i = 0; i < count; i++) {
             System.arraycopy(frames[i], 0, out, pos, sizes[i]);

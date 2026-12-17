@@ -297,17 +297,22 @@ public final class Vp8Encoder implements VideoEncoder {
      *
      * <p>In the real-time usage at most one packet is completed per frame, before this method
      * returns; none when the rate control drops the frame. In the good-quality usage the picture
-     * enters the lookahead and the packets of the frames it lets out are completed.
+     * enters the lookahead and the packets of the frames it lets out are completed; when one of those
+     * exceeds the bitstream, the call fails without taking the picture, and made again it goes on
+     * without that frame.
      *
-     * @throws IllegalArgumentException if the picture size differs from the encoder's, the
-     * timestamp does not increase, the picture has no form the encoder codes, or its coded frame
-     * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
+     * @throws IllegalArgumentException if the picture size differs from the encoder's or the
+     * timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds the 512 KiB first
+     * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (good == null) {
             encodeFrame(frame).ifPresent(packets::add);
             return;
@@ -326,30 +331,42 @@ public final class Vp8Encoder implements VideoEncoder {
             var frames = clock.clock();
             var timing = frames.resolve(frame);
             var ticks = frames.endTicks(timing, TICKS) - frames.startTicks(timing, TICKS);
+            var coded = toYuv420(picture);
             save();
             var completed = false;
+            var uncodable = false;
             try {
                 var key = clock.takeKeyframe(false);
                 if (alpha != null) {
                     alpha.push(picture, timing.pts(), timing.duration());
                 }
-                good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+                good.encode(coded, timing.pts(), timing.duration(), ticks, key, this::complete);
                 completed = true;
             } catch (MediaException.CapacityExceeded exception) {
-                // the uncodable picture, which an earlier call gave, stays dropped
-                completed = true;
-                throw EncoderInput.uncodable(exception);
+                uncodable = true;
+                throw exception;
             } finally {
                 if (!completed) {
                     restore();
+                }
+                if (uncodable) {
+                    good.dropUncodable();
                 }
             }
             frames.commit(timing.pts());
         }
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Every frame is coded by {@link #encode} or {@link #finish()}, so this only takes a packet.
+     *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws InterruptedException {@inheritDoc}
+     */
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         return packets.poll();
     }
@@ -396,7 +413,7 @@ public final class Vp8Encoder implements VideoEncoder {
      *
      * @param packet the loop's packet
      */
-    private void complete(GoodEncoder.Packet packet) throws InterruptedException {
+    private void complete(GoodEncoder.Packet packet) throws MediaException.CapacityExceeded, InterruptedException {
         if (packet.hidden()) {
             hiddenBytes += packet.data().length;
             packets.add(new Packet(0, packet.data(), packet.pts(), packet.pts(), 0, HIDDEN, PacketSideData.NONE));
@@ -418,14 +435,18 @@ public final class Vp8Encoder implements VideoEncoder {
      * @param frame the next frame in presentation order
      * @return the packet, or empty when the rate control dropped the frame because its buffer is
      * empty
-     * @throws IllegalArgumentException if the picture size differs from the encoder's, the
-     * timestamp does not increase, the picture has no form the encoder codes, or its coded frame
-     * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
+     * @throws IllegalArgumentException if the picture size differs from the encoder's or the
+     * timestamp does not increase
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose lookahead holds pictures back; use {@link #encode(VideoFrame)} and {@link #poll()} there
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds the 512 KiB first partition
+     * or a 16 MiB token partition of the VP8 bitstream
      * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
+    public Optional<Packet> encodeFrame(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
@@ -462,8 +483,6 @@ public final class Vp8Encoder implements VideoEncoder {
                 }
                 completed = true;
                 return Optional.ofNullable(packet);
-            } catch (MediaException.CapacityExceeded exception) {
-                throw EncoderInput.uncodable(exception);
             } finally {
                 if (!completed) {
                     restore();
@@ -478,16 +497,15 @@ public final class Vp8Encoder implements VideoEncoder {
      * @param picture the picture to code
      * @return {@code picture} itself when it is in that representation already, otherwise a
      * converted copy, valid until the next call
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    private YuvPicture toYuv420(Picture picture) {
+    private YuvPicture toYuv420(Picture picture) throws MediaException.Unsupported {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == ChromaFormat.YUV420
                 && yuv.color().range() == ColorRange.LIMITED && codesAsBt601(yuv.color().matrix())) {
             return yuv;
         }
         try {
             return converter.convert(picture);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -511,13 +529,14 @@ public final class Vp8Encoder implements VideoEncoder {
      * good-quality usage the pictures of the lookahead are coded. In both the
      * encoder stays usable, later pictures continuing the stream.
      *
-     * @throws IllegalArgumentException if the coded frame of a held picture exceeds the 512 KiB first
-     * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.CapacityExceeded if the coded frame of a held picture exceeds the 512 KiB
+     * first partition or a 16 MiB token partition of the VP8 bitstream; called again, this method goes
+     * on without that frame
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -531,16 +550,19 @@ public final class Vp8Encoder implements VideoEncoder {
                 // each frame is a unit of its own: those before an interrupt stay complete
                 save();
                 var completed = false;
+                var uncodable = false;
                 try {
                     more = good.finishNext(this::complete);
                     completed = true;
                 } catch (MediaException.CapacityExceeded exception) {
-                    // the uncodable picture stays dropped
-                    completed = true;
-                    throw EncoderInput.uncodable(exception);
+                    uncodable = true;
+                    throw exception;
                 } finally {
                     if (!completed) {
                         restore();
+                    }
+                    if (uncodable) {
+                        good.dropUncodable();
                     }
                 }
             }

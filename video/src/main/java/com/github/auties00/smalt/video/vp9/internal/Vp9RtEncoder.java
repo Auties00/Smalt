@@ -1863,8 +1863,10 @@ public final class Vp9RtEncoder {
      * @param end the end timestamp in ticks
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
+            throws MediaException.CapacityExceeded, InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1879,8 +1881,10 @@ public final class Vp9RtEncoder {
      * @param end the end timestamp in ticks
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey) throws InterruptedException {
+    public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey)
+            throws MediaException.CapacityExceeded, InterruptedException {
         nextSource().copyFrom(picture, coders.length);
         return encodeSource(start, end, forceKey);
     }
@@ -1965,8 +1969,9 @@ public final class Vp9RtEncoder {
      * @param below the reconstruction of the layer below in the same superframe, exactly half
      * this layer's size in each direction, or {@code null} for the base layer
      * @return the coded frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public byte[] codeLayer(Vp9EncPicture below) throws InterruptedException {
+    public byte[] codeLayer(Vp9EncPicture below) throws MediaException.CapacityExceeded, InterruptedException {
         interLayerSource = below;
         var size = encodeFrameToDataRate();
         lastFrameDropped = false;
@@ -2026,8 +2031,10 @@ public final class Vp9RtEncoder {
      * @param end the end timestamp in ticks
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private byte[] encodeSource(long start, long end, boolean forceKey) throws InterruptedException {
+    private byte[] encodeSource(long start, long end, boolean forceKey)
+            throws MediaException.CapacityExceeded, InterruptedException {
         adjustFrameRate(start, end);
         refreshLast = true;
         refreshGolden = false;
@@ -2152,8 +2159,9 @@ public final class Vp9RtEncoder {
      * ({@code encode_frame_to_data_rate}).
      *
      * @return the frame size in bytes, or -1 if the frame was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private int encodeFrameToDataRate() throws InterruptedException {
+    private int encodeFrameToDataRate() throws MediaException.CapacityExceeded, InterruptedException {
         lfDeltaUpdate = false;
         if (keyFrame) {
             disableSegmentation();
@@ -2246,8 +2254,9 @@ public final class Vp9RtEncoder {
      * higher quantizer after an overshoot on a scene change ({@code encode_without_recode_loop}).
      *
      * @return whether the frame was coded, {@code false} if it was dropped
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private boolean encodeWithoutRecodeLoop() throws InterruptedException {
+    private boolean encodeWithoutRecodeLoop() throws MediaException.CapacityExceeded, InterruptedException {
         filteredInLoop = false;
         computeSourceSad = lastSource != null;
         if (temporalLayers > 1 && (temporalLayerId < temporalLayers - 1 || currentSuperframe < 1)) {
@@ -3204,8 +3213,9 @@ public final class Vp9RtEncoder {
      *
      * @param qindex the quantizer index, from 0 to 255
      * @return the frame size in bytes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    int codeGoodFrame(int qindex) throws InterruptedException {
+    int codeGoodFrame(int qindex) throws MediaException.CapacityExceeded, InterruptedException {
         System.arraycopy(goodRefDeltas, 0, lfLastRefDeltas, 0, 4);
         System.arraycopy(goodModeDeltas, 0, lfLastModeDeltas, 0, 2);
         lfDeltaUpdate = false;

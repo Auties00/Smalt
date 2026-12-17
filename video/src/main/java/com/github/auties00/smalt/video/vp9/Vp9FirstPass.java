@@ -74,9 +74,11 @@ public final class Vp9FirstPass {
      * previous one by the nominal frame duration
      * @throws IllegalArgumentException if the picture size differs from the pass's or the
      * timestamp does not follow the previous one
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) throws InterruptedException {
+    public void add(VideoFrame frame) throws MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {

@@ -909,7 +909,8 @@ public final class WideCore implements EncoderEngine {
     }
 
     @Override
-    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
+    public Packet encode(Picture picture, long pts, long duration, FrameSideData side)
+            throws MediaException.Unsupported, InterruptedException {
         checkpoint.save();
         var completed = false;
         try {
@@ -924,7 +925,7 @@ public final class WideCore implements EncoderEngine {
     }
 
     private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
-            throws InterruptedException {
+            throws MediaException.Unsupported, InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }

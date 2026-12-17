@@ -33,8 +33,9 @@ final class FieldSplitter {
      *
      * @param frame the interlaced frame to split
      * @return the top field and the bottom field, each half the frame's height
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    Picture[] split(Picture frame) {
+    Picture[] split(Picture frame) throws MediaException.Unsupported {
         var width = frame.width();
         var height = frame.height() / 2;
         return switch (frame) {
@@ -92,8 +93,6 @@ final class FieldSplitter {
             case ChannelPicture channels -> {
                 try {
                     yield split(ImageOps.toRgba16(channels));
-                } catch (MediaException.Unsupported exception) {
-                    throw EncoderInput.unconvertible(exception);
                 } catch (MediaException.CapacityExceeded exception) {
                     throw EncoderInput.oversized(exception);
                 }

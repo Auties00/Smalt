@@ -712,10 +712,11 @@ public final class EncoderEngine {
      * mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed or a still picture stream already holds its
      * picture
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Picture picture, long pts, long duration, FrameSideData side, Consumer<Packet> output)
-            throws InterruptedException {
+            throws MediaException.Unsupported, InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -752,12 +753,14 @@ public final class EncoderEngine {
      * Runs a call of the engine inside its operation: completes what it coded, or goes back to the state before it when
      * it fails or is interrupted.
      *
+     * @param <X> the checked exceptions the call throws besides
      * @param call what the call does
      * @param output receives the packets of the pictures it coded
+     * @throws X if the call fails
      * @throws InterruptedException if the thread is interrupted
      */
-    private void perform(ParallelBands.InterruptibleAction<RuntimeException> call, Consumer<Packet> output)
-            throws InterruptedException {
+    private <X extends Exception> void perform(ParallelBands.InterruptibleAction<? extends X> call,
+                                               Consumer<Packet> output) throws X, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             checkpoint.save();
             var done = false;
@@ -797,11 +800,12 @@ public final class EncoderEngine {
      * @param metadata the side data whose distribution metadata the picture carries: HDR10+, active format, bar data,
      * time codes and Dolby Vision reference processing unit
      * @param mayBeIdr whether the picture may be an IDR picture: a frame or the first field of a frame
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
     private void submit(Picture picture, long pts, long duration, int picStruct, byte[] captions,
                         FramePacking packing, Orientation orientation, FrameSideData metadata, boolean mayBeIdr)
-            throws InterruptedException {
+            throws MediaException.Unsupported, InterruptedException {
         var bitrate = pendingBitrate.getAndSet(NO_BITRATE);
         if (bitrate != NO_BITRATE) {
             takenBitrates.add(bitrate);

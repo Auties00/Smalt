@@ -42,8 +42,9 @@ final class WideInput {
      *
      * @param picture the input, exactly the configured size
      * @param frame the destination
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    void convert(Picture picture, WideFrame frame) {
+    void convert(Picture picture, WideFrame frame) throws MediaException.Unsupported {
         var format = settings.chromaFormat();
         var depth = settings.bitDepth();
         var width = settings.width();
@@ -59,8 +60,6 @@ final class WideInput {
                 case Yuv16Picture yuv -> copy16(ImageOps.toYuv16(yuv, format, yuv.color(), depth), frame, 0);
                 default -> copy16(ImageOps.toYuv16(picture, format, settings.color(), depth), frame, 0);
             }
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

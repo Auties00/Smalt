@@ -232,9 +232,11 @@ public final class Av1Encoder implements VideoEncoder {
      * @param converter the converter of an 8-bit conversion, or {@code null} to allocate
      * @param pts the frame's timestamp, for the film grain table
      * @return the picture to code
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
-    private Picture prepare(Picture picture, YuvConverter converter, long pts) throws InterruptedException {
+    private Picture prepare(Picture picture, YuvConverter converter, long pts)
+            throws MediaException.Unsupported, InterruptedException {
         var coded = toCoded(picture, converter);
         if (options.denoiseLevel().isEmpty()) {
             preparedGrain = tableGrain(pts);
@@ -516,10 +518,14 @@ public final class Av1Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds 2 GiB, which ends a
+     * good-quality stream: the encoder cannot drop a picture others are predicted from
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (engine instanceof Av1GoodEncoder good) {
             encodeGood(good, frame);
             return;
@@ -528,7 +534,7 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         var packet = packets.poll();
         while (packet == null && finishing && !closed) {
@@ -539,7 +545,7 @@ public final class Av1Encoder implements VideoEncoder {
         return packet;
     }
 
-    private void finishNext() throws InterruptedException {
+    private void finishNext() throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             finishing = ((Av1GoodEncoder) engine).finishNext(this::complete);
         }
@@ -593,8 +599,11 @@ public final class Av1Encoder implements VideoEncoder {
      *
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) throws InterruptedException {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
@@ -707,9 +716,13 @@ public final class Av1Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose packets {@link #poll()} returns after {@link #encode}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
+    public Optional<Packet> encodeFrame(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
@@ -736,7 +749,8 @@ public final class Av1Encoder implements VideoEncoder {
         }
     }
 
-    private Optional<Packet> encodeFrame(VideoFrame frame, FrameClock.Timing timing) throws InterruptedException {
+    private Optional<Packet> encodeFrame(VideoFrame frame, FrameClock.Timing timing)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var forced = clock.takeKeyframe(false);
         var picture = frame.picture();
         frame.sideData().closedCaptions().ifPresent(pendingCaptions::writeBytes);
@@ -768,9 +782,11 @@ public final class Av1Encoder implements VideoEncoder {
      * @param picture the picture to code
      * @param grain the frame's film grain, or {@code null} for none
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain)
-            throws InterruptedException {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var seq = still.sequenceHeader();
         if (seq.filmGrainPresent) {
             var seed = intraGrainSeed >= 0 ? intraGrainSeed : grain != null ? grain.randomSeed() : 0;
@@ -785,8 +801,6 @@ public final class Av1Encoder implements VideoEncoder {
         try {
             image = EncodeImage.of("av1", picture, options.chromaFormat(), options.bitDepth(), options.color(), false,
                     false);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -809,8 +823,9 @@ public final class Av1Encoder implements VideoEncoder {
      * {@code null} to allocate a new one
      * @return the picture itself when it already has that format, depth, matrix and range,
      * otherwise a converted copy, which {@code converter} overwrites on its next call
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    private Picture toCoded(Picture picture, YuvConverter converter) {
+    private Picture toCoded(Picture picture, YuvConverter converter) throws MediaException.Unsupported {
         var color = options.color();
         var format = options.chromaFormat();
         var depth = options.bitDepth();
@@ -827,8 +842,6 @@ public final class Av1Encoder implements VideoEncoder {
                 return yuv;
             }
             return ImageOps.toYuv16(picture, format, color, depth);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -851,10 +864,12 @@ public final class Av1Encoder implements VideoEncoder {
      * pictures continue the stream in new frame groups, predicting from the frames already coded.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds 2 GiB, which ends a
+     * good-quality stream: the encoder cannot drop a picture others are predicted from
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         checkOpen();
         ParallelBands.checkStop();
         if (engine instanceof Av1GoodEncoder) {

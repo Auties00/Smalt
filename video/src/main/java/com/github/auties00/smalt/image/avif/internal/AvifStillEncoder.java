@@ -204,9 +204,10 @@ public final class AvifStillEncoder {
      * @param sequence whether the image is a frame of an image sequence, coded with a full
      * sequence header instead of the reduced still picture header
      * @return the coded image
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         return code(image, quality, options, sequence, null);
     }
 
@@ -220,9 +221,11 @@ public final class AvifStillEncoder {
      * @param reconstruction receives a copy of the decoded luma, U and V planes, each with a stride of its width,
      * when not {@code null}
      * @return the coded image
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence,
-                              short[][] reconstruction) throws MediaException.LimitExceeded, InterruptedException {
+                              short[][] reconstruction)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var tiles = tiling(image.width(), image.height());
         var settings = StillSettings.of(DequantTables.qualityToQindex(quality), options.speed())
                 .tiles(options.tileColumnsLog2().orElse(tiles >> 8), options.tileRowsLog2().orElse(tiles & 0xFF))
@@ -260,9 +263,12 @@ public final class AvifStillEncoder {
      * @param image the prepared image
      * @param options the encoder settings
      * @return the coded image, with the size of each layer but the last
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private static Coded codeLayered(EncodeImage image, AvifEncoderOptions options)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var quantizer = ((100 - options.quality()) * 63 + 50) / 100;
         var threads = options.threads() > 0 ? options.threads() : ParallelBands.THREADS;
         var settings = Av1EncoderOptions.forRealtime().toBuilder().spatialLayers(options.layers())
@@ -584,10 +590,12 @@ public final class AvifStillEncoder {
      * @param options the encoder settings
      * @param layered whether the single image is layered
      * @return the coded image
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
     private static Image codeImage(EncodeImage image, int tileSize, int quality, AvifEncoderOptions options,
                                    boolean layered)
-            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var grid = grid(image.width(), image.height(), tileSize);
         var cells = new ArrayList<Coded>();
         if (tileSize > 0) {
@@ -648,10 +656,11 @@ public final class AvifStillEncoder {
      * @param quality the quality of the lossy halves
      * @param options the encoder settings
      * @return the first and the second input
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private static Coded[] codeExtendedCell(EncodeImage image, AvifBitDepthExtension recipe, int quality,
                                             AvifEncoderOptions options)
-                                                    throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var planes = image.planes();
         var firstPlanes = new short[3][];
         var firstDepth = recipe == AvifBitDepthExtension.SPLIT_8_8 ? 8 : 12;

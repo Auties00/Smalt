@@ -202,9 +202,13 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * @throws IllegalArgumentException if the picture size differs from the encoder's
      * @throws IllegalStateException if the encoder is closed or {@link #MAX_ANCHOR_FRAMES} anchor
      * frames are coded
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeAnchor(Picture picture) throws InterruptedException {
+    public Packet encodeAnchor(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         checkOpen();
         checkSize(picture);
@@ -214,8 +218,6 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
             try {
                 image = EncodeImage.of("av1", coded(picture), options.chromaFormat(), options.bitDepth(),
                         options.color(), false, false);
-            } catch (MediaException.Unsupported exception) {
-                throw EncoderInput.unconvertible(exception);
             } catch (MediaException.CapacityExceeded exception) {
                 throw EncoderInput.oversized(exception);
             }
@@ -240,11 +242,15 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * @throws IllegalArgumentException if a count is out of range, a tile names an anchor frame that
      * was not coded or a tile position outside the views, or a view's size differs from the
      * encoder's
-     * @throws IllegalStateException if the encoder is closed, no anchor frame was coded, or a coded
-     * tile exceeds the 65536 bytes a tile list entry holds
+     * @throws IllegalStateException if the encoder is closed or no anchor frame was coded
+     * @throws MediaException.Unsupported if a camera view has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if a coded tile exceeds the 65536 bytes a tile list entry
+     * holds; smaller tiles or a lower quality code it
      * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) throws InterruptedException {
+    public Packet encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(tiles, "tiles");
         checkOpen();
         ParallelBands.checkStop();
@@ -290,8 +296,9 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      *
      * @param picture the picture to encode
      * @return the picture itself when it has that format, otherwise a converted copy
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    private Picture coded(Picture picture) {
+    private Picture coded(Picture picture) throws MediaException.Unsupported {
         var color = options.color();
         var format = options.chromaFormat();
         var depth = options.bitDepth();
@@ -302,8 +309,6 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
             }
             return picture instanceof Yuv16Picture yuv && yuv.chromaFormat() == format && yuv.bitDepth() == depth
                     && sameSamples(yuv.color(), color) ? yuv : ImageOps.toYuv16(picture, format, color, depth);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

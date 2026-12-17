@@ -179,10 +179,12 @@ public final class Uninterruptible {
      * Runs work of a call that the call is complete without, such as coding a picture ahead: an interrupt ends the
      * work, which must then have had no effect, and stays set for the next call.
      *
+     * @param <X> the checked exceptions the work throws besides
      * @param work the work, which throws InterruptedException when an interrupt ends it
      * @return whether the work was completed
+     * @throws X if the work fails
      */
-    public static boolean attempt(ParallelBands.InterruptibleAction<RuntimeException> work) {
+    public static <X extends Exception> boolean attempt(ParallelBands.InterruptibleAction<? extends X> work) throws X {
         var interrupted = interruptedDuring(work);
         restore(interrupted);
         return !interrupted;
@@ -191,10 +193,13 @@ public final class Uninterruptible {
     /**
      * Runs one wait that an interrupt ends with {@link InterruptedException}.
      *
+     * @param <X> the checked exceptions the wait throws besides
      * @param wait the wait, which throws InterruptedException when an interrupt ends it
      * @return whether an interrupt ended it; the interrupt status is then clear
+     * @throws X if the wait fails
      */
-    private static boolean interruptedDuring(ParallelBands.InterruptibleAction<RuntimeException> wait) {
+    private static <X extends Exception> boolean interruptedDuring(ParallelBands.InterruptibleAction<? extends X> wait)
+            throws X {
         try {
             wait.run();
             return false;

@@ -195,12 +195,14 @@ public final class AvifAnimationWriter implements AnimationWriter {
      *
      * @param image the frame
      * @param durationMicros the display time in microseconds
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws MediaException.LimitExceeded if the frame exceeds the limits of the options
      * @throws MediaException.CapacityExceeded if the coded frame exceeds what AV1 can represent
      * @throws InterruptedException if the thread is interrupted
      */
-    private void encodeVideo(EncodeImage image, long durationMicros) throws MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void encodeVideo(EncodeImage image, long durationMicros)
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var encoder = video != null ? video : new Av1Encoder(width, height, videoOptions(image, durationMicros));
         var taken = false;
         try {
@@ -261,7 +263,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      * Keeps the complete packets of the color sequence, each the temporal unit of one color frame, as samples without
      * their temporal delimiters.
      */
-    private void colorPackets() throws InterruptedException {
+    private void colorPackets() throws MediaException.CapacityExceeded, InterruptedException {
         for (var packet = video.poll(); packet != null; packet = video.poll()) {
             var data = packet.data();
             if (data.length >= 2 && ((data[0] >> 3) & 15) == Obu.OBU_TD) {
@@ -276,8 +278,10 @@ public final class AvifAnimationWriter implements AnimationWriter {
      * Returns the coded opaque alpha frame.
      *
      * @return the frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private AvifStillEncoder.Coded opaque() throws MediaException.LimitExceeded, InterruptedException {
+    private AvifStillEncoder.Coded opaque()
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (opaque == null) {
             var depth = first.bitDepth();
             var plane = new short[width * height];

@@ -530,9 +530,10 @@ final class MpegWorkloads {
      *
      * @param options the encoder options, one of {@link #extendedOptions()}
      * @return the stream
+     * @throws MediaException if the encoder fails
      */
     static ExtendedStream extendedStream(H264EncoderOptions options)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException, MediaException.LimitExceeded, InterruptedException {
         var encoder = new H264Encoder(WIDTH, HEIGHT, options);
         var codecConfig = encoder.codecConfig().orElse(null);
         var packets = VideoStreams.encodeAll(encoder, trainingInput(options, EXTENDED_DECODED_FRAMES));

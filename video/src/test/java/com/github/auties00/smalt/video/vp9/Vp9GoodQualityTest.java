@@ -69,7 +69,7 @@ class Vp9GoodQualityTest {
     }
 
     static Vp9FirstPassStats firstPass(Vp9EncoderOptions options, List<? extends Picture> pictures)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var pass = new Vp9FirstPass(WIDTH, HEIGHT, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -208,7 +208,7 @@ class Vp9GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics of another picture size are rejected")
-        void statsSize() throws MediaException.LimitExceeded, InterruptedException {
+        void statsSize() throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var options = Vp9EncoderOptions.ofBitrate(300_000);
             var stats = firstPass(options, clip(3));
             var second = options.toBuilder().firstPassStats(stats).build();

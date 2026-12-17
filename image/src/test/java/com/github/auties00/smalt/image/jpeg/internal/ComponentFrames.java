@@ -42,9 +42,10 @@ public final class ComponentFrames {
      * @param seed the seed of the synthetic planes
      * @param scans the scan layout
      * @return the stream
+     * @throws MediaException.CapacityExceeded if the image exceeds the largest Java array
      */
     public static byte[] write(int width, int height, int[] h, int[] v, int seed, Scans scans)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         return write(width, height, h, v, seed, scans, false, -1);
     }
 
@@ -60,9 +61,11 @@ public final class ComponentFrames {
      * @param jfif whether to write a JFIF segment
      * @param adobeTransform the transform of an Adobe segment, or -1 for none
      * @return the stream
+     * @throws MediaException.CapacityExceeded if the image exceeds the largest Java array
      */
     public static byte[] write(int width, int height, int[] h, int[] v, int seed, Scans scans, boolean jfif,
-                               int adobeTransform) throws MediaException.Malformed {
+                               int adobeTransform)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var count = h.length;
         var hMax = Arrays.stream(h).max().orElseThrow();
         var vMax = Arrays.stream(v).max().orElseThrow();
