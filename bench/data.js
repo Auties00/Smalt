@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797462962883,
+  "lastUpdate": 1797510106768,
   "repoUrl": "https://github.com/Auties00/Smalt",
   "entries": {
     "Smalt A/B head (hosted runner, ns per operation)": [
@@ -302,6 +302,280 @@ window.BENCHMARK_DATA = {
             "value": 153390.725,
             "unit": "ns/op",
             "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 765da35fe245 (765da35fe): -6.1%\n95% interval: -6.6% to -3.8%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "committer": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "id": "b1f63d89cd20558a7d59015d8c7c1b97a8aad3c6",
+          "message": "Merge commit '546c94384' into interrupts",
+          "timestamp": "2026-12-17T10:19:12Z",
+          "url": "https://github.com/Auties00/Smalt/commit/b1f63d89cd20558a7d59015d8c7c1b97a8aad3c6"
+        },
+        "date": 1797510105409,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "com.github.auties00.smalt.audio.opus.internal.silk.SilkEncoderBenchmark.encode60s config=voiceNote",
+            "value": 579779719.875,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.3%\n95% interval: -1.1% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk",
+            "value": 77681.879,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.5%\n95% interval: -1.6% to +0.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk [-Dsmalt.simd=false]",
+            "value": 161636.631,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.5% to +0.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=far-end 250 ms [-Dsmalt.simd=false]",
+            "value": 165840.215,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.5%\n95% interval: -0.7% to +5.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.bgrx1080p kernel=vector",
+            "value": 1185202.584,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.3%\n95% interval: -1.7% to +1.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.nv12Chroma720p kernel=vector",
+            "value": 17205.045,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.9%\n95% interval: -3.2% to +7.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.yuy2720p kernel=vector",
+            "value": 114408.402,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.7%\n95% interval: -1.3% to +0.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=p3",
+            "value": 76288433.584,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.6% to +0.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=pq-16",
+            "value": 613914951.438,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.6%\n95% interval: -2.8% to +1.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=aacenc",
+            "value": 56839334.021,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.1%\n95% interval: -0.6% to +0.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=ac3",
+            "value": 40383874.97,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -1.2% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=alacenc",
+            "value": 39797311.048,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.3%\n95% interval: -1.0% to +1.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrnb",
+            "value": 32413178.165,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.2%\n95% interval: -0.3% to +3.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrwb",
+            "value": 71836527.777,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -1.0%\n95% interval: -3.8% to +0.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=av1enc:speed=FASTER:threads=1",
+            "value": 371797122.833,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +2.2%\n95% interval: -2.4% to +4.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=capture",
+            "value": 3708431.156,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -1.1%\n95% interval: -1.8% to +2.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=convert",
+            "value": 2777101.764,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.7%\n95% interval: -0.3% to +3.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=dvrec:threads=1",
+            "value": 71830174.52,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.5%\n95% interval: -0.0% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=effects",
+            "value": 16623720.347,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.7%\n95% interval: -2.6% to +4.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=flacenc",
+            "value": 10320127.964,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.0%\n95% interval: +0.6% to +2.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=gifdec",
+            "value": 5705985.912,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.6%\n95% interval: -4.2% to +3.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=1",
+            "value": 46825451.574,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -1.0% to +0.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=2",
+            "value": 30821471.431,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +6.1%\n95% interval: +4.6% to +7.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:rt=true:threads=2",
+            "value": 84732775.135,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.8%\n95% interval: -0.3% to +1.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=BALANCED:profile=main:threads=1",
+            "value": 231486745.15,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.7%\n95% interval: -0.4% to +1.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=FASTEST:profile=baseline:threads=1",
+            "value": 132427338.063,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.1%\n95% interval: -1.0% to +1.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaac",
+            "value": 7759997.834,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.3%\n95% interval: -2.9% to +1.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaacenc",
+            "value": 86135705.354,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.0%\n95% interval: -0.4% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=jpegsend",
+            "value": 21038711.986,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -2.5% to +1.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=mp3enc",
+            "value": 69202064.95,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -1.1% to +0.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opuscall",
+            "value": 102479364.325,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -3.8%\n95% interval: -11.6% to +2.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opusvoice",
+            "value": 87264428.917,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.7%\n95% interval: +0.1% to +3.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=pngdec",
+            "value": 45272746.483,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -1.5% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=resample",
+            "value": 6065121.541,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -3.9% to +3.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=voice",
+            "value": 46600662.358,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.8%\n95% interval: -0.4% to +2.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=6:threads=1",
+            "value": 114127519.056,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -0.5% to +1.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=8:threads=2:resilient=false",
+            "value": 82308858.693,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +3.1%\n95% interval: +1.1% to +5.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp9enc:speed=6:threads=1",
+            "value": 347216111.708,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.8%\n95% interval: -2.2% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpanim",
+            "value": 632803442.75,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.0%\n95% interval: -0.4% to +2.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpdec",
+            "value": 6338755.136,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.0%\n95% interval: -3.1% to +2.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpenc",
+            "value": 235354483.2,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -0.8% to +2.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.h264.H264DecoderBenchmark.decode stream=720p-baseline-cavlc threads=1",
+            "value": 1295973897.5,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -1.5%\n95% interval: -2.1% to -0.2%"
           }
         ]
       }
