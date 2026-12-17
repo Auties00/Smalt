@@ -737,7 +737,7 @@ public final class FlacDemuxer implements Demuxer {
      * input.
      *
      * @param position the offset where the search starts
-     * @return the offset of the first frame, with {@link #current} set to its header
+     * @return the offset of the first frame, with {@link State#current} set to its header
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if no frame is found within the search window
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
@@ -766,7 +766,7 @@ public final class FlacDemuxer implements Demuxer {
     }
 
     /**
-     * Returns the frame at {@link #frameStart} and advances past it.
+     * Returns the frame at {@link State#frameStart} and advances past it.
      *
      * @return the packet, or {@code null} at the end of the audio
      */
@@ -827,7 +827,7 @@ public final class FlacDemuxer implements Demuxer {
     }
 
     /**
-     * Finds where the frame at {@link #frameStart} ends.
+     * Finds where the frame at {@link State#frameStart} ends.
      *
      * <p>On success {@link #candidate} holds the header of the next frame.
      *

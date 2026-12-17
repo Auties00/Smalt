@@ -601,6 +601,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @param frame the picture and its timestamp
      * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private void encodeGood(Av1GoodEncoder good, VideoFrame frame)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -784,6 +785,7 @@ public final class Av1Encoder implements VideoEncoder {
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
      * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

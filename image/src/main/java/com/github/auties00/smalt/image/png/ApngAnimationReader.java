@@ -74,7 +74,7 @@ final class ApngAnimationReader implements AnimationReader {
     private final PngPixelDecoder pixels;
 
     /**
-     * The composited canvas handed out by {@link #frame()}: an {@link RgbaPicture}, or an
+     * The composited canvas handed out by {@link #read()}: an {@link RgbaPicture}, or an
      * {@link Rgba16Picture} when {@link #wide} is set.
      */
     private final Picture canvas;

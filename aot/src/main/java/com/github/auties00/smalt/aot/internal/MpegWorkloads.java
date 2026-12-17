@@ -287,7 +287,9 @@ final class MpegWorkloads {
      * sought back.
      *
      * @return the workload
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload heicDecode() throws IOException, MediaException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
@@ -530,7 +532,9 @@ final class MpegWorkloads {
      *
      * @param options the encoder options, one of {@link #extendedOptions()}
      * @return the stream
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     static ExtendedStream extendedStream(H264EncoderOptions options)
             throws MediaException, MediaException.LimitExceeded, InterruptedException {

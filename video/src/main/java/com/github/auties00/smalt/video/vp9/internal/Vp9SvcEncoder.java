@@ -162,6 +162,7 @@ public final class Vp9SvcEncoder {
      * @param forceKey whether to start with a key frame
      * @return the superframe, or {@code null} if it was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
             throws MediaException.CapacityExceeded, InterruptedException {

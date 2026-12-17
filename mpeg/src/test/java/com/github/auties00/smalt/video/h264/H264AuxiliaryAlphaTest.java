@@ -359,7 +359,8 @@ class H264AuxiliaryAlphaTest {
             }
             var frames = new ArrayList<Decoded>();
             var beforeFlush = 0;
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(),
+                    TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
                 for (var payload : packets) {
                     try {

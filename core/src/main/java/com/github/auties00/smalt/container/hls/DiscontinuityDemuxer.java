@@ -46,9 +46,9 @@ import java.util.Set;
  * discontinuity sequence number and continues the track, are left out, so that the track's timestamps keep
  * increasing; the frames of a video track are all kept.
  *
- * <p>A live demuxer, for a followed live playlist, grows: {@link #append(Section)} adds the sections of the segments
- * a reload lists after those given so far, each placed by {@link #place(int, long)}, and {@link #read()} returns
- * {@code null} once the sections given so far are read. An appended section's tracks continue the stream's tracks of
+ * <p>A live demuxer, for a followed live playlist, grows: {@link #append(SectionReader, long)} adds the sections of
+ * the segments a reload lists after those given so far, each with its offset, and {@link #read()} returns {@code null}
+ * once the sections given so far are read. An appended section's tracks continue the stream's tracks of
  * the same kind and codec, and its other tracks are left out; a packet that does not come after the last packet of
  * its track (a frame read before from a partial segment, a cue repeated in the next segment) is left out. A section is
  * closed once it is read. A live demuxer cannot seek and its duration is unknown.
@@ -263,7 +263,7 @@ final class DiscontinuityDemuxer implements Demuxer {
         private long target;
 
         /**
-         * The offset {@link #place} gave the section, or {@link #UNMEASURED}.
+         * The offset {@link #append(SectionReader, long)} gave the section, or {@link #UNMEASURED}.
          */
         private long placed = UNMEASURED;
 

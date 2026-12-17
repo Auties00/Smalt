@@ -257,7 +257,9 @@ final class ContainerWorkloads {
      * presentation of fragmented MP4 segments, in memory, and reads every packet of each presentation back.
      *
      * @return the workload
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload presentations() throws IOException, MediaException, InterruptedException {
         var mp4 = SyntheticFiles.mp4(320, 180, 4);

@@ -494,6 +494,7 @@ public final class Vp9GoodEncoder {
      *
      * @param output the receiver of the packets
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private void codeNext(Output output) throws MediaException.CapacityExceeded, InterruptedException {
         if (rc.nextIsArf() && rc.arfSourceOffset() < queue.size()) {
@@ -532,6 +533,7 @@ public final class Vp9GoodEncoder {
      *
      * @param offset the distance
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private void codeAltRef(int offset) throws MediaException.CapacityExceeded, InterruptedException {
         rc.beginFrame(showIdx, false);
@@ -585,6 +587,7 @@ public final class Vp9GoodEncoder {
      * @param show whether the frame is shown
      * @return the coded frame
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] codeFrame(Vp9EncPicture picture, boolean key, boolean show)
             throws MediaException.CapacityExceeded, InterruptedException {

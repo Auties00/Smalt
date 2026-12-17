@@ -1030,7 +1030,8 @@ class ExtendedBPicturesTest {
         var file = EncoderHarness.write("extb-mp4-422-fields.mp4", sink.toByteArray());
         Oracle.assertDecodesCleanly(file);
         var smalt = new ArrayList<short[][]>();
-        try (var decoder = new H264Decoder(track, TolerantDecoding.tolerant(H264DecoderOptions.builder().highBitDepth(true).build()))) {
+        try (var decoder = new H264Decoder(track,
+                TolerantDecoding.tolerant(H264DecoderOptions.builder().highBitDepth(true).build()))) {
             for (var packet : packets) {
                 TolerantDecoding.decode(decoder, packet.withTrackId(1),
                         (frame, damaged) -> smalt.add(planes(frame.picture())));

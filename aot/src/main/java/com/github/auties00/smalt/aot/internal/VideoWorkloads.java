@@ -144,7 +144,9 @@ final class VideoWorkloads {
      *                {@code FASTER} speed on two tile columns, with the smaller and rectangular
      *                transforms of a low-bitrate stream
      * @return the packets
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<Packet> av1Stream(int bitrate)
             throws MediaException, MediaException.LimitExceeded, InterruptedException {
@@ -220,7 +222,9 @@ final class VideoWorkloads {
      * @param tileColumnsLog2 the base-2 logarithm of the tile columns, which a multi-threaded
      *                        decoder decodes in parallel
      * @return the packets
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<Packet> vp9Stream(int tileColumnsLog2)
             throws MediaException, MediaException.LimitExceeded, InterruptedException {

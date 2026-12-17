@@ -550,7 +550,7 @@ public final class Mp4Demuxer implements Demuxer {
     private final boolean fastStart;
 
     /**
-     * The tracks that have samples, indexed by the values in {@link #heap}.
+     * The tracks that have samples, indexed by the values in {@link State#heap}.
      */
     private final Mp4Track[] active;
 
@@ -1623,7 +1623,7 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     /**
-     * Reads a top-level {@code emsg} box into {@link #events}, or a {@code sidx} box whose earliest presentation
+     * Reads a top-level {@code emsg} box into {@link State#events}, or a {@code sidx} box whose earliest presentation
      * time places the version 0 {@code emsg} boxes after it.
      *
      * <p>A version 0 box states its presentation time relative to the earliest presentation time of its segment
@@ -1678,8 +1678,8 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     /**
-     * Reads a top-level producer reference time box into {@link #referenceTimes} or a subsegment index box into
-     * {@link #subsegments}; a box that does not parse is skipped, as the boxes are informative.
+     * Reads a top-level producer reference time box into {@link State#referenceTimes} or a subsegment index box into
+     * {@link State#subsegments}; a box that does not parse is skipped, as the boxes are informative.
      *
      * @param position the offset of the box
      * @param headerSize the size of its header
@@ -1708,7 +1708,7 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     /**
-     * Parses an {@code emsg} box into {@link #events}, skipping one that does not parse.
+     * Parses an {@code emsg} box into {@link State#events}, skipping one that does not parse.
      *
      * @param box the whole box
      * @param segmentStart the earliest presentation time of its segment
@@ -3060,7 +3060,7 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     /**
-     * Walks the top-level boxes from {@link #fragmentScan} to the next {@code moof}, indexes its
+     * Walks the top-level boxes from {@link State#fragmentScan} to the next {@code moof}, indexes its
      * samples, and puts the tracks that gained samples back in the heap.
      *
      * <p>The header of the {@code mdat} that follows the {@code moof} is read with it, so the

@@ -448,6 +448,7 @@ public final class Vp9Encoder implements VideoEncoder {
      *
      * @param packet the loop's packet
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private void complete(Vp9GoodEncoder.Packet packet) throws MediaException.CapacityExceeded, InterruptedException {
         var delivered = state.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),

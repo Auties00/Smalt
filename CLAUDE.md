@@ -212,8 +212,8 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   `Unsupported`, a frame or file beyond what the format or an array holds `CapacityExceeded`, a damaged color profile of
   the options `Malformed` (an overload without options does not declare it), never an `IllegalArgumentException` with a
   `MediaException` as its cause. A failed encoder call has no effect, as an interrupted one; a held picture whose frame
-  does not fit its format is dropped, so that the stream goes on (`VideoEncoder`). Capture methods declare `CaptureException`. Internal methods
-  declare what they throw. A muxer reports what it reads from a track's configuration or a packet's bytes as a
+  does not fit its format is dropped, so that the stream goes on (`VideoEncoder`). Capture methods declare
+  `CaptureException`. Internal methods declare what they throw. A muxer reports what it reads from a track's configuration or a packet's bytes as a
   `MediaException`, never an `IllegalArgumentException`: corrupt bytes `Malformed`, what the container cannot express
   `Unsupported`, what does not fit its fields `CapacityExceeded`; `IllegalArgumentException` stays for the caller's own
   mistakes (an undeclared track, a missing configuration, timestamps that decrease or are missing).

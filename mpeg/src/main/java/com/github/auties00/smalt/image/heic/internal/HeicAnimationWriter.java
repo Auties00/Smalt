@@ -254,6 +254,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * @param encoder the encoder of a track
      * @param packets the packets of the track
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void takePackets(VideoEncoder encoder, List<Packet> packets)
             throws MediaException.CapacityExceeded, InterruptedException {

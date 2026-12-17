@@ -278,7 +278,9 @@ public final class AvifAnimationWriter implements AnimationWriter {
      * Returns the coded opaque alpha frame.
      *
      * @return the frame
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private AvifStillEncoder.Coded opaque()
             throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {

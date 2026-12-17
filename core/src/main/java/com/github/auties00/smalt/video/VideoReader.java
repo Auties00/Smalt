@@ -454,7 +454,7 @@ public final class VideoReader implements AutoCloseable {
     /**
      * Passes the packet that is due to the decoder; an interrupt leaves it due.
      *
-     * @throws MediaException.Malformed after too many consecutive corrupt packets
+     * @throws MediaException.Malformed if too many consecutive packets are corrupt
      * @throws MediaException if the packet cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
      */

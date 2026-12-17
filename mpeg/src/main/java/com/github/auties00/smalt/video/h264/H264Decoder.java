@@ -117,7 +117,8 @@ import java.util.Objects;
  * partitions is decoded once its partition C arrives or its picture ends, so its failures are
  * reported by the polls after the {@link #decode(Packet)} or {@link #finish()} call during which
  * that happens. A corrupt slice raises {@link MediaException.Malformed} for its packet after the
- * rest of the packet was processed, unless the decoder is {@linkplain H264DecoderOptions#tolerant() tolerant}; the missing area is concealed from the previous frame and
+ * rest of the packet was processed, unless the decoder is {@linkplain H264DecoderOptions#tolerant()
+ * tolerant}; the missing area is concealed from the previous frame and
  * decoding continues with the next packet. A stream that starts on a non-IDR picture is decoded
  * from its first I picture or recovery point.
  *

@@ -809,7 +809,7 @@ public final class AdtsDemuxer implements Demuxer {
      * bytes are used or a frame cannot be kept; when every frame up to the end of the audio is
      * kept, the demuxer is marked finished, since {@link #readFrame()} would find the same end.
      *
-     * @param first the offset of the first frame, where {@link #position} stands
+     * @param first the offset of the first frame, where {@link State#position} stands
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the number of samples
      */
@@ -843,7 +843,7 @@ public final class AdtsDemuxer implements Demuxer {
      * <p>Packets are kept as in {@link #countSamples(long, long)}; when the estimate stops before
      * the end of the audio, {@link #read()} continues from the first frame it did not keep.
      *
-     * @param first the offset of the first frame, where {@link #position} stands
+     * @param first the offset of the first frame, where {@link State#position} stands
      * @param sampleRate the sampling rate
      * @param budget the bytes of packets that may be kept, {@code 0} to keep none
      * @return the estimate in microseconds, or {@code -1} when the source size is unknown
@@ -888,7 +888,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * <p>The frame is kept only when it fits the remaining budget and {@link #readFrame()} would
      * return all of its packets without failing; otherwise nothing is queued and keeping stops,
-     * leaving {@link #position} and {@link #timestamp} at this frame, so {@link #readFrame()}
+     * leaving {@link State#position} and {@link State#timestamp} at this frame, so {@link #readFrame()}
      * meets the frame itself, with the same outcome, once the kept packets are returned.
      *
      * @param start the frame offset
@@ -930,7 +930,7 @@ public final class AdtsDemuxer implements Demuxer {
      * garbage that happens to look like a header; it is kept unless a confirmed frame starts
      * inside the bytes it claims, in which case reading continues at that frame.
      *
-     * <p>The frame found is recorded in {@link #locatedStart} and {@link #locatedWord}.
+     * <p>The frame found is recorded in {@link State#locatedStart} and {@link State#locatedWord}.
      *
      * @param offset the expected offset of the next frame
      * @return {@code false} at the end of the audio
@@ -1167,8 +1167,8 @@ public final class AdtsDemuxer implements Demuxer {
     }
 
     /**
-     * Reads a located frame, appends its packets to a queue, and advances {@link #position} past
-     * it and {@link #timestamp} by its duration.
+     * Reads a located frame, appends its packets to a queue, and advances {@link State#position} past
+     * it and {@link State#timestamp} by its duration.
      *
      * <p>When the frame holds several raw data blocks and one of their positions is invalid, the
      * packets of the blocks before it are already appended when the exception is thrown.

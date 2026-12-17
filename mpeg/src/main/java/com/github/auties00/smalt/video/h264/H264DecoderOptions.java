@@ -124,8 +124,9 @@ public final class H264DecoderOptions {
     }
 
     /**
-     * {@return whether corrupt data is reported only through {@link com.github.auties00.smalt.video.VideoFrame#damaged()},
-     * for streams that cross a lossy network; {@code false} by default}
+     * {@return whether corrupt data is reported only through
+     * {@link com.github.auties00.smalt.video.VideoFrame#damaged()}, for streams that cross a lossy network;
+     * {@code false} by default}
      *
      * <p>When clear, the poll after the frames a corrupt packet makes due throws
      * {@link com.github.auties00.smalt.exception.MediaException.Malformed}. When set, no call fails for corrupt or

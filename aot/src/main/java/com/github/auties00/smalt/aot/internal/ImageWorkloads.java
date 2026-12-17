@@ -231,7 +231,9 @@ final class ImageWorkloads {
      * encoder.
      *
      * @return the packets
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<Packet> vp8Stream() throws MediaException, MediaException.LimitExceeded, InterruptedException {
         var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.forRealtime().toBuilder()
@@ -246,6 +248,7 @@ final class ImageWorkloads {
      * @param count the photos per round
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload jpegDecodeReduced(int count) throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(2560, 1440, 1).getFirst(),
@@ -268,6 +271,7 @@ final class ImageWorkloads {
      * @param count the photos per round
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload jpegDecodeFull(int count) throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
@@ -361,6 +365,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload jpegDecode12() throws MediaException, InterruptedException {
         var source = JpegEncoder.encode(SyntheticVideo.natural(640, 360, 1).getFirst(), JpegEncoderOptions.ofQuality(90));
@@ -516,6 +521,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload jpegTransform() throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
@@ -544,6 +550,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload mjpegDecode() throws MediaException, InterruptedException {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, 8);
@@ -628,6 +635,7 @@ final class ImageWorkloads {
      * @param count the decodes of the three files per round
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload pngDecode(int count) throws MediaException, InterruptedException {
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), false);
@@ -783,6 +791,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload jxlEncode() throws MediaException, InterruptedException {
         var frames = SyntheticImages.alphaFrames(256, 2);
@@ -844,6 +853,7 @@ final class ImageWorkloads {
      *
      * @return the workload
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload webpDecode() throws MediaException, InterruptedException {
         var images = new ArrayList<byte[]>();
@@ -982,7 +992,9 @@ final class ImageWorkloads {
      * rectangle under a size hint.
      *
      * @return the workload
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload regionDecode() throws IOException, MediaException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), true);
@@ -1031,7 +1043,9 @@ final class ImageWorkloads {
      * pixels to RGBA and as a CMYK picture.
      *
      * @return the workload
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload bmp() throws IOException, MediaException, InterruptedException {
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(320, 180, 1).getFirst(), false);

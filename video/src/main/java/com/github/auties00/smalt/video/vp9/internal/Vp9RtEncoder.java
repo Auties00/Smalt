@@ -1864,6 +1864,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -1882,6 +1883,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(Yuv16Picture picture, long start, long end, boolean forceKey)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -1970,6 +1972,7 @@ public final class Vp9RtEncoder {
      * this layer's size in each direction, or {@code null} for the base layer
      * @return the coded frame
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] codeLayer(Vp9EncPicture below) throws MediaException.CapacityExceeded, InterruptedException {
         interLayerSource = below;
@@ -2032,6 +2035,7 @@ public final class Vp9RtEncoder {
      * @param forceKey whether to code a key frame
      * @return the coded frame, or {@code null} if it was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] encodeSource(long start, long end, boolean forceKey)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -2160,6 +2164,7 @@ public final class Vp9RtEncoder {
      *
      * @return the frame size in bytes, or -1 if the frame was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private int encodeFrameToDataRate() throws MediaException.CapacityExceeded, InterruptedException {
         lfDeltaUpdate = false;
@@ -2255,6 +2260,7 @@ public final class Vp9RtEncoder {
      *
      * @return whether the frame was coded, {@code false} if it was dropped
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean encodeWithoutRecodeLoop() throws MediaException.CapacityExceeded, InterruptedException {
         filteredInLoop = false;
@@ -3214,6 +3220,7 @@ public final class Vp9RtEncoder {
      * @param qindex the quantizer index, from 0 to 255
      * @return the frame size in bytes
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     int codeGoodFrame(int qindex) throws MediaException.CapacityExceeded, InterruptedException {
         System.arraycopy(goodRefDeltas, 0, lfLastRefDeltas, 0, 4);
