@@ -148,6 +148,9 @@ public final class JpegOutput {
      * @param colorSpace the frame's color space
      * @param limits the resource bounds checked before every allocation
      * @return a {@link YuvPicture} for gray and YCbCr frames, an {@link RgbaPicture} otherwise
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.Unsupported.Feature if the image uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws InterruptedException if the call was interrupted
      */
     public static Picture toPicture(JpegPlanes planes, JpegColorSpace colorSpace, MediaLimits limits)
@@ -580,6 +583,8 @@ public final class JpegOutput {
      * @param cmyk whether the frame is inverted CMYK rather than RGB
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws InterruptedException if the call was interrupted
      */
     private static RgbaPicture toRgba(JpegPlanes planes, boolean cmyk, MediaLimits limits)
@@ -626,6 +631,8 @@ public final class JpegOutput {
      * @param planes the decoded planes
      * @param limits the resource bounds checked before every allocation
      * @return the opaque picture
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws InterruptedException if the call was interrupted
      */
     private static RgbaPicture ycckToRgba(JpegPlanes planes, MediaLimits limits) throws MediaException.Malformed,

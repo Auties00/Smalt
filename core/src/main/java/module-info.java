@@ -50,10 +50,13 @@
  * interrupt status clear, so nothing Smalt started for the call still runs when it returns. An interrupted codec
  * call has no effect: the codec is as it was before the call, so the caller may make the same call again, which
  * gives the same output as an uninterrupted one, go on with other calls or close the codec; an interrupted
- * {@code finish} of an encoder keeps the packets it completed queued, and calling it again goes on with the rest. An
- * interrupt that arrives after the last check of a call lets it complete with the interrupt status still set. Pure
- * processing over pictures and samples already decoded ({@code ImageOps}, {@code ColorTransform}, resampling,
- * loudness over samples) declares no {@code InterruptedException} and runs to its end.
+ * {@code finish} of an encoder keeps the packets it completed queued, and calling it again goes on with the rest.
+ * The readers that pull from a source ({@code Demuxer}, {@code AudioReader}, {@code VideoReader},
+ * {@code AnimationReader} and {@code PageReader}) cannot undo a partial read: once a call of one was interrupted, the
+ * caller closes it and opens the source again. An interrupt that arrives after the last check of a call lets it
+ * complete with the interrupt status still set. Pure processing over pictures and samples already decoded
+ * ({@code ImageOps}, {@code ColorTransform}, resampling, loudness over samples) declares no
+ * {@code InterruptedException} and runs to its end.
  *
  * <p>Smalt's exceptions are serializable, but their serialized forms are not compatible across
  * releases.

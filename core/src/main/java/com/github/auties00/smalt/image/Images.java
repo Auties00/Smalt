@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.io.Input;
@@ -195,6 +196,7 @@ public final class Images {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
+        ParallelBands.checkStop();
         return provider(source).probe(source);
     }
 
@@ -210,6 +212,7 @@ public final class Images {
      * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(byte[] data) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         var source = MediaSource.of(data);
         return decoderOf(format(source)).probe(source);
     }
@@ -270,6 +273,7 @@ public final class Images {
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         var format = format(source);
         return decode(decoderOf(format), format, source, options);
     }
@@ -838,6 +842,8 @@ public final class Images {
      * Presents an image of a single-image format as a one-page reader.
      */
     private static final class SinglePageReader implements PageReader {
+        private final InterruptGuard guard = new InterruptGuard();
+
         /**
          * The provider decoding the image.
          */
@@ -881,6 +887,10 @@ public final class Images {
 
         @Override
         public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
+            return guard.call(() -> probePage(index));
+        }
+
+        private ImageInfo probePage(int index) throws IOException, MediaException, InterruptedException {
             Objects.checkIndex(index, 1);
             var info = provider.probe(source);
             return new ImageInfo(info.format(), info.width(), info.height(), info.hasAlpha(), false, 1,
@@ -889,6 +899,10 @@ public final class Images {
 
         @Override
         public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
+            return guard.call(() -> readPage(index));
+        }
+
+        private DecodedImage readPage(int index) throws IOException, MediaException, InterruptedException {
             Objects.checkIndex(index, 1);
             return decode(provider, format, source, options);
         }

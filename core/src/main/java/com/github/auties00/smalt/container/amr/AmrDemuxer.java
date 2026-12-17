@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
@@ -118,6 +119,8 @@ public final class AmrDemuxer implements Demuxer {
      * The bytes that recognize the start of a trailing tag: {@code LYRICSBEGIN}, the longest signature.
      */
     private static final int TAG_PROBE = 11;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read: the input, or the range of it between the leading and the trailing tags.
@@ -560,6 +563,10 @@ public final class AmrDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
@@ -605,6 +612,10 @@ public final class AmrDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (replaying) {
             var packet = kept.poll();
             if (packet != null || finished) {

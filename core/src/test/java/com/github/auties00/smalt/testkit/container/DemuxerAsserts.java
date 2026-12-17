@@ -8,6 +8,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.Behaviors;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
 import com.github.auties00.smalt.testkit.io.SimulatedStream;
@@ -72,7 +73,10 @@ import java.util.function.Function;
  *       that a read-once source may refuse a seek with {@link MediaException.Unsupported} and must then
  *       stay positioned where it was;</li>
  *   <li>a seek whose first read fails must either succeed or throw {@link IOException} and leave
- *       the demuxer positioned where it was, as {@link Demuxer#seek(long)} requires.</li>
+ *       the demuxer positioned where it was, as {@link Demuxer#seek(long)} requires;</li>
+ *   <li>a read and a seek interrupted while they wait for the source leave the demuxer unusable: every later read and
+ *       seek throws {@link IllegalStateException}, and the tracks are still listed
+ *       ({@link InterruptedReaders}).</li>
  * </ol>
  * Every run is bounded by a timeout, so a demuxer that loops fails. Failures of all behaviors are
  * collected and reported together.
@@ -281,6 +285,7 @@ public final class DemuxerAsserts {
             if (seekable) {
                 checkSeeks();
             }
+            check("interrupts", () -> checkInterrupts(seekable));
             for (var entry : headerNotes.entrySet()) {
                 dump.append("header over ").append(String.join(", ", entry.getValue().stream().map(Enum::name)
                         .toList())).append(":\n").append(indent(entry.getKey()));
@@ -756,6 +761,45 @@ public final class DemuxerAsserts {
                     packets.add(packet);
                 }
                 return packets;
+            });
+        }
+
+        /**
+         * Interrupts reads, from the first packet and from the middle, and a seek.
+         */
+        private void checkInterrupts(boolean seekable) throws Exception {
+            for (var lead : new int[]{0, reference.size() / 2}) {
+                var source = SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                try (var demuxer = open(source)) {
+                    read(demuxer, lead);
+                    checkEnded("a read after packet " + lead, seekable, source, demuxer, demuxer::read);
+                }
+            }
+            if (seekable) {
+                var source = SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                try (var demuxer = open(source)) {
+                    checkEnded("a seek", true, source, demuxer, () -> {
+                        demuxer.seek(presentationEnd() / 3);
+                        return null;
+                    });
+                }
+            }
+        }
+
+        private void checkEnded(String behavior, boolean seekable, SimulatedSource source, Demuxer demuxer,
+                                Throwing.Supplier<?> call) throws Exception {
+            Behaviors.withTimeout(options.timeout, options.name, () -> {
+                var refused = new ArrayList<Throwing.Runnable>(List.of(demuxer::read, demuxer::read));
+                if (seekable) {
+                    refused.add(() -> demuxer.seek(0));
+                }
+                InterruptedReaders.check("an interrupt of " + behavior, source::interruptNextRead, call,
+                        refused.toArray(Throwing.Runnable[]::new));
+                source.disarm();
+                if (demuxer.tracks().isEmpty() && !tracks.isEmpty()) {
+                    throw new AssertionFailedError("an interrupt of " + behavior + ": the tracks are no longer listed");
+                }
+                return null;
             });
         }
 

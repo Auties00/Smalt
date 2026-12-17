@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.image.gif;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
-import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -81,22 +80,7 @@ final class GifLzwDecoder {
     private static final int CHECK_INTERVAL = 1 << 16;
 
     /**
-     * Decodes one image's LZW data.
-     *
-     * @param data            the concatenated sub-block payloads
-     * @param dataLength      the number of valid bytes in {@code data}
-     * @param minimumCodeSize the LZW minimum code size from the image data
-     * @param output          the destination of the color indices
-     * @param count           the number of indices the image needs; at most {@code output.length}
-     * @return the number of indices produced, from 0 to {@code count}
-     */
-    int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count) {
-        return Uninterruptible.call(() -> decode(data, dataLength, minimumCodeSize, output, count, false));
-    }
-
-    /**
-     * Decodes one image's LZW data as {@link #decode(byte[], int, int, byte[], int)} does, checking the interrupt
-     * status every {@link #CHECK_INTERVAL} indices.
+     * Decodes one image's LZW data, checking the interrupt status every {@link #CHECK_INTERVAL} indices.
      *
      * @param data            the concatenated sub-block payloads
      * @param dataLength      the number of valid bytes in {@code data}
@@ -106,18 +90,8 @@ final class GifLzwDecoder {
      * @return the number of indices produced, from 0 to {@code count}
      * @throws InterruptedException if the decoding was stopped
      */
-    int decodeInterruptibly(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count)
+    int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count)
             throws InterruptedException {
-        return decode(data, dataLength, minimumCodeSize, output, count, true);
-    }
-
-    /**
-     * Decodes as {@link #decode(byte[], int, int, byte[], int)} does, checking the interrupt status when asked to.
-     *
-     * @param interruptible whether to check the interrupt status every {@link #CHECK_INTERVAL} indices
-     */
-    private int decode(byte[] data, int dataLength, int minimumCodeSize, byte[] output, int count,
-            boolean interruptible) throws InterruptedException {
         if (minimumCodeSize < 1 || minimumCodeSize >= MAX_CODE_SIZE || count <= 0) {
             return 0;
         }
@@ -135,7 +109,7 @@ final class GifLzwDecoder {
         var available = 0;
         var position = 0;
         var written = 0;
-        var check = interruptible ? CHECK_INTERVAL : Integer.MAX_VALUE;
+        var check = CHECK_INTERVAL;
         while (written < count) {
             if (written >= check) {
                 ParallelBands.checkStop();

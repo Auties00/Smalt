@@ -13,6 +13,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.TrackEncryption;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -95,6 +96,8 @@ import java.util.Set;
  * {@link DashDemuxerOptions.RepresentationSelector#bandwidthAtMost(long)}.
  */
 public final class DashDemuxer implements Demuxer {
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The streams.
      */
@@ -664,6 +667,10 @@ public final class DashDemuxer implements Demuxer {
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         if (live != null) {
             return -1;
         }
@@ -672,7 +679,7 @@ public final class DashDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return merge.read();
+        return guard.call(merge::read);
     }
 
     @Override
@@ -682,6 +689,10 @@ public final class DashDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (live != null) {
             throw new UnsupportedOperationException("seeking a followed dynamic manifest");
         }

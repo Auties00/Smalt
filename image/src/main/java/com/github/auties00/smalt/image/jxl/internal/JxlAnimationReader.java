@@ -8,9 +8,11 @@ import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.jxl.internal.header.FrameHeader;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -31,6 +33,8 @@ import java.util.List;
  * counts as reading every reference slot.
  */
 public final class JxlAnimationReader implements AnimationReader {
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The codestream decoder.
      */
@@ -131,7 +135,11 @@ public final class JxlAnimationReader implements AnimationReader {
     }
 
     @Override
-    public AnimationFrame read() throws MediaException, InterruptedException {
+    public AnimationFrame read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextFrame);
+    }
+
+    private AnimationFrame nextFrame() throws MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -199,12 +207,17 @@ public final class JxlAnimationReader implements AnimationReader {
     /**
      * {@inheritDoc}
      *
+     * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed if a frame composited while seeking is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void seek(long micros) throws MediaException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws MediaException, InterruptedException {
         pending = null;
         try (var _ = ParallelBands.operation(operation)) {
             Restart restart = null;

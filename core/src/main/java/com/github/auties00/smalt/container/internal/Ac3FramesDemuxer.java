@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.SlicedSource;
@@ -66,6 +67,8 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * The largest number of bytes searched for the first frame.
      */
     private static final int MAX_LEADING = 64 << 10;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source, ending where the audio ends.
@@ -452,10 +455,15 @@ public final class Ac3FramesDemuxer implements Demuxer {
      * the next access unit there, so the timestamps that follow are estimates.
      *
      * @throws IOException if reading the source fails
+     * @throws MediaException if a frame read while seeking is corrupt
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AC-3 stream of unknown size cannot seek");
         }
@@ -527,7 +535,11 @@ public final class Ac3FramesDemuxer implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         var header = new byte[6];
         while (true) {

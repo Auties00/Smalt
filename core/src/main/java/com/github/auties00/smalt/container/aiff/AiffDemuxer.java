@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
 import com.github.auties00.smalt.internal.io.SourceReader;
@@ -86,6 +87,8 @@ public final class AiffDemuxer implements Demuxer {
      * packet into one per 64 packets for a file source at the cost of one copy from the block into each packet.
      */
     private static final int READ_BLOCK = 256 * 1024;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read.
@@ -505,6 +508,7 @@ public final class AiffDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws MediaException {
+        guard.check();
         var frame = frameAt(micros, track.sampleRate()) / frameSamples;
         frameIndex = frame >= totalFrames ? totalFrames : frameSamples > 1 ? frame / packetFrames * packetFrames : frame;
     }
@@ -529,6 +533,10 @@ public final class AiffDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (frameIndex >= totalFrames) {
             return null;
         }

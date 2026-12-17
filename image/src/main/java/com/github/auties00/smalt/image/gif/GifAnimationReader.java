@@ -66,7 +66,7 @@ final class GifAnimationReader implements AnimationReader {
     /**
      * The decompression of the next group, or {@code null} when no group is pending.
      */
-    private ParallelBands.Pending<Void, RuntimeException> pending;
+    private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
 
     /**
      * The compositing canvas.
@@ -273,7 +273,7 @@ final class GifAnimationReader implements AnimationReader {
             }
             var images = count;
             var group = slots;
-            ParallelBands.run(images, band -> group[band].decode(limits));
+            ParallelBands.runInterruptibly(images, band -> group[band].decode(limits));
         } else {
             var handle = pending;
             pending = null;
@@ -292,7 +292,8 @@ final class GifAnimationReader implements AnimationReader {
             if (spareCount > 0) {
                 var images = spareCount;
                 var group = spare;
-                pending = ParallelBands.start(() -> ParallelBands.run(images, band -> group[band].decode(limits)));
+                pending = ParallelBands.startInterruptibly(() ->
+                        ParallelBands.runInterruptibly(images, band -> group[band].decode(limits)));
             } else {
                 pending = null;
             }
@@ -388,8 +389,9 @@ final class GifAnimationReader implements AnimationReader {
          * Decompresses the image's LZW data, keeping a failure instead of throwing it.
          *
          * @param limits the limits the index buffer is checked against
+         * @throws InterruptedException if the decoding was stopped
          */
-        void decode(MediaLimits limits) {
+        void decode(MediaLimits limits) throws InterruptedException {
             if (readFailure != null) {
                 return;
             }

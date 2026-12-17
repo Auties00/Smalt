@@ -624,6 +624,23 @@ public final class H264DecoderEngine {
     private byte[] sliceStarts = new byte[0];
 
     /**
+     * The {@code nal_unit_type} of the slice NAL unit whose picture has not started, because an interrupt stopped the
+     * wait for the pictures in flight it starts from, or 0 for none; its payload stays in {@link #rbsp} until
+     * {@link #settle()} processes the unit again.
+     */
+    private int heldType;
+
+    /**
+     * The payload size of the held NAL unit.
+     */
+    private int heldSize;
+
+    /**
+     * The {@code nal_ref_idc} of the held NAL unit.
+     */
+    private int heldRefIdc;
+
+    /**
      * The sequence number of the last created job.
      */
     private long submittedJobs;
@@ -1154,6 +1171,7 @@ public final class H264DecoderEngine {
         this.packetSerial++;
         this.packetError = null;
         this.packetIncomplete = incomplete;
+        this.heldType = 0;
         if (incomplete) {
             markLongTermStale();
             lossEvents++;
@@ -1208,6 +1226,7 @@ public final class H264DecoderEngine {
         noteDamage();
         packetError = null;
         packetIncomplete = false;
+        heldType = 0;
         pendingPts = Packet.NO_TIMESTAMP;
         if (current != null) {
             current.damaged = true;
@@ -1238,7 +1257,8 @@ public final class H264DecoderEngine {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported.Feature if the NAL unit uses an unsupported coding tool
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the call was interrupted: a slice is paused at the end of a macroblock row
+     * @throws InterruptedException if the call was interrupted: the engine took the unit, and {@link #settle()}
+     * completes it
      */
     public void decodeNal(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
@@ -1305,19 +1325,7 @@ public final class H264DecoderEngine {
                 }
                 var size = NalUnits.unescape(data, offset + 1, length - 1, rbsp);
                 Arrays.fill(rbsp, size, size + H264BitReader.PADDING, (byte) 0);
-                try {
-                    switch (type) {
-                        case H264Nal.SPS -> handleSps(size);
-                        case H264Nal.PPS -> handlePps(size);
-                        case H264Nal.SEI -> handleSei(size);
-                        case H264Nal.SPS_EXTENSION -> handleSpsExtension(size);
-                        case H264Nal.SLICE_PARTITION_B, H264Nal.SLICE_PARTITION_C -> handlePartition(size, type);
-                        default -> handleSlice(size, type, nalRefIdc);
-                    }
-                } catch (MediaException.Malformed error) {
-                    noteDamage();
-                    recordError(error);
-                }
+                decodeRbsp(type, size, nalRefIdc);
             }
             case H264Nal.AUD -> {
                 finishPicture();
@@ -1335,6 +1343,30 @@ public final class H264DecoderEngine {
                 // extensions of scalable, multiview and 3D-AVC streams belong to the layers and views above the base
                 // layer or base view, which are skipped (ITU-T H.264 7.4.1), as are the reserved and unspecified types
             }
+        }
+    }
+
+    /**
+     * Processes the payload of a NAL unit, recording corrupt data as a failure of the packet.
+     *
+     * @param type the {@code nal_unit_type} the unit is decoded as
+     * @param size the payload size in {@link #rbsp}
+     * @param nalRefIdc the {@code nal_ref_idc}
+     */
+    private void decodeRbsp(int type, int size, int nalRefIdc) throws MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded, InterruptedException {
+        try {
+            switch (type) {
+                case H264Nal.SPS -> handleSps(size);
+                case H264Nal.PPS -> handlePps(size);
+                case H264Nal.SEI -> handleSei(size);
+                case H264Nal.SPS_EXTENSION -> handleSpsExtension(size);
+                case H264Nal.SLICE_PARTITION_B, H264Nal.SLICE_PARTITION_C -> handlePartition(size, type);
+                default -> handleSlice(size, type, nalRefIdc);
+            }
+        } catch (MediaException.Malformed error) {
+            noteDamage();
+            recordError(error);
         }
     }
 
@@ -1699,6 +1731,17 @@ public final class H264DecoderEngine {
                 startPending = !slice.idr;
                 joinedMidSequence = !slice.idr;
             }
+            if (parallel) {
+                try {
+                    awaitStart(slice, sps);
+                } catch (InterruptedException exception) {
+                    // until the picture starts, processing the unit again repeats nothing
+                    heldType = nalType;
+                    heldSize = size;
+                    heldRefIdc = nalRefIdc;
+                    throw exception;
+                }
+            }
             startPicture(slice, sps);
 
             var swap = pictureHeader;
@@ -1969,13 +2012,16 @@ public final class H264DecoderEngine {
      * makes too. Called before every NAL unit and before the end of a packet.
      *
      * <p>On the calling thread, a slice that an interrupt paused at the end of a macroblock row continues. With
-     * pictures decoded on the pool, the oldest pictures in flight that no helper is free to claim are decoded here
-     * (each macroblock row a unit), and the oldest are waited for until fewer than the most pictures in flight are,
-     * so that a picture that starts never waits inside the NAL unit that starts it.
+     * pictures decoded on the pool, the NAL unit whose picture an interrupt kept from starting is processed, the oldest
+     * pictures in flight that no helper is free to claim are decoded here (each macroblock row a unit), and the
+     * oldest are waited for until fewer than the most pictures in flight are.
      *
+     * @throws MediaException.Unsupported.Feature if the NAL unit completed uses an unsupported coding tool
+     * @throws MediaException.LimitExceeded if a size the NAL unit completed declares exceeds the limits
      * @throws InterruptedException if the call was interrupted; a picture paused here continues on the pool
      */
-    public void settle() throws InterruptedException {
+    public void settle() throws MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (auxEngine != null) {
             auxEngine.settle();
         }
@@ -1985,6 +2031,11 @@ public final class H264DecoderEngine {
                 endInlineSlice();
             }
             return;
+        }
+        if (heldType != 0) {
+            var type = heldType;
+            heldType = 0;
+            decodeRbsp(type, heldSize, heldRefIdc);
         }
         while (!inFlight.isEmpty()) {
             var oldest = inFlight.peekFirst();
@@ -2003,9 +2054,12 @@ public final class H264DecoderEngine {
      * Waits, as {@link #settle()} does, for every picture this engine and its auxiliary engine started, before the end
      * of the stream waits for them.
      *
+     * @throws MediaException.Unsupported.Feature as {@link #settle()}
+     * @throws MediaException.LimitExceeded as {@link #settle()}
      * @throws InterruptedException if the call was interrupted
      */
-    public void settleAll() throws InterruptedException {
+    public void settleAll() throws MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         settle();
         if (auxEngine != null) {
             auxEngine.settleAll();
@@ -2018,115 +2072,22 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Waits, as {@link #settle()} does, for what a NAL unit about to be fed will wait for inside it, so that the wait
-     * answers an interrupt before the engine takes the unit: a slice whose sequence parameter set
-     * changes the picture format first waits for every picture in flight, which this does without making a frame due
-     * earlier than the unit would. Only the picture the unit itself finishes is then waited for inside it. Called
-     * after {@link #settle()} and before {@link #decodeNal}.
+     * Waits for the pictures in flight a new picture starts from: every one when its sequence parameter set changes
+     * the picture format, which reallocates the buffers, and otherwise those up to the frame that stands in for the
+     * frames a gap in {@code frame_num} skips, so that {@link #startPicture} finds them decoded. No frame becomes due
+     * earlier than it would without the wait.
      *
-     * @param data the buffer holding the escaped NAL unit, starting with its header byte
-     * @param offset the index of the header byte
-     * @param length the NAL unit length in bytes
-     * @throws InterruptedException if the call was interrupted; the engine is unchanged except for progress any later
-     * call makes too
+     * @param slice the first slice header of the picture
+     * @param sps the sequence parameter set
+     * @throws InterruptedException if the call was interrupted; only the decoding of the pictures in flight went on
      */
-    public void prepare(byte[] data, int offset, int length) throws InterruptedException {
-        if (!parallel || inFlight.isEmpty() || length < 2 || auxiliary) {
-            return;
+    private void awaitStart(H264SliceHeader slice, H264Sps sps) throws InterruptedException {
+        var all = activeSps != null && activeSps != sps && changesFormat(activeSps, sps);
+        var source = !all && !slice.idr && prevRefFrameNumValid && missingFrames(slice, sps) > 0 ? gapSource() : null;
+        while (!inFlight.isEmpty() && (all || source != null && !source.isDone())) {
+            ParallelBands.checkStop();
+            awaitOldestInterruptibly();
         }
-        var type = data[offset] & 0x1F;
-        if (type != H264Nal.SLICE && type != H264Nal.IDR_SLICE && type != H264Nal.SLICE_PARTITION_A) {
-            return;
-        }
-        var ppsId = peekPpsId(data, offset + 1, offset + length);
-        if (ppsId < 0 || ppsId >= ppsRaw.length || ppsRaw[ppsId] == null) {
-            return;
-        }
-        var raw = ppsRaw[ppsId];
-        var parsed = ppsSource[ppsId] == raw ? ppsTable[ppsId] : null;
-        int spsId;
-        try {
-            spsId = parsed != null ? parsed.spsId : (H264Pps.peekIds(padded(raw), 0, raw.length) & 0xFF);
-        } catch (MediaException.Malformed damaged) {
-            // the unit reports the damaged parameter set when it is fed
-            return;
-        }
-        var sps = spsTable[spsId];
-        var active = activeSps;
-        if (sps == null || active == null || active == sps || !changesFormat(active, sps)) {
-            return;
-        }
-        while (!inFlight.isEmpty() && inFlight.peekFirst() != currentJob) {
-            var job = inFlight.peekFirst();
-            if (job.claim()) {
-                job.decodeHere();
-            } else {
-                job.awaitInterruptibly();
-            }
-            joinOldest();
-        }
-    }
-
-    /**
-     * Reads the {@code pic_parameter_set_id} of a slice header from its escaped bytes: the third Exp-Golomb code,
-     * after {@code first_mb_in_slice} and {@code slice_type}.
-     *
-     * @param data the buffer holding the escaped NAL unit
-     * @param from the index of the first byte after the NAL unit header
-     * @param to the index past the last byte of the NAL unit
-     * @return the identifier, or -1 when the bytes end first or a code is too long
-     */
-    private static int peekPpsId(byte[] data, int from, int to) {
-        var position = from;
-        var zeros = 0;
-        var current = 0;
-        var bitsLeft = 0;
-        var value = 0;
-        for (var code = 0; code < 3; code++) {
-            var leading = 0;
-            var bit = 0;
-            // leading zero bits, the one bit, then as many suffix bits as leading zeros
-            for (var stage = 0; ; ) {
-                if (bitsLeft == 0) {
-                    if (position >= to) {
-                        return -1;
-                    }
-                    var next = data[position++] & 0xFF;
-                    if (zeros >= 2 && next == 3) {
-                        // an emulation prevention byte
-                        zeros = 0;
-                        if (position >= to) {
-                            return -1;
-                        }
-                        next = data[position++] & 0xFF;
-                    }
-                    zeros = next == 0 ? zeros + 1 : 0;
-                    current = next;
-                    bitsLeft = 8;
-                }
-                bit = (current >> --bitsLeft) & 1;
-                if (stage == 0) {
-                    if (bit == 0) {
-                        if (++leading > 31) {
-                            return -1;
-                        }
-                        continue;
-                    }
-                    stage = 1;
-                    value = 0;
-                    if (leading == 0) {
-                        break;
-                    }
-                    continue;
-                }
-                value = (value << 1) | bit;
-                if (++stage > leading) {
-                    break;
-                }
-            }
-            value = leading == 0 ? 0 : (1 << leading) - 1 + value;
-        }
-        return value;
     }
 
     /**
@@ -2145,6 +2106,17 @@ public final class H264DecoderEngine {
      * if it was decoded here
      */
     private void joinOldestInterruptibly() throws InterruptedException {
+        awaitOldestInterruptibly();
+        drainOutput(false);
+    }
+
+    /**
+     * Waits for the oldest picture in flight as {@link #joinOldestInterruptibly()} does, without making the decoded
+     * frames due.
+     *
+     * @throws InterruptedException if the call was interrupted
+     */
+    private void awaitOldestInterruptibly() throws InterruptedException {
         var job = inFlight.peekFirst();
         if (job.claim()) {
             job.decodeHere();
@@ -2152,7 +2124,6 @@ public final class H264DecoderEngine {
             job.awaitInterruptibly();
         }
         joinOldest();
-        drainOutput(false);
     }
 
     /**
@@ -2836,17 +2807,48 @@ public final class H264DecoderEngine {
     }
 
     /**
+     * Returns the number of frames a gap in {@code frame_num} skips before a picture other than an IDR picture.
+     *
+     * @param slice the first slice header of the new picture
+     * @param sps the sequence parameter set
+     * @return the count, 0 without a gap
+     */
+    private int missingFrames(H264SliceHeader slice, H264Sps sps) {
+        if (slice.frameNum == prevRefFrameNum) {
+            return 0;
+        }
+        var maxFrameNum = 1 << sps.log2MaxFrameNum;
+        return (slice.frameNum - prevRefFrameNum - 1 + maxFrameNum) % maxFrameNum;
+    }
+
+    /**
+     * Returns the frame whose samples stand in for the frames a gap in {@code frame_num} skips: the latest short-term
+     * reference frame.
+     *
+     * @return the frame, possibly in flight, or {@code null} when the buffer holds none
+     */
+    private DecoderFrame gapSource() {
+        DecoderFrame source = null;
+        for (var frame : dpb) {
+            if (frame.anyShortTerm() && !frame.nonExisting && (source == null || frame.frameNumWrap > source.frameNumWrap)) {
+                source = frame;
+            }
+        }
+        return source;
+    }
+
+    /**
      * Inserts "non-existing" frames for a gap in {@code frame_num} (ITU-T H.264 8.2.5.2).
      *
      * @param slice the first slice header of the new picture
      * @param sps the sequence parameter set
      */
     private void handleFrameNumGap(H264SliceHeader slice, H264Sps sps) {
-        var maxFrameNum = 1 << sps.log2MaxFrameNum;
-        if (slice.frameNum == prevRefFrameNum || slice.frameNum == (prevRefFrameNum + 1) % maxFrameNum) {
+        var missing = missingFrames(slice, sps);
+        if (missing == 0) {
             return;
         }
-        var missing = (slice.frameNum - prevRefFrameNum - 1 + maxFrameNum) % maxFrameNum;
+        var maxFrameNum = 1 << sps.log2MaxFrameNum;
         if (!sps.gapsInFrameNumAllowed) {
             markLongTermStale();
         }
@@ -2854,12 +2856,7 @@ public final class H264DecoderEngine {
         var limit = Math.max(sps.maxNumRefFrames, 1);
         var skip = Math.max(0, missing - limit);
         var frameNum = (prevRefFrameNum + 1 + skip) % maxFrameNum;
-        DecoderFrame source = null;
-        for (var frame : dpb) {
-            if (frame.anyShortTerm() && !frame.nonExisting && (source == null || frame.frameNumWrap > source.frameNumWrap)) {
-                source = frame;
-            }
-        }
+        var source = gapSource();
         for (var i = skip; i < missing; i++) {
             var frame = obtainFrame();
             frame.id = nextId++;

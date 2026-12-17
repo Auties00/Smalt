@@ -10,6 +10,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.Behaviors;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
 import com.github.auties00.smalt.testkit.io.SimulatedStream;
@@ -244,12 +245,66 @@ public final class ImageDecoderAsserts {
                 }
             });
             check(failures, "injected faults", () -> faults(failures, reference, reads, readOnce[0]));
+            check(failures, "interrupts", () -> Behaviors.withTimeout(timeout, name, () -> {
+                interrupts();
+                return null;
+            }));
             if (dump) {
                 check(failures, "golden dump", () -> Dumps.assertMatches(name, "# image dump of " + name
                         + "; regenerate with -Dsmalt.test.updateDumps=true\n" + reference + notes));
             }
             if (!failures.isEmpty()) {
                 throw new MultipleFailuresError(name + ": " + failures.size() + " behavior(s) failed", failures);
+            }
+        }
+
+        /**
+         * Interrupts the reads and seeks of the animation and page readers, by a source whose next read is interrupted
+         * and by the interrupt status, each of which must leave its reader unusable ({@link InterruptedReaders}).
+         */
+        private void interrupts() throws Exception {
+            var info = Images.probe(MediaSource.of(data));
+            for (var bySource : new boolean[]{true, false}) {
+                for (var seek : new boolean[]{false, true}) {
+                    if (!animation || !info.animated()) {
+                        continue;
+                    }
+                    var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                    try (var reader = Images.openAnimation(source, options)) {
+                        if (seek && !reader.isSeekable()) {
+                            continue;
+                        }
+                        var last = reader.frameCount();
+                        InterruptedReaders.check("an interrupt of an animation " + (seek ? "seek" : "read"),
+                                bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
+                                seek ? () -> {
+                                    reader.seek(Long.MAX_VALUE);
+                                    return null;
+                                } : reader::read, reader::read, reader::read);
+                        source.disarm();
+                        if (reader.frameCount() != last) {
+                            throw new AssertionFailedError("the frame count changed after an interrupt");
+                        }
+                    }
+                }
+                if (pages && !info.animated()) {
+                    for (var probe : new boolean[]{false, true}) {
+                        var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                        try (var reader = Images.openPages(source, options)) {
+                            InterruptedReaders.check("an interrupt of a page " + (probe ? "probe" : "read"),
+                                    bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
+                                    () -> {
+                                        if (probe) {
+                                            reader.probe(0);
+                                        } else {
+                                            reader.read(0);
+                                        }
+                                        return null;
+                                    }, () -> reader.read(0), () -> reader.probe(0));
+                            source.disarm();
+                        }
+                    }
+                }
             }
         }
 

@@ -849,8 +849,8 @@ public final class H264Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if the unit is corrupt
      * @throws MediaException.Unsupported.Feature if the unit uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the unit declares pictures over the limits
-     * @throws InterruptedException if the thread is interrupted before the unit, which stays due, or inside a slice
-     * of it, which the engine took and continues at its next {@link H264DecoderEngine#settle()}
+     * @throws InterruptedException if the thread is interrupted before the unit, which stays due, or inside it, when
+     * the engine took it and completes it at its next {@link H264DecoderEngine#settle()}
      */
     private void feedNal(byte[] data, int offset, int length) throws MediaException.Malformed,
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
@@ -858,9 +858,8 @@ public final class H264Decoder implements VideoDecoder {
             return;
         }
         engine.settle();
-        engine.prepare(data, offset, length);
         ParallelBands.checkStop();
-        // the engine takes the unit; an interrupt inside it pauses a slice, which the next settle() continues
+        // the engine takes the unit; the next settle() completes what an interrupt inside it leaves
         fed = reached;
         engine.decodeNal(data, offset, length);
     }

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
@@ -205,6 +206,8 @@ public final class OggDemuxer implements Demuxer {
      * the last {@value #TAIL_CHUNK} bytes unless garbage follows it.
      */
     private static final long MAX_SETTLED_TAIL_BYTES = 15L * TAIL_CHUNK;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The resource bounds.
@@ -1134,6 +1137,10 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
             if (filter != null) {
                 var packet = filter.poll();
@@ -1238,6 +1245,10 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!hasTimestamps()) {
             throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }

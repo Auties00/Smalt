@@ -119,6 +119,8 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
      * @param picture the picture to read
      * @param layout the frame
      * @return the rows
+     * @throws MediaException.Unsupported if the encoder cannot store the picture
+     * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
      * @throws InterruptedException if the call was interrupted
      */
     static SampleRows of(Picture picture, FrameLayout layout)
@@ -253,6 +255,8 @@ abstract sealed class SampleRows permits SampleRows.Ycc8, SampleRows.FromRgb, Sa
          *
          * @param picture the picture to convert
          * @param gray whether only luma is produced
+         * @throws MediaException.Unsupported if the encoder cannot store the picture
+         * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
          * @throws InterruptedException if the call was interrupted
          */
         Ycc8(Picture picture, boolean gray) throws MediaException.Unsupported, MediaException.CapacityExceeded,

@@ -83,6 +83,7 @@ public final class JxlOutput {
      * @param icc the embedded ICC profile, or {@code null}
      * @param highBitDepth whether to return 16-bit samples for images deeper than 8 bits
      * @return the picture and its color space
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the call was interrupted
      */
     public static Output toPicture(FrameImage canvas, ImageHeader header, byte[] icc, boolean highBitDepth)

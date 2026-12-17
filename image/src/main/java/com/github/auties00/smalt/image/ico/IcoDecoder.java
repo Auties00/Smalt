@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.bmp.BmpDecoder;
 import com.github.auties00.smalt.image.bmp.internal.BmpHeader;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.PngDecoder;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceBytes;
@@ -383,20 +384,23 @@ public final class IcoDecoder {
         var directory = Directory.read(Input.of(source), options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
+            private final InterruptGuard guard = new InterruptGuard();
+
             @Override
             public int pageCount() {
                 return directory.entries().size();
             }
 
             @Override
-            public ImageInfo probe(int index) throws MediaException.Malformed {
-                return info(directory.entries().get(Objects.checkIndex(index, pageCount())), pageCount());
+            public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
+                var entry = directory.entries().get(Objects.checkIndex(index, pageCount()));
+                return guard.call(() -> info(entry, pageCount()));
             }
 
             @Override
             public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 Objects.checkIndex(index, pageCount());
-                return directory.decode(index, full);
+                return guard.call(() -> directory.decode(index, full));
             }
         };
     }

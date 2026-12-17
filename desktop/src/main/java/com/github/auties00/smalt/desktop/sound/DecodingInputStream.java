@@ -59,6 +59,11 @@ final class DecodingInputStream extends InputStream {
     private boolean ended;
 
     /**
+     * Whether an interrupt ended the reader.
+     */
+    private boolean interrupted;
+
+    /**
      * Whether the stream is closed.
      */
     private boolean closed;
@@ -163,6 +168,9 @@ final class DecodingInputStream extends InputStream {
             if (closed) {
                 throw new IOException("the stream is closed");
             }
+            if (interrupted) {
+                throw new IOException("an interrupt ended the stream");
+            }
             while (position == limit) {
                 if (ended) {
                     return false;
@@ -189,6 +197,7 @@ final class DecodingInputStream extends InputStream {
             }
             return true;
         } catch (InterruptedException exception) {
+            interrupted = true;
             throw Interruptions.restore(exception);
         }
     }

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.PageGroup;
 import com.github.auties00.smalt.image.PageReader;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -50,6 +51,8 @@ public final class HeifPages implements PageReader {
      * The derived image types, whose items need not declare a size of their own.
      */
     private static final Set<String> DERIVED_TYPES = Set.of("grid", "iden", "iovl", "sato", "tmap");
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The file.
@@ -301,6 +304,10 @@ public final class HeifPages implements PageReader {
 
     @Override
     public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> probePage(index));
+    }
+
+    private ImageInfo probePage(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         var info = index == 0 ? shown.probe(source, options.limits())
                 : codecOf(index).probe(source, file, items.get(index - 1), options.limits());
@@ -310,6 +317,10 @@ public final class HeifPages implements PageReader {
 
     @Override
     public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> readPage(index));
+    }
+
+    private DecodedImage readPage(int index) throws IOException, MediaException, InterruptedException {
         Objects.checkIndex(index, pageCount());
         if (index == 0) {
             return shown.decode(source, options);

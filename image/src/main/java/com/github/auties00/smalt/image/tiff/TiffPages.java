@@ -20,6 +20,7 @@ import com.github.auties00.smalt.image.tiff.internal.TiffFile;
 import com.github.auties00.smalt.image.tiff.internal.TiffPageDecoder;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.image.tiff.internal.TransparencyMask;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -45,6 +46,8 @@ import java.util.Optional;
  * <p>The source is not closed by {@link #close()}. Instances are not thread-safe.
  */
 public final class TiffPages implements PageReader {
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The pages, read through the source.
      */
@@ -78,7 +81,7 @@ public final class TiffPages implements PageReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public TiffPage page(int index) throws IOException, MediaException, InterruptedException {
-        return images.page(index);
+        return guard.call(() -> images.page(index));
     }
 
     /**
@@ -98,7 +101,7 @@ public final class TiffPages implements PageReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public List<TiffTag> tags(int index) throws IOException, MediaException, InterruptedException {
-        return images.tags(index);
+        return guard.call(() -> images.tags(index));
     }
 
     /**
@@ -112,7 +115,7 @@ public final class TiffPages implements PageReader {
      */
     @Override
     public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
-        return images.probe(index);
+        return guard.call(() -> images.probe(index));
     }
 
     /**
@@ -174,6 +177,6 @@ public final class TiffPages implements PageReader {
      */
     @Override
     public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
-        return images.read(index);
+        return guard.call(() -> images.read(index));
     }
 }
