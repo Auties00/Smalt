@@ -107,7 +107,7 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the seeds of the audio decoder targets")
+    @DisplayName("writes the seeds of the AAC and AMR decoder targets")
     void audios() throws IOException, MediaException, InterruptedException {
         seed("aac", "valid-lc-m4a.bin", Codec.AAC, ffmpeg("m4a", tone(8000, 0.3), "-c:a", "aac", "-b:a", "16k"));
         seed("aac", "valid-lc-stereo-adts.bin", Codec.AAC, ffmpeg("aac", tone(44100, 0.1), "-ac", "2",
@@ -122,11 +122,16 @@ class FuzzSeedWriter {
         var amr = Path.of("..", "core", "src", "test", "resources", "samples", "amr");
         seed("amrNb", "valid-nb-stereo.bin", Codec.AMR_NB, amr.resolve("nb-stereo.amr"));
         seed("amrWb", "valid-wb-3ch.bin", Codec.AMR_WB, amr.resolve("wb-3ch.awb"));
-        seed("ac3", "valid-stereo.bin", Codec.AC3, ffmpeg("ac3", tone(48000, 0.1), "-ac", "2", "-c:a", "ac3",
+    }
+
+    @Test
+    @DisplayName("writes the seeds of the AC-3 and E-AC-3 decoder targets")
+    void dolbyAudios() throws IOException, MediaException, InterruptedException {
+        seed("ac3", "valid-stereo.bin", Codec.AC3, ffmpeg("mkv", tone(48000, 0.1), "-ac", "2", "-c:a", "ac3",
                 "-b:a", "96k"));
-        seed("ac3", "valid-surround.bin", Codec.AC3, ffmpeg("ac3", tone(48000, 0.06), "-ac", "6", "-c:a", "ac3",
+        seed("ac3", "valid-surround.bin", Codec.AC3, ffmpeg("mkv", tone(48000, 0.06), "-ac", "6", "-c:a", "ac3",
                 "-b:a", "192k"));
-        seed("eac3", "valid-stereo.bin", Codec.EAC3, ffmpeg("eac3", tone(48000, 0.1), "-ac", "2", "-c:a", "eac3",
+        seed("eac3", "valid-stereo.bin", Codec.EAC3, ffmpeg("mkv", tone(48000, 0.1), "-ac", "2", "-c:a", "eac3",
                 "-b:a", "96k"));
     }
 
