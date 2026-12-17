@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -176,9 +177,11 @@ public final class Subtitles {
      */
     public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws IOException,
             MediaException, InterruptedException {
+        ParallelBands.checkStop();
         var cues = new ArrayList<SubtitleCue>();
         try (var reader = SubtitleReader.open(source, options)) {
             for (var cue = reader.read(); cue != null; cue = reader.read()) {
+                ParallelBands.checkStop();
                 cues.add(cue);
             }
         }
@@ -268,6 +271,7 @@ public final class Subtitles {
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits())
                 .dataReferences(options.dataReferences()).build())) {
             Track selected = null;

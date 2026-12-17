@@ -405,6 +405,7 @@ public final class Images {
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         var full = options.toBuilder().fullSize().wholeImage().build();
         var provider = provider(source);
         var animation = provider.openAnimation(source, full);
@@ -463,6 +464,7 @@ public final class Images {
     public static PageReader openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         var format = format(source);
         var provider = decoderOf(format);
         var region = options.region();
