@@ -56,15 +56,28 @@ final class Hostile {
     }
 
     /**
-     * Runs a step that must be rejected with a {@code MediaException} of the expected type, without allocating
-     * more than {@link #MAX_ALLOCATION} and within ten seconds.
+     * What a metered step threw, or {@code null}, and the bytes it allocated on every thread together.
+     */
+    record Metered(Throwable thrown, long allocated) {
+    }
+
+    /**
+     * Runs a step within ten seconds and meters its allocation. A step that allocates more than the bound is run and
+     * metered once more: the first run also loads the classes the step reaches (and, under the coverage agent,
+     * instruments them, which takes tens of megabytes for a video decoder), once per JVM, while a step that allocates
+     * for a size its input declares allocates as much again.
      *
      * @param what the input, for messages
-     * @param expected the exception the step must throw
-     * @param step the step
-     * @return the exception
+     * @param bound the most bytes the step may allocate
+     * @param step the step, which may run twice
+     * @return what the first run threw and the allocation of the last one
      */
-    static MediaException assertRejected(String what, Class<? extends MediaException> expected, Step step) {
+    static Metered meter(String what, long bound, Step step) {
+        var first = meterOnce(what, step);
+        return first.allocated() <= bound ? first : new Metered(first.thrown(), meterOnce(what, step).allocated());
+    }
+
+    private static Metered meterOnce(String what, Step step) {
         var thrown = new AtomicReference<Throwable>();
         var before = THREADS.getTotalThreadAllocatedBytes();
         assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
@@ -74,8 +87,22 @@ final class Hostile {
                 thrown.set(failure);
             }
         }, what + " did not finish");
-        var allocated = THREADS.getTotalThreadAllocatedBytes() - before;
-        var failure = thrown.get();
+        return new Metered(thrown.get(), THREADS.getTotalThreadAllocatedBytes() - before);
+    }
+
+    /**
+     * Runs a step that must be rejected with a {@code MediaException} of the expected type, without allocating
+     * more than {@link #MAX_ALLOCATION} and within ten seconds.
+     *
+     * @param what the input, for messages
+     * @param expected the exception the step must throw
+     * @param step the step
+     * @return the exception
+     */
+    static MediaException assertRejected(String what, Class<? extends MediaException> expected, Step step) {
+        var metered = meter(what, MAX_ALLOCATION, step);
+        var allocated = metered.allocated();
+        var failure = metered.thrown();
         if (failure == null) {
             fail(what + " was accepted; expected " + expected.getSimpleName());
         }
@@ -102,21 +129,13 @@ final class Hostile {
      * @return the result, or {@code null} when the step was rejected
      */
     static <T> T assertBounded(String what, Callable<T> step) {
-        var thrown = new AtomicReference<Throwable>();
         var result = new AtomicReference<T>();
-        var before = THREADS.getTotalThreadAllocatedBytes();
-        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
-            try {
-                result.set(step.call());
-            } catch (Throwable failure) {
-                thrown.set(failure);
-            }
-        }, what + " did not finish");
-        var allocated = THREADS.getTotalThreadAllocatedBytes() - before;
+        var metered = meter(what, MAX_ALLOCATION, () -> result.set(step.call()));
+        var allocated = metered.allocated();
         if (allocated > MAX_ALLOCATION) {
             fail(what + " allocated " + (allocated >> 20) + " MiB");
         }
-        var failure = thrown.get();
+        var failure = metered.thrown();
         if (failure == null) {
             return result.get();
         }
