@@ -227,6 +227,7 @@ class MemoryInterruptContractTest {
         for (var round = 0; round < 12; round++) {
             assertEquals(expected, calls.interrupt().call(input.call), input.name);
         }
+        calls.answer(expected, input.call);
         calls.report();
     }
 }

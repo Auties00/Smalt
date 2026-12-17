@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.testkit.io;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.testkit.Throwing;
 import org.opentest4j.AssertionFailedError;
 
@@ -9,9 +10,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.Random;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
 /**
@@ -44,6 +45,17 @@ public final class TimedInterrupts {
     private static final long SPIN_NANOS = TimeUnit.MILLISECONDS.toNanos(2);
 
     /**
+     * The shortest time a call repeated by {@link #answer} lasts: long enough for the thread that interrupts it to be
+     * scheduled, however fast the machine computes.
+     */
+    private static final long REPEATED_NANOS = TimeUnit.MILLISECONDS.toNanos(20);
+
+    /**
+     * The most runs {@link #answer} interrupts.
+     */
+    private static final int REPEATED_RUNS = 60;
+
+    /**
      * The package of the pool, whose frames an idle worker thread shows.
      */
     private static final String POOL = "com.github.auties00.smalt.internal.task.";
@@ -64,7 +76,7 @@ public final class TimedInterrupts {
      *
      * @param name what the failures name
      * @param seed the seed of the moments
-     * @param most the most interrupts sent
+     * @param most the most interrupts sent, once one was answered
      * @param outlives whether the computations of earlier calls may go on after an interrupted one, as the pictures a
      * video decoder of several threads keeps in flight do
      */
@@ -160,7 +172,7 @@ public final class TimedInterrupts {
         }
         // a run interrupted before may make more calls than the one measured
         var duration = index < durations.length && durations[index] != Long.MAX_VALUE ? durations[index] : 0;
-        for (var attempt = 0; attempt < 3 && duration >= SHORTEST_NANOS && answered + kept < most; attempt++) {
+        for (var attempt = 0; attempt < 3 && duration >= SHORTEST_NANOS && mayInterrupt(); attempt++) {
             // a quarter of them near the end of the call, where its last check may already be past
             var delay = random.nextInt(4) == 0 ? duration - random.nextLong(duration / 4) : random.nextLong(duration);
             var start = System.nanoTime();
@@ -171,6 +183,44 @@ public final class TimedInterrupts {
             }
         }
         return timed(index, call);
+    }
+
+    private boolean mayInterrupt() {
+        return answered == 0 || answered + kept < most;
+    }
+
+    /**
+     * Makes sure that a call that keeps no state between two uses answered an interrupt: when every one so far came
+     * before or after it, as they do when a small input is done within microseconds, makes the call over and over for
+     * {@link #REPEATED_NANOS} as one call, and interrupts that until it answers.
+     *
+     * @param expected the result of the call
+     * @param call the call
+     * @param <T> the result
+     * @throws Exception if the call fails
+     */
+    public <T> void answer(T expected, Throwing.Supplier<T> call) throws Exception {
+        if (answered > 0) {
+            return;
+        }
+        Throwing.Supplier<T> repeated = () -> {
+            var start = System.nanoTime();
+            T result;
+            do {
+                result = call.get();
+            } while (expected.equals(result) && System.nanoTime() - start < REPEATED_NANOS);
+            return result;
+        };
+        var result = measure().call(repeated);
+        for (var run = 0; run < REPEATED_RUNS && answered == 0 && expected.equals(result); run++) {
+            result = interrupt().call(repeated);
+        }
+        if (!expected.equals(result)) {
+            throw new AssertionFailedError(name + ": another result after an interrupt", expected, result);
+        }
+        if (answered == 0) {
+            throw new AssertionFailedError(name + " never answered: " + this);
+        }
     }
 
     /**
@@ -196,11 +246,15 @@ public final class TimedInterrupts {
         var lock = new Object();
         var over = new boolean[1];
         var sent = new long[1];
-        var due = new CompletableFuture<Long>();
+        var due = new AtomicReference<Long>();
         var ready = new CountDownLatch(1);
         var interrupter = Thread.ofPlatform().daemon().name("interrupter").start(() -> {
             ready.countDown();
-            var moment = due.join();
+            // spins, since a short call may be over before a parked thread runs again
+            Long moment;
+            while ((moment = due.get()) == null) {
+                Thread.onSpinWait();
+            }
             for (long left; (left = moment - System.nanoTime()) > 0; ) {
                 if (left > SPIN_NANOS) {
                     LockSupport.parkNanos(left - SPIN_NANOS);
@@ -215,8 +269,8 @@ public final class TimedInterrupts {
                 }
             }
         });
-        ready.await();
-        due.complete(System.nanoTime() + delay);
+        Uninterruptible.await(ready);
+        due.set(System.nanoTime() + delay);
         T result = null;
         var completed = false;
         long end;
