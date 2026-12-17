@@ -150,6 +150,13 @@ final class Mp4Boxes {
         }
 
         /**
+         * {@return the size of the payload, which a 16-byte header makes shorter than the box size suggests}
+         */
+        int payloadSize() {
+            return size - header;
+        }
+
+        /**
          * {@return the index of the first byte after the box}
          */
         int end() {
