@@ -8,7 +8,8 @@ import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.jxl.internal.header.FrameHeader;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -33,7 +34,7 @@ import java.util.List;
  * counts as reading every reference slot.
  */
 public final class JxlAnimationReader implements AnimationReader {
-    private final InterruptGuard guard = new InterruptGuard();
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
      * The codestream decoder.
@@ -61,26 +62,6 @@ public final class JxlAnimationReader implements AnimationReader {
     private final List<Restart> restarts;
 
     /**
-     * The timestamp of the next frame to decode, in microseconds.
-     */
-    private long timestamp;
-
-    /**
-     * The number of displayed frames decoded.
-     */
-    private int returned;
-
-    /**
-     * The frame a seek decoded and the next {@link #read()} returns, or {@code null}.
-     */
-    private AnimationFrame pending;
-
-    /**
-     * Whether a seek reached the end, so that the next {@link #read()} returns {@code null}.
-     */
-    private boolean exhausted;
-
-    /**
      * Holds a frame a seek can start compositing at.
      *
      * @param start where the frame starts and the frame counts before it
@@ -104,6 +85,7 @@ public final class JxlAnimationReader implements AnimationReader {
         this.frameCount = frameCount;
         this.limits = limits;
         this.restarts = findRestarts(codestream, limits);
+        calls.state().place = codestream.place();
     }
 
     /**
@@ -136,22 +118,23 @@ public final class JxlAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextFrame);
+        return calls.call(this::nextFrame);
     }
 
     private AnimationFrame nextFrame() throws MediaException, InterruptedException {
-        if (pending != null) {
-            var frame = pending;
-            pending = null;
+        var state = calls.state();
+        if (state.pending != null) {
+            var frame = state.pending;
+            state.pending = null;
             return frame;
         }
-        if (exhausted) {
+        if (state.exhausted) {
             return null;
         }
         try (var _ = ParallelBands.operation(operation)) {
             var frame = decodeNext();
             if (frame == null) {
-                exhausted = true;
+                state.exhausted = true;
             }
             return frame;
         }
@@ -168,16 +151,24 @@ public final class JxlAnimationReader implements AnimationReader {
      */
     private AnimationFrame decodeNext()
             throws MediaException, InterruptedException {
-        var keyframe = codestream.nextKeyframe();
+        var state = calls.state();
+        // an interrupted call left it elsewhere
+        codestream.goTo(state.place);
+        JxlCodestream.Keyframe keyframe;
+        try {
+            keyframe = codestream.nextKeyframe();
+        } finally {
+            state.place = codestream.place();
+        }
         if (keyframe == null) {
             return null;
         }
-        LimitChecks.checkFrames(limits, ++returned);
+        LimitChecks.checkFrames(limits, ++state.returned);
         var output = JxlOutput.toPicture(keyframe.canvas(), codestream.header(), codestream.icc(), false);
         var picture = (RgbaPicture) output.picture();
         var duration = micros(keyframe.duration());
-        var frame = new AnimationFrame(picture, timestamp, duration);
-        timestamp += duration;
+        var frame = new AnimationFrame(picture, state.timestamp, duration);
+        state.timestamp += duration;
         return frame;
     }
 
@@ -214,11 +205,12 @@ public final class JxlAnimationReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.run(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws MediaException, InterruptedException {
-        pending = null;
+        var state = calls.state();
+        state.pending = null;
         try (var _ = ParallelBands.operation(operation)) {
             Restart restart = null;
             for (var candidate : restarts) {
@@ -226,26 +218,27 @@ public final class JxlAnimationReader implements AnimationReader {
                     restart = candidate;
                 }
             }
-            if (micros < timestamp || exhausted) {
+            if (micros < state.timestamp || state.exhausted) {
                 if (restart != null) {
                     restartAt(restart);
                 } else {
                     codestream.rewind();
-                    timestamp = 0;
-                    returned = 0;
-                    exhausted = false;
+                    state.place = codestream.place();
+                    state.timestamp = 0;
+                    state.returned = 0;
+                    state.exhausted = false;
                 }
-            } else if (restart != null && restart.start().keyframes() > returned) {
+            } else if (restart != null && restart.start().keyframes() > state.returned) {
                 restartAt(restart);
             }
             while (true) {
                 var frame = decodeNext();
                 if (frame == null) {
-                    exhausted = true;
+                    state.exhausted = true;
                     return;
                 }
-                if (timestamp > micros) {
-                    pending = frame;
+                if (state.timestamp > micros) {
+                    state.pending = frame;
                     return;
                 }
             }
@@ -258,10 +251,12 @@ public final class JxlAnimationReader implements AnimationReader {
      * @param restart the frame
      */
     private void restartAt(Restart restart) {
+        var state = calls.state();
         codestream.restart(restart.start());
-        timestamp = restart.timestamp();
-        returned = restart.start().keyframes();
-        exhausted = false;
+        state.place = codestream.place();
+        state.timestamp = restart.timestamp();
+        state.returned = restart.start().keyframes();
+        state.exhausted = false;
     }
 
     /**
@@ -402,5 +397,44 @@ public final class JxlAnimationReader implements AnimationReader {
         }
         codestream.rewind();
         return count;
+    }
+
+    /**
+     * Where the reader is.
+     */
+    static final class State implements ReaderState<State> {
+        /**
+         * The place the next frame is decoded from.
+         */
+        private JxlCodestream.Place place;
+
+        /**
+         * The time at which that frame starts.
+         */
+        private long timestamp;
+
+        /**
+         * The number of frames decoded before it.
+         */
+        private int returned;
+
+        /**
+         * The frame a seek decoded and the next {@link JxlAnimationReader#read()} returns, or {@code null}.
+         */
+        private AnimationFrame pending;
+
+        /**
+         * Whether there are no more frames.
+         */
+        private boolean exhausted;
+
+        @Override
+        public void copyFrom(State from) {
+            place = from.place;
+            timestamp = from.timestamp;
+            returned = from.returned;
+            pending = from.pending;
+            exhausted = from.exhausted;
+        }
     }
 }

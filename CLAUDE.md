@@ -247,8 +247,7 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   forward-only source back once the call cannot be taken back. A step that changes a parser must not wait after its
   first change: codec work in it runs through `internal.task.Uninterruptible`. Every other field is final, or named with
   a reason in `ReaderStatesTest`, which finds forgotten ones by reflection (`testkit.io.ReaderStates`); `DemuxerAsserts`
-  interrupts every sample at each source read and check (`testkit.io.InterruptedReaders.insist`). Readers that still use
-  `internal.check.InterruptGuard` (the reader ends with its first interrupt) are being moved; new code does not use it.
+  interrupts every sample at each source read and check (`testkit.io.InterruptedReaders.insist`).
   Sources keep the bytes they took when an interrupt ends a read: `MediaSource.of(Path)` opens its file again
   (`ReopeningChannel`), and a spill file is read and written uninterruptibly. Only a channel the caller gave stays closed.
 - **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |

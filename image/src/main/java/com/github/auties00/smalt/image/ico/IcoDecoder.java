@@ -13,9 +13,10 @@ import com.github.auties00.smalt.image.bmp.BmpDecoder;
 import com.github.auties00.smalt.image.bmp.internal.BmpHeader;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.PngDecoder;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -384,7 +385,7 @@ public final class IcoDecoder {
         var directory = Directory.read(Input.of(source), options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
-            private final InterruptGuard guard = new InterruptGuard();
+            private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
             @Override
             public int pageCount() {
@@ -394,13 +395,13 @@ public final class IcoDecoder {
             @Override
             public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
                 var entry = directory.entries().get(Objects.checkIndex(index, pageCount()));
-                return guard.call(() -> info(entry, pageCount()));
+                return calls.call(() -> info(entry, pageCount()));
             }
 
             @Override
             public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 Objects.checkIndex(index, pageCount());
-                return guard.call(() -> directory.decode(index, full));
+                return calls.call(() -> directory.decode(index, full));
             }
         };
     }

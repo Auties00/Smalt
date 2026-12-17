@@ -788,8 +788,6 @@ public final class SmaltImageReader extends ImageReader {
                 throw failure(exception);
             }
         } catch (InterruptedException exception) {
-            // an interrupt ends a page reader: the next call opens another
-            closePages();
             throw Interruptions.restore(exception);
         }
     }
@@ -813,7 +811,6 @@ public final class SmaltImageReader extends ImageReader {
             }
             return page;
         } catch (InterruptedException exception) {
-            closePages();
             throw Interruptions.restore(exception);
         }
     }
@@ -849,11 +846,11 @@ public final class SmaltImageReader extends ImageReader {
      */
     private AnimationFrame frame(int index) throws IOException {
         try {
-            if (index == currentIndex) {
+            if (index == currentIndex && current != null) {
                 return current;
             }
             try {
-                if (index < currentIndex) {
+                if (index <= currentIndex) {
                     closeAnimation();
                 }
                 animation();
@@ -874,8 +871,8 @@ public final class SmaltImageReader extends ImageReader {
                 throw failure(exception);
             }
         } catch (InterruptedException exception) {
-            // an interrupt ends an animation reader: the next call opens another
-            closeAnimation();
+            // the reader goes on with the next call, but it may have drawn on the canvas of the current frame
+            current = null;
             throw Interruptions.restore(exception);
         }
     }

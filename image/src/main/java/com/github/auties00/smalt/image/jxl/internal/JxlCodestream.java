@@ -139,6 +139,17 @@ public final class JxlCodestream {
     }
 
     /**
+     * Where a decoder is between two displayed frames.
+     *
+     * @param start where the next frame starts
+     * @param references the frames later ones may refer to, by slot
+     * @param lfFrames the LF frames later ones may refer to, by level
+     * @param finished whether the last frame has been decoded
+     */
+    record Place(FrameStart start, FrameImage[] references, FrameImage[] lfFrames, boolean finished) {
+    }
+
+    /**
      * Creates a decoder.
      *
      * @param container the parsed file
@@ -280,6 +291,28 @@ public final class JxlCodestream {
         finished = false;
         Arrays.fill(references, null);
         Arrays.fill(lfFrames, null);
+    }
+
+    /**
+     * Returns where the decoder is, the frames that later ones refer to included.
+     *
+     * @return the place, which no later call changes
+     */
+    Place place() {
+        // a frame is never changed once it is stored
+        return new Place(position(), references.clone(), lfFrames.clone(), finished);
+    }
+
+    /**
+     * Puts the decoder back to a place it was at.
+     *
+     * @param place the place, as {@link #place()} returned it
+     */
+    void goTo(Place place) {
+        restart(place.start());
+        System.arraycopy(place.references(), 0, references, 0, references.length);
+        System.arraycopy(place.lfFrames(), 0, lfFrames, 0, lfFrames.length);
+        finished = place.finished();
     }
 
     /**

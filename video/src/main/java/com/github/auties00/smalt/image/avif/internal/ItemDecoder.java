@@ -36,6 +36,12 @@ final class ItemDecoder {
     private boolean configured;
 
     /**
+     * The sample the context has taken, when an interrupt ended the call that gave it; {@link #shown} holds the pictures
+     * it has returned for it.
+     */
+    private byte[] submitted;
+
+    /**
      * Creates a decoder.
      *
      * @param limits   the bounds checked against every frame size
@@ -115,25 +121,38 @@ final class ItemDecoder {
      */
     Av1Picture decodeSample(byte[] config, byte[] payload) throws MediaException, InterruptedException {
         if (!configured) {
-            configured = true;
             if (config != null && config.length > 4) {
                 context.decodeConfig(config);
             }
+            configured = true;
+        }
+        if (submitted != payload) {
+            releaseShown();
+            context.submit(payload, 0, payload.length, 0, 0);
+            submitted = payload;
+        }
+        try {
+            for (var picture = context.next(); picture != null; picture = context.next()) {
+                shown.add(picture);
+            }
+        } catch (MediaException exception) {
+            submitted = null;
+            releaseShown();
+            throw exception;
+        }
+        submitted = null;
+        var last = shown.isEmpty() ? null : shown.removeLast();
+        releaseShown();
+        return last;
+    }
+
+    private void releaseShown() {
+        for (var picture : shown) {
+            picture.release();
         }
         shown.clear();
-        try {
-            context.decode(payload, 0, payload.length, 0, 0, shown);
-            if (shown.isEmpty()) {
-                return null;
-            }
-            return shown.removeLast();
-        } finally {
-            for (var picture : shown) {
-                picture.release();
-            }
-            shown.clear();
-        }
     }
+
 
     /**
      * Returns the mastering display of the last {@code METADATA_TYPE_HDR_MDCV} metadata OBU.
@@ -157,6 +176,8 @@ final class ItemDecoder {
      * Discards the references and the decoding state.
      */
     void close() {
+        submitted = null;
+        releaseShown();
         context.reset();
         configured = false;
     }

@@ -7,8 +7,9 @@ import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.ImageInfo;
 import com.github.auties00.smalt.image.PageGroup;
 import com.github.auties00.smalt.image.PageReader;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -52,7 +53,7 @@ public final class HeifPages implements PageReader {
      */
     private static final Set<String> DERIVED_TYPES = Set.of("grid", "iden", "iovl", "sato", "tmap");
 
-    private final InterruptGuard guard = new InterruptGuard();
+    private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
     /**
      * The file.
@@ -304,7 +305,7 @@ public final class HeifPages implements PageReader {
 
     @Override
     public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
-        return guard.call(() -> probePage(index));
+        return calls.call(() -> probePage(index));
     }
 
     private ImageInfo probePage(int index) throws IOException, MediaException, InterruptedException {
@@ -317,7 +318,7 @@ public final class HeifPages implements PageReader {
 
     @Override
     public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
-        return guard.call(() -> readPage(index));
+        return calls.call(() -> readPage(index));
     }
 
     private DecodedImage readPage(int index) throws IOException, MediaException, InterruptedException {

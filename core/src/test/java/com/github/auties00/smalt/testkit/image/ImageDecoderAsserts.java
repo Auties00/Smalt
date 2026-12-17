@@ -259,50 +259,25 @@ public final class ImageDecoderAsserts {
         }
 
         /**
-         * Interrupts the reads and seeks of the animation and page readers, by a source whose next read is interrupted
-         * and by the interrupt status, each of which must leave its reader unusable ({@link InterruptedReaders}).
+         * Interrupts the reads, probes and seeks of the animation and page readers at every read of the source and at
+         * every check of the interrupt status in turn, makes them again and compares what they return with readers that
+         * are not interrupted ({@link InterruptedReaders}).
          */
         private void interrupts() throws Exception {
             var info = Images.probe(MediaSource.of(data));
             for (var bySource : new boolean[]{true, false}) {
-                for (var seek : new boolean[]{false, true}) {
-                    if (!animation || !info.animated()) {
-                        continue;
-                    }
-                    var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
-                    try (var reader = Images.openAnimation(source, options)) {
-                        if (seek && !reader.isSeekable()) {
-                            continue;
-                        }
-                        var last = reader.frameCount();
-                        InterruptedReaders.check("an interrupt of an animation " + (seek ? "seek" : "read"),
-                                bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
-                                seek ? () -> {
-                                    reader.seek(Long.MAX_VALUE);
-                                    return null;
-                                } : reader::read, reader::read, reader::read);
-                        source.disarm();
-                        if (reader.frameCount() != last) {
-                            throw new AssertionFailedError("the frame count changed after an interrupt");
-                        }
+                var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                var interrupter = bySource ? InterruptedReaders.reads(source) : InterruptedReaders.checks();
+                if (animation && info.animated()) {
+                    try (var plain = Images.openAnimation(MediaSource.of(data), options);
+                         var reader = Images.openAnimation(source, options)) {
+                        AnimationSeeks.assertRetries(plain, reader, interrupter, 3);
                     }
                 }
                 if (pages && !info.animated()) {
-                    for (var probe : new boolean[]{false, true}) {
-                        var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
-                        try (var reader = Images.openPages(source, options)) {
-                            InterruptedReaders.check("an interrupt of a page " + (probe ? "probe" : "read"),
-                                    bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
-                                    () -> {
-                                        if (probe) {
-                                            reader.probe(0);
-                                        } else {
-                                            reader.read(0);
-                                        }
-                                        return null;
-                                    }, () -> reader.read(0), () -> reader.probe(0));
-                            source.disarm();
-                        }
+                    try (var plain = Images.openPages(MediaSource.of(data), options);
+                         var reader = Images.openPages(source, options)) {
+                        InterruptedReaders.assertRetries(plain, reader, interrupter);
                     }
                 }
             }

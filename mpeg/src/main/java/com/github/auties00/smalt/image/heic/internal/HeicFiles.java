@@ -34,6 +34,8 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifStill;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
@@ -1040,10 +1042,7 @@ public final class HeicFiles {
          */
         private final IoSupplier<Picture, MediaException> decoder;
 
-        /**
-         * Whether the frame was read.
-         */
-        private boolean consumed;
+        private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
         /**
          * Creates the reader.
@@ -1080,11 +1079,29 @@ public final class HeicFiles {
 
         @Override
         public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-            if (consumed) {
-                return null;
+            return calls.call(() -> {
+                var state = calls.state();
+                if (state.consumed) {
+                    return null;
+                }
+                state.consumed = true;
+                return new AnimationFrame(decoder.get(), 0, 0);
+            });
+        }
+
+        /**
+         * Where the reader is.
+         */
+        static final class State implements ReaderState<State> {
+            /**
+             * Whether the frame was asked for.
+             */
+            private boolean consumed;
+
+            @Override
+            public void copyFrom(State from) {
+                consumed = from.consumed;
             }
-            consumed = true;
-            return new AnimationFrame(decoder.get(), 0, 0);
         }
     }
 }

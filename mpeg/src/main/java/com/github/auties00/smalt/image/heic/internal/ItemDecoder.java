@@ -42,6 +42,26 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     boolean decodingItem;
 
     /**
+     * The payload {@link #feed} was interrupted in, or {@code null}.
+     */
+    private byte[] due;
+
+    /**
+     * The number of NAL units of that payload the engine has taken.
+     */
+    private int taken;
+
+    /**
+     * The number of NAL units of the payload the running call has reached.
+     */
+    private int reached;
+
+    /**
+     * Whether the engine was told of the end of the stream by a call of {@link #flush()} that was interrupted.
+     */
+    private boolean ending;
+
+    /**
      * Constructs a decoder.
      *
      * @param limits the bounds checked against every picture
@@ -150,6 +170,9 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     /**
      * Decodes one payload of length-prefixed NAL units as one access unit.
      *
+     * <p>A call that an interrupt ends keeps its place: made again with the same array it goes on with the first unit
+     * the engine did not take.
+     *
      * @param data the payload
      * @param pts the presentation timestamp the pictures of the payload carry
      * @param duration the duration the pictures of the payload carry
@@ -158,12 +181,115 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
      */
-    abstract void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException ;
+    final void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
+        if (due != data) {
+            due = data;
+            taken = 0;
+            beginUnit(pts, duration);
+        }
+        reached = 0;
+        var interrupted = false;
+        var complete = false;
+        try {
+            forEachNal(data, (unit, offset, length) -> {
+                if (reached++ >= taken) {
+                    decodeNal(unit, offset, length);
+                }
+            });
+            endUnit();
+            complete = true;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!interrupted) {
+                due = null;
+                if (!complete) {
+                    abandonUnit();
+                }
+            }
+        }
+    }
 
     /**
-     * Makes every picture still waiting in the engine due.
+     * Starts an access unit.
+     *
+     * @param pts the presentation timestamp its pictures carry
+     * @param duration the duration its pictures carry
      */
-    abstract void flush() throws MediaException, InterruptedException ;
+    abstract void beginUnit(long pts, long duration);
+
+    /**
+     * Passes one NAL unit to the engine, after the waits it needs, and calls {@link #take()} at the point from which the
+     * unit must not be passed again after an interrupt.
+     *
+     * @param data the array holding the unit
+     * @param offset the index of its first byte
+     * @param length its length in bytes
+     * @throws MediaException if the unit cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
+     */
+    abstract void decodeNal(byte[] data, int offset, int length) throws MediaException, InterruptedException;
+
+    /**
+     * Completes the access unit; called again when an interrupt ends it.
+     *
+     * @throws MediaException if the unit cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
+     */
+    abstract void endUnit() throws MediaException, InterruptedException;
+
+    /**
+     * Gives up the access unit after a failure.
+     */
+    void abandonUnit() {
+    }
+
+    /**
+     * Records that the engine has the NAL unit being passed.
+     */
+    final void take() {
+        taken = reached;
+    }
+
+    /**
+     * Forgets a payload and an end of the stream an interrupt left incomplete, for an engine that was just opened.
+     */
+    final void forget() {
+        due = null;
+        ending = false;
+    }
+
+    /**
+     * Makes every picture still waiting in the engine due. A call that an interrupt ends is made again.
+     */
+    final void flush() throws MediaException, InterruptedException {
+        var interrupted = false;
+        try {
+            finish(!ending);
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!interrupted) {
+                ending = false;
+            }
+        }
+    }
+
+    /**
+     * Ends the stream and waits for the pictures in flight.
+     *
+     * @param first whether the engine was not told of the end yet, after which the method calls {@link #endBegun()}
+     */
+    abstract void finish(boolean first) throws MediaException, InterruptedException;
+
+    /**
+     * Records that the engine was told of the end of the stream.
+     */
+    final void endBegun() {
+        ending = true;
+    }
 
     /**
      * Discards the decoding state, waiting for the pictures in flight.

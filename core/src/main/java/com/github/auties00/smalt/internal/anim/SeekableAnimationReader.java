@@ -4,8 +4,9 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import java.io.IOException;
 import java.util.Objects;
 
@@ -15,6 +16,10 @@ import java.util.Objects;
  * <p>A seek forwards composites the frames between the current position and the target; a seek
  * backwards reopens the animation and composites from its first frame. The frame displayed at the
  * target is composited during the seek and returned by the next {@link #read()}.
+ *
+ * <p>All that moves is the index of the next frame. The delegate is a cache of the canvas at one frame: an interrupted
+ * call leaves it wherever it got to, the same call made again goes on from there, and any other call composites from
+ * there, or from the start when the delegate is past the frame it needs.
  *
  * <p>An instance is not thread-safe.
  *
@@ -26,7 +31,7 @@ import java.util.Objects;
 public final class SeekableAnimationReader implements AnimationReader {
     // TODO: start a backward seek at the closest earlier frame that does not depend on its predecessors
 
-    private final InterruptGuard guard = new InterruptGuard();
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
      * Opens the animation from its start.
@@ -39,19 +44,30 @@ public final class SeekableAnimationReader implements AnimationReader {
     private AnimationReader delegate;
 
     /**
+     * The index of the next frame {@link #delegate} composites.
+     */
+    private long reached;
+
+    /**
      * The timestamp of the next frame {@link #delegate} composites.
      */
-    private long nextTimestamp;
+    private long start;
 
     /**
-     * The frame a seek composited and the next {@link #read()} returns, or {@code null}.
+     * The last frame {@link #delegate} composited, when a seek found it and no {@link #read()} returned it yet, or
+     * {@code null}.
      */
-    private AnimationFrame pending;
+    private AnimationFrame found;
 
     /**
-     * Whether a seek reached the end, so that the next {@link #read()} returns {@code null}.
+     * Whether {@link #delegate} failed at the frame {@link #reached}.
      */
-    private boolean exhausted;
+    private boolean failed;
+
+    /**
+     * Whether {@link #delegate} has no more frames.
+     */
+    private boolean ended;
 
     /**
      * Constructs a reader.
@@ -103,25 +119,91 @@ public final class SeekableAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextFrame);
+        return calls.call(this::nextFrame);
     }
 
     private AnimationFrame nextFrame() throws IOException, MediaException, InterruptedException {
-        if (pending != null) {
-            var frame = pending;
-            pending = null;
-            return frame;
-        }
-        if (exhausted) {
+        var state = calls.state();
+        if (state.ended) {
             return null;
         }
-        var frame = delegate.read();
-        if (frame != null) {
-            nextTimestamp = frame.timestampMicros() + frame.durationMicros();
+        if (found != null && reached == state.next + 1) {
+            var frame = found;
+            found = null;
+            state.next = reached;
+            return frame;
+        }
+        catchUp();
+        try {
+            return advance();
+        } finally {
+            follow();
+        }
+    }
+
+    /**
+     * Takes the delegate to the next frame of this reader, where an interrupted seek may have left it elsewhere.
+     */
+    private void catchUp() throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
+        if (reached > state.next) {
+            reopen();
+        }
+        while (reached < state.next && advance() != null) {
+            // composites the frames before it
+        }
+        if (state.failed && !failed) {
+            try {
+                advance();
+            } catch (MediaException expected) {
+                // the failure an earlier call has reported
+            }
+        }
+    }
+
+    private void reopen() throws IOException, MediaException, InterruptedException {
+        var reopened = Objects.requireNonNull(opener.get(), "reader");
+        delegate.close();
+        delegate = reopened;
+        reached = 0;
+        start = 0;
+        found = null;
+        failed = false;
+        ended = false;
+    }
+
+    /**
+     * Composites the next frame of the delegate.
+     *
+     * @return the frame, or {@code null} at the end
+     */
+    private AnimationFrame advance() throws IOException, MediaException, InterruptedException {
+        // the delegate may draw on the canvas of the frame even if it is interrupted
+        found = null;
+        AnimationFrame frame;
+        try {
+            frame = delegate.read();
+        } catch (MediaException exception) {
+            failed = true;
+            throw exception;
+        }
+        if (frame == null) {
+            ended = true;
         } else {
-            exhausted = true;
+            reached++;
+            start = frame.timestampMicros() + frame.durationMicros();
         }
         return frame;
+    }
+
+    /**
+     * Makes the place of the delegate the place of this reader.
+     */
+    private void follow() {
+        var state = calls.state();
+        state.next = reached;
+        state.failed = failed;
+        state.ended = ended;
     }
 
     /**
@@ -144,35 +226,61 @@ public final class SeekableAnimationReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.run(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
-        pending = null;
-        if (micros < nextTimestamp || exhausted) {
-            AnimationReader reopened;
-            reopened = Objects.requireNonNull(opener.get(), "reader");
-            delegate.close();
-            delegate = reopened;
-            nextTimestamp = 0;
-            exhausted = false;
+        var state = calls.state();
+        if (state.failed) {
+            // what follows a failure is up to the delegate
+            catchUp();
         }
-        while (true) {
-            var frame = delegate.read();
-            if (frame == null) {
-                exhausted = true;
-                return;
-            }
-            nextTimestamp = frame.timestampMicros() + frame.durationMicros();
-            if (nextTimestamp > micros) {
-                pending = frame;
-                return;
-            }
+        if (micros < start || ended) {
+            reopen();
+        }
+        AnimationFrame frame;
+        try {
+            do {
+                frame = advance();
+            } while (frame != null && start <= micros);
+        } finally {
+            follow();
+        }
+        if (frame != null) {
+            found = frame;
+            state.next = reached - 1;
         }
     }
 
     @Override
     public void close() {
         delegate.close();
+    }
+
+    /**
+     * Where the reader is.
+     */
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the frame the next {@link #read()} returns.
+         */
+        private long next;
+
+        /**
+         * Whether compositing that frame failed.
+         */
+        private boolean failed;
+
+        /**
+         * Whether there is no such frame.
+         */
+        private boolean ended;
+
+        @Override
+        public void copyFrom(State from) {
+            next = from.next;
+            failed = from.failed;
+            ended = from.ended;
+        }
     }
 }

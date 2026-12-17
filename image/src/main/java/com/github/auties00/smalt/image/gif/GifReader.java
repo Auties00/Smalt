@@ -4,6 +4,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
@@ -130,6 +131,11 @@ final class GifReader<X extends Exception, Y extends Exception> {
     private final byte[] scratch;
 
     /**
+     * Where the reader is in the blocks of the file.
+     */
+    private Place place = new Place();
+
+    /**
      * The global color table as packed little-endian RGBA pixels.
      */
     private final int[] globalColors;
@@ -155,11 +161,6 @@ final class GifReader<X extends Exception, Y extends Exception> {
     private int aspectRatio;
 
     /**
-     * The number of images read.
-     */
-    private int imageCount;
-
-    /**
      * The list the plain text extensions are added to, or {@code null} to skip them.
      */
     private List<GifPlainText> plainTexts;
@@ -168,36 +169,6 @@ final class GifReader<X extends Exception, Y extends Exception> {
      * The loop count of the first looping application extension, or {@code -1}.
      */
     private int loopCount;
-
-    /**
-     * Whether a graphic control extension is waiting for its image.
-     */
-    private boolean controlPending;
-
-    /**
-     * The transparent index of the pending graphic control, or {@code -1}.
-     */
-    private int pendingTransparent;
-
-    /**
-     * The disposal method of the pending graphic control.
-     */
-    private int pendingDisposal;
-
-    /**
-     * The delay of the pending graphic control.
-     */
-    private int pendingDelay;
-
-    /**
-     * Whether the datastream has ended.
-     */
-    private boolean ended;
-
-    /**
-     * Whether an image has been read, after which ICC and XMP extensions are skipped.
-     */
-    private boolean imageRead;
 
     /**
      * The ICC profile, or {@code null}.
@@ -221,7 +192,27 @@ final class GifReader<X extends Exception, Y extends Exception> {
         this.scratch = new byte[768];
         this.globalColors = new int[256];
         this.loopCount = -1;
-        this.pendingTransparent = -1;
+        place.pendingTransparent = -1;
+    }
+
+    /**
+     * Returns the input, whose position is part of the place of this reader.
+     *
+     * @return the reader of the input
+     */
+    SourceReader<X, Y> in() {
+        return in;
+    }
+
+    /**
+     * Makes a caller keep the place of this reader from now on, so that it can save it and put it back between two
+     * images.
+     *
+     * @param target the object to keep the place in, which takes over the present one
+     */
+    void placeIn(Place target) {
+        target.copyFrom(place);
+        place = target;
     }
 
     /**
@@ -331,21 +322,21 @@ final class GifReader<X extends Exception, Y extends Exception> {
      */
     boolean nextFrame(GifFrame frame, boolean withData)
             throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        while (!ended) {
+        while (!place.ended) {
             var introducer = read();
             switch (introducer) {
                 case IMAGE -> {
                     if (readImage(frame, withData)) {
                         return true;
                     }
-                    ended = true;
+                    place.ended = true;
                 }
                 case EXTENSION -> {
                     if (!readExtension()) {
-                        ended = true;
+                        place.ended = true;
                     }
                 }
-                default -> ended = true;
+                default -> place.ended = true;
             }
         }
         return false;
@@ -360,8 +351,8 @@ final class GifReader<X extends Exception, Y extends Exception> {
      */
     private boolean readImage(GifFrame frame, boolean withData)
             throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        imageRead = true;
-        imageCount++;
+        place.imageRead = true;
+        place.imageCount++;
         if (!read(scratch, 9)) {
             return false;
         }
@@ -380,10 +371,10 @@ final class GifReader<X extends Exception, Y extends Exception> {
             frame.colorCount = globalCount;
             System.arraycopy(globalColors, 0, frame.colors, 0, globalCount);
         }
-        frame.transparentIndex = controlPending ? pendingTransparent : -1;
-        frame.disposal = controlPending ? pendingDisposal : GifFrame.DISPOSE_NONE;
-        frame.delay = controlPending ? pendingDelay : 0;
-        controlPending = false;
+        frame.transparentIndex = place.controlPending ? place.pendingTransparent : -1;
+        frame.disposal = place.controlPending ? place.pendingDisposal : GifFrame.DISPOSE_NONE;
+        frame.delay = place.controlPending ? place.pendingDelay : 0;
+        place.controlPending = false;
         var codeSize = read();
         if (codeSize < 0) {
             return false;
@@ -395,7 +386,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
             var size = read();
             if (size < 0) {
                 frame.truncated = true;
-                ended = true;
+                place.ended = true;
                 return true;
             }
             if (size == 0) {
@@ -412,7 +403,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
             }
             if (got < size) {
                 frame.truncated = true;
-                ended = true;
+                place.ended = true;
                 return true;
             }
         }
@@ -452,10 +443,10 @@ final class GifReader<X extends Exception, Y extends Exception> {
             }
             if (size >= 4) {
                 var packed = scratch[0] & 0xFF;
-                controlPending = true;
-                pendingTransparent = (packed & 1) != 0 ? scratch[3] & 0xFF : -1;
-                pendingDelay = ByteArrays.u16le(scratch, 1);
-                pendingDisposal = switch ((packed >>> 2) & 7) {
+                place.controlPending = true;
+                place.pendingTransparent = (packed & 1) != 0 ? scratch[3] & 0xFF : -1;
+                place.pendingDelay = ByteArrays.u16le(scratch, 1);
+                place.pendingDisposal = switch ((packed >>> 2) & 7) {
                     case 2 -> GifFrame.DISPOSE_BACKGROUND;
                     case 3, 4 -> GifFrame.DISPOSE_PREVIOUS;
                     default -> GifFrame.DISPOSE_NONE;
@@ -541,7 +532,7 @@ final class GifReader<X extends Exception, Y extends Exception> {
             LimitChecks.checkAllocation(limits, text.size() + (long) block);
             text.write(scratch, 0, block);
         }
-        plainTexts.add(new GifPlainText(imageCount, left, top, gridWidth, gridHeight, cellWidth, cellHeight,
+        plainTexts.add(new GifPlainText(place.imageCount, left, top, gridWidth, gridHeight, cellWidth, cellHeight,
                 foreground, background, text.toString(StandardCharsets.ISO_8859_1)));
         return true;
     }
@@ -560,10 +551,10 @@ final class GifReader<X extends Exception, Y extends Exception> {
         if (identifier("NETSCAPE2.0") || identifier("ANIMEXTS1.0")) {
             return Application.LOOP;
         }
-        if (!imageRead && iccProfile == null && identifier(ICC_IDENTIFIER)) {
+        if (!place.imageRead && iccProfile == null && identifier(ICC_IDENTIFIER)) {
             return Application.ICC;
         }
-        if (!imageRead && xmp == null && identifier(XMP_IDENTIFIER)) {
+        if (!place.imageRead && xmp == null && identifier(XMP_IDENTIFIER)) {
             return Application.XMP;
         }
         return Application.OTHER;
@@ -708,5 +699,56 @@ final class GifReader<X extends Exception, Y extends Exception> {
             target[offset + count++] = (byte) in.u8();
         }
         return count;
+    }
+
+    /**
+     * What moves while the images are read.
+     */
+    static final class Place implements ReaderState<Place> {
+        /**
+         * The number of images read.
+         */
+        private int imageCount;
+
+        /**
+         * Whether a graphic control extension is waiting for its image.
+         */
+        private boolean controlPending;
+
+        /**
+         * The transparent index of the pending graphic control, or {@code -1}.
+         */
+        private int pendingTransparent;
+
+        /**
+         * The disposal method of the pending graphic control.
+         */
+        private int pendingDisposal;
+
+        /**
+         * The delay of the pending graphic control.
+         */
+        private int pendingDelay;
+
+        /**
+         * Whether the datastream has ended.
+         */
+        private boolean ended;
+
+        /**
+         * Whether an image has been read, after which ICC and XMP extensions are skipped.
+         */
+        private boolean imageRead;
+
+        @Override
+        public void copyFrom(Place from) {
+            imageCount = from.imageCount;
+            controlPending = from.controlPending;
+            pendingTransparent = from.pendingTransparent;
+            pendingDisposal = from.pendingDisposal;
+            pendingDelay = from.pendingDelay;
+            ended = from.ended;
+            imageRead = from.imageRead;
+        }
     }
 }

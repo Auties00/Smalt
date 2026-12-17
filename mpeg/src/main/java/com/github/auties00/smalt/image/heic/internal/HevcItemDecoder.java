@@ -3,6 +3,7 @@ package com.github.auties00.smalt.image.heic.internal;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.nal.NalRecords;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 
@@ -92,6 +93,7 @@ final class HevcItemDecoder extends ItemDecoder {
             engine = new HevcDecoderEngine(limits, false, threads, outputLayerSet, false);
         }
         engine.startAnywhere(decodingItem);
+        forget();
         configuration = null;
         lengthSize = 4;
     }
@@ -190,9 +192,20 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
+    void beginUnit(long pts, long duration) {
         engine.beginPacket(pts, duration);
-        forEachNal(data, engine::decodeNal);
+    }
+
+    @Override
+    void decodeNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
+        engine.decodeNal(data, offset, length);
+        take();
+    }
+
+    @Override
+    void endUnit() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         engine.endAccessUnit();
         throwRefusal();
     }
@@ -211,8 +224,11 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void flush() throws MediaException, InterruptedException {
-        engine.finishStream();
+    void finish(boolean first) throws MediaException, InterruptedException {
+        if (first) {
+            engine.finishStream();
+            endBegun();
+        }
         // the pictures in flight are decoded or waited for here, a row of coding tree blocks a unit
         engine.settleAll();
         engine.flush();

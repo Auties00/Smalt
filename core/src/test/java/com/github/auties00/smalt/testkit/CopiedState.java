@@ -157,19 +157,16 @@ public final class CopiedState {
         if (type.isAssignableFrom(ArrayList.class)) {
             return new ArrayList<>();
         }
-        try {
-            if (type.isRecord()) {
-                var constructor = type.getDeclaredConstructors()[0];
+        for (var constructor : type.getDeclaredConstructors()) {
+            try {
                 constructor.setAccessible(true);
                 return constructor.newInstance(Arrays.stream(constructor.getParameterTypes())
                         .map(parameter -> Array.get(Array.newInstance(parameter, 1), 0)).toArray());
+            } catch (ReflectiveOperationException exception) {
+                // it wants more than zeros
             }
-            var constructor = type.getDeclaredConstructor();
-            constructor.setAccessible(true);
-            return constructor.newInstance();
-        } catch (ReflectiveOperationException exception) {
-            return null;
         }
+        return null;
     }
 
     @SuppressWarnings("unchecked")

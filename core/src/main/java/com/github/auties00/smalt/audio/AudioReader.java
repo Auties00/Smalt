@@ -6,10 +6,13 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.AudioTrack;
+import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackKind;
 
 import java.io.EOFException;
@@ -36,15 +39,39 @@ import java.util.Objects;
  * opened with {@link AudioReaderOptions#replayGain()} scales its float and double samples by the gain the
  * input's tags carry ({@link #replayGainDb()}).
  *
- * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
- * the packets and samples it had read, so every later call that reads or seeks throws
- * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
- * reader already holds, such as its track, is still returned.
+ * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
+ * have returned without the interrupt, and any other call works as if the interrupted one had never been made. A read
+ * that ends with {@link IOException} or {@link MediaException} is not taken back: the next one goes on after the packet
+ * that failed. After a {@link #seek(long)} that fails in one of these ways the reader must be positioned again.
  *
  * <p>Instances are not thread-safe.
  */
 public final class AudioReader implements AutoCloseable {
-    private final InterruptGuard guard = new InterruptGuard();
+    /**
+     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made again
+     * goes on with the wait an interrupt ended, and a seek takes back what it did to the demuxer.
+     */
+    private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
+
+    /**
+     * Reads a block of float samples; created once, as a read allocates nothing.
+     */
+    private final IoSupplier<AudioBuffer, MediaException> nextBlock = this::nextBlock;
+
+    /**
+     * Reads a block of integer samples.
+     */
+    private final IoSupplier<IntegerAudioBuffer, MediaException> nextIntegers = this::nextIntegers;
+
+    /**
+     * Reads a block of double samples.
+     */
+    private final IoSupplier<DoubleAudioBuffer, MediaException> nextDoubles = this::nextDoubles;
+
+    /**
+     * The packet taken from the demuxer that the decoder has not taken yet, or {@code null}.
+     */
+    private Packet submitting;
 
     /**
      * The demuxer reading the container.
@@ -273,7 +300,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readDuration);
+        return calls.call(this::readDuration);
     }
 
     private long readDuration() throws IOException, MediaException, InterruptedException {
@@ -312,7 +339,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public AudioBuffer read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextBlock);
+        return calls.call(nextBlock);
     }
 
     private AudioBuffer nextBlock() throws IOException, MediaException, InterruptedException {
@@ -350,7 +377,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public IntegerAudioBuffer readIntegers() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextIntegers);
+        return calls.call(nextIntegers);
     }
 
     private IntegerAudioBuffer nextIntegers() throws IOException, MediaException, InterruptedException {
@@ -382,7 +409,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public DoubleAudioBuffer readDoubles() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextDoubles);
+        return calls.call(nextDoubles);
     }
 
     private DoubleAudioBuffer nextDoubles() throws IOException, MediaException, InterruptedException {
@@ -424,13 +451,27 @@ public final class AudioReader implements AutoCloseable {
     private void fill() throws IOException, MediaException, InterruptedException {
         var trackId = track.id();
         while (decoder.available() < blockFrames && !decoder.isDrained()) {
-            var packet = demuxer.read();
-            if (packet == null) {
-                decoder.finish();
-                break;
+            if (submitting == null) {
+                var packet = demuxer.read();
+                if (packet == null) {
+                    decoder.finish();
+                    break;
+                }
+                if (packet.trackId() != trackId) {
+                    continue;
+                }
+                submitting = packet;
             }
-            if (packet.trackId() == trackId) {
-                decoder.decode(packet);
+            var interrupted = false;
+            try {
+                decoder.decode(submitting);
+            } catch (InterruptedException exception) {
+                interrupted = true;
+                throw exception;
+            } finally {
+                if (!interrupted) {
+                    submitting = null;
+                }
             }
         }
     }
@@ -471,7 +512,13 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        var failedBefore = seekFailed;
+        try {
+            calls.seekUnlessInterrupted(() -> seekTo(micros));
+        } catch (InterruptedException exception) {
+            seekFailed = failedBefore;
+            throw exception;
+        }
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -491,6 +538,7 @@ public final class AudioReader implements AutoCloseable {
         }
         var previous = decoder;
         decoder = replacement;
+        submitting = null;
         seekFailed = false;
         previous.close();
     }

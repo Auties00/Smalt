@@ -8,6 +8,8 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders.Interrupter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -77,7 +79,8 @@ public final class AnimationSeeks {
      * Seeks a reader to every frame start, the middle and the last microsecond of every frame, times before zero
      * and at or past the end, and random times in random order, each followed by up to two reads, comparing every
      * frame with a read from the start. A second read from the start must return the same frames, so that a
-     * decoder whose output depends on thread scheduling fails here rather than as a seek mismatch.
+     * decoder whose output depends on thread scheduling fails here rather than as a seek mismatch. At the end the waits
+     * of a reader are interrupted ({@link #assertRetries}).
      *
      * @param opener opens the animation from its start
      * @param seed the seed of the random times and order
@@ -137,6 +140,9 @@ public final class AnimationSeeks {
                 }
             }
         }
+        try (var plain = opener.get(); var reader = opener.get()) {
+            assertRetries(plain, reader, InterruptedReaders.checks(), 5);
+        }
     }
 
     /**
@@ -182,6 +188,115 @@ public final class AnimationSeeks {
             }
         }
     }
+    /**
+     * Interrupts the waits of a reader in turn, all of them for the first frames, and compares what it returns with a reader that is not interrupted:
+     * every frame from the start, then frames after seeks, after seeks given up and after reads given up for a seek.
+     * A failure must be the same for both, and so must what follows it.
+     *
+     * @param plain the reader that is not interrupted, at its start
+     * @param reader the reader over the same content, at its start
+     * @param interrupter arms the interrupts of the waits of {@code reader}
+     * @param seeks how many times to seek to; not used when the reader cannot seek
+     */
+    public static void assertRetries(AnimationReader plain, AnimationReader reader, Interrupter interrupter, int seeks)
+            throws Exception {
+        var expected = new ArrayList<Object>();
+        for (var ends = 0; ends < 2; ) {
+            var outcome = outcome(plain::read);
+            expected.add(outcome);
+            var index = expected.size() - 1;
+            assertOutcome(outcome, index < 2
+                    ? InterruptedReaders.insist("read " + index, interrupter, () -> outcome(reader::read))
+                    : insistOn("read " + index, 1 + index % 7, interrupter, reader::read));
+            if (!(outcome instanceof Frame)) {
+                ends++;
+            }
+        }
+        assertEquals(plain.width(), reader.width(), "width");
+        assertEquals(plain.height(), reader.height(), "height");
+        assertEquals(plain.frameCount(), reader.frameCount(), "frame count");
+        assertEquals(plain.loopCount(), reader.loopCount(), "loop count");
+        if (!plain.isSeekable() || !(expected.getFirst() instanceof Frame)) {
+            return;
+        }
+        var frames = expected.stream().filter(Frame.class::isInstance).map(Frame.class::cast).toList();
+        var end = frames.getLast().timestamp() + frames.getLast().duration();
+        for (var index = 0; index < seeks; index++) {
+            var target = end * (2L * index - 1) / Math.max(1, 2L * seeks - 4);
+            assertOutcome(outcome(seek(plain, target)), insistOn("seek to " + target, 1 + index, interrupter, seek(reader, target)));
+            assertOutcome(outcome(plain::read), insistOn("read after a seek to " + target, 1, interrupter,
+                    reader::read));
+            var elsewhere = end - target;
+            // a seek given up: the reader goes on where it was
+            for (var point = 1; point < 40; point += 1 + point) {
+                if (interrupted(interrupter, point, seek(reader, elsewhere))) {
+                    assertOutcome(outcome(plain::read), outcome(reader::read));
+                } else {
+                    outcome(seek(plain, elsewhere));
+                    break;
+                }
+            }
+            assertOutcome(outcome(plain::read), outcome(reader::read));
+            // a read given up for a seek
+            if (interrupted(interrupter, 1 + index, reader::read)) {
+                assertOutcome(outcome(seek(plain, target)), outcome(seek(reader, target)));
+            } else {
+                outcome(plain::read);
+            }
+            assertOutcome(outcome(plain::read), outcome(reader::read));
+        }
+    }
+
+    private static Throwing.Supplier<AnimationFrame> seek(AnimationReader reader, long micros) {
+        return () -> {
+            reader.seek(micros);
+            return null;
+        };
+    }
+
+    private static boolean interrupted(Interrupter interrupter, int point, Throwing.Supplier<AnimationFrame> call)
+            throws Exception {
+        interrupter.arm(point);
+        try {
+            outcome(call);
+            return false;
+        } catch (InterruptedException expected) {
+            return true;
+        } finally {
+            interrupter.disarm();
+        }
+    }
+
+    private static Object insistOn(String behavior, int first, Interrupter interrupter,
+                                   Throwing.Supplier<AnimationFrame> call) throws Exception {
+        return InterruptedReaders.insistDoubling(behavior, first, interrupter, () -> outcome(call));
+    }
+
+    /** {@return a copy of the frame a call returned, or the text of its failure or of its missing frame} */
+    private static Object outcome(Throwing.Supplier<AnimationFrame> call) throws Exception {
+        try {
+            var frame = call.get();
+            return frame == null ? "no frame" : copy(frame);
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
+        } catch (Exception failure) {
+            return failure.toString();
+        }
+    }
+
+    private static void assertOutcome(Object expected, Object actual) {
+        if (!(expected instanceof Frame frame) || !(actual instanceof Frame other)) {
+            assertEquals(expected, actual);
+            return;
+        }
+        assertEquals(frame.timestamp(), other.timestamp(), "timestamp");
+        assertEquals(frame.duration(), other.duration(), "duration");
+        if (!samePixels(frame.pixels(), other.pixels())) {
+            fail("the frame at " + frame.timestamp() + " differs: " + difference(frame.pixels(), other.pixels(),
+                    List.of(frame)));
+        }
+    }
+
 
     /** {@return the index of the frame shown at a time, or -1 at or past the end} */
     private static int shownAt(List<Frame> frames, long time) {

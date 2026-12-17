@@ -8,8 +8,9 @@ import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.DiscardedFrames;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.DecodeOrderTimestamps;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
@@ -39,10 +40,10 @@ import java.util.Objects;
  * coded. {@link #seek(long)} follows the contract shared by every Smalt reader: the next
  * {@link #read()} returns the frame displayed at the requested time.
  *
- * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
- * the packets and frames it had read, so every later call that reads or seeks throws
- * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
- * reader already holds, such as its track, is still returned.
+ * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
+ * have returned without the interrupt, and any other call works as if the interrupted one had never been made. A call
+ * that ends with {@link IOException} or {@link MediaException} is not taken back: the next {@link #read()} goes on after
+ * the packet that failed, where the decoder can.
  *
  * <p>A reader is not thread-safe, and the picture of a returned frame is valid only until the
  * next call to {@link #read()}, {@link #seek(long)} or {@link #close()}. The caller must not modify it:
@@ -54,7 +55,11 @@ public final class VideoReader implements AutoCloseable {
      */
     private static final int MAX_CONSECUTIVE_FAILURES = 16;
 
-    private final InterruptGuard guard = new InterruptGuard();
+    /**
+     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made again
+     * goes on with the wait an interrupt ended, and a seek waits for the demuxer alone before it changes anything.
+     */
+    private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
     /**
      * The demuxer reading the container.
@@ -106,6 +111,16 @@ public final class VideoReader implements AutoCloseable {
      * Whether {@link #decoder} was finished, at the end of the input or for {@link #switching}.
      */
     private boolean finishing;
+
+    /**
+     * Whether the decoder was told of the end of the packets {@link #finishing} stands for.
+     */
+    private boolean finished;
+
+    /**
+     * The packet taken from the demuxer that the decoder has not taken yet, or {@code null}.
+     */
+    private Packet submitting;
 
     /**
      * The frame polled after {@link #candidate}, returned by the next read, or {@code null}.
@@ -250,7 +265,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readDuration);
+        return calls.call(this::readDuration);
     }
 
     private long readDuration() throws IOException, MediaException, InterruptedException {
@@ -272,7 +287,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public VideoFrame read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextFrame);
+        return calls.call(this::nextFrame);
     }
 
     private VideoFrame nextFrame() throws IOException, MediaException, InterruptedException {
@@ -282,6 +297,13 @@ public final class VideoReader implements AutoCloseable {
             return frame;
         }
         while (!ended) {
+            if (submitting != null) {
+                decode();
+                continue;
+            }
+            if (finishing && !finished) {
+                finish();
+            }
             var frame = poll();
             if (frame != null) {
                 var shown = select(frame);
@@ -326,7 +348,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.run(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -342,6 +364,8 @@ public final class VideoReader implements AutoCloseable {
         decoding = null;
         switching = null;
         finishing = false;
+        finished = false;
+        submitting = null;
         following = null;
         candidate = null;
         failures = 0;
@@ -384,7 +408,6 @@ public final class VideoReader implements AutoCloseable {
         var packet = demuxer.read();
         if (packet == null) {
             finishing = true;
-            decoder.finish();
             return;
         }
         if (packet.trackId() != track.id()) {
@@ -393,7 +416,6 @@ public final class VideoReader implements AutoCloseable {
         if (ConfigChanges.changed(packet, config) != null) {
             switching = packet;
             finishing = true;
-            decoder.finish();
             return;
         }
         submit(packet);
@@ -412,6 +434,7 @@ public final class VideoReader implements AutoCloseable {
         decoder = replacement;
         config = newConfig;
         finishing = false;
+        finished = false;
         submit(packet);
     }
 
@@ -420,17 +443,56 @@ public final class VideoReader implements AutoCloseable {
      *
      * @param packet the next packet of the track
      */
-    private void submit(Packet packet) throws MediaException, InterruptedException {
+    private void submit(Packet packet) {
         discarded.note(packet);
         if (reordered != null) {
             reordered.note(packet);
         }
-        decoding = packet;
+        submitting = packet;
+    }
+
+    /**
+     * Passes the packet that is due to the decoder; an interrupt leaves it due.
+     *
+     * @throws MediaException.Malformed after too many consecutive corrupt packets
+     * @throws MediaException if the packet cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void decode() throws MediaException, InterruptedException {
         try {
-            decoder.decode(packet);
+            decoder.decode(submitting);
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (MediaException.Malformed exception) {
+            decoding = submitting;
+            submitting = null;
             reject(exception);
+            return;
+        } catch (Throwable exception) {
+            decoding = submitting;
+            submitting = null;
+            throw exception;
         }
+        decoding = submitting;
+        submitting = null;
+    }
+
+    /**
+     * Tells the decoder that no packet follows; an interrupt leaves that due.
+     *
+     * @throws MediaException if the decoder fails
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void finish() throws MediaException, InterruptedException {
+        try {
+            decoder.finish();
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            finished = true;
+            throw exception;
+        }
+        finished = true;
     }
 
     /**

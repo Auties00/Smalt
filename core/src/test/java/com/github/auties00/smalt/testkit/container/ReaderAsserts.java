@@ -83,6 +83,57 @@ public final class ReaderAsserts {
     }
 
     /**
+     * Returns a video reader as a stream of frame descriptions, pictures included.
+     *
+     * @param reader the reader
+     * @return the stream
+     */
+    public static InterruptedReaders.Stream stream(VideoReader reader) {
+        return new InterruptedReaders.Stream() {
+            @Override
+            public Object read() throws Exception {
+                var frame = reader.read();
+                return frame == null ? null : Builder.frameLine(frame);
+            }
+
+            @Override
+            public void seek(long micros) throws Exception {
+                reader.seek(micros);
+            }
+        };
+    }
+
+    /**
+     * Returns an audio reader as a stream of the sizes and hashes of its blocks.
+     *
+     * @param reader the reader
+     * @return the stream
+     */
+    public static InterruptedReaders.Stream stream(AudioReader reader) {
+        return new InterruptedReaders.Stream() {
+            @Override
+            public Object read() throws Exception {
+                var block = reader.read();
+                if (block == null) {
+                    return null;
+                }
+                var hash = block.frames();
+                for (var plane : block.planes()) {
+                    for (var index = 0; index < block.frames(); index++) {
+                        hash = hash * 31 + Float.floatToRawIntBits(plane[index]);
+                    }
+                }
+                return block.frames() + " samples " + Integer.toHexString(hash);
+            }
+
+            @Override
+            public void seek(long micros) throws Exception {
+                reader.seek(micros);
+            }
+        };
+    }
+
+    /**
      * Configures and runs the harness over one input.
      */
     public static final class Builder {
@@ -267,37 +318,22 @@ public final class ReaderAsserts {
         }
 
         /**
-         * Interrupts a read and a seek, by a source whose next read is interrupted and by the interrupt status.
+         * Interrupts the reads and seeks at reads of the source and at checks of the interrupt status in turn, makes them
+         * again and compares what they return with a reader that is not interrupted ({@link InterruptedReaders}).
          */
         private void interrupts() throws Exception {
             for (var bySource : new boolean[]{true, false}) {
-                for (var seek : new boolean[]{false, true}) {
-                    var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
-                    Throwing.Runnable arm = bySource ? source::interruptNextRead
-                            : () -> Thread.currentThread().interrupt();
-                    var behavior = "an interrupt of a " + (seek ? "seek" : "read") + (bySource ? " that waits" : "");
-                    if (video) {
-                        try (var reader = VideoReader.open(source)) {
-                            if (seek && !reader.isSeekable()) {
-                                continue;
-                            }
-                            InterruptedReaders.check(behavior, arm, seek ? () -> {
-                                reader.seek(0);
-                                return null;
-                            } : reader::read, reader::read, () -> reader.seek(0), reader::durationMicros);
-                            source.disarm();
-                        }
-                    } else {
-                        try (var reader = AudioReader.open(source)) {
-                            if (seek && !reader.isSeekable()) {
-                                continue;
-                            }
-                            InterruptedReaders.check(behavior, arm, seek ? () -> {
-                                reader.seek(0);
-                                return null;
-                            } : reader::read, reader::read, () -> reader.seek(0), reader::durationMicros);
-                            source.disarm();
-                        }
+                var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                var interrupter = bySource ? InterruptedReaders.reads(source) : InterruptedReaders.checks();
+                if (video) {
+                    try (var plain = VideoReader.open(MediaSource.of(data)); var reader = VideoReader.open(source)) {
+                        InterruptedReaders.assertRetries(stream(plain), stream(reader), interrupter,
+                                plain.isSeekable() ? Math.max(0, plain.durationMicros()) : -1);
+                    }
+                } else {
+                    try (var plain = AudioReader.open(MediaSource.of(data)); var reader = AudioReader.open(source)) {
+                        InterruptedReaders.assertRetries(stream(plain), stream(reader), interrupter,
+                                plain.isSeekable() ? Math.max(0, plain.durationMicros()) : -1);
                     }
                 }
             }

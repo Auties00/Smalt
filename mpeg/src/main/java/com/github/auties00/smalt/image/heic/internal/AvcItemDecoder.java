@@ -41,6 +41,7 @@ final class AvcItemDecoder extends ItemDecoder {
     void open() {
         close();
         engine = new H264DecoderEngine(limits, threads);
+        forget();
         configuration = null;
         lengthSize = 4;
     }
@@ -70,25 +71,39 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
+    void beginUnit(long pts, long duration) {
         engine.beginPacket(pts, duration);
-        try {
-            forEachNal(data, (unit, offset, length) -> {
-                // the waits for the pictures in flight of a sequence answer an interrupt here, not inside the unit
-                engine.settle();
-                ParallelBands.checkStop();
-                engine.decodeNal(unit, offset, length);
-            });
-        } catch (Throwable exception) {
-            engine.abandonPacket();
-            throw exception;
-        }
+    }
+
+    @Override
+    void decodeNal(byte[] data, int offset, int length) throws MediaException, InterruptedException {
+        // the waits for the pictures in flight of a sequence answer an interrupt here, not inside the unit
+        engine.settle();
+        ParallelBands.checkStop();
+        // the engine takes the unit; the next settle() completes what an interrupt inside it leaves
+        take();
+        engine.decodeNal(data, offset, length);
+    }
+
+    @Override
+    void endUnit() throws MediaException, InterruptedException {
+        engine.settle();
+        ParallelBands.checkStop();
         engine.endPacket();
     }
 
     @Override
-    void flush() throws MediaException, InterruptedException {
-        engine.finishStream();
+    void abandonUnit() {
+        engine.abandonPacket();
+    }
+
+    @Override
+    void finish(boolean first) throws MediaException, InterruptedException {
+        engine.settle();
+        if (first) {
+            engine.finishStream();
+            endBegun();
+        }
         // the pictures in flight are decoded or waited for here, a macroblock row a unit
         engine.settleAll();
         engine.flush();
