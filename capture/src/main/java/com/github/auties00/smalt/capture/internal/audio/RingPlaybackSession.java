@@ -144,6 +144,28 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     }
 
     /**
+     * Tells the session that its device is away for a moment; called by the engine only, which then renders nothing
+     * until {@link #resume(long)}.
+     *
+     * <p>Meanwhile the session drops the queued audio at the pace the device would have played it, which neither stops
+     * the writer nor adds to the delay once the device is back.
+     */
+    public void suspend() {
+        ring.suspend(plan.sampleRate());
+    }
+
+    /**
+     * Tells the session that its device is back; called by the engine only.
+     *
+     * @param grantedNanos the device buffer latency the operating system granted, in nanoseconds
+     */
+    public void resume(long grantedNanos) {
+        latencyNanos = grantedNanos;
+        report = null;
+        ring.resume();
+    }
+
+    /**
      * Reports that the device failed; the writer receives the failure once.
      *
      * @param exception the failure: a {@link CaptureException}, or the unchecked exception or error of a

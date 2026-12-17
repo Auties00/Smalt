@@ -235,6 +235,69 @@ class RingSessionTest {
         }
 
         @Test
+        @DisplayName("a writer goes on at its pace while the device is away, and the delay is no longer afterwards")
+        void suspended() throws CaptureException, InterruptedException {
+            var session = new RingPlaybackSession(OUTPUT, voicePlan());
+            session.attach(() -> {
+            }, 20_000_000L);
+            assertEquals(960, session.write(new float[960], 0, 960));
+            session.suspend();
+            var start = System.nanoTime();
+            var samples = new float[3_200];
+            java.util.Arrays.fill(samples, 0.5f);
+            assertEquals(3_200, session.write(samples, 0, 3_200));
+            var elapsed = System.nanoTime() - start;
+            assertTrue(elapsed >= 190_000_000L && elapsed < 2_000_000_000L, "200 ms of audio took " + elapsed + " ns");
+            session.resume(45_000_000L);
+            assertEquals(45_000, session.latencyMicros());
+            var queued = session.queued();
+            assertTrue(queued > 0 && queued <= 960, "queued " + queued);
+            Thread.sleep(20);
+            assertEquals(queued, session.queued(), "a resumed queue drops nothing");
+            var out = new float[160];
+            assertEquals(160, session.render(out, 160));
+            assertEquals(0.5f, out[0], "the newest audio");
+            assertEquals(0, session.underruns());
+        }
+
+        @Test
+        @DisplayName("audio written late in a switch is not dropped for the silence before it, and a drain ends")
+        void suspendedSilence() throws CaptureException, InterruptedException {
+            var session = new RingPlaybackSession(OUTPUT, StreamPlan.resolve(AudioStreamOptions.forVoice().toBuilder()
+                    .bufferDuration(Duration.ofSeconds(4)).build(), 48_000, 2));
+            session.suspend();
+            Thread.sleep(50);
+            session.write(new float[64_000], 0, 64_000);
+            assertTrue(session.queued() > 32_000, "queued " + session.queued());
+            session.resume(0);
+            session.render(new float[64_000], 63_200);
+            session.suspend();
+            session.drain();
+            assertEquals(0, session.queued());
+        }
+
+        @Test
+        @DisplayName("a writer that waits for a device that does not come back gets the failure, one that closes returns")
+        void suspendedEnd() throws CaptureException, InterruptedException {
+            var failed = new RingPlaybackSession(OUTPUT, voicePlan());
+            failed.suspend();
+            var engine = Thread.ofPlatform().start(() -> {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException exception) {
+                    return;
+                }
+                failed.fail(new CaptureException.DeviceUnavailable("gone"));
+            });
+            assertThrows(CaptureException.DeviceUnavailable.class, () -> failed.write(new float[160_000], 0, 160_000));
+            engine.join();
+            var closed = new RingPlaybackSession(OUTPUT, voicePlan());
+            closed.suspend();
+            closed.close();
+            assertEquals(0, closed.write(new float[160], 0, 160));
+        }
+
+        @Test
         @DisplayName("drains once the engine took the queue and the device delay elapsed")
         void drain() throws CaptureException, InterruptedException {
             var session = new RingPlaybackSession(OUTPUT, voicePlan());

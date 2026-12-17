@@ -23,8 +23,17 @@ import java.util.concurrent.locks.ReentrantLock;
  * reads and writes return at once), {@link #end()} when the device stops, or
  * {@link #fail(Throwable)} when it fails, whose exception the next read or write throws
  * once, after the frames queued before the failure have been read. The ring is thread-safe.
+ *
+ * <p>While the device of a playback session is away for a moment, the ring is {@linkplain #suspend(int) suspended}: it
+ * drops its oldest frames as fast as the device would have played them, so a writer goes on at its pace and the queue
+ * is no longer afterwards than it was before.
  */
 public final class AudioRing {
+    /**
+     * How long a writer of a full suspended ring sleeps before it looks for dropped frames.
+     */
+    private static final long SUSPENDED_WAIT_NANOS = 5_000_000L;
+
     /**
      * Guards every mutable field.
      */
@@ -85,6 +94,16 @@ public final class AudioRing {
      * The failure to report once, or {@code null}.
      */
     private Throwable failure;
+
+    /**
+     * The frames dropped per second while the ring is suspended, or {@code 0}.
+     */
+    private int dropRate;
+
+    /**
+     * The {@link System#nanoTime()} up to which a suspended ring has dropped frames.
+     */
+    private long droppedUntil;
 
     /**
      * Creates an empty ring.
@@ -172,6 +191,7 @@ public final class AudioRing {
     public int size() {
         lock.lock();
         try {
+            dropDue();
             return (int) (head - tail);
         } finally {
             lock.unlock();
@@ -322,9 +342,14 @@ public final class AudioRing {
                     throwFailure();
                     return written;
                 }
+                dropDue();
                 var free = (int) (capacity - (head - tail));
                 if (free == 0) {
-                    writable.await();
+                    if (dropRate == 0) {
+                        writable.await();
+                    } else {
+                        writable.awaitNanos(SUSPENDED_WAIT_NANOS);
+                    }
                     continue;
                 }
                 var count = Math.min(free, frames - written);
@@ -347,8 +372,10 @@ public final class AudioRing {
     public void awaitEmpty() throws CaptureException, InterruptedException {
         lock.lockInterruptibly();
         try {
+            dropDue();
             while (head > tail && !closed && !ended) {
                 writable.await(50, TimeUnit.MILLISECONDS);
+                dropDue();
             }
             if (ended && !closed) {
                 throwFailure();
@@ -417,6 +444,54 @@ public final class AudioRing {
             return closed || ended;
         } finally {
             lock.unlock();
+        }
+    }
+
+    /**
+     * Starts dropping the oldest frames as time passes, because the device cannot take them now.
+     *
+     * @param framesPerSecond the frames to drop per second, the stream's rate
+     */
+    public void suspend(int framesPerSecond) {
+        lock.lock();
+        try {
+            dropRate = framesPerSecond;
+            droppedUntil = System.nanoTime();
+            writable.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Stops dropping frames: the device takes them again.
+     */
+    public void resume() {
+        lock.lock();
+        try {
+            dropDue();
+            dropRate = 0;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Drops the frames a suspended ring owes since the last call, as far as it holds them; called with the lock held.
+     */
+    private void dropDue() {
+        if (dropRate == 0) {
+            return;
+        }
+        var due = (System.nanoTime() - droppedUntil) * dropRate / 1_000_000_000L;
+        if (due <= 0) {
+            return;
+        }
+        droppedUntil += due * 1_000_000_000L / dropRate;
+        var dropped = Math.min(due, head - tail);
+        if (dropped > 0) {
+            tail += dropped;
+            writable.signalAll();
         }
     }
 

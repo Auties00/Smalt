@@ -8,12 +8,14 @@ import com.github.auties00.smalt.capture.exception.CaptureException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiPredicate;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
@@ -222,22 +224,37 @@ final class WasapiDevices {
      * @return the name
      */
     private static String friendlyName(MemorySegment device, Arena arena, String fallback) {
+        var name = property(device, Wasapi.PKEY_DEVICE_FRIENDLY_NAME, arena);
+        return name == null || name.isBlank() ? fallback : name;
+    }
+
+    /**
+     * Reads a property of an endpoint.
+     *
+     * @param device the {@code IMMDevice}
+     * @param key the {@code PROPERTYKEY}
+     * @param arena the arena of the calling thread
+     * @return the string, or the GUID as 32 hexadecimal digits in memory order, or {@code null} when the endpoint has
+     * neither under the key
+     */
+    static String property(MemorySegment device, MemorySegment key, Arena arena) {
         var slot = arena.allocate(ADDRESS);
         if (Com.call(device, Wasapi.DEVICE_OPEN_PROPERTY_STORE, Wasapi.STGM_READ, slot) < 0) {
-            return fallback;
+            return null;
         }
         var store = slot.get(ADDRESS, 0);
         var variant = arena.allocate(Wasapi.PROPVARIANT_SIZE, 8);
         try {
-            if (Com.call(store, Wasapi.STORE_GET_VALUE, Wasapi.PKEY_DEVICE_FRIENDLY_NAME, variant) < 0) {
-                return fallback;
+            if (Com.call(store, Wasapi.STORE_GET_VALUE, key, variant) < 0) {
+                return null;
             }
             try {
-                if (variant.get(JAVA_SHORT, 0) != Wasapi.VT_LPWSTR) {
-                    return fallback;
-                }
-                var name = Wasapi.readWide(variant.get(ADDRESS, 8));
-                return name.isBlank() ? fallback : name;
+                var value = variant.get(ADDRESS, 8);
+                return switch (variant.get(JAVA_SHORT, 0)) {
+                    case Wasapi.VT_LPWSTR -> Wasapi.readWide(value);
+                    case Wasapi.VT_CLSID -> HexFormat.of().formatHex(value.reinterpret(16).toArray(JAVA_BYTE));
+                    default -> null;
+                };
             } finally {
                 Wasapi.clear(variant);
             }

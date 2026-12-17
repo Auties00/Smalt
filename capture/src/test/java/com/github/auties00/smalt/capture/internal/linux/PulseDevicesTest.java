@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -21,18 +22,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("sound-server devices")
 class PulseDevicesTest {
     private static final PulseServer.Device ANALOG = new PulseServer.Device("alsa_output.pci-0000_00_1f.3.analog-stereo",
-            "Built-in Audio Analog Stereo", 48_000, 2, "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor", "0", "0", false, null, false);
+            "Built-in Audio Analog Stereo", 48_000, 2, "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor", "0", "0", false, null, false, 1, null);
     private static final PulseServer.Device HDMI = new PulseServer.Device("alsa_output.pci-0000_01_00.1.hdmi-stereo",
-            "HDMI Audio", 48_000, 2, "alsa_output.pci-0000_01_00.1.hdmi-stereo.monitor", "1", "3", false, null, false);
+            "HDMI Audio", 48_000, 2, "alsa_output.pci-0000_01_00.1.hdmi-stereo.monitor", "1", "3", false, null, false, 2, null);
     private static final PulseServer.Device BLUETOOTH = new PulseServer.Device("bluez_output.00_11_22_33_44_55.1",
-            "Headphones", 44_100, 2, null, null, null, false, null, false);
+            "Headphones", 44_100, 2, null, null, null, false, null, false, 3, "00:11:22:33:44:55");
     private static final PulseServer.Device NULL_SINK = new PulseServer.Device("smalt", "Smalt", 44_100, 2, "smalt.monitor",
-            null, null, false, null, false);
+            null, null, false, null, false, 4, null);
     private static final PulseServer.Device MIC = new PulseServer.Device("alsa_input.pci-0000_00_1f.3.analog-stereo",
-            "Built-in Audio Analog Stereo", 48_000, 2, null, "0", "0", true, null, false);
+            "Built-in Audio Analog Stereo", 48_000, 2, null, "0", "0", true, null, false, 5, null);
     private static final PulseServer.Device MONITOR = new PulseServer.Device("smalt.monitor", "Monitor of Smalt", 44_100, 2,
-            "smalt", null, null, true, null, false);
-    private static final PulseServer.Device BROKEN = new PulseServer.Device("odd", "Odd", 0, 0, null, null, null, true, null, false);
+            "smalt", null, null, true, null, false, 6, null);
+    private static final PulseServer.Device BROKEN = new PulseServer.Device("odd", "Odd", 0, 0, null, null, null, true, null, false, 7, null);
 
     private static final PulseServer.Snapshot SNAPSHOT = new PulseServer.Snapshot("pulseaudio",
             List.of(ANALOG, HDMI, BLUETOOTH, NULL_SINK), List.of(MIC, MONITOR, BROKEN), "smalt", "smalt.monitor");
@@ -50,13 +51,76 @@ class PulseDevicesTest {
         assertEquals(Optional.empty(), PulseDevices.serverTarget(new AudioDevice.Output("hw:CARD=PCH,DEV=0", "HDA", false, List.of())));
     }
 
+    private static PulseServer.Device sink(int index, String name, int rate, int channels, Map<String, String> properties) {
+        return new PulseServer.Device(name, "Headphones", rate, channels, name + ".monitor", null, null, false,
+                properties.get("device.master_device"), false, index, PulseDevices.headset(properties::get));
+    }
+
+    private static PulseServer.Snapshot sinks(PulseServer.Device... sinks) {
+        return new PulseServer.Snapshot("pulseaudio", List.of(sinks), List.of(), null, null);
+    }
+
+    /** The properties PulseAudio's module-bluez5-device gives a sink, with a made-up address. */
+    private static Map<String, String> pulseAudio(String address, String protocol) {
+        return Map.of("bluetooth.protocol", protocol, "device.description", "Headphones", "device.string", address, "device.api", "bluez",
+                "device.class", "sound", "device.bus", "bluetooth", "device.form_factor", "headset",
+                "bluez.path", "/org/bluez/hci0/dev_" + address.replace(':', '_'), "bluez.alias", "Headphones");
+    }
+
+    /** The properties pipewire-pulse gives a sink: those of WirePlumber's node and of its card, with a made-up address. */
+    private static Map<String, String> pipeWire(String address, String profile) {
+        return Map.of("api.bluez5.address", address, "api.bluez5.profile", profile, "device.api", "bluez5", "device.bus", "bluetooth",
+                "device.id", "57", "media.class", "Audio/Sink", "node.name", "bluez_output." + address.replace(':', '_') + ".1");
+    }
+
+    @Test
+    @DisplayName("a Bluetooth sink is identified by the address of its headset, other sinks by none")
+    void headset() {
+        assertEquals("02:00:5E:10:00:01", PulseDevices.headset(pulseAudio("02:00:5E:10:00:01", "a2dp_sink")::get));
+        assertEquals("02:00:5E:10:00:01", PulseDevices.headset(pipeWire("02:00:5e:10:00:01", "headset-head-unit")::get));
+        assertNull(PulseDevices.headset(Map.of("device.string", "front:0", "device.api", "alsa", "device.bus", "pci")::get));
+        assertNull(PulseDevices.headset(Map.of("device.string", "02:00:5E:10:00:01", "device.bus", "usb")::get), "not a Bluetooth device");
+        assertNull(PulseDevices.headset(Map.of("device.bus", "bluetooth")::get));
+        assertNull(PulseDevices.headset(_ -> null));
+    }
+
+    @Test
+    @DisplayName("a headset that switched its profile is found by its address, whatever its sink is called now")
+    void headsetSink() {
+        var stereo = sink(3, "bluez_sink.02_00_5E_10_00_01.a2dp_sink", 44_100, 2, pulseAudio("02:00:5E:10:00:01", "a2dp_sink"));
+        var handsFree = sink(4, "bluez_sink.02_00_5E_10_00_01.headset_head_unit", 16_000, 1,
+                pulseAudio("02:00:5E:10:00:01", "headset_head_unit"));
+        var other = sink(5, "bluez_sink.02_00_5E_10_00_02.a2dp_sink", 44_100, 2, pulseAudio("02:00:5E:10:00:02", "a2dp_sink"));
+        var headset = PulseDevices.headsetOf(sinks(ANALOG, stereo, other), stereo.name());
+        assertEquals("02:00:5E:10:00:01", headset);
+        assertEquals(Optional.of(handsFree.name()), PulseDevices.headsetSink(sinks(ANALOG, other, handsFree), headset, stereo.name()));
+        assertEquals(Optional.empty(), PulseDevices.headsetSink(sinks(ANALOG, other), headset, stereo.name()),
+                "a headset of the same name and model is another device");
+        assertEquals(Optional.of(stereo.name()), PulseDevices.headsetSink(sinks(handsFree, stereo), headset, stereo.name()));
+    }
+
+    @Test
+    @DisplayName("a new sink under the name of the old one has another index, and the filter of a headset is not the headset")
+    void headsetSinkReplaced() {
+        var stereo = sink(60, "bluez_output.02_00_5E_10_00_01.1", 48_000, 2, pipeWire("02:00:5E:10:00:01", "a2dp-sink"));
+        var handsFree = sink(75, stereo.name(), 16_000, 1, pipeWire("02:00:5E:10:00:01", "headset-head-unit"));
+        assertTrue(PulseDevices.listsSink(sinks(stereo), 60));
+        assertFalse(PulseDevices.listsSink(sinks(handsFree), 60));
+        assertFalse(PulseDevices.listsSink(sinks(handsFree), -1));
+        var filter = sink(80, "filter", 48_000, 2, Map.of("device.bus", "bluetooth", "device.string", "02:00:5E:10:00:01",
+                "device.master_device", stereo.name()));
+        assertNull(PulseDevices.headsetOf(sinks(stereo, filter), "filter"));
+        assertNull(PulseDevices.headsetOf(sinks(stereo), "filter"));
+        assertEquals(Optional.empty(), PulseDevices.headsetSink(sinks(filter), "02:00:5E:10:00:01", stereo.name()));
+    }
+
     @Test
     @DisplayName("a stream of a named device goes on only on it or on a filter of it, one of a default device also on another")
     void serves() {
         var mic = MIC.name();
-        var other = new PulseServer.Device("webcam", "Webcam", 48_000, 1, null, null, null, true, null, false);
-        var cancelled = new PulseServer.Device(mic + ".echo-cancel", "Echo canceled", 48_000, 1, null, null, null, true, mic, false);
-        var smart = new PulseServer.Device("effect", "Effect", 48_000, 2, null, null, null, false, null, true);
+        var other = new PulseServer.Device("webcam", "Webcam", 48_000, 1, null, null, null, true, null, false, 8, null);
+        var cancelled = new PulseServer.Device(mic + ".echo-cancel", "Echo canceled", 48_000, 1, null, null, null, true, mic, false, 9, null);
+        var smart = new PulseServer.Device("effect", "Effect", 48_000, 2, null, null, null, false, null, true, 10, null);
         var snapshot = new PulseServer.Snapshot("pulseaudio", List.of(ANALOG, NULL_SINK, smart),
                 List.of(MIC, MONITOR, other, cancelled), "smalt", mic);
         assertTrue(PulseDevices.serves(snapshot, false, mic, mic));
