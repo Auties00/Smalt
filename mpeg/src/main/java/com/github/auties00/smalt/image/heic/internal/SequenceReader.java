@@ -287,7 +287,7 @@ public final class SequenceReader implements AnimationReader {
          * The error of the sample whose reading or feeding failed, raised once the pictures of the samples before it
          * are read, or {@code null}.
          */
-        private MediaException.Malformed failure;
+        private MediaException failure;
 
         /**
          * Copies the decoded pictures out of the decoder.
@@ -421,8 +421,8 @@ public final class SequenceReader implements AnimationReader {
          *
          * @return {@code false} when the decoder was already flushed at the end of the track
          * @throws IOException if reading the source fails
-         * @throws MediaException.Malformed if the decoder was flushed after a sample that cannot be read or fed
-         * @throws MediaException if the content cannot be handled for another reason
+         * @throws MediaException if the decoder was flushed after a sample that cannot be read or fed, or the content
+         * cannot be handled for another reason
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         private boolean step() throws IOException, MediaException, InterruptedException {
@@ -437,28 +437,32 @@ public final class SequenceReader implements AnimationReader {
                 if (packet == null) {
                     flushed = true;
                     decoder.flush();
-                    takeDecoded();
-                    return true;
+                } else {
+                    var slot = fed % fedPts.length;
+                    fedPts[slot] = packet.pts();
+                    fedIndexes[slot] = packet.sampleIndex();
+                    fedOutput[slot] = false;
+                    fed++;
+                    lastFed = packet.sampleIndex();
+                    decoder.feed(packet.data(), packet.pts(), packet.duration());
                 }
-                var slot = fed % fedPts.length;
-                fedPts[slot] = packet.pts();
-                fedIndexes[slot] = packet.sampleIndex();
-                fedOutput[slot] = false;
-                fed++;
-                lastFed = packet.sampleIndex();
-                decoder.feed(packet.data(), packet.pts(), packet.duration());
-                takeDecoded();
-            } catch (MediaException.Malformed exception) {
+            } catch (MediaException exception) {
                 // how many samples the frame-threaded engine takes ahead of its output depends on its timing, so
-                // the pictures of the samples before a malformed one are output first and the error raised after
+                // the pictures of the samples before a failing one are output first and the error raised after
                 failure = exception;
                 flushed = true;
                 try {
                     decoder.flush();
-                } catch (MediaException.Malformed ignored) {
+                } catch (MediaException ignored) {
                     // the first error is the one reported
                 }
+            }
+            try {
                 takeDecoded();
+            } catch (MediaException exception) {
+                // the picture comes before every sample not output yet, a failing one included
+                failure = exception;
+                flushed = true;
             }
             return true;
         }

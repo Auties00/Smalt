@@ -1,8 +1,10 @@
 package com.github.auties00.smalt.image.heic;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
+import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -243,6 +245,32 @@ class HeicSequenceAlphaTest {
                     assertNotNull(reader.read(), "frame " + frame);
                 }
                 assertThrows(MediaException.Malformed.class, reader::read);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a sample past the limits fails only the frames from it on, however far the decoders read ahead")
+    void oversizedSample() throws IOException, MediaException, InterruptedException {
+        var color = color(FRAMES, 0);
+        var alpha = alpha(FRAMES);
+        var bad = 2;
+        var options = ImageDecoderOptions.builder()
+                .limits(MediaLimits.builder().maxBytes(1L << 20).build())
+                .build();
+        var data = new ArrayList<>(alpha.data());
+        data.set(bad, new byte[(1 << 20) + 1]);
+        var file = sequence(color, new Samples(data, alpha.sync(), alpha.offsets(), alpha.config(), alpha.width(),
+                alpha.height()), constant(DELTA));
+        for (var attempt = 0; attempt < 8; attempt++) {
+            var still = HeicDecoder.decode(MediaSource.of(file), options);
+            assertTrue(still.picture().width() == color.width() && still.picture().height() == color.height(),
+                    "the first frame decodes");
+            try (var reader = HeicDecoder.openAnimation(MediaSource.of(file), options)) {
+                for (var frame = 0; frame < bad; frame++) {
+                    assertNotNull(reader.read(), "frame " + frame);
+                }
+                assertThrows(MediaException.class, reader::read);
             }
         }
     }
