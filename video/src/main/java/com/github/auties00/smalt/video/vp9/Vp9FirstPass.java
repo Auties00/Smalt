@@ -83,6 +83,7 @@ public final class Vp9FirstPass {
             throw new IllegalArgumentException("picture is " + picture.width() + "x" + picture.height()
                     + ", first pass expects " + width + "x" + height);
         }
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             var timing = clock.resolve(frame);
             var ticks = clock.endTicks(timing, TICKS) - clock.startTicks(timing, TICKS);

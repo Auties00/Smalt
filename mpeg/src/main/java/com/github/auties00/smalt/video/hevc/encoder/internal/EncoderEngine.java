@@ -28,6 +28,7 @@ import com.github.auties00.smalt.video.hevc.internal.SaoFilter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -111,7 +112,7 @@ public final class EncoderEngine {
     /**
      * The rate controller.
      */
-    private final RateController rate;
+    private RateController rate;
 
     /**
      * The pictures not in use.
@@ -132,6 +133,53 @@ public final class EncoderEngine {
      * The frames waiting for the anchor picture that ends their group, in display order.
      */
     private final ArrayList<Pending> queue = new ArrayList<>();
+
+    /**
+     * The complete groups that wait to be coded, in order.
+     */
+    private final ArrayDeque<Group> groups = new ArrayDeque<>();
+
+    /**
+     * The group being coded, one picture per call, or {@code null} between groups.
+     */
+    private Group group;
+
+    /**
+     * The pictures of {@link #group} in coding order, unless it is an IDR picture or has temporal layers.
+     */
+    private List<Planned> plan;
+
+    /**
+     * The pictures that the groups after {@link #group} may reference, its anchor first.
+     */
+    private List<PictureData> window;
+
+    /**
+     * The number of pictures of {@link #group} coded.
+     */
+    private int groupCoded;
+
+    /**
+     * The target bitrates the calls took since the last complete group, as {@link #pendingBitrate} holds them: they
+     * apply from the next group on.
+     */
+    private final ArrayList<Long> takenBitrates = new ArrayList<>();
+
+    /**
+     * The pictures the running call no longer needs, which join {@link #pool} when it ends: until then, giving the
+     * call up needs them as they are.
+     */
+    private final ArrayList<PictureData> freed = new ArrayList<>();
+
+    /**
+     * The packets of the pictures the running call coded.
+     */
+    private final ArrayList<Packet> completed = new ArrayList<>();
+
+    /**
+     * What the first pass of a two-pass encode records of the pictures the running call coded.
+     */
+    private final ArrayList<Recorded> recorded = new ArrayList<>();
 
     /**
      * The row workers not in use; the wavefront participants take one each.
@@ -244,7 +292,7 @@ public final class EncoderEngine {
     /**
      * The hypothetical reference decoder the stream signals, or {@code null}.
      */
-    private final HrdModel hrd;
+    private HrdModel hrd;
 
     /**
      * The latest picture of each temporal layer that later pictures may reference, with temporal layers.
@@ -299,9 +347,15 @@ public final class EncoderEngine {
     private final SaoEncoder saoEncoder = new SaoEncoder();
 
     /**
-     * The source luma of the previous frame, for the complexity of inter pictures.
+     * The source luma of the last picture of the previous call, for the complexity of inter pictures; empty for a still
+     * picture.
      */
     private final short[] previousSource;
+
+    /**
+     * The source luma of the previous picture: {@link #previousSource}, or the plane of a picture of the running call.
+     */
+    private short[] lastSource;
 
     /**
      * The SATD scratch.
@@ -350,7 +404,7 @@ public final class EncoderEngine {
     private long coded;
 
     /**
-     * The submission index of the last IDR picture.
+     * The submission index of the last IDR picture submitted.
      */
     private long idrIndex;
 
@@ -415,6 +469,16 @@ public final class EncoderEngine {
     private volatile int lastQp;
 
     /**
+     * The bitrate of the last frame submitted, for {@link #targetBitrate()}.
+     */
+    private volatile long targetBitrate;
+
+    /**
+     * What the running call goes back to when it fails or is interrupted.
+     */
+    private final Checkpoint checkpoint;
+
+    /**
      * Whether the encoder is closed.
      */
     private boolean closed;
@@ -424,6 +488,12 @@ public final class EncoderEngine {
      */
     private static final class Pending {
         PictureData pic;
+
+        /**
+         * The submission index of the last IDR picture up to this one.
+         */
+        long idrIndex;
+
         long pts;
         long duration;
         double seconds;
@@ -535,7 +605,10 @@ public final class EncoderEngine {
         for (var i = 0; i < substreams.length; i++) {
             substreams[i] = new MsbBitWriter(1024);
         }
-        this.previousSource = new short[s.codedWidth * s.codedHeight];
+        this.previousSource = new short[s.stillPicture ? 0 : s.codedWidth * s.codedHeight];
+        this.lastSource = previousSource;
+        this.targetBitrate = Math.round(rate.bitrate());
+        this.checkpoint = new Checkpoint();
         var tb = s.timeBase();
         var fr = s.frameRate();
         this.nominalDuration = Math.max(1, Math.round(tb.denominator() * (double) fr.denominator()
@@ -621,11 +694,14 @@ public final class EncoderEngine {
      * {@return the bitrate rate control aims at, 0 for constant quality}
      */
     public long targetBitrate() {
-        return Math.round(rate.bitrate());
+        return targetBitrate;
     }
 
     /**
-     * Encodes one frame and emits the packets that became ready.
+     * Takes one frame and codes the next picture due, if any, or the next two when the frame is two field pictures.
+     *
+     * <p>A group of B pictures is so coded over as many calls as it has pictures, while the frames of the next one
+     * arrive, and the engine never holds more than a group. An interrupted call has no effect.
      *
      * <p>The frame's closed captions, frame packing arrangement, display orientation, HDR10+ metadata, active
      * format, bar data and time codes are written as SEI messages of its picture, of both fields for the arrangement
@@ -656,9 +732,10 @@ public final class EncoderEngine {
         var captions = side.closedCaptions().orElse(null);
         var packing = side.framePacking().orElse(null);
         var orientation = side.orientation().orElse(null);
-        try (var _ = ParallelBands.operation(operation)) {
+        perform(() -> {
             if (!s.interlaced) {
-                encodeFrame(picture, pts, duration, -1, captions, packing, orientation, side, true, output);
+                submit(picture, pts, duration, -1, captions, packing, orientation, side, true);
+                codeNext();
                 return;
             }
             var split = fields.split(picture);
@@ -668,15 +745,53 @@ public final class EncoderEngine {
             var secondDuration = duration - firstDuration;
             var secondPts = pts == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP
                     : pts + Math.max(1, duration > 0 ? firstDuration : nominalDuration);
-            encodeFrame(split[first], pts, firstDuration, first == 0 ? ParameterSets.PIC_STRUCT_TOP
-                    : ParameterSets.PIC_STRUCT_BOTTOM, captions, packing, orientation, side, true, output);
-            encodeFrame(split[1 - first], secondPts, secondDuration, first == 0 ? ParameterSets.PIC_STRUCT_BOTTOM
-                    : ParameterSets.PIC_STRUCT_TOP, null, packing, orientation, FrameSideData.NONE, false, output);
+            submit(split[first], pts, firstDuration, first == 0 ? ParameterSets.PIC_STRUCT_TOP
+                    : ParameterSets.PIC_STRUCT_BOTTOM, captions, packing, orientation, side, true);
+            codeNext();
+            submit(split[1 - first], secondPts, secondDuration, first == 0 ? ParameterSets.PIC_STRUCT_BOTTOM
+                    : ParameterSets.PIC_STRUCT_TOP, null, packing, orientation, FrameSideData.NONE, false);
+            codeNext();
+        }, output);
+    }
+
+    /**
+     * Runs a call of the engine inside its operation: completes what it coded, or goes back to the state before it when
+     * it fails or is interrupted.
+     *
+     * @param call the call
+     * @param output receives the packets of the pictures it coded
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void perform(ParallelBands.InterruptibleAction<RuntimeException> call, Consumer<Packet> output)
+            throws InterruptedException {
+        try (var _ = ParallelBands.operation(operation)) {
+            checkpoint.save();
+            var done = false;
+            try {
+                call.run();
+                done = true;
+            } finally {
+                if (!done) {
+                    checkpoint.restore();
+                }
+            }
+            if (lastSource != previousSource) {
+                System.arraycopy(lastSource, 0, previousSource, 0, previousSource.length);
+                lastSource = previousSource;
+            }
+            pool.addAll(freed);
+            freed.clear();
+            for (var picture : recorded) {
+                s.passRecorder.record(picture.index(), picture.type(), picture.qp(), picture.bits(), picture.seconds());
+            }
+            recorded.clear();
+            completed.forEach(output);
+            completed.clear();
         }
     }
 
     /**
-     * Encodes one picture, a frame or a field, inside the engine's operation.
+     * Takes one picture, a frame or a field, and forms the groups it completes.
      *
      * @param picture the picture, exactly the size of the coded pictures
      * @param pts the presentation timestamp, or {@link Packet#NO_TIMESTAMP}
@@ -688,14 +803,16 @@ public final class EncoderEngine {
      * @param metadata the side data whose distribution metadata the picture carries: HDR10+, active format, bar data,
      * time codes and Dolby Vision reference processing unit
      * @param mayBeIdr whether the picture may be an IDR picture: a frame or the first field of a frame
-     * @param output receives the packets
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void encodeFrame(Picture picture, long pts, long duration, int picStruct, byte[] captions,
-                             FramePacking packing, Orientation orientation, FrameSideData metadata, boolean mayBeIdr,
-                             Consumer<Packet> output) throws InterruptedException {
+    private void submit(Picture picture, long pts, long duration, int picStruct, byte[] captions,
+                        FramePacking packing, Orientation orientation, FrameSideData metadata, boolean mayBeIdr)
+            throws InterruptedException {
         var bitrate = pendingBitrate.getAndSet(NO_BITRATE);
         if (bitrate != NO_BITRATE) {
-            rate.setBitrate(Double.longBitsToDouble(bitrate));
+            takenBitrates.add(bitrate);
+            checkpoint.takenBitrate = bitrate;
+            targetBitrate = Math.round(Double.longBitsToDouble(bitrate));
         }
         if (s.stillPicture && submitted > 0) {
             throw new IllegalStateException("a " + s.profile() + " stream holds a single picture");
@@ -730,8 +847,10 @@ public final class EncoderEngine {
         ptsRing[(int) (submitted % ptsRing.length)] = pts;
         frame.intraComplexity = complexity(frame.pic.sourceY, null);
         frame.interComplexity = submitted == 0 ? frame.intraComplexity
-                : complexity(frame.pic.sourceY, previousSource);
-        System.arraycopy(frame.pic.sourceY, 0, previousSource, 0, previousSource.length);
+                : complexity(frame.pic.sourceY, lastSource);
+        if (!s.stillPicture) {
+            lastSource = frame.pic.sourceY;
+        }
         var requested = false;
         if (mayBeIdr) {
             var requests = keyframeRequests.get();
@@ -749,28 +868,46 @@ public final class EncoderEngine {
                 : 0.7 * recentInter + 0.3 * frame.interComplexity;
         submitted++;
         if (idr) {
-            codeGroup(output);
+            closeGroup(false);
             idrIndex = frame.index;
-            codeIntra(frame, output);
-            return;
         }
+        frame.idrIndex = idrIndex;
         queue.add(frame);
-        if (queue.size() > s.bFrames) {
-            codeGroup(output);
+        if (idr || queue.size() > s.bFrames) {
+            closeGroup(idr);
         }
     }
 
     /**
-     * Codes every frame still held.
+     * Makes a group of the held frames, if any, which is coded after the groups before it.
      *
-     * @param output receives the packets
+     * @param idr whether the group is an IDR picture
      */
-    public void finish(Consumer<Packet> output) throws InterruptedException {
-        if (!closed) {
-            try (var _ = ParallelBands.operation(operation)) {
-                codeGroup(output);
-            }
+    private void closeGroup(boolean idr) {
+        if (!queue.isEmpty()) {
+            groups.add(new Group(List.copyOf(queue), idr, List.copyOf(takenBitrates)));
+            queue.clear();
+            takenBitrates.clear();
         }
+    }
+
+    /**
+     * Codes the next picture still held, the frames of an incomplete group as a group of their own. An interrupted call
+     * has no effect.
+     *
+     * @param output receives the packet
+     * @return whether a picture was coded, {@code false} when none is left
+     * @throws InterruptedException if the thread is interrupted
+     */
+    public boolean finish(Consumer<Packet> output) throws InterruptedException {
+        if (closed || queue.isEmpty() && groups.isEmpty() && group == null) {
+            return false;
+        }
+        perform(() -> {
+            closeGroup(false);
+            codeNext();
+        }, output);
+        return true;
     }
 
     /**
@@ -779,9 +916,14 @@ public final class EncoderEngine {
     public void close() {
         closed = true;
         queue.clear();
+        groups.clear();
+        group = null;
+        plan = null;
+        window = null;
         dpb.clear();
         anchors.clear();
         pool.clear();
+        checkpoint.clear();
         workers.clear();
         current = null;
     }
@@ -826,12 +968,16 @@ public final class EncoderEngine {
      * @param plane the luma plane
      * @param previous the previous frame's luma plane, or {@code null} for the intra complexity
      * @return the complexity
+     * @throws InterruptedException if the thread is interrupted
      */
-    private long complexity(short[] plane, short[] previous) {
+    private long complexity(short[] plane, short[] previous) throws InterruptedException {
         var w = s.codedWidth;
         long total = 0;
         var flat = this.flat;
         for (var y = 0; y + 8 <= s.codedHeight; y += 8) {
+            if ((y & 63) == 0) {
+                ParallelBands.checkStop();
+            }
             for (var x = 0; x + 8 <= w; x += 8) {
                 var sum = 0;
                 for (var j = 0; j < 8; j++) {
@@ -853,75 +999,114 @@ public final class EncoderEngine {
     }
 
     /**
-     * Codes the held frames as a group: the last as a P picture, the others as B pictures between the
-     * previous anchor picture and it.
+     * The frames coded together: an IDR picture, or the frames after an anchor picture up to the next one.
      *
-     * @param output receives the packets
+     * @param frames the frames in display order, the anchor last
+     * @param idr whether the group is an IDR picture
+     * @param bitrates the target bitrates to apply, in order, before the group is coded
      */
-    private void codeGroup(Consumer<Packet> output) throws InterruptedException {
-        if (queue.isEmpty()) {
-            return;
-        }
-        var group = new ArrayList<>(queue);
-        queue.clear();
-        if (s.temporalLayers > 1) {
-            for (var frame : group) {
-                codeLayered(frame, output);
+    private record Group(List<Pending> frames, boolean idr, List<Long> bitrates) {
+    }
+
+    /**
+     * What the first pass of a two-pass encode records of a coded picture.
+     */
+    private record Recorded(long index, int type, int qp, long bits, double seconds) {
+    }
+
+    /**
+     * Codes the next picture of the group being coded, or the first of the next complete group, if any: the last frame
+     * of the group as a P picture, then the others as B pictures between the previous anchor picture and it.
+     *
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void codeNext() throws InterruptedException {
+        if (group == null) {
+            group = groups.poll();
+            if (group == null) {
+                return;
             }
-            return;
+            for (var bitrate : group.bitrates()) {
+                rate.setBitrate(Double.longBitsToDouble(bitrate));
+            }
+            groupCoded = 0;
+            if (!group.idr() && s.temporalLayers == 1) {
+                planGroup(group.frames());
+            }
         }
-        var anchor = group.getLast();
-        var previousAnchor = anchors.getFirst();
-        var plan = new ArrayList<Planned>();
-        var l0 = new ArrayList<PictureData>();
-        for (var i = 0; i < Math.min(s.references, anchors.size()); i++) {
-            l0.add(anchors.get(i));
+        var frames = group.frames();
+        if (group.idr()) {
+            codeIntra(frames.getFirst());
+        } else if (s.temporalLayers > 1) {
+            codeLayered(frames.get(groupCoded));
+        } else {
+            codePlanned(groupCoded);
         }
+        groupCoded++;
+        if (groupCoded == frames.size()) {
+            group = null;
+            plan = null;
+            window = null;
+        }
+    }
+
+    /**
+     * Plans the pictures of a group in coding order.
+     *
+     * @param frames the frames of the group in display order
+     */
+    private void planGroup(List<Pending> frames) {
+        var anchor = frames.getLast();
+        var l0 = List.copyOf(anchors.subList(0, Math.min(s.references, anchors.size())));
+        plan = new ArrayList<>();
         plan.add(new Planned(anchor, RateController.PREDICTED, 0, l0, List.of(), true));
-        pyramid(group, -1, group.size() - 1, previousAnchor, anchor.pic, 1, plan);
-        var window = new ArrayList<PictureData>();
+        pyramid(frames, -1, frames.size() - 1, anchors.getFirst(), anchor.pic, 1, plan);
+        window = new ArrayList<>();
         window.add(anchor.pic);
-        for (var i = 0; i < Math.min(s.references - 1, anchors.size()); i++) {
-            window.add(anchors.get(i));
-        }
-        for (var k = 0; k < plan.size(); k++) {
-            var entry = plan.get(k);
-            var needed = new ArrayList<PictureData>();
-            if (k == 0) {
-                needed.addAll(l0);
-            } else {
-                needed.addAll(window);
-            }
-            for (var j = k; j < plan.size(); j++) {
-                for (var ref : plan.get(j).refs()) {
-                    if (!needed.contains(ref)) {
-                        needed.add(ref);
-                    }
-                }
-            }
-            if (k == 0) {
-                // the previous anchor and the window of later anchors stay for the B pictures and later groups
-                if (!needed.contains(previousAnchor)) {
-                    needed.add(previousAnchor);
-                }
-            }
-            needed.remove(entry.frame().pic);
-            needed.removeIf(ref -> !dpb.contains(ref));
-            codeInter(entry, needed, output);
-            if (k == 0) {
-                anchors.addFirst(anchor.pic);
-                while (anchors.size() > Math.max(1, s.references)) {
-                    anchors.removeLast();
+        window.addAll(anchors.subList(0, Math.min(s.references - 1, anchors.size())));
+    }
+
+    /**
+     * Codes a picture of the planned group.
+     *
+     * @param k its place in coding order
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void codePlanned(int k) throws InterruptedException {
+        var entry = plan.get(k);
+        var needed = new ArrayList<>(k == 0 ? entry.l0() : window);
+        for (var j = k; j < plan.size(); j++) {
+            for (var ref : plan.get(j).refs()) {
+                if (!needed.contains(ref)) {
+                    needed.add(ref);
                 }
             }
         }
-        dpb.removeIf(p -> {
-            var keep = anchors.contains(p);
-            if (!keep) {
-                pool.add(p);
+        if (k == 0) {
+            // the previous anchor and the window of later anchors stay for the B pictures and later groups
+            var previousAnchor = anchors.getFirst();
+            if (!needed.contains(previousAnchor)) {
+                needed.add(previousAnchor);
             }
-            return !keep;
-        });
+        }
+        needed.remove(entry.frame().pic);
+        needed.removeIf(ref -> !dpb.contains(ref));
+        codeInter(entry, needed);
+        if (k == 0) {
+            anchors.addFirst(entry.frame().pic);
+            while (anchors.size() > Math.max(1, s.references)) {
+                anchors.removeLast();
+            }
+        }
+        if (k == plan.size() - 1) {
+            dpb.removeIf(p -> {
+                var keep = anchors.contains(p);
+                if (!keep) {
+                    freed.add(p);
+                }
+                return !keep;
+            });
+        }
     }
 
     /**
@@ -931,12 +1116,12 @@ public final class EncoderEngine {
      * only pictures later pictures reference.
      *
      * @param frame the frame to code, with its metadata
-     * @param output receives the packet
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void codeLayered(Pending frame, Consumer<Packet> output) throws InterruptedException {
+    private void codeLayered(Pending frame) throws InterruptedException {
         var layers = s.temporalLayers;
         var period = 1 << (layers - 1);
-        var position = (int) ((frame.index - idrIndex) % period);
+        var position = (int) ((frame.index - frame.idrIndex) % period);
         var layer = position == 0 ? 0 : layers - 1 - Integer.numberOfTrailingZeros(position);
         PictureData reference = null;
         var order = -1L;
@@ -957,7 +1142,7 @@ public final class EncoderEngine {
         var offset = 2 * layer;
         qp = Math.min(s.options.maxQuantizer(), qp + offset);
         codePicture(frame, HevcSliceHeader.P, referenced ? HevcNal.TRAIL_R : HevcNal.TRAIL_N, List.of(reference),
-                List.of(), keep, referenced, qp, offset, 0.578, RateController.PREDICTED, layer, output);
+                List.of(), keep, referenced, qp, offset, 0.578, RateController.PREDICTED, layer);
         for (var l = layer + 1; l < layers; l++) {
             layerLatest[l] = null;
         }
@@ -965,7 +1150,7 @@ public final class EncoderEngine {
             layerLatest[layer] = frame.pic;
             layerOrder[layer] = coded - 1;
         } else {
-            pool.add(frame.pic);
+            freed.add(frame.pic);
         }
         dpb.removeIf(p -> {
             var kept = false;
@@ -973,7 +1158,7 @@ public final class EncoderEngine {
                 kept |= latest == p;
             }
             if (!kept) {
-                pool.add(p);
+                freed.add(p);
             }
             return !kept;
         });
@@ -1036,12 +1221,10 @@ public final class EncoderEngine {
      * Codes an IDR picture, which empties the decoded picture buffer.
      *
      * @param frame the frame and its timing
-     * @param output receives the packet
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void codeIntra(Pending frame, Consumer<Packet> output) throws InterruptedException {
-        for (var p : dpb) {
-            pool.add(p);
-        }
+    private void codeIntra(Pending frame) throws InterruptedException {
+        freed.addAll(dpb);
         dpb.clear();
         anchors.clear();
         Arrays.fill(layerLatest, null);
@@ -1050,7 +1233,7 @@ public final class EncoderEngine {
         // the intra Lagrange multiplier factor of HM's TEncSlice::initEncSlice
         var factor = 0.57 * (1.0 - Math.clamp(0.05 * s.bFrames, 0.0, 0.5));
         codePicture(frame, HevcSliceHeader.I, HevcNal.IDR_W_RADL, List.of(), List.of(), List.of(), true, qp, 0, factor,
-                RateController.INTRA, 0, output);
+                RateController.INTRA, 0);
         anchors.addFirst(frame.pic);
         layerLatest[0] = frame.pic;
         layerOrder[0] = coded - 1;
@@ -1061,9 +1244,9 @@ public final class EncoderEngine {
      *
      * @param entry the planned picture
      * @param keep the pictures its reference picture set keeps
-     * @param output receives the packet
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void codeInter(Planned entry, List<PictureData> keep, Consumer<Packet> output) throws InterruptedException {
+    private void codeInter(Planned entry, List<PictureData> keep) throws InterruptedException {
         var frame = entry.frame();
         var complexity = frame.interComplexity;
         var qp = rate.pictureQp(entry.type(), entry.depth(), complexity, frame.seconds, frame.index);
@@ -1073,14 +1256,14 @@ public final class EncoderEngine {
         var sliceType = entry.type() == RateController.PREDICTED ? HevcSliceHeader.P : HevcSliceHeader.B;
         var nalType = entry.reference() ? HevcNal.TRAIL_R : HevcNal.TRAIL_N;
         codePicture(frame, sliceType, nalType, entry.l0(), entry.l1(), keep, entry.reference(), qp, 0, factor,
-                entry.type(), 0, output);
+                entry.type(), 0);
         if (!entry.reference()) {
-            pool.add(frame.pic);
+            freed.add(frame.pic);
         }
     }
 
     /**
-     * Codes one picture and emits its packet.
+     * Codes one picture and adds its packet to those of the call.
      *
      * <p>A picture that would underflow the buffering verifier is coded again at a coarser quantizer, up to
      * {@link #MAX_RECODES} times or until the quantizer reaches the largest of the window; one that would arrive
@@ -1099,11 +1282,11 @@ public final class EncoderEngine {
      * @param lambdaFactor the factor of the Lagrange multiplier
      * @param type the picture type of the rate control
      * @param temporalId the picture's {@code TemporalId}
-     * @param output receives the packet
+     * @throws InterruptedException if the thread is interrupted
      */
     private void codePicture(Pending frame, int sliceType, int nalType, List<PictureData> l0, List<PictureData> l1,
                              List<PictureData> keep, boolean reference, int qp, int offset, double lambdaFactor,
-                             int type, int temporalId, Consumer<Packet> output) throws InterruptedException {
+                             int type, int temporalId) throws InterruptedException {
         var d = frame.pic;
         var f = d.frame;
         var irap = HevcNal.isIrap(nalType);
@@ -1156,6 +1339,9 @@ public final class EncoderEngine {
         }
         rate.update(type, qp, offset, 8L * data.length, type == RateController.INTRA ? frame.intraComplexity
                 : frame.interComplexity, frame.seconds, frame.index);
+        if (s.passRecorder != null) {
+            recorded.add(new Recorded(frame.index, type, qp - offset, 8L * data.length, frame.seconds));
+        }
         var dts = frame.pts;
         if (s.maxNumReorder > 0) {
             // the timestamp of the frame maxNumReorder places earlier in display order, which no picture coded
@@ -1178,7 +1364,7 @@ public final class EncoderEngine {
         var flags = irap ? EnumSet.of(PacketFlag.KEY)
                 : reference ? EnumSet.noneOf(PacketFlag.class) : EnumSet.of(PacketFlag.DISCARDABLE);
         var packetDuration = frame.duration > 0 ? frame.duration : nominalDuration;
-        output.accept(new Packet(0, data, frame.pts, dts, packetDuration, flags, PacketSideData.NONE));
+        completed.add(new Packet(0, data, frame.pts, dts, packetDuration, flags, PacketSideData.NONE));
     }
 
     /**
@@ -1200,7 +1386,7 @@ public final class EncoderEngine {
                                   throws InterruptedException {
         var d = frame.pic;
         d.reset();
-        var poc = (int) (frame.index - idrIndex);
+        var poc = (int) (frame.index - frame.idrIndex);
         var f = d.frame;
         f.poc = poc;
         f.outputPoc = poc;
@@ -1304,7 +1490,10 @@ public final class EncoderEngine {
         var sliceIndex = f.addSlice(pocs, longTerm, ids);
         analyze(d, sliceIndex, refPlanes, lambdaFactor);
         if (!s.lossless) {
-            deblocker.filterRows(f, d.pic, 0, s.heightInCtbs);
+            for (var row = 0; row < s.heightInCtbs; row++) {
+                ParallelBands.checkStop();
+                deblocker.filterRows(f, d.pic, row, row + 1);
+            }
             var lambda = lambdaFactor * StrictMath.pow(2.0, (qp + 6 * (s.bitDepth - 8) - 12) / 3.0);
             var chromaLambda = lambda / chromaWeight(qp);
             var used = saoEncoder.decide(d, lambda, chromaLambda);
@@ -1315,7 +1504,10 @@ public final class EncoderEngine {
             p.saoLuma = header.saoLuma;
             p.saoChroma = header.saoChroma;
             if (used != 0) {
-                saoFilter.filterLines(f, d.pic, 0, f.height, false);
+                for (var line = 0; line < f.height; line += 1 << s.log2CtbSize) {
+                    ParallelBands.checkStop();
+                    saoFilter.filterLines(f, d.pic, line, Math.min(f.height, line + (1 << s.log2CtbSize)), false);
+                }
             }
         }
         var sizes = writeSlice(d);
@@ -1572,7 +1764,7 @@ public final class EncoderEngine {
      * @param unit the substream
      * @throws Aborted if another substream failed
      */
-    private void analyzeRow(RowWorker w, int unit) throws Aborted {
+    private void analyzeRow(RowWorker w, int unit) throws Aborted, InterruptedException {
         var d = current;
         if (w.analysisGeneration != generation) {
             w.ctu.setPicture(d, currentSlice, currentRefPlanes, currentLambdaFactor);
@@ -1588,6 +1780,7 @@ public final class EncoderEngine {
         }
         var width = ctbs.length;
         for (var x = 0; x < width; x++) {
+            ParallelBands.checkStop();
             if (follows) {
                 await(unit - 1, Math.min(x + 2, width));
             }
@@ -1671,6 +1864,7 @@ public final class EncoderEngine {
                 if (analysis) {
                     analyzeRow(w, row);
                 } else {
+                    ParallelBands.checkStop();
                     writeRow(w, row);
                 }
             }
@@ -1795,5 +1989,170 @@ public final class EncoderEngine {
         out.alignWithZeros();
         writtenSizes[unit] = NalWriter.escapedLength(out.array(), 0, out.size());
         progress.advance(unit, width);
+    }
+
+    /**
+     * The state of the engine before a call, which goes back to it when it fails or is interrupted.
+     *
+     * <p>The reference pictures need no copy: a call writes only into pictures of the pool, and the pictures it frees
+     * join the pool when it ends.
+     */
+    private final class Checkpoint {
+        private final ArrayList<PictureData> pool = new ArrayList<>();
+
+        private final ArrayList<PictureData> dpb = new ArrayList<>();
+
+        private final ArrayList<PictureData> anchors = new ArrayList<>();
+
+        private final ArrayList<Pending> queue = new ArrayList<>();
+
+        private final ArrayList<Group> groups = new ArrayList<>();
+
+        private final ArrayList<Long> takenBitrates = new ArrayList<>();
+
+        private final PictureData[] layerLatest = new PictureData[s.temporalLayers];
+
+        private final long[] layerOrder = new long[s.temporalLayers];
+
+        private RateController rate;
+
+        private HrdModel hrd;
+
+        /**
+         * The target bitrate the call took last from {@link #pendingBitrate}, or {@link #NO_BITRATE}.
+         */
+        private long takenBitrate;
+
+        private Group group;
+
+        private List<Planned> plan;
+
+        private List<PictureData> window;
+
+        private int groupCoded;
+
+        private long targetBitrate;
+
+        private long keyframeRequestsSeen;
+
+        private int refreshIndex;
+
+        private long submitted;
+
+        private double recentInter;
+
+        private long coded;
+
+        private long idrIndex;
+
+        private long lastPts;
+
+        private long lastDts;
+
+        private boolean packingSent;
+
+        private boolean orientationSent;
+
+        private long framesEncoded;
+
+        private long keyframesEncoded;
+
+        private long bytesEncoded;
+
+        private int lastQp;
+
+        private void save() {
+            copy(EncoderEngine.this.pool, pool);
+            copy(EncoderEngine.this.dpb, dpb);
+            copy(EncoderEngine.this.anchors, anchors);
+            copy(EncoderEngine.this.queue, queue);
+            copy(EncoderEngine.this.groups, groups);
+            copy(EncoderEngine.this.takenBitrates, takenBitrates);
+            System.arraycopy(EncoderEngine.this.layerLatest, 0, layerLatest, 0, layerLatest.length);
+            System.arraycopy(EncoderEngine.this.layerOrder, 0, layerOrder, 0, layerOrder.length);
+            rate = EncoderEngine.this.rate.clone();
+            hrd = EncoderEngine.this.hrd == null ? null : EncoderEngine.this.hrd.clone();
+            takenBitrate = NO_BITRATE;
+            group = EncoderEngine.this.group;
+            plan = EncoderEngine.this.plan;
+            window = EncoderEngine.this.window;
+            groupCoded = EncoderEngine.this.groupCoded;
+            targetBitrate = EncoderEngine.this.targetBitrate;
+            keyframeRequestsSeen = EncoderEngine.this.keyframeRequestsSeen;
+            refreshIndex = EncoderEngine.this.refreshIndex;
+            submitted = EncoderEngine.this.submitted;
+            recentInter = EncoderEngine.this.recentInter;
+            coded = EncoderEngine.this.coded;
+            idrIndex = EncoderEngine.this.idrIndex;
+            lastPts = EncoderEngine.this.lastPts;
+            lastDts = EncoderEngine.this.lastDts;
+            packingSent = EncoderEngine.this.packingSent;
+            orientationSent = EncoderEngine.this.orientationSent;
+            framesEncoded = EncoderEngine.this.framesEncoded;
+            keyframesEncoded = EncoderEngine.this.keyframesEncoded;
+            bytesEncoded = EncoderEngine.this.bytesEncoded;
+            lastQp = EncoderEngine.this.lastQp;
+        }
+
+        private void restore() {
+            copy(pool, EncoderEngine.this.pool);
+            copy(dpb, EncoderEngine.this.dpb);
+            copy(anchors, EncoderEngine.this.anchors);
+            copy(queue, EncoderEngine.this.queue);
+            copy(groups, EncoderEngine.this.groups);
+            copy(takenBitrates, EncoderEngine.this.takenBitrates);
+            System.arraycopy(layerLatest, 0, EncoderEngine.this.layerLatest, 0, layerLatest.length);
+            System.arraycopy(layerOrder, 0, EncoderEngine.this.layerOrder, 0, layerOrder.length);
+            EncoderEngine.this.rate = rate;
+            EncoderEngine.this.hrd = hrd;
+            if (takenBitrate != NO_BITRATE) {
+                // a target set since then replaces it
+                pendingBitrate.compareAndSet(NO_BITRATE, takenBitrate);
+            }
+            EncoderEngine.this.group = group;
+            EncoderEngine.this.plan = plan;
+            EncoderEngine.this.window = window;
+            EncoderEngine.this.groupCoded = groupCoded;
+            EncoderEngine.this.targetBitrate = targetBitrate;
+            EncoderEngine.this.keyframeRequestsSeen = keyframeRequestsSeen;
+            EncoderEngine.this.refreshIndex = refreshIndex;
+            EncoderEngine.this.submitted = submitted;
+            EncoderEngine.this.recentInter = recentInter;
+            EncoderEngine.this.coded = coded;
+            EncoderEngine.this.idrIndex = idrIndex;
+            EncoderEngine.this.lastPts = lastPts;
+            EncoderEngine.this.lastDts = lastDts;
+            EncoderEngine.this.packingSent = packingSent;
+            EncoderEngine.this.orientationSent = orientationSent;
+            EncoderEngine.this.framesEncoded = framesEncoded;
+            EncoderEngine.this.keyframesEncoded = keyframesEncoded;
+            EncoderEngine.this.bytesEncoded = bytesEncoded;
+            EncoderEngine.this.lastQp = lastQp;
+            lastSource = previousSource;
+            freed.clear();
+            completed.clear();
+            recorded.clear();
+            nal.discard();
+        }
+
+        /**
+         * Releases the pictures.
+         */
+        private void clear() {
+            pool.clear();
+            dpb.clear();
+            anchors.clear();
+            queue.clear();
+            groups.clear();
+            Arrays.fill(layerLatest, null);
+            group = null;
+            plan = null;
+            window = null;
+        }
+
+        private static <T> void copy(Collection<T> from, Collection<T> to) {
+            to.clear();
+            to.addAll(from);
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -252,6 +253,7 @@ public final class H264Encoder implements VideoEncoder {
     @Override
     public void encode(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         if (finishing) {
             // a frame after finish() continues the stream once the held pictures are coded
             for (var held = engine.flush(); held != null; held = engine.flush()) {
@@ -275,6 +277,7 @@ public final class H264Encoder implements VideoEncoder {
      */
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         var packet = packets.poll();
         if (packet == null && finishing) {
             packet = engine.flush();
@@ -294,6 +297,7 @@ public final class H264Encoder implements VideoEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         var packet = engine.flush();
         if (packet != null) {
             packets.add(packet);

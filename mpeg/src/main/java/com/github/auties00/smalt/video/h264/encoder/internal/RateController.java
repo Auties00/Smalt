@@ -81,7 +81,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
  * shared exponent {@link #GAMMA} under-predicts IDR frames at real-time quantizers (30 to 44) by
  * two to three times.
  */
-final class RateController {
+final class RateController implements Cloneable {
     /**
      * The smallest quantizer rate control chooses.
      */
@@ -268,23 +268,23 @@ final class RateController {
     /**
      * The model offsets {@code a} by frame type (0 intra, 1 inter), natural logarithm.
      */
-    private final double[] offset = {StrictMath.log(2.0), StrictMath.log(1.0)};
+    private double[] offset = {StrictMath.log(2.0), StrictMath.log(1.0)};
 
     /**
      * Whether each model offset learned from a coded frame.
      */
-    private final boolean[] learned = new boolean[2];
+    private boolean[] learned = new boolean[2];
 
     /**
      * The number of coded frames each model offset learned from; the first updates are plain
      * averages, so an atypical first frame of a type does not dominate for long.
      */
-    private final long[] updates = new long[2];
+    private long[] updates = new long[2];
 
     /**
      * The decaying average complexity by frame type, {@code 0} before the first frame of the type.
      */
-    private final double[] averageComplexity = new double[2];
+    private double[] averageComplexity = new double[2];
 
     /**
      * The bits in the buffer before the next frame is removed.
@@ -429,7 +429,7 @@ final class RateController {
      * first pass measured get their quantizers from it, the later ones from the single-pass model, which
      * learns from every frame.
      */
-    private final TwoPassPlan plan;
+    private TwoPassPlan plan;
 
     /**
      * Whether the quantizer of the frame being coded came from {@link #plan}.
@@ -459,6 +459,24 @@ final class RateController {
         }
         this.plan = config.passRecords() == null || mode != H264RateControl.AVERAGE_BITRATE ? null
                 : new TwoPassPlan(config.passRecords(), bitrate, idrOffset);
+    }
+
+    /**
+     * {@return an independent copy of the controller's state, to go back to when the picture it plans is given up}
+     */
+    @Override
+    protected RateController clone() {
+        try {
+            var copy = (RateController) super.clone();
+            copy.offset = offset.clone();
+            copy.learned = learned.clone();
+            copy.updates = updates.clone();
+            copy.averageComplexity = averageComplexity.clone();
+            copy.plan = plan == null ? null : plan.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**

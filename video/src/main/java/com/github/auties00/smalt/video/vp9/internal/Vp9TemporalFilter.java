@@ -273,7 +273,7 @@ final class Vp9TemporalFilter {
      * @return the filtered picture, owned by the filter and overwritten by the next filtering
      */
     Vp9EncPicture filter(Vp9EncPicture[] pictures, int count, int centerIndex, int filterStrength,
-                         boolean meshQuarters, int threads) {
+                         boolean meshQuarters, int threads) throws InterruptedException {
         this.frames = pictures;
         this.frameCount = count;
         this.center = centerIndex;
@@ -289,15 +289,17 @@ final class Vp9TemporalFilter {
                 workers = grown;
             }
             if (bands > 1) {
-                ParallelBands.run(bands, band -> {
+                ParallelBands.runInterruptibly(bands, band -> {
                     var worker = workers[band];
                     for (var r = ParallelBands.start(band, bands, blockRows);
                          r < ParallelBands.start(band + 1, bands, blockRows); r++) {
+                        ParallelBands.checkStop();
                         worker.row(r);
                     }
                 });
             } else {
                 for (var r = 0; r < blockRows; r++) {
+                    ParallelBands.checkStop();
                     workers[0].row(r);
                 }
             }

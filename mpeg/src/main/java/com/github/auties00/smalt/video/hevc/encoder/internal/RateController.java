@@ -31,7 +31,7 @@ import com.github.auties00.smalt.video.hevc.encoder.HevcRateControl;
  * temporal layer is left out of the model's P picture history and of the records. Instances are not thread-safe
  * except {@link #bitrate()}.
  */
-final class RateController {
+final class RateController implements Cloneable {
     /**
      * The picture types the model distinguishes.
      */
@@ -60,12 +60,12 @@ final class RateController {
     /**
      * The model coefficients {@code a} of each picture type.
      */
-    private final double[] model = {0.25, 0.4, 0.4};
+    private double[] model = {0.25, 0.4, 0.4};
 
     /**
      * Whether the model of each type has learned from a coded picture.
      */
-    private final boolean[] learned = new boolean[3];
+    private boolean[] learned = new boolean[3];
 
     /**
      * The target bitrate in bits per second.
@@ -111,7 +111,7 @@ final class RateController {
     /**
      * The plan of the second pass of a two-pass encode, or {@code null} for a single pass.
      */
-    private final TwoPassPlan plan;
+    private TwoPassPlan plan;
 
     /**
      * Constructs a controller.
@@ -128,6 +128,22 @@ final class RateController {
         // IDR pictures are planned two quantizer steps finer than P pictures, as constant quality codes them
         this.plan = s.passRecords == null || s.rateControl != HevcRateControl.AVERAGE_BITRATE ? null
                 : new TwoPassPlan(s.passRecords, s.bitrate, 2);
+    }
+
+    /**
+     * {@return an independent copy of the controller's state, to go back to when a picture is given up}
+     */
+    @Override
+    protected RateController clone() {
+        try {
+            var copy = (RateController) super.clone();
+            copy.model = model.clone();
+            copy.learned = learned.clone();
+            copy.plan = plan == null ? null : plan.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**
@@ -282,9 +298,6 @@ final class RateController {
     void update(int type, int qp, int offset, long bits, long complexity, double seconds, long picture) {
         if (plan != null) {
             plan.coded(picture, qp - offset, bits);
-        }
-        if (s.passRecorder != null) {
-            s.passRecorder.record(picture, type, qp - offset, bits, seconds);
         }
         var observed = bits * qstep(qp) / Math.max(1, complexity);
         model[type] = learned[type] ? 0.6 * model[type] + 0.4 * observed : observed;

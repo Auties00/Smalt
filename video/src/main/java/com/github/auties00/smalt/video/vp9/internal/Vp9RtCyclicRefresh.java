@@ -18,7 +18,7 @@ import java.util.Arrays;
  * @implNote This implementation ports libvpx's {@code vp9/encoder/vp9_aq_cyclicrefresh.c},
  * BSD-3, with content mode on and without screen content, VBR or spatial layers.
  */
-final class Vp9RtCyclicRefresh {
+final class Vp9RtCyclicRefresh implements Cloneable {
     /**
      * The segment of blocks coded at the frame quantizer.
      */
@@ -103,7 +103,7 @@ final class Vp9RtCyclicRefresh {
     /**
      * The quantizer index delta of each segment.
      */
-    final int[] qindexDelta = new int[3];
+    int[] qindexDelta = new int[3];
 
     /**
      * The rate distortion multiplier of segment 1.
@@ -161,6 +161,21 @@ final class Vp9RtCyclicRefresh {
         lastCodedQMap = new byte[miRows * miCols];
         Arrays.fill(lastCodedQMap, (byte) MAXQ);
     }
+    /**
+     * {@return a copy of the state but {@link #map} and {@link #lastCodedQMap}, which both share, to go back to when a
+     * frame is given up}
+     */
+    @Override
+    protected Vp9RtCyclicRefresh clone() {
+        try {
+            var copy = (Vp9RtCyclicRefresh) super.clone();
+            copy.qindexDelta = qindexDelta.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
 
     /**
      * Returns whether a segment is boosted ({@code cyclic_refresh_segment_id_boosted}).

@@ -141,8 +141,10 @@ public final class Uninterruptible {
 
     /**
      * Runs a computation that declares {@link InterruptedException} because it is written for interruptible callers
-     * too, on a path where it checks no stop and waits for nothing that an interrupt ends, so that it cannot throw
-     * it: a picture a pool thread decodes whole, a buffer decoded outside any interruptible call.
+     * too, as a part of a call that must run to its end: the stop checks and the waits inside it ignore the interrupt
+     * status of the calling thread, which stays set for the next check after it, and the stop of the work around it.
+     * A picture a pool thread decodes whole, or the reconstruction of a picture whose coding can no longer be taken
+     * back.
      *
      * @param body the computation
      * @param <T> the result type
@@ -153,9 +155,9 @@ public final class Uninterruptible {
     public static <T, X extends Exception> T call(ParallelBands.InterruptibleTask<? extends T, ? extends X> body)
             throws X {
         try {
-            return body.call();
+            return ParallelBands.<T, X>shielded(body);
         } catch (InterruptedException impossible) {
-            throw new AssertionError("a computation that checks no stop was interrupted", impossible);
+            throw new AssertionError("a computation shielded from interrupts was interrupted", impossible);
         }
     }
 

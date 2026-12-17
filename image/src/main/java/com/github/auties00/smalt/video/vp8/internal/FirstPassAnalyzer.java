@@ -283,6 +283,14 @@ public final class FirstPassAnalyzer {
      */
     private int frames;
 
+    private FrameBuffer savedRecon;
+
+    private FrameBuffer savedLast;
+
+    private FrameBuffer savedGolden;
+
+    private int savedFrames;
+
     /**
      * The scratch of one thread measuring macroblocks.
      */
@@ -355,6 +363,26 @@ public final class FirstPassAnalyzer {
     }
 
     /**
+     * Keeps the state before the analysis of one picture, for {@link #restore()}.
+     */
+    void save() {
+        savedRecon = recon;
+        savedLast = last;
+        savedGolden = golden;
+        savedFrames = frames;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept: the analysis wrote only into the buffer neither reference used.
+     */
+    void restore() {
+        recon = savedRecon;
+        last = savedLast;
+        golden = savedGolden;
+        frames = savedFrames;
+    }
+
+    /**
      * Measures a picture against the pictures before it and writes its record.
      *
      * @param picture the picture, of the analyzer's size in limited-range BT.601 4:2:0
@@ -382,6 +410,7 @@ public final class FirstPassAnalyzer {
         } else {
             try {
                 for (var r = 0; r < mbRows; r++) {
+                    ParallelBands.checkStop();
                     row(r, scratch[0], null);
                 }
             } catch (RowWavefront.Aborted impossible) {
