@@ -2,12 +2,14 @@ package com.github.auties00.smalt.image.metadata;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifItem;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
+import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -130,6 +132,22 @@ class HeifMetadataEditTest {
         var stripped = ImageMetadataEditor.stripLocation(original);
         assertArrayEquals(primaryCodedData(original), primaryCodedData(stripped));
         assertTrue(ImageMetadata.read(MediaSource.of(stripped)).exifBytes().isPresent(), "Exif kept without location");
+    }
+
+    @Test
+    @DisplayName("refuses to write new items where the missing data of another item would be")
+    void itemPastEnd() throws IOException, MediaException, InterruptedException {
+        var builder = new HeifBuilder();
+        var id = builder.item("av01", payload(300, 1), plain(ispe(64, 48)));
+        builder.item("av01", payload(100, 2), plain(ispe(64, 48)));
+        var whole = builder.primary(id).build();
+        var edit = ImageMetadataEdit.builder().orientation(Orientation.ROTATE_90).build();
+        assertArrayEquals(primaryCodedData(whole), primaryCodedData(ImageMetadataEditor.apply(whole, edit)));
+        // the last box, mdat, ends inside the second item
+        var mdat = indexOf(whole, "mdat".getBytes(StandardCharsets.US_ASCII)) - 4;
+        var cut = Arrays.copyOf(whole, whole.length - 40);
+        ByteArrays.put32be(cut, mdat, cut.length - mdat);
+        assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(cut, edit));
     }
 
     @Nested

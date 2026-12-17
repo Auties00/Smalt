@@ -27,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -614,7 +615,13 @@ class TiffMetadataTest {
             var original = TiffStructure.parse(file);
             var resolutionEdit = ImageMetadataEdit.keepAll().toBuilder().exif(ExifData.EMPTY
                     .with(ExifData.Directory.IFD0, 282, ExifValue.ofRational(96, 1))).build();
-            for (var edit : List.of(richEdit(), ImageMetadataEdit.stripAll(), resolutionEdit)) {
+            var growingEdit = richEdit();
+            for (var edit : List.of(growingEdit, ImageMetadataEdit.stripAll(), resolutionEdit)) {
+                if (kind.endsWith("cut off") && edit == growingEdit) {
+                    // the output would grow over the rest of the table
+                    assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(file, edit));
+                    continue;
+                }
                 var edited = ImageMetadataEditor.apply(file, edit);
                 assertTrue(edited.length >= base + block.length, "the referenced data was cut off");
                 assertArrayEquals(block, Arrays.copyOfRange(edited, base, base + block.length),
@@ -639,6 +646,74 @@ class TiffMetadataTest {
                 }
                 assertOnlyMetadataChanged(file, edited);
             }
+        }
+
+        // the strip of a one-page file moved to the end of the file, of which only the first bytes are there
+        private static byte[] truncated(boolean little, boolean big, int gap, int present) {
+            var image = TiffStructure.build(little, big, List.of(List.of(Field.ascii(0x013B, "Someone famous"))));
+            var file = Arrays.copyOf(image, image.length + present);
+            Arrays.fill(file, image.length, file.length, (byte) 0x55);
+            var strip = TiffStructure.parse(file).ifd0().find(273);
+            TiffStructure.write(file, (int) strip.fieldPosition(), 4, image.length + gap, little);
+            return file;
+        }
+
+        private static void assertOnlyShrinks(byte[] file) throws IOException, MediaException, InterruptedException {
+            assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(file, richEdit()));
+            var stripped = ImageMetadataEditor.stripAll(file);
+            assertTrue(stripped.length <= file.length, "the file grew over its missing data");
+            assertTrue(ImageMetadata.read(stripped).exif().isEmpty());
+            assertPagesIdentical(file, stripped);
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
+        @DisplayName("refuses to grow a truncated file over the missing part of its strips, and strips it")
+        void missingStripData(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
+            assertOnlyShrinks(truncated(little, big, 0, 40));
+            // a strip far past the end stays missing, so the file may grow
+            var far = truncated(little, big, 1 << 20, 0);
+            var edited = ImageMetadataEditor.apply(far, richEdit());
+            assertEquals("Tiff title", ImageMetadata.read(edited).xmp().orElseThrow().text(XmpPacket.DC, "title")
+                    .orElseThrow());
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
+        @DisplayName("grows a file that does not state the length of its strips only when they end inside it")
+        void missingStripLength(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
+            var file = truncated(little, big, 0, 40);
+            var ifd0 = TiffStructure.parse(file).ifd0();
+            var tag = (int) ifd0.find(279).fieldPosition() - (big ? 12 : 8);
+            TiffStructure.write(file, tag, 2, 280, little);
+            assertOnlyShrinks(file);
+            // the rows of an uncompressed strip tell where it ends
+            var whole = truncated(little, big, 0, 64);
+            TiffStructure.write(whole, tag, 2, 280, little);
+            assertPagesIdentical(whole, ImageMetadataEditor.apply(whole, richEdit()));
+            // PackBits data may go on in what follows it
+            TiffStructure.write(whole, (int) ifd0.find(259).fieldPosition(), 2, 32773, little);
+            assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(whole, richEdit()));
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
+        @DisplayName("refuses to grow a file over a page that lies past its end, and strips it")
+        void missingPage(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
+            var file = TiffStructure.build(little, big, List.of(List.of(Field.ascii(0x013B, "Someone famous"))));
+            var next = (int) TiffStructure.parse(file).ifd0().end() - (big ? 8 : 4);
+            TiffStructure.write(file, next, big ? 8 : 4, file.length + 8, little);
+            assertOnlyShrinks(file);
+        }
+
+        @ParameterizedTest(name = "little={0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("keeps the strip of a BigTIFF whose stated length overflows the offsets")
+        void overflowingStripLength(boolean little) throws IOException, MediaException, InterruptedException {
+            var file = TiffStructure.build(little, true, List.of(List.of(Field.ascii(0x013B, "Someone famous"),
+                    Field.of(279, 16, ints(little, 8, Long.MAX_VALUE)))));
+            assertPagesIdentical(file, ImageMetadataEditor.apply(file, richEdit()));
+            assertPagesIdentical(file, ImageMetadataEditor.stripAll(file));
         }
 
         static Stream<Arguments> integerTails() {

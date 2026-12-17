@@ -533,7 +533,7 @@ final class TiffFile<X extends Exception, Y extends Exception> implements ImageF
      * @param offset the offset of the directory
      * @return the declared count, or {@code -1} when it cannot be read
      */
-    private long declaredEntries(long offset) throws X, Y {
+    long declaredEntries(long offset) throws X, Y {
         var bytes = new byte[header.big() ? 8 : 2];
         if (input.readAvailable(offset, bytes, 0, bytes.length) < bytes.length) {
             return -1;

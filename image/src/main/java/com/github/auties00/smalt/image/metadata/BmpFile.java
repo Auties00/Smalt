@@ -111,6 +111,11 @@ final class BmpFile<X extends Exception, Y extends Exception> implements ImageFi
         if (replacement != null && replacement.length > Integer.MAX_VALUE - 16) {
             throw new MediaException.CapacityExceeded("the ICC profile exceeds the largest Java array");
         }
+        if (replacement != null && codedEnd() > size) {
+            // the profile follows the pixel data, and a reader would take it for the rows that are missing
+            throw new MediaException.Malformed("the BMP pixel data runs past the end of the file or its size is not "
+                    + "stated, so a color profile cannot follow it");
+        }
         var infoSize = header.headerSize();
         var entrySize = infoSize == 12 ? 3 : 4;
         var paletteStart = header.infoOffset() + infoSize + separateMasks();
@@ -162,10 +167,28 @@ final class BmpFile<X extends Exception, Y extends Exception> implements ImageFi
      * the uncompressed rows; the end of the file when neither is known}
      */
     private long pixelDataEnd() {
-        var uncompressed = header.compression() == BmpHeader.RGB || header.compression() == BmpHeader.BITFIELDS
-                || header.compression() == BmpHeader.CMYK;
-        var length = uncompressed ? Math.max(header.dataSize(), header.rowStride() * header.height()) : header.dataSize();
+        var length = uncompressed() ? Math.max(header.dataSize(), header.rowStride() * header.height()) : header.dataSize();
         return length > 0 ? header.dataOffset() + length : source.size();
+    }
+
+    /**
+     * {@return the file offset after the last byte a decoder reads for the pixels, the padding of the last row left
+     * out, or {@link Long#MAX_VALUE} for compressed data of an unstated size}
+     */
+    private long codedEnd() {
+        if (uncompressed()) {
+            return header.dataOffset() + header.rowStride() * (header.height() - 1L)
+                    + ((long) header.width() * header.bitCount() + 7) / 8;
+        }
+        return header.dataSize() > 0 ? header.dataOffset() + header.dataSize() : Long.MAX_VALUE;
+    }
+
+    /**
+     * {@return whether the pixels are stored as plain rows}
+     */
+    private boolean uncompressed() {
+        return header.compression() == BmpHeader.RGB || header.compression() == BmpHeader.BITFIELDS
+                || header.compression() == BmpHeader.CMYK;
     }
 
     /**

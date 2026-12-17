@@ -53,6 +53,10 @@ import java.util.function.IntPredicate;
  * point at it, or at what followed the old directory when the store is removed. A store an IFD0
  * entry held, as earlier versions of the C2PA specification put it, leaves IFD0.
  *
+ * <p>A truncated file references strips, tiles, values or directories past its end, which readers
+ * take as missing. Appended data would turn up there as image data, so an edit that has to make such
+ * a file longer is refused; one that fits the space it frees is not.
+ *
  * <p>Instances are single-use and not thread-safe.
  */
 final class TiffRewriter<X extends Exception, Y extends Exception> {
@@ -104,6 +108,11 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * The tags of data lengths, parallel to {@link #OFFSETS}.
      */
     private static final int[] LENGTHS = {279, 325, 289, 514};
+
+    /**
+     * The tag of the offsets of unused space, where nothing is missing when it runs past the end of the file.
+     */
+    private static final int FREE_OFFSETS = 288;
 
     /**
      * The largest classic TIFF offset.
@@ -168,6 +177,12 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
     private long highest;
 
     /**
+     * The first offset at or past the end of the old file that the output still references, or
+     * {@link Long#MAX_VALUE}. Readers take what lies there as missing, so nothing may be written there.
+     */
+    private long missing = Long.MAX_VALUE;
+
+    /**
      * Whether the output may reference old bytes that the directories do not bound: the data of an
      * entry of an unknown type, what a maker note points at, or what an entry that may hold an
      * offset ({@link #mayPoint(int, int)}) points at.
@@ -229,7 +244,8 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * @return the plan of the whole output
      * @throws X if reading the input fails
      * @throws MediaException.Malformed if IFD0 is truncated, the edit changes the C2PA manifest store and the last
-     * directory is, or a page the edit rebuilds has a directory that shares bytes with data the file keeps
+     * directory is, a page the edit rebuilds has a directory that shares bytes with data the file keeps, or the output
+     * would grow over missing data that the file references past its end
      * @throws MediaException.Unsupported if the edit adds an EXIF thumbnail
      * @throws MediaException.LimitExceeded if the file has more directories to check than the frame limit allows
      * @throws MediaException.CapacityExceeded if a directory has too many entries or the output exceeds what classic
@@ -661,7 +677,17 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * @param length the number of bytes
      */
     private void keep(long start, long length) {
-        kept.add(new long[]{start, start + length});
+        kept.add(new long[]{start, end(start, length)});
+    }
+
+    /**
+     * {@return the byte after the last one of a range, saturated at {@link Long#MAX_VALUE}}
+     *
+     * @param start the first byte
+     * @param length the number of bytes, not negative
+     */
+    private static long end(long start, long length) {
+        return start > Long.MAX_VALUE - length ? Long.MAX_VALUE : start + length;
     }
 
     /**
@@ -676,7 +702,7 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
             if (length > 0 && !ifd.isInline(index)) {
                 var at = ifd.valueOffset(index);
                 if (at >= 0 && at < size) {
-                    freed.add(at, Math.min(size, at + length));
+                    freed.add(at, Math.min(size, end(at, length)));
                 }
             }
         }
@@ -706,11 +732,16 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
         if (file.ifd0.next() != 0) {
             work.push(file.ifd0.next());
         }
+        var countSize = big ? 8 : 2;
         var visited = new HashSet<Long>();
         var budget = Math.max(1024, file.limits.maxFrames());
         while (!work.isEmpty()) {
             var offset = work.pop();
-            if (offset < file.headerSize() || offset >= size || !visited.add(offset)) {
+            if (offset < file.headerSize() || !visited.add(offset)) {
+                continue;
+            }
+            if (offset >= size) {
+                reference(offset, end(offset, countSize));
                 continue;
             }
             var rebuilt = pageKept.get(offset);
@@ -743,14 +774,17 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
             try {
                 ifd = Ifd.read(file.input, 0, file.header, offset, TiffFile.POLICY, file.limits);
             } catch (MediaException.Malformed exception) {
+                reference(offset, end(offset, countSize));
                 continue;
             }
-            reference(offset, file.endOf(ifd));
+            // a directory cut off by the end of the file claims every entry it declares
+            var declared = Math.max(ifd.count(), file.declaredEntries(offset));
+            reference(offset, end(offset, countSize + declared * file.header.entrySize() + file.header.fieldSize()));
             for (var index = 0; index < ifd.count(); index++) {
                 var length = ifd.byteLength(index);
                 if (length > 0 && !ifd.isInline(index)) {
                     var at = ifd.valueOffset(index);
-                    reference(at, at + length);
+                    reference(at, end(at, length));
                 }
             }
             references(ifd, _ -> true, work);
@@ -764,7 +798,8 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * Protects the data and queues the directories that the entries of a directory point at.
      *
      * <p>The data are the strips, tiles, free space and old-style JPEG stream bounded by their
-     * offset and length entries, and the old-style JPEG quantization and Huffman tables; the
+     * offset and length entries, and the old-style JPEG quantization and Huffman tables; data without
+     * a length runs as far as a reader needs it to, up to the end of the file. The
      * directories are those of the {@code SubIFDs}, Exif, GPS, interoperability and
      * {@code GlobalParametersIFD} pointers and of every entry of the {@code IFD} and {@code IFD8}
      * types.
@@ -791,37 +826,123 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
             }
         }
         for (var pair = 0; pair < OFFSETS.length; pair++) {
-            var offsets = TiffFile.first(ifd, OFFSETS[pair]);
-            var lengths = TiffFile.first(ifd, LENGTHS[pair]);
-            if (offsets < 0 || lengths < 0 || !include.test(offsets)) {
+            // the entry of a repeated tag that a reader resolves
+            var offsets = ifd.find(OFFSETS[pair]);
+            var lengths = ifd.find(LENGTHS[pair]);
+            if (offsets < 0 || !include.test(offsets)) {
                 continue;
             }
             var starts = integers(ifd, offsets);
-            var counts = integers(ifd, lengths);
-            for (var i = 0; i < Math.min(starts.length, counts.length); i++) {
-                if (starts[i] >= 0 && counts[i] > 0) {
-                    reference(starts[i], starts[i] + counts[i]);
+            var counts = lengths < 0 ? new long[0] : integers(ifd, lengths);
+            Rows rows = null;
+            var laidOut = false;
+            for (var i = 0; i < starts.length; i++) {
+                var start = starts[i];
+                if (start <= 0 || (i < counts.length && counts[i] <= 0)) {
+                    continue;
                 }
-            }
-        }
-        var quantization = TiffFile.first(ifd, JPEG_Q_TABLES);
-        if (quantization >= 0 && include.test(quantization)) {
-            for (var start : integers(ifd, quantization)) {
-                if (start >= 0) {
-                    reference(start, start + Q_TABLE_SIZE);
-                }
-            }
-        }
-        for (var tag : JPEG_HUFFMAN_TABLES) {
-            var huffman = TiffFile.first(ifd, tag);
-            if (huffman >= 0 && include.test(huffman)) {
-                for (var start : integers(ifd, huffman)) {
-                    if (start >= 0) {
-                        reference(start, start + huffmanTableSize(start));
+                var count = i < counts.length ? counts[i] : Long.MAX_VALUE;
+                if (end(start, count) <= size) {
+                    reference(start, start + count);
+                } else if (OFFSETS[pair] == FREE_OFFSETS) {
+                    reference(start, size);
+                } else {
+                    // a reader takes no more of a strip or tile than its rows need, whatever the stated count
+                    if (!laidOut) {
+                        laidOut = true;
+                        rows = rows(ifd, OFFSETS[pair]);
+                    }
+                    count = rows == null ? count : Math.min(count, rows.size(i));
+                    if (count == Long.MAX_VALUE) {
+                        unbounded(start);
+                    } else {
+                        reference(start, end(start, count));
                     }
                 }
             }
         }
+        var quantization = ifd.find(JPEG_Q_TABLES);
+        if (quantization >= 0 && include.test(quantization)) {
+            for (var start : integers(ifd, quantization)) {
+                if (start > 0) {
+                    reference(start, end(start, Q_TABLE_SIZE));
+                }
+            }
+        }
+        for (var tag : JPEG_HUFFMAN_TABLES) {
+            var huffman = ifd.find(tag);
+            if (huffman >= 0 && include.test(huffman)) {
+                for (var start : integers(ifd, huffman)) {
+                    if (start > 0) {
+                        reference(start, end(start, huffmanTableSize(start)));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads what the sizes of the uncompressed strips or tiles of a directory follow from. Chroma subsampling is left
+     * out, so the sizes are upper bounds.
+     *
+     * @param ifd the directory
+     * @param tag the tag of the offsets, of the strips (273) or of the tiles (324)
+     * @return the layout, or {@code null} when the data is compressed or the directory does not give its dimensions
+     */
+    private Rows rows(Ifd<X, Y> ifd, int tag) throws X, MediaException.LimitExceeded, Y {
+        var tiled = tag == 324;
+        if (tiled ? ifd.find(322) < 0 : tag != 273 || ifd.find(322) >= 0) {
+            return null;
+        }
+        var width = integer(ifd, tiled ? 322 : 256, 0);
+        var height = integer(ifd, tiled ? 323 : 257, 0);
+        var bits = 1L;
+        var bitsPerSample = ifd.find(258);
+        if (bitsPerSample >= 0) {
+            for (var value : integers(ifd, bitsPerSample)) {
+                bits = Math.max(bits, value);
+            }
+        }
+        var samples = integer(ifd, 284, 1) == 2 ? 1 : integer(ifd, 277, 1);
+        if (integer(ifd, 259, 1) != 1 || width <= 0 || width > Integer.MAX_VALUE || height <= 0
+                || height > Integer.MAX_VALUE || bits > 64 || samples <= 0 || samples > 0xFFFF) {
+            return null;
+        }
+        var perStrip = tiled ? height : integer(ifd, 278, height);
+        return new Rows((width * bits * samples + 7) / 8, height, perStrip <= 0 ? height : Math.min(perStrip, height));
+    }
+
+    /**
+     * The rows of the uncompressed strips or tiles of a directory.
+     *
+     * @param bytes the size of a row in bytes
+     * @param height the rows of the image, or of a tile
+     * @param perChunk the rows of a strip but the last, or of a tile
+     */
+    private record Rows(long bytes, long height, long perChunk) {
+        /**
+         * {@return the size in bytes of a strip or tile, saturated at {@link Long#MAX_VALUE}}
+         *
+         * @param index the strip or tile index, plane-major
+         */
+        private long size(int index) {
+            var rows = Math.min(perChunk, height - index % ((height + perChunk - 1) / perChunk) * perChunk);
+            return bytes > Long.MAX_VALUE / rows ? Long.MAX_VALUE : bytes * rows;
+        }
+    }
+
+    /**
+     * Returns the first value of an integer entry.
+     *
+     * @param ifd the directory
+     * @param tag the tag to look for
+     * @param absent the value of an entry that is absent or cannot be read
+     * @return the value
+     */
+    private long integer(Ifd<X, Y> ifd, int tag, long absent) throws X, MediaException.LimitExceeded, Y {
+        var index = ifd.find(tag);
+        var values = index < 0 ? new long[0] : integers(ifd, index);
+        return values.length == 0 ? absent : values[0];
     }
 
     /**
@@ -860,14 +981,32 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
     }
 
     /**
-     * Records a range the output still references: it is not freed, and it bounds the bytes the
-     * output may drop from the end.
+     * Records data whose length the file does not state: a reader takes what follows it up to the end of the file, so
+     * the output neither drops bytes from the end nor grows.
+     *
+     * @param start the first byte
+     */
+    private void unbounded(long start) {
+        opaque = true;
+        reference(start, end(start, 1));
+        missing = Math.min(missing, Math.max(start, size));
+    }
+
+    /**
+     * Records a range the output still references: it is not freed, it bounds the bytes the output may drop from the
+     * end, and the part of it past the end of the file stays missing.
      *
      * @param start the first byte
      * @param end the byte after the last one
      */
     private void reference(long start, long end) {
-        if (end <= start || start >= size) {
+        if (start < 0 || end <= start) {
+            return;
+        }
+        if (end > size) {
+            missing = Math.min(missing, Math.max(start, size));
+        }
+        if (start >= size) {
             return;
         }
         freed.subtract(start, end);
@@ -923,7 +1062,8 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * @param tables the new directories, the rebuilt pages first, IFD0 among them
      * @return the plan
      * @throws X if reading the input fails
-     * @throws MediaException.Malformed if a rebuilt page has a directory that shares bytes with data the file keeps
+     * @throws MediaException.Malformed if a rebuilt page has a directory that shares bytes with data the file keeps, or
+     * the output would grow over missing data that the file references past its end
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what classic TIFF offsets address
      * @throws Y if the thread is interrupted while it waits for the input
@@ -981,6 +1121,10 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
         }
         LimitChecks.checkAllocation(file.limits, total);
         var length = Math.max(end, allocator.end);
+        if (length > missing) {
+            throw new MediaException.Malformed("the TIFF file is truncated: it references data past its end, at offset "
+                    + missing + ", where the edit would write metadata");
+        }
         if (!big && length - 1 > CLASSIC_LIMIT) {
             throw new MediaException.CapacityExceeded("the edited file needs offsets beyond the 4 GiB a classic TIFF addresses");
         }

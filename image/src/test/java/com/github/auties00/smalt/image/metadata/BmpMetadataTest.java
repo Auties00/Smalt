@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.Arrays;
 import java.util.Random;
 import java.util.stream.Stream;
 
@@ -172,6 +173,25 @@ class BmpMetadataTest {
         assertEquals(dataOffset, ByteArrays.i32le(replaced, 10), "the old profile no longer precedes the pixels");
         assertEquals(dataOffset + dataSize + ColorProfile.displayP3().toByteArray().length, replaced.length);
         assertArrayEquals(pixels(bmp), pixels(replaced));
+    }
+
+    @Test
+    @DisplayName("refuses a profile after truncated pixel data, whose missing rows it would fill")
+    void truncated() throws IOException, MediaException, InterruptedException {
+        var edit = ImageMetadataEdit.builder().colorProfile(ColorProfile.displayP3()).build();
+        var whole = BmpEncoder.encode(picture(13, 9, 0, 5), BmpEncoderOptions.builder().pixelFormat(PixelFormat.RGB_888)
+                .build());
+        // the padding of the last row may be missing
+        var unpadded = Arrays.copyOf(whole, whole.length - 1);
+        assertArrayEquals(pixels(whole), pixels(ImageMetadataEditor.apply(unpadded, edit)));
+        var cut = Arrays.copyOf(whole, whole.length - 50);
+        assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(cut, edit));
+        assertArrayEquals(cut, ImageMetadataEditor.stripAll(cut));
+        var runs = BmpEncoder.encode(picture(40, 9, 4, 6), BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8)
+                .runLength(true).build());
+        assertArrayEquals(pixels(runs), pixels(ImageMetadataEditor.apply(runs, edit)));
+        var cutRuns = Arrays.copyOf(runs, runs.length - 20);
+        assertThrows(MediaException.Malformed.class, () -> ImageMetadataEditor.apply(cutRuns, edit));
     }
 
     @Test
