@@ -31,7 +31,7 @@ public final class PendingStress {
 
         @Actor
         public void run(II_Result result) {
-            result.r1 = pending.runOne() ? 1 : 0;
+            result.r1 = pending.runOne(true) ? 1 : 0;
         }
 
         @Actor
@@ -53,7 +53,7 @@ public final class PendingStress {
 
         @Actor
         public void run() {
-            pending.runOne();
+            pending.runOne(true);
         }
 
         @Actor
@@ -79,7 +79,7 @@ public final class PendingStress {
 
         @Actor
         public void run(II_Result result) {
-            result.r1 = pending.runOne() ? 1 : 0;
+            result.r1 = pending.runOne(true) ? 1 : 0;
         }
 
         @Actor
