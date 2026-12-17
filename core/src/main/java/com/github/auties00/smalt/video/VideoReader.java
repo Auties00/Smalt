@@ -172,7 +172,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VideoReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
         return open(source, VideoDecoderOptions.defaults());
@@ -192,7 +192,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws MediaException.Unsupported if the container is not recognized, has no video track (reported as
      * {@code "no video"}), or its codec is not decodable
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VideoReader open(MediaSource source, VideoDecoderOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -247,7 +247,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
      * above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
         return guard.call(this::readDuration);
@@ -269,7 +269,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if {@value #MAX_CONSECUTIVE_FAILURES} consecutive packets are corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public VideoFrame read() throws IOException, MediaException, InterruptedException {
         return guard.call(this::nextFrame);
@@ -323,7 +323,7 @@ public final class VideoReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt or the track's configuration is
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
         guard.run(() -> seekTo(micros));

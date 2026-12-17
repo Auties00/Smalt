@@ -104,7 +104,7 @@ public final class WebpEncoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

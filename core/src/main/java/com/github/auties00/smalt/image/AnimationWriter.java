@@ -68,7 +68,7 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.LimitExceeded if the frame exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void write(RgbaPicture picture, long durationMicros)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -91,7 +91,7 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.LimitExceeded if the frame exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     default void write(AnimationFrame frame) throws IOException, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -107,7 +107,7 @@ public interface AnimationWriter extends AutoCloseable {
      * @throws MediaException.LimitExceeded if the format codes frames when it is finished and one exceeds the limits
      * its encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException;

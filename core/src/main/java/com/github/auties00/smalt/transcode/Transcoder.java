@@ -193,7 +193,7 @@ public final class Transcoder {
 
     /**
      * Prepares an audio/video transcode that a thread runs with {@link TranscodeJob#run()} and any
-     * thread may cancel with {@link TranscodeJob#cancel()}.
+     * thread may cancel with {@link TranscodeJob#cancel()}, which stops it while it codes a picture.
      *
      * @param input   the input; not closed
      * @param output  the output, written from its position; not closed
@@ -399,7 +399,7 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageTranscodeResult transcodeImage(MediaSource input, MediaSink output, ImageTranscodeOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -426,7 +426,7 @@ public final class Transcoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageTranscodeResult transcodeImage(Path input, Path output, ImageTranscodeOptions options)
             throws IOException, MediaException, InterruptedException {

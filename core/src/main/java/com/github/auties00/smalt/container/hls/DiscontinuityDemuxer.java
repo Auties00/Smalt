@@ -417,7 +417,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the section is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     long startMicros(int section) throws IOException, MediaException, InterruptedException {
         if (starts[section] != UNMEASURED) {
@@ -751,7 +751,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if it does not fit in a {@code long}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private long outerTime(Packet packet, int outer, long time) throws IOException, MediaException,
             InterruptedException {
@@ -774,7 +774,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a timestamp does not fit in a {@code long}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private Packet move(Packet packet, int outer) throws IOException, MediaException, InterruptedException {
         var from = innerTracks.get(index).get(packet.trackId()).timeBase();
@@ -826,7 +826,7 @@ final class DiscontinuityDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the demuxer is live
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

@@ -128,7 +128,7 @@ public final class BmpEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

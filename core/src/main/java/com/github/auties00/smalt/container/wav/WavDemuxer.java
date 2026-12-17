@@ -370,7 +370,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public WavDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -386,7 +386,7 @@ public final class WavDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses a format this demuxer cannot read
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public WavDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1562,7 +1562,7 @@ public final class WavDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the elementary stream cannot seek
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

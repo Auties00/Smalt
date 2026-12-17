@@ -145,7 +145,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws MediaException.Unsupported if the container is not recognized, has no audio track, or
      * its audio codec is not decodable
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AudioReader open(MediaSource source) throws IOException, MediaException, InterruptedException {
         return open(source, AudioReaderOptions.defaults());
@@ -165,7 +165,7 @@ public final class AudioReader implements AutoCloseable {
      * its audio codec is not decodable, or the sample format is {@link SampleFormat#INTEGER} and the
      * codec has no integer output
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AudioReader open(MediaSource source, AudioReaderOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -198,7 +198,7 @@ public final class AudioReader implements AutoCloseable {
      * @return the gain in dB, 0 when none applies
      * @throws IOException if reading the source fails
      * @throws MediaException if the tags are damaged, unsupported or above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static double replayGain(MediaSource source, ContainerFormat format, AudioReaderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -270,7 +270,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
      * above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
         return guard.call(this::readDuration);
@@ -309,7 +309,7 @@ public final class AudioReader implements AutoCloseable {
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AudioBuffer read() throws IOException, MediaException, InterruptedException {
         return guard.call(this::nextBlock);
@@ -347,7 +347,7 @@ public final class AudioReader implements AutoCloseable {
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public IntegerAudioBuffer readIntegers() throws IOException, MediaException, InterruptedException {
         return guard.call(this::nextIntegers);
@@ -379,7 +379,7 @@ public final class AudioReader implements AutoCloseable {
      * corrupt, or the stream fails the integrity check {@link AudioReaderOptions#verifyIntegrity()}
      * requested
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public DoubleAudioBuffer readDoubles() throws IOException, MediaException, InterruptedException {
         return guard.call(this::nextDoubles);
@@ -468,7 +468,7 @@ public final class AudioReader implements AutoCloseable {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the index needed to seek is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
         guard.run(() -> seekTo(micros));

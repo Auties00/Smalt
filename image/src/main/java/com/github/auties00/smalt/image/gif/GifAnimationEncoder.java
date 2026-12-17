@@ -214,7 +214,7 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {

@@ -185,7 +185,7 @@ public final class ImageMetadata {
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageMetadata read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, MediaLimits.DEFAULT);
@@ -207,7 +207,7 @@ public final class ImageMetadata {
      *                                     whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageMetadata read(MediaSource source, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {
@@ -265,7 +265,7 @@ public final class ImageMetadata {
      * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
      * whose metadata is not read (Canon CRW, Sigma X3F)
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageMetadata read(Path file) throws IOException, MediaException, InterruptedException {
         try (var source = MediaSource.of(file)) {

@@ -130,7 +130,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @throws IllegalArgumentException if a file's tracks do not match the first file's
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     ConcatDemuxer(List<Demuxer> files) throws IOException, MediaException, InterruptedException {
         this.files = List.copyOf(files);

@@ -53,7 +53,7 @@ final class TextSamples {
          * @throws IOException if reading the source fails
          * @throws MediaException.Malformed if the data is corrupt
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws InterruptedException if the thread is interrupted
          */
         void sample(int trackId, byte[] data, long time, long duration, int[] subsamples)
                 throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException;
@@ -149,7 +149,7 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     void offer(Packet packet) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
             InterruptedException {
@@ -222,7 +222,7 @@ final class TextSamples {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void addDocument(Packet packet, long start, long end) throws IOException, MediaException.Malformed,
             MediaException.CapacityExceeded, InterruptedException {

@@ -378,7 +378,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public OggDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -394,7 +394,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public OggDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1133,7 +1133,7 @@ public final class OggDemuxer implements Demuxer {
      *
      * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
@@ -1241,7 +1241,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the source reads its input once and the target precedes the end of the
      * packets read or a packet of a link with a Theora or VP8 stream was read
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

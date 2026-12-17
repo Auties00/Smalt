@@ -82,7 +82,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Waveform measure(MediaSource source) throws IOException, MediaException, InterruptedException {
         return measure(source, WaveformOptions.defaults());
@@ -103,7 +103,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the input has no decodable audio track
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Waveform measure(MediaSource source, WaveformOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -171,7 +171,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Waveform measure(Path file) throws IOException, MediaException, InterruptedException {
         return measure(file, WaveformOptions.defaults());
@@ -190,7 +190,7 @@ public final class Waveform {
      * @throws MediaException.Unsupported if the file has no decodable audio track
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Waveform measure(Path file, WaveformOptions options) throws IOException, MediaException,
             InterruptedException {

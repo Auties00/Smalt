@@ -85,7 +85,7 @@ public final class GifDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
@@ -131,7 +131,7 @@ public final class GifDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the default limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -165,7 +165,7 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -264,7 +264,7 @@ public final class GifDecoder {
      * @throws MediaException.LimitExceeded if the text exceeds the default limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #readPlainTexts(MediaSource, ImageDecoderOptions)
      */
     public static List<GifPlainText> readPlainTexts(MediaSource source)
@@ -288,7 +288,7 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid
      * @throws MediaException.LimitExceeded if the text exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<GifPlainText> readPlainTexts(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -387,7 +387,7 @@ public final class GifDecoder {
      * limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source)
@@ -417,7 +417,7 @@ public final class GifDecoder {
      * @throws MediaException.Malformed if the header is invalid or the canvas is empty
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {

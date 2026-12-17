@@ -92,7 +92,7 @@ public final class PngDecoder {
      * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
@@ -148,7 +148,7 @@ public final class PngDecoder {
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #readAncillaryChunks(MediaSource, ImageDecoderOptions)
      */
     public static PngAncillaryChunks readAncillaryChunks(MediaSource source)
@@ -174,7 +174,7 @@ public final class PngDecoder {
      * @throws MediaException.Malformed if the datastream is not a valid PNG up to its image data
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static PngAncillaryChunks readAncillaryChunks(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -254,7 +254,7 @@ public final class PngDecoder {
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -281,7 +281,7 @@ public final class PngDecoder {
      * @throws MediaException.Unsupported if an unknown critical chunk precedes the image data
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -391,7 +391,7 @@ public final class PngDecoder {
      * limits of {@code options}
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source)
@@ -434,7 +434,7 @@ public final class PngDecoder {
      * @throws MediaException.LimitExceeded if the canvas or declared frame count exceeds the
      * limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {

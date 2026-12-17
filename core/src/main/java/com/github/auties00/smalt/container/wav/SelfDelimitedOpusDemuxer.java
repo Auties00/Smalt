@@ -170,7 +170,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @throws MediaException.Unsupported.Feature if the channel count is above 8 and the format holds no {@code
      * OpusHead}
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     SelfDelimitedOpusDemuxer(MediaSource source, long dataStart, long dataEnd, int channels, long inputRate,
                              byte[] extra, MediaLimits limits) throws IOException, MediaException.Malformed,
@@ -241,7 +241,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @return {@code false} at the end of the data, or when the packet is cut short by it
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the packet breaks the framing rules
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean parse(long at) throws IOException, MediaException.Malformed, InterruptedException {
         var available = cache.readUpTo(at, header, 0, MAX_HEADER);
@@ -439,7 +439,7 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * presented at {@code micros}, with its exact timestamp.
      *
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, InterruptedException {

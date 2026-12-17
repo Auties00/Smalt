@@ -284,7 +284,7 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -354,7 +354,7 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -383,7 +383,7 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addPage(Picture picture) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {
@@ -409,7 +409,7 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws IOException,
             MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -462,7 +462,7 @@ public final class TiffEncoder {
      *
      * @throws IllegalStateException if no page was added or the file is already finished
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish() throws IOException, InterruptedException {
         finish(Output.of(sink));

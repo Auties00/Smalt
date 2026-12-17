@@ -382,7 +382,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -396,7 +396,7 @@ public final class TsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no transport packet, program or elementary stream is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -413,7 +413,7 @@ public final class TsDemuxer implements Demuxer {
      * found
      * @throws MediaException.Unsupported if the requested program does not exist
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TsDemuxer(MediaSource source, TsDemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1075,7 +1075,7 @@ public final class TsDemuxer implements Demuxer {
          * @throws MediaException.Malformed if no program is found
          * @throws MediaException.Unsupported if the requested program does not exist
          * @throws MediaException if the content cannot be handled for another reason
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws InterruptedException if the thread is interrupted
          */
         void run() throws IOException, MediaException, InterruptedException {
             var end = geometry.first() + options.probeBytes();
@@ -2174,7 +2174,7 @@ public final class TsDemuxer implements Demuxer {
      * times further each time a video or audio track met no key frame at or before the target,
      * down to the start of the file; it then restarts at the earliest of the tracks' key frames.
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

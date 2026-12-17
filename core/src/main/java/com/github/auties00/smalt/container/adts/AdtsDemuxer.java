@@ -314,7 +314,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AdtsDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -328,7 +328,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws IOException if reading fails
      * @throws MediaException.Malformed if no ADTS frame is found
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AdtsDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1037,7 +1037,7 @@ public final class AdtsDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
@@ -1198,7 +1198,7 @@ public final class AdtsDemuxer implements Demuxer {
      * inside the frame
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a raw data block position is invalid
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, MediaException.Malformed,
             InterruptedException {

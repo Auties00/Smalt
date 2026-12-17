@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 /**
  * Covers the {@code byte[]} forms of the encoders that write as they encode (BMP, ICO and cursors): each call goes
- * through a helper whose {@code throws} clause names only {@link MediaException}, which proves at compile time that
- * they declare neither {@link java.io.IOException} nor {@link InterruptedException}, and each result equals the bytes
+ * through a helper whose {@code throws} clause names only {@link MediaException} and {@link InterruptedException},
+ * which proves at compile time that they do not declare {@link java.io.IOException}, and each result equals the bytes
  * the sink form writes.
  */
 @DisplayName("encoders to byte[]")
