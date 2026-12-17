@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Measures the real-time VP9 encoder per frame on natural video (Xiph's Johnny clip when cached,
- * synthetic motion otherwise), at the sizes and speed of a video call, with one and four threads.
- * The clip plays forwards then backwards so the encoder never sees a cut. The scalar variant runs
+ * Measures the real-time VP9 encoder per frame on synthetic motion, or with {@code -p clip=johnny} on natural video
+ * (the hosted Xiph clip), at the sizes and speed of a video call, with one and four threads. The 60 frames play
+ * forwards then backwards so the encoder never sees a cut. The scalar variant runs
  * in forks with the Vector API kernels disabled.
  */
 @State(Scope.Benchmark)
@@ -46,6 +46,10 @@ public class Vp9RtEncodeBenchmark {
     @Param({"6"})
     public int speed;
 
+    /** The frames: {@code synthetic}, or the name of a hosted Xiph clip without its size, such as {@code johnny}. */
+    @Param({"synthetic"})
+    public String clip;
+
     private List<YuvPicture> frames;
     private Vp9Encoder encoder;
     private long pts;
@@ -54,8 +58,8 @@ public class Vp9RtEncodeBenchmark {
     public void prepare() throws IOException, MediaException.LimitExceeded {
         var width = size == 720 ? 1280 : 640;
         var height = size == 720 ? 720 : 480;
-        var clip = Vp9TestVideo.clip(size == 720 ? "johnny720.yuv" : "johnny480.yuv");
-        frames = Vp9TestVideo.read(clip, width, height, 0, 60);
+        frames = clip.equals("synthetic") ? Vp9TestVideo.synthesize(width, height, 60)
+                : Vp9TestVideo.read(Vp9TestVideo.clip(clip + size + ".yuv"), width, height, 0, 60);
         encoder = Vp9Setup.of(width, height, new Rational(30, 1),
                 new Rational(1, 30), size == 720 ? 1_200_000 : 600_000, 2, 52, 0, speed, true, true, 1, false, 1000,
                 500, 600, 6, threads).encoder();

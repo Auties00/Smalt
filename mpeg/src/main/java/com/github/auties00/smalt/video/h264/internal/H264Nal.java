@@ -81,6 +81,17 @@ public final class H264Nal {
      */
     public static final int AUXILIARY_SLICE = 19;
 
+    /**
+     * Returns whether a NAL unit carries coded macroblocks of a primary or auxiliary picture, which take long to
+     * decode; every other NAL unit a decoder of the base layer reads only sets state or ends a picture.
+     *
+     * @param type the {@code nal_unit_type}
+     * @return {@code true} for a coded slice or a data partition
+     */
+    public static boolean isCoded(int type) {
+        return type >= SLICE && type <= IDR_SLICE || type == AUXILIARY_SLICE;
+    }
+
     private H264Nal() {
         throw new AssertionError();
     }

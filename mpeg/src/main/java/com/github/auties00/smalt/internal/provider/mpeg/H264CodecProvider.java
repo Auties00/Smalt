@@ -102,8 +102,7 @@ public final class H264CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options)
-            throws MediaException, InterruptedException {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         return new H264Decoder(track, H264DecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())

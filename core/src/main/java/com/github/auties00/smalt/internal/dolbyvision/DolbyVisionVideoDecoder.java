@@ -236,8 +236,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param factory creates a base layer decoder for options
      */
     public DolbyVisionVideoDecoder(Codec codec, byte[] config, boolean declared, VideoDecoderOptions options,
-                                   DecoderFactory factory)
-            throws MediaException, InterruptedException {
+                                   DecoderFactory factory) throws MediaException {
         this.options = options;
         this.factory = factory;
         this.reader = new DolbyVisionRpuReader(codec, config);
@@ -660,8 +659,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
          * @param options the options of the base layer decoder
          * @return the decoder
          * @throws MediaException if the track cannot be decoded
-         * @throws InterruptedException if the thread is interrupted while the decoder decodes its configuration
          */
-        VideoDecoder create(VideoDecoderOptions options) throws MediaException, InterruptedException;
+        VideoDecoder create(VideoDecoderOptions options) throws MediaException;
     }
 }

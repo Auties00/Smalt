@@ -547,7 +547,7 @@ final class MpegWorkloads {
      *                    parameter sets in band
      * @return the decoder
      */
-    static H264Decoder extendedDecoder(byte[] codecConfig) throws MediaException, InterruptedException {
+    static H264Decoder extendedDecoder(byte[] codecConfig) throws MediaException {
         return new H264Decoder(VideoStreams.track(Codec.H264, codecConfig),
                 H264DecoderOptions.builder().highBitDepth(true).build());
     }

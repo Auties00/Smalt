@@ -34,7 +34,7 @@ class Vp9EncoderInterruptTest {
         var built = options.apply(base(usage)).build();
         var input = InterruptedVideoEncoder.frames(width, height, frames, cut);
         return new Case(name, () -> new Vp9Encoder(width, height, built), built.alpha() ? withAlpha(input) : input,
-                (encoder, frame) -> {
+                built.threads(), (encoder, frame) -> {
                     if (bitrates && frame % 3 == 2) {
                         encoder.setTargetBitrate(150_000 + 50_000L * frame);
                     }
@@ -98,6 +98,6 @@ class Vp9EncoderInterruptTest {
     void interrupted(Case input) throws Exception {
         var checks = InterruptedVideoEncoder.check(input, 18);
         // the rows of superblocks of every frame, and the start of every call
-        assertTrue(checks > 5 * input.frames().size(), () -> input + ": " + checks + " unit checks");
+        assertTrue(checks > input.checksExceed(5), () -> input + ": " + checks + " unit checks");
     }
 }

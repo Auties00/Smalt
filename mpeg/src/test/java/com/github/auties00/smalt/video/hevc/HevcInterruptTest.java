@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.hevc;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -29,6 +31,8 @@ import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -134,9 +138,16 @@ class HevcInterruptTest {
         if (threads > 1) {
             Skip.unless(ParallelBands.enabled(), "env:threads", "picture jobs need helper threads");
         }
-        var stream = formatChangeStream();
+        everySampledUnit(formatChangeStream(), 2 * FRAMES, threads);
+    }
+
+    /**
+     * Interrupts the decode of a stream at unit checks spread over it, and requires the frames of an uninterrupted
+     * decode on one thread.
+     */
+    private static void everySampledUnit(Stream stream, int frames, int threads) throws Exception {
         var expected = run(stream, 1, 0);
-        assertEquals(2 * FRAMES, expected.outputs().size());
+        assertEquals(frames, expected.outputs().size());
         var counted = run(stream, threads, 0);
         assertEquals(expected.outputs(), counted.outputs());
         var step = Math.max(1, counted.checks() / 60);
@@ -146,6 +157,63 @@ class HevcInterruptTest {
             assertEquals(expected.outputs(), actual.outputs(), "on " + threads + " threads interrupted at check "
                     + point);
         }
+    }
+
+    @ParameterizedTest(name = "{0} threads")
+    @ValueSource(ints = {1, 4})
+    @DisplayName("the pictures of a configuration are decoded with the first packet, and an interrupt has no effect")
+    void codedConfiguration(int threads) throws Exception {
+        if (threads > 1) {
+            Skip.unless(ParallelBands.enabled(), "env:threads", "picture jobs need helper threads");
+        }
+        var stream = formatChangeStream();
+        var coded = new ByteArrayOutputStream();
+        coded.write(stream.packets().get(0).data());
+        coded.write(stream.packets().get(1).data());
+        var rest = stream.packets().subList(2, stream.packets().size());
+        var configured = new Stream(stream.track().toBuilder().codecConfig(coded.toByteArray()).build(), rest);
+        // the configuration is decoded as a packet without a timestamp would be
+        var packets = new ArrayList<Packet>();
+        packets.add(new Packet(1, coded.toByteArray(), Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, true));
+        packets.addAll(rest);
+        assertEquals(run(new Stream(stream.track(), packets), 1, 0).outputs(), run(configured, threads, 0).outputs());
+        everySampledUnit(configured, 2 * FRAMES, threads);
+    }
+
+    @Test
+    @DisplayName("construction answers no interrupt, reports corrupt parameter sets and leaves corrupt pictures to a poll")
+    void configuration() throws Exception {
+        var packet = formatChangeStream().packets().getFirst();
+        var slice = new byte[]{0, 0, 1, 0x26, 1, (byte) 0x80};
+        var set = new byte[]{0, 0, 1, 0x42, 1, 0};
+        Thread.currentThread().interrupt();
+        try (var decoder = new HevcDecoder(annexB(packet.data(), slice, packet.data()))) {
+            assertTrue(Thread.interrupted(), "the interrupt status is kept");
+            decoder.decode(packet);
+            assertThrows(MediaException.Malformed.class, () -> {
+                while (decoder.poll() != null) {
+                    // the frames due before the failure
+                }
+            });
+            decoder.decode(packet);
+            var frame = decoder.poll();
+            if (frame == null) {
+                // the picture of an Annex B packet ends with the next one or the stream
+                decoder.finish();
+                frame = decoder.poll();
+            }
+            assertNotNull(frame);
+        }
+        assertThrows(MediaException.Malformed.class, () -> new HevcDecoder(annexB(set, packet.data())).close());
+    }
+
+    private static VideoTrack annexB(byte[]... parts) {
+        var config = new ByteArrayOutputStream();
+        for (var part : parts) {
+            config.writeBytes(part);
+        }
+        return VideoTrack.builder().id(1).codec(Codec.HEVC).timeBase(FRAME).width(WIDTH).height(HEIGHT)
+                .codecConfig(config.toByteArray()).build();
     }
 
     @Test

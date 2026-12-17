@@ -59,7 +59,10 @@ public interface VideoCodecProvider {
      * far as it parallelizes; the output never depends on the thread count.
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}; a
-     * provider whose {@link #decodes(Codec)} accepts a codec overrides it.
+     * provider whose {@link #decodes(Codec)} accepts a codec overrides it. An implementation neither waits nor
+     * computes for long: it reads what sets the state of the decoder from {@link VideoTrack#codecConfig()}, such as
+     * parameter sets, and reports it when corrupt, but leaves coded pictures it finds there to the first
+     * {@link VideoDecoder#poll()} with output due, which decodes them before the packet.
      *
      * @param track the track to decode, of a codec {@link #decodes(Codec)} accepts
      * @param options the limits and the thread count
@@ -67,10 +70,8 @@ public interface VideoCodecProvider {
      * @throws MediaException.Malformed if the track's configuration is corrupt
      * @throws MediaException.Unsupported if the track uses a feature the decoder lacks
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    default VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options)
-            throws MediaException, InterruptedException {
+    default VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         throw new UnsupportedOperationException(getClass().getName() + " decodes no codec");
     }
 

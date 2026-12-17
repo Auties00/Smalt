@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ContentLightLevel;
 import com.github.auties00.smalt.image.MasteringDisplay;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.video.av1.Av1ItutT35;
 import com.github.auties00.smalt.video.av1.Av1Timecode;
 
@@ -383,6 +384,17 @@ public final class Av1Context {
     private MediaException deferred;
 
     /**
+     * The OBUs of the codec configuration from the first that carries a part of a frame on, or {@code null} when
+     * there are none or they were decoded.
+     */
+    private byte[] configuration;
+
+    /**
+     * Whether every OBU of {@link #configuration} was taken, so that only its frames in flight are left to retire.
+     */
+    private boolean configurationTaken;
+
+    /**
      * The unit an interrupt stopped, by identity, or {@code null}: the next {@link #submit} of the same unit resumes
      * after the OBUs it took.
      */
@@ -709,31 +721,88 @@ public final class Av1Context {
 
 
     /**
-     * Decodes the OBUs of a codec configuration record ({@code av1C}), whose configuration OBUs
-     * usually carry the sequence header.
+     * Takes the OBUs of a codec configuration record ({@code av1C}), whose configuration OBUs usually are the
+     * sequence header and metadata.
+     *
+     * <p>The OBUs up to the first that carries a part of a frame, which a conforming record does not hold, only set
+     * state and are parsed here. The others are decoded by the next {@link #submit} or {@link #finish}: the frames they
+     * show are dropped, and a failure of theirs is the failure of that call, which does nothing else.
      *
      * @param config the record
-     * @throws MediaException.Malformed if the configuration OBUs are corrupt
+     * @throws MediaException.Malformed if the configuration OBUs parsed here are corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeConfig(byte[] config) throws MediaException, InterruptedException {
+    public void decodeConfig(byte[] config) throws MediaException {
         if (config.length <= 4 || (config[0] & 0x80) == 0) {
             return;
         }
-        submit(config, 4, config.length - 4, 0, 0, false);
-        releaseDue();
-        finish();
-        releaseDue();
+        releaseShown();
+        unitMetadata.clear();
+        var position = 4;
+        while (position < config.length && !carriesFrame(config[position] >> 3 & 0xF)) {
+            var start = position;
+            position += Uninterruptible.<Integer, MediaException>call(() ->
+                    parseObu(config, start, config.length - start));
+        }
+        if (position < config.length) {
+            configuration = Arrays.copyOfRange(config, position, config.length);
+            configurationTaken = false;
+        }
     }
 
     /**
-     * Releases the frames due and raises the failure that follows them, if any.
+     * Returns whether an OBU carries a part of a frame, which may take long to decode.
+     *
+     * @param type the {@code obu_type}
+     * @return {@code true} for a frame, a frame header, a tile group or a tile list
      */
-    private void releaseDue() throws MediaException {
-        for (var picture = next(); picture != null; picture = next()) {
-            picture.release();
+    private static boolean carriesFrame(int type) {
+        return switch (type) {
+            case Obu.OBU_FRAME, Obu.OBU_FRAME_HDR, Obu.OBU_REDUNDANT_FRAME_HDR, Obu.OBU_TILE_GRP,
+                 Obu.OBU_TILE_LIST -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Decodes the OBUs {@link #decodeConfig} left and drops the frames they show, under the general decoding process
+     * whatever anchor frames were set since.
+     *
+     * @return whether they decoded without a failure, which otherwise is due at {@link #next()}
+     * @throws InterruptedException if the decoding was stopped; the next call continues it
+     */
+    private boolean decodeConfiguration() throws InterruptedException {
+        var anchorFrames = anchors;
+        anchors = NO_ANCHORS;
+        var interrupted = false;
+        try {
+            if (!configurationTaken) {
+                submit(configuration, 0, configuration.length, 0, 0, false);
+                configurationTaken = true;
+            }
+            while (!inFlight.isEmpty()) {
+                retireDeferring();
+            }
+            collectOutputs();
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            anchors = anchorFrames;
+            if (!interrupted) {
+                configuration = null;
+                for (var picture : shown) {
+                    picture.release();
+                }
+                shown.clear();
+                if (anchorFrames.length != 0) {
+                    frameHdr = null;
+                    nTiles = 0;
+                    collected.nTileData = 0;
+                }
+            }
         }
+        return deferred == null;
     }
 
     /**
@@ -754,7 +823,7 @@ public final class Av1Context {
      */
     public void decode(byte[] data, int offset, int length, long pts, long duration, List<Av1Picture> out)
             throws MediaException, InterruptedException {
-        submit(data, offset, length, pts, duration, annexB);
+        submit(data, offset, length, pts, duration);
         for (var picture = next(); picture != null; picture = next()) {
             out.add(picture);
         }
@@ -772,6 +841,9 @@ public final class Av1Context {
      * @param duration the duration of the unit
      */
     public void submit(byte[] data, int offset, int length, long pts, long duration) throws InterruptedException {
+        if (configuration != null && !decodeConfiguration()) {
+            return;
+        }
         submit(data, offset, length, pts, duration, annexB);
     }
 
@@ -864,6 +936,9 @@ public final class Av1Context {
      * are dropped.
      */
     public void finish() throws InterruptedException {
+        if (configuration != null && !decodeConfiguration()) {
+            return;
+        }
         releaseShown();
         while (!inFlight.isEmpty()) {
             retireDeferring();
@@ -1033,6 +1108,8 @@ public final class Av1Context {
         }
         outputs.clear();
         releaseShown();
+        configuration = null;
+        resumeData = null;
         for (var i = 0; i < 8; i++) {
             clearSlot(i);
         }
