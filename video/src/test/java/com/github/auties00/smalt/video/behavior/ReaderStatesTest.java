@@ -1,10 +1,14 @@
 package com.github.auties00.smalt.video.behavior;
 
-import com.github.auties00.smalt.image.AnimationFrame;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
+import com.github.auties00.smalt.image.ImageFormat;
+import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.avif.AvifDecoder;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.io.ReaderStates;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,9 +32,21 @@ class ReaderStatesTest {
 
     @Test
     @DisplayName("is saved and restored whole")
-    void complete() throws IOException, URISyntaxException {
-        var references = Map.of("SequenceReader", Map.<String, Object>of("pending",
-                new AnimationFrame(RgbaPicture.allocate(1, 1, true), 0, 0)));
+    void complete() throws IOException, MediaException, URISyntaxException, InterruptedException,
+            IllegalAccessException {
+        // what a reader refers to after a seek
+        var sink = MediaSink.memory();
+        try (var writer = Images.openAnimationWriter(ImageFormat.AVIF, 32, 32, sink)) {
+            for (var frame = 0; frame < 2; frame++) {
+                writer.write(RgbaPicture.allocate(32, 32, false), 40_000);
+            }
+            writer.finish();
+        }
+        Map<String, Map<String, Object>> references;
+        try (var reader = Images.openAnimation(MediaSource.of(sink.toByteArray()))) {
+            reader.seek(40_000);
+            references = Map.of(reader.getClass().getSimpleName(), ReaderStates.references(reader));
+        }
         var problems = new ArrayList<String>();
         for (var reader : ReaderStates.implementations(AvifDecoder.class, AnimationReader.class, PageReader.class)) {
             try {

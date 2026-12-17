@@ -325,6 +325,8 @@ final class PictureDecoder implements IntConsumer {
         if (!planeOpen) {
             openPlane(target, state, job);
         }
+        // an interrupt stopped it between two slice segments: a helper that goes on does not stop there again
+        stopping = false;
         var rows = pic.sps.heightInCtbs;
         try {
             if (slices.paused()) {
