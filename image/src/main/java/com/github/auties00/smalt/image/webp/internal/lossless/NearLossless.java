@@ -2,6 +2,8 @@
    3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Implements the near-lossless modes of the lossless encoder: the pixel preprocessing that
  * quantizes non-smooth pixels when no predictor runs ({@code VP8ApplyNearLossless}), and the
@@ -43,8 +45,9 @@ final class NearLossless {
      * @param height the image height in pixels
      * @param quality the level, from 0 to 99
      * @return the processed pixels, a new array
+     * @throws InterruptedException if the thread is interrupted
      */
-    static int[] preprocess(int[] argb, int width, int height, int quality) {
+    static int[] preprocess(int[] argb, int width, int height, int quality) throws InterruptedException {
         var out = argb.clone();
         var limitBits = bits(quality);
         if ((width < MIN_DIMENSION && height < MIN_DIMENSION) || height < 3) {
@@ -67,8 +70,10 @@ final class NearLossless {
      * @param limitBits the bits of the round's step
      * @param rows scratch space for three rows
      * @param dst the destination pixels
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void apply(int width, int height, int[] src, int limitBits, int[] rows, int[] dst) {
+    private static void apply(int width, int height, int[] src, int limitBits, int[] rows, int[] dst)
+            throws InterruptedException {
         var limit = 1 << limitBits;
         var prev = 0;
         var curr = width;
@@ -76,6 +81,7 @@ final class NearLossless {
         System.arraycopy(src, 0, rows, curr, width);
         System.arraycopy(src, width, rows, next, width);
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             if (y == 0 || y == height - 1) {
                 System.arraycopy(src, row, dst, row, width);

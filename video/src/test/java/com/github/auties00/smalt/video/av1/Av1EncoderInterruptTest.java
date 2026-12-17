@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.video.av1;
 
 import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.io.InterruptedVideoEncoder;
 import com.github.auties00.smalt.testkit.io.InterruptedVideoEncoder.Case;
 import com.github.auties00.smalt.track.Rational;
@@ -48,6 +50,36 @@ class Av1EncoderInterruptTest {
         });
     }
 
+    /**
+     * Returns a page of glyphs a window moves over, with one textured picture between: the pictures switch the tools for
+     * screen content on and off.
+     */
+    private static Case screen() {
+        var width = 256;
+        var height = 192;
+        var input = new ArrayList<>(InterruptedVideoEncoder.frames(width, height, 6, 6));
+        for (var index = 0; index < input.size(); index++) {
+            if (index == 2) {
+                continue;
+            }
+            var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
+            for (var row = 0; row < height; row++) {
+                for (var column = 0; column < width; column++) {
+                    var glyph = column % 24 < 10 && row % 20 < 12 && (column % 24 * 7 + row % 20 * 5) % 11 < 6;
+                    var window = column >= 20 + index * 30 && column < 100 + index * 30 && row >= 40 + index * 12
+                            && row < 90 + index * 12;
+                    picture.y()[row * picture.yStride() + column] = (byte) (window ? 90 + column / 40 * 20 : glyph ? 30 : 235);
+                    picture.u()[row / 2 * picture.uvStride() + column / 2] = (byte) (window ? 90 : 128);
+                    picture.v()[row / 2 * picture.uvStride() + column / 2] = (byte) (window ? 170 : 128);
+                }
+            }
+            input.set(index, new VideoFrame(picture, index, 1, false));
+        }
+        var options = Av1EncoderOptions.ofQuality(60).toBuilder().speed(Av1EncoderSpeed.FAST)
+                .frameRate(new Rational(25, 1)).timeBase(new Rational(1, 25)).build();
+        return new Case("good quality, screen content", () -> new Av1Encoder(width, height, options), input);
+    }
+
     private static Av1FirstPassStatistics stats(int width, int height, int frames) throws Exception {
         var pass = new Av1FirstPass(width, height, base(GOOD_QUALITY).build());
         for (var frame : InterruptedVideoEncoder.frames(width, height, frames, 7)) {
@@ -77,7 +109,8 @@ class Av1EncoderInterruptTest {
                         builder -> builder.lookahead(19).threads(4).speed(Av1EncoderSpeed.FAST)),
                 of("good quality, second pass, 10 bits", GOOD_QUALITY, 128, 96, 12, 7, false, builder -> builder
                         .lookahead(8).speed(Av1EncoderSpeed.FAST).pictureFormat(ChromaFormat.YUV420, 10).firstPassStatistics(stats)),
-                of("good quality, no look-ahead", GOOD_QUALITY, 96, 64, 6, 6, false, builder -> builder.lookahead(1)));
+                of("good quality, no look-ahead", GOOD_QUALITY, 96, 64, 6, 6, false, builder -> builder.lookahead(1)),
+                screen());
     }
 
     @ParameterizedTest(name = "{0}")

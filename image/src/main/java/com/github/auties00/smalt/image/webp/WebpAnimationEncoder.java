@@ -223,7 +223,8 @@ public final class WebpAnimationEncoder {
      */
     public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        finished = true;
     }
 
     /**
@@ -238,6 +239,19 @@ public final class WebpAnimationEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public byte[] finish() throws MediaException.CapacityExceeded, InterruptedException {
+        var file = complete();
+        finished = true;
+        return file;
+    }
+
+    /**
+     * Codes the datastream of the frames added so far, which the encoder keeps.
+     *
+     * @return the datastream
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");
@@ -245,7 +259,6 @@ public final class WebpAnimationEncoder {
             if (!hasFrames) {
                 throw new IllegalStateException("no frame was added");
             }
-            finished = true;
             var file = core.finish(lastDuration);
             if (iccProfile == null && exif == null && xmp == null) {
                 return file;

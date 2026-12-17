@@ -3,6 +3,7 @@
    JPEG XL Project Authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.modular;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -81,8 +82,10 @@ final class TreeLearner {
      * @param streams the non-empty streams of the range
      * @param settings the learning settings
      * @return the tree
+     * @throws InterruptedException if the thread is interrupted
      */
-    static ModularEncoder.Tree learn(List<ModularEncoder.Stream> streams, ModularEncoder.TreeSettings settings) {
+    static ModularEncoder.Tree learn(List<ModularEncoder.Stream> streams, ModularEncoder.TreeSettings settings)
+            throws InterruptedException {
         var pixelSamples = new ArrayList<Integer>();
         var diffSamples = new ArrayList<Integer>();
         var maxStream = 0;
@@ -229,7 +232,7 @@ final class TreeLearner {
         return t;
     }
 
-    private long gather(ModularEncoder.Stream stream, double repeats) {
+    private long gather(ModularEncoder.Stream stream, double repeats) throws InterruptedException {
         long total = 0;
         var needWp = false;
         for (var p : predictors) {
@@ -259,6 +262,7 @@ final class TreeLearner {
             all[0] = i;
             all[1] = stream.id;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 var row = y * width;
                 var prevGrad = 0;
                 all[2] = y;
@@ -452,7 +456,8 @@ final class TreeLearner {
         }
     }
 
-    private void findBestSplit(float threshold, float fastDecodeMultiplier, ModularEncoder.Tree tree) {
+    private void findBestSplit(float threshold, float fastDecodeMultiplier, ModularEncoder.Tree tree)
+            throws InterruptedException {
         record Node(int pos, int begin, int end, long used) {
         }
         var stack = new ArrayList<Node>();
@@ -460,6 +465,7 @@ final class TreeLearner {
         var numPred = predictors.length;
         var numProps = props.length;
         while (!stack.isEmpty()) {
+            ParallelBands.checkStop();
             var node = stack.removeLast();
             var pos = node.pos();
             var begin = node.begin();

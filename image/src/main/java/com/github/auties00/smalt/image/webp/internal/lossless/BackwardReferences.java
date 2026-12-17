@@ -46,6 +46,11 @@ final class BackwardReferences {
     private static final int WINDOW_OFFSETS_SIZE_MAX = 32;
 
     /**
+     * The pixels matched between two checks for an interrupt.
+     */
+    private static final int CHECK_INTERVAL = 1 << 14;
+
+    /**
      * Prevents instantiation.
      */
     private BackwardReferences() {
@@ -81,14 +86,20 @@ final class BackwardReferences {
      * @param argb      the pixels
      * @param cacheBits the color cache width, or {@code 0}
      * @param refs      the destination
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void rle(int xsize, int ysize, int[] argb, int cacheBits, BackwardRefs refs) {
+    static void rle(int xsize, int ysize, int[] argb, int cacheBits, BackwardRefs refs) throws InterruptedException {
         var pixCount = xsize * ysize;
         var cache = cacheBits > 0 ? new ColorCache(cacheBits) : null;
         refs.clear();
         addSingleLiteral(argb[0], cache, refs);
         var i = 1;
+        var check = 0;
         while (i < pixCount) {
+            if (i >= check) {
+                ParallelBands.checkStop();
+                check = i + CHECK_INTERVAL;
+            }
             var maxLen = Math.min(pixCount - i, HashChain.MAX_LENGTH);
             var rleLen = HashChain.findMatchLength(argb, i, i - 1, 0, maxLen);
             var prevRowLen = i < xsize ? 0 : HashChain.findMatchLength(argb, i, i - xsize, 0, maxLen);
@@ -119,13 +130,20 @@ final class BackwardReferences {
      * @param cacheBits the color cache width, or {@code 0}
      * @param chain     the best match of every pixel
      * @param refs      the destination
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void lz77(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refs) {
+    static void lz77(int xsize, int ysize, int[] argb, int cacheBits, HashChain chain, BackwardRefs refs)
+            throws InterruptedException {
         var pixCount = xsize * ysize;
         var cache = cacheBits > 0 ? new ColorCache(cacheBits) : null;
         var iLastCheck = -1;
         refs.clear();
+        var check = 0;
         for (var i = 0; i < pixCount; ) {
+            if (i >= check) {
+                ParallelBands.checkStop();
+                check = i + CHECK_INTERVAL;
+            }
             var offset = chain.offset(i);
             var len = chain.length(i);
             if (len >= MIN_LENGTH) {
@@ -171,8 +189,10 @@ final class BackwardReferences {
      * @param chainBest the unrestricted best matches
      * @param chain     scratch chain receiving the window matches
      * @param refs      the destination
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void lz77Box(int xsize, int ysize, int[] argb, int cacheBits, HashChain chainBest, HashChain chain, BackwardRefs refs) {
+    static void lz77Box(int xsize, int ysize, int[] argb, int cacheBits, HashChain chainBest, HashChain chain, BackwardRefs refs)
+            throws InterruptedException {
         var pixCount = xsize * ysize;
         var counts = new int[pixCount];
         var windowOffsets = new int[WINDOW_OFFSETS_SIZE_MAX];
@@ -184,6 +204,9 @@ final class BackwardReferences {
         var i = pixCount - 2;
         counts[i + 1] = 1;
         for (; i >= 0; --i) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             if (argb[i] == argb[i + 1]) {
                 counts[i] = counts[i + 1] + (counts[i + 1] != HashChain.MAX_LENGTH ? 1 : 0);
             } else {
@@ -220,6 +243,9 @@ final class BackwardReferences {
         }
         chain.offsetLength[0] = 0;
         for (i = 1; i < pixCount; i++) {
+            if ((i & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var bestLength = chainBest.length(i);
             var bestOffset = 0;
             var doCompute = true;
@@ -310,8 +336,10 @@ final class BackwardReferences {
      * @param cacheBitsMax  the largest width tried
      * @param stats         scratch statistics
      * @return the best width, possibly {@code 0}
+     * @throws InterruptedException if the thread is interrupted
      */
-    static int calculateBestCacheSize(int[] argb, int quality, BackwardRefs refs, int cacheBitsMax, EntropyMath.Stats stats) {
+    static int calculateBestCacheSize(int[] argb, int quality, BackwardRefs refs, int cacheBitsMax, EntropyMath.Stats stats)
+            throws InterruptedException {
         if (quality <= 25) {
             cacheBitsMax = 0;
         }
@@ -322,7 +350,7 @@ final class BackwardReferences {
         if (refs.size >= PARALLEL_CACHE_REFS && ParallelBands.enabled() && ParallelBands.available() > 0) {
             var count = cacheBitsMax + 1;
             var bands = Math.min(count, 1 + ParallelBands.available());
-            ParallelBands.run(bands, band -> {
+            ParallelBands.runInterruptibly(bands, band -> {
                 for (var i = ParallelBands.start(band, bands, count); i < ParallelBands.start(band + 1, bands, count); i++) {
                     histos[i] = cacheHistogram(argb, refs, i);
                 }
@@ -339,6 +367,9 @@ final class BackwardReferences {
         var pos = 0;
         var data = refs.data;
         for (var r = 0; r < refs.size; r++) {
+            if ((r & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var v = data[r];
             if (BackwardRefs.mode(v) == BackwardRefs.LITERAL) {
                 var pix = argb[pos++];
@@ -412,14 +443,18 @@ final class BackwardReferences {
      * @param refs the parse made without a cache
      * @param bits the color cache width, {@code 0} for none
      * @return the histogram
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static Histogram cacheHistogram(int[] argb, BackwardRefs refs, int bits) {
+    private static Histogram cacheHistogram(int[] argb, BackwardRefs refs, int bits) throws InterruptedException {
         var histo = new Histogram(bits);
         var cache = bits > 0 ? new ColorCache(bits).colors : null;
         var shift = 32 - bits;
         var pos = 0;
         var data = refs.data;
         for (var r = 0; r < refs.size; r++) {
+            if ((r & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var v = data[r];
             if (BackwardRefs.mode(v) == BackwardRefs.LITERAL) {
                 var pix = argb[pos++];
@@ -461,12 +496,16 @@ final class BackwardReferences {
      * @param argb      the pixels
      * @param cacheBits the color cache width, positive
      * @param refs      the parse, modified in place
+     * @throws InterruptedException if the thread is interrupted
      */
-    static void withLocalCache(int[] argb, int cacheBits, BackwardRefs refs) {
+    static void withLocalCache(int[] argb, int cacheBits, BackwardRefs refs) throws InterruptedException {
         var cache = new ColorCache(cacheBits);
         var pixelIndex = 0;
         var data = refs.data;
         for (var r = 0; r < refs.size; r++) {
+            if ((r & 4095) == 0) {
+                ParallelBands.checkStop();
+            }
             var v = data[r];
             if (BackwardRefs.mode(v) == BackwardRefs.LITERAL) {
                 var literal = BackwardRefs.value(v);
@@ -504,10 +543,11 @@ final class BackwardReferences {
      *                        with a cache, {@code refs[1]} the best without
      * @param stats           scratch statistics
      * @return the color cache width of {@code refs[0]}
+     * @throws InterruptedException if the thread is interrupted
      */
     static int getBackwardReferences(int width, int height, int[] argb, int quality, boolean lowEffort,
                                      int lz77TypesToTry, int cacheBitsMax, boolean doNoCache, HashChain chain,
-                                     BackwardRefs[] refs, EntropyMath.Stats stats) {
+                                     BackwardRefs[] refs, EntropyMath.Stats stats) throws InterruptedException {
         if (lowEffort) {
             lz77(width, height, argb, 0, chain, refs[0]);
             to2dLocality(width, refs[0]);
@@ -520,6 +560,7 @@ final class BackwardReferences {
         var tmpIndex = doNoCache ? 2 : 1;
         var cacheBitsBest = 0;
         for (var lz77Type = 1; lz77TypesToTry != 0; lz77TypesToTry &= ~lz77Type, lz77Type <<= 1) {
+            ParallelBands.checkStop();
             if ((lz77TypesToTry & lz77Type) == 0) {
                 continue;
             }

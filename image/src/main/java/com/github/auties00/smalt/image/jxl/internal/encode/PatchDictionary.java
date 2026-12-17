@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.jxl.internal.encode;
 
 import com.github.auties00.smalt.image.jxl.internal.frame.Patches;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,8 +57,9 @@ public final class PatchDictionary {
      *
      * @param s the source; integer samples of at most 16 bits in at most 4 planes, color and extra
      * @return the patches, or {@code null} when the image repeats no piece or cannot have patches
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static PatchDictionary find(JxlImageEncoder.Source s) {
+    public static PatchDictionary find(JxlImageEncoder.Source s) throws InterruptedException {
         var planes = planes(s);
         if (s.depth().floatSample() || planes.size() > 4 || s.depth().bitsPerSample() > 16) {
             return null;
@@ -72,6 +74,9 @@ public final class PatchDictionary {
         var n = width * height;
         var packed = new long[n];
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             long v = 0;
             for (var plane : planes) {
                 v = (v << 16) | (plane[i] & 0xFFFF);
@@ -94,7 +99,11 @@ public final class PatchDictionary {
         var groups = new LinkedHashMap<Content, List<int[]>>();
         var seen = new boolean[n];
         var queue = new ArrayDeque<Integer>();
+        var visited = 0;
         for (var start = 0; start < n; start++) {
+            if ((start & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             if (seen[start] || packed[start] == background) {
                 continue;
             }
@@ -105,6 +114,9 @@ public final class PatchDictionary {
             int x1 = x0;
             int y1 = y0;
             while (!queue.isEmpty()) {
+                if ((++visited & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 var p = queue.poll();
                 var px = p % width;
                 var py = p / width;
@@ -185,6 +197,7 @@ public final class PatchDictionary {
             Arrays.fill(atlas[c], fill[c]);
         }
         for (var r = 0; r < refs.size(); r++) {
+            ParallelBands.checkStop();
             var ref = refs.get(r);
             var piece = placed.get(r);
             for (var y = 0; y < ref.height; y++) {
@@ -256,8 +269,9 @@ public final class PatchDictionary {
      *
      * @param numExtra the number of extra channels of the image
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void write(int numExtra, JxlBitWriter w) {
+    public void write(int numExtra, JxlBitWriter w) throws InterruptedException {
         var tokens = new Tokens(256);
         tokens.add(0, refs.size());
         for (var ref : refs) {

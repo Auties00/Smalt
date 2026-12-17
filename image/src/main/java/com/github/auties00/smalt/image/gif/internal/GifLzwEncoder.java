@@ -4,6 +4,7 @@ package com.github.auties00.smalt.image.gif.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -81,9 +82,10 @@ public final class GifLzwEncoder {
      * {@code 1 << minCodeSize}
      * @param out the datastream
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(byte[] indices, int offset, int length, int minCodeSize, GifOutput out)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         out.write(minCodeSize);
         packedSize = 0;
         bits = 0;
@@ -99,6 +101,9 @@ public final class GifLzwEncoder {
         var current = indices[offset] & 0xFF;
         var end = offset + length;
         for (var i = offset + 1; i < end; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var pixel = indices[i] & 0xFF;
             var key = (current << 8) + pixel;
             var slot = ((key >>> 12) ^ key) & TABLE_MASK;

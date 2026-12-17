@@ -297,9 +297,10 @@ public final class ModularEncoder {
      * must start at or before the first stream
      * @param histograms the entropy coding parameters
      * @return the encoder, ready to write
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ModularEncoder encode(List<Stream> streams, List<TreeSettings> settings,
-                                        EntropyEncoder.Params histograms) {
+                                        EntropyEncoder.Params histograms) throws InterruptedException {
         var encoder = new ModularEncoder(streams);
         encoder.buildTree(settings);
         encoder.tokenize(histograms);
@@ -317,8 +318,9 @@ public final class ModularEncoder {
      * Writes the global tree flag, the tree and the distributions of the GlobalModular section.
      *
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writeGlobal(JxlBitWriter w) {
+    public void writeGlobal(JxlBitWriter w) throws InterruptedException {
         if (code == null) {
             w.writeBool(false);
             return;
@@ -334,8 +336,9 @@ public final class ModularEncoder {
      *
      * @param stream the stream, one of those the encoder was built from
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writeStream(Stream stream, JxlBitWriter w) {
+    public void writeStream(Stream stream, JxlBitWriter w) throws InterruptedException {
         var index = streams.indexOf(stream);
         stream.writeHeader(w);
         if (code != null) {
@@ -343,7 +346,7 @@ public final class ModularEncoder {
         }
     }
 
-    private void buildTree(List<TreeSettings> settings) {
+    private void buildTree(List<TreeSettings> settings) throws InterruptedException {
         var trees = new ArrayList<Tree>();
         var splits = new ArrayList<Integer>();
         for (var r = 0; r < settings.size(); r++) {
@@ -381,8 +384,9 @@ public final class ModularEncoder {
      * @param members the non-empty streams of the range
      * @param s the settings of the range
      * @return the tree
+     * @throws InterruptedException if the thread is interrupted
      */
-    static Tree treeOf(List<Stream> members, TreeSettings s) {
+    static Tree treeOf(List<Stream> members, TreeSettings s) throws InterruptedException {
         long pixels = 0;
         for (var stream : members) {
             for (var i = 0; i < stream.codedCount(); i++) {
@@ -524,7 +528,7 @@ public final class ModularEncoder {
         numLeaves = leaves;
     }
 
-    private void tokenize(EntropyEncoder.Params params) {
+    private void tokenize(EntropyEncoder.Params params) throws InterruptedException {
         var tokens = new Tokens[streams.size()];
         if (treeProperty == null) {
             for (var i = 0; i < tokens.length; i++) {
@@ -532,7 +536,8 @@ public final class ModularEncoder {
             }
             return;
         }
-        ParallelBands.run(tokens.length, i -> {
+        ParallelBands.runInterruptibly(tokens.length, i -> {
+            ParallelBands.checkStop();
             var stream = new Tokens(1024);
             tokenizeStream(streams.get(i), stream);
             tokens[i] = stream;

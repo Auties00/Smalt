@@ -102,7 +102,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
 
     @Override
     void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (durationMicros > MAX_TERM * MICROS) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what APNG stores");
         }
@@ -130,7 +130,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     @Override
     public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
-        encoder.finish(sink);
+        sink.write(encoder.finish());
     }
 
     /**

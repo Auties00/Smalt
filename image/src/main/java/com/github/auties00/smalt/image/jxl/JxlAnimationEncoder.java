@@ -97,7 +97,7 @@ public final class JxlAnimationEncoder {
 
             @Override
             public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-                    MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                    MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
@@ -109,8 +109,9 @@ public final class JxlAnimationEncoder {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
+                var file = encoder.finish();
                 done = true;
-                encoder.finish(sink);
+                sink.write(file);
             }
 
             @Override
@@ -173,9 +174,10 @@ public final class JxlAnimationEncoder {
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (finished) {
@@ -202,19 +204,21 @@ public final class JxlAnimationEncoder {
     }
 
     private void add(Picture frame, long ticks) throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var frameLossless = JxlEncoder.isLossless(frame, options);
-        if (header == null) {
-            lossless = frameLossless;
-        }
+        var codedLossless = header == null ? frameLossless : lossless;
         // Gray frames stay RGB unless the profile is gray, so that every frame has the channels of the first.
         var grayProfile = options.colorProfile().map(p -> p.colorSpace() == ProfileColorSpace.GRAY).orElse(false);
-        var source = withAlpha(JxlEncoder.depth(JxlEncoder.source(frame, options, lossless, grayProfile), options));
+        var source = withAlpha(JxlEncoder.depth(JxlEncoder.source(frame, options, codedLossless, grayProfile), options));
         if (header == null) {
             var animation = new ImageHeader.Animation(TICKS_PER_SECOND, 1, options.loopCount(), false);
-            header = JxlImageEncoder.header(source, !lossless, animation, JxlEncoder.toneOf(source.colorEncoding()));
-            JxlImageEncoder.writeHeaders(out, source, header);
-            pending = JxlEncoder.coded(source, options, lossless);
+            var coded = JxlEncoder.coded(source, options, codedLossless);
+            var fileHeader = JxlImageEncoder.header(source, !codedLossless, animation,
+                    JxlEncoder.toneOf(source.colorEncoding()));
+            JxlImageEncoder.writeHeaders(out, source, fileHeader);
+            lossless = codedLossless;
+            header = fileHeader;
+            pending = coded;
             pendingRect = new int[]{0, 0, width, height};
             pendingTicks = ticks;
             previous = source;
@@ -229,8 +233,18 @@ public final class JxlAnimationEncoder {
             pendingTicks += ticks;
             return;
         }
-        flush(false);
-        pending = JxlEncoder.coded(source, options, lossless);
+        var coded = JxlEncoder.coded(source, options, lossless);
+        var mark = out.mark();
+        var written = false;
+        try {
+            flush(false);
+            written = true;
+        } finally {
+            if (!written) {
+                out.reset(mark);
+            }
+        }
+        pending = coded;
         pendingRect = rect;
         pendingTicks = ticks;
         previous = source;
@@ -249,7 +263,7 @@ public final class JxlAnimationEncoder {
                 s.colorEncoding(), s.icc(), s.orientation());
     }
 
-    private static int[] changed(JxlImageEncoder.Source a, JxlImageEncoder.Source b) {
+    private static int[] changed(JxlImageEncoder.Source a, JxlImageEncoder.Source b) throws InterruptedException {
         var w = a.width();
         var h = a.height();
         int x0 = w;
@@ -261,6 +275,7 @@ public final class JxlAnimationEncoder {
         var planesB = new ArrayList<int[]>(b.color());
         planesB.addAll(b.extra());
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < w; x++) {
                 var i = y * w + x;
                 for (var p = 0; p < planesA.size(); p++) {
@@ -280,7 +295,7 @@ public final class JxlAnimationEncoder {
         return new int[]{x0, y0, x1 - x0 + 1, y1 - y0 + 1};
     }
 
-    private void flush(boolean last) {
+    private void flush(boolean last) throws InterruptedException {
         if (pendingTicks > 0xFFFF_FFFFL) {
             throw new IllegalArgumentException("frame duration of " + pendingTicks
                     + " milliseconds exceeds what JPEG XL stores");
@@ -335,7 +350,8 @@ public final class JxlAnimationEncoder {
      */
     public void finish(MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        finished = true;
     }
 
     /**
@@ -346,16 +362,30 @@ public final class JxlAnimationEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public byte[] finish() throws InterruptedException {
+        var file = complete();
+        finished = true;
+        return file;
+    }
+
+    /**
+     * Codes the file of the frames added so far, which the encoder keeps.
+     *
+     * @return the file
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws InterruptedException {
         if (finished) {
             throw new IllegalStateException("the animation is finished");
         }
         if (header == null) {
             throw new IllegalStateException("no frame was added");
         }
-        finished = true;
+        var mark = out.mark();
         try (var _ = ParallelBands.operation()) {
             flush(true);
             return JxlEncoder.wrap(out.toByteArray(), options, null);
+        } finally {
+            out.reset(mark);
         }
     }
 }

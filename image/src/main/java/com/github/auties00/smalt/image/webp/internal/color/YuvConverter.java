@@ -243,9 +243,10 @@ public final class YuvConverter {
      * pixel is treated as opaque
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) throws MediaException.LimitExceeded {
+                                      MediaLimits limits) throws MediaException.LimitExceeded, InterruptedException {
         var hasAlpha = considerAlpha && hasTransparency(rgba, stride, width, height);
         var uvWidth = (width + 1) >> 1;
         var uvHeight = (height + 1) >> 1;
@@ -257,16 +258,18 @@ public final class YuvConverter {
         var pairs = height >> 1;
         var bands = ParallelBands.bands(Math.max(1, pairs), (long) width * height);
         var hasAlphaPlane = hasAlpha;
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var tmp = new int[4 * uvWidth];
             var firstPair = ParallelBands.start(band, bands, pairs);
             var endPair = ParallelBands.start(band + 1, bands, pairs);
             var lastBand = band == bands - 1;
             var rowEnd = lastBand ? height : 2 * endPair;
             for (var row = 2 * firstPair; row < rowEnd; row++) {
+                ParallelBands.checkStop();
                 DSP.rgbaToYRow(rgba, row * stride, y, row * width, width);
             }
             for (var pair = firstPair; pair < endPair; pair++) {
+                ParallelBands.checkStop();
                 var src = 2 * pair * stride;
                 var rowsHaveAlpha = hasAlphaPlane && extractAlpha(rgba, src, stride, width, 2, a, 2 * pair * width);
                 if (rowsHaveAlpha) {
@@ -310,9 +313,11 @@ public final class YuvConverter {
      * @param dithering the dithering amplitude, from 0 (none) to 1 (one unit)
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgbaDithered(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                              float dithering, MediaLimits limits) throws MediaException.LimitExceeded {
+                                              float dithering, MediaLimits limits)
+            throws MediaException.LimitExceeded, InterruptedException {
         if (!(dithering > 0)) {
             return fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }

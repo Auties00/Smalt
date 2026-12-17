@@ -207,7 +207,7 @@ class WebpAlphaTest {
     @ParameterizedTest(name = "-alpha_filter {0} -m {1} -alpha_q {2}")
     @MethodSource("cwebpSettings")
     @DisplayName("produces the same ALPH chunk as cwebp")
-    void matchesCwebp(String filter, int method, int quality) throws IOException, MediaException {
+    void matchesCwebp(String filter, int method, int quality) throws IOException, MediaException, InterruptedException {
         Oracle.assume(Oracle.Tool.CWEBP);
         var png = stickerPng();
         var out = WebpTestSupport.scratchPath("alph-" + filter + "-" + method + "-" + quality + ".webp");

@@ -33,6 +33,36 @@ public final class JxlBitWriter {
     }
 
     /**
+     * Returns the position of the writer, to go back to with {@link #reset(Mark)}.
+     *
+     * @return the position
+     */
+    public Mark mark() {
+        return new Mark(bits, pending, pendingCount);
+    }
+
+    /**
+     * Drops what was written after a position.
+     *
+     * @param mark the position
+     */
+    public void reset(Mark mark) {
+        bits = mark.bits;
+        pending = mark.pending;
+        pendingCount = mark.pendingCount;
+    }
+
+    /**
+     * A position of a writer.
+     *
+     * @param bits the number of bits written
+     * @param pending the bits that do not fill a byte yet
+     * @param pendingCount the number of those bits
+     */
+    public record Mark(long bits, long pending, int pendingCount) {
+    }
+
+    /**
      * Writes the low bits of a value.
      *
      * @param count the number of bits, from 0 to 56

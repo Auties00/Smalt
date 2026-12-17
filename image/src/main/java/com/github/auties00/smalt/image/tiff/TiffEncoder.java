@@ -201,6 +201,11 @@ public final class TiffEncoder {
     private boolean finished;
 
     /**
+     * Whether a page, or the end of the file, began to reach the sink and did not end: the file is incomplete.
+     */
+    private boolean writing;
+
+    /**
      * Opens an encoder writing to a sink with the {@link TiffEncoderOptions#defaults()}.
      *
      * @param sink the output, written from its position; not closed
@@ -427,6 +432,7 @@ public final class TiffEncoder {
         if (finished) {
             throw new IllegalStateException("the TIFF file is finished");
         }
+        checkWritten();
         var cloudOptimized = options.isCloudOptimized();
         if (cloudOptimized && pages > 0) {
             throw new IllegalStateException("a Cloud Optimized GeoTIFF has one page");
@@ -443,6 +449,7 @@ public final class TiffEncoder {
                 writeLevels(levels, pageOptions, out);
             }
             pages++;
+            writing = false;
         }
     }
 
@@ -466,6 +473,7 @@ public final class TiffEncoder {
         if (finished) {
             throw new IllegalStateException("the TIFF file is already finished");
         }
+        checkWritten();
         if (pages == 0) {
             throw new IllegalStateException("a TIFF file needs at least one page");
         }
@@ -473,6 +481,7 @@ public final class TiffEncoder {
             write(out, pending.write(pendingOffset, 0));
             pending = null;
         }
+        writing = false;
         finished = true;
     }
 
@@ -803,9 +812,10 @@ public final class TiffEncoder {
          * @param options the encoder settings
          * @param little whether multi-byte samples are little-endian
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         static Samples of(Picture picture, TiffEncoderOptions options, boolean little)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var compression = options.compression();
             var layout = options.layout();
             var planar = options.isPlanar();
@@ -866,8 +876,10 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param layout the requested layout
          * @return the channel picture
+     * @throws InterruptedException if the thread is interrupted
          */
-        private static Channel8Picture packed(RgbaPicture picture, TiffEncoderOptions.Layout layout) {
+        private static Channel8Picture packed(RgbaPicture picture, TiffEncoderOptions.Layout layout)
+            throws InterruptedException {
             var width = picture.width();
             var height = picture.height();
             var pixels = picture.pixels();
@@ -891,6 +903,7 @@ public final class TiffEncoder {
             var alpha = count > colors;
             var o = 0;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     var at = y * stride + x * 4;
                     var r = pixels[at] & 0xFF;
@@ -924,8 +937,10 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param layout the requested layout
          * @return the channel picture
+     * @throws InterruptedException if the thread is interrupted
          */
-        private static Channel16Picture packed16(Rgba16Picture picture, TiffEncoderOptions.Layout layout) {
+        private static Channel16Picture packed16(Rgba16Picture picture, TiffEncoderOptions.Layout layout)
+            throws InterruptedException {
             var width = picture.width();
             var height = picture.height();
             var pixels = picture.pixels();
@@ -949,6 +964,7 @@ public final class TiffEncoder {
             var alpha = count > colors;
             var o = 0;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     var at = y * stride + x * 4;
                     var r = pixels[at] & 0xFFFF;
@@ -1044,9 +1060,10 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param dithering how luma becomes black or white
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples bilevel(Picture picture, Dithering dithering) throws MediaException.Unsupported,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var rgba = ImageOps.toRgba(picture);
             var width = rgba.width();
             var height = rgba.height();
@@ -1058,6 +1075,7 @@ public final class TiffEncoder {
             var error = dithering == Dithering.FLOYD_STEINBERG || dithering == Dithering.SIERRA
                     ? new int[2][width + 4] : null;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     var at = y * stride + x * 4;
                     luma[x] = luma(pixels[at] & 0xFF, pixels[at + 1] & 0xFF, pixels[at + 2] & 0xFF);
@@ -1139,9 +1157,10 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param settings the palette settings
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples palette(Picture picture, QuantizeOptions settings) throws MediaException.Unsupported,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var rgba = ImageOps.toRgba(picture);
             var width = rgba.width();
             var height = rgba.height();
@@ -1149,6 +1168,7 @@ public final class TiffEncoder {
             var source = rgba.pixels();
             var target = opaque.pixels();
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 System.arraycopy(source, y * rgba.stride(), target, y * opaque.stride(), width * 4);
                 for (var x = 0; x < width; x++) {
                     target[y * opaque.stride() + x * 4 + 3] = (byte) 0xFF;
@@ -1162,6 +1182,7 @@ public final class TiffEncoder {
             var data = new byte[Math.multiplyExact(rowBytes, height)];
             var perByte = 8 / bits;
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     var index = indices[y * width + x] & 0xFF;
                     var shift = 8 - bits - (x % perByte) * bits;
@@ -1187,9 +1208,10 @@ public final class TiffEncoder {
          * @param format the chroma layout
          * @param planar whether the planes are written separately
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples ycbcr(Picture picture, ChromaFormat format, boolean planar)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var color = ColorInfo.JPEG;
             if (picture instanceof YuvPicture source && source.color().matrix().effective().kr().isPresent()) {
                 color = source.color().withMatrix(source.color().matrix().effective());
@@ -1251,9 +1273,10 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param options the encoder settings
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples jpeg(Picture picture, TiffEncoderOptions options) throws MediaException.Unsupported,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var format = options.jpegOptions().chromaFormat();
             var layout = options.layout();
             var rgba = ImageOps.toRgba(picture);
@@ -1289,10 +1312,12 @@ public final class TiffEncoder {
          * {@return whether every pixel of a picture is gray}
          *
          * @param picture the pixels
+     * @throws InterruptedException if the thread is interrupted
          */
-        private static boolean isGray(RgbaPicture picture) {
+        private static boolean isGray(RgbaPicture picture) throws InterruptedException {
             var pixels = picture.pixels();
             for (var y = 0; y < picture.height(); y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < picture.width(); x++) {
                     var at = y * picture.stride() + x * 4;
                     if (pixels[at] != pixels[at + 1] || pixels[at] != pixels[at + 2]) {
@@ -1311,10 +1336,12 @@ public final class TiffEncoder {
          * @param width the samples per row
          * @param height the number of rows
          * @return the packed samples
+     * @throws InterruptedException if the thread is interrupted
          */
-        private static byte[] tight(byte[] plane, int stride, int width, int height) {
+        private static byte[] tight(byte[] plane, int stride, int width, int height) throws InterruptedException {
             var out = new byte[Math.multiplyExact(width, height)];
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 System.arraycopy(plane, y * stride, out, y * width, width);
             }
             return out;
@@ -1426,9 +1453,10 @@ public final class TiffEncoder {
          * @param little whether 16-bit samples are little-endian
          * @param planar whether each sample is written as its own plane
          * @return the samples
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples lab(Picture picture, boolean wide, boolean little, boolean planar)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             var count = Math.multiplyExact(width, height);
@@ -1442,6 +1470,7 @@ public final class TiffEncoder {
             var rgba16 = !wide ? null : picture instanceof Rgba16Picture deep ? deep : ImageOps.toRgba16(picture);
             var lab = new double[3];
             for (var y = 0; y < height; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < width; x++) {
                     if (wide) {
                         var at = y * rgba16.stride() + x * 4;
@@ -1533,9 +1562,10 @@ public final class TiffEncoder {
          * @param options the encoder settings
          * @param little whether 16-bit samples are little-endian
          * @return the samples, of 16 bits for 12-bit streams
+     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples generalJpeg(Picture picture, TiffEncoderOptions options, boolean little)
-                throws MediaException.Unsupported, MediaException.CapacityExceeded {
+                throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var jpeg = options.jpegOptions();
             var precision = jpeg.precision().orElse(8);
             var wide = precision == 12;
@@ -1813,12 +1843,13 @@ public final class TiffEncoder {
         var jpegStreamOptions = generalJpeg ? jpegStreamOptions(page, jpeg) : null;
         var data = new byte[count][];
         var bands = ParallelBands.bands(count, (long) page.width() * page.height() * page.channels());
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var lzw = compression == TiffCompression.LZW ? new LzwEncoder() : null;
             byte[] scratch = null;
             var first = ParallelBands.start(band, bands, count);
             var last = ParallelBands.start(band + 1, bands, count);
             for (var index = first; index < last; index++) {
+                ParallelBands.checkStop();
                 var plane = page.planes()[index / perPlane];
                 var local = index % perPlane;
                 var x0 = (local % across) * chunkWidth;
@@ -2288,6 +2319,17 @@ public final class TiffEncoder {
     }
 
     /**
+     * Throws when a write to the sink did not end.
+     *
+     * @throws IllegalStateException if an earlier call failed, or was interrupted, while it wrote
+     */
+    private void checkWritten() {
+        if (writing) {
+            throw new IllegalStateException("the TIFF file is incomplete: an earlier write to the sink did not end");
+        }
+    }
+
+    /**
      * Requires an offset to fit a classic file.
      *
      * @param end the offset of the end of the data
@@ -2306,6 +2348,7 @@ public final class TiffEncoder {
      * @param bytes the bytes to write
      */
     private <X extends Exception, Y extends Exception> void write(Output<X, Y> out, byte[] bytes) throws X, Y {
+        writing = true;
         out.write(bytes, 0, bytes.length);
         position += bytes.length;
     }

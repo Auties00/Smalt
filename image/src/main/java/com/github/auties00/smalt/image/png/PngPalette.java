@@ -2,6 +2,7 @@ package com.github.auties00.smalt.image.png;
 
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 /**
  * Collects up to 256 distinct colors and maps each to its palette index.
@@ -72,19 +73,37 @@ final class PngPalette {
     }
 
     /**
+     * Constructs a copy of a palette.
+     *
+     * @param other the palette to copy
+     */
+    PngPalette(PngPalette other) {
+        System.arraycopy(other.keys, 0, keys, 0, SLOTS);
+        System.arraycopy(other.values, 0, values, 0, SLOTS);
+        System.arraycopy(other.colors, 0, colors, 0, MAX_COLORS);
+        size = other.size;
+        translucent = other.translucent;
+        overflowed = other.overflowed;
+        last = other.last;
+        hasLast = other.hasLast;
+    }
+
+    /**
      * Collects and orders the palette of a picture.
      *
      * @param picture the picture whose colors are collected
      * @param opaque whether alpha is ignored (every color gets alpha 255)
      * @return the palette, or {@code null} when the picture has more than 256 distinct colors
+     * @throws InterruptedException if the thread is interrupted
      */
-    static PngPalette of(RgbaPicture picture, boolean opaque) {
+    static PngPalette of(RgbaPicture picture, boolean opaque) throws InterruptedException {
         var palette = new PngPalette();
         var pixels = picture.pixels();
         var stride = picture.stride();
         var width = picture.width();
         var force = opaque ? 0xFF00_0000 : 0;
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var row = y * stride;
             for (var x = 0; x < width; x++) {
                 if (!palette.add(ByteArrays.i32le(pixels, row + x * 4) | force)) {

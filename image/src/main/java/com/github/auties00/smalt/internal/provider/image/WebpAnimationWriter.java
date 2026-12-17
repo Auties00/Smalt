@@ -47,7 +47,7 @@ public final class WebpAnimationWriter extends TimedAnimationWriter {
 
     @Override
     public void finish() throws IOException, MediaException.CapacityExceeded, InterruptedException {
-        encoder.finish(sink);
+        sink.write(encoder.finish());
     }
 
     /**

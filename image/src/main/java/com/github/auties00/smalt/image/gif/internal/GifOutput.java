@@ -85,6 +85,15 @@ public final class GifOutput {
     }
 
     /**
+     * Drops the bytes after a position.
+     *
+     * @param size the bytes to keep
+     */
+    void truncate(int size) {
+        this.size = size;
+    }
+
+    /**
      * Returns the datastream written so far.
      *
      * @return a copy of the bytes
