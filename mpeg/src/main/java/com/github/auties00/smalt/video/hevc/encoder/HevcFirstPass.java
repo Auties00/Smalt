@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.internal.PassRecords;
@@ -79,6 +80,7 @@ public final class HevcFirstPass {
         if (stats != null) {
             throw new IllegalStateException("the first pass is finished");
         }
+        ParallelBands.checkStop();
         engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), FrameSideData.NONE, _ -> {
             // the packets of a first pass are discarded
         });
@@ -87,16 +89,19 @@ public final class HevcFirstPass {
     /**
      * Ends the pass and returns the statistics of the pictures it was given.
      *
-     * <p>The pictures still held for B pictures are coded first. Later calls return the same statistics.
+     * <p>The pictures still held for B pictures are coded first; when the thread is interrupted, a later call goes on
+     * with those left. Later calls return the same statistics.
      *
      * @return the statistics
      * @throws InterruptedException if the thread is interrupted
      */
     public HevcFirstPassStats finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (stats == null) {
-            engine.finish(_ -> {
+            while (engine.finish(_ -> {
+            })) {
                 // the packets of a first pass are discarded
-            });
+            }
             engine.close();
             stats = new HevcFirstPassStats(settings.inputWidth(), settings.frameHeight(), recorder.finish());
         }

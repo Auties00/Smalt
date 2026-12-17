@@ -110,6 +110,8 @@ public final class Vp9Encoder implements VideoEncoder {
      */
     private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
+    private int savedPackets;
+
     /**
      * The real-time frame encoder, or {@code null} in the good-quality usage below the constant
      * bitrate and with spatial layers.
@@ -205,9 +207,12 @@ public final class Vp9Encoder implements VideoEncoder {
         }
         this.state = new RealtimeEncoderClock(options.frameRate(), options.timeBase());
         this.pictures = new Vp9Pictures(options);
-        this.alpha = options.alpha()
-                ? new AlphaStreamEncoder(new Vp9Encoder(width, height, alphaOptions(options)), ColorInfo.BT601_LIMITED)
-                : null;
+        if (options.alpha()) {
+            var engine = new Vp9Encoder(width, height, alphaOptions(options));
+            this.alpha = new AlphaStreamEncoder(engine, engine.state::withdrawKeyframe, ColorInfo.BT601_LIMITED);
+        } else {
+            this.alpha = null;
+        }
     }
 
     /**
@@ -359,21 +364,31 @@ public final class Vp9Encoder implements VideoEncoder {
             return;
         }
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             checkSize(frame);
             var clock = state.clock();
             var timing = clock.resolve(frame);
             var ticks = clock.endTicks(timing, TICKS) - clock.startTicks(timing, TICKS);
-            var key = state.takeKeyframe(false);
-            var picture = frame.picture();
-            if (alpha != null) {
-                alpha.push(picture, timing.pts(), timing.duration());
-            }
-            if (pictures.high() && pictures.toCodedHigh(picture) instanceof Yuv16Picture high) {
-                good.encode(high, timing.pts(), timing.duration(), ticks, key, this::complete);
-            } else {
-                good.encode(pictures.toCoded(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+            save();
+            var completed = false;
+            try {
+                var key = state.takeKeyframe(false);
+                var picture = frame.picture();
+                if (alpha != null) {
+                    alpha.push(picture, timing.pts(), timing.duration());
+                }
+                if (pictures.high() && pictures.toCodedHigh(picture) instanceof Yuv16Picture high) {
+                    good.encode(high, timing.pts(), timing.duration(), ticks, key, this::complete);
+                } else {
+                    good.encode(pictures.toCoded(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+                }
+                completed = true;
+            } finally {
+                if (!completed) {
+                    restore();
+                }
             }
             clock.commit(timing.pts());
         }
@@ -381,7 +396,47 @@ public final class Vp9Encoder implements VideoEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
+    }
+
+    /**
+     * Keeps the state before a call codes a frame, or hidden frames and the shown one after them, for
+     * {@link #restore()}.
+     */
+    private void save() {
+        state.save();
+        if (alpha != null) {
+            alpha.save();
+        }
+        if (good != null) {
+            good.save();
+        } else if (svc != null) {
+            svc.save();
+        } else {
+            encoder.save();
+        }
+        savedPackets = packets.size();
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted, so that it had no effect.
+     */
+    private void restore() {
+        state.restore();
+        if (alpha != null) {
+            alpha.restore();
+        }
+        if (good != null) {
+            good.restore();
+        } else if (svc != null) {
+            svc.restore();
+        } else {
+            encoder.restore();
+        }
+        while (packets.size() > savedPackets) {
+            packets.removeLast();
+        }
     }
 
     /**
@@ -415,6 +470,7 @@ public final class Vp9Encoder implements VideoEncoder {
      */
     public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (good != null) {
@@ -427,24 +483,37 @@ public final class Vp9Encoder implements VideoEncoder {
             var timing = clock.resolve(frame);
             var start = clock.startTicks(timing, TICKS);
             var end = clock.endTicks(timing, TICKS);
-            var key = state.takeKeyframe(false);
-            if (alpha != null) {
-                alpha.push(picture, timing.pts(), timing.duration());
+            save();
+            var completed = false;
+            try {
+                var key = state.takeKeyframe(false);
+                if (alpha != null) {
+                    alpha.push(picture, timing.pts(), timing.duration());
+                }
+                byte[] data;
+                if (svc != null) {
+                    data = svc.encode(pictures.toCoded(picture), start, end, key);
+                } else if (pictures.high() && pictures.toCodedHigh(picture) instanceof Yuv16Picture high) {
+                    data = encoder.encode(high, start, end, key);
+                } else {
+                    data = encoder.encode(pictures.toCoded(picture), start, end, key);
+                }
+                Packet packet = null;
+                if (data == null) {
+                    state.dropped(timing);
+                } else {
+                    packet = state.coded(data, timing, svc != null ? svc.lastKeyFrame() : encoder.lastKeyFrame());
+                    if (alpha != null) {
+                        packet = alpha.attach(packet);
+                    }
+                }
+                completed = true;
+                return Optional.ofNullable(packet);
+            } finally {
+                if (!completed) {
+                    restore();
+                }
             }
-            byte[] data;
-            if (svc != null) {
-                data = svc.encode(pictures.toCoded(picture), start, end, key);
-            } else if (pictures.high() && pictures.toCodedHigh(picture) instanceof Yuv16Picture high) {
-                data = encoder.encode(high, start, end, key);
-            } else {
-                data = encoder.encode(pictures.toCoded(picture), start, end, key);
-            }
-            if (data == null) {
-                state.dropped(timing);
-                return Optional.empty();
-            }
-            var coded = state.coded(data, timing, svc != null ? svc.lastKeyFrame() : encoder.lastKeyFrame());
-            return Optional.of(alpha != null ? alpha.attach(coded) : coded);
         }
     }
 
@@ -485,11 +554,25 @@ public final class Vp9Encoder implements VideoEncoder {
     @Override
     public void finish() throws InterruptedException {
         checkOpen();
+        ParallelBands.checkStop();
         if (good == null) {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            good.finish(this::complete);
+            var more = true;
+            while (more) {
+                // each frame is a unit of its own: those before an interrupt stay complete
+                save();
+                var completed = false;
+                try {
+                    more = good.finishNext(this::complete);
+                    completed = true;
+                } finally {
+                    if (!completed) {
+                        restore();
+                    }
+                }
+            }
         }
     }
 

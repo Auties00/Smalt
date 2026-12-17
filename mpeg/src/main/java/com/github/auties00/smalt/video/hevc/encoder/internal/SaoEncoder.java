@@ -3,6 +3,8 @@
    parameters). Copyright (c) 2010-2017, ITU/ISO/IEC; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.hevc.encoder.internal;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import com.github.auties00.smalt.video.hevc.internal.PictureState;
 
 /**
@@ -83,7 +85,7 @@ final class SaoEncoder {
      * @param chromaLambda the Lagrange multiplier of chroma squared errors
      * @return bit 0 when some block uses luma offsets, bit 1 when some block uses chroma offsets
      */
-    int decide(PictureData d, double lambda, double chromaLambda) {
+    int decide(PictureData d, double lambda, double chromaLambda) throws InterruptedException {
         var pic = d.pic;
         var sps = d.sps;
         var size = sps.sizeInCtbs;
@@ -92,6 +94,9 @@ final class SaoEncoder {
         for (var ctb = 0; ctb < size; ctb++) {
             var rx = ctb % sps.widthInCtbs;
             var ry = ctb / sps.widthInCtbs;
+            if (rx == 0) {
+                ParallelBands.checkStop();
+            }
             for (var c = 0; c < (chroma ? 3 : 1); c++) {
                 statistics(d, c, rx, ry);
             }

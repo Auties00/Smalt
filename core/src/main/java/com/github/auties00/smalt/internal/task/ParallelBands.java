@@ -783,8 +783,8 @@ public final class ParallelBands {
         private Stop stop;
 
         /**
-         * Whether the thread runs work another thread posted, whose call the thread's own interrupt status does
-         * not concern.
+         * Whether the thread runs work that its own interrupt status does not concern: work another thread posted,
+         * or a part of its own call that no interrupt ends ({@link #shielded}).
          */
         private boolean foreign;
 
@@ -1309,6 +1309,34 @@ public final class ParallelBands {
             return runInline(1, index -> body.run(), false);
         } finally {
             local.stop = outer;
+        }
+    }
+
+    /**
+     * Runs a computation on the calling thread that no interrupt ends, though it calls {@link #checkStop()} and
+     * waits interruptibly for callers that can stop: inside it the thread's interrupt status is left alone and no
+     * stop of the work around it is seen, as on a helper that runs another call's work. See
+     * {@link Uninterruptible#call}.
+     *
+     * @param body the computation
+     * @param <T> the result type
+     * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
+     * @return the result of the computation
+     * @throws X if the computation fails with it
+     * @throws InterruptedException never
+     */
+    static <T, X extends Exception> T shielded(InterruptibleTask<? extends T, ? extends X> body)
+            throws X, InterruptedException {
+        var local = LOCAL.get();
+        var outerStop = local.stop;
+        var outerForeign = local.foreign;
+        local.stop = null;
+        local.foreign = true;
+        try {
+            return body.call();
+        } finally {
+            local.stop = outerStop;
+            local.foreign = outerForeign;
         }
     }
 

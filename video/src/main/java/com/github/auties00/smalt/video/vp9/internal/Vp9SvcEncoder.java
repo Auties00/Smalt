@@ -63,6 +63,10 @@ public final class Vp9SvcEncoder {
      */
     private long coded;
 
+    private long savedSinceKey;
+
+    private long savedCoded;
+
     /**
      * Creates the encoder of a picture size.
      *
@@ -125,6 +129,28 @@ public final class Vp9SvcEncoder {
             layers[k].configure(options.toBuilder().bitrate(share).build());
         }
         keyframeInterval = options.keyframeInterval().orElse(0);
+    }
+
+    /**
+     * Keeps the state before a call that codes one picture, for {@link #restore()}.
+     */
+    public void save() {
+        for (var layer : layers) {
+            layer.save();
+        }
+        savedSinceKey = sinceKey;
+        savedCoded = coded;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        for (var layer : layers) {
+            layer.restore();
+        }
+        sinceKey = savedSinceKey;
+        coded = savedCoded;
     }
 
     /**

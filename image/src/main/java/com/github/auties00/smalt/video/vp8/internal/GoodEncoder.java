@@ -138,7 +138,7 @@ public final class GoodEncoder {
     /**
      * The rate control.
      */
-    private final GoodRateControl rc;
+    private GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -194,6 +194,20 @@ public final class GoodEncoder {
      * Whether the last shown frame was a key frame.
      */
     private boolean lastKey;
+
+    private GoodRateControl savedRc;
+
+    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+
+    private final ArrayDeque<FrameBuffer> savedFree = new ArrayDeque<>();
+
+    private int savedShowIdx;
+
+    private int savedPushed;
+
+    private int savedLastQindex;
+
+    private boolean savedLastKey;
 
     /**
      * Creates the loop of a picture size.
@@ -274,6 +288,40 @@ public final class GoodEncoder {
      */
     public boolean lastKeyFrame() {
         return lastKey;
+    }
+
+    /**
+     * Keeps the state before one {@link #encode} or {@link #finishNext}, for {@link #restore()}.
+     */
+    public void save() {
+        enc.save();
+        analyzer.save();
+        savedRc = rc.clone();
+        savedQueue.clear();
+        savedQueue.addAll(queue);
+        savedFree.clear();
+        savedFree.addAll(free);
+        savedShowIdx = showIdx;
+        savedPushed = pushed;
+        savedLastQindex = lastQindex;
+        savedLastKey = lastKey;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        enc.restore();
+        analyzer.restore();
+        rc = savedRc;
+        queue.clear();
+        queue.addAll(savedQueue);
+        free.clear();
+        free.addAll(savedFree);
+        showIdx = savedShowIdx;
+        pushed = savedPushed;
+        lastQindex = savedLastQindex;
+        lastKey = savedLastKey;
     }
 
     /**
@@ -367,16 +415,21 @@ public final class GoodEncoder {
     }
 
     /**
-     * Codes every picture left in the lookahead.
+     * Codes the next frame, hidden or shown, of the pictures still held at the end of the stream.
      *
-     * @param output the receiver of the packets
+     * @param output receives the frame
+     * @return whether a frame was coded, {@code false} when no picture is left
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a limit of the bitstream
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(CheckedConsumer<Packet, InterruptedException> output)
+    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output)
             throws MediaException.CapacityExceeded, InterruptedException {
         rc.finishStats();
-        while (!queue.isEmpty()) {
-            codeNext(output);
+        if (queue.isEmpty()) {
+            return false;
         }
+        codeNext(output);
+        return true;
     }
 
     /**

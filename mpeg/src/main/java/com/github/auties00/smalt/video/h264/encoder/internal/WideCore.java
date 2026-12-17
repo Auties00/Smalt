@@ -4,6 +4,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -251,7 +253,7 @@ public final class WideCore implements EncoderEngine {
 
     private final NalWriter nal;
 
-    private final RateController rateControl;
+    private RateController rateControl;
 
     /**
      * The SEI NAL unit of the side data of the frame being coded, or {@code null} for none.
@@ -283,7 +285,7 @@ public final class WideCore implements EncoderEngine {
      * The coded picture buffer of the hypothetical reference decoder the stream signals, or {@code null}
      * when it signals none.
      */
-    private final HrdModel hrd;
+    private HrdModel hrd;
 
     /**
      * The adaptive quantization mode.
@@ -462,9 +464,20 @@ public final class WideCore implements EncoderEngine {
      */
     private double recentInterSum = -1;
 
-    private final short[] previousLowres;
+    private short[] previousLowres;
 
-    private final short[] lowres;
+    private short[] lowres;
+
+    /**
+     * What the frame being encoded changes before it is complete.
+     */
+    private final Checkpoint checkpoint = new Checkpoint();
+
+    /**
+     * Whether the picture being coded can no longer be taken back, because the decoder took a part of it: its second
+     * field is coded whole, whatever interrupts it.
+     */
+    private boolean committed;
 
     /**
      * No references.
@@ -872,7 +885,17 @@ public final class WideCore implements EncoderEngine {
         if (queue.isEmpty() && plan.isEmpty()) {
             return null;
         }
-        return codeNext();
+        checkpoint.save();
+        var completed = false;
+        try {
+            var packet = codeNext();
+            completed = true;
+            return packet;
+        } finally {
+            if (!completed) {
+                checkpoint.restore();
+            }
+        }
     }
 
     @Override
@@ -885,6 +908,21 @@ public final class WideCore implements EncoderEngine {
 
     @Override
     public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
+        checkpoint.save();
+        var completed = false;
+        try {
+            var packet = encodeFrame(picture, pts, duration, side);
+            completed = true;
+            return packet;
+        } finally {
+            if (!completed) {
+                checkpoint.restore();
+            }
+        }
+    }
+
+    private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
+            throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -963,7 +1001,7 @@ public final class WideCore implements EncoderEngine {
      *
      * @param entry the frame, its IDR decision made
      */
-    private void analyze(Entry entry) {
+    private void analyze(Entry entry) throws InterruptedException {
         var plane = entry.source.planes[0];
         var frame = analysisFrame;
         var shift = settings.bitDepth() - 8;
@@ -976,9 +1014,11 @@ public final class WideCore implements EncoderEngine {
             }
         }
         analyzer.start(true, false);
+        checkpoint.analyzed = true;
         analysisProgress.reset();
         try {
             for (var mbY = 0; mbY < settings.mbHeight(); mbY++) {
+                ParallelBands.checkStop();
                 analyzer.analyzeRow(frame, mbY, analysisProgress, 0);
             }
         } catch (Wavefront.Aborted impossible) {
@@ -1116,6 +1156,7 @@ public final class WideCore implements EncoderEngine {
         }
         var entry = plan.removeFirst();
         head = entry;
+        committed = false;
         source = entry.source;
         sei = entry.sei;
         var packet = entry.bidirectional ? codeBidirectional(entry) : codeAnchor(entry);
@@ -1331,6 +1372,7 @@ public final class WideCore implements EncoderEngine {
         if (requested <= 0) {
             return;
         }
+        checkpoint.takenBitrate = requested;
         var bitrate = (int) Math.min(requested,
                 (long) settings.level().maxBr() * Levels.bitrateFactor(config.profile()));
         rateControl.setBitrate(bitrate);
@@ -1361,6 +1403,12 @@ public final class WideCore implements EncoderEngine {
         return Math.clamp(seconds, nominal / 8, nominal * 8);
     }
 
+    private void swapLowres() {
+        var measured = lowres;
+        lowres = previousLowres;
+        previousLowres = measured;
+    }
+
     /**
      * Measures the source frame's luma at half resolution in 8-bit units over 8x8 blocks, for rate
      * control and scene cut detection.
@@ -1371,8 +1419,9 @@ public final class WideCore implements EncoderEngine {
      *
      * @param frame the source frame
      * @return whether a previous frame was measured, so that the inter sums are meaningful
+     * @throws InterruptedException if the call was interrupted
      */
-    private boolean measure(WideFrame frame) {
+    private boolean measure(WideFrame frame) throws InterruptedException {
         var plane = frame.planes[0];
         var w = settings.codedWidth() / 2;
         var h = settings.codedHeight() / 2;
@@ -1390,6 +1439,7 @@ public final class WideCore implements EncoderEngine {
         var interTotal = 0L;
         var bestTotal = 0L;
         for (var by = 0; by + 8 <= h; by += 8) {
+            ParallelBands.checkStop();
             for (var bx = 0; bx + 8 <= w; bx += 8) {
                 var mean = 0;
                 for (var y = 0; y < 8; y++) {
@@ -1416,7 +1466,8 @@ public final class WideCore implements EncoderEngine {
         intraSum = intraTotal;
         interSum = interTotal;
         bestSum = bestTotal;
-        System.arraycopy(lowres, 0, previousLowres, 0, lowres.length);
+        swapLowres();
+        checkpoint.measured = true;
         previousLowresValid = true;
         return measured;
     }
@@ -1444,7 +1495,8 @@ public final class WideCore implements EncoderEngine {
      * @param refreshEnd the column after the band
      * @return the access unit size in bits
      */
-    private long codeFrame(boolean idr, boolean unreferenced, int qp, int refreshStart, int refreshEnd) {
+    private long codeFrame(boolean idr, boolean unreferenced, int qp, int refreshStart, int refreshEnd)
+            throws InterruptedException {
         nal.clear();
         appendHeaderUnits(idr, refreshStart, refreshEnd,
                 !settings.interlaced() ? 0 : settings.bottomFirst() ? 4 : 3);
@@ -1613,7 +1665,7 @@ public final class WideCore implements EncoderEngine {
      * @param header the picture header
      * @param pairs whether the picture is a frame of macroblock pairs
      */
-    private void codeSlices(WideSliceWriter.Picture header, boolean pairs) {
+    private void codeSlices(WideSliceWriter.Picture header, boolean pairs) throws InterruptedException {
         var width = settings.mbWidth();
         var rows = header.structure == 0 && !pairs ? settings.mbHeight() : settings.mbHeight() / 2;
         var unit = pairs ? 2 : 1;
@@ -1632,6 +1684,9 @@ public final class WideCore implements EncoderEngine {
             writer.start(header, 0);
             for (var u = 0; u < units; u++) {
                 var address = u * unit;
+                if (u % width == 0 && !committed) {
+                    ParallelBands.checkStop();
+                }
                 if (u > 0 && u % width == 0 && nextFixed < slices
                         && u / width == (int) ((long) nextFixed * rows / slices)) {
                     nextFixed++;
@@ -2043,7 +2098,8 @@ public final class WideCore implements EncoderEngine {
      * @param qp the quantizer
      */
     private void codeField(WideSliceWriter.Picture h, boolean fieldIdr, boolean predicted, int currentFrameNum,
-                           int structure, int pocLsb, int nalRefIdc, int refCount, int qp) {
+                           int structure, int pocLsb, int nalRefIdc, int refCount, int qp)
+            throws InterruptedException {
         h.idr = fieldIdr;
         h.predicted = predicted;
         h.frameNum = currentFrameNum;
@@ -2135,20 +2191,14 @@ public final class WideCore implements EncoderEngine {
     }
 
     /**
-     * Decodes the slices of a coded picture with the internal decoder, copies its samples into the
-     * frame being built and, once the frame is complete, makes it a reference.
+     * Decodes the NAL units written last, as a decoder of the stream does.
      *
-     * @param firstUnit the index of the picture's first unit in the access unit assembler
+     * @param firstUnit the index of the first NAL unit to decode
      * @param pts the presentation timestamp
-     * @param duration the frame duration in time-base units
-     * @param structure 0 for a frame, 1 for a top field, 2 for a bottom field
-     * @param first whether the picture is the first of its frame
-     * @param last whether the picture completes its frame
-     * @param unreferenced whether the frame is no reference picture
-     * @param idr whether the frame is an IDR frame
+     * @param duration the duration
+     * @throws InterruptedException if the call was interrupted
      */
-    private void decodePicture(int firstUnit, long pts, long duration, int structure, boolean first, boolean last,
-                               boolean unreferenced, boolean idr) throws InterruptedException {
+    private void feedDecoder(int firstUnit, long pts, long duration) throws InterruptedException {
         try {
             if (!parametersFed) {
                 decoder.decodeNal(sps, 0, sps.length);
@@ -2171,6 +2221,25 @@ public final class WideCore implements EncoderEngine {
         } catch (MediaException exception) {
             throw new AssertionError("the encoder decodes the access unit it wrote", exception);
         }
+    }
+
+    /**
+     * Decodes the slices of a coded picture with the internal decoder, copies its samples into the
+     * frame being built and, once the frame is complete, makes it a reference.
+     *
+     * @param firstUnit the index of the picture's first unit in the access unit assembler
+     * @param pts the presentation timestamp
+     * @param duration the frame duration in time-base units
+     * @param structure 0 for a frame, 1 for a top field, 2 for a bottom field
+     * @param first whether the picture is the first of its frame
+     * @param last whether the picture completes its frame
+     * @param unreferenced whether the frame is no reference picture
+     * @param idr whether the frame is an IDR frame
+     */
+    private void decodePicture(int firstUnit, long pts, long duration, int structure, boolean first, boolean last,
+                               boolean unreferenced, boolean idr) {
+        committed = true;
+        Uninterruptible.run(() -> feedDecoder(firstUnit, pts, duration));
         var planes = decoder.lastFinishedPicture();
         if (first) {
             building = takeFrame();
@@ -2316,6 +2385,111 @@ public final class WideCore implements EncoderEngine {
         references.addFirst(frame);
         if (temporalLayers > 1) {
             layerLatest[temporalLayer] = frame;
+        }
+    }
+
+    /**
+     * The state a call changes before the picture it codes can no longer be taken back: what {@link #encode} and
+     * {@link #flush} go back to when they end without one, so that the call had no effect.
+     *
+     * <p>The decoder, the references, the counters and the rest of what a coded picture changes are written once
+     * nothing stops the picture, and so are not here.
+     */
+    private final class Checkpoint {
+        private final List<Entry> queue = new ArrayList<>();
+
+        private final List<Entry> spare = new ArrayList<>();
+
+        private final List<Entry> plan = new ArrayList<>();
+
+        private RateController rateControl;
+
+        private HrdModel hrd;
+
+        private int appliedBitrate;
+
+        /**
+         * The target bitrate the call took from {@link #pendingBitrate}, or 0.
+         */
+        private int takenBitrate;
+
+        private long keyframeRequestsSeen;
+
+        private long lastPts;
+
+        private long submitted;
+
+        private long framesSinceIdr;
+
+        private double recentInterSum;
+
+        private double treeAverage;
+
+        private boolean treeAverageKnown;
+
+        private boolean previousLowresValid;
+
+        /**
+         * Whether the call measured its frame.
+         */
+        private boolean measured;
+
+        /**
+         * Whether the call started the analysis of its frame.
+         */
+        private boolean analyzed;
+
+        private void save() {
+            copy(WideCore.this.queue, queue);
+            copy(WideCore.this.spare, spare);
+            copy(WideCore.this.plan, plan);
+            rateControl = WideCore.this.rateControl.clone();
+            hrd = WideCore.this.hrd == null ? null : WideCore.this.hrd.clone();
+            appliedBitrate = WideCore.this.appliedBitrate;
+            takenBitrate = 0;
+            keyframeRequestsSeen = WideCore.this.keyframeRequestsSeen;
+            lastPts = WideCore.this.lastPts;
+            submitted = WideCore.this.submitted;
+            framesSinceIdr = WideCore.this.framesSinceIdr;
+            recentInterSum = WideCore.this.recentInterSum;
+            treeAverage = WideCore.this.treeAverage;
+            treeAverageKnown = WideCore.this.treeAverageKnown;
+            previousLowresValid = WideCore.this.previousLowresValid;
+            measured = false;
+            analyzed = false;
+        }
+
+        private void restore() {
+            copy(queue, WideCore.this.queue);
+            copy(spare, WideCore.this.spare);
+            copy(plan, WideCore.this.plan);
+            head = null;
+            WideCore.this.rateControl = rateControl;
+            WideCore.this.hrd = hrd;
+            WideCore.this.appliedBitrate = appliedBitrate;
+            if (takenBitrate > 0) {
+                // a target set since then replaces it
+                pendingBitrate.compareAndSet(0, takenBitrate);
+            }
+            WideCore.this.keyframeRequestsSeen = keyframeRequestsSeen;
+            WideCore.this.lastPts = lastPts;
+            WideCore.this.submitted = submitted;
+            WideCore.this.framesSinceIdr = framesSinceIdr;
+            WideCore.this.recentInterSum = recentInterSum;
+            WideCore.this.treeAverage = treeAverage;
+            WideCore.this.treeAverageKnown = treeAverageKnown;
+            WideCore.this.previousLowresValid = previousLowresValid;
+            if (measured) {
+                swapLowres();
+            }
+            if (analyzed) {
+                analyzer.undo();
+            }
+        }
+
+        private static void copy(List<Entry> from, List<Entry> to) {
+            to.clear();
+            to.addAll(from);
         }
     }
 }

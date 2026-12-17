@@ -106,7 +106,9 @@ class GoodEncoderTest {
         for (var i = 0; i < pictures.size(); i++) {
             good.encode(pictures.get(i), i * 3000L, 3000, TICK, false, sink);
         }
-        good.finish(sink);
+        while (good.finishNext(sink)) {
+            // codes the frames still held
+        }
         return new Coded(packets, recons, good);
     }
 

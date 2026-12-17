@@ -252,6 +252,7 @@ final class RowWavefront {
         var rowBody = body;
         var end = endRow;
         for (var row = nextRow.getAndIncrement(); row < end; row = nextRow.getAndIncrement()) {
+            ParallelBands.checkStop();
             rowBody.run(participant, row);
         }
     }

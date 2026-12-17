@@ -245,12 +245,24 @@ public final class RtEncoder {
     /**
      * The frame buffers: the frame being coded and the references.
      */
-    final FrameBuffer[] buffers = new FrameBuffer[4];
+    final FrameBuffer[] buffers;
 
     /**
      * The reference flags of each frame buffer.
      */
-    private final int[] bufferFlags = new int[4];
+    private final int[] bufferFlags;
+
+    /**
+     * The buffers the references used when the running call started, as a bit mask: they keep their pictures until it
+     * ends, since giving the call up needs them.
+     */
+    private int pinnedBuffers;
+
+    /**
+     * What the running call goes back to when it fails or is interrupted.
+     */
+    private final Checkpoint checkpoint;
+
 
     /**
      * The buffer holding the last frame.
@@ -746,7 +758,7 @@ public final class RtEncoder {
     /**
      * The rate control.
      */
-    final RtRateControl rc;
+    RtRateControl rc;
 
     /**
      * The state of each macroblock row.
@@ -1098,7 +1110,10 @@ public final class RtEncoder {
                 ? Math.min(MAX_AUTOMATIC_THREADS, MediaRuntime.parallelism())
                 : options.threads();
         var limits = options.limits();
-        for (var i = 0; i < 4; i++) {
+        // three references and the new frame, and one more for a call that codes a hidden frame and a shown one
+        buffers = new FrameBuffer[options.lookahead() > 0 && options.alternateReferences() ? 5 : 4];
+        bufferFlags = new int[buffers.length];
+        for (var i = 0; i < buffers.length; i++) {
             buffers[i] = new FrameBuffer(mbCols, mbRows, limits);
         }
         paddedSource = new FrameBuffer(mbCols, mbRows, limits);
@@ -1172,6 +1187,22 @@ public final class RtEncoder {
         lastIdx = 0;
         goldenIdx = 0;
         altIdx = 0;
+        checkpoint = new Checkpoint();
+    }
+
+    /**
+     * Keeps the state before a call that codes one frame, or a hidden frame and a shown one, for {@link #restore()}.
+     */
+    public void save() {
+        pinnedBuffers = 1 << lastIdx | 1 << goldenIdx | 1 << altIdx;
+        checkpoint.save();
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        checkpoint.restore();
     }
 
     /**
@@ -1648,8 +1679,8 @@ public final class RtEncoder {
      * @return the buffer index
      */
     private int freeBuffer() {
-        for (var i = 0; i < 4; i++) {
-            if (bufferFlags[i] == 0) {
+        for (var i = 0; i < buffers.length; i++) {
+            if (bufferFlags[i] == 0 && (pinnedBuffers >> i & 1) == 0) {
                 return i;
             }
         }
@@ -2276,6 +2307,7 @@ public final class RtEncoder {
         if (helpers == 0) {
             try {
                 for (var row = 0; row < mbRows; row++) {
+                    ParallelBands.checkStop();
                     codeRow(coders[0], threadStats[0], row, null);
                     ParallelBands.checkpoint();
                 }
@@ -2344,7 +2376,8 @@ public final class RtEncoder {
      * @param row the macroblock row
      * @param wait how to wait for the row above, or {@code null} on a single thread
      */
-    private void codeRow(RtMbCoder coder, RtStats stats, int row, RowWavefront wait) throws RowWavefront.Aborted {
+    private void codeRow(RtMbCoder coder, RtStats stats, int row, RowWavefront wait)
+            throws RowWavefront.Aborted, InterruptedException {
         var state = rows[row];
         var above = 0;
         for (var col = 0; col < mbCols; col++) {
@@ -2418,7 +2451,7 @@ public final class RtEncoder {
      * Picks the loop filter level of the frame, the search of libvpx's
      * {@code vp8_loopfilter_frame}.
      */
-    private void pickLoopFilterLevel() {
+    private void pickLoopFilterLevel() throws InterruptedException {
         if (good) {
             pickFilterLevelGood();
             return;
@@ -2497,6 +2530,7 @@ public final class RtEncoder {
         }
         if (filter) {
             for (var r = 0; r < mbRows; r++) {
+                ParallelBands.checkStop();
                 filterRow(cur, r, false, filterScratchBytes);
             }
         }
@@ -2519,6 +2553,7 @@ public final class RtEncoder {
         if (helpers == 0) {
             try {
                 for (var row = 0; row < mbRows; row++) {
+                    ParallelBands.checkStop();
                     filterRow(coders[0].filterScratch, row, null);
                 }
             } catch (RowWavefront.Aborted impossible) {
@@ -2662,7 +2697,7 @@ public final class RtEncoder {
      * Searches the loop filter level by filtering the whole luma plane at levels approaching the
      * best by halving steps, libvpx's {@code vp8cx_pick_filter_level}.
      */
-    private void pickFilterLevelFull() {
+    private void pickFilterLevelFull() throws InterruptedException {
         var min = minFilterLevel();
         var max = 63;
         var ssErr = new long[64];
@@ -2708,7 +2743,7 @@ public final class RtEncoder {
      * level of sections rich in intra prediction, libvpx's {@code vp8cx_pick_filter_level} in its
      * second pass.
      */
-    private void pickFilterLevelGood() {
+    private void pickFilterLevelGood() throws InterruptedException {
         if (keyFrame) {
             filterLevel = baseQ * 3 / 8;
         }
@@ -3024,7 +3059,8 @@ public final class RtEncoder {
      * @param level the frame filter level
      * @return the sum of squared errors against the source
      */
-    private long fullFilterError(int level) {
+    private long fullFilterError(int level) throws InterruptedException {
+        ParallelBands.checkStop();
         var scratch = filterScratch;
         System.arraycopy(cur.y, 0, scratch.y, 0, cur.y.length);
         setupFilterLevels(level);
@@ -3188,6 +3224,203 @@ public final class RtEncoder {
             bufferFlags[newIdx] |= FLAG_LAST;
             lastIdx = newIdx;
             currentRefFrames[LAST_FRAME] = frameCount;
+        }
+    }
+
+    /**
+     * The state a frame changes that later frames depend on. The reference pictures need no copy: a frame is coded into
+     * a buffer none of them uses ({@link #pinnedBuffers}).
+     */
+    private final class Checkpoint {
+        private final int[] bufferFlags = new int[buffers.length];
+
+        private final long[] currentRefFrames = new long[4];
+
+        private final byte[] cyclicRefreshMap = new byte[mbs];
+
+        private final byte[] consecZeroLast = new byte[mbs];
+
+        private final byte[] consecZeroLastMvBias = new byte[mbs];
+
+        private final int[] lfMv = new int[(mbRows + 2) * (mbCols + 2)];
+
+        private final byte[] lfRef = new byte[(mbRows + 2) * (mbCols + 2)];
+
+        private final byte[] lfSignBias = new byte[(mbRows + 2) * (mbCols + 2)];
+
+        private final int[] coefProbs = new int[1056];
+
+        private final int[] ymodeProbs = new int[4];
+
+        private final int[] uvModeProbs = new int[3];
+
+        private final int[] mvProbs = new int[38];
+
+        private final int[] lastRefLfDeltas = new int[4];
+
+        private final int[] lastModeLfDeltas = new int[4];
+
+        private final int[] rdThreshMult = new int[RtTables.MAX_MODES];
+
+        private final int[] baseSkipFalseProb = new int[128];
+
+        private final int[] lastSkipFalseProbs = new int[3];
+
+        private final int[] costProbsLast = new int[1056];
+
+        private final int[] costProbsGolden = new int[1056];
+
+        private final int[] costProbsAlt = new int[1056];
+
+        /**
+         * The histogram of the macroblock errors of the last frame, which sets the mode thresholds of the next.
+         */
+        private final int[] errorBins = new int[RtStats.ERROR_BINS];
+
+        private RtRateControl rc;
+
+        private int lastIdx;
+
+        private int goldenIdx;
+
+        private int altIdx;
+
+        private boolean lastFrameKey;
+
+        private long frameCount;
+
+        private int currentLayer;
+
+        private int patternCounter;
+
+        private int cyclicRefreshIndex;
+
+        private int framesSinceGolden;
+
+        private int probIntraCoded;
+
+        private int probLastCoded;
+
+        private int probGfCoded;
+
+        private boolean lfDeltaUpdate;
+
+        private int filterLevel;
+
+        private int zeromvCount;
+
+        private int lastQuantizer;
+
+        private long firstTimeStampEver;
+
+        private long lastTimeStampSeen;
+
+        private long lastEndTimeStampSeen;
+
+        private double refFramerate;
+
+        private boolean goldIsLast;
+
+        private boolean altIsLast;
+
+        private boolean goldIsAlt;
+
+        private void save() {
+            System.arraycopy(RtEncoder.this.bufferFlags, 0, bufferFlags, 0, bufferFlags.length);
+            System.arraycopy(RtEncoder.this.currentRefFrames, 0, currentRefFrames, 0, currentRefFrames.length);
+            System.arraycopy(RtEncoder.this.cyclicRefreshMap, 0, cyclicRefreshMap, 0, cyclicRefreshMap.length);
+            System.arraycopy(RtEncoder.this.consecZeroLast, 0, consecZeroLast, 0, consecZeroLast.length);
+            System.arraycopy(RtEncoder.this.consecZeroLastMvBias, 0, consecZeroLastMvBias, 0, consecZeroLastMvBias.length);
+            System.arraycopy(RtEncoder.this.lfMv, 0, lfMv, 0, lfMv.length);
+            System.arraycopy(RtEncoder.this.lfRef, 0, lfRef, 0, lfRef.length);
+            System.arraycopy(RtEncoder.this.lfSignBias, 0, lfSignBias, 0, lfSignBias.length);
+            System.arraycopy(RtEncoder.this.coefProbs, 0, coefProbs, 0, coefProbs.length);
+            System.arraycopy(RtEncoder.this.ymodeProbs, 0, ymodeProbs, 0, ymodeProbs.length);
+            System.arraycopy(RtEncoder.this.uvModeProbs, 0, uvModeProbs, 0, uvModeProbs.length);
+            System.arraycopy(RtEncoder.this.mvProbs, 0, mvProbs, 0, mvProbs.length);
+            System.arraycopy(RtEncoder.this.lastRefLfDeltas, 0, lastRefLfDeltas, 0, lastRefLfDeltas.length);
+            System.arraycopy(RtEncoder.this.lastModeLfDeltas, 0, lastModeLfDeltas, 0, lastModeLfDeltas.length);
+            System.arraycopy(RtEncoder.this.rdThreshMult, 0, rdThreshMult, 0, rdThreshMult.length);
+            System.arraycopy(RtEncoder.this.baseSkipFalseProb, 0, baseSkipFalseProb, 0, baseSkipFalseProb.length);
+            System.arraycopy(RtEncoder.this.lastSkipFalseProbs, 0, lastSkipFalseProbs, 0, lastSkipFalseProbs.length);
+            System.arraycopy(RtEncoder.this.costProbsLast, 0, costProbsLast, 0, costProbsLast.length);
+            System.arraycopy(RtEncoder.this.costProbsGolden, 0, costProbsGolden, 0, costProbsGolden.length);
+            System.arraycopy(RtEncoder.this.costProbsAlt, 0, costProbsAlt, 0, costProbsAlt.length);
+            System.arraycopy(stats.errorBins, 0, errorBins, 0, errorBins.length);
+            rc = RtEncoder.this.rc.clone();
+            lastIdx = RtEncoder.this.lastIdx;
+            goldenIdx = RtEncoder.this.goldenIdx;
+            altIdx = RtEncoder.this.altIdx;
+            lastFrameKey = RtEncoder.this.lastFrameKey;
+            frameCount = RtEncoder.this.frameCount;
+            currentLayer = RtEncoder.this.currentLayer;
+            patternCounter = RtEncoder.this.patternCounter;
+            cyclicRefreshIndex = RtEncoder.this.cyclicRefreshIndex;
+            framesSinceGolden = RtEncoder.this.framesSinceGolden;
+            probIntraCoded = RtEncoder.this.probIntraCoded;
+            probLastCoded = RtEncoder.this.probLastCoded;
+            probGfCoded = RtEncoder.this.probGfCoded;
+            lfDeltaUpdate = RtEncoder.this.lfDeltaUpdate;
+            filterLevel = RtEncoder.this.filterLevel;
+            zeromvCount = RtEncoder.this.zeromvCount;
+            lastQuantizer = RtEncoder.this.lastQuantizer;
+            firstTimeStampEver = RtEncoder.this.firstTimeStampEver;
+            lastTimeStampSeen = RtEncoder.this.lastTimeStampSeen;
+            lastEndTimeStampSeen = RtEncoder.this.lastEndTimeStampSeen;
+            refFramerate = RtEncoder.this.refFramerate;
+            goldIsLast = RtEncoder.this.goldIsLast;
+            altIsLast = RtEncoder.this.altIsLast;
+            goldIsAlt = RtEncoder.this.goldIsAlt;
+        }
+
+        private void restore() {
+            System.arraycopy(bufferFlags, 0, RtEncoder.this.bufferFlags, 0, bufferFlags.length);
+            System.arraycopy(currentRefFrames, 0, RtEncoder.this.currentRefFrames, 0, currentRefFrames.length);
+            System.arraycopy(cyclicRefreshMap, 0, RtEncoder.this.cyclicRefreshMap, 0, cyclicRefreshMap.length);
+            System.arraycopy(consecZeroLast, 0, RtEncoder.this.consecZeroLast, 0, consecZeroLast.length);
+            System.arraycopy(consecZeroLastMvBias, 0, RtEncoder.this.consecZeroLastMvBias, 0, consecZeroLastMvBias.length);
+            System.arraycopy(lfMv, 0, RtEncoder.this.lfMv, 0, lfMv.length);
+            System.arraycopy(lfRef, 0, RtEncoder.this.lfRef, 0, lfRef.length);
+            System.arraycopy(lfSignBias, 0, RtEncoder.this.lfSignBias, 0, lfSignBias.length);
+            System.arraycopy(coefProbs, 0, RtEncoder.this.coefProbs, 0, coefProbs.length);
+            System.arraycopy(ymodeProbs, 0, RtEncoder.this.ymodeProbs, 0, ymodeProbs.length);
+            System.arraycopy(uvModeProbs, 0, RtEncoder.this.uvModeProbs, 0, uvModeProbs.length);
+            System.arraycopy(mvProbs, 0, RtEncoder.this.mvProbs, 0, mvProbs.length);
+            System.arraycopy(lastRefLfDeltas, 0, RtEncoder.this.lastRefLfDeltas, 0, lastRefLfDeltas.length);
+            System.arraycopy(lastModeLfDeltas, 0, RtEncoder.this.lastModeLfDeltas, 0, lastModeLfDeltas.length);
+            System.arraycopy(rdThreshMult, 0, RtEncoder.this.rdThreshMult, 0, rdThreshMult.length);
+            System.arraycopy(baseSkipFalseProb, 0, RtEncoder.this.baseSkipFalseProb, 0, baseSkipFalseProb.length);
+            System.arraycopy(lastSkipFalseProbs, 0, RtEncoder.this.lastSkipFalseProbs, 0, lastSkipFalseProbs.length);
+            System.arraycopy(costProbsLast, 0, RtEncoder.this.costProbsLast, 0, costProbsLast.length);
+            System.arraycopy(costProbsGolden, 0, RtEncoder.this.costProbsGolden, 0, costProbsGolden.length);
+            System.arraycopy(costProbsAlt, 0, RtEncoder.this.costProbsAlt, 0, costProbsAlt.length);
+            System.arraycopy(errorBins, 0, stats.errorBins, 0, errorBins.length);
+            RtEncoder.this.rc = rc;
+            mvCostsDirty = true;
+            packedFrame = null;
+            RtEncoder.this.lastIdx = lastIdx;
+            RtEncoder.this.goldenIdx = goldenIdx;
+            RtEncoder.this.altIdx = altIdx;
+            RtEncoder.this.lastFrameKey = lastFrameKey;
+            RtEncoder.this.frameCount = frameCount;
+            RtEncoder.this.currentLayer = currentLayer;
+            RtEncoder.this.patternCounter = patternCounter;
+            RtEncoder.this.cyclicRefreshIndex = cyclicRefreshIndex;
+            RtEncoder.this.framesSinceGolden = framesSinceGolden;
+            RtEncoder.this.probIntraCoded = probIntraCoded;
+            RtEncoder.this.probLastCoded = probLastCoded;
+            RtEncoder.this.probGfCoded = probGfCoded;
+            RtEncoder.this.lfDeltaUpdate = lfDeltaUpdate;
+            RtEncoder.this.filterLevel = filterLevel;
+            RtEncoder.this.zeromvCount = zeromvCount;
+            RtEncoder.this.lastQuantizer = lastQuantizer;
+            RtEncoder.this.firstTimeStampEver = firstTimeStampEver;
+            RtEncoder.this.lastTimeStampSeen = lastTimeStampSeen;
+            RtEncoder.this.lastEndTimeStampSeen = lastEndTimeStampSeen;
+            RtEncoder.this.refFramerate = refFramerate;
+            RtEncoder.this.goldIsLast = goldIsLast;
+            RtEncoder.this.altIsLast = altIsLast;
+            RtEncoder.this.goldIsAlt = goldIsAlt;
         }
     }
 }

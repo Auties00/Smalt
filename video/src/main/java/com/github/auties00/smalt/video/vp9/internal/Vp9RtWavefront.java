@@ -132,6 +132,7 @@ final class Vp9RtWavefront {
         if (helpers == 0) {
             try {
                 for (var job = 0; job < rows; job++) {
+                    ParallelBands.checkStop();
                     enc.codeRow(coders[0], job % tiles, job / tiles, null);
                     ParallelBands.checkpoint();
                 }
@@ -185,6 +186,7 @@ final class Vp9RtWavefront {
         var count = jobs;
         for (var job = nextJob.getAndIncrement(); job < count; job = nextJob.getAndIncrement()) {
             var row = job / tiles;
+            ParallelBands.checkStop();
             enc.codeRow(coder, job % tiles, row, this);
             if (filter && tilesDone.incrementAndGet(row) == tiles) {
                 filterReady(participant, row - 1);

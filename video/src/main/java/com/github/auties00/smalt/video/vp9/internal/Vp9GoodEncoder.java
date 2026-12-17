@@ -136,7 +136,7 @@ public final class Vp9GoodEncoder {
     /**
      * The rate control.
      */
-    private final Vp9GoodRateControl rc;
+    private Vp9GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -207,6 +207,26 @@ public final class Vp9GoodEncoder {
      * Whether the last shown frame was a key frame.
      */
     private boolean lastKey;
+
+    private Vp9GoodRateControl savedRc;
+
+    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+
+    private final ArrayDeque<Vp9EncPicture> savedFree = new ArrayDeque<>();
+
+    private final byte[][] savedHidden = new byte[8][];
+
+    private final int[] savedHiddenSizes = new int[8];
+
+    private int savedHiddenCount;
+
+    private int savedShowIdx;
+
+    private int savedPushed;
+
+    private int savedLastQindex;
+
+    private boolean savedLastKey;
 
     /**
      * Creates the loop of a picture format.
@@ -326,6 +346,46 @@ public final class Vp9GoodEncoder {
     }
 
     /**
+     * Keeps the state before one {@code encode} or {@link #finishNext}, for {@link #restore()}.
+     */
+    public void save() {
+        enc.save();
+        analyzer.save();
+        savedRc = rc.clone();
+        savedQueue.clear();
+        savedQueue.addAll(queue);
+        savedFree.clear();
+        savedFree.addAll(free);
+        System.arraycopy(hidden, 0, savedHidden, 0, hidden.length);
+        System.arraycopy(hiddenSizes, 0, savedHiddenSizes, 0, hiddenSizes.length);
+        savedHiddenCount = hiddenCount;
+        savedShowIdx = showIdx;
+        savedPushed = pushed;
+        savedLastQindex = lastQindex;
+        savedLastKey = lastKey;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        enc.restore();
+        analyzer.restore();
+        rc = savedRc;
+        queue.clear();
+        queue.addAll(savedQueue);
+        free.clear();
+        free.addAll(savedFree);
+        System.arraycopy(savedHidden, 0, hidden, 0, hidden.length);
+        System.arraycopy(savedHiddenSizes, 0, hiddenSizes, 0, hiddenSizes.length);
+        hiddenCount = savedHiddenCount;
+        showIdx = savedShowIdx;
+        pushed = savedPushed;
+        lastQindex = savedLastQindex;
+        lastKey = savedLastKey;
+    }
+
+    /**
      * Adds an 8-bit picture to the lookahead and codes the frames it lets out.
      *
      * @param picture the picture, of the loop's size and chroma format, or 4:4:4 for 4:4:0; it
@@ -399,15 +459,19 @@ public final class Vp9GoodEncoder {
     }
 
     /**
-     * Codes every picture left in the lookahead.
+     * Codes the next frame, hidden or shown, of the pictures still held at the end of the stream.
      *
-     * @param output the receiver of the packets
+     * @param output receives the packet a shown frame completes
+     * @return whether a frame was coded, {@code false} when no picture is left
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
+    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output) throws InterruptedException {
         rc.finishStats();
-        while (!queue.isEmpty()) {
-            codeNext(output);
+        if (queue.isEmpty()) {
+            return false;
         }
+        codeNext(output);
+        return true;
     }
 
     /**

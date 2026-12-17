@@ -25,7 +25,7 @@ package com.github.auties00.smalt.video.vp8.internal;
  * stream's recent quantizer when they fit ({@link #ambientKeyFrameQ(int)}), and frames are dropped
  * only when the buffer is empty, never by libvpx's water-mark decimation.
  */
-final class RtRateControl {
+final class RtRateControl implements Cloneable {
     /**
      * The smallest rate correction factor.
      */
@@ -224,12 +224,12 @@ final class RtRateControl {
     /**
      * The last quantizer index of key frames ({@code [0]}) and inter frames ({@code [1]}).
      */
-    final int[] lastQ = new int[2];
+    int[] lastQ = new int[2];
 
     /**
      * The number of macroblocks coded from each reference in the last frame of the layer.
      */
-    final int[] refFrameUsage = new int[4];
+    int[] refFrameUsage = new int[4];
 
     /**
      * The average bits per frame the target bandwidth allows.
@@ -274,7 +274,7 @@ final class RtRateControl {
     /**
      * The distances between the last key frames.
      */
-    private final int[] priorKeyFrameDistance = new int[KEY_FRAME_CONTEXT];
+    private int[] priorKeyFrameDistance = new int[KEY_FRAME_CONTEXT];
 
     /**
      * The target size of the current frame, in bits.
@@ -331,7 +331,7 @@ final class RtRateControl {
     /**
      * The saved state of each temporal layer.
      */
-    private final LayerContext[] layerContexts;
+    private LayerContext[] layerContexts;
 
     /**
      * Creates the rate control of a stream.
@@ -346,6 +346,26 @@ final class RtRateControl {
             layerContexts[i] = new LayerContext();
         }
     }
+    /**
+     * {@return an independent copy of the rate control's state, to go back to when a frame is given up}
+     */
+    @Override
+    protected RtRateControl clone() {
+        try {
+            var copy = (RtRateControl) super.clone();
+            copy.lastQ = lastQ.clone();
+            copy.refFrameUsage = refFrameUsage.clone();
+            copy.priorKeyFrameDistance = priorKeyFrameDistance.clone();
+            copy.layerContexts = layerContexts == null ? null : layerContexts.clone();
+            for (var i = 0; copy.layerContexts != null && i < layerContexts.length; i++) {
+                copy.layerContexts[i] = layerContexts[i] == null ? null : layerContexts[i].clone();
+            }
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
 
     /**
      * Sets the frame rate and recomputes the per-frame bandwidth, libvpx's
@@ -1208,7 +1228,7 @@ final class RtRateControl {
     /**
      * Holds the rate control state of one temporal layer, libvpx's {@code LAYER_CONTEXT}.
      */
-    static final class LayerContext {
+    static final class LayerContext implements Cloneable {
         /**
          * The layer's frame rate.
          */
@@ -1337,12 +1357,23 @@ final class RtRateControl {
         /**
          * The layer's last reference usage counts.
          */
-        final int[] refFrameUsage = new int[4];
+        int[] refFrameUsage = new int[4];
 
         /**
          * Creates an empty context.
          */
         LayerContext() {
+        }
+
+        @Override
+        protected LayerContext clone() {
+            try {
+                var copy = (LayerContext) super.clone();
+                copy.refFrameUsage = refFrameUsage.clone();
+                return copy;
+            } catch (CloneNotSupportedException impossible) {
+                throw new AssertionError(impossible);
+            }
         }
     }
 }

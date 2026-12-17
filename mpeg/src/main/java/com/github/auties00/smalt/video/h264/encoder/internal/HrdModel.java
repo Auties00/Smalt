@@ -38,7 +38,7 @@ import java.util.Arrays;
  *
  * <p>Instances are not thread-safe.
  */
-final class HrdModel {
+final class HrdModel implements Cloneable {
     /**
      * The length in bits of {@code initial_cpb_removal_delay} and its offset.
      */
@@ -240,6 +240,20 @@ final class HrdModel {
         writer.write(REMOVAL_DELAY_BITS - 1, 5);
         writer.write(OUTPUT_DELAY_BITS - 1, 5);
         writer.write(0, 5);
+    }
+
+    /**
+     * {@return a copy of the buffer's state, to go back to when the access unit being coded is given up}
+     *
+     * <p>The copy shares the scratch buffers, so only one of the two may be in use.
+     */
+    @Override
+    protected HrdModel clone() {
+        try {
+            return (HrdModel) super.clone();
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**
