@@ -72,6 +72,59 @@ final class PulseDevices {
     }
 
     /**
+     * Returns whether a name is that of a default device, which the server may change.
+     *
+     * @param name the name of a sink or source
+     * @return whether it is {@link Pulse#DEFAULT_SINK}, {@link Pulse#DEFAULT_SOURCE} or {@link Pulse#DEFAULT_MONITOR}
+     */
+    static boolean isDefault(String name) {
+        return name.equals(Pulse.DEFAULT_SINK) || name.equals(Pulse.DEFAULT_SOURCE) || name.equals(Pulse.DEFAULT_MONITOR);
+    }
+
+    /**
+     * Returns whether the server has a sink or source.
+     *
+     * @param snapshot the server's devices
+     * @param sink whether the name is a sink's rather than a source's
+     * @param name the server's name of the device
+     * @return whether the server lists it
+     */
+    static boolean lists(PulseServer.Snapshot snapshot, boolean sink, String name) {
+        return find(snapshot, sink, name) != null;
+    }
+
+    private static PulseServer.Device find(PulseServer.Snapshot snapshot, boolean sink, String name) {
+        return (sink ? snapshot.sinks() : snapshot.sources()).stream().filter(device -> device.name().equals(name)).findFirst().orElse(null);
+    }
+
+    /**
+     * Returns whether a stream is on the device it was opened for.
+     *
+     * <p>A named device is served by itself, by a filter of it that the server moved the stream to, and by a
+     * smart filter, which PipeWire's session manager places between a stream and its target. The monitor of the
+     * default sink may become that of another sink, but not a microphone; the default sink or source may become
+     * any other.
+     *
+     * @param snapshot the server's devices
+     * @param playback whether the stream plays
+     * @param connected the name of the sink or source the stream is connected to, or {@code null} when the
+     * server did not say, which is accepted
+     * @param target the name the stream was opened with
+     * @return whether the stream may go on
+     */
+    static boolean serves(PulseServer.Snapshot snapshot, boolean playback, String connected, String target) {
+        if (connected == null || connected.equals(target) || target.equals(Pulse.DEFAULT_SINK) || target.equals(Pulse.DEFAULT_SOURCE)) {
+            return true;
+        }
+        var device = find(snapshot, playback, connected);
+        if (device == null) {
+            return false;
+        }
+        return target.equals(Pulse.DEFAULT_MONITOR) ? device.monitor() != null
+                : target.equals(device.master()) || device.smartFilter();
+    }
+
+    /**
      * Returns the server's name of a sound-server device.
      *
      * @param id the identifier, which {@link #owns(String)}

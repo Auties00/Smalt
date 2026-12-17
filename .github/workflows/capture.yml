@@ -292,6 +292,20 @@ jobs:
             echo "::warning::WirePlumber publishes no node of the loopback camera; the PipeWire camera test will skip"
             tail -n 40 "$RUNNER_TEMP/wireplumber.log" "$RUNNER_TEMP/pipewire.log" || true
           fi
+          # PipeWire's PulseAudio server on this session's daemon, with a null sink as its default, for the sound server
+          # test that runs on it too. Only the configuration is taken from its package, which would replace PulseAudio.
+          (cd "$RUNNER_TEMP" && apt-get download -q pipewire-pulse && dpkg -x pipewire-pulse_*.deb pipewire-pulse)
+          nohup pipewire -c "$RUNNER_TEMP/pipewire-pulse/usr/share/pipewire/pipewire-pulse.conf" \
+            > "$RUNNER_TEMP/pipewire-pulse.log" 2>&1 &
+          for _ in $(seq 1 50); do test -S "$runtime/pulse/native" && break; sleep 0.2; done
+          (
+            export PULSE_SERVER="unix:$runtime/pulse/native"
+            timeout 20 pactl load-module module-null-sink sink_name=smalt sink_properties=device.description=Smalt
+            timeout 20 pactl set-default-sink smalt
+            timeout 20 pactl set-default-source smalt.monitor
+            timeout 20 pactl info
+          )
+          echo "SMALT_TEST_PIPEWIRE_PULSE=unix:$runtime/pulse/native" >> "$GITHUB_ENV"
           nohup gst-launch-1.0 -q videotestsrc is-live=true pattern=solid-color foreground-color=0xff00ff00 \
             ! video/x-raw,format=BGRx,width=1280,height=720,framerate=30/1 \
             ! pipewiresink mode=provide client-name=smalt-test stream-properties="props,node.name=smalt-test" \
@@ -501,7 +515,7 @@ jobs:
         shell: bash
         run: |
           for log in source-dmabuf source-zero source-both source-tiled source-resize gst-fallback mutter mutter-cast portal \
-            wireplumber; do
+            pipewire-pulse wireplumber; do
             echo "--- $log"
             tail -n 40 "$RUNNER_TEMP/$log.log" || true
           done
@@ -521,6 +535,15 @@ jobs:
           name: outcomes-${{ env.SMALT_SKIP_JOB }}${{ env.SMALT_ATTEMPT }}
           path: target/outcomes-*.tsv
           retention-days: 14
+
+      # In a JVM of its own: libpulse connects to the server PULSE_SERVER names, which the tests above left to PulseAudio.
+      - name: Sessions of named devices on PipeWire's sound server
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && runner.os == 'Linux' && inputs.tests == '' }}
+        shell: bash
+        run: |
+          PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
+            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false
 
       # Last, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
       - name: Process tap with the permission never answered
@@ -546,6 +569,7 @@ jobs:
             ${{ runner.temp }}/sway.log
             ${{ runner.temp }}/pipewire.log
             ${{ runner.temp }}/wireplumber.log
+            ${{ runner.temp }}/pipewire-pulse.log
             ${{ runner.temp }}/gst.log
             ${{ runner.temp }}/portal.log
           retention-days: 14
