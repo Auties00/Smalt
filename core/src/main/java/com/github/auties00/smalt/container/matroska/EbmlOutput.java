@@ -2,10 +2,9 @@ package com.github.auties00.smalt.container.matroska;
 
 import com.github.auties00.smalt.internal.tags.Ebml;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
-import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.internal.io.CallOutput;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -126,8 +125,23 @@ final class EbmlOutput {
      *
      * @param sink the destination, written from its position
      */
-    void writeTo(MediaSink sink) throws IOException, InterruptedException {
-        sink.write(ByteBuffer.wrap(buffer, 0, size));
+    void writeTo(CallOutput sink) throws IOException {
+        sink.write(buffer, 0, size);
+    }
+
+    /**
+     * Returns what brings the bytes back that are written now, when no element is open.
+     *
+     * @return discards what was written since, and writes the bytes again that were reset
+     */
+    Runnable undo() {
+        var content = Arrays.copyOf(buffer, size);
+        return () -> {
+            System.arraycopy(content, 0, buffer, 0, content.length);
+            size = content.length;
+            depth = 0;
+            markCount = 0;
+        };
     }
 
     /**

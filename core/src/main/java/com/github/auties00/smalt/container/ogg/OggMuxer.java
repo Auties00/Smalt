@@ -7,6 +7,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.OpusHeader;
 import com.github.auties00.smalt.internal.header.XiphLacing;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -150,7 +151,7 @@ public final class OggMuxer implements Muxer {
     /**
      * The destination.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The configuration.
@@ -271,7 +272,7 @@ public final class OggMuxer implements Muxer {
      * @param options the configuration
      */
     public OggMuxer(MediaSink output, OggMuxerOptions options) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.options = Objects.requireNonNull(options, "options");
         this.streams = new LinkedHashMap<>();
         this.allStreams = new LinkedHashMap<>();
@@ -492,6 +493,15 @@ public final class OggMuxer implements Muxer {
     @Override
     public void setTags(MediaTags tags) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
+        output.begin();
+        try {
+            tag(tags);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void tag(MediaTags tags) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet of a link");
@@ -529,6 +539,16 @@ public final class OggMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         var stream = streams.get(packet.trackId());
@@ -604,6 +624,16 @@ public final class OggMuxer implements Muxer {
     @Override
     public void updateCodecConfig(int trackId, byte[] config)
             throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            configure(trackId, config);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void configure(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(config, "config");
         checkOpen();
         var stream = allStreams.get(trackId);
@@ -639,6 +669,49 @@ public final class OggMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        var nextSerial = this.nextSerial;
+        var serialChosen = this.serialChosen;
+        var links = this.links;
+        var linkStart = this.linkStart;
+        var skeletonSerial = this.skeletonSerial;
+        var skeletonSequence = this.skeletonSequence;
+        var fisheadOffset = this.fisheadOffset;
+        var fisheadPage = this.fisheadPage;
+        var contentOffset = this.contentOffset;
+        var fishead = fisheadPage != null ? fisheadPage.clone() : null;
+        var open = new LinkedHashMap<>(streams);
+        var undone = streams.values().stream().map(StreamWriter::undo).toList();
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+            this.nextSerial = nextSerial;
+            this.serialChosen = serialChosen;
+            this.links = links;
+            this.linkStart = linkStart;
+            this.skeletonSerial = skeletonSerial;
+            this.skeletonSequence = skeletonSequence;
+            this.fisheadOffset = fisheadOffset;
+            this.fisheadPage = fisheadPage;
+            this.contentOffset = contentOffset;
+            if (fishead != null) {
+                System.arraycopy(fishead, 0, fisheadPage, 0, fishead.length);
+            }
+            streams.clear();
+            streams.putAll(open);
+            undone.forEach(Runnable::run);
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         checkOpen();
         if (!streams.isEmpty() || links == 0) {
             start();
@@ -661,19 +734,24 @@ public final class OggMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void startLink() throws IOException, MediaException.CapacityExceeded, InterruptedException {
-        checkOpen();
-        if (streams.isEmpty()) {
-            throw new IllegalStateException("the current link has no track");
+        output.begin();
+        try {
+            checkOpen();
+            if (streams.isEmpty()) {
+                throw new IllegalStateException("the current link has no track");
+            }
+            start();
+            endLink();
+        } finally {
+            output.end();
         }
-        start();
-        endLink();
     }
 
     /**
      * Writes the end-of-stream pages of the current link, completes its Skeleton {@code fishead} and makes the next
      * tracks declared start a new link.
      */
-    private void endLink() throws IOException, InterruptedException {
+    private void endLink() throws IOException {
         for (var stream : streams.values()) {
             stream.end();
         }
@@ -700,6 +778,7 @@ public final class OggMuxer implements Muxer {
     @Override
     public void close() {
         closed = true;
+        output.close();
     }
 
     /**
@@ -719,9 +798,8 @@ public final class OggMuxer implements Muxer {
      * @throws IllegalStateException if no track was declared
      * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void start() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void start() throws IOException, MediaException.CapacityExceeded {
         if (started) {
             return;
         }
@@ -847,9 +925,8 @@ public final class OggMuxer implements Muxer {
      * @param offset the index of the first byte
      * @param length the number of bytes
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void write(byte[] bytes, int offset, int length) throws IOException, InterruptedException {
+    private void write(byte[] bytes, int offset, int length) throws IOException {
         output.write(bytes, offset, length);
     }
 
@@ -859,7 +936,7 @@ public final class OggMuxer implements Muxer {
      * @param original the stream's comment header
      * @return the header packet
      */
-    private byte[] vorbisTags(byte[] original) throws IOException, InterruptedException {
+    private byte[] vorbisTags(byte[] original) throws IOException {
         if (tags == null) {
             return original;
         }
@@ -883,7 +960,7 @@ public final class OggMuxer implements Muxer {
      *
      * @return the header packet
      */
-    private byte[] tags() throws IOException, InterruptedException {
+    private byte[] tags() throws IOException {
         return prefixed("OpusTags".getBytes(StandardCharsets.US_ASCII), commentBlock(options.vendor()));
     }
 
@@ -909,7 +986,7 @@ public final class OggMuxer implements Muxer {
      * @param vendorString the vendor string
      * @return the block
      */
-    private byte[] commentBlock(String vendorString) throws IOException, InterruptedException {
+    private byte[] commentBlock(String vendorString) throws IOException {
         if (tags != null) {
             var merged = tags.toBuilder();
             for (var entry : options.comments().entrySet()) {
@@ -1266,7 +1343,7 @@ public final class OggMuxer implements Muxer {
          * @throws IOException if rewriting the output fails
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private void rewriteStreamInfo(byte[] config) throws IOException, InterruptedException {
+        private void rewriteStreamInfo(byte[] config) throws IOException {
             var body = FLAC_STREAMINFO_OFFSET + 4;
             System.arraycopy(config, 8, head, body, FLAC_STREAMINFO_SIZE);
             if (headPage == null) {
@@ -1289,7 +1366,7 @@ public final class OggMuxer implements Muxer {
          * @throws MediaException.CapacityExceeded if the comment block exceeds the 16 MiB a block holds
          * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
-        private List<byte[]> flacHeaders() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        private List<byte[]> flacHeaders() throws IOException, MediaException.CapacityExceeded {
             var body = flacComment;
             if (tags != null || body == null) {
                 var opusTags = tags();
@@ -1341,8 +1418,7 @@ public final class OggMuxer implements Muxer {
          * @param first whether the stream is the first of its kind in the link, whose role is {@code main}
          * @return the packet
          */
-        private byte[] fisbone(boolean first) throws IOException, MediaException.CapacityExceeded,
-                InterruptedException {
+        private byte[] fisbone(boolean first) throws IOException, MediaException.CapacityExceeded {
             var codec = track.codec();
             var kind = track instanceof VideoTrack ? "video" : "audio";
             var fields = new StringBuilder();
@@ -1383,7 +1459,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the beginning-of-stream page holding the identification header.
          */
-        private void writeHead() throws IOException, InterruptedException {
+        private void writeHead() throws IOException {
             appendPacket(head);
             var page = buildPage(OggPageReader.FLAG_BOS, 0);
             if (flacParameters != null && output.isSeekable()) {
@@ -1396,7 +1472,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the comment header, finishing its last page.
          */
-        private void writeTags() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        private void writeTags() throws IOException, MediaException.CapacityExceeded {
             if (flacParameters != null) {
                 var packets = flacHeaders();
                 for (var index = 0; index < packets.size(); index++) {
@@ -1435,7 +1511,7 @@ public final class OggMuxer implements Muxer {
          * @param packet the header
          * @param finish whether to complete the page the header ends on
          */
-        private void writeContinued(byte[] packet, boolean finish) throws IOException, InterruptedException {
+        private void writeContinued(byte[] packet, boolean finish) throws IOException {
             var offset = 0;
             while (true) {
                 offset = appendSegments(packet, offset);
@@ -1455,7 +1531,7 @@ public final class OggMuxer implements Muxer {
          * @param packet the audio packet
          * @param samples its coded duration in granule units
          */
-        private void add(Packet packet, long samples) throws IOException, InterruptedException {
+        private void add(Packet packet, long samples) throws IOException {
             var data = packet.data();
             var offset = 0;
             while (true) {
@@ -1547,7 +1623,7 @@ public final class OggMuxer implements Muxer {
          *
          * @param page the buffer holding it
          */
-        private void writeBuilt(byte[] page) throws IOException, InterruptedException {
+        private void writeBuilt(byte[] page) throws IOException {
             write(page, builtStart, builtLength);
         }
 
@@ -1556,7 +1632,7 @@ public final class OggMuxer implements Muxer {
          *
          * @param pageGranule the granule position of the page, {@code -1} when no packet completes on it
          */
-        private void flush(long pageGranule) throws IOException, InterruptedException {
+        private void flush(long pageGranule) throws IOException {
             var page = buildPage(0, pageGranule);
             if (pending != null) {
                 write(pending, pendingStart, pendingLength);
@@ -1576,7 +1652,7 @@ public final class OggMuxer implements Muxer {
         /**
          * Writes the final page with the end-of-stream flag and the trimmed granule position.
          */
-        private void end() throws IOException, InterruptedException {
+        private void end() throws IOException {
             if (segments > 0 || pagePackets > 0) {
                 flush(encodedGranule);
             }
@@ -1605,6 +1681,56 @@ public final class OggMuxer implements Muxer {
             seal(pending, pendingStart, pendingLength);
             write(pending, pendingStart, pendingLength);
             pending = null;
+        }
+
+        /**
+         * Returns what takes the end of the stream back: the pages it seals, and where they lie.
+         */
+        private Runnable undo() {
+            var headOffset = this.headOffset;
+            var headPage = this.headPage;
+            var serial = this.serial;
+            var sequence = this.sequence;
+            var current = this.current;
+            var segments = this.segments;
+            var bodyLength = this.bodyLength;
+            var continued = this.continued;
+            var pagePackets = this.pagePackets;
+            var pageSamples = this.pageSamples;
+            var previousGranule = this.previousGranule;
+            var granuleBeforePending = this.granuleBeforePending;
+            var pending = this.pending;
+            var pendingStart = this.pendingStart;
+            var pendingLength = this.pendingLength;
+            var builtStart = this.builtStart;
+            var builtLength = this.builtLength;
+            var lacing = this.lacing.clone();
+            var pages = this.pages.clone();
+            var contents = new byte[][]{pages[0].clone(), pages[1].clone()};
+            return () -> {
+                this.headOffset = headOffset;
+                this.headPage = headPage;
+                this.serial = serial;
+                this.sequence = sequence;
+                this.current = current;
+                this.segments = segments;
+                this.bodyLength = bodyLength;
+                this.continued = continued;
+                this.pagePackets = pagePackets;
+                this.pageSamples = pageSamples;
+                this.previousGranule = previousGranule;
+                this.granuleBeforePending = granuleBeforePending;
+                this.pending = pending;
+                this.pendingStart = pendingStart;
+                this.pendingLength = pendingLength;
+                this.builtStart = builtStart;
+                this.builtLength = builtLength;
+                System.arraycopy(lacing, 0, this.lacing, 0, lacing.length);
+                System.arraycopy(pages, 0, this.pages, 0, pages.length);
+                for (var index = 0; index < pages.length; index++) {
+                    System.arraycopy(contents[index], 0, pages[index], 0, contents[index].length);
+                }
+            };
         }
 
         /**
