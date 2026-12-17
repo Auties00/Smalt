@@ -91,7 +91,7 @@ public final class IcoEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, IcoEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -155,7 +155,7 @@ public final class IcoEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(List<? extends Picture> pictures, IcoEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -222,7 +222,7 @@ public final class IcoEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of a picture does not fit one Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encodeCursor(List<? extends Picture> pictures, List<IcoEntry.Hotspot> hotspots,
                                     IcoEncoderOptions options, MediaSink sink)

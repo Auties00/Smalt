@@ -223,7 +223,7 @@ public final class WebpAnimationEncoder {
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");

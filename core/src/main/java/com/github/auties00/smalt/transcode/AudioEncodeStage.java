@@ -211,7 +211,7 @@ final class AudioEncodeStage implements Stage {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the codec cannot be decoded or encoded
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     AudioEncodeStage(AudioTrack source, Codec codec, AudioTranscodeOptions options, Timing timing, int outputId,
                      OutputMuxer output, MediaLimits limits, long startMicros, long endMicros) throws IOException,
@@ -405,7 +405,7 @@ final class AudioEncodeStage implements Stage {
      * @throws UnsupportedOperationException if the demuxer cannot seek
      * @throws IOException if writing the sink fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     AudioStreamDecoder.Timing measure(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
         return AudioStreamDecoder.measure(demuxer, source, decoderOptions);
@@ -437,7 +437,7 @@ final class AudioEncodeStage implements Stage {
      * @throws IllegalArgumentException if the encoder's sampling rate is below 8 kHz
      * @throws IOException if writing the sink fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      * @throws Cancellation.Canceled if cancellation was requested
      */
     void normalize(Demuxer demuxer, LoudnessNormalization normalization, Cancellation cancellation)

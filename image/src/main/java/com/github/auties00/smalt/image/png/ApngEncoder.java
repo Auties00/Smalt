@@ -390,7 +390,7 @@ public final class ApngEncoder {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {

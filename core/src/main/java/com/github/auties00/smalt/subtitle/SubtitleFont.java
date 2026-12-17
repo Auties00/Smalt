@@ -127,7 +127,7 @@ public final class SubtitleFont {
      * @throws MediaException.Unsupported if its PostScript outlines use charstrings other than Type 2
      * @throws MediaException.LimitExceeded if the font exceeds the {@linkplain MediaLimits#defaults() default limits}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static SubtitleFont read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, MediaLimits.DEFAULT);
@@ -146,7 +146,7 @@ public final class SubtitleFont {
      * @throws MediaException.LimitExceeded if the source is longer than {@link MediaLimits#maxBytes()} or the font
      * exceeds another limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static SubtitleFont read(MediaSource source, MediaLimits limits) throws IOException, MediaException,
             InterruptedException {

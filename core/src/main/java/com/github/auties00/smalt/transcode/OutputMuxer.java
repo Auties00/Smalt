@@ -149,7 +149,7 @@ final class OutputMuxer implements AutoCloseable {
      * @throws IllegalStateException if the track was already declared
      * @throws IOException if writing the sink fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void declare(Track track) throws IOException, MediaException, InterruptedException {
         var index = track.id() - 1;
@@ -210,7 +210,7 @@ final class OutputMuxer implements AutoCloseable {
      * @throws MediaException.LimitExceeded if more than {@link MediaLimits#maxBytes()} bytes are held
      * before every track is declared
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -252,7 +252,7 @@ final class OutputMuxer implements AutoCloseable {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {

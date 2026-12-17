@@ -566,7 +566,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public MatroskaDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -584,7 +584,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public MatroskaDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -603,7 +603,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if opening or reading a file fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #open(Path, DemuxerOptions)
      */
     public static MatroskaDemuxer open(Path file) throws IOException, MediaException, InterruptedException {
@@ -626,7 +626,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.MissingKey if a track is encrypted and the options give no decryption key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MatroskaDemuxer open(Path file, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1796,7 +1796,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @throws MediaException.LimitExceeded if the parts of a virtual timeline read more than four times the size of
      * its segments, and more than {@link MediaLimits#maxBytes()}, since the demuxer was created or last sought, as an
      * edition of many short chapters can make them
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
@@ -1890,7 +1890,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * {@link PacketFlag#DISCARD}, as when the part is reached by reading, and a time before the timeline restarts
      * it, the packets then being those a read from the start returns.
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

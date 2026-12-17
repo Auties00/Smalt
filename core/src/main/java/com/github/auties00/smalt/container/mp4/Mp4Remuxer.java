@@ -268,7 +268,7 @@ public final class Mp4Remuxer {
      * @param input the input; not closed
      * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
      * @throws IOException if reading the input fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static boolean isFastStart(MediaSource input) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "input");

@@ -124,7 +124,7 @@ public final class ImageMetadataEditor {
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void apply(MediaSource source, MediaSink sink, ImageMetadataEdit edit)
             throws IOException, MediaException, InterruptedException {
@@ -154,7 +154,7 @@ public final class ImageMetadataEditor {
      * @throws MediaException.LimitExceeded if an item exceeds a limit of the format or of the
      *                                      edit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void apply(Path file, ImageMetadataEdit edit)
             throws IOException, MediaException, InterruptedException {

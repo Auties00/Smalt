@@ -118,7 +118,7 @@ public final class AvifEncoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, AvifEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -211,7 +211,7 @@ public final class AvifEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(List<? extends Picture> pictures, AvifEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -319,7 +319,7 @@ public final class AvifEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
                               AvifEncoderOptions gainMapOptions, MediaSink sink)

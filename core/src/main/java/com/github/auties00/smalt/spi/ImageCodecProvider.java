@@ -212,7 +212,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default Optional<AnimationReader> openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -240,7 +240,7 @@ public interface ImageCodecProvider {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     default Optional<PageReader> openPages(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {

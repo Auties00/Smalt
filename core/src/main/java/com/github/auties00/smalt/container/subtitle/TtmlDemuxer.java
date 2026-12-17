@@ -54,7 +54,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TtmlDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -69,7 +69,7 @@ public final class TtmlDemuxer extends CueFileDemuxer {
      * @throws MediaException.Malformed if the file is not a well-formed TTML document
      * @throws MediaException.LimitExceeded if the file or its document exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TtmlDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {

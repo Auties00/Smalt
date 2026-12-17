@@ -58,8 +58,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Covers the {@link MemoryMediaSource} overloads of the decoder entry points beyond probe and decode (gain maps, the
  * JPEG XT image, auxiliary images, JPEG XL previews, boxes, float planes and JPEG reconstruction, PNG ancillary
  * chunks, GIF plain texts, icon entries), of {@link JpegTransforms} and of {@link JxlEncoder#recompressJpeg}. Each
- * call goes through a helper whose {@code throws} clause names only {@link MediaException}, which proves at compile
- * time that the in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each
+ * call goes through a helper whose {@code throws} clause names only {@link MediaException} and
+ * {@link InterruptedException}, which proves at compile time that the in-memory path does not declare
+ * {@link java.io.IOException}; each
  * result is compared with the one of the {@link MediaSource} path (a source of static type {@link MediaSource}, so
  * that the source overload is called), and an input cut short is {@link MediaException.Malformed}.
  */

@@ -207,7 +207,7 @@ public final class JxlAnimationReader implements AnimationReader {
     /**
      * {@inheritDoc}
      *
-     * @throws IOException {@inheritDoc}
+     * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a frame composited while seeking is corrupt
      * @throws MediaException.LimitExceeded if the frame count exceeds the limits
      * @throws InterruptedException if the thread is interrupted

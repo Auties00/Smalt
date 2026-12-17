@@ -78,7 +78,7 @@ public final class TiffPages implements PageReader {
      * @throws MediaException.Malformed if the directory has a tag of an invalid type
      * @throws MediaException.LimitExceeded if a tag's values exceed the byte limit, or reading
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public TiffPage page(int index) throws IOException, MediaException, InterruptedException {
         return guard.call(() -> images.page(index));
@@ -98,7 +98,7 @@ public final class TiffPages implements PageReader {
      * @throws MediaException.Malformed if the values of an entry lie outside the file
      * @throws MediaException.LimitExceeded if the values of an entry exceed the byte limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public List<TiffTag> tags(int index) throws IOException, MediaException, InterruptedException {
         return guard.call(() -> images.tags(index));
@@ -111,7 +111,7 @@ public final class TiffPages implements PageReader {
      * when a transparency mask the decoder supports applies to the page (see {@link #read(int)});
      * {@link ImageInfo#animated()} is always {@code false}: TIFF pages are not frames.
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
@@ -173,7 +173,7 @@ public final class TiffPages implements PageReader {
      *                                      page of an ink set other than CMYK has no embedded ICC profile
      *                                      with one channel per ink that converts to sRGB
      * @throws MediaException.LimitExceeded if the page exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {

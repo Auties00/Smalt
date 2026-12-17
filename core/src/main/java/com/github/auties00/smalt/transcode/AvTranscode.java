@@ -311,7 +311,7 @@ final class AvTranscode {
      * @throws MediaException.Unsupported if the input is not recognized or a needed codec or
      * container feature is missing
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      * @throws Cancellation.Canceled if cancellation was requested
      */
     List<TranscodeResult> runAll() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
@@ -650,7 +650,7 @@ final class AvTranscode {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if a file of the job is read once, so it cannot be read twice
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      * @throws Cancellation.Canceled if cancellation was requested
      */
     private void trimSilence(SilenceTrim trim, Demuxer demuxer) throws IOException, MediaException,
@@ -1335,7 +1335,7 @@ final class AvTranscode {
          * @throws MediaException.Unsupported if the output's muxer takes no track after its first packet, the track
          * must be copied but cannot be, or two-pass loudness normalization would re-encode it
          * @throws MediaException if the content cannot be handled for another reason
-         * @throws InterruptedException if the thread is interrupted while it waits for the sink
+         * @throws InterruptedException if the thread is interrupted
          */
         Stage adoptLate(Track track, OutputMuxer muxer) throws IOException, MediaException, InterruptedException {
             var settings = options.audio();
@@ -2000,7 +2000,7 @@ final class AvTranscode {
          * that is not a text subtitle track
          * @throws IOException if writing the sink fails
          * @throws MediaException if the content cannot be handled
-         * @throws InterruptedException if the thread is interrupted while it waits for the sink
+         * @throws InterruptedException if the thread is interrupted
          * @throws Cancellation.Canceled if cancellation was requested
          */
         private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks)
@@ -2227,7 +2227,7 @@ final class AvTranscode {
          * @throws IOException if writing the sink fails
          * @throws MediaException.Unsupported if the options ask to copy the animation
          * @throws MediaException if the content cannot be handled for another reason
-         * @throws InterruptedException if the thread is interrupted while it waits for the sink
+         * @throws InterruptedException if the thread is interrupted
          * @throws Cancellation.Canceled if cancellation was requested
          */
         TranscodeResult runAnimation() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {

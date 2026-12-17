@@ -39,8 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Covers the in-memory entry points of the image formats of this artifact: the {@code byte[]} methods of
  * {@link Images} and the {@link MemoryMediaSource} overloads of the decoders. Each call goes through a helper whose
- * {@code throws} clause names only {@link MediaException} (or nothing), which proves at compile time that the
- * in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each result is
+ * {@code throws} clause names only {@link MediaException} and {@link InterruptedException}, which proves at compile
+ * time that the in-memory path does not declare {@link java.io.IOException}; each result is
  * compared with the one of the {@link MediaSource} path, and an input cut short is {@link MediaException.Malformed}.
  */
 class InMemoryDecodeTest {

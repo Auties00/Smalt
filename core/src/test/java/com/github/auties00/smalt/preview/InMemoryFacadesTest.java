@@ -41,9 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Covers the {@code byte[]} forms of the entry points that read their whole input within the call: loudness,
  * silence and ReplayGain, waveforms, thumbnails, subtitles and the fast-start check. Each call goes through a helper
- * whose {@code throws} clause names only {@link MediaException} (or nothing), which proves at compile time that the
- * in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each result is
- * compared with the one of the {@link MediaSource} path, an input cut short fails as {@link MediaException.Malformed}
+ * whose {@code throws} clause names only {@link MediaException} and {@link InterruptedException}, which proves at
+ * compile time that the in-memory path does not declare {@link java.io.IOException}; each result is compared with the one of the {@link MediaSource} path, an input cut short fails as {@link MediaException.Malformed}
  * where the source path fails, and a presentation of many files (HLS, DASH) is refused.
  */
 @DisplayName("whole-input entry points in memory")

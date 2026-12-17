@@ -438,7 +438,7 @@ final class CencSamples {
      * @throws MediaException.Malformed if the boxes are inconsistent or the information cannot be read
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     void readAuxiliaryInfo(BoxCursor saiz, BoxCursor saio, Mp4Track track, int[] runs, long base, AuxSource source,
                            CencScheme scheme) throws IOException, MediaException.Malformed,
@@ -581,7 +581,7 @@ final class CencSamples {
          * @throws MediaException.Malformed if they lie outside the file
          * @throws MediaException.Unsupported if the data uses a feature that is not supported
          * @throws MediaException.LimitExceeded if the data exceeds the limits
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws InterruptedException if the thread is interrupted
          */
         byte[] read(long offset, int length)
                 throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

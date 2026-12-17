@@ -67,7 +67,7 @@ public final class GifEncoder {
      * coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
      * {@link Integer#MAX_VALUE} pixels
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

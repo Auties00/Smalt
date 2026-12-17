@@ -76,7 +76,7 @@ final class Prober {
      * @throws MediaException.Unsupported if the input is neither a recognized image nor a
      * recognized container
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static MediaInfo probe(MediaSource source, ProbeOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -97,8 +97,8 @@ final class Prober {
      * Describes a media file in memory.
      *
      * <p>The demuxer of a container reads a {@link MediaSource}: it reads the file through the boundary of the
-     * memory input, which turns the {@link IOException} or {@link InterruptedException} that a source in memory
-     * cannot raise into an {@link AssertionError}. A presentation of many files (HLS, DASH), whose demuxer reads
+     * memory input, which turns the {@link IOException} that a source in memory cannot raise into an
+     * {@link AssertionError}. A presentation of many files (HLS, DASH), whose demuxer reads
      * the other files itself, is refused.
      *
      * @param data the file; not copied, and not modified
@@ -171,7 +171,7 @@ final class Prober {
      * @return the description
      * @throws IOException if reading the source fails
      * @throws MediaException if the container is corrupt, unsupported or exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static MediaInfo container(MediaSource source, long size, ProbeOptions options)
             throws IOException, MediaException, InterruptedException {

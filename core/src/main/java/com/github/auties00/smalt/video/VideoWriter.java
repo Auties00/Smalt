@@ -188,7 +188,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IOException if writing the sink fails
      * @throws MediaException.LimitExceeded if the options give the coded size and it exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the container can store
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      * @see #open(MediaSink, OutputContainer, VideoWriterOptions)
      */
     public static VideoWriter open(MediaSink output, OutputContainer container) throws IOException,
@@ -217,7 +217,7 @@ public final class VideoWriter implements AutoCloseable {
      * alpha and the codec cannot code it, or the tags are not empty and the profile cannot store tags
      * @throws MediaException.LimitExceeded if the options give the coded size and it exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the container can store
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VideoWriter open(MediaSink output, OutputContainer container, VideoWriterOptions options)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -264,7 +264,7 @@ public final class VideoWriter implements AutoCloseable {
      * alpha and the codec cannot code it, or the tags are not empty and the muxer cannot store tags
      * @throws MediaException.LimitExceeded if the options give the coded size and it exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the muxer can store
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VideoWriter open(Muxer muxer, VideoWriterOptions options) throws IOException,
             MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
@@ -380,7 +380,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the size comes from the first picture and exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the container can store, or the output exceeds
      * what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void write(Picture picture) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
@@ -411,7 +411,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the size comes from the first picture and exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the container can store, or the output exceeds
      * what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void write(Picture picture, long micros) throws IOException, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -446,7 +446,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the size comes from the first picture and exceeds the default limits
      * @throws MediaException.CapacityExceeded if the tags exceed what the container can store, or the output exceeds
      * what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void write(Picture picture, long micros, long durationMicros) throws IOException, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -523,7 +523,7 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private void prepare(Picture picture) throws IOException, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -666,7 +666,7 @@ public final class VideoWriter implements AutoCloseable {
      * store the change
      * @throws MediaException.LimitExceeded if packet data the muxer reads exceeds the default limits
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {

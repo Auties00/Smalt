@@ -11,7 +11,7 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
  * or provides the steps of two-pass decoding that {@link FrameScheduler} runs as tasks.
  *
  * <p>A frame decodes either on the calling thread, interleaving each superblock row's decoding and
- * filtering ({@link #decodeMain}), or, when {@link FrameContext#twoPass} is set, in two passes
+ * filtering ({@link #decodeRow}), or, when {@link FrameContext#twoPass} is set, in two passes
  * ({@link BlockRecords}): {@link #parseRow} entropy decodes a superblock row of every tile,
  * {@link #reconRow} reconstructs a parsed row, {@link #deblockRow} deblocks a reconstructed row and
  * saves the lines the later filters read across row boundaries, and {@link #postFilterRow} runs

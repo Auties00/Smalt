@@ -120,7 +120,7 @@ public final class Thumbnails {
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Thumbnail at(MediaSource source, long micros) throws IOException, MediaException,
             InterruptedException {
@@ -146,7 +146,7 @@ public final class Thumbnails {
      * duration and is read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Thumbnail at(MediaSource source, long micros, ThumbnailOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -214,7 +214,7 @@ public final class Thumbnails {
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Thumbnail at(Path file, long micros) throws IOException, MediaException, InterruptedException {
         return at(file, micros, ThumbnailOptions.defaults());
@@ -234,7 +234,7 @@ public final class Thumbnails {
      * is not decodable
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Thumbnail at(Path file, long micros, ThumbnailOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -259,7 +259,7 @@ public final class Thumbnails {
      * is a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<Thumbnail> evenly(MediaSource source, int count) throws IOException, MediaException,
             InterruptedException {
@@ -280,7 +280,7 @@ public final class Thumbnails {
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<Thumbnail> evenly(Path file, int count) throws IOException, MediaException,
             InterruptedException {
@@ -303,7 +303,7 @@ public final class Thumbnails {
      * not decodable, or it declares no duration and has no timestamps to measure one from
      * @throws MediaException.LimitExceeded if the file exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<Thumbnail> evenly(Path file, int count, ThumbnailOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -343,7 +343,7 @@ public final class Thumbnails {
      * read from a source that reads its input once
      * @throws MediaException.LimitExceeded if the input exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<Thumbnail> evenly(MediaSource source, int count, ThumbnailOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -443,7 +443,7 @@ public final class Thumbnails {
      * @throws MediaException.Unsupported if the source reads its input once, so that measuring it
      * would release the bytes the reader of the video still needs
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static long measureDuration(MediaSource source, int trackId, ThumbnailOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -655,7 +655,7 @@ public final class Thumbnails {
      * @throws MediaException.Malformed if no seek finds a frame
      * @throws MediaException.Unsupported if the source reads its input once
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Thumbnail lastFrame(VideoReader reader, long micros, boolean forwardOnly, ThumbnailOptions options)
             throws IOException, MediaException, InterruptedException {

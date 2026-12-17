@@ -159,7 +159,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AiffDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -175,7 +175,7 @@ public final class AiffDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if the file uses an unsupported compression type
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AiffDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -359,7 +359,7 @@ public final class AiffDemuxer implements Demuxer {
      * @return the rate rounded to the nearest integer
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the rate is not a positive value that fits an {@code int}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static int extendedToRate(SourceReader<IOException, InterruptedException> reader) throws IOException,
             MediaException.Malformed, InterruptedException {

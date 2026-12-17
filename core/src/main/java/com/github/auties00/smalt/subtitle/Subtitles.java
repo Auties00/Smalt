@@ -156,7 +156,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no
      * subtitle track
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<SubtitleCue> read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, SubtitleReaderOptions.defaults());
@@ -173,7 +173,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      * selected subtitle track
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -239,7 +239,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<BitmapCue> readBitmaps(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -265,7 +265,7 @@ public final class Subtitles {
      * subtitle track, or a TTML image is neither in the input nor supplied by the resolver, or is not a PNG image
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -369,7 +369,7 @@ public final class Subtitles {
      * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
      * exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, ContainerFormat format, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -410,7 +410,7 @@ public final class Subtitles {
      * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
      * exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -442,7 +442,7 @@ public final class Subtitles {
      * @param sink the output, written from its position; not closed
      * @throws NullPointerException if a cue is {@code null}
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void writeTtml(List<SubtitleCue> cues, SubtitleMarkup markup, TtmlProfile profile, MediaSink sink)
             throws IOException, InterruptedException {
@@ -486,7 +486,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the muxer cannot carry the track
      * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec,
                               IoSupplier<Muxer, MediaException.Unsupported> muxer, MediaSink sink)
@@ -519,7 +519,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the muxer cannot carry the track
      * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void mux(List<SubtitleCue> sorted, SubtitleMarkup markup, Codec codec,
                             IoSupplier<Muxer, MediaException.Unsupported> muxer)

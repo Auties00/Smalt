@@ -353,7 +353,7 @@ public final class JxlAnimationEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the animation is finished
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, InterruptedException {
         Objects.requireNonNull(sink, "sink");

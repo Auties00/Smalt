@@ -112,7 +112,7 @@ final class ImageTranscode {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException.TargetUnreachable if no encoding fits the byte budget
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     ImageTranscodeResult run() throws IOException, MediaException, InterruptedException {
         var info = Images.probe(input);
@@ -225,7 +225,7 @@ final class ImageTranscode {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws MediaException.TargetUnreachable if no encoding fits the budget
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -348,7 +348,7 @@ final class ImageTranscode {
      * @throws IOException if writing the sink fails
      * @throws MediaException.TargetUnreachable if no attempt fits the budget
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private ImageTranscodeResult animateWithinBudget(ImageFormat format, Region crop, SizePlan plan, int background,
                                                      AnimationMetadata metadata) throws IOException, MediaException,

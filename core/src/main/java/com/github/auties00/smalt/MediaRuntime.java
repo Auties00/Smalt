@@ -35,7 +35,8 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
  * available processors). The global knobs are system properties only ({@code smalt.threads} and
  * {@code smalt.simd}), because the pool and the kernel choice are fixed when the library
  * initializes; per-operation thread counts go in the options of each operation, where {@code 0}
- * means the shared pool and {@code 1} the calling thread only.
+ * means the shared pool and {@code 1} the calling thread only. An interrupt of the calling thread stops the
+ * helpers at their next unit of work before the call returns, as the module description says.
  *
  * <p><b>Start-up.</b> In a fresh JVM the kernels and the codecs run in the interpreter and at the
  * first compilation tiers until the JIT compiler has compiled them, and Vector API code runs many

@@ -735,7 +735,7 @@ final class VideoEncodeStage implements Stage {
          * @throws IOException if reading the source fails
          * @throws MediaException.LimitExceeded if a picture resampled to square samples exceeds the
          * decoder limits, as a sample aspect ratio far from square can make it
-         * @throws InterruptedException if the thread is interrupted while it waits for the source
+         * @throws InterruptedException if the thread is interrupted
          */
         @Override
         public void accept(Picture picture, long time, long duration, FieldOrder scan) throws IOException,

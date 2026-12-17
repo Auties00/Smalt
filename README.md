@@ -264,7 +264,7 @@ try (var source = MediaSource.of(Path.of("talk.mp4"));
 |---|---|
 | `IOException` | Reading the source or writing the sink failed; the content may be fine. |
 | `MediaException` | The content is malformed, needs a codec artifact or a feature that is missing, is encrypted without its key, exceeds your `MediaLimits` or the output format's capacity. Retrying never helps. |
-| `InterruptedException` | The thread was interrupted while it waited for a source, a sink or a device. |
+| `InterruptedException` | The thread was interrupted, while it waited for a source, a sink or a device or while a codec computed. An interrupted codec call has no effect: call it again, or close the codec. |
 | `CaptureException` | A camera, screen, microphone or speaker is gone, busy, denied, lacks a capability or failed (`smalt-capture`). |
 
 `MediaException` is sealed, so a `switch` over it is exhaustive:

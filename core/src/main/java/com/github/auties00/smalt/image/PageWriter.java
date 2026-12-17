@@ -43,7 +43,7 @@ public interface PageWriter extends AutoCloseable {
      * lossless writer given more bits per sample than the format holds)
      * @throws MediaException.LimitExceeded if the page exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void write(Picture picture)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -63,7 +63,7 @@ public interface PageWriter extends AutoCloseable {
      * @throws MediaException.Unsupported if the page cannot be written under the writer's options
      * @throws MediaException.LimitExceeded if the page exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     default void write(DecodedImage page)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -85,7 +85,7 @@ public interface PageWriter extends AutoCloseable {
      * @throws MediaException.LimitExceeded if the format codes the pages when it is finished and one exceeds the limits
      * its encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException;

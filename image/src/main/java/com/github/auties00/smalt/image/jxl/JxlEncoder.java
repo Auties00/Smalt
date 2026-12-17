@@ -110,7 +110,7 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if a tag of the color profile of the options exceeds the limits it was
      * parsed under
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -349,7 +349,7 @@ public final class JxlEncoder {
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      * @see #recompressJpeg(MediaSource, JxlEncoderOptions)
      */
     public static byte[] recompressJpeg(MediaSource jpeg) throws IOException, MediaException, InterruptedException {
@@ -380,7 +380,7 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -401,7 +401,7 @@ public final class JxlEncoder {
      * cannot hold
      * @throws MediaException.LimitExceeded if the file or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] recompressJpeg(MediaSource jpeg, JxlEncoderOptions options, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {

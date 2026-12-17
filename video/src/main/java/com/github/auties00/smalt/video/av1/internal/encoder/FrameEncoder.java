@@ -262,7 +262,7 @@ final class FrameEncoder implements FilterTarget {
     private final ArrayDeque<RefMvs.Temporal> retiredMvs = new ArrayDeque<>();
 
     /**
-     * What {@link #save()} kept.
+     * What {@link #save(boolean)} kept.
      */
     private final Checkpoint checkpoint = new Checkpoint();
 

@@ -227,7 +227,7 @@ public final class AmrDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the file does not start with an AMR magic, or a
      * multichannel file declares no channels
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AmrDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -243,7 +243,7 @@ public final class AmrDemuxer implements Demuxer {
      * multichannel file declares no channels
      * @throws MediaException.LimitExceeded if the channel count exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public AmrDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -559,7 +559,7 @@ public final class AmrDemuxer implements Demuxer {
      *
      * @throws UnsupportedOperationException if the size of the source is unknown
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

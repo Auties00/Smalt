@@ -76,7 +76,7 @@ final class ImageFiles {
      * @throws MediaException.Malformed if the structure is corrupt
      * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static ImageFile<IOException, InterruptedException> open(MediaSource source, MediaLimits limits)
             throws IOException, MediaException, InterruptedException {

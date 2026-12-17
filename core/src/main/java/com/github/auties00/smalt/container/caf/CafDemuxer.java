@@ -199,7 +199,7 @@ public final class CafDemuxer implements Demuxer {
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public CafDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -216,7 +216,7 @@ public final class CafDemuxer implements Demuxer {
      * packet table after the data it describes
      * @throws MediaException.LimitExceeded if the channel count or the packet table exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public CafDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -929,7 +929,7 @@ public final class CafDemuxer implements Demuxer {
      *
      * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {

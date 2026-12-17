@@ -742,7 +742,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws MediaException.Malformed if the container or too many consecutive packets are corrupt
      * @throws MediaException.Unsupported if the codec is not decodable
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Timing measure(Demuxer demuxer, AudioTrack track, AudioStreamDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
