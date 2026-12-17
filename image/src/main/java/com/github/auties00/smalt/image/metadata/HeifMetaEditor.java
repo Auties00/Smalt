@@ -308,6 +308,9 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
         if (replaceXmp && xmp != null) {
             added.add(new Object[]{++maxId, "mime", XMP_TYPE, xmp});
         }
+        if (!added.isEmpty()) {
+            checkExtents(iloc, removed);
+        }
         var wide = maxId > 0xFFFF || primary > 0xFFFF;
         var zeros = new ArrayList<long[]>();
         var idatZeros = new ArrayList<long[]>();
@@ -394,6 +397,30 @@ final class HeifMetaEditor<X extends Exception, Y extends Exception> {
         }
         copyPatched(plan, position, source.size(), zeros, patched);
         return plan.build();
+    }
+
+    /**
+     * Checks that the data of every kept item lies inside the file, since the new items are written at its end, where
+     * a reader would take them for the part that is missing.
+     *
+     * @param iloc the parsed locations
+     * @param removed the identifiers of the removed items
+     * @throws MediaException.Malformed if an extent of a kept item runs past the end of the file
+     */
+    private void checkExtents(Iloc iloc, Set<Long> removed) throws MediaException.Malformed {
+        var size = source.size();
+        for (var item : iloc.items()) {
+            if (item.method() != 0 || item.reference() != 0 || removed.contains(item.id())) {
+                continue;
+            }
+            for (var extent : item.extents()) {
+                var start = item.baseOffset() + extent[0];
+                if (extent[1] != 0 && (start < 0 || extent[1] < 0 || start > size - extent[1])) {
+                    throw new MediaException.Malformed("item " + item.id() + " runs past the end of the HEIF file, where "
+                            + "the edit would write metadata");
+                }
+            }
+        }
     }
 
     /**
