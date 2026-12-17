@@ -13,6 +13,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.PacketSideData;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
@@ -482,6 +483,19 @@ class TsMuxerTest {
             muxer.finish();
             assertThrows(IllegalStateException.class, muxer::finish);
             assertThrows(IllegalStateException.class, () -> muxer.writePacket(new Packet(1, new byte[4], 0, 0, 0, true)));
+        }
+
+        @Test
+        @DisplayName("rejects a configuration that holds a slice among its parameter sets, of the track or of a packet")
+        void sliceInConfiguration() throws IOException, MediaException, InterruptedException {
+            var config = h264.codecConfig().orElseThrow().clone();
+            config[config.length - 2] = 0x41;
+            var muxer = new TsMuxer(MediaSink.memory());
+            assertThrows(MediaException.Malformed.class, () -> muxer.addTrack(h264.toBuilder().codecConfig(config).build()));
+            muxer.addTrack(h264);
+            var changed = new Packet(1, new byte[]{0, 0, 0, 2, 0x65, (byte) 0x88}, 0, 0, 3000, true)
+                    .withSideData(PacketSideData.builder().newCodecConfig(config).build());
+            assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(changed));
         }
 
         @Test
