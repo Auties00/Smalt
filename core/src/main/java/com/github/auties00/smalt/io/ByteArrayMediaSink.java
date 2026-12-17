@@ -127,6 +127,22 @@ public final class ByteArrayMediaSink implements MediaSink {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void truncate(long size) {
+        if (size < 0) {
+            throw new IllegalArgumentException("negative size " + size);
+        }
+        if (size < this.size) {
+            // a gap that a later repositioning leaves there reads as zeros
+            Arrays.fill(buffer, (int) size, this.size, (byte) 0);
+            this.size = (int) size;
+        }
+        position = (int) Math.min(position, size);
+    }
+
+    /**
      * Does nothing: the bytes are in memory as they are written.
      */
     @Override

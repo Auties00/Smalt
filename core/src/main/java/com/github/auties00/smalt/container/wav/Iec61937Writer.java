@@ -7,14 +7,13 @@ import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.io.ByteWriter;
-import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
@@ -330,9 +329,9 @@ final class Iec61937Writer {
      *
      * @param sink the destination
      */
-    void write(MediaSink sink) throws IOException, InterruptedException {
+    void write(CallOutput sink) throws IOException {
         if (outLength > 0) {
-            sink.write(ByteBuffer.wrap(out, 0, outLength));
+            sink.write(out, 0, outLength);
         }
     }
 
@@ -401,6 +400,24 @@ final class Iec61937Writer {
         if (groupBlocks >= EAC3_BLOCKS) {
             emitGroup();
         }
+    }
+
+    /**
+     * Returns what takes {@link #flush()} back.
+     *
+     * @return puts back the state this writer has now
+     */
+    Runnable undoFlush() {
+        var outLength = this.outLength;
+        var groupLength = this.groupLength;
+        var groupBlocks = this.groupBlocks;
+        var pendingCorrupt = this.pendingCorrupt;
+        return () -> {
+            this.outLength = outLength;
+            this.groupLength = groupLength;
+            this.groupBlocks = groupBlocks;
+            this.pendingCorrupt = pendingCorrupt;
+        };
     }
 
     /**

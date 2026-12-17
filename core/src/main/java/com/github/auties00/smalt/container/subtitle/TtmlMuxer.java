@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.subtitle;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
 import com.github.auties00.smalt.internal.subtitle.TtmlMetadata;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
@@ -16,7 +17,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -46,7 +46,7 @@ public final class TtmlMuxer implements Muxer {
     /**
      * The output.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The profile a document merged from several is written in.
@@ -100,7 +100,7 @@ public final class TtmlMuxer implements Muxer {
      * @param profile the profile of a document merged from several; a track of one document is written unchanged
      */
     public TtmlMuxer(MediaSink output, TtmlProfile profile) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.profile = Objects.requireNonNull(profile, "profile");
     }
 
@@ -192,13 +192,25 @@ public final class TtmlMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var finished = this.finished;
+        return () -> this.finished = finished;
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
         finished = true;
         if (!documents.isEmpty() && documents.stream().allMatch(document -> Arrays.equals(document.data(),
                 documents.getFirst().data()))) {
-            output.write(ByteBuffer.wrap(withTags(documents.getFirst().data())));
+            output.write(withTags(documents.getFirst().data()));
             return;
         }
         var cues = new ArrayList<TtmlDocument.Cue>();
@@ -227,7 +239,7 @@ public final class TtmlMuxer implements Muxer {
                 joined.add(cue);
             }
         }
-        output.write(ByteBuffer.wrap(withTags(TtmlWriter.writeStyled(joined, profile))));
+        output.write(withTags(TtmlWriter.writeStyled(joined, profile)));
     }
 
     /**
@@ -250,6 +262,7 @@ public final class TtmlMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**

@@ -40,15 +40,32 @@ final class Interrupts {
      * @return the exception to throw, caused by {@code failure}, or {@code null} when the failure is no interrupt
      */
     static InterruptedException of(IOException failure) {
+        return failure instanceof InterruptedIOException io && io.bytesTransferred != 0
+                ? null : ofStream(failure, "interrupted while reading the stream");
+    }
+
+    /**
+     * Returns the {@link InterruptedException} that a failed write of a stream or a channel stands for, clearing the
+     * interrupt status.
+     *
+     * <p>That is what {@link #of(IOException)} says of a read, whatever the number of bytes transferred.
+     *
+     * @param failure what the stream or the channel threw
+     * @return the exception to throw, caused by {@code failure}, or {@code null} when the failure is no interrupt
+     */
+    static InterruptedException ofWrite(IOException failure) {
+        return ofStream(failure, "interrupted while writing the output");
+    }
+
+    private static InterruptedException ofStream(IOException failure, String message) {
         if (failure instanceof ClosedByInterruptException closed) {
-            return of(closed, "interrupted while reading the stream, which the interrupt closed");
+            return of(closed, message + ", which the interrupt closed");
         }
-        if (!(failure instanceof InterruptedIOException io) || io.bytesTransferred != 0
-                || !Thread.interrupted()
-                        && (io.getClass() != InterruptedIOException.class || io.getMessage() != null)) {
+        if (!(failure instanceof InterruptedIOException io) || !Thread.interrupted()
+                && (io.getClass() != InterruptedIOException.class || io.getMessage() != null)) {
             return null;
         }
-        var interrupted = new InterruptedException("interrupted while reading the stream");
+        var interrupted = new InterruptedException(message);
         interrupted.initCause(io);
         return interrupted;
     }

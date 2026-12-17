@@ -7,7 +7,9 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.probe.MediaInfo;
 import com.github.auties00.smalt.probe.ProbeOptions;
 
 import java.io.IOException;
@@ -153,10 +155,12 @@ public final class TagIo {
      * @param picture the picture to describe
      * @return width, height, bits per pixel and palette size, in this order
      */
-    public static int[] geometry(AttachedPicture picture) throws InterruptedException {
+    public static int[] geometry(AttachedPicture picture) {
         var data = picture.data();
         try {
-            var info = Media.probe(data, ProbeOptions.headersOnly());
+            // reads a few header bytes in memory, for the callers that are in the middle of a write
+            var info = Uninterruptible.<MediaInfo, MediaException>call(
+                    () -> Media.probe(data, ProbeOptions.headersOnly()));
             var image = info.image();
             if (image.isEmpty()) {
                 return new int[4];

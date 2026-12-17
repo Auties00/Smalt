@@ -48,7 +48,7 @@ public final class WebVttMuxer extends CueFileMuxer {
     }
 
     @Override
-    String format(SubtitleCue cue) {
+    String format(long number, SubtitleCue cue) {
         return WebVttText.format(cue);
     }
 }

@@ -10,13 +10,12 @@ import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.io.ByteWriter;
-import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -298,19 +297,19 @@ final class WavCodedWriter {
      * @param stored the size {@code prepare} returned for it
      * @param sink the destination
      */
-    void write(Packet packet, int stored, MediaSink sink) throws IOException, InterruptedException {
+    void write(Packet packet, int stored, CallOutput sink) throws IOException {
         var data = packet.data();
         stats.add(data, stored);
         switch (codec) {
-            case OPUS -> sink.write(ByteBuffer.wrap(scratch, 0, stored));
+            case OPUS -> sink.write(scratch, 0, stored);
             case AAC -> {
                 if (adts != null) {
                     adts.write(adtsBytes, 0, stored);
-                    sink.write(ByteBuffer.wrap(adtsBytes));
+                    sink.write(adtsBytes);
                 }
-                sink.write(ByteBuffer.wrap(data));
+                sink.write(data);
             }
-            default -> sink.write(ByteBuffer.wrap(data));
+            default -> sink.write(data);
         }
     }
 

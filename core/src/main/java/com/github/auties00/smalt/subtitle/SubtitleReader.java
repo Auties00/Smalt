@@ -88,7 +88,7 @@ public final class SubtitleReader implements AutoCloseable {
     /**
      * The joiner of split cues.
      */
-    private CueMerger<RuntimeException> merger;
+    private CueMerger<RuntimeException, RuntimeException> merger;
 
     /**
      * Whether the demuxer reached the end.

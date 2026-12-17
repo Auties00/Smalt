@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.CafMarkers;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
@@ -20,7 +21,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -93,7 +93,7 @@ public final class CafMuxer implements Muxer {
     /**
      * The output sink.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The sink position at construction, where the file starts.
@@ -204,8 +204,8 @@ public final class CafMuxer implements Muxer {
      * @throws IOException if the sink position cannot be read
      */
     public CafMuxer(MediaSink output) throws IOException {
-        this.output = Objects.requireNonNull(output, "output");
-        this.base = output.position();
+        this.output = new CallOutput(output);
+        this.base = this.output.start();
     }
 
     /**
@@ -339,6 +339,16 @@ public final class CafMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -382,9 +392,9 @@ public final class CafMuxer implements Muxer {
             for (var index = 0; index < data.length; index++) {
                 converted[index] = (byte) (data[index] ^ 0x80);
             }
-            output.write(ByteBuffer.wrap(converted, 0, data.length));
+            output.write(converted, 0, data.length);
         } else {
-            output.write(ByteBuffer.wrap(data));
+            output.write(data);
         }
         dataSize += data.length;
         totalFrames += frames;
@@ -439,6 +449,26 @@ public final class CafMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        var cookieOffset = this.cookieOffset;
+        var dataSizeOffset = this.dataSizeOffset;
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+            this.cookieOffset = cookieOffset;
+            this.dataSizeOffset = dataSizeOffset;
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -487,7 +517,7 @@ public final class CafMuxer implements Muxer {
      * packet, the most bits of the packets within any second (at least the average), and the bits of all packets
      * over their frames.
      */
-    private void writeBitrates() throws IOException, InterruptedException {
+    private void writeBitrates() throws IOException {
         var largest = 0;
         var peak = 0L;
         var windowBytes = 0L;
@@ -534,7 +564,7 @@ public final class CafMuxer implements Muxer {
      * @param priming the priming frames
      * @param valid the valid frames
      */
-    private void writePacketTable(long constant, long priming, long valid) throws IOException, InterruptedException {
+    private void writePacketTable(long constant, long priming, long valid) throws IOException {
         var coded = constant > 0 && packetBytes == 0 ? (long) packets * constant : totalFrames;
         var remainder = Math.max(0, coded - priming - valid);
         var table = new ByteWriter(24 + 10 * packets);
@@ -596,12 +626,13 @@ public final class CafMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
      * Writes the header up to the first byte of audio data.
      */
-    private void writeHeader() throws IOException, MediaException.Malformed, InterruptedException {
+    private void writeHeader() throws IOException, MediaException.Malformed {
         started = true;
         var codec = track.codec();
         var channels = layout.channels();

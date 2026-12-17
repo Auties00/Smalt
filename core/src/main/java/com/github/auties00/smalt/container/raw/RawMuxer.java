@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -17,7 +18,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
@@ -59,7 +59,7 @@ public final class RawMuxer implements Muxer {
     /**
      * The output sink.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The configuration.
@@ -208,9 +208,9 @@ public final class RawMuxer implements Muxer {
      * @throws IOException if the sink position cannot be read
      */
     public RawMuxer(MediaSink output, RawMuxerOptions options) throws IOException {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.options = Objects.requireNonNull(options, "options");
-        this.base = output.position();
+        this.base = this.output.start();
     }
 
     /**
@@ -318,6 +318,15 @@ public final class RawMuxer implements Muxer {
     @Override
     public void setTags(MediaTags tags) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
+        output.begin();
+        try {
+            tag(tags);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void tag(MediaTags tags) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(tags, "tags");
         if (started || finished) {
             throw new IllegalStateException("tags must be set before the first packet");
@@ -351,6 +360,16 @@ public final class RawMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -369,7 +388,7 @@ public final class RawMuxer implements Muxer {
         }
         switch (track.codec()) {
             case FLAC -> {
-                output.write(ByteBuffer.wrap(packet.data()));
+                output.write(packet.data());
                 flacMinFrame = Math.min(flacMinFrame, packet.size());
                 flacMaxFrame = Math.max(flacMaxFrame, packet.size());
                 if (flacSamples >= 0) {
@@ -385,9 +404,9 @@ public final class RawMuxer implements Muxer {
                     packetDurations = packet.duration() > 0 && packetDurations >= 0
                             ? packetDurations + packet.duration() : -1;
                 }
-                output.write(ByteBuffer.wrap(packet.data()));
+                output.write(packet.data());
             }
-            default -> output.write(ByteBuffer.wrap(packet.data()));
+            default -> output.write(packet.data());
         }
     }
 
@@ -397,7 +416,7 @@ public final class RawMuxer implements Muxer {
      *
      * @param first the first frame
      */
-    private void reserveXing(byte[] first) throws IOException, InterruptedException {
+    private void reserveXing(byte[] first) throws IOException {
         commonBitrate = -1;
         if (!options.xingTag() || !output.isSeekable() || first.length < MpegAudioHeader.SIZE) {
             return;
@@ -417,7 +436,7 @@ public final class RawMuxer implements Muxer {
                 xingHeader = candidate;
                 xingSize = size;
                 xingPosition = output.position();
-                output.write(ByteBuffer.wrap(xingFrame(new byte[100], 0, 0, null)));
+                output.write(xingFrame(new byte[100], 0, 0, null));
                 streamBytes = size;
                 return;
             }
@@ -526,7 +545,7 @@ public final class RawMuxer implements Muxer {
      * the position, in 256ths of the stream size, of the frame that starts {@code i} percent of
      * the way through the stream.
      */
-    private void patchXing() throws IOException, InterruptedException {
+    private void patchXing() throws IOException {
         var toc = new byte[100];
         for (var i = 0; i < 100; i++) {
             var offset = frameCount == 0 ? 0 : frameOffsets[(int) ((long) i * frameCount / 100)];
@@ -534,7 +553,7 @@ public final class RawMuxer implements Muxer {
         }
         var end = output.position();
         output.position(xingPosition);
-        output.write(ByteBuffer.wrap(xingFrame(toc, frameCount, streamBytes, gapless())));
+        output.write(xingFrame(toc, frameCount, streamBytes, gapless()));
         output.position(end);
     }
 
@@ -556,6 +575,16 @@ public final class RawMuxer implements Muxer {
     @Override
     public void updateCodecConfig(int trackId, byte[] config)
             throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            configure(trackId, config);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void configure(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -575,7 +604,7 @@ public final class RawMuxer implements Muxer {
         if (output.isSeekable() && header.length == writtenFlacHeader(flacConfig).length) {
             var end = output.position();
             output.position(base);
-            output.write(ByteBuffer.wrap(header));
+            output.write(header);
             output.position(end);
             flacConfig = config.clone();
         }
@@ -592,6 +621,22 @@ public final class RawMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -616,25 +661,25 @@ public final class RawMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
      * Writes what precedes the first packet: the FLAC marker and metadata, the ID3v2 tag of an MP3 or AMR stream,
      * and the AMR magic and, for a multichannel track, the channel description.
      */
-    private void writeHeader() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            InterruptedException {
+    private void writeHeader() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         started = true;
         switch (track.codec()) {
-            case FLAC -> output.write(ByteBuffer.wrap(writtenFlacHeader(flacConfig)));
+            case FLAC -> output.write(writtenFlacHeader(flacConfig));
             case MP3 -> {
                 if (id3 != null) {
-                    output.write(ByteBuffer.wrap(id3));
+                    output.write(id3);
                 }
             }
             case AMR_NB, AMR_WB -> {
                 if (id3 != null) {
-                    output.write(ByteBuffer.wrap(id3));
+                    output.write(id3);
                 }
                 var wideband = track.codec() == Codec.AMR_WB;
                 if (amrChannels > 1) {
@@ -642,10 +687,10 @@ public final class RawMuxer implements Muxer {
                             .getBytes(StandardCharsets.ISO_8859_1);
                     var header = Arrays.copyOf(magic, magic.length + 4);
                     header[header.length - 1] = (byte) amrChannels;
-                    output.write(ByteBuffer.wrap(header));
+                    output.write(header);
                 } else {
                     var magic = wideband ? "#!AMR-WB\n" : "#!AMR\n";
-                    output.write(ByteBuffer.wrap(magic.getBytes(StandardCharsets.ISO_8859_1)));
+                    output.write(magic.getBytes(StandardCharsets.ISO_8859_1));
                 }
             }
             default -> {
@@ -663,10 +708,9 @@ public final class RawMuxer implements Muxer {
      * block
      * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private byte[] writtenFlacHeader(byte[] config) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+    private byte[] writtenFlacHeader(byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         var header = flacHeader(config);
         return tags != null ? MuxerTags.flacMetadata(header, tags) : header;
     }
@@ -737,7 +781,7 @@ public final class RawMuxer implements Muxer {
      * Fills in the {@code STREAMINFO} fields the configuration declared as unknown: the frame
      * size bounds and the total sample count.
      */
-    private void patchStreamInfo() throws IOException, InterruptedException {
+    private void patchStreamInfo() throws IOException {
         var config = flacConfig;
         var end = output.position();
         if (flacMaxFrame > 0 && (config[12] | config[13] | config[14] | config[15] | config[16] | config[17]) == 0) {

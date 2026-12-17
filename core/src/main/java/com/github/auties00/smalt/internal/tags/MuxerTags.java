@@ -96,9 +96,8 @@ public final class MuxerTags {
      * @param tags the tags, pictures and chapters
      * @return the block, without the framing bit Vorbis appends
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] vorbisComment(String vendor, MediaTags tags) throws IOException, InterruptedException {
+    public static byte[] vorbisComment(String vendor, MediaTags tags) throws IOException {
         return VorbisComment.encode(vendor, tags, true);
     }
 
@@ -108,9 +107,8 @@ public final class MuxerTags {
      * @param tags the tags whose pictures are encoded
      * @return one block body per picture
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static List<byte[]> flacPictures(MediaTags tags) throws IOException, InterruptedException {
+    public static List<byte[]> flacPictures(MediaTags tags) throws IOException {
         var result = new ArrayList<byte[]>();
         for (var picture : tags.pictures()) {
             result.add(FlacPicture.encode(picture));
@@ -154,10 +152,9 @@ public final class MuxerTags {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if a block exceeds its 24-bit length
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public static byte[] flacMetadata(byte[] header, MediaTags tags) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+            MediaException.CapacityExceeded {
         var blocks = new ArrayList<byte[]>();
         var padding = new ArrayList<byte[]>();
         var vendor = VorbisComment.DEFAULT_VENDOR;

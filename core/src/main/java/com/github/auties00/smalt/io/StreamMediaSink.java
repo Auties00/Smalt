@@ -1,7 +1,11 @@
 package com.github.auties00.smalt.io;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
+
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.io.PipedOutputStream;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
@@ -9,7 +13,8 @@ import java.util.Objects;
  * Implements a streaming {@link MediaSink} over an {@link OutputStream}.
  *
  * <p>The sink only appends: its position counts the bytes written, and a repositioning to any
- * other position fails.
+ * other position fails. A write that an interrupt ends after the stream took a part of it counts as made: the rest is
+ * {@linkplain #owed owed} and goes to the stream before anything else.
  */
 final class StreamMediaSink implements MediaSink {
     /**
@@ -23,7 +28,7 @@ final class StreamMediaSink implements MediaSink {
     private final OutputStream stream;
 
     /**
-     * The number of bytes written.
+     * The number of bytes written, the owed ones included.
      */
     private long position;
 
@@ -31,6 +36,16 @@ final class StreamMediaSink implements MediaSink {
      * The scratch array for direct buffers, allocated on first use.
      */
     private byte[] scratch;
+
+    /**
+     * The bytes of the last write that the stream did not take before an interrupt, or {@code null} for none.
+     */
+    private ByteBuffer owed;
+
+    /**
+     * The interrupt that ended the last {@link #send}, or {@code null} when it sent everything.
+     */
+    private InterruptedException interrupt;
 
     /**
      * Constructs a sink over {@code stream}.
@@ -68,31 +83,100 @@ final class StreamMediaSink implements MediaSink {
     }
 
     @Override
-    public void write(ByteBuffer data) throws IOException {
+    public void write(ByteBuffer data) throws IOException, InterruptedException {
         Objects.requireNonNull(data, "data");
+        if (Thread.interrupted()) {
+            throw new InterruptedException("interrupted before writing " + data.remaining() + " bytes");
+        }
+        settle();
+        var start = data.position();
         var length = data.remaining();
-        if (data.hasArray()) {
-            stream.write(data.array(), data.arrayOffset() + data.position(), length);
-            data.position(data.limit());
-        } else {
-            if (scratch == null) {
-                scratch = new byte[CHUNK];
+        send(data);
+        if (interrupt != null) {
+            if (data.position() == start) {
+                throw interrupt;
             }
-            while (data.hasRemaining()) {
-                var count = Math.min(scratch.length, data.remaining());
-                data.get(scratch, 0, count);
-                stream.write(scratch, 0, count);
-            }
+            owed = ByteBuffer.allocate(data.remaining()).put(data).flip();
+            Uninterruptible.restore(true);
         }
         position += length;
     }
 
     /**
-     * Flushes the stream without closing it.
+     * Writes the owed bytes.
+     */
+    private void settle() throws IOException, InterruptedException {
+        if (owed == null) {
+            return;
+        }
+        send(owed);
+        if (interrupt != null) {
+            throw interrupt;
+        }
+        owed = null;
+    }
+
+    /**
+     * Writes the remaining bytes of a buffer and moves its position past those the stream took: all of them, unless
+     * {@link #interrupt} is set.
+     *
+     * @param data the bytes
+     * @throws IOException if writing the stream fails
+     */
+    private void send(ByteBuffer data) throws IOException {
+        interrupt = null;
+        while (data.hasRemaining() && interrupt == null) {
+            if (data.hasArray()) {
+                var count = data.remaining();
+                data.position(data.position() + send(data.array(), data.arrayOffset() + data.position(), count));
+            } else {
+                if (scratch == null) {
+                    scratch = new byte[CHUNK];
+                }
+                var count = Math.min(scratch.length, data.remaining());
+                data.get(data.position(), scratch, 0, count);
+                data.position(data.position() + send(scratch, 0, count));
+            }
+        }
+    }
+
+    private int send(byte[] data, int offset, int length) throws IOException {
+        var count = 0;
+        try {
+            if (stream instanceof PipedOutputStream) {
+                // a pipe that is interrupted does not tell how much of an array it took
+                for (; count < length; count++) {
+                    stream.write(data[offset + count]);
+                }
+            } else {
+                stream.write(data, offset, length);
+            }
+            return length;
+        } catch (IOException exception) {
+            interrupt = Interrupts.ofWrite(exception);
+            if (interrupt == null) {
+                throw exception;
+            }
+            return exception instanceof InterruptedIOException io
+                    ? Math.clamp((long) count + io.bytesTransferred, 0, length) : count;
+        }
+    }
+
+    /**
+     * Writes what an interrupted write left and flushes the stream without closing it.
      */
     @Override
-    public void finish() throws IOException {
-        stream.flush();
+    public void finish() throws IOException, InterruptedException {
+        settle();
+        try {
+            stream.flush();
+        } catch (IOException exception) {
+            interrupt = Interrupts.ofWrite(exception);
+            if (interrupt == null) {
+                throw exception;
+            }
+            throw interrupt;
+        }
     }
 
     /**

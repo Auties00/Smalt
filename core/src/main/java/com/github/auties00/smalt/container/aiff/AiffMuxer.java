@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -13,7 +14,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
@@ -52,7 +52,7 @@ public final class AiffMuxer implements Muxer {
     /**
      * The output sink.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The sink position at construction, where the file starts.
@@ -106,8 +106,8 @@ public final class AiffMuxer implements Muxer {
      * @throws IOException if the sink position cannot be read
      */
     public AiffMuxer(MediaSink output) throws IOException {
-        this.output = Objects.requireNonNull(output, "output");
-        this.base = output.position();
+        this.output = new CallOutput(output);
+        this.base = this.output.start();
     }
 
     /**
@@ -233,6 +233,16 @@ public final class AiffMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -255,7 +265,7 @@ public final class AiffMuxer implements Muxer {
         if (headerSize - 8L + end + (end & 1) > U32_MAX) {
             throw new MediaException.CapacityExceeded("the AIFF file would exceed 4 GiB");
         }
-        output.write(ByteBuffer.wrap(packet.data()));
+        output.write(packet.data());
         dataSize = end;
     }
 
@@ -272,6 +282,26 @@ public final class AiffMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        var headerSize = this.headerSize;
+        var framesOffset = this.framesOffset;
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+            this.headerSize = headerSize;
+            this.framesOffset = framesOffset;
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -301,12 +331,13 @@ public final class AiffMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
      * Writes the header up to the {@code SSND} chunk's samples.
      */
-    private void writeHeader() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void writeHeader() throws IOException, MediaException.CapacityExceeded {
         started = true;
         var compression = compression(track.codec());
         var plain = compression.equals("NONE");
@@ -370,7 +401,7 @@ public final class AiffMuxer implements Muxer {
      * @param offset the field offset relative to the start of the file
      * @param value the field value, an unsigned 32-bit integer
      */
-    private void patch32(int offset, long value) throws IOException, InterruptedException {
+    private void patch32(int offset, long value) throws IOException {
         var field = new ByteWriter(4);
         field.u32be(value);
         output.position(base + offset);

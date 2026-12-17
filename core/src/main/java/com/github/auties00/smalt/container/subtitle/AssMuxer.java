@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.subtitle;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.subtitle.AssEvents;
 import com.github.auties00.smalt.internal.subtitle.AssFile;
 import com.github.auties00.smalt.internal.subtitle.AssScript;
@@ -16,7 +17,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,7 +50,7 @@ public final class AssMuxer implements Muxer {
     /**
      * The output.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The version to write, or {@code null} for the header's.
@@ -83,7 +83,7 @@ public final class AssMuxer implements Muxer {
      * @param output the sink, written from its position; not closed by the muxer
      */
     public AssMuxer(MediaSink output) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.type = null;
     }
 
@@ -99,7 +99,7 @@ public final class AssMuxer implements Muxer {
      * @param type the version to write
      */
     public AssMuxer(MediaSink output, AssScriptType type) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.type = Objects.requireNonNull(type, "type");
     }
 
@@ -192,6 +192,18 @@ public final class AssMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var finished = this.finished;
+        return () -> this.finished = finished;
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -211,12 +223,13 @@ public final class AssMuxer implements Muxer {
         }
         ordered.sort(Comparator.comparingLong(event -> event.event().readOrder()));
         ordered.addAll(unordered);
-        output.write(ByteBuffer.wrap(AssFile.write(header, ordered).getBytes(StandardCharsets.UTF_8)));
+        output.write(AssFile.write(header, ordered).getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**

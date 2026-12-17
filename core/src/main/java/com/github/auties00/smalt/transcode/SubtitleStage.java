@@ -82,7 +82,7 @@ final class SubtitleStage implements Stage {
     /**
      * The joiner of split cues of a converted track, or {@code null} for a copied one.
      */
-    private final CueMerger<MediaException> merger;
+    private final CueMerger<MediaException, InterruptedException> merger;
 
     /**
      * The markup of the output codec.
@@ -169,7 +169,8 @@ final class SubtitleStage implements Stage {
             this.declared = created.build();
             this.decoder = new SubtitleDecoder(source, service, limits);
             this.encoder = codec == Codec.TTML ? null : new SubtitleEncoder(declared);
-            this.merger = new CueMerger<>(this::writeCue, source.codec() == Codec.TTML);
+            this.merger = new CueMerger<MediaException, InterruptedException>(this::writeCue,
+                    source.codec() == Codec.TTML);
             this.markup = Subtitles.markupOf(codec);
             this.document = codec == Codec.TTML ? new ArrayList<>() : null;
         }
