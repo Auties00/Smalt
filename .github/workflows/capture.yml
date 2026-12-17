@@ -274,20 +274,22 @@ jobs:
           for _ in $(seq 1 50); do test -S "$runtime/pipewire-0" && break; sleep 0.2; done
           nohup wireplumber > "$RUNNER_TEMP/wireplumber.log" 2>&1 &
           sleep 2
-          # WirePlumber publishes the Video4Linux2 cameras provisioned above as PipeWire camera nodes. The tests connect
+          # WirePlumber publishes the Video4Linux2 cameras provisioned above as PipeWire camera nodes. The test captures
+          # the loopback camera ffmpeg feeds (PipeWire fails to read some of vivid's controls). The tests connect
           # to this session's daemon through PIPEWIRE_RUNTIME_DIR, since XDG_RUNTIME_DIR stays the runner's own.
           camera=""
           for _ in $(seq 1 50); do
-            camera=$(pw-dump 2>/dev/null | /usr/bin/python3 -c "import json, sys; print(next((p['node.name'] for p in ((o.get('info') or {}).get('props') or {} for o in json.load(sys.stdin) if o.get('type') == 'PipeWire:Interface:Node') if p.get('media.class') == 'Video/Source' and p.get('media.role') == 'Camera'), ''))" || true)
+            camera=$(pw-dump 2>/dev/null | /usr/bin/python3 -c "import json, sys; print(next((p['node.name'] for p in ((o.get('info') or {}).get('props') or {} for o in json.load(sys.stdin) if o.get('type') == 'PipeWire:Interface:Node') if p.get('media.class') == 'Video/Source' and p.get('media.role') == 'Camera' and '/dev/video10' in (p.get('api.v4l2.path'), p.get('object.path', '').removeprefix('v4l2:'))), ''))" || true)
             test -n "$camera" && break
             sleep 0.2
           done
           if [ -n "$camera" ]; then
             echo "PipeWire camera: $camera"
             echo "PIPEWIRE_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+            echo "SMALT_TEST_PIPEWIRE_CAMERA=$camera" >> "$GITHUB_ENV"
             SMALT_CAPTURE_REQUIRE_DEVICES="$SMALT_CAPTURE_REQUIRE_DEVICES,pipewire-camera"
           else
-            echo "::warning::WirePlumber publishes no camera node; the PipeWire camera test will skip"
+            echo "::warning::WirePlumber publishes no node of the loopback camera; the PipeWire camera test will skip"
             tail -n 40 "$RUNNER_TEMP/wireplumber.log" "$RUNNER_TEMP/pipewire.log" || true
           fi
           nohup gst-launch-1.0 -q videotestsrc is-live=true pattern=solid-color foreground-color=0xff00ff00 \
