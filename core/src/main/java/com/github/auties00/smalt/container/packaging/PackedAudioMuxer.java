@@ -6,6 +6,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -76,6 +77,11 @@ final class PackedAudioMuxer implements Muxer {
     private static final Rational MPEG2 = Rational.timeBaseOf(90_000);
 
     private final SegmentOpener opener;
+
+    /**
+     * Carries the writes of the segments, which are made again whole when they are interrupted.
+     */
+    private final CallOutput output = new CallOutput(MediaSink.memory());
     private final long segmentMicros;
 
     /**
@@ -251,6 +257,16 @@ final class PackedAudioMuxer implements Muxer {
     @Override
     public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -404,16 +420,19 @@ final class PackedAudioMuxer implements Muxer {
     /**
      * Writes the open segment: its ID3 tag and its frames.
      */
-    private void flush() throws IOException, InterruptedException {
+    private void flush() throws IOException {
         var tag = tag();
-        var sink = opener.open(++sequence, segmentStart, Math.max(0, segmentEnd - segmentStart));
-        try {
-            sink.write(ByteBuffer.wrap(tag));
-            sink.write(ByteBuffer.wrap(segment.toByteArray()));
-            sink.finish();
-        } finally {
-            sink.close();
-        }
+        var data = segment.toByteArray();
+        var number = ++sequence;
+        var start = segmentStart;
+        var duration = Math.max(0, segmentEnd - segmentStart);
+        output.step(() -> {
+            try (var sink = opener.open(number, start, duration)) {
+                sink.write(ByteBuffer.wrap(tag));
+                sink.write(ByteBuffer.wrap(data));
+                sink.finish();
+            }
+        });
         segment = null;
     }
 
@@ -481,6 +500,17 @@ final class PackedAudioMuxer implements Muxer {
      */
     @Override
     public void finish() throws IOException, InterruptedException {
+        var finished = this.finished;
+        var segment = this.segment;
+        var sequence = this.sequence;
+        output.<RuntimeException, RuntimeException, RuntimeException>finish(this::complete, () -> {
+            this.finished = finished;
+            this.segment = segment;
+            this.sequence = sequence;
+        });
+    }
+
+    private void complete() throws IOException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -494,5 +524,6 @@ final class PackedAudioMuxer implements Muxer {
     public void close() {
         finished = true;
         segment = null;
+        output.close();
     }
 }

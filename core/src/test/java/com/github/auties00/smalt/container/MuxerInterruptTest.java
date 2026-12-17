@@ -72,7 +72,12 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("PackedAudioMuxer", "WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of("WebmSegmentMuxer");
+
+    /**
+     * The muxers of other packages that this test cannot open, with tests of their own.
+     */
+    private static final Set<String> ELSEWHERE = Set.of("PackedAudioMuxer");
 
     /**
      * Muxers that only pass calls on.
@@ -275,6 +280,7 @@ class MuxerInterruptTest {
     @DisplayName("every muxer of the module is written with interrupts")
     void complete() throws Exception {
         var tested = new TreeSet<>(PENDING);
+        tested.addAll(ELSEWHERE);
         tested.addAll(PASSING);
         for (var sample : samples().toList()) {
             try (var muxer = sample.opener.open(MediaSink.memory())) {
