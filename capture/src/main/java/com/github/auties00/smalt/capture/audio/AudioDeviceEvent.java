@@ -51,6 +51,10 @@ public sealed interface AudioDeviceEvent permits AudioDeviceEvent.DefaultChanged
      * {@link com.github.auties00.smalt.capture.exception.CaptureException.DeviceUnavailable}, or the
      * {@link com.github.auties00.smalt.capture.exception.CaptureException.DeviceFailure} its driver reports.
      *
+     * <p>A Bluetooth headset that switches its profile may be reported as one output removed and another added. A
+     * playback open on it goes on and fails only when the headset has no output for a few seconds (see
+     * {@link AudioDevices}), so an application that plays on need not react to these events.
+     *
      * @param deviceId the identifier of the device
      */
     record DeviceRemoved(String deviceId) implements AudioDeviceEvent {

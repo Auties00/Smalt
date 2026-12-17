@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.macos;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 
 import java.lang.foreign.Arena;
 import java.util.ArrayList;
@@ -151,6 +152,51 @@ final class CoreAudioDevices {
             }
         }
         return 0;
+    }
+
+    /**
+     * Returns the identity of the Bluetooth headset a device belongs to, as {@link #identity(String)} reads it.
+     *
+     * @param object the {@code AudioObjectID}
+     * @param uid the device's UID
+     * @return the identity, or {@code null} when the device is not a Bluetooth one
+     */
+    static String headset(int object, String uid) {
+        var transport = CoreAudio.intProperty(object, CoreAudio.TRANSPORT_TYPE, CoreAudio.SCOPE_GLOBAL, 0);
+        return transport == CoreAudio.TRANSPORT_BLUETOOTH || transport == CoreAudio.TRANSPORT_BLUETOOTH_LE ? identity(uid) : null;
+    }
+
+    /**
+     * Returns what identifies a Bluetooth headset: the hardware address the UID is made of, or the
+     * whole UID when it is made of something else.
+     *
+     * @param uid the UID of one of its devices, such as {@code 02-00-5E-10-00-01:output}
+     * @return the identity
+     */
+    static String identity(String uid) {
+        var address = BluetoothHeadset.address(uid);
+        return address == null ? uid : address;
+    }
+
+    /**
+     * Finds the output a Bluetooth headset has now.
+     *
+     * @param headset the identity of the headset
+     * @param uid the UID its output had, preferred when the headset has several
+     * @return the {@code AudioObjectID}, or {@code 0} while the headset has no output
+     */
+    static int headsetOutput(String headset, String uid) {
+        var found = 0;
+        for (var object : objects()) {
+            var current = CoreAudio.stringProperty(object, CoreAudio.DEVICE_UID);
+            if (current != null && headset.equals(headset(object, current)) && channels(object, CoreAudio.SCOPE_OUTPUT) > 0) {
+                if (current.equals(uid)) {
+                    return object;
+                }
+                found = found == 0 ? object : found;
+            }
+        }
+        return found;
     }
 
     /**

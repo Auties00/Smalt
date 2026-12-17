@@ -431,6 +431,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Timing:** `timestampMicros()` and `delayMicros()` on capture, `delayMicros()` on playback, for echo cancellation.
 - **Loss:** a full capture queue drops the oldest audio (`overruns()`); an empty playback queue plays silence (`underruns()`).
 - **Unplug:** the next read, write or drain throws `CaptureException.DeviceUnavailable` once; then reads report the end and writes discard audio.
+- **Bluetooth headsets:** a headset changes its profile when its microphone opens or closes. Shared playback goes on on the same headset, never on another device. The audio of the gap, usually a second or two, is lost, so the delay does not grow. The session ends when the headset stays away for five seconds.
 
 </details>
 
@@ -500,7 +501,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - V4L2: packed Bayer (`pBAA` and the like) and compressed formats other than MJPEG, JPEG, H.264 and HEVC are not supported.
 - V4L2 has no roll control; a position comes only from drivers with `V4L2_CID_CAMERA_ORIENTATION`.
 - Exclusive audio works on ALSA devices only, not on `pulse:` devices.
-- A session of a `pulse:` device stays on it: a mixer such as `pavucontrol` cannot move it, and it fails when the device goes away, also when a Bluetooth headset changes its profile. Open the ALSA `default` device to follow the server's default.
+- A session of a `pulse:` device stays on it: a mixer such as `pavucontrol` cannot move it, and it fails when the device goes away. Only playback on a Bluetooth headset goes on, on the same headset, when the headset changes its profile. Open the ALSA `default` device to follow the server's default.
 - Loopback needs a PulseAudio or PipeWire server; bare ALSA has none. So do process loopback, voice processing and volume, which throw `Unsupported` on a bare ALSA device (`hw:...`).
 - Process loopback finds a process by the `application.process.id` the client set; streams that set none are recorded only by `EXCLUDE_TREE`. The streams are mixed by the session, so they may be offset by up to one period.
 - Voice processing works where the server applies `filter.want=echo-cancel` (PulseAudio's default `module-filter-apply`); PipeWire's `pipewire-pulse` records unprocessed.
@@ -591,6 +592,7 @@ Which OS API serves each device:
 
 - **App windows:** Windows Graphics Capture from Windows 10 1903, with the yellow border off where allowed; `PrintWindow` otherwise.
 - **Audio:** shared mode converts rate and channels in the audio engine; exclusive mode tries float, 32-, 24- and 16-bit.
+- **Bluetooth headsets:** the endpoints of a headset share a device container. Before Windows 11 a headset has a stereo and a hands-free endpoint, and playback moves to the hands-free one while the headset's microphone records.
 - **Audio thread:** each session's device thread joins the MMCSS "Pro Audio" class.
 
 </details>
@@ -601,6 +603,7 @@ Which OS API serves each device:
 - **Cameras:** one mode per format and frame-rate range, at its fastest rate.
 - **Screens:** sizes are in pixels and positions in points.
 - **Audio:** HAL output units; callbacks run on CoreAudio's I/O thread, not a session thread.
+- **Format changes:** when a device changes its rate or channels, as a Bluetooth headset does, a shared session keeps its own format on a new audio unit.
 - **Exclusive audio:** hog mode, at the stream's rate.
 - **Loopback:** a process tap of the device's first output stream.
 - **Process loopback:** a tap of the default output's first stream, with or without the tree's process objects.
@@ -617,6 +620,7 @@ Which OS API serves each device:
 - **Wayland screens:** chosen when `WAYLAND_DISPLAY` is set; shared memory preferred, linear DMA-BUF accepted.
 - **X11 screens:** RandR monitors of `DISPLAY`, read with MIT-SHM or `XGetImage`; pointer drawn through XFixes.
 - **Audio:** ALSA devices plus sound-server devices prefixed `pulse:`; the server's defaults become the defaults.
+- **Bluetooth headsets:** on `pulse:` devices, the sinks of a headset are recognized by its hardware address.
 - **Exclusive audio:** an ALSA device with no software resampling.
 - **Process loopback and voice processing:** asynchronous record streams of the sound server; the process loopback follows sink inputs as they start, stop or move.
 
