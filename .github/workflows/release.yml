@@ -38,7 +38,8 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # The suite takes two hours to two and a half (the Linux job of ci.yml).
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
