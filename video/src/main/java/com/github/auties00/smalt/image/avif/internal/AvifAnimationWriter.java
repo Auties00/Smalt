@@ -154,9 +154,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
     public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
-        if (done) {
-            throw new IllegalStateException("the writer is finished");
-        }
+        checkOpen();
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("frame is " + picture.width() + "x" + picture.height()
                     + ", canvas is " + width + "x" + height);
@@ -181,6 +179,15 @@ public final class AvifAnimationWriter implements AnimationWriter {
         transparent |= codedAlpha != null;
         alpha.add(codedAlpha);
         durations.add(durationMicros);
+    }
+
+    /**
+     * Rejects a call after {@link #finish()} or {@link #close()}.
+     */
+    private void checkOpen() {
+        if (done) {
+            throw new IllegalStateException("the writer is finished");
+        }
     }
 
     /**
@@ -285,9 +292,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
     @Override
     public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
-        if (done) {
-            throw new IllegalStateException("the writer is finished");
-        }
+        checkOpen();
         if (video != null) {
             video.finish();
             colorPackets();

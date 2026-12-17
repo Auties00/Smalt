@@ -116,7 +116,6 @@ public final class SharpYuv {
      * @param considerAlpha whether the alpha channel is meaningful
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
-     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
                                       MediaLimits limits) throws MediaException.LimitExceeded, InterruptedException {

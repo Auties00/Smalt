@@ -142,7 +142,6 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the encoding settings
      * @return the writer
-     * @throws InterruptedException if the thread is interrupted
      */
     private static Writer writer(Picture picture, BmpEncoderOptions options)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -299,7 +298,6 @@ public final class BmpEncoder {
          *
          * @param sink the output
          * @param array whether the output is an array, which bounds the file size below 4 GiB
-     * @throws InterruptedException if the thread is interrupted
          */
         <X extends Exception, Y extends Exception> void write(com.github.auties00.smalt.internal.io.Output<X, Y> sink,
                                                               boolean array)

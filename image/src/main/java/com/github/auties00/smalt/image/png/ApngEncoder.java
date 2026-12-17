@@ -63,8 +63,8 @@ import java.util.zip.Deflater;
  * is known only after the last frame, so the changed rectangles are kept in memory until then;
  * nothing reaches a sink before {@link #finish(MediaSink)}. Instances are not thread-safe.
  *
- * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
- * was: the frame is not taken, the file is not finished, and the same call can be made again.
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
  *
  * @implNote This implementation keeps the changed rectangles compressed at the platform zlib's
  * fastest level. The blend operations, and truecolor against truecolor with alpha (on up to eight
@@ -749,7 +749,6 @@ public final class ApngEncoder {
      * Chooses the color type, codes every frame and assembles the datastream.
      *
      * @return the datastream
-     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] write() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (frames.size() == 1 && fallback == null) {

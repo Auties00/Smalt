@@ -292,7 +292,6 @@ public final class GifEncoderCore {
      * and makes the incoming frame pending.
      *
      * @param delay the delay of the incoming frame
-     * @throws InterruptedException if the thread is interrupted
      */
     private void advance(int delay)
             throws MediaException.Unsupported.Feature, MediaException.CapacityExceeded, InterruptedException {
@@ -511,7 +510,6 @@ public final class GifEncoderCore {
      * @param dispose the disposal method
      * @param delay   the delay in hundredths of a second
      * @param last    whether no frame follows
-     * @throws InterruptedException if the thread is interrupted
      */
     private void write(int[] frame, int[] under, int x0, int y0, int x1, int y1, int dispose, int delay,
                        boolean last)

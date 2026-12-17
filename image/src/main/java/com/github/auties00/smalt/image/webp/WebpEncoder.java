@@ -150,7 +150,6 @@ public final class WebpEncoder {
      * @param picture the picture to encode
      * @param options the settings
      * @return the file
-     * @throws InterruptedException if the thread is interrupted
      */
     private static byte[] encodeLossless(Picture picture, WebpEncoderOptions options, byte[] icc)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

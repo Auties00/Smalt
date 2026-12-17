@@ -65,7 +65,6 @@ public final class PictureSource {
      * @param lossless whether the samples are coded losslessly
      * @param allowGray whether an RGBA picture of gray samples may be coded as gray
      * @return the source
-     * @throws InterruptedException if the thread is interrupted
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
                                             boolean lossless, boolean allowGray) throws MediaException.Unsupported,
@@ -363,7 +362,6 @@ public final class PictureSource {
      * @param s the source, with an ICC profile
      * @param profile the embedded color profile of the source
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
-     * @throws InterruptedException if the thread is interrupted
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
             throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {

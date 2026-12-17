@@ -243,7 +243,6 @@ public final class YuvConverter {
      * pixel is treated as opaque
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
-     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
                                       MediaLimits limits) throws MediaException.LimitExceeded, InterruptedException {
@@ -313,7 +312,6 @@ public final class YuvConverter {
      * @param dithering the dithering amplitude, from 0 (none) to 1 (one unit)
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
-     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgbaDithered(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
                                               float dithering, MediaLimits limits)

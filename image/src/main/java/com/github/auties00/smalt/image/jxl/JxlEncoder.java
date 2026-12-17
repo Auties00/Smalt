@@ -488,7 +488,6 @@ public final class JxlEncoder {
      * @param picture the picture to encode
      * @param options the settings
      * @return the codestream
-     * @throws InterruptedException if the thread is interrupted
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
@@ -642,7 +641,6 @@ public final class JxlEncoder {
      * @param lossless whether the color channels are coded losslessly
      * @param allowGray whether an RGBA picture of gray samples may be coded as gray
      * @return the source
-     * @throws InterruptedException if the thread is interrupted
      */
     static JxlImageEncoder.Source source(Picture picture, JxlEncoderOptions options, boolean lossless,
                                          boolean allowGray) throws MediaException.Unsupported,
@@ -662,7 +660,6 @@ public final class JxlEncoder {
      * @param options the settings
      * @param lossless whether the color channels are coded losslessly
      * @return the samples to code
-     * @throws InterruptedException if the thread is interrupted
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
             throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {

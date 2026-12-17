@@ -1323,7 +1323,7 @@ public final class ParallelBands {
      * @param <X> the checked exception the computation may throw, other than {@link InterruptedException}
      * @return the result of the computation
      * @throws X if the computation fails with it
-     * @throws InterruptedException never
+     * @throws InterruptedException if the computation throws one, which its checks and waits never do here
      */
     static <T, X extends Exception> T shielded(InterruptibleTask<? extends T, ? extends X> body)
             throws X, InterruptedException {
