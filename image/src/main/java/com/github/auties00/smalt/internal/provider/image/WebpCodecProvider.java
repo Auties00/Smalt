@@ -92,8 +92,8 @@ public final class WebpCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncodeMetadata::rgbOnly);
         picture = prepared.picture();
         if (options.isLossless()) {

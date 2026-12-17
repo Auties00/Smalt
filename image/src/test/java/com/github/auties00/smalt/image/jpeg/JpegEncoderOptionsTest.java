@@ -94,7 +94,7 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("quality 0 codes as quality 1, as libjpeg does")
-    void qualityZero() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void qualityZero() throws Exception {
         var picture = gradient();
         assertArrayEquals(JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(1)),
                 JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(0)));
@@ -102,8 +102,7 @@ class JpegEncoderOptionsTest {
 
     @Test
     @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-    void entryPoints() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void entryPoints() throws Exception {
         var picture = gradient();
         var expected = JpegEncoder.encode(picture, JpegEncoderOptions.defaults());
         assertArrayEquals(expected, JpegEncoder.encode(picture));

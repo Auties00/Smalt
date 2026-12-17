@@ -165,7 +165,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("frames are coded as changed rectangles with both blend operations where they pay")
-        void rectangles() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void rectangles() throws Exception {
             var source = sprites(96, 64, 8, 40, false, 9);
             var encoder = new ApngEncoder(96, 64);
             for (var frame : source) {
@@ -205,7 +205,7 @@ class ApngEncoderTest {
     class Structure {
         @Test
         @DisplayName("delays are stored as exact fractions and identical frames merge them")
-        void delays() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void delays() throws Exception {
             var source = sprites(8, 8, 3, 5, false, 3);
             var encoder = new ApngEncoder(8, 8);
             encoder.addFrame(source.get(0), 1, 30);
@@ -251,7 +251,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("misuse is rejected")
-        void misuse() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void misuse() throws Exception {
             var encoder = new ApngEncoder(2, 2);
             assertThrows(IllegalStateException.class, encoder::finish);
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(RgbaPicture.allocate(2, 3, false), 1,
@@ -309,8 +309,7 @@ class ApngEncoderTest {
         @ParameterizedTest(name = "{0} us per frame")
         @ValueSource(longs = {33_333, 41_708, 1, 123_456_789})
         @DisplayName("approximates other durations without drift")
-        void drift(long micros) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void drift(long micros) throws Exception {
             var sink = MediaSink.memory();
             var frames = 50;
             try (var writer = Images.openAnimationWriter(ImageFormat.PNG, 2, 1, sink)) {
@@ -333,7 +332,7 @@ class ApngEncoderTest {
     @Nested
     @DisplayName("duration frames and openAnimationWriter")
     class DurationFrames {
-        static byte[] nativeFile(int[][] delays) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        static byte[] nativeFile(int[][] delays) throws Exception {
             var encoder = new ApngEncoder(2, 1);
             for (var i = 0; i < delays.length; i++) {
                 encoder.addFrame(picture(2, 1, new int[]{0xFF00_0000 | i * 40, 0xFFFF_FFFF}, false), delays[i][0],
@@ -344,7 +343,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("addFrame(Picture, Duration) stores an exact fraction as the native call would")
-        void exact() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void exact() throws Exception {
             var encoder = new ApngEncoder(2, 1);
             encoder.addFrame(picture(2, 1, new int[]{0xFF00_0000, 0xFFFF_FFFF}, false), Duration.ofMillis(40));
             encoder.addFrame(picture(2, 1, new int[]{0xFF00_0028, 0xFFFF_FFFF}, false), Duration.ofMillis(250));
@@ -353,8 +352,7 @@ class ApngEncoderTest {
 
         @Test
         @DisplayName("openAnimationWriter writes the file of the native calls on finish")
-        void writer() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void writer() throws Exception {
             var sink = MediaSink.memory();
             try (var writer = ApngEncoder.openAnimationWriter(2, 1, ApngEncoderOptions.defaults(), sink)) {
                 writer.write(picture(2, 1, new int[]{0xFF00_0000, 0xFFFF_FFFF}, false), 40_000);

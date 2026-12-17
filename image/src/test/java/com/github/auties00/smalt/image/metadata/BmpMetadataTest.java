@@ -57,8 +57,7 @@ class BmpMetadataTest {
     }
 
     // an OS/2 1.x bitmap: 12-byte header and a 3-byte color table
-    private static byte[] core(RgbaPicture picture) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] core(RgbaPicture picture) throws Exception {
         var eightBit = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
         var colors = ByteArrays.i32le(eightBit, 46);
         var stride = (picture.width() + 3) / 4 * 4;
@@ -80,8 +79,7 @@ class BmpMetadataTest {
         return data;
     }
 
-    static Stream<Arguments> files() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    static Stream<Arguments> files() throws Exception {
         var picture = picture(19, 7, 0, 1);
         var paletted = picture(21, 5, 256, 2);
         var full = picture(16, 16, 256, 3);

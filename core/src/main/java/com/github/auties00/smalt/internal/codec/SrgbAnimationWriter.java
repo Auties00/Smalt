@@ -47,14 +47,16 @@ public final class SrgbAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public void write(RgbaPicture picture, long durationMicros) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    public void write(RgbaPicture picture, long durationMicros)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         writer.write(converter.convert(Objects.requireNonNull(picture, "picture")), durationMicros);
     }
 
     @Override
-    public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void finish()
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         writer.finish();
     }
 

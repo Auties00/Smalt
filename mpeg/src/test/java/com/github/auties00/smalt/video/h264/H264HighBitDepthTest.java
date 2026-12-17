@@ -203,7 +203,7 @@ class H264HighBitDepthTest {
             throws Exception {
         var frames = new ArrayList<Map.Entry<Picture, Boolean>>();
         TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(Map.entry(copy(frame.picture()), damaged));
-        try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
+        try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(options))) {
             for (var nal : nals) {
                 TolerantDecoding.decode(decoder,
                         new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);

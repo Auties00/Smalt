@@ -51,16 +51,18 @@ final class TiffPageWriter implements PageWriter {
     }
 
     @Override
-    public void write(Picture picture) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void write(Picture picture)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         encoder.addPage(prepared.picture(), EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared));
     }
 
     @Override
-    public void write(DecodedImage page) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void write(DecodedImage page)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(page, "page");
         var options = TiffEncoderOptions.defaults().toBuilder();
         // the decoded orientation is authoritative (an HEIF transform overrides the EXIF entry), so

@@ -206,8 +206,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("animated")
         @DisplayName("with more frames than the limit stops with LimitExceeded at the limit")
-        void overLimit(ImageFormat format) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void overLimit(ImageFormat format) throws Exception {
             var data = animation(format, LIMITS.maxFrames() + 8);
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             var read = new int[1];
@@ -227,7 +226,7 @@ class ImageBombTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("animated")
         @DisplayName("with exactly as many frames as the limit is read whole")
-        void atLimit(ImageFormat format) throws IOException, MediaException, InterruptedException {
+        void atLimit(ImageFormat format) throws Exception {
             var data = animation(format, LIMITS.maxFrames());
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             var read = 0;
@@ -243,8 +242,7 @@ class ImageBombTest {
 
         @org.junit.jupiter.api.Test
         @DisplayName("an APNG whose acTL declares two billion frames is rejected without allocating for them")
-        void declaredFrames() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void declaredFrames() throws Exception {
             var data = animation(ImageFormat.PNG, 2);
             var acTl = indexOf(data, "acTL", 0);
             be32(data, acTl + 4, 0x7FFF_FFFFL);
@@ -276,9 +274,7 @@ class ImageBombTest {
         return Images.encode(picture, format);
     }
 
-    static byte[] encodeFlat(ImageFormat format, int side, ImageEncoderOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+    static byte[] encodeFlat(ImageFormat format, int side, ImageEncoderOptions options) throws Exception {
         var picture = RgbaPicture.allocate(side, side, false);
         var pixels = picture.pixels();
         for (var row = 0; row < side; row++) {
@@ -293,14 +289,13 @@ class ImageBombTest {
         return Images.encode(picture, format, options);
     }
 
-    static byte[] cjxl() throws IOException, MediaException, InterruptedException {
+    static byte[] cjxl() throws Exception {
         var picture = Images.decode(MediaSource.of(encodeFlat(ImageFormat.PNG, LARGE,
                 ImageEncoderOptions.builder().build()))).picture();
         return com.github.auties00.smalt.property.OracleEncoders.jxl(picture, "large");
     }
 
-    static byte[] webp(boolean lossless) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    static byte[] webp(boolean lossless) throws Exception {
         var picture = RgbaPicture.allocate(16, 16, false);
         var pixels = picture.pixels();
         for (var index = 0; index < pixels.length; index++) {
@@ -309,8 +304,7 @@ class ImageBombTest {
         return Images.encode(picture, ImageFormat.WEBP, ImageEncoderOptions.builder().lossless(lossless).build());
     }
 
-    static byte[] animation(ImageFormat format, int frames) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    static byte[] animation(ImageFormat format, int frames) throws Exception {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(format, 8, 8, sink)) {
             for (var frame = 0; frame < frames; frame++) {

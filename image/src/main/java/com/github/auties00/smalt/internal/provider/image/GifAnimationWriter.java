@@ -40,7 +40,8 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
 
     @Override
     void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         var centiseconds = roundToCentiseconds(endMicros) - roundToCentiseconds(startMicros);
         if (centiseconds > MAX_DELAY) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what GIF stores");
@@ -49,8 +50,9 @@ public final class GifAnimationWriter extends TimedAnimationWriter {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    public void finish()
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         sink.write(encoder.finish());
     }
 

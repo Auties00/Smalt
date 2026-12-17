@@ -69,8 +69,7 @@ class MotionJpegTest {
     }
 
     /** Encodes with the Annex K tables, as a UVC camera does, and removes every DHT segment. */
-    static byte[] tablelessFrame(int width, int height, ChromaFormat subsampling) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    static byte[] tablelessFrame(int width, int height, ChromaFormat subsampling) throws Exception {
         var jpeg = JpegEncoder.encode(gradient(width, height), JpegEncoderOptions.builder().quality(80).chromaFormat(subsampling).optimizeHuffman(false).build());
         return stripTables(jpeg);
     }
@@ -217,7 +216,7 @@ class MotionJpegTest {
 
     @Test
     @DisplayName("the reference segment holds exactly the four tables the baseline encoder writes")
-    void annexKSegment() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void annexKSegment() throws Exception {
         assertEquals(420, ANNEX_K_TABLES.length);
         assertEquals(0xC4, ANNEX_K_TABLES[1] & 0xFF);
         assertEquals(418, (ANNEX_K_TABLES[2] & 0xFF) << 8 | ANNEX_K_TABLES[3] & 0xFF);
@@ -247,7 +246,7 @@ class MotionJpegTest {
 
     @Test
     @DisplayName("the frame converter decodes a table-less frame like its completed copy")
-    void converter() throws MediaException, CaptureException.Unsupported, InterruptedException {
+    void converter() throws Exception {
         var frame = tablelessFrame(64, 48, ChromaFormat.YUV420);
         var buffer = Arrays.copyOf(frame, frame.length + 64);
         var picture = new FrameConverter(V4l2PixelFormat.MJPEG, 64, 48, 0, ColorInfo.JPEG, new ScalarConversionKernel())
@@ -259,7 +258,7 @@ class MotionJpegTest {
 
     @Test
     @DisplayName("mutated and truncated frames decode, or fail, exactly as their completed copies do")
-    void mutations() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void mutations() throws Exception {
         var frames = new byte[][]{tablelessFrame(48, 32, ChromaFormat.YUV422), tablelessFrame(17, 9, ChromaFormat.YUV420),
                 stripTables(JpegEncoder.encode(gradient(40, 24), JpegEncoderOptions.builder().quality(70).chromaFormat(ChromaFormat.YUV422).optimizeHuffman(false).restartInterval(2).build()))};
         var random = new SplittableRandom(42);

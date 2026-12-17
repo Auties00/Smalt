@@ -74,7 +74,7 @@ class RegionDecodeTest {
         return picture;
     }
 
-    static Map<String, byte[]> webp() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    static Map<String, byte[]> webp() throws Exception {
         var files = new LinkedHashMap<String, byte[]>();
         files.put("lossy", WebpEncoder.encode(picture(203, 147, false, 1), WebpEncoderOptions.lossy(80)));
         files.put("lossy alpha", WebpEncoder.encode(picture(170, 130, true, 2), WebpEncoderOptions.lossy(75)));
@@ -121,7 +121,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a WebP image equals the crop of the whole image")
-    Stream<DynamicTest> webpRegions() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    Stream<DynamicTest> webpRegions() throws Exception {
         var files = webp();
         files.putAll(samples("webp"));
         return cases(files, WebpDecoder::decode, optionSets());
@@ -129,7 +129,7 @@ class RegionDecodeTest {
 
     @TestFactory
     @DisplayName("a region of a lossless WebP image equals dwebp -crop")
-    Stream<DynamicTest> dwebpCrop() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    Stream<DynamicTest> dwebpCrop() throws Exception {
         var files = webp();
         return Stream.of("lossless", "lossless alpha", "lossless large").map(name -> DynamicTest.dynamicTest(name,
                 () -> {

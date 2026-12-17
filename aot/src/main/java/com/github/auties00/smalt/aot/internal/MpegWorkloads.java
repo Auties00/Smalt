@@ -287,9 +287,9 @@ final class MpegWorkloads {
      * sought back.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload heicDecode() throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload heicDecode() throws IOException, MediaException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(384, 256, 1).getFirst(), true);
         var still = HeicEncoder.encode(picture, HeicEncoderOptions.defaults());
         var grid = HeicEncoder.encode(picture, HeicEncoderOptions.ofQuality(60).toBuilder().gridTileSize(64)

@@ -74,8 +74,7 @@ class TiffRegionTest {
     }
 
     /** Files written by the encoder, by name: every compression it writes, in strips and in tiles. */
-    static Map<String, byte[]> encoded() throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    static Map<String, byte[]> encoded() throws Exception {
         var files = new LinkedHashMap<String, byte[]>();
         var rgb = picture(WIDTH, HEIGHT, false, 1);
         var rgba = picture(WIDTH, HEIGHT, true, 2);
@@ -154,8 +153,7 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("a region of every encoded layout equals the crop of the whole page")
-    Stream<DynamicTest> encodedLayouts() throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    Stream<DynamicTest> encodedLayouts() throws Exception {
         return cases(encoded(), ImageDecoderOptions.defaults());
     }
 
@@ -173,8 +171,7 @@ class TiffRegionTest {
 
     @TestFactory
     @DisplayName("16-bit, channel and sRGB decodes of a region equal the crop of the whole page")
-    Stream<DynamicTest> options() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    Stream<DynamicTest> options() throws Exception {
         var files = new LinkedHashMap<String, byte[]>();
         var encoded = encoded();
         files.put("sixteen-tiles", encoded.get("sixteen-tiles"));

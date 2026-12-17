@@ -434,7 +434,7 @@ public final class IcoEncoder {
     private static byte[] png(RgbaPicture picture) throws MediaException.CapacityExceeded, InterruptedException {
         try {
             return PngEncoder.encode(picture, PngEncoderOptions.defaults());
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
             throw new AssertionError("an RGBA picture without a color profile is written to PNG as it is", exception);
         }
     }

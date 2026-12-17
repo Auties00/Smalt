@@ -293,8 +293,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("is smaller than the PNG of the same pixels and close to cjxl at the same effort")
-        void size() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void size() throws Exception {
             var source = photo(300, 260, false, 3);
             var file = JxlEncoder.encode(source, JxlEncoderOptions.lossless());
             assertTrue(file.length < Images.encode(source, ImageFormat.PNG).length,
@@ -1026,7 +1025,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("rejects frames of another size and use after finishing")
-        void misuse() throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void misuse() throws Exception {
             var encoder = new JxlAnimationEncoder(96, 64);
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(photo(10, 10, false, 1),
                     Duration.ZERO));
@@ -1086,8 +1085,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("is the registry's JPEG XL encoder")
-        void registry() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void registry() throws Exception {
             assertTrue(Images.isEncodable(ImageFormat.JXL));
             assertTrue(Images.isAnimationEncodable(ImageFormat.JXL));
             var source = photo(40, 30, true, 12);
@@ -1112,8 +1110,7 @@ class JxlEncoderTest {
 
         @Test
         @DisplayName("produces the same file on every run")
-        void deterministic() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void deterministic() throws Exception {
             var source = photo(600, 400, true, 13);
             var first = JxlEncoder.encode(source, JxlEncoderOptions.defaults());
             var second = JxlEncoder.encode(source, JxlEncoderOptions.defaults());

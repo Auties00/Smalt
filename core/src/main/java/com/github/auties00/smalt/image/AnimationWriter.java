@@ -65,14 +65,15 @@ public interface AnimationWriter extends AutoCloseable {
      *                                      stores
      * @throws IllegalStateException        if the writer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.LimitExceeded if the frame exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted
      */
     void write(RgbaPicture picture, long durationMicros)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException;
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Adds a frame, using its picture and duration; its timestamp is ignored, since frames are
@@ -88,13 +89,15 @@ public interface AnimationWriter extends AutoCloseable {
      *                                      the duration exceeds what the format stores
      * @throws IllegalStateException        if the writer is finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported   if the format cannot code the frame under the writer's options
      * @throws MediaException.LimitExceeded if the frame exceeds the limits the format's encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted
      */
-    default void write(AnimationFrame frame) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    default void write(AnimationFrame frame)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         write(ImageOps.toRgba(frame.picture()), frame.durationMicros());
     }
 
@@ -103,14 +106,16 @@ public interface AnimationWriter extends AutoCloseable {
      *
      * @throws IllegalStateException if no frame was written or the writer is already finished
      * @throws IOException     if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format cannot code the frames held back under the writer's options
      * @throws MediaException.LimitExceeded if the format codes frames when it is finished and one exceeds the limits
      * its encoder codes under
      * @throws MediaException.CapacityExceeded if the file would exceed what the format addresses
      * @throws InterruptedException if the thread is interrupted
      */
-    void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException;
+    void finish()
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Releases the writer's resources; the sink is not closed, and an unfinished file is left

@@ -117,7 +117,7 @@ import java.util.Objects;
  * partitions is decoded once its partition C arrives or its picture ends, so its failures are
  * reported by the polls after the {@link #decode(Packet)} or {@link #finish()} call during which
  * that happens. A corrupt slice raises {@link MediaException.Malformed} for its packet after the
- * rest of the packet was processed; the missing area is concealed from the previous frame and
+ * rest of the packet was processed, unless the decoder is {@linkplain H264DecoderOptions#tolerant() tolerant}; the missing area is concealed from the previous frame and
  * decoding continues with the next packet. A stream that starts on a non-IDR picture is decoded
  * from its first I picture or recovery point.
  *
@@ -129,9 +129,9 @@ import java.util.Objects;
  * {@link #finish()} call during which the picture finished decoding, which may follow the
  * call that received its packet. {@link #close()} waits for the pictures still being decoded.
  *
- * <p>Every frame reports its integrity ({@link VideoFrame#damaged()}), and for streams that cross a lossy network
- * {@link #decodeTolerant(Packet)} and {@link #decodeIncomplete(Packet)} report corrupt data in no other way: a
- * frame is <em>damaged</em> when its samples may differ from the encoder's
+ * <p>Every frame reports its integrity ({@link VideoFrame#damaged()}), and a
+ * {@linkplain H264DecoderOptions#tolerant() tolerant} decoder, for streams that cross a lossy network, reports corrupt
+ * data in no other way: a frame is <em>damaged</em> when its samples may differ from the encoder's
  * reconstruction, because its packet was declared incomplete, a slice failed to decode,
  * macroblocks had to be concealed, a partition predicts from a damaged or missing picture
  * (including the stand-ins for pictures lost entirely, which show up as gaps in
@@ -196,11 +196,6 @@ public final class H264Decoder implements VideoDecoder {
     private Packet submitted;
 
     /**
-     * Whether {@link #submitted} reports corrupt data only as damage.
-     */
-    private boolean submittedTolerant;
-
-    /**
      * Whether the transport lost part of {@link #submitted}.
      */
     private boolean submittedIncomplete;
@@ -236,11 +231,6 @@ public final class H264Decoder implements VideoDecoder {
      * {@link #finish()}, so that an interrupt while it waits for the pictures in flight leaves it due.
      */
     private boolean endDue;
-
-    /**
-     * Whether {@link #endDue} reports corrupt data only as damage.
-     */
-    private boolean endTolerant;
 
     /**
      * Whether the engine finished the picture the end of the stream completes.
@@ -475,68 +465,49 @@ public final class H264Decoder implements VideoDecoder {
     /**
      * {@inheritDoc}
      *
-     * <p>Corrupt data makes the poll after the frames due throw; the frames it touched are still returned, with
-     * {@link VideoFrame#damaged()} set. A receiver that conceals losses uses {@link #decodeTolerant(Packet)} instead.
+     * <p>Corrupt data makes the poll after the frames due throw, unless the decoder is
+     * {@linkplain H264DecoderOptions#tolerant() tolerant}; the frames it touched are returned either way, with
+     * {@link VideoFrame#damaged()} set. A packet the transport received only in part goes to
+     * {@link #decodeIncomplete(Packet)} instead.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void decode(Packet packet) throws MediaException, InterruptedException {
-        submit(packet, false, false);
-    }
-
-    /**
-     * Takes a packet that arrived whole, as {@link #decode(Packet)} does, but reports corrupt data only as damage, for
-     * streams that cross a lossy network.
-     *
-     * <p>Corrupt or missing data makes no poll fail: it damages the affected frames, which {@link #poll()} returns with
-     * {@link VideoFrame#damaged()} set, and makes {@link #keyframeNeeded()} {@code true}. A frame without the mark is
-     * exactly the picture the encoder reconstructed. A packet the transport received only in part goes to
-     * {@link #decodeIncomplete(Packet)} instead. The polls after this method still throw
-     * {@link MediaException.Unsupported} if the stream uses an unsupported coding tool and
-     * {@link MediaException.LimitExceeded} if the pictures exceed the decoder's limits.
-     *
-     * @param packet the packet, whose data must stay unchanged until its output is drained; in low-delay mode one whole
-     * access unit
-     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
-     * @throws InterruptedException if the thread is interrupted
-     */
-    public void decodeTolerant(Packet packet) throws InterruptedException {
-        submit(packet, true, false);
+        submit(packet, false);
     }
 
     /**
      * Takes what arrived of a packet the transport received only in part, such as an RTP
      * access unit with a missing packet.
      *
-     * <p>Whatever picture the packet carries is reported damaged even when the remaining data
-     * happens to decode without an error, and the long-term references decoded before it no
-     * longer count as intact for prediction (see {@link #reportLoss()}). Otherwise the call
-     * behaves as {@link #decodeTolerant(Packet)}.
+     * <p>Only the transport knows that a packet is incomplete: the slices that arrived may decode without an error,
+     * and a decoder cannot tell that others are missing before it has the whole picture. Whatever picture the packet
+     * carries is therefore reported damaged, and the long-term references decoded before it no longer count as intact
+     * for prediction (see {@link #reportLoss()}). Corrupt data in the packet is part of that damage and makes no poll
+     * fail, whether the decoder is {@linkplain H264DecoderOptions#tolerant() tolerant} or not.
      *
      * @param packet the data that arrived of the packet, which must stay unchanged until its output is drained
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
      * @throws InterruptedException if the thread is interrupted
      */
     public void decodeIncomplete(Packet packet) throws InterruptedException {
-        submit(packet, true, true);
+        submit(packet, true);
     }
 
     /**
      * Takes one packet, which the next poll decodes.
      *
      * @param packet the packet, or what arrived of it
-     * @param tolerant whether corrupt data is reported only as damage
      * @param incomplete whether the transport lost part of the packet's data
      */
-    private void submit(Packet packet, boolean tolerant, boolean incomplete) throws InterruptedException {
+    private void submit(Packet packet, boolean incomplete) throws InterruptedException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
         submitted = packet;
-        submittedTolerant = tolerant;
         submittedIncomplete = incomplete;
         begun = false;
         fed = 0;
@@ -601,7 +572,8 @@ public final class H264Decoder implements VideoDecoder {
      */
     private void decodeSubmitted() throws InterruptedException {
         var packet = submitted;
-        var tolerant = submittedTolerant;
+        // the caller of an incomplete packet knows that its data is damaged
+        var tolerant = options.tolerant() || submittedIncomplete;
         var taken = false;
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
@@ -665,8 +637,8 @@ public final class H264Decoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws IllegalStateException if the decoder is closed
-     * @throws MediaException.Malformed if the packet is corrupt, unless it was passed to
-     * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}
+     * @throws MediaException.Malformed if the packet is corrupt, unless the decoder is
+     * {@linkplain H264DecoderOptions#tolerant() tolerant} or the packet was passed to {@link #decodeIncomplete(Packet)}
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
      * @throws InterruptedException if the thread is interrupted
@@ -786,28 +758,10 @@ public final class H264Decoder implements VideoDecoder {
      */
     @Override
     public void finish() throws MediaException, InterruptedException {
-        finish(false);
-    }
-
-    /**
-     * Ends the stream as {@link #finish()} does, but reports corrupt data only as damage, for streams decoded with
-     * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}.
-     *
-     * <p>A low-delay decoder holds no frames, so this makes none due.
-     *
-     * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
-     * @throws InterruptedException if the thread is interrupted
-     */
-    public void finishTolerant() throws InterruptedException {
-        finish(true);
-    }
-
-    private void finish(boolean tolerant) throws InterruptedException {
         ensureOpen();
         output.requireDrained();
         ParallelBands.checkStop();
         endDue = true;
-        endTolerant = tolerant;
         endBegun = false;
         output.open();
     }
@@ -824,7 +778,7 @@ public final class H264Decoder implements VideoDecoder {
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
             if (configuration != null) {
-                decodeConfiguration(endTolerant);
+                decodeConfiguration(options.tolerant());
             }
             engine.settle();
             if (!endBegun) {
@@ -836,7 +790,7 @@ public final class H264Decoder implements VideoDecoder {
             flushed = true;
         } catch (MediaException exception) {
             flushed = true;
-            if (endTolerant && exception instanceof MediaException.Malformed) {
+            if (options.tolerant() && exception instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
                 failure = exception;

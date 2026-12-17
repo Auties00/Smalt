@@ -93,8 +93,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var page = page(picture, options);
         return AvifEncoder.encode(page.picture(), page.options());
     }
@@ -138,7 +138,8 @@ public final class AvifCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-            MediaSink sink) throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.Unsupported.Feature {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = metadata(settings(options).toBuilder().loopCount(options.loopCount()), options);
         if (color.profile() != null) {

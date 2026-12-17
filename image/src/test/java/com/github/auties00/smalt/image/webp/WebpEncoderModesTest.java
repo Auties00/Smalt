@@ -183,14 +183,12 @@ class WebpEncoderModesTest {
         return WebpTestSupport.readFile(out);
     }
 
-    static void assertSameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    static void assertSameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws Exception {
         assertSameAsCwebp(image.toString(), image.file(), image.picture(), flags, options);
     }
 
     static void assertSameAsCwebp(String name, Path input, RgbaPicture picture, String flags,
-                                  WebpEncoderOptions options) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+                                  WebpEncoderOptions options) throws Exception {
         var expected = cwebp(input, flags);
         var actual = WebpEncoder.encode(picture, options);
         var length = Math.min(expected.length, actual.length);
@@ -264,16 +262,14 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("com.github.auties00.smalt.image.webp.WebpEncoderModesTest#lossyModes")
         @DisplayName("write cwebp's bytes for an opaque picture")
-        void opaque(String flags, WebpEncoderOptions options) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void opaque(String flags, WebpEncoderOptions options) throws Exception {
             assertSameAsCwebp(Image.OPAQUE, flags, options);
         }
 
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("com.github.auties00.smalt.image.webp.WebpEncoderModesTest#lossyModes")
         @DisplayName("write cwebp's bytes, VP8X and ALPH included, for a picture with alpha")
-        void alpha(String flags, WebpEncoderOptions options) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void alpha(String flags, WebpEncoderOptions options) throws Exception {
             assertSameAsCwebp(Image.ALPHA, flags, options);
         }
 
@@ -292,8 +288,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "cwebp {0}")
         @MethodSource("largeModes")
         @DisplayName("write cwebp's bytes on a picture large enough for the multi-threaded loops")
-        void large(String flags, WebpEncoderOptions options) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void large(String flags, WebpEncoderOptions options) throws Exception {
             assertSameAsCwebp(Image.LARGE, flags, options);
         }
 
@@ -328,8 +323,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("ignore sharp conversion and dithering for pictures already in the lossy layout")
-        void yuvInput() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void yuvInput() throws Exception {
             var yuv = YuvConverter.fromRgba(WebpTestSupport.tightRgba(Image.OPAQUE.picture()), Image.OPAQUE.width * 4,
                     Image.OPAQUE.width, Image.OPAQUE.height, false, MediaLimits.DEFAULT);
             var plain = WebpEncoder.encode(yuv, WebpEncoderOptions.defaults());
@@ -339,8 +333,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("change the bytes for every lossy knob, so none of them is ignored")
-        void knobsMatter() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void knobsMatter() throws Exception {
             var picture = Image.OPAQUE.picture();
             var base = WebpEncoder.encode(picture, WebpEncoderOptions.defaults());
             var variants = List.of(
@@ -457,8 +450,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("grows the file as the target rises")
-        void monotonic() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void monotonic() throws Exception {
             var picture = Image.OPAQUE.picture();
             var previous = 0;
             for (var target : new int[]{30, 34, 38, 42, 46}) {
@@ -470,8 +462,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("passes without a target refine the probabilities and keep the quality")
-        void passesWithoutTarget() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void passesWithoutTarget() throws Exception {
             var picture = Image.OPAQUE.picture();
             var one = WebpEncoder.encode(picture, WebpEncoderOptions.defaults());
             var three = WebpEncoder.encode(picture, WebpEncoderOptions.builder().passes(3).build());
@@ -508,8 +499,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0} cwebp {1}")
         @MethodSource("nearLosslessModes")
         @DisplayName("writes cwebp's bytes")
-        void sameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws IOException,
-                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void sameAsCwebp(Image image, String flags, WebpEncoderOptions options) throws Exception {
             assertSameAsCwebp(image, flags, options);
         }
 
@@ -596,8 +586,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("level 100 is plain lossless coding and level 0 shrinks a noisy picture")
-        void levels() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void levels() throws Exception {
             var picture = Image.OPAQUE.picture();
             var lossless = WebpEncoder.encode(picture, WebpEncoderOptions.lossless());
             assertArrayEquals(lossless, WebpEncoder.encode(picture, WebpEncoderOptions.lossless().toBuilder()
@@ -610,8 +599,7 @@ class WebpEncoderModesTest {
 
         @Test
         @DisplayName("lossy coding ignores the near-lossless level")
-        void lossyIgnores() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void lossyIgnores() throws Exception {
             var picture = Image.OPAQUE.picture();
             assertArrayEquals(WebpEncoder.encode(picture, WebpEncoderOptions.defaults()),
                     WebpEncoder.encode(picture, WebpEncoderOptions.builder().nearLossless(20).build()));
@@ -695,8 +683,7 @@ class WebpEncoderModesTest {
         @ParameterizedTest(name = "{0}x{1} cwebp {2}")
         @MethodSource("tinyCases")
         @DisplayName("write cwebp's bytes for random pictures of one to a few macroblocks")
-        void sameAsCwebp(int width, int height, String flags, WebpEncoderOptions options) throws IOException,
-                MediaException, InterruptedException {
+        void sameAsCwebp(int width, int height, String flags, WebpEncoderOptions options) throws Exception {
             var picture = WebpLosslessEncoderTest.random(width, height, width * 100L + height, true);
             var input = png("modes-tiny-" + width + "x" + height, picture);
             assertSameAsCwebp(width + "x" + height, input, picture, flags, options);
@@ -709,7 +696,7 @@ class WebpEncoderModesTest {
 
     @Test
     @DisplayName("tiny pictures fall back to the plain conversion under sharp conversion")
-    void tinySharp() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void tinySharp() throws Exception {
         var rgba = new byte[3 * 7 * 4];
         new java.util.Random(5).nextBytes(rgba);
         var picture = RgbaPicture.of(3, 7, 12, rgba, false);

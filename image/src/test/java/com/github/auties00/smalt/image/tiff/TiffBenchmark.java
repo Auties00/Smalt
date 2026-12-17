@@ -68,8 +68,7 @@ public class TiffBenchmark {
     }
 
     @Benchmark
-    public byte[] encode() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    public byte[] encode() throws Exception {
         return TiffEncoder.encode(picture, options);
     }
 }

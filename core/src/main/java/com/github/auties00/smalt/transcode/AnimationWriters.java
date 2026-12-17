@@ -26,8 +26,8 @@ interface AnimationWriters {
 
         @Override
         public AnimationWriter open(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                    MediaSink sink) throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                                    MediaSink sink) throws MediaException.Malformed, MediaException.Unsupported,
+                MediaException.LimitExceeded, MediaException.CapacityExceeded {
             return Images.openAnimationWriter(format, width, height, options, sink);
         }
     };
@@ -52,5 +52,6 @@ interface AnimationWriters {
      * @return the writer, which the caller finishes and closes
      */
     AnimationWriter open(ImageFormat format, int width, int height, ImageEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded;
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded;
 }

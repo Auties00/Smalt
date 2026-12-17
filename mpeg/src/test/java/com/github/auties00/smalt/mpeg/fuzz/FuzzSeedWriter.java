@@ -281,8 +281,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target that the HEIC encoder makes")
-    void heicEncoder() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    void heicEncoder() throws Exception {
         var options = HeicEncoderOptions.ofQuality(30).toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
         write(MpegFuzzTest.class, "heic", "valid-encoder-grid-alpha.heic",
                 HeicEncoder.encode(gradient(100, 30, 0, true), options.gridTileSize(64).build()));
@@ -298,8 +297,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the HEIC target for the encoder's formats, AVC, thumbnails, depth and gain maps")
-    void heicEncoderExtensions() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    void heicEncoderExtensions() throws Exception {
         var options = HeicEncoderOptions.ofQuality(30).toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
         write(MpegFuzzTest.class, "heic", "valid-encoder-avc-thumbnail.heic", HeicEncoder.encode(
                 gradient(40, 24, 0, true), options.codec(HeicCodec.AVC).thumbnails(16).build()));

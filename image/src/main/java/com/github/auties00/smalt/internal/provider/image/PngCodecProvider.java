@@ -80,8 +80,8 @@ public final class PngCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, PngCodecProvider::records);
         var builder = PngEncoderOptions.builder();
         if (prepared.profile() != null) {

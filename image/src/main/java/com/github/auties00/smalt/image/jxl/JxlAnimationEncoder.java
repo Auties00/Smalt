@@ -79,10 +79,12 @@ public final class JxlAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a size is not positive
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, JxlEncoderOptions options,
-                                                      MediaSink sink) throws MediaException.CapacityExceeded {
+                                                      MediaSink sink)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(sink, "sink");
         var encoder = new JxlAnimationEncoder(width, height, options);
         return new AnimationWriter() {
@@ -99,8 +101,9 @@ public final class JxlAnimationEncoder {
             }
 
             @Override
-            public void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-                    MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+            public void write(RgbaPicture picture, long durationMicros)
+                    throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                            MediaException.CapacityExceeded, InterruptedException {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
@@ -171,6 +174,7 @@ public final class JxlAnimationEncoder {
      * @throws IllegalArgumentException if the frame is not of the canvas size, its channels, sample depth or color
      * model differ from the first frame's, or the duration is negative or longer than 2^32 - 1 milliseconds
      * @throws IllegalStateException if the animation is finished
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert to the
      * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
      * link
@@ -180,8 +184,8 @@ public final class JxlAnimationEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (finished) {
@@ -207,8 +211,9 @@ public final class JxlAnimationEncoder {
         return (micros * TICKS_PER_SECOND + 500_000) / 1_000_000;
     }
 
-    private void add(Picture frame, long ticks) throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void add(Picture frame, long ticks)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var frameLossless = JxlEncoder.isLossless(frame, options);
         var codedLossless = header == null ? frameLossless : lossless;
         // Gray frames stay RGB unless the profile is gray, so that every frame has the channels of the first.

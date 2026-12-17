@@ -110,8 +110,12 @@ public final class PngEncoder {
      */
     public static byte[] encode(Picture picture)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, PngEncoderOptions.defaults());
+                    InterruptedException {
+        try {
+            return encode(picture, PngEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -125,14 +129,15 @@ public final class PngEncoder {
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, PngEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -153,14 +158,15 @@ public final class PngEncoder {
      * @return the complete PNG datastream
      * @throws IllegalArgumentException if the options hold a gray ICC profile and the picture's
      * red, green and blue samples are not all equal
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.LimitExceeded if the converted picture would exceed the default limits
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, PngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         return encodePicture(picture, options);
     }
 

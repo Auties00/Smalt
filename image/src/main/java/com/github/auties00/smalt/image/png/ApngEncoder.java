@@ -194,10 +194,12 @@ public final class ApngEncoder {
      * @param sink the output, written from its position and not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.CapacityExceeded if the canvas has more than {@code 2^28} pixels
      */
     public static AnimationWriter openAnimationWriter(int width, int height, ApngEncoderOptions options,
-                                                      MediaSink sink) throws MediaException.CapacityExceeded {
+                                                      MediaSink sink)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         return new ApngAnimationWriter(new ApngEncoder(width, height, options), width, height, sink);
@@ -365,12 +367,14 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, the
      * duration is negative, or the delay exceeds 65535 seconds
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
      * @throws InterruptedException if the thread is interrupted
      */
-    public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void addFrame(Picture frame, Duration duration)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -388,12 +392,14 @@ public final class ApngEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(MediaSink sink) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void finish(MediaSink sink)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(complete());
         release();
@@ -406,11 +412,14 @@ public final class ApngEncoder {
      * fallback image
      * @throws IllegalStateException if no frame was added or the encoder is already
      * finished
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] finish()
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         var file = complete();
         release();
         return file;

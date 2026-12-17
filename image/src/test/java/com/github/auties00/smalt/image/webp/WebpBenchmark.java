@@ -94,8 +94,7 @@ public class WebpBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeLossless512(StickerState state) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encodeLossless512(StickerState state) throws Exception {
         return WebpEncoder.encode(state.picture, WebpEncoderOptions.lossless());
     }
 

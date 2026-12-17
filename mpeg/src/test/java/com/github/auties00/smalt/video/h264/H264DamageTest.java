@@ -137,7 +137,7 @@ class H264DamageTest {
     /** Decodes every access unit intact and returns the frame of each, asserting none is damaged. */
     static List<byte[]> referenceFrames(List<byte[]> units) throws Exception {
         var frames = new ArrayList<byte[]>();
-        try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+        try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
             for (var i = 0; i < units.size(); i++) {
                 var before = frames.size();
                 TolerantDecoding.decode(decoder, packet(units.get(i), i), (frame, damaged) -> {
@@ -212,8 +212,8 @@ class H264DamageTest {
             }
         };
         var intactIdrs = new ArrayList<Integer>();
-        try (var decoder = threads > 0 ? new H264Decoder(TRACK, H264DecoderOptions.builder().threads(threads).build())
-                : new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+        try (var decoder = threads > 0 ? new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))
+                : new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
             for (var unit : received) {
                 if (!unit.incomplete() && isIdr(unit.data())) {
                     intactIdrs.add(unit.accessUnit());
@@ -245,7 +245,7 @@ class H264DamageTest {
                 reference = zip.getInputStream(zip.getEntry(vector.reference())).readAllBytes();
             }
             var count = new int[1];
-            try (var decoder = new H264Decoder(H264ConformanceTest.track())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> {
                     assertFalse(damaged, vector.name() + ": frame " + count[0] + " reported damaged");
                     H264ConformanceTest.compare(vector, (YuvPicture) frame.picture(), reference, count[0]);
@@ -353,7 +353,7 @@ class H264DamageTest {
             var lastRequest = -rtt;
             var pending = new ArrayList<Integer>();
             try (var encoder = config.encoder();
-                 var reference = new H264Decoder(TRACK, H264DecoderOptions.forRealtime());
+                 var reference = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()));
                  var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
                 for (var i = 0; i < frames; i++) {
                     if (pending.contains(i)) {
@@ -411,7 +411,7 @@ class H264DamageTest {
         @DisplayName("a stream joined after its IDR needs a key frame and shows nothing until one arrives")
         void joinedMidStream() throws Exception {
             var units = javaStream();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 var frames = new int[1];
                 for (var i = 5; i < 60; i++) {
                     TolerantDecoding.decode(decoder, packet(units.get(i), i), (frame, damaged) -> frames[0]++);
@@ -430,7 +430,7 @@ class H264DamageTest {
         void lostReference() throws Exception {
             var units = javaStream();
             var damage = new ArrayList<Boolean>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < 90; i++) {
                     if (i == 20) {
                         continue;
@@ -466,7 +466,7 @@ class H264DamageTest {
         @DisplayName("truncated and corrupt access units are reported as damage, never thrown")
         void corruptData() throws Exception {
             var units = javaStream();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> assertFalse(damaged));
                 var truncated = Arrays.copyOf(units.get(1), units.get(1).length / 2);
                 var damage = new boolean[1];
@@ -485,7 +485,7 @@ class H264DamageTest {
         @DisplayName("a reported loss needs a key frame at once, and the next intact frame clears it")
         void reportedLoss() throws Exception {
             var units = javaStream();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> {
                 });
                 decoder.reportLoss();
@@ -532,7 +532,7 @@ class H264DamageTest {
         void staleLongTermReference() throws Exception {
             var units = longTermStream();
             var clean = new ArrayList<Boolean>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < units.size(); i++) {
                     TolerantDecoding.decode(decoder, packet(units.get(i), i), (frame, damaged) -> clean.add(damaged));
                 }
@@ -551,7 +551,7 @@ class H264DamageTest {
             assertEquals(List.of(false, false, false, false, false, true, true, true, true), lossy,
                     "the P pictures after the lost IDR predict from the wrong long-term picture");
             var decoderOnly = new ArrayList<Boolean>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < units.size(); i++) {
                     if (i == 5) {
                         decoder.reportLoss();
@@ -606,7 +606,7 @@ class H264DamageTest {
         static Boolean[] damageWithout(List<byte[]> units, int lost, boolean incompleteAfter, boolean report)
                 throws Exception {
             var damage = new Boolean[units.size()];
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> damage[(int) (frame.pts() / TICKS)] = damaged;
                 for (var i = 0; i < units.size(); i++) {
                     if (i == lost) {
@@ -645,7 +645,7 @@ class H264DamageTest {
             // the first picture's slices
             var first = new ArrayList<>(units.getFirst());
             first.addAll(first.size() - 1, cabacPartition());
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 assertThrows(MediaException.Unsupported.class,
                         () -> TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(first), 0),
                                 (frame, damaged) -> {
@@ -700,7 +700,7 @@ class H264DamageTest {
                 }
                 assertTrue(buffered[0] < units.size(), "the regular decoder holds pictures for reordering");
             }
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < units.size(); i++) {
                     var out = new ArrayList<Long>();
                     TolerantDecoding.decode(decoder, packet(units.get(i), i), (frame, damaged) -> {
@@ -716,7 +716,7 @@ class H264DamageTest {
         @DisplayName("an access unit missing its last slice data is output at once, concealed and damaged")
         void finishesAtPacketEnd() throws Exception {
             var units = javaStream();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 TolerantDecoding.decode(decoder, packet(units.get(0), 0), (frame, damaged) -> {
                 });
                 var partial = Arrays.copyOf(units.get(1), Math.max(8, units.get(1).length / 3));

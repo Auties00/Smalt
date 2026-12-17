@@ -134,8 +134,7 @@ class JpegEncoderQualityTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sources")
     @DisplayName("matches ffmpeg's mjpeg at the libjpeg-equivalent setting at q50, q75, q92 and q100 (4:2:0 planar input)")
-    void equivalentSetting(String name, String filter) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    void equivalentSetting(String name, String filter) throws Exception {
         var yuvPath = raw(filter, "yuvj420p");
         var source = Files.readAllBytes(yuvPath);
         var picture = yuv(WIDTH, HEIGHT, ChromaFormat.YUV420, source);
@@ -163,8 +162,7 @@ class JpegEncoderQualityTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("sources")
     @DisplayName("RGB input: matches or beats ffmpeg (swscale + mjpeg) in RGB PSNR at q92")
-    void rgbPipeline(String name, String filter) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    void rgbPipeline(String name, String filter) throws Exception {
         var rgbPath = raw(filter, "rgb24");
         var rgb = Files.readAllBytes(rgbPath);
         var jpeg = JpegEncoder.encode(rgba(WIDTH, HEIGHT, rgb), JpegEncoderOptions.ofQuality(92));
@@ -225,7 +223,7 @@ class JpegEncoderQualityTest {
 
     @Test
     @DisplayName("reports sizes for a photo-sharing recipe (q92 4:2:0 at 1600 px, 100 px thumbnail)")
-    void photoSharingRecipe() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void photoSharingRecipe() throws Exception {
         var rgb = Files.readAllBytes(raw("testsrc2=size=1600x1200:rate=1,format=rgb24,noise=alls=8:allf=u", "rgb24"));
         var jpeg = JpegEncoder.encode(rgba(1600, 1200, rgb), JpegEncoderOptions.ofQuality(92));
         decodeWithFfmpeg(jpeg, "rgb24");

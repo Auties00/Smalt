@@ -86,8 +86,7 @@ class TiffMetadataTest {
         return picture;
     }
 
-    static byte[] encode(TiffEncoderOptions options, int pages) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    static byte[] encode(TiffEncoderOptions options, int pages) throws Exception {
         var pictures = new ArrayList<RgbaPicture>();
         for (var page = 0; page < pages; page++) {
             pictures.add(picture(48 + 8 * page, 40, page));
@@ -142,7 +141,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("adds every kind of metadata, which Smalt, exiftool and libtiff read, keeping every page")
-        void add(Layout layout) throws IOException, MediaException, InterruptedException {
+        void add(Layout layout) throws Exception {
             var original = encode(layout.options(), 3);
             var edited = ImageMetadataEditor.apply(original, richEdit());
             assertOnlyMetadataChanged(original, edited);
@@ -213,7 +212,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("keeps every byte when the edit changes nothing, and when it is applied twice")
-        void identity(Layout layout) throws IOException, MediaException, InterruptedException {
+        void identity(Layout layout) throws Exception {
             var original = encode(layout.options(), 2);
             assertSame(original, ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll()));
             assertSame(original, ImageMetadataEditor.stripAll(original));
@@ -226,7 +225,7 @@ class TiffMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.image.metadata.TiffMetadataTest#layouts")
         @DisplayName("changes only the orientation, keeping the IFD0 table in place")
-        void orientation(Layout layout) throws IOException, MediaException, InterruptedException {
+        void orientation(Layout layout) throws Exception {
             var original = ImageMetadataEditor.apply(encode(layout.options(), 2), richEdit());
             var edited = ImageMetadataEditor.apply(original, ImageMetadataEdit.keepAll().toBuilder()
                     .orientation(Orientation.ROTATE_270).build());
@@ -243,7 +242,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("repeated edits of growing and shrinking metadata do not grow the file without bound")
-        void repeated() throws IOException, MediaException, InterruptedException {
+        void repeated() throws Exception {
             var original = encode(TiffEncoderOptions.deflate(), 2);
             var current = original;
             var longest = 0;
@@ -262,7 +261,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("edits a file on disk in place and through a sink, with the same result as in memory")
-        void fileAndStream(@TempDir Path directory) throws IOException, MediaException, InterruptedException {
+        void fileAndStream(@TempDir Path directory) throws Exception {
             var original = encode(TiffEncoderOptions.deflate().toBuilder().bigTiff(true).build(), 3);
             var expected = ImageMetadataEditor.apply(original, richEdit());
             var file = directory.resolve("edit.tif");
@@ -283,7 +282,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("stores comments as the image description, and rejects other text and an EXIF thumbnail")
-        void unsupported() throws IOException, MediaException, InterruptedException {
+        void unsupported() throws Exception {
             var original = encode(TiffEncoderOptions.deflate(), 1);
             var thumbnail = MetadataSupport.jpeg();
             var commented = ImageMetadataEditor.apply(original,
@@ -302,8 +301,7 @@ class TiffMetadataTest {
     @Nested
     @DisplayName("exiftool files")
     class Exiftool {
-        byte[] rich() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        byte[] rich() throws Exception {
             var image = encode(TiffEncoderOptions.deflate().toBuilder().tiles(16, 16).build(), 2);
             var tags = new ArrayList<>(ImageMetadataTest.richTags(ImageMetadataTest.displayP3()));
             tags.addAll(List.of("-IPTC:City=Milano", "-IPTC:Keywords=church", "-EXIF:XResolution=300",
@@ -313,7 +311,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("reads what exiftool wrote and strips the location of it")
-        void stripLocation() throws IOException, MediaException, InterruptedException {
+        void stripLocation() throws Exception {
             var image = rich();
             var metadata = ImageMetadata.read(image);
             var exif = metadata.exif().orElseThrow();
@@ -343,7 +341,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("strips everything but the color profile and the resolution TIFF requires")
-        void stripAll() throws IOException, MediaException, InterruptedException {
+        void stripAll() throws Exception {
             var image = rich();
             var edited = ImageMetadataEditor.stripAll(image);
             assertOnlyMetadataChanged(image, edited);
@@ -360,7 +358,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("changes the orientation in EXIF and XMP")
-        void orientation() throws IOException, MediaException, InterruptedException {
+        void orientation() throws Exception {
             var image = MetadataSupport.exiftoolWrite("oriented.tif", encode(TiffEncoderOptions.deflate(), 1),
                     List.of("-EXIF:Orientation#=6", "-XMP-tiff:Orientation#=6"));
             var edited = ImageMetadataEditor.apply(image, ImageMetadataEdit.keepAll().toBuilder()
@@ -966,7 +964,7 @@ class TiffMetadataTest {
 
         @Test
         @DisplayName("fails cleanly on mutated files, and edits what it accepts into readable files")
-        void mutations() throws IOException, MediaException, InterruptedException {
+        void mutations() throws Exception {
             var seeds = List.of(
                     ImageMetadataEditor.apply(encode(TiffEncoderOptions.deflate(), 2), richEdit()),
                     ImageMetadataEditor.apply(encode(TiffEncoderOptions.deflate().toBuilder().bigTiff(true).bigEndian(true)

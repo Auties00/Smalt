@@ -169,6 +169,11 @@ public final class ImageEncoderOptions {
      * embeds none, so the colors are right either way. A CMYK profile needs a picture of the CMYK layout,
      * and an RGB or gray profile a picture of color channels that are not inks; the encoder rejects any
      * other pairing with an {@link IllegalArgumentException}.
+     *
+     * <p>A format that embeds the profile writes its bytes without reading its tags, and a conversion to sRGB
+     * leaves the pixels as they are when the profile cannot be applied, because a tag it needs is missing or
+     * damaged. Lossy JPEG XL has to read an embedded profile, since it codes the colors in a space of its own, and
+     * reports a damaged one as {@link com.github.auties00.smalt.exception.MediaException.Malformed}.
      */
     public Optional<ColorProfile> colorProfile() {
         return Optional.ofNullable(colorProfile);

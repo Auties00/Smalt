@@ -583,8 +583,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("write one plane of strips per sample and an interleaved page for one sample")
-        void structure() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void structure() throws Exception {
             var source = TiffEncoderTest.picture(40, 10, false, false, 1);
             var options = TiffEncoderOptions.builder().layout(TiffEncoderOptions.Layout.RGB).planar(true).strips(4)
                     .compression(TiffCompression.NONE).build();
@@ -859,8 +858,7 @@ class TiffEncoderModesTest {
 
         @Test
         @DisplayName("round automatic strips to whole MCU rows and reject what JPEG cannot hold")
-        void constraints() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void constraints() throws Exception {
             var tall = photo(300, 600, 1);
             var encoded = TiffEncoder.encode(tall, TiffEncoderOptions.jpeg());
             assertEquals(0, tag(encoded, 278)[0] % 16);

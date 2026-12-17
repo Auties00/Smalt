@@ -111,8 +111,7 @@ class RegistryCoverageTest {
     class ImageEncoding {
         @Test
         @DisplayName("produces the bytes of each format's encoder, through byte arrays and sinks")
-        void bitIdentical() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void bitIdentical() throws Exception {
             var picture = picture();
             var jpeg = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(85));
             assertArrayEquals(jpeg, Images.encode(picture, ImageFormat.JPEG, ImageEncoderOptions.ofQuality(85)));

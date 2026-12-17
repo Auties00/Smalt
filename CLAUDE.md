@@ -206,8 +206,13 @@ packages (`internal.*`) are exported only to the artifacts that need them.
 - **Throws clauses.** A public or SPI method declares its media failures in its `throws` clause: the root
   `MediaException` when it reads encoded input (decode, poll, demux, seek, probe, parse, a decoder or demuxer
   constructor), otherwise the top-level categories its operation can produce (`Images.encode`:
-  `Unsupported, LimitExceeded, CapacityExceeded`), never `Unsupported.MissingProvider` or `Unsupported.Feature`. An
-  override declares the clause of the method it overrides. Capture methods declare `CaptureException`. Internal methods
+  `Malformed, Unsupported, LimitExceeded, CapacityExceeded`), never `Unsupported.MissingProvider` or
+  `Unsupported.Feature`. An override declares the clause of the method it overrides. What a caller gives an encoder is
+  judged the same way: a picture that has no coded form (ink separations, a matrix without fixed-point coefficients) is
+  `Unsupported`, a frame or file beyond what the format or an array holds `CapacityExceeded`, a damaged color profile of
+  the options `Malformed` (an overload without options does not declare it), never an `IllegalArgumentException` with a
+  `MediaException` as its cause. A failed encoder call has no effect, as an interrupted one; a held picture whose frame
+  does not fit its format is dropped, so that the stream goes on (`VideoEncoder`). Capture methods declare `CaptureException`. Internal methods
   declare what they throw. A muxer reports what it reads from a track's configuration or a packet's bytes as a
   `MediaException`, never an `IllegalArgumentException`: corrupt bytes `Malformed`, what the container cannot express
   `Unsupported`, what does not fit its fields `CapacityExceeded`; `IllegalArgumentException` stays for the caller's own

@@ -26,6 +26,11 @@ public final class H264DecoderOptions {
 
     private final boolean realtime;
 
+    /**
+     * The setting of {@link #tolerant()}.
+     */
+    private final boolean tolerant;
+
     private final boolean highBitDepth;
 
     private final boolean filmGrain;
@@ -39,6 +44,7 @@ public final class H264DecoderOptions {
         this.limits = builder.limits;
         this.threads = builder.threads;
         this.realtime = builder.realtime;
+        this.tolerant = builder.tolerant;
         this.highBitDepth = builder.highBitDepth;
         this.filmGrain = builder.filmGrain;
         this.alpha = builder.alpha;
@@ -118,6 +124,20 @@ public final class H264DecoderOptions {
     }
 
     /**
+     * {@return whether corrupt data is reported only through {@link com.github.auties00.smalt.video.VideoFrame#damaged()},
+     * for streams that cross a lossy network; {@code false} by default}
+     *
+     * <p>When clear, the poll after the frames a corrupt packet makes due throws
+     * {@link com.github.auties00.smalt.exception.MediaException.Malformed}. When set, no call fails for corrupt or
+     * missing data: it damages the frames it touched and makes {@link H264Decoder#keyframeNeeded()} {@code true}, and
+     * a frame without the mark is exactly the picture the encoder reconstructed. The frames are the same either way.
+     * A stream that uses an unsupported coding tool, or whose pictures exceed the limits, still fails.
+     */
+    public boolean tolerant() {
+        return tolerant;
+    }
+
+    /**
      * {@return whether the pictures of streams deeper than 8 bits are handed out at their own depth
      * as {@link com.github.auties00.smalt.image.Yuv16Picture Yuv16Picture}s rather than rounded to
      * 8-bit {@link com.github.auties00.smalt.image.YuvPicture YuvPicture}s; {@code false} by default}
@@ -161,18 +181,20 @@ public final class H264DecoderOptions {
     @Override
     public boolean equals(Object other) {
         return other instanceof H264DecoderOptions that && limits.equals(that.limits) && threads == that.threads
-                && realtime == that.realtime && highBitDepth == that.highBitDepth && filmGrain == that.filmGrain
+                && realtime == that.realtime && tolerant == that.tolerant
+                && highBitDepth == that.highBitDepth && filmGrain == that.filmGrain
                 && alpha == that.alpha;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(limits, threads, realtime, highBitDepth, filmGrain, alpha);
+        return Objects.hash(limits, threads, realtime, tolerant, highBitDepth, filmGrain, alpha);
     }
 
     @Override
     public String toString() {
         return "H264DecoderOptions[limits=" + limits + ", threads=" + threads + ", realtime=" + realtime
+                + ", tolerant=" + tolerant
                 + ", highBitDepth=" + highBitDepth + ", filmGrain=" + filmGrain + ", alpha=" + alpha + "]";
     }
 
@@ -188,6 +210,11 @@ public final class H264DecoderOptions {
         private int threads;
 
         private boolean realtime;
+
+        /**
+         * The setting of {@link H264DecoderOptions#tolerant()}.
+         */
+        private boolean tolerant;
 
         private boolean highBitDepth;
 
@@ -208,6 +235,7 @@ public final class H264DecoderOptions {
             this.limits = options.limits;
             this.threads = options.threads;
             this.realtime = options.realtime;
+            this.tolerant = options.tolerant;
             this.highBitDepth = options.highBitDepth;
             this.filmGrain = options.filmGrain;
             this.alpha = options.alpha;
@@ -243,6 +271,18 @@ public final class H264DecoderOptions {
          */
         public Builder realtime(boolean realtime) {
             this.realtime = realtime;
+            return this;
+        }
+
+        /**
+         * Sets whether corrupt data is reported only through damaged frames; see
+         * {@link H264DecoderOptions#tolerant()}.
+         *
+         * @param tolerant the value
+         * @return this builder
+         */
+        public Builder tolerant(boolean tolerant) {
+            this.tolerant = tolerant;
             return this;
         }
 

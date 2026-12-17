@@ -54,7 +54,7 @@ class H264InterlacedTest {
             frames.add(new Output(H264TestStreams.serialize(picture), picture.width(), picture.height(), damaged));
         };
         try (var decoder = new H264Decoder(H264ConformanceTest.track(),
-                H264DecoderOptions.builder().threads(threads).build())) {
+                TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))) {
             for (var nal : nals) {
                 TolerantDecoding.decode(decoder,
                         new Packet(1, H264TestStreams.annexB(List.of(nal)), Packet.NO_TIMESTAMP,
@@ -153,7 +153,7 @@ class H264InterlacedTest {
         var frames = new ArrayList<Timed>();
         TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(new Timed(frame.pts(), frame.duration(),
                 H264TestStreams.serialize((YuvPicture) frame.picture()), damaged));
-        try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
+        try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(options))) {
             for (var i = 0; i < units.size(); i++) {
                 if (dropped[i]) {
                     if (reportLoss) {
@@ -444,7 +444,7 @@ class H264InterlacedTest {
             assertEquals(60, units.size());
             var damage = new TreeMap<Integer, Boolean>();
             try (var decoder = new H264Decoder(H264ConformanceTest.track(),
-                    H264DecoderOptions.builder().threads(threads).build())) {
+                    TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> damage.put((int) (frame.pts() / TICKS), damaged);
                 for (var i = 0; i < units.size(); i++) {
                     if (i == 10) {

@@ -338,7 +338,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("JPEG: the JFIF resolution and unit")
-        void jpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void jpeg() throws Exception {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerCentimeter(40, 41)).build());
             var tags = MetadataSupport.exiftoolRead(jpeg, "density.jpg");
@@ -349,8 +349,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("PNG: the pHYs pixels per unit and unit")
-        void png() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void png() throws Exception {
             var png = PngEncoder.encode(picture(), PngEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300, 150)).build());
             var tags = MetadataSupport.exiftoolRead(png, "density.png");
@@ -361,8 +360,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("TIFF: the IFD0 resolution and unit")
-        void tiff() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void tiff() throws Exception {
             var tiff = TiffEncoder.encode(picture(), TiffEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerInch(300.5, 72)).build());
             var tags = MetadataSupport.exiftoolRead(tiff, "density.tif");
@@ -373,8 +371,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("BMP: the pixels per meter")
-        void bmp() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void bmp() throws Exception {
             var bmp = BmpEncoder.encode(picture(), BmpEncoderOptions.builder()
                     .density(PixelDensity.ofDotsPerMeter(3780, 2835)).build());
             var tags = MetadataSupport.exiftoolRead(bmp, "density.bmp");
@@ -476,8 +473,7 @@ class PixelDensityFormatsTest {
         }
 
         /** Returns a JPEG without JFIF segment holding the given segments after its SOI. */
-        private static byte[] withSegments(byte[]... segments) throws MediaException.Unsupported,
-                MediaException.CapacityExceeded, InterruptedException {
+        private static byte[] withSegments(byte[]... segments) throws Exception {
             var jpeg = JpegEncoder.encode(picture(), JpegEncoderOptions.builder()
                     .colorSpace(JpegEncoderOptions.ColorSpace.RGB).build());
             var out = new ByteArrayOutputStream();
@@ -491,7 +487,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("reads every JFIF unit and keeps the first JFIF segment")
-        void units() throws IOException, MediaException, InterruptedException {
+        void units() throws Exception {
             assertEquals(Optional.of(PixelDensity.ofAspectRatio(2, 3)), decode(withSegments(app0(0, 2, 3))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerInch(72, 96)), decode(withSegments(app0(1, 72, 96))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerCentimeter(65535, 1)),
@@ -502,7 +498,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("ignores a JFIF density of zero or of an unknown unit, falling back to the EXIF resolution")
-        void invalid() throws IOException, MediaException, InterruptedException {
+        void invalid() throws Exception {
             assertTrue(decode(withSegments(app0(1, 0, 72))).isEmpty());
             assertTrue(decode(withSegments(app0(1, 72, 0))).isEmpty());
             assertTrue(decode(withSegments(app0(3, 72, 72))).isEmpty());
@@ -514,7 +510,7 @@ class PixelDensityFormatsTest {
 
         @Test
         @DisplayName("prefers a physical EXIF resolution to a JFIF aspect ratio, and the JFIF aspect ratio to an EXIF one")
-        void precedence() throws IOException, MediaException, InterruptedException {
+        void precedence() throws Exception {
             assertEquals(Optional.of(PixelDensity.ofDotsPerInch(180, 90)),
                     decode(withSegments(app0(0, 1, 1), app1Exif(2))));
             assertEquals(Optional.of(PixelDensity.ofDotsPerCentimeter(180, 90)),
@@ -530,7 +526,7 @@ class PixelDensityFormatsTest {
         @ParameterizedTest(name = "unit {0}")
         @ValueSource(ints = {1, 2, 3, 4})
         @DisplayName("reads the EXIF IFD0 resolution of a file without JFIF")
-        void exif(int unit) throws IOException, MediaException, InterruptedException {
+        void exif(int unit) throws Exception {
             var expected = switch (unit) {
                 case 1 -> Optional.of(PixelDensity.ofAspectRatio(180, 90));
                 case 2 -> Optional.of(PixelDensity.ofDotsPerInch(180, 90));

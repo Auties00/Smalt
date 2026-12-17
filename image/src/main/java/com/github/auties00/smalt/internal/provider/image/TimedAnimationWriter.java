@@ -62,8 +62,9 @@ abstract class TimedAnimationWriter implements AnimationWriter {
     }
 
     @Override
-    public final void write(RgbaPicture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public final void write(RgbaPicture picture, long durationMicros)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         writePicture(picture, durationMicros);
     }
 
@@ -75,12 +76,14 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @param durationMicros the frame duration in microseconds
      * @throws IllegalArgumentException if the duration is negative, overflows the animation time or
      * cannot be stored by the encoder
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted
      */
-    final void writePicture(Picture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    final void writePicture(Picture picture, long durationMicros)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (durationMicros < 0) {
             throw new IllegalArgumentException("negative frame duration " + durationMicros);
@@ -111,7 +114,8 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @throws InterruptedException if the thread is interrupted
      */
     abstract void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException;
 
     /**
      * Does nothing: the encoder holds no resource beyond memory, and an unfinished animation has

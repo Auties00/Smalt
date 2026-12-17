@@ -280,8 +280,7 @@ class ColorManagedCodecTest {
 
         @Test
         @DisplayName("without a profile the output is byte-identical to the default")
-        void unchangedByDefault() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void unchangedByDefault() throws Exception {
             assertArrayEquals(JpegEncoder.encode(picture()),
                     JpegEncoder.encode(picture(), JpegEncoderOptions.builder().colorProfile(ColorProfile.srgb())
                             .colorProfile(null).build()));

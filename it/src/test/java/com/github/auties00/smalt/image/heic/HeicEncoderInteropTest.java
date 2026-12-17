@@ -80,8 +80,7 @@ class HeicEncoderInteropTest {
             this.depth = depth;
         }
 
-        byte[] encode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        byte[] encode() throws Exception {
             var options = options().bitDepth(depth);
             if (tile > 0) {
                 options.gridTileSize(tile);
@@ -90,8 +89,7 @@ class HeicEncoderInteropTest {
                     options.build());
         }
 
-        Path save() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        Path save() throws Exception {
             return HeicEncoderInteropTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }
@@ -191,7 +189,7 @@ class HeicEncoderInteropTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("heif-info describes the image and heif-dec decodes it to Smalt's pixels")
-        void still(Sample sample) throws IOException, MediaException, InterruptedException {
+        void still(Sample sample) throws Exception {
             Oracle.assume(Oracle.Tool.HEIF_INFO);
             var path = sample.save();
             var info = Oracle.runMerged(Oracle.Tool.HEIF_INFO, Duration.ofMinutes(1), List.of(path.toString()));
@@ -258,7 +256,7 @@ class HeicEncoderInteropTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Sample.class)
         @DisplayName("sips converts the file to Smalt's pixels")
-        void sips(Sample sample) throws IOException, MediaException, InterruptedException {
+        void sips(Sample sample) throws Exception {
             var os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             Skip.unless(os.startsWith("mac"), "platform:macos", "sips is part of macOS");
             var path = sample.save();

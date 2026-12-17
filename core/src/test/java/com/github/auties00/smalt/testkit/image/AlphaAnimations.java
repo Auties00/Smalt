@@ -35,9 +35,7 @@ public final class AlphaAnimations {
     }
 
     /** Writes an animation of {@code frames} synthetic transparent frames with Smalt's own writer of a format. */
-    public static byte[] animation(ImageFormat format, int width, int height, int frames) throws IOException,
-            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+    public static byte[] animation(ImageFormat format, int width, int height, int frames) throws Exception {
         var sink = MediaSink.memory();
         try (var writer = Images.openAnimationWriter(format, width, height, sink)) {
             for (var index = 0; index < frames; index++) {

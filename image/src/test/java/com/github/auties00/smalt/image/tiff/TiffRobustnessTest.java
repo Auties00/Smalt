@@ -22,8 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Every outcome must be a decoded picture or a {@link MediaException}, within a time bound.
  */
 class TiffRobustnessTest {
-    private static List<byte[]> seeds() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    private static List<byte[]> seeds() throws Exception {
         var seeds = new ArrayList<byte[]>();
         var rgb = TiffEncoderTest.picture(37, 23, true, false, 1);
         seeds.add(TiffEncoder.encode(rgb, TiffEncoderOptions.defaults()));
@@ -53,8 +52,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("mutated files decode or raise MediaException, quickly")
-    void mutations() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void mutations() throws Exception {
         var seeds = seeds();
         var stats = assertTimeoutPreemptively(Duration.ofSeconds(RasterTesting.mutationSeconds() * 3), () ->
                 RasterTesting.mutate(seeds, RasterTesting.mutationsPerSeed(150), 0x7171F, source -> {
@@ -73,8 +71,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("truncation at every byte of a small file raises only MediaException")
-    void truncation() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void truncation() throws Exception {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(9, 7, true, false, 3), TiffEncoderOptions.defaults());
         for (var length = 0; length < file.length; length++) {
             var cut = java.util.Arrays.copyOf(file, length);
@@ -88,8 +85,7 @@ class TiffRobustnessTest {
 
     @Test
     @DisplayName("limits are checked before allocating")
-    void limits() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void limits() throws Exception {
         var file = TiffEncoder.encode(TiffEncoderTest.picture(64, 64, false, false, 4), TiffEncoderOptions.defaults());
         var tight = ImageDecoderOptions.builder().limits(MediaLimits.builder().maxPixels(1000).build()).build();
         assertThrows(MediaException.LimitExceeded.class, () -> TiffDecoder.decode(MediaSource.of(file), tight));

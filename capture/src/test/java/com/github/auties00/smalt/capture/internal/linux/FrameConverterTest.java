@@ -333,7 +333,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:2:2 frames without tables have their chroma rows averaged")
-        void yuv422() throws MediaException, CaptureException.Unsupported, InterruptedException {
+        void yuv422() throws Exception {
             var jpeg = MotionJpegTest.tablelessFrame(64, 48, ChromaFormat.YUV422);
             var picture = convert(jpeg, 64, 48);
             assertNotNull(picture);
@@ -357,7 +357,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("4:2:0 frames keep their planes and odd sizes are cropped")
-        void yuv420() throws MediaException.Unsupported, MediaException.CapacityExceeded, CaptureException.Unsupported, InterruptedException {
+        void yuv420() throws Exception {
             var jpeg = MotionJpegTest.tablelessFrame(35, 19, ChromaFormat.YUV420);
             var picture = convert(jpeg, 35, 19);
             assertNotNull(picture);
@@ -383,8 +383,7 @@ class FrameConverterTest {
 
         @Test
         @DisplayName("corrupt, empty and wrongly sized frames are skipped")
-        void unusable() throws MediaException.Unsupported, MediaException.CapacityExceeded,
-                CaptureException.Unsupported, InterruptedException {
+        void unusable() throws Exception {
             var jpeg = MotionJpegTest.tablelessFrame(32, 32, ChromaFormat.YUV422);
             assertNull(convert(jpeg, 64, 32));
             assertNull(convert(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9}, 32, 32));

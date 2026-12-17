@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Covers the tolerant decoder calls {@code decodeTolerant}, {@code decodeIncomplete} and {@code finishTolerant}
+ * Covers tolerant decoding and {@code decodeIncomplete}
  * beside {@code decode} and {@code finish}, and the typed {@link H264StreamInfo} accessors.
  */
 @DisplayName("H.264 decoder API additions")
@@ -83,9 +83,13 @@ class H264ApiAdditionsTest {
         void feed(H264Decoder decoder, Packet packet, List<Output> outputs) throws Exception;
     }
 
-    private static List<Output> run(List<Packet> packets, Feed feed) throws Exception {
+    private static H264DecoderOptions options(boolean tolerant) {
+        return H264DecoderOptions.forRealtime().toBuilder().tolerant(tolerant).build();
+    }
+
+    private static List<Output> run(List<Packet> packets, boolean tolerant, Feed feed) throws Exception {
         var outputs = new ArrayList<Output>();
-        try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+        try (var decoder = new H264Decoder(TRACK, options(tolerant))) {
             for (var packet : packets) {
                 feed.feed(decoder, packet, outputs);
             }
@@ -99,55 +103,66 @@ class H264ApiAdditionsTest {
     }
 
     private static List<Output> plain(List<Packet> packets) throws Exception {
-        return run(packets, (decoder, packet, out) -> Codecs.decode(decoder, packet,
+        return run(packets, false, (decoder, packet, out) -> Codecs.decode(decoder, packet,
                 (Throwing.Consumer<VideoFrame>) frame -> out.add(
                 new Output(H264TestStreams.serialize((YuvPicture) frame.picture()), false))));
     }
 
     @Nested
-    @DisplayName("decode, decodeTolerant and decodeIncomplete")
+    @DisplayName("a strict and a tolerant decoder, and decodeIncomplete")
     class Decoding {
         @Test
-        @DisplayName("on a corrupt packet return the damaged frame, then decode fails one poll and decodeTolerant none")
+        @DisplayName("return the damaged frame of a corrupt packet, then only the strict decoder fails one poll")
         void corrupt() throws Exception {
             var packets = encode(3);
             var last = packets.get(2);
             packets.set(2, last.withData(Arrays.copyOf(last.data(), last.data().length * 2 / 3)));
             for (var tolerant : new boolean[]{false, true}) {
-                try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+                try (var decoder = new H264Decoder(TRACK, options(tolerant))) {
                     for (var packet : packets.subList(0, 2)) {
                         decoder.decode(packet);
                         assertFalse(decoder.poll().damaged());
                         assertNull(decoder.poll());
                     }
                     assertFalse(decoder.keyframeNeeded());
-                    if (tolerant) {
-                        decoder.decodeTolerant(packets.get(2));
-                    } else {
-                        decoder.decode(packets.get(2));
-                    }
-                    assertThrows(IllegalStateException.class, () -> decoder.decodeTolerant(packets.get(2)));
+                    decoder.decode(packets.get(2));
+                    assertThrows(IllegalStateException.class, () -> decoder.decode(packets.get(2)));
                     assertTrue(decoder.poll().damaged());
                     if (!tolerant) {
                         assertThrows(MediaException.Malformed.class, decoder::poll);
                     }
                     assertNull(decoder.poll());
                     assertTrue(decoder.keyframeNeeded());
-                    decoder.finishTolerant();
+                    decoder.finish();
                     assertNull(decoder.poll());
                 }
             }
         }
 
         @Test
-        @DisplayName("decodeTolerant outputs the frames of decode, intact")
+        @DisplayName("a tolerant decoder outputs the frames of a strict one, intact")
         void whole() throws Exception {
             var packets = encode(4);
             var expected = plain(packets);
-            var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decode(decoder, packet, collect(out)));
+            var actual = run(packets, true, (decoder, packet, out) -> TolerantDecoding.decode(decoder, packet,
+                    collect(out)));
             assertEquals(4, actual.size());
             assertEquals(expected, actual);
             assertTrue(actual.stream().noneMatch(Output::damaged));
+        }
+
+        @Test
+        @DisplayName("corrupt data of an incomplete packet fails no poll of a strict decoder")
+        void corruptIncomplete() throws Exception {
+            var packets = encode(2);
+            var last = packets.get(1);
+            try (var decoder = new H264Decoder(TRACK, options(false))) {
+                TolerantDecoding.decodeIncomplete(decoder, packets.getFirst(), (frame, damaged) -> assertTrue(damaged));
+                TolerantDecoding.decodeIncomplete(decoder,
+                        last.withData(Arrays.copyOf(last.data(), last.data().length * 2 / 3)),
+                        (frame, damaged) -> assertTrue(damaged));
+                assertTrue(decoder.keyframeNeeded());
+            }
         }
 
         @Test
@@ -155,7 +170,7 @@ class H264ApiAdditionsTest {
         void incomplete() throws Exception {
             var packets = encode(3);
             var expected = plain(packets);
-            var actual = run(packets, (decoder, packet, out) -> TolerantDecoding.decodeIncomplete(decoder, packet,
+            var actual = run(packets, false, (decoder, packet, out) -> TolerantDecoding.decodeIncomplete(decoder, packet,
                     collect(out)));
             assertEquals(expected.stream().map(output -> Arrays.toString(output.samples())).toList(),
                     actual.stream().map(output -> Arrays.toString(output.samples())).toList());

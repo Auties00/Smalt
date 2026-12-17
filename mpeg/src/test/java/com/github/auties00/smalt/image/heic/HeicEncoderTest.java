@@ -402,8 +402,7 @@ class HeicEncoderTest {
 
         @Test
         @DisplayName("the sink overload writes the bytes the array overload returns")
-        void sink() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void sink() throws Exception {
             var source = rgba(40, 30, 0, true);
             var options = fast().build();
             var sink = MediaSink.memory();

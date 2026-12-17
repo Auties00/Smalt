@@ -137,8 +137,9 @@ public final class IcoPageWriter implements PageWriter {
     }
 
     @Override
-    public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    public void finish()
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         if (finished) {
             throw new IllegalStateException("the icon file is already finished");
         }

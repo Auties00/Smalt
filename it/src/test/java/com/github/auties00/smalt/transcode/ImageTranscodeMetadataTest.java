@@ -98,7 +98,7 @@ class ImageTranscodeMetadataTest {
         return ExifBlockBuilder.camera(false, 6).build();
     }
 
-    static Source p3Jpeg() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    static Source p3Jpeg() throws Exception {
         var options = JpegEncoderOptions.ofQuality(97).toBuilder().colorProfile(ColorProfile.displayP3())
                 .chromaFormat(com.github.auties00.smalt.image.ChromaFormat.YUV444).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 JPEG", JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
@@ -119,15 +119,14 @@ class ImageTranscodeMetadataTest {
         return new Source("CMYK JPEG", JpegEncoder.encode(SyntheticProfiles.cmykPicture(WIDTH, HEIGHT), options), profile);
     }
 
-    static Source p3Avif() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    static Source p3Avif() throws Exception {
         var options = AvifEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3())
                 .orientation(Orientation.ROTATE_90).exif(exif()).xmp(xmp()).build();
         return new Source("Display P3 AVIF", AvifEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), options),
                 ColorProfile.displayP3());
     }
 
-    static List<Source> sources() throws IOException, MediaException, InterruptedException {
+    static List<Source> sources() throws Exception {
         return List.of(p3Jpeg(), adobeTiff(), cmykJpeg(), p3Avif());
     }
 
@@ -160,7 +159,7 @@ class ImageTranscodeMetadataTest {
         }
     }
 
-    static Stream<Arguments> cases() throws IOException, MediaException, InterruptedException {
+    static Stream<Arguments> cases() throws Exception {
         var result = new ArrayList<Arguments>();
         for (var source : sources()) {
             for (var target : Target.values()) {
@@ -333,7 +332,7 @@ class ImageTranscodeMetadataTest {
 
     @Test
     @DisplayName("copies an unchanged input byte for byte, but not when its metadata or colors change")
-    void passthrough() throws IOException, MediaException, InterruptedException {
+    void passthrough() throws Exception {
         var source = p3Jpeg().file();
         var copied = JpegEncoder.encode(SyntheticProfiles.wideGradient(WIDTH, HEIGHT), JpegEncoderOptions.ofQuality(90)
                 .toBuilder().colorProfile(ColorProfile.displayP3()).exif(ExifBlockBuilder.camera(false, 0).build())
@@ -465,7 +464,7 @@ class ImageTranscodeMetadataTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.transcode.ImageTranscodeMetadataTest#exiftoolCases")
         @DisplayName("exiftool reads the kept metadata and no location after STRIP_LOCATION")
-        void exiftool(Target target) throws IOException, MediaException, InterruptedException {
+        void exiftool(Target target) throws Exception {
             Oracle.assume(Oracle.Tool.EXIFTOOL);
             var kept = exiftoolRead(transcode(p3Jpeg().file(), options(target).build()), "keep", target);
             assertEquals(ColorProfile.displayP3().description().orElseThrow(), kept.get("ICC_Profile:ProfileDescription"),
