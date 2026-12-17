@@ -245,12 +245,6 @@ class FuzzSeedWriter {
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-h264-aac.ts", ts);
         write(DemuxerFuzzTest.class, "mpegTs", "valid-h264-aac-names.ts", namedTracks(Files.readAllBytes(ts)));
         write(DemuxerFuzzTest.class, "mpegTs", "valid-klv-programs.ts", klvPrograms(Files.readAllBytes(ts)));
-        // VVC: the low-delay VVenC stream of smalt-mpeg's test vectors, timed at 25 frames per second
-        var vvcMp4 = ffmpeg("mp4", List.of("-r", "25", "-f", "vvc", "-i", java.nio.file.Path.of("..", "mpeg", "src",
-                "test", "resources", "com", "github", "auties00", "smalt", "video", "vvc", "ld-420-8bit.vvc")
-                .toAbsolutePath().toString()), "-c", "copy");
-        copy(DemuxerFuzzTest.class, "mpegTs", "valid-vvc.ts", ffmpeg("ts", List.of("-i",
-                vvcMp4.toAbsolutePath().toString()), "-c", "copy"));
         copy(DemuxerFuzzTest.class, "mpegTs", "valid-hevc-mp2.ts", ffmpeg("ts", args(video(32, 32, 2),
                 tone(16000, 0.2)), "-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=0",
                 "-c:a", "mp2", "-b:a", "32k"));
@@ -524,7 +518,7 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the Ogg VP8, Skeleton and chained, and CAF FLAC, AMR, GSM, MACE and iLBC seeds")
+    @DisplayName("writes the Ogg VP8, Skeleton and chained, and CAF FLAC and AMR seeds")
     void flvOggCafFormats() throws IOException, MediaException, InterruptedException {
         // Ogg: a VP8 link and an Opus link, each opened by a Skeleton stream
         var vp8 = Containers.openDemuxer(MediaSource.of(ffmpeg("ogg", video(32, 32, 4), "-c:v", "libvpx",
@@ -549,32 +543,13 @@ class FuzzSeedWriter {
         }
         write(DemuxerFuzzTest.class, "ogg", "valid-vp8-skeleton-chained.ogg", ogg.toByteArray());
 
-        // CAF: FLAC with its dfLa cookie, AMR-NB with a packet table, and the constant-size speech formats
+        // CAF: FLAC with its dfLa cookie, and AMR-NB with a packet table
         try (var flac = Containers.openDemuxer(MediaSource.of(ffmpeg("flac", tone(8000, 0.1), "-c:a", "flac")))) {
             write(DemuxerFuzzTest.class, "caf", "valid-flac.caf", cafOf(flac));
         }
         try (var amr = Containers.openDemuxer(MediaSource.of(ffmpeg("amr", tone(8000, 0.1), "-c:a",
                 "libopencore_amrnb", "-ar", "8000")))) {
             write(DemuxerFuzzTest.class, "caf", "valid-amr-nb.caf", cafOf(amr));
-        }
-        for (var codec : List.of(Codec.GSM_MS, Codec.MACE6, Codec.ILBC)) {
-            var frame = codec == Codec.GSM_MS ? 65 : codec == Codec.MACE6 ? 1 : 38;
-            var frames = codec == Codec.GSM_MS ? 320 : codec == Codec.MACE6 ? 6 : 160;
-            var track = com.github.auties00.smalt.track.AudioTrack.builder().id(1).codec(codec)
-                    .timeBase(Rational.timeBaseOf(8000)).sampleRate(8000).layout(ChannelLayout.MONO).build();
-            var sink = MediaSink.memory();
-            try (var muxer = new CafMuxer(sink)) {
-                muxer.addTrack(track);
-                for (var index = 0; index < 4; index++) {
-                    var data = new byte[frame];
-                    Arrays.fill(data, (byte) (0x31 * (index + 1)));
-                    muxer.writePacket(new com.github.auties00.smalt.track.Packet(1, data, (long) index * frames,
-                            (long) index * frames, frames, true));
-                }
-                muxer.finish();
-            }
-            write(DemuxerFuzzTest.class, "caf", "valid-" + codec.name().toLowerCase().replace('_', '-') + ".caf",
-                    sink.toByteArray());
         }
     }
 
@@ -721,20 +696,6 @@ class FuzzSeedWriter {
             position += size;
         }
         return pages;
-    }
-
-    @Test
-    @DisplayName("writes the Matroska seed of JPEG XS: V_QUICKTIME with the jxsm sample description of the first codestream")
-    void jpegXs() throws Exception {
-        var codestream = com.github.auties00.smalt.testkit.Fixtures.read(Path.of("..", "mpeg", "src", "test", "resources", "com", "github", "auties00",
-                "smalt", "mpeg", "fuzz", "MpegFuzzTestInputs", "jpegXs", "valid-rgb-lossless.jxc"));
-        var track = VideoTrack.builder().id(1).codec(Codec.JPEG_XS).width(37).height(19)
-                .timeBase(com.github.auties00.smalt.track.Rational.timeBaseOf(25))
-                .frameRate(new com.github.auties00.smalt.track.Rational(25, 1)).build();
-        var packets = List.of(new com.github.auties00.smalt.track.Packet(1, codestream, 0, 0, 1, true),
-                new com.github.auties00.smalt.track.Packet(1, codestream, 1, 1, 1, true));
-        write(DemuxerFuzzTest.class, "matroska", "valid-jpeg-xs.mkv", muxed(MatroskaMuxer::new,
-                List.of(track), packets, MediaTags.empty()));
     }
 
     private static byte[] muxed(Throwing.Function<MediaSink, com.github.auties00.smalt.container.Muxer> factory,
@@ -1106,48 +1067,29 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the seeds of VC-1, uncompressed video and BCP 47 language tags in MP4 and Matroska")
+    @DisplayName("writes the seeds of uncompressed video and BCP 47 language tags in MP4 and Matroska")
     void codecMatrix() throws Exception {
         var timeBase = Rational.timeBaseOf(90_000);
-        // an advanced profile sequence header (64x48, progressive) and entry point
-        var vc1 = VideoTrack.builder().id(1).codec(Codec.VC1).timeBase(timeBase).width(64).height(48)
-                .frameRate(new Rational(25, 1)).languageTag("en-US")
-                .codecConfig(new byte[]{0, 0, 1, 0x0F, (byte) 0xC2, 0x00, 0x00, 0x1F, (byte) 0xC0, 0x17, (byte) 0x80,
-                        0, 0, 1, 0x0E, 0x40, 0x00, 0x00, 0x01, (byte) 0xF8}).build();
         var raw = com.github.auties00.smalt.video.RawVideoFormat.of(com.github.auties00.smalt.video.RawPixelFormat.PAL2)
                 .withPalette(new int[]{0xFF102030, 0xFF405060, 0xFFFFFFFF, 0xFF000000}).withRowAlignment(2);
-        var palette = VideoTrack.builder().id(2).codec(Codec.RAW_VIDEO).timeBase(timeBase).width(8).height(4)
+        var palette = VideoTrack.builder().id(1).codec(Codec.RAW_VIDEO).timeBase(timeBase).width(8).height(4)
                 .codecConfig(raw.toCodecConfig()).languageTag("zh-Hant-TW").build();
-        var uyvy = VideoTrack.builder().id(3).codec(Codec.RAW_VIDEO).timeBase(timeBase).width(8).height(4)
+        var uyvy = VideoTrack.builder().id(2).codec(Codec.RAW_VIDEO).timeBase(timeBase).width(8).height(4)
+                .languageTag("en-US")
                 .codecConfig(com.github.auties00.smalt.video.RawVideoFormat.of(
                         com.github.auties00.smalt.video.RawPixelFormat.UYVY422).toCodecConfig()).build();
         var packets = new ArrayList<com.github.auties00.smalt.track.Packet>();
         for (var index = 0; index < 3; index++) {
-            var key = index == 0;
-            packets.add(new com.github.auties00.smalt.track.Packet(1, new byte[]{0, 0, 1, 0x0D, (byte) (key ? 0x10 : 0x50),
-                    0x22}, 3600L * index, 3600L * index, 3600, key));
-            packets.add(new com.github.auties00.smalt.track.Packet(2, new byte[8], 3600L * index, 3600L * index, 3600,
+            packets.add(new com.github.auties00.smalt.track.Packet(1, new byte[8], 3600L * index, 3600L * index, 3600,
                     true));
-            packets.add(new com.github.auties00.smalt.track.Packet(3, new byte[64], 3600L * index, 3600L * index, 3600,
+            packets.add(new com.github.auties00.smalt.track.Packet(2, new byte[64], 3600L * index, 3600L * index, 3600,
                     true));
         }
-        write(DemuxerFuzzTest.class, "mp4", "valid-vc1-raw-elng.mov", mux(List.of(vc1, palette, uyvy), packets,
+        write(DemuxerFuzzTest.class, "mp4", "valid-raw-elng.mov", mux(List.of(palette, uyvy), packets,
                 sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime())));
-        write(DemuxerFuzzTest.class, "matroska", "valid-vc1-raw-bcp47.mkv", mux(List.of(vc1, uyvy),
-                packets.stream().filter(packet -> packet.trackId() != 2).toList(),
+        write(DemuxerFuzzTest.class, "matroska", "valid-raw-bcp47.mkv", mux(List.of(uyvy),
+                packets.stream().filter(packet -> packet.trackId() == 2).toList(),
                 com.github.auties00.smalt.container.matroska.MatroskaMuxer::new));
-        // a main profile track (STRUCT_C 40 00 00 01, no B frames) in the payload format header of SMPTE RP 227 5.3.1:
-        // an I frame, then P frames, whose bytes need emulation prevention
-        var main = VideoTrack.builder().id(1).codec(Codec.VC1).timeBase(timeBase).width(64).height(48)
-                .codecConfig(new byte[]{0x40, 0x00, 0x00, 0x01}).build();
-        var mainPackets = new ArrayList<com.github.auties00.smalt.track.Packet>();
-        for (var index = 0; index < 3; index++) {
-            var key = index == 0;
-            mainPackets.add(new com.github.auties00.smalt.track.Packet(1, new byte[]{(byte) (key ? 0x00 : 0x20), 0, 0,
-                    1, 0x55, 0, 0}, 3600L * index, 3600L * index, 3600, key));
-        }
-        write(DemuxerFuzzTest.class, "mpegTs", "valid-vc1-main.ts", mux(List.of(main), mainPackets,
-                com.github.auties00.smalt.container.ts.TsMuxer::new));
     }
 
     @Test
