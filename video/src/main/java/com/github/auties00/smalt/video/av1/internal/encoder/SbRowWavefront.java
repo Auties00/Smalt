@@ -203,6 +203,7 @@ final class SbRowWavefront {
         if (helpers == 0) {
             try {
                 for (var unit = 0; unit < units; unit++) {
+                    ParallelBands.checkStop();
                     coder.code(0, unit);
                     ParallelBands.checkpoint();
                 }
@@ -277,6 +278,7 @@ final class SbRowWavefront {
     private void participate(int participant) throws Aborted, InterruptedException {
         var unitCoder = coder;
         for (var unit = nextUnit.getAndIncrement(); unit < units; unit = nextUnit.getAndIncrement()) {
+            ParallelBands.checkStop();
             unitCoder.code(participant, unit);
         }
     }

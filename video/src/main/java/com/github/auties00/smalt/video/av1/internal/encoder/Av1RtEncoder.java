@@ -364,6 +364,8 @@ public final class Av1RtEncoder implements Av1Engine {
      */
     private int lastQindex;
 
+    private final Checkpoint checkpoint = new Checkpoint();
+
     /**
      * Creates the loop of a picture size.
      *
@@ -619,6 +621,27 @@ public final class Av1RtEncoder implements Av1Engine {
      */
     public int lastTemporalId() {
         return lastTemporalId;
+    }
+
+    /**
+     * Keeps the state before a call that codes one picture, for {@link #restore()}.
+     */
+    public void save() {
+        checkpoint.save();
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        checkpoint.restore();
+    }
+
+    /**
+     * Lets go of what {@link #save()} kept of the references, once the call is complete.
+     */
+    void release() {
+        frame.release();
     }
 
     /**
@@ -1105,5 +1128,114 @@ public final class Av1RtEncoder implements Av1Engine {
     @Override
     public void close() {
         frame.close();
+    }
+
+    /**
+     * The state of the encoder before a call.
+     */
+    private final class Checkpoint {
+        private int lastTemporalId;
+
+        private long frameInPattern;
+
+        private long pictures;
+
+        private boolean lastSwitch;
+
+        private int lastInterLayerSlot;
+
+        private int framesToKey;
+
+        private int frameInKey;
+
+        private int framesTillGfUpdate;
+
+        private int baselineGfInterval;
+
+        private int framesSinceGolden;
+
+        private int orderHint;
+
+        private boolean started;
+
+        private boolean rateControlLive;
+
+        private boolean lastKey;
+
+        private int lastQindex;
+
+        private boolean resizeKey;
+
+        private final RateControl[] layerRc = new RateControl[3];
+
+        /**
+         * The temporal layer whose rate control {@link #rc} was.
+         */
+        private int layer;
+
+        private CyclicRefresh refresh;
+
+        private byte[] refreshMaps;
+
+        private void save() {
+            lastTemporalId = Av1RtEncoder.this.lastTemporalId;
+            frameInPattern = Av1RtEncoder.this.frameInPattern;
+            pictures = Av1RtEncoder.this.pictures;
+            lastSwitch = Av1RtEncoder.this.lastSwitch;
+            lastInterLayerSlot = Av1RtEncoder.this.lastInterLayerSlot;
+            framesToKey = Av1RtEncoder.this.framesToKey;
+            frameInKey = Av1RtEncoder.this.frameInKey;
+            framesTillGfUpdate = Av1RtEncoder.this.framesTillGfUpdate;
+            baselineGfInterval = Av1RtEncoder.this.baselineGfInterval;
+            framesSinceGolden = Av1RtEncoder.this.framesSinceGolden;
+            orderHint = Av1RtEncoder.this.orderHint;
+            started = Av1RtEncoder.this.started;
+            rateControlLive = Av1RtEncoder.this.rateControlLive;
+            lastKey = Av1RtEncoder.this.lastKey;
+            lastQindex = Av1RtEncoder.this.lastQindex;
+            resizeKey = Av1RtEncoder.this.resizeKey;
+            for (var i = 0; i < temporalLayers; i++) {
+                layerRc[i] = Av1RtEncoder.this.layerRc[i].clone();
+                if (Av1RtEncoder.this.layerRc[i] == rc) {
+                    layer = i;
+                }
+            }
+            refresh = Av1RtEncoder.this.refresh == null ? null : Av1RtEncoder.this.refresh.clone();
+            if (refresh != null) {
+                refreshMaps = refresh.copyMaps(refreshMaps, false);
+            }
+            // the layers of a picture are committed one by one, and given up together
+            frame.save(spatialLayers > 1);
+        }
+
+        private void restore() {
+            Av1RtEncoder.this.lastTemporalId = lastTemporalId;
+            Av1RtEncoder.this.frameInPattern = frameInPattern;
+            Av1RtEncoder.this.pictures = pictures;
+            Av1RtEncoder.this.lastSwitch = lastSwitch;
+            Av1RtEncoder.this.lastInterLayerSlot = lastInterLayerSlot;
+            Av1RtEncoder.this.framesToKey = framesToKey;
+            Av1RtEncoder.this.frameInKey = frameInKey;
+            Av1RtEncoder.this.framesTillGfUpdate = framesTillGfUpdate;
+            Av1RtEncoder.this.baselineGfInterval = baselineGfInterval;
+            Av1RtEncoder.this.framesSinceGolden = framesSinceGolden;
+            Av1RtEncoder.this.orderHint = orderHint;
+            Av1RtEncoder.this.started = started;
+            Av1RtEncoder.this.rateControlLive = rateControlLive;
+            Av1RtEncoder.this.lastKey = lastKey;
+            Av1RtEncoder.this.lastQindex = lastQindex;
+            Av1RtEncoder.this.resizeKey = resizeKey;
+            if (refresh != null) {
+                refresh.copyMaps(refreshMaps, true);
+            }
+            Av1RtEncoder.this.refresh = refresh;
+            for (var i = 0; i < temporalLayers; i++) {
+                layerRc[i].cyclicRefresh = refresh;
+                Av1RtEncoder.this.layerRc[i] = layerRc[i];
+            }
+            rc = layerRc[layer];
+            frame.restore();
+            frame.cyclicRefresh = refresh;
+        }
     }
 }

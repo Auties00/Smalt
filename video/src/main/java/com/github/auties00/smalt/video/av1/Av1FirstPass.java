@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.av1.internal.encoder.FirstPassAnalyzer;
 
 import java.util.Arrays;
@@ -89,13 +90,15 @@ public final class Av1FirstPass {
      * @param picture the picture, of the pass's size; converted to the options' matrix and range
      * when it is not a Y'CbCr picture with them
      * @throws IllegalArgumentException if the picture size differs from the pass's
+     * @throws InterruptedException if the thread is interrupted; the picture is then not counted
      */
-    public void analyze(Picture picture) {
+    public void analyze(Picture picture) throws InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("picture is " + picture.width() + "x" + picture.height()
                     + ", the first pass expects " + width + "x" + height);
         }
+        ParallelBands.checkStop();
         Picture yuv;
         if (picture instanceof YuvPicture p && sameSamples(p.color())) {
             yuv = p;

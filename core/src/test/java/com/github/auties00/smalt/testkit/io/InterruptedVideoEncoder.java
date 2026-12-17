@@ -21,11 +21,11 @@ import java.util.zip.CRC32;
  * Checks the interrupt contract of a video encoder: a call that ends with {@link InterruptedException} had no effect.
  *
  * <p>The encoder is interrupted at the unit checks of the calling thread, one per run, and then used in the three ways
- * a caller may go on: the frame is given again and the packets equal those of a run without an interrupt; the frame is
- * dropped, and the packets equal those of a run that never saw it; or the stream ends there, with the packets of a
- * stream of the frames before it. An interrupted {@link VideoEncoder#finish()} is called again after the packets it
- * left were polled. Before every frame and after the last the encoder may be adjusted (bitrate, key frame requests)
- * through a hook, which runs once for a frame whatever happens to it.
+ * a caller may go on: the frame is given again, interrupted once more on the way, and the packets equal those of a run
+ * without an interrupt; the frame is dropped, and the packets equal those of a run that never saw it; or the stream
+ * ends there, with the packets of a stream of the frames before it. An interrupted {@link VideoEncoder#finish()} is
+ * called again after the packets it left were polled. Before every frame and after the last the encoder may be adjusted
+ * (bitrate, key frame requests) through a hook, which runs once for a frame whatever happens to it.
  */
 public final class InterruptedVideoEncoder {
     /** What the test does after an interrupted call of {@link VideoEncoder#encode}. */
@@ -221,7 +221,10 @@ public final class InterruptedVideoEncoder {
                         if (then == Then.FINISH) {
                             break;
                         }
-                        encoder.encode(frame);
+                        // a second interrupt, some units into the same frame again
+                        ParallelBands.interruptAt(1 + point * 7 % 23);
+                        retry(interrupts, () -> encoder.encode(frame));
+                        ParallelBands.disarm();
                     }
                     drain(encoder, packets, interrupts);
                 }

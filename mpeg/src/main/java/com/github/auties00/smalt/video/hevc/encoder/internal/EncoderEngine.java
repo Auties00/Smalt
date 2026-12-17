@@ -758,7 +758,7 @@ public final class EncoderEngine {
      * Runs a call of the engine inside its operation: completes what it coded, or goes back to the state before it when
      * it fails or is interrupted.
      *
-     * @param call the call
+     * @param call what the call does
      * @param output receives the packets of the pictures it coded
      * @throws InterruptedException if the thread is interrupted
      */

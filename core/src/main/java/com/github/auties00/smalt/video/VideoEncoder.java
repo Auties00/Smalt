@@ -105,7 +105,7 @@ public interface VideoEncoder extends AutoCloseable {
 
     /**
      * Ends the stream after the last frame: completes every packet the encoder still holds, which {@link #poll()} then
-     * returns.
+     * returns. An encoder may code the pictures it holds as they are polled, so poll until {@code null}.
      *
      * @throws InterruptedException if the thread is interrupted
      */

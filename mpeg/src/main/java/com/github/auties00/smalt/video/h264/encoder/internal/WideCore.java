@@ -2195,7 +2195,7 @@ public final class WideCore implements EncoderEngine {
      *
      * @param firstUnit the index of the first NAL unit to decode
      * @param pts the presentation timestamp
-     * @param duration the duration
+     * @param duration the duration in time base units
      * @throws InterruptedException if the call was interrupted
      */
     private void feedDecoder(int firstUnit, long pts, long duration) throws InterruptedException {

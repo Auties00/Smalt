@@ -2345,8 +2345,8 @@ public final class EncoderCore implements EncoderEngine {
      * The state a call changes before the picture it codes is complete: what {@link #encode} and {@link #flush} go
      * back to when they end without one, so that the call had no effect.
      *
-     * <p>The references, the counters and the rest of what a coded picture changes are written once nothing can stop it,
-     * and so are not here. Neither is the {@linkplain #pending pending} reconstruction, whose finished rows stay
+     * <p>The references, the counters and the rest of what a coded picture changes are written once nothing can stop
+     * it, and so are not here. Neither is the {@linkplain #pending pending} reconstruction, whose finished rows stay
      * finished.
      */
     private final class Checkpoint {

@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.vorbis.internal.HeaderWriter;
 import com.github.auties00.smalt.audio.vorbis.internal.VorbisAnalyzer;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
 import com.github.auties00.smalt.internal.header.XiphLacing;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -231,6 +232,7 @@ public final class VorbisEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + options.sampleRate() + " Hz " + options.layout().speakers());
         }
+        ParallelBands.checkStop();
         var count = input.frames();
         if (count == 0) {
             return;
@@ -255,6 +257,7 @@ public final class VorbisEncoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -268,6 +271,7 @@ public final class VorbisEncoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

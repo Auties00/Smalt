@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -233,6 +234,7 @@ public final class Mp3Encoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + options.sampleRate() + " Hz " + options.layout().speakers());
         }
+        ParallelBands.checkStop();
         var planes = input.planes();
         var count = input.frames();
         received += count;
@@ -258,6 +260,7 @@ public final class Mp3Encoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -270,6 +273,7 @@ public final class Mp3Encoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

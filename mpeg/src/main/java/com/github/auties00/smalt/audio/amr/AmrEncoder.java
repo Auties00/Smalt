@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.amr.internal.AmrFrameEncoder;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -279,6 +280,7 @@ public final class AmrEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + sampleRate() + " Hz mono");
         }
+        ParallelBands.checkStop();
         var samples = input.plane(0);
         var count = input.frames();
         received += count;
@@ -316,6 +318,7 @@ public final class AmrEncoder implements AudioEncoder {
         }
         Objects.checkFromIndexSize(offset, frameSamples, samples.length);
         Objects.checkFromIndexSize(outOffset, mode.frameBytes(), out.length);
+        ParallelBands.checkStop();
         received += frameSamples;
         frames++;
         return code(samples, offset, out, outOffset);
@@ -323,6 +326,7 @@ public final class AmrEncoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -335,6 +339,7 @@ public final class AmrEncoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

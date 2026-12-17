@@ -100,8 +100,8 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     }
 
     /**
-     * Goes back to the planes {@link #save()} kept, when the call fails or is interrupted. The alpha picture is the last
-     * one a call codes, and an interrupted encode of it has no effect, so the engine needs nothing of its own.
+     * Goes back to the planes {@link #save()} kept, when the call fails or is interrupted. The alpha picture is the
+     * last one a call codes, and an interrupted encode of it has no effect, so the engine needs nothing of its own.
      */
     public void restore() {
         pending.clear();

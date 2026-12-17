@@ -38,7 +38,7 @@ final class AvcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open() throws InterruptedException {
+    void open() {
         close();
         engine = new H264DecoderEngine(limits, threads);
         configuration = null;

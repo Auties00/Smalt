@@ -5,6 +5,7 @@ package com.github.auties00.smalt.audio.alac;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -363,6 +364,7 @@ public final class AlacEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout()
                     + " differs from the encoder's " + options.sampleRate() + " Hz " + options.layout());
         }
+        ParallelBands.checkStop();
         var planes = input.planes();
         var total = input.frames();
         var scale = Math.scalb(1.0, bitsPerSample - 1);
@@ -401,6 +403,7 @@ public final class AlacEncoder implements AudioEncoder {
         if (samples.length != channels) {
             throw new IllegalArgumentException(samples.length + " channel arrays for " + channels + " channels");
         }
+        ParallelBands.checkStop();
         for (var channel : samples) {
             Objects.checkFromIndexSize(offset, count, Objects.requireNonNull(channel, "channel").length);
             checkRange(channel, offset, count);
@@ -432,6 +435,7 @@ public final class AlacEncoder implements AudioEncoder {
         checkOpen();
         Objects.checkFromIndexSize(offset, Math.multiplyExact(count, channels), samples.length);
         checkRange(samples, offset, count * channels);
+        ParallelBands.checkStop();
         var consumed = 0;
         while (consumed < count) {
             var chunk = Math.min(count - consumed, frameLength - pending);
@@ -449,6 +453,7 @@ public final class AlacEncoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -460,6 +465,7 @@ public final class AlacEncoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }
