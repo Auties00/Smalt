@@ -452,6 +452,20 @@ final class PipeWire {
     }
 
     /**
+     * The properties that tie a stream to the target {@link #connectStream} names, as {@link #streamNew} takes them.
+     * The session manager links a stream to its target, but one that finds the target missing or unusable may take the
+     * default source instead, at once or when the target goes away; WirePlumber 0.4 does not with
+     * {@code node.dont-reconnect}, and WirePlumber 0.5 with {@code node.dont-fallback}. {@code node.dont-move} keeps a
+     * stored choice from overriding the target.
+     */
+    static final String ONLY_TARGET = "node.dont-reconnect=true node.dont-fallback=true node.dont-move=true";
+
+    /**
+     * What the session manager's error says to a stream whose target is missing.
+     */
+    private static final String TARGET_MISSING = "target not found";
+
+    /**
      * The bound functions, or {@code null} when the library is missing.
      */
     private record Functions(MethodHandle init, MethodHandle loopNew, MethodHandle loopStart, MethodHandle loopStop,
@@ -726,6 +740,30 @@ final class PipeWire {
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
+    }
+
+    /**
+     * Returns what a stream's state change says went wrong.
+     *
+     * @param state the new state
+     * @param message the error the state change carries, or {@link MemorySegment#NULL}
+     * @return the error, or {@code null} for a change that is none
+     */
+    static String errorMessage(int state, MemorySegment message) {
+        if (!message.equals(MemorySegment.NULL)) {
+            return message.reinterpret(4096).getString(0);
+        }
+        return state == STATE_ERROR ? "unknown error" : null;
+    }
+
+    /**
+     * Returns whether a stream failed because its target is missing.
+     *
+     * @param error the error of the stream's state, or {@code null}
+     * @return whether the session manager reported the target of an {@link #ONLY_TARGET} stream missing
+     */
+    static boolean targetMissing(String error) {
+        return error != null && error.contains(TARGET_MISSING);
     }
 
     /**

@@ -283,9 +283,9 @@ jobs:
             test -n "$camera" && break
             sleep 0.2
           done
+          echo "PIPEWIRE_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
           if [ -n "$camera" ]; then
             echo "PipeWire camera: $camera"
-            echo "PIPEWIRE_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
             echo "SMALT_TEST_PIPEWIRE_CAMERA=$camera" >> "$GITHUB_ENV"
             SMALT_CAPTURE_REQUIRE_DEVICES="$SMALT_CAPTURE_REQUIRE_DEVICES,pipewire-camera"
           else
@@ -311,6 +311,7 @@ jobs:
           ls -l /dev/dma_heap /dev/udmabuf 2>&1 || true
           gcc -O1 -g -Wall .github/scripts/dmabuf-screencast-source.c -o "$RUNNER_TEMP/dmabuf-source" \
             $(pkg-config --cflags --libs libpipewire-0.3)
+          echo "SMALT_TEST_SCREENCAST_SOURCE=$RUNNER_TEMP/dmabuf-source" >> "$GITHUB_ENV"
           # Prints the id of the PipeWire node of a name, once it appears.
           node_of() {
             for _ in $(seq 1 50); do
@@ -320,6 +321,20 @@ jobs:
             done
             return 1
           }
+          # The video source the session manager gives a stream whose own it cannot use: a screen session that shows its
+          # green took another source than the one it was given. The fixture itself: a stream that does not refuse it
+          # receives its pictures in place of a source that does not exist.
+          nohup gst-launch-1.0 -q videotestsrc is-live=true pattern=solid-color foreground-color=0xff00ff00 \
+            ! video/x-raw,format=BGRx,width=640,height=360,framerate=30/1 \
+            ! pipewiresink mode=provide client-name=smalt-fallback \
+            stream-properties="props,node.name=smalt-fallback,media.class=Video/Source" \
+            > "$RUNNER_TEMP/gst-fallback.log" 2>&1 &
+          fallback=$(node_of smalt-fallback) || { cat "$RUNNER_TEMP/gst-fallback.log"; exit 1; }
+          wpctl set-default "$fallback"
+          wpctl status | sed -n '/^Video/,$p'
+          timeout 20 gst-launch-1.0 -q pipewiresrc target-object=smalt-nowhere num-buffers=3 \
+            ! video/x-raw,format=BGRx,width=640,height=360 ! fakesink \
+            || echo "::warning::the session manager replaces no missing video source: the tests of a missing one prove less"
           profiles=""
           for mode in dmabuf zero both tiled resize; do
             nohup "$RUNNER_TEMP/dmabuf-source" "smalt-$mode" "$mode" > "$RUNNER_TEMP/source-$mode.log" 2>&1 &
@@ -485,7 +500,8 @@ jobs:
         if: failure() && runner.os == 'Linux'
         shell: bash
         run: |
-          for log in source-dmabuf source-zero source-both source-tiled source-resize mutter mutter-cast portal; do
+          for log in source-dmabuf source-zero source-both source-tiled source-resize gst-fallback mutter mutter-cast portal \
+            wireplumber; do
             echo "--- $log"
             tail -n 40 "$RUNNER_TEMP/$log.log" || true
           done

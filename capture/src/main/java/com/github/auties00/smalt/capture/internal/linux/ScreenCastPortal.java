@@ -233,8 +233,10 @@ final class ScreenCastPortal implements AutoCloseable {
             int[] size = pair(properties.get("size"));
             var type = properties.get("source_type") instanceof DBusMessage.Variant source && source.value() instanceof Long number
                     ? number : 0L;
+            var serial = properties.get("pipewire-serial") instanceof DBusMessage.Variant given && given.value() instanceof Long number
+                    ? number : 0L;
             streams.add(new Stream(node, position == null ? 0 : position[0], position == null ? 0 : position[1],
-                    size == null ? 0 : size[0], size == null ? 0 : size[1], type));
+                    size == null ? 0 : size[0], size == null ? 0 : size[1], type, serial));
         }
         return streams;
     }
@@ -281,8 +283,10 @@ final class ScreenCastPortal implements AutoCloseable {
      * @param width the logical width, or {@code 0} when the portal did not say
      * @param height the logical height, or {@code 0} when the portal did not say
      * @param sourceType the source type, or {@code 0} when the portal did not say
+     * @param serial the serial of the node, which unlike its id never names another node later, or {@code 0} when the
+     * portal did not say (before version 6)
      */
-    record Stream(long node, int x, int y, int width, int height, long sourceType) {
+    record Stream(long node, int x, int y, int width, int height, long sourceType, long serial) {
     }
 
     /**
