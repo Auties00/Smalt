@@ -109,10 +109,11 @@ class TagFuzzTest {
         }
         var soundCheck = ReplayGain.fromTags(gains.toTags(MediaTags.empty(), ReplayGain.TagFormat.SOUND_CHECK));
         if (Double.isNaN(gains.trackGainDb()) || Math.abs(gains.trackGainDb()) <= 30) {
-            // the adjustment is a whole number of thousandths: the gain moves by at most half of one at its value
-            var adjustment = Math.max(1, Math.round(1000 * Math.pow(10, -gains.trackGainDb() / 10)));
-            var tolerance = 10 * Math.log10((adjustment + 0.5) / adjustment) + 1e-9;
-            if (!close(gains.trackGainDb(), soundCheck.trackGainDb(), tolerance)) {
+            // the tag holds the adjustment as a whole number of thousandths, so the gain reads back as that of the
+            // nearest one, which for a boost of 25 dB, an adjustment of three thousandths, is most of a decibel away
+            var adjustment = Math.round(1000 * StrictMath.pow(10, -gains.trackGainDb() / 10));
+            var expected = Double.isNaN(gains.trackGainDb()) ? Double.NaN : -10 * StrictMath.log10(adjustment / 1000.0);
+            if (!close(expected, soundCheck.trackGainDb(), 1e-9)) {
                 throw new AssertionError(gains + " read back from Sound Check as " + soundCheck);
             }
         }
