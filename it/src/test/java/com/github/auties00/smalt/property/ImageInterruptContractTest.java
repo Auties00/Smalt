@@ -9,8 +9,10 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -147,5 +149,23 @@ class ImageInterruptContractTest {
         Thread.currentThread().interrupt();
         assertThrows(InterruptedException.class, () -> Images.decode(file));
         assertFalse(Thread.currentThread().isInterrupted());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ImageFormat.class)
+    @DisplayName("a decode answers the interrupt of another thread")
+    void anotherThread(ImageFormat format) throws Exception {
+        if (!Images.isEncodable(format) || !Images.isDecodable(format)) {
+            return;
+        }
+        var file = file(format);
+        var calls = new TimedInterrupts(format + " decoder", 47, 24, false);
+        calls.measure().call(() -> Images.decode(file));
+        var expected = checksum(calls.measure().call(() -> Images.decode(file)).picture());
+        for (var round = 0; round < 12; round++) {
+            assertEquals(expected, checksum(calls.interrupt().call(() -> Images.decode(file)).picture()));
+        }
+        assertTrue(calls.answered() > 0, format + " never answered");
+        calls.report();
     }
 }

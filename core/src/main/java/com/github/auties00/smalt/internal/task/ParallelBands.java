@@ -484,7 +484,8 @@ public final class ParallelBands {
     public static void checkStop() throws InterruptedException {
         var local = LOCAL.get();
         var stop = local.stop;
-        if (!local.foreign && (Thread.interrupted() || local.countdown > 0 && --local.countdown == 0)) {
+        if (!local.foreign && (Thread.interrupted() || local.countdown > 0 && --local.countdown == 0
+                || local.signaled())) {
             if (stop != null) {
                 stop.requestRoot();
             }
@@ -528,13 +529,63 @@ public final class ParallelBands {
      *
      * <p>A wait inside such work that cannot throw (a wavefront waiting for the row above) polls this to give
      * up its wait; the computation then reaches {@link #checkStop()} or the join of the work, which throws.
-     * This does not read the interrupt status.
+     * This does not read the interrupt status, but a {@link StopSignal} of the calling thread requests the stop here.
      *
      * @return {@code true} once a stop of the work was requested
      */
     public static boolean stopRequested() {
-        var stop = LOCAL.get().stop;
-        return stop != null && stop.requested();
+        var local = LOCAL.get();
+        heedSignal(local, null);
+        return local.stop != null && local.stop.requested();
+    }
+
+    /**
+     * Makes the calls of the calling thread answer a stop signal as they answer an interrupt, until the returned scope
+     * is closed: once {@link StopSignal#request()} is called, from any thread, the computation the thread runs stops
+     * at its next unit of work with {@link InterruptedException}. The signal is delivered once, as an interrupt is.
+     *
+     * <p>Unlike an interrupt, the signal leaves the interrupt status of the thread alone and ends no wait outside this
+     * class, such as one for a source or sink. {@link StopSignal#delivered()} tells whether the signal or an interrupt
+     * ended the work. A nested scope hides the signal of the one around it.
+     *
+     * @param signal the signal, used by one scope only
+     * @return the scope to close, on the calling thread, when its work ends
+     */
+    public static SignalScope heed(StopSignal signal) {
+        var local = LOCAL.get();
+        var scope = new SignalScope(local, local.signal);
+        signal.thread = Thread.currentThread();
+        local.signal = signal;
+        return scope;
+    }
+
+    /**
+     * Requests the stop of the interruptible work the calling thread runs or waits for once its signal was requested.
+     *
+     * @param local the state of the calling thread
+     * @param waited the stop request of the interruptible work waited for, or {@code null}
+     */
+    private static void heedSignal(Local local, Stop waited) {
+        var target = waited != null ? waited : local.stop;
+        if (target != null && !local.foreign && local.signaled()) {
+            target.requestRoot();
+        }
+    }
+
+    /**
+     * Clears the interrupt status after a pause of a wait for work of the module and requests the stop of that work
+     * when the thread was interrupted or its signal was requested.
+     *
+     * @param waited the stop request of the interruptible work waited for, or {@code null} for plain work
+     * @return {@code true} when the thread was interrupted and nothing consumed it, so that the caller sets the
+     * interrupt status again once the wait is over
+     */
+    private static boolean keepsInterrupt(Stop waited) {
+        if (Thread.interrupted()) {
+            return !stopOnInterrupt(waited);
+        }
+        heedSignal(LOCAL.get(), waited);
+        return false;
     }
 
     /**
@@ -795,6 +846,23 @@ public final class ParallelBands {
         private int countdown;
 
         /**
+         * The signal the calls of the thread answer, set by {@link #heed(StopSignal)}, or {@code null}.
+         */
+        private StopSignal signal;
+
+        /**
+         * {@return whether the stop of the calls of the thread was requested through {@link #signal}} This delivers
+         * the signal, which is not seen again, as reading the interrupt status clears it.
+         */
+        private boolean signaled() {
+            if (signal == null || signal.delivered || !signal.requested) {
+                return false;
+            }
+            signal.delivered = true;
+            return true;
+        }
+
+        /**
          * Creates the state of a thread outside any operation.
          */
         private Local() {
@@ -879,6 +947,78 @@ public final class ParallelBands {
                     YOUNG_ACTIVE.decrementAndGet();
                 }
             }
+        }
+    }
+
+    /**
+     * A request, made from any thread, to stop the work another thread runs inside {@link #heed(StopSignal)}.
+     */
+    public static final class StopSignal {
+        /**
+         * Whether the stop was requested.
+         */
+        private volatile boolean requested;
+
+        /**
+         * The thread that heeds the signal, or {@code null} before one does.
+         */
+        private volatile Thread thread;
+
+        /**
+         * Whether the thread saw the request; written and read by that thread only.
+         */
+        private boolean delivered;
+
+        /**
+         * Constructs a signal that is not requested.
+         */
+        public StopSignal() {
+        }
+
+        /**
+         * Requests the stop, and wakes the thread that heeds the signal if it waits for work of the module.
+         */
+        public void request() {
+            requested = true;
+            LockSupport.unpark(thread);
+        }
+
+        /**
+         * {@return whether the stop was requested}
+         */
+        public boolean requested() {
+            return requested;
+        }
+
+        /**
+         * Returns whether a computation of the thread that heeds the signal saw the request, so that an
+         * {@link InterruptedException} it threw since then stands for the signal. Called by that thread.
+         *
+         * @return {@code true} once a unit of work or a wait saw the request
+         */
+        public boolean delivered() {
+            return delivered;
+        }
+    }
+
+    /**
+     * The scope in which the calls of a thread answer a {@link StopSignal}.
+     */
+    public static final class SignalScope implements AutoCloseable {
+        private final Local local;
+        private final StopSignal outer;
+
+        private SignalScope(Local local, StopSignal outer) {
+            this.local = local;
+            this.outer = outer;
+        }
+
+        /**
+         * Makes the calls of the thread answer the signal of the scope around this one again, if any.
+         */
+        @Override
+        public void close() {
+            local.signal = outer;
         }
     }
 
@@ -2116,6 +2256,7 @@ public final class ParallelBands {
             runTask(0);
             var since = 0L;
             var interrupted = false;
+            heedSignal(LOCAL.get(), stop);
             while (true) {
                 var stage = next;
                 if (stage >= count) {
@@ -2133,9 +2274,7 @@ public final class ParallelBands {
                     since = System.nanoTime();
                 }
                 pause(this, since, sequence, true);
-                if (Thread.interrupted() && !stopOnInterrupt(stop)) {
-                    interrupted = true;
-                }
+                interrupted |= keepsInterrupt(stop);
             }
             Uninterruptible.restore(interrupted);
         }
@@ -2162,11 +2301,10 @@ public final class ParallelBands {
             }
             var since = System.nanoTime();
             var interrupted = false;
+            heedSignal(LOCAL.get(), stop);
             while (remaining != 0) {
                 pause(this, since, sequence, true);
-                if (Thread.interrupted() && !stopOnInterrupt(stop)) {
-                    interrupted = true;
-                }
+                interrupted |= keepsInterrupt(stop);
             }
             Uninterruptible.restore(interrupted);
         }
@@ -2489,6 +2627,10 @@ public final class ParallelBands {
             var kept = false;
             try {
                 while (state < DONE) {
+                    if (!local.foreign && local.signaled()) {
+                        heedSignal(local, null);
+                        throw new InterruptedException("the wait was stopped");
+                    }
                     pause(this, since, sequence, false);
                     if (Thread.interrupted()) {
                         if (local.foreign) {
@@ -2525,11 +2667,10 @@ public final class ParallelBands {
             waiter = Thread.currentThread();
             var since = System.nanoTime();
             var interrupted = false;
+            heedSignal(LOCAL.get(), stop);
             while (state < DONE) {
                 pause(this, since, sequence, false);
-                if (Thread.interrupted() && !stopOnInterrupt(stop)) {
-                    interrupted = true;
-                }
+                interrupted |= keepsInterrupt(stop);
             }
             waiter = null;
             Uninterruptible.restore(interrupted);

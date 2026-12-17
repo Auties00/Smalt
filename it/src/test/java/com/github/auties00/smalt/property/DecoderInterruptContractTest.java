@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -20,6 +21,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -42,7 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The test interrupts a decode of the stream of each codec at every unit check of the calling thread in turn
  * ({@link ParallelBands#interruptAt(int)}), retries the interrupted call, and compares every output with the
- * uninterrupted run.
+ * uninterrupted run. A second set of runs is interrupted by another thread ({@link TimedInterrupts}), which also
+ * bounds the time to the answer and finds work that goes on after it.
  */
 @DisplayName("interrupt contract of the registered decoders")
 class DecoderInterruptContractTest {
@@ -246,6 +249,62 @@ class DecoderInterruptContractTest {
             }
         }
 
+        private static void drain(VideoDecoder decoder, List<Long> outputs, TimedInterrupts calls) throws Exception {
+            for (var frame = calls.call(decoder::poll); frame != null; frame = calls.call(decoder::poll)) {
+                outputs.add(checksum(frame.picture()) * 31 + frame.pts());
+            }
+        }
+
+        private static List<Long> timed(Streams.Encoded stream, int threads, TimedInterrupts calls) throws Exception {
+            var outputs = new ArrayList<Long>();
+            try (var decoder = VideoDecoders.create((VideoTrack) stream.track(),
+                    VideoDecoderOptions.builder().threads(threads).build())) {
+                for (var packet : stream.packets()) {
+                    calls.call(() -> {
+                        decoder.decode(packet);
+                        return null;
+                    });
+                    drain(decoder, outputs, calls);
+                }
+                calls.call(() -> {
+                    decoder.finish();
+                    return null;
+                });
+                drain(decoder, outputs, calls);
+            }
+            TimedInterrupts.assertIdle(stream.track().codec() + " after close()");
+            return outputs;
+        }
+
+        private static void timed(Codec codec, Streams.Encoded stream, boolean answers)
+                throws Exception {
+            for (var threads : new int[]{1, 4}) {
+                var calls = new TimedInterrupts(codec + " decoder, " + threads + " threads", 40 + threads, 30, threads > 1);
+                var expected = timed(stream, threads, calls.measure());
+                for (var round = 0; round < 3; round++) {
+                    assertEquals(expected, timed(stream, threads, calls.interrupt()), codec + " on " + threads
+                            + " threads");
+                }
+                assertTrue(!answers || calls.answered() > 0, codec + " on " + threads + " threads never answered");
+                calls.report();
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#videoCodecs")
+        @DisplayName("a call answers the interrupt of another thread")
+        void anotherThread(Codec codec) throws Exception {
+            // the pictures of the catalog are small, and some decoders are done with a packet before an interrupt lands
+            timed(codec, Catalog.stream(codec), false);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("largeCodecs")
+        @DisplayName("a call answers the interrupt of another thread on a stream of larger pictures")
+        void anotherThreadLarge(Codec codec) throws Exception {
+            timed(codec, large(codec), true);
+        }
+
         @ParameterizedTest(name = "{0}")
         @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#videoCodecs")
         @DisplayName("a call on an interrupted thread throws at its start and clears the status")
@@ -334,6 +393,42 @@ class DecoderInterruptContractTest {
                 assertEquals(1, actual.interrupts(), codec + " interrupted at check " + point);
                 assertEquals(expected.outputs(), actual.outputs(), codec + " interrupted at check " + point);
             }
+        }
+
+        private static List<Long> timed(Codec codec, TimedInterrupts calls) throws Exception {
+            var stream = Catalog.stream(codec);
+            var outputs = new ArrayList<Long>();
+            try (var decoder = AudioDecoders.create((AudioTrack) stream.track())) {
+                for (var packet : stream.packets()) {
+                    calls.call(() -> {
+                        decoder.decode(packet);
+                        return null;
+                    });
+                    for (var block = calls.call(decoder::poll); block != null; block = calls.call(decoder::poll)) {
+                        outputs.add(checksum(block));
+                    }
+                }
+                calls.call(() -> {
+                    decoder.finish();
+                    return null;
+                });
+                for (var block = calls.call(decoder::poll); block != null; block = calls.call(decoder::poll)) {
+                    outputs.add(checksum(block));
+                }
+            }
+            return outputs;
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("com.github.auties00.smalt.property.DecoderPullContractTest#audioCodecs")
+        @DisplayName("a call answers the interrupt of another thread")
+        void anotherThread(Codec codec) throws Exception {
+            var calls = new TimedInterrupts(codec + " decoder", 43, 30, false);
+            var expected = timed(codec, calls.measure());
+            for (var round = 0; round < 3; round++) {
+                assertEquals(expected, timed(codec, calls.interrupt()), codec.toString());
+            }
+            calls.report();
         }
     }
 }
