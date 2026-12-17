@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.amr;
 
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -9,7 +10,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -153,8 +153,7 @@ final class AmrVectors {
             if (Files.exists(target)) {
                 delete(target);
             }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-            return target;
+            return Scratch.place(temporary, target);
         }
     }
 
