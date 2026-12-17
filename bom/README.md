@@ -47,7 +47,7 @@ The snippets use `smalt-image` as the example; swap in the artifacts you need.
 Kotlin DSL:
 
 ```kotlin
-repositories { mavenLocal() } // needed only for the local snapshot
+repositories { mavenCentral() }
 
 dependencies {
     implementation(platform("com.github.auties00:smalt-bom:1.0.0"))
@@ -58,7 +58,7 @@ dependencies {
 Groovy DSL:
 
 ```groovy
-repositories { mavenLocal() } // needed only for the local snapshot
+repositories { mavenCentral() }
 
 dependencies {
     implementation platform('com.github.auties00:smalt-bom:1.0.0')

@@ -38,9 +38,14 @@ Jump to [Quick start](#quick-start) for code.
 ## Install
 
 Smalt needs **Java 26**. Import the [BOM](bom/README.md) (it pins every Smalt artifact to one version), then add
-the artifacts you need without a version.
+the artifacts you need without a version. The examples below are Java 26 source, which Maven compiles only when the
+release is set.
 
 ```xml
+<properties>
+    <maven.compiler.release>26</maven.compiler.release>
+</properties>
+
 <dependencyManagement>
     <dependencies>
         <dependency>
@@ -67,7 +72,7 @@ the artifacts you need without a version.
 Kotlin DSL:
 
 ```kotlin
-repositories { mavenLocal() } // needed only for the local snapshot
+repositories { mavenCentral() }
 
 dependencies {
     implementation(platform("com.github.auties00:smalt-bom:1.0.0"))
@@ -78,7 +83,7 @@ dependencies {
 Groovy DSL:
 
 ```groovy
-repositories { mavenLocal() } // needed only for the local snapshot
+repositories { mavenCentral() }
 
 dependencies {
     implementation platform('com.github.auties00:smalt-bom:1.0.0')
@@ -517,8 +522,8 @@ The figures above come from the desktop, not from CI, except the four all-thread
 ## Documentation
 
 - Each module README covers its formats, examples and known limits: start from [Modules](#modules).
-- The Javadoc states the contract of the exported API. It goes live on [javadoc.io](https://javadoc.io/doc/com.github.auties00/smalt-core) with the first release.
-- Until then, after `mvn install -DskipTests`, run `mvn javadoc:javadoc -pl core` (or any module) and open `core/target/reports/apidocs/index.html`.
+- The Javadoc states the contract of the exported API. Every release is on [javadoc.io](https://javadoc.io/doc/com.github.auties00/smalt-core), one page per artifact.
+- For the Javadoc of a checkout, run `mvn install -DskipTests`, then `mvn javadoc:javadoc -pl core` (or any module), and open `core/target/reports/apidocs/index.html`.
 - Missing a format or feature? Open an [issue](https://github.com/Auties00/Smalt/issues).
 
 ## Contributing
