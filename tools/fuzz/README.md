@@ -113,6 +113,9 @@ writers; it runs only with `-Dsmalt.fuzz.writeSeeds=true`:
 mvn -pl image -am test -Dtest=FuzzSeedWriter -Dsmalt.fuzz.writeSeeds=true -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
+The demuxer seeds of codecs that Smalt reads out of a container and never writes (VC-1, VVC, JPEG XS, and GSM, MACE
+and iLBC in CAF) have no writer: their files are kept as they are.
+
 The MP4 tag seeds of track keyed metadata, fragmented timecode tracks and compressed movie fragments
 (`valid-track-keyed.mov`, `valid-timecode-fragmented.mp4`, `valid-compressed-fragments.mp4`) are written by
 `make-mp4-tag-seeds.py`, from ffmpeg-made files with the boxes added by the script.
