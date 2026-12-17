@@ -89,4 +89,4 @@ Short names drop the `smalt-` prefix. Each artifact name links to its full descr
 
 - `smalt-desktop` brings no codecs: add the codec artifacts whose formats you want ImageIO and Java Sound to see.
 - `smalt-aot` serves only the run that trains the AOT cache, but keep its jar in production so the class path matches ([smalt-aot](../aot/README.md)).
-- Not pinned: the build poms (`smalt-build`, `smalt-parent`), the `smalt-core` test jar, and the unpublished `smalt-it` and `smalt-kernel-lint`.
+- Not pinned: the build poms (`smalt-build`, `smalt-parent`), and the unpublished `smalt-it`, `smalt-kernel-lint` and `smalt-core` test jar.
