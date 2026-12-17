@@ -54,23 +54,35 @@ jobs:
         with:
           python-version: '3.x'
 
+      # Two test JVMs per module, as in ci.yml: one takes the suite about half as long again.
+      - uses: ./.github/actions/test-jvms
+
       - uses: ./.github/actions/oracles
 
       - uses: ./.github/actions/testdata
 
       - name: Build and test
         id: test
-        run: mvn -B -ntp -fae verify
+        run: bash .github/scripts/mvn-tests.sh verify $SMALT_TEST_FORKS
 
       - name: Check the skips against the baseline
         if: always() && steps.test.outcome != 'skipped'
         run: python tools/testdata/skips.py check --job linux-x64-vector-smoke
 
+      - name: Upload the test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports/'
+          retention-days: 7
+
   publish:
     name: publish
     needs: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The build and the javadoc take about 15 minutes; the upload then waits up to 30 for Central to publish.
+    timeout-minutes: 90
     # Add required reviewers to this environment to gate every upload behind an approval.
     environment: release
     permissions:
@@ -93,13 +105,16 @@ jobs:
       - name: Resolve the version
         id: version
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
             version="${GITHUB_REF_NAME#v}"
             publish=true
           else
-            version="${{ inputs.version }}"
-            publish="${{ inputs.publish }}"
+            version="$INPUT_VERSION"
+            publish="$INPUT_PUBLISH"
           fi
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || [[ "$version" == *-SNAPSHOT ]]; then
             echo "not a release version: $version" >&2
@@ -108,21 +123,23 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-      # Every module, the BOM included, takes the tag's version (the BOM's entries follow its own).
+      # Every module, the BOM included, takes the tag's version (the BOM's entries follow its own). The goal runs on
+      # smalt-build, the one pom that states a version of its own: it refuses the root pom, which inherits its version,
+      # and finds every other module through the root pom all the same.
       - name: Set the version
         run: |
-          mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion=${{ steps.version.outputs.version }} -DprocessAllModules=true -DgenerateBackupPoms=false
+          mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.19.1:set -f build/pom.xml -DnewVersion=${{ steps.version.outputs.version }} -DprocessAllModules=true -DgenerateBackupPoms=false
           ! grep -rn --include=pom.xml -- '-SNAPSHOT' .
 
-      # it needs the test jars, which the release profile does not build; smalt-core's test jar (the test kit) is
-      # built and uploaded with smalt-core.
+      # it needs the test jars, which the release profile does not build, and neither it nor kernel-lint is published;
+      # smalt-core's test jar (the test kit) is built and uploaded with smalt-core.
       - name: Deploy to Central
         env:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: >
-          mvn -B -ntp -Prelease -pl '!it' deploy -DskipTests
+          mvn -B -ntp -Prelease -pl '!it,!kernel-lint' deploy -DskipTests
           -Dcentral.autoPublish=${{ steps.version.outputs.publish }}
           -Dcentral.waitUntil=${{ steps.version.outputs.publish == 'true' && 'published' || 'validated' }}
 
@@ -130,4 +147,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Smalt ${{ steps.version.outputs.version }}"
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          prerelease=$([[ "$VERSION" == *-* ]] && echo --prerelease || true)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "Smalt $VERSION" $prerelease
