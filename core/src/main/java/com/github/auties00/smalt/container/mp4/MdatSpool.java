@@ -2,11 +2,9 @@ package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.io.ScratchFile;
-import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -25,7 +23,7 @@ import java.util.Arrays;
  *
  * @implNote This implementation copies into blocks that double from {@value #FIRST_BLOCK} bytes
  * up to {@value #MAX_BLOCK} bytes and then stay at that size, so growing never copies what is
- * already buffered. Held payloads cost no copy until {@link #transferTo} or a spill gathers them,
+ * already buffered. Held payloads cost no copy until the muxer reads them or a spill gathers them,
  * {@value #STAGING} bytes at a time, into one staging buffer per output write, which keeps the
  * number of writes as low as with copied blocks.
  */
@@ -212,7 +210,7 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
      * Moves the in-memory data to a new temporary file.
      *
      * @throws IOException if the file cannot be created or written
-         */
+     */
     private void spill() throws IOException {
         var spilled = ScratchFile.create(directory, "smalt-mp4-", ".mdat");
         try {
@@ -239,12 +237,10 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
      * <p>Segments smaller than the staging buffer are gathered into it, so each output write
      * carries up to {@value #STAGING} bytes.
      *
-     * @param <X> the exception of the destination
      * @param output the destination
      * @throws IOException if writing fails
-     * @throws X if the destination fails otherwise
      */
-    private <X extends Exception> void drain(Output<X> output) throws IOException, X {
+    private void drain(Output output) throws IOException {
         byte[] staging = null;
         var staged = 0;
         for (var index = 0; index < segmentCount; index++) {
@@ -277,16 +273,13 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
     /**
      * Writes a range of bytes completely.
      *
-     * @param <X> the exception of the destination
      * @param output the destination
      * @param data the bytes
      * @param offset the index of the first byte
      * @param length the number of bytes
      * @throws IOException if writing fails
-     * @throws X if the destination fails otherwise
      */
-    private static <X extends Exception> void writeFully(Output<X> output, byte[] data, int offset, int length)
-            throws IOException, X {
+    private static void writeFully(Output output, byte[] data, int offset, int length) throws IOException {
         output.write(data, offset, length);
     }
 
@@ -299,61 +292,6 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
         segmentLengths = null;
         segmentCount = 0;
         block = null;
-    }
-
-    /**
-     * Copies every appended byte to a sink at its current position.
-     *
-     * @param sink the destination
-     * @throws IOException if reading the spool or writing the output fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the output
-     */
-    void transferTo(MediaSink sink) throws IOException, InterruptedException {
-        if (segments != null) {
-            drain((data, offset, length) -> sink.write(ByteBuffer.wrap(data, offset, length)));
-            return;
-        }
-        transferTo(sink, 0, size);
-    }
-
-    /**
-     * Copies a range of the appended bytes to a sink at its current position.
-     *
-     * @param sink the destination
-     * @param from the index of the first byte copied
-     * @param length the number of bytes copied
-     * @throws IndexOutOfBoundsException if the range is not within the appended bytes
-     * @throws IOException if reading the spool or writing the output fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the output
-     */
-    void transferTo(MediaSink sink, long from, long length) throws IOException, InterruptedException {
-        if (from < 0 || length < 0 || from > size - length) {
-            throw new IndexOutOfBoundsException("range " + from + " + " + length + " outside " + size + " bytes");
-        }
-        Output<InterruptedException> output = (data, start, count) -> sink.write(ByteBuffer.wrap(data, start, count));
-        if (segments != null) {
-            var start = 0L;
-            for (var index = 0; index < segmentCount && length > 0; index++) {
-                var segmentLength = segmentLengths[index];
-                if (start + segmentLength > from) {
-                    var skip = (int) Math.max(0, from - start);
-                    var count = (int) Math.min(segmentLength - skip, length);
-                    writeFully(output, segments[index], segmentOffsets[index] + skip, count);
-                    from += count;
-                    length -= count;
-                }
-                start += segmentLength;
-            }
-            return;
-        }
-        var position = from;
-        var end = from + length;
-        var chunk = new byte[(int) Math.min(1 << 20, end - position)];
-        while (position < end) {
-            var read = read(position, chunk, (int) Math.min(chunk.length, end - position));
-            sink.write(ByteBuffer.wrap(chunk, 0, read));
-            position += read;
-        }
     }
 
     /**
@@ -462,11 +400,9 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
 
     /**
      * The destination of {@link #drain}.
-     *
-     * @param <X> the exception of the destination
      */
     @FunctionalInterface
-    private interface Output<X extends Exception> {
+    private interface Output {
         /**
          * Writes bytes.
          *
@@ -474,8 +410,7 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
          * @param offset the index of the first byte
          * @param length the number of bytes
          * @throws IOException if writing fails
-         * @throws X if the destination fails otherwise
          */
-        void write(byte[] data, int offset, int length) throws IOException, X;
+        void write(byte[] data, int offset, int length) throws IOException;
     }
 }

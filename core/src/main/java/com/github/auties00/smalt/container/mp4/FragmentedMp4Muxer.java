@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.SegmentSink;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.io.FourCc;
 import com.github.auties00.smalt.internal.tags.Mp4ChapterTrack;
 import com.github.auties00.smalt.internal.tags.Mp4TimecodeTrack;
@@ -202,9 +203,9 @@ public final class FragmentedMp4Muxer implements Muxer {
     private static final int TRUN_COMPOSITION = 0x000800;
 
     /**
-     * The single-file output, or {@code null} for a segmented output.
+     * The single-file output; for a segmented output one over memory that carries the writes of the segments.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The segmented output, or {@code null} for a single-file output.
@@ -239,7 +240,7 @@ public final class FragmentedMp4Muxer implements Muxer {
     /**
      * The sample writers of the text subtitle tracks, which turn cue packets into samples.
      */
-    private final List<TextSamples<InterruptedException>> textTracks = new ArrayList<>();
+    private final List<TextSamples> textTracks = new ArrayList<>();
 
     /**
      * The track that decides fragment boundaries and indexes: the first video track, or the
@@ -396,10 +397,10 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @throws IOException if the sink position cannot be read
      */
     public FragmentedMp4Muxer(MediaSink output, FragmentedMp4MuxerOptions options) throws IOException {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.segments = null;
         this.options = Objects.requireNonNull(options, "options");
-        this.base = output.position();
+        this.base = this.output.start();
     }
 
     /**
@@ -412,7 +413,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * {@linkplain FragmentedMp4MuxerOptions.SegmentIndex#SINGLE single segment index}
      */
     public FragmentedMp4Muxer(SegmentSink segments, FragmentedMp4MuxerOptions options) {
-        this.output = null;
+        this.output = new CallOutput(MediaSink.memory());
         this.segments = Objects.requireNonNull(segments, "segments");
         this.options = Objects.requireNonNull(options, "options");
         if (options.segmentIndex() == FragmentedMp4MuxerOptions.SegmentIndex.SINGLE) {
@@ -482,7 +483,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         }
         tracks.add(added);
         if (TextSamples.handles(track)) {
-            textTracks.add(new TextSamples<>(track, this::acceptTextSample));
+            textTracks.add(new TextSamples(track, this::acceptTextSample));
         }
     }
 
@@ -720,6 +721,16 @@ public final class FragmentedMp4Muxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -748,7 +759,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param subsamples the sub-sample sizes of the sample, or {@code null} for none
      */
     private void acceptTextSample(int trackId, byte[] data, long time, long duration, int[] subsamples)
-            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         try {
             accept(new Packet(trackId, data, time, time, duration, true), subsamples);
         } catch (MediaException.Unsupported exception) {
@@ -764,8 +775,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param subsamples the sub-sample sizes of the packet's sample, or {@code null} for none
      */
     private void accept(Packet packet, int[] subsamples)
-            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
-                   InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         FragmentTrack track = null;
         for (var candidate : tracks) {
             if (candidate.media.track.id() == packet.trackId()) {
@@ -860,6 +870,88 @@ public final class FragmentedMp4Muxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+        releaseSpool();
+    }
+
+    /**
+     * Saves the state that {@link #complete()} changes.
+     *
+     * @return puts the muxer back to its state at the time of this call
+     */
+    private Runnable undoFinish() {
+        var random = this.random;
+        var reference = this.reference;
+        var fragmentStartMicros = this.fragmentStartMicros;
+        var pendingSamples = this.pendingSamples;
+        var events = List.copyOf(this.events);
+        var cutRequested = this.cutRequested;
+        var pendingBytes = this.pendingBytes;
+        var sequence = this.sequence;
+        var mehdOffset = this.mehdOffset;
+        var movieTimescale = this.movieTimescale;
+        var timecodeTrack = this.timecodeTrack;
+        var timecodeWritten = this.timecodeWritten;
+        var chapterTrack = this.chapterTrack;
+        var chaptersWritten = this.chaptersWritten;
+        var chapterDurationField = this.chapterDurationField;
+        var chapterFragmentOffset = this.chapterFragmentOffset;
+        var started = this.started;
+        var initialized = this.initialized;
+        var spool = this.spool;
+        var spoolUndo = spool == null ? null : spool.undo();
+        var spooled = this.spooled;
+        var spooledCount = this.spooledCount;
+        var layout = this.layout;
+        var finished = this.finished;
+        var undone = new ArrayList<Runnable>();
+        for (var text : textTracks) {
+            undone.add(text.undo());
+        }
+        for (var track : tracks) {
+            undone.add(track.undo());
+        }
+        return () -> {
+            this.random = random;
+            this.reference = reference;
+            this.fragmentStartMicros = fragmentStartMicros;
+            this.pendingSamples = pendingSamples;
+            this.events.clear();
+            this.events.addAll(events);
+            this.cutRequested = cutRequested;
+            this.pendingBytes = pendingBytes;
+            this.sequence = sequence;
+            this.mehdOffset = mehdOffset;
+            this.movieTimescale = movieTimescale;
+            this.timecodeTrack = timecodeTrack;
+            this.timecodeWritten = timecodeWritten;
+            this.chapterTrack = chapterTrack;
+            this.chaptersWritten = chaptersWritten;
+            this.chapterDurationField = chapterDurationField;
+            this.chapterFragmentOffset = chapterFragmentOffset;
+            this.started = started;
+            this.initialized = initialized;
+            if (this.spool != spool) {
+                this.spool.close();
+            }
+            this.spool = spool;
+            if (spoolUndo != null) {
+                spoolUndo.run();
+            }
+            // spooling a fragment only appends, so what follows the saved count was zero before
+            Arrays.fill(spooled, 7 * spooledCount, spooled.length, 0);
+            this.spooled = spooled;
+            this.spooledCount = spooledCount;
+            this.layout = layout;
+            this.finished = finished;
+            undone.forEach(Runnable::run);
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -876,7 +968,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         if (!initialized) {
             writeInit();
         }
-        if (output == null) {
+        if (segments != null) {
             return;
         }
         if (options.segmentIndex() == FragmentedMp4MuxerOptions.SegmentIndex.SINGLE) {
@@ -899,9 +991,17 @@ public final class FragmentedMp4Muxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
+        releaseSpool();
+    }
+
+    private void releaseSpool() {
         if (spool != null) {
-            spool.close();
-            spool = null;
+            try {
+                spool.close();
+            } finally {
+                spool = null;
+            }
         }
     }
 
@@ -963,8 +1063,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param nextPts the media presentation time of that sample, or {@link Packet#NO_TIMESTAMP}
      * @param last whether this is the final fragment, which takes every waiting sample
      */
-    private void flush(FragmentTrack trigger, long nextPts, boolean last) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void flush(FragmentTrack trigger, long nextPts, boolean last)
+            throws IOException, MediaException.CapacityExceeded {
         var runs = new ArrayList<Run>();
         for (var track : tracks) {
             var run = track.takeRun(track == trigger ? nextPts : Packet.NO_TIMESTAMP, last);
@@ -1025,7 +1125,7 @@ public final class FragmentedMp4Muxer implements Muxer {
     /**
      * Writes the initialization segment.
      */
-    private void writeInit() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void writeInit() throws IOException, MediaException.CapacityExceeded {
         initialized = true;
         if (tracks.isEmpty()) {
             chapterTrack = null;
@@ -1057,7 +1157,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         var chapterId = chapterId();
         var timecodeId = timecodeId();
         MovieHeaderWriter.writeMovieHeader(writer, movieTimescale, 0, timecodeTrack != null ? timecodeId + 1 : timecodeId);
-        var patchable = output != null && output.isSeekable();
+        var patchable = segments == null && output.isSeekable();
         var kinds = new ArrayList<TrackKind>();
         var described = new ArrayList<TrackTags>();
         for (var track : tracks) {
@@ -1128,7 +1228,7 @@ public final class FragmentedMp4Muxer implements Muxer {
                 protectionSystems, false);
         writer.bytes(userData);
         writer.end();
-        if (output != null) {
+        if (segments == null) {
             var start = output.position();
             if (mehdOffset >= 0) {
                 mehdOffset += start;
@@ -1138,12 +1238,17 @@ public final class FragmentedMp4Muxer implements Muxer {
                     track.elstOffset += start;
                 }
             }
-            output.write(ByteBuffer.wrap(writer.buffer(), 0, writer.size()));
+            output.write(writer.buffer(), 0, writer.size());
         } else {
-            try (var sink = segments.open(new Segment(Segment.Kind.INIT, 0, 0, 0, true, writer.size()))) {
-                sink.write(ByteBuffer.wrap(writer.buffer(), 0, writer.size()));
-                sink.finish();
-            }
+            var segment = new Segment(Segment.Kind.INIT, 0, 0, 0, true, writer.size());
+            var buffer = writer.buffer();
+            var size = writer.size();
+            output.step(() -> {
+                try (var sink = segments.open(segment)) {
+                    sink.write(ByteBuffer.wrap(buffer, 0, size));
+                    sink.finish();
+                }
+            });
         }
     }
 
@@ -1256,8 +1361,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * @param runs the samples of each track in the fragment, in declaration order
      * @param finalFragment whether this is the final fragment, which takes every event still waiting
      */
-    private void writeFragment(List<Run> runs, boolean finalFragment) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void writeFragment(List<Run> runs, boolean finalFragment)
+            throws IOException, MediaException.CapacityExceeded {
         var moof = new BoxWriter(1024);
         moof.begin(BoxTypes.MOOF);
         moof.beginFull(BoxTypes.MFHD, 0, 0);
@@ -1395,7 +1500,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         }
         var messages = withProducerReference(takeEvents(runs, finalFragment), indexRun);
         var prefix = new BoxWriter(128);
-        if (output == null) {
+        if (segments != null) {
             prefix.begin(BoxTypes.STYP);
             if (options.brand() == FragmentedMp4MuxerOptions.Brand.CMAF) {
                 prefix.u32(FourCc.of("cmfs"));
@@ -1464,45 +1569,53 @@ public final class FragmentedMp4Muxer implements Muxer {
                     indexRun.track.media.toMicros(indexDuration), independent);
             return;
         }
-        MediaSink sink;
-        if (output != null) {
-            sink = output;
-        } else {
+        if (segments != null) {
             var size = (long) prefix.size() + messages.length + moof.size() + mdat.size() + dataSize;
-            sink = segments.open(new Segment(Segment.Kind.MEDIA, sequence, start, presentedMicros, independent, size));
+            var segment = new Segment(Segment.Kind.MEDIA, sequence, start, presentedMicros, independent, size);
+            output.step(() -> {
+                try (var sink = segments.open(segment)) {
+                    sink.write(ByteBuffer.wrap(prefix.buffer(), 0, prefix.size()));
+                    if (messages.length > 0) {
+                        sink.write(ByteBuffer.wrap(messages));
+                    }
+                    sink.write(ByteBuffer.wrap(moof.buffer(), 0, moof.size()));
+                    sink.write(ByteBuffer.wrap(mdat.buffer(), 0, mdat.size()));
+                    for (var run : runs) {
+                        for (var sample : run.samples) {
+                            sink.write(ByteBuffer.wrap(sample.data));
+                        }
+                    }
+                    if (extra != null) {
+                        sink.write(ByteBuffer.wrap(extra));
+                    }
+                    sink.finish();
+                }
+            });
+            return;
         }
-        try {
-            sink.write(ByteBuffer.wrap(prefix.buffer(), 0, prefix.size()));
-            if (messages.length > 0) {
-                sink.write(ByteBuffer.wrap(messages));
+        output.write(prefix.buffer(), 0, prefix.size());
+        if (messages.length > 0) {
+            output.write(messages);
+        }
+        var moofOffset = output.position() - base;
+        for (var trafIndex = 0; trafIndex < runs.size(); trafIndex++) {
+            var run = runs.get(trafIndex);
+            if (run.samples[0].key || !run.track.video) {
+                run.track.addRandomAccess(run.track.presentation(run.decode[0] + run.offsets[0]), moofOffset, trafIndex + 1);
             }
-            var moofOffset = output != null ? output.position() - base : -1;
-            for (var trafIndex = 0; trafIndex < runs.size(); trafIndex++) {
-                var run = runs.get(trafIndex);
-                if (moofOffset >= 0 && (run.samples[0].key || !run.track.video)) {
-                    run.track.addRandomAccess(run.track.presentation(run.decode[0] + run.offsets[0]), moofOffset, trafIndex + 1);
-                }
+        }
+        if (chapterOffsetField >= 0) {
+            chapterFragmentOffset = output.position();
+        }
+        output.write(moof.buffer(), 0, moof.size());
+        output.write(mdat.buffer(), 0, mdat.size());
+        for (var run : runs) {
+            for (var sample : run.samples) {
+                output.write(sample.data);
             }
-            if (chapterOffsetField >= 0 && output != null) {
-                chapterFragmentOffset = output.position();
-            }
-            sink.write(ByteBuffer.wrap(moof.buffer(), 0, moof.size()));
-            sink.write(ByteBuffer.wrap(mdat.buffer(), 0, mdat.size()));
-            for (var run : runs) {
-                for (var sample : run.samples) {
-                    sink.write(ByteBuffer.wrap(sample.data));
-                }
-            }
-            if (extra != null) {
-                sink.write(ByteBuffer.wrap(extra));
-            }
-            if (output == null) {
-                sink.finish();
-            }
-        } finally {
-            if (output == null) {
-                sink.close();
-            }
+        }
+        if (extra != null) {
+            output.write(extra);
         }
     }
 
@@ -1566,7 +1679,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      */
     private void spoolFragment(List<Run> runs, Run indexRun, byte[] messages, BoxWriter moof, BoxWriter mdat,
                                byte[] extra, long startMicros, long durationMicros, boolean independent)
-            throws IOException, InterruptedException {
+            throws IOException {
         if (spool == null) {
             spool = new MdatSpool(options.temporaryDirectory().orElse(null));
         }
@@ -1626,9 +1739,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * lasts more than {@code 2^32 - 1} ticks of the reference track's timescale, or the fragments
      * are so long that groups of them cannot reduce the references to
      * {@value #MAX_INDEX_REFERENCES}
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeSingleIndex() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void writeSingleIndex() throws IOException, MediaException.CapacityExceeded {
         var initializationSize = output.position() - base;
         var leaves = new IndexLevel(spooledCount, false);
         for (var index = 0; index < spooledCount; index++) {
@@ -1645,7 +1757,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         var levels = IndexLevel.tree(leaves);
         var top = levels.size() - 1;
         var root = indexBox(levels.get(top), 0, levels.get(top).count, top > 0, spooledCount == 0 ? 0 : spooled[2]);
-        output.write(ByteBuffer.wrap(root.buffer(), 0, root.size()));
+        output.write(root.buffer(), 0, root.size());
         var leafOffsets = new long[spooledCount];
         var written = new long[]{initializationSize + root.size()};
         for (var node = 0; node < levels.get(top).count; node++) {
@@ -1673,10 +1785,6 @@ public final class FragmentedMp4Muxer implements Muxer {
                 track.randomAccess[3 * index + 1] = leafOffsets[leaf] + offset - spoolOffsets[leaf];
             }
         }
-        if (spool != null) {
-            spool.close();
-            spool = null;
-        }
         layout = new IndexLayout(initializationSize, initializationSize, root.size(), subsegments);
     }
 
@@ -1692,17 +1800,17 @@ public final class FragmentedMp4Muxer implements Muxer {
      * element
      */
     private void writeIndexNode(List<IndexLevel> levels, int level, int node, long[] leafOffsets, long[] written)
-            throws IOException, InterruptedException {
+            throws IOException {
         if (level == 0) {
             leafOffsets[node] = written[0];
-            spool.transferTo(output, spooled[7 * node], spooled[7 * node + 1]);
+            output.copy(spool, spooled[7 * node], spooled[7 * node + 1]);
             written[0] += spooled[7 * node + 1];
             return;
         }
         var group = levels.get(level);
         var first = group.firstChild[node];
         var box = indexBox(levels.get(level - 1), first, group.childCount[node], level > 1, group.earliest[node]);
-        output.write(ByteBuffer.wrap(box.buffer(), 0, box.size()));
+        output.write(box.buffer(), 0, box.size());
         written[0] += box.size();
         for (var child = first; child < first + group.childCount[node]; child++) {
             writeIndexNode(levels, level - 1, child, leafOffsets, written);
@@ -1890,7 +1998,7 @@ public final class FragmentedMp4Muxer implements Muxer {
      * Writes the {@code mfra} box: one {@code tfra} per track listing the fragments that start
      * with a sync sample, then the {@code mfro}.
      */
-    private void writeRandomAccessIndex() throws IOException, InterruptedException {
+    private void writeRandomAccessIndex() throws IOException {
         var writer = new BoxWriter(256);
         writer.begin(BoxTypes.MFRA);
         for (var track : tracks) {
@@ -1912,14 +2020,14 @@ public final class FragmentedMp4Muxer implements Muxer {
         writer.end();
         writer.end();
         writer.patch32(writer.size() - 4, writer.size());
-        output.write(ByteBuffer.wrap(writer.buffer(), 0, writer.size()));
+        output.write(writer.buffer(), 0, writer.size());
     }
 
     /**
      * Fills in the {@code mehd} fragment duration and the edit list durations of a seekable
      * single-file output.
      */
-    private void patchDurations() throws IOException, InterruptedException {
+    private void patchDurations() throws IOException {
         var longest = 0L;
         var longestMicros = 0L;
         for (var track : tracks) {
@@ -1936,20 +2044,20 @@ public final class FragmentedMp4Muxer implements Muxer {
                 var field = new BoxWriter(8);
                 field.u64(movie);
                 output.position(track.elstOffset);
-                output.write(ByteBuffer.wrap(field.buffer(), 0, field.size()));
+                output.write(field.buffer(), 0, field.size());
             }
         }
         if (mehdOffset >= 0) {
             var field = new BoxWriter(8);
             field.u64(longest);
             output.position(mehdOffset);
-            output.write(ByteBuffer.wrap(field.buffer(), 0, field.size()));
+            output.write(field.buffer(), 0, field.size());
         }
         if (chapterFragmentOffset >= 0 && chapterDurationField >= 0) {
             var field = new BoxWriter(4);
             field.u32(chapterTrack.lastDuration(longestMicros));
             output.position(chapterFragmentOffset + chapterDurationField);
-            output.write(ByteBuffer.wrap(field.buffer(), 0, field.size()));
+            output.write(field.buffer(), 0, field.size());
         }
     }
 
@@ -2423,6 +2531,66 @@ public final class FragmentedMp4Muxer implements Muxer {
          * @param moofOffset the offset of the fragment's {@code moof} from the start of the file
          * @param trafNumber the one-based index of the track's {@code traf} in the {@code moof}
          */
+        Runnable undo() {
+            var pending = List.copyOf(this.pending);
+            var durations = new long[pending.size()];
+            for (var index = 0; index < durations.length; index++) {
+                durations[index] = pending.get(index).duration;
+            }
+            var ptsOnly = this.ptsOnly;
+            var seen = this.seen;
+            var mapped = this.mapped;
+            var firstDecode = this.firstDecode;
+            var firstPresentation = this.firstPresentation;
+            var start = this.start;
+            var reorderDelay = this.reorderDelay;
+            var lastDts = this.lastDts;
+            var lastPts = this.lastPts;
+            var lastDuration = this.lastDuration;
+            var lastDeclared = this.lastDeclared;
+            var presentationEnd = this.presentationEnd;
+            var elstOffset = this.elstOffset;
+            var randomAccess = this.randomAccess;
+            var randomAccessCount = this.randomAccessCount;
+            var offsets = new long[randomAccessCount];
+            for (var index = 0; index < randomAccessCount; index++) {
+                offsets[index] = randomAccess[3 * index + 1];
+            }
+            var firstBytes = media.firstBytes;
+            var encryption = encryptor == null ? null : encryptor.undo();
+            return () -> {
+                this.pending.clear();
+                this.pending.addAll(pending);
+                for (var index = 0; index < durations.length; index++) {
+                    pending.get(index).duration = durations[index];
+                }
+                this.ptsOnly = ptsOnly;
+                this.seen = seen;
+                this.mapped = mapped;
+                this.firstDecode = firstDecode;
+                this.firstPresentation = firstPresentation;
+                this.start = start;
+                this.reorderDelay = reorderDelay;
+                this.lastDts = lastDts;
+                this.lastPts = lastPts;
+                this.lastDuration = lastDuration;
+                this.lastDeclared = lastDeclared;
+                this.presentationEnd = presentationEnd;
+                this.elstOffset = elstOffset;
+                // a random access point is only appended, so what follows the saved count was zero before
+                Arrays.fill(randomAccess, 3 * randomAccessCount, randomAccess.length, 0);
+                for (var index = 0; index < randomAccessCount; index++) {
+                    randomAccess[3 * index + 1] = offsets[index];
+                }
+                this.randomAccess = randomAccess;
+                this.randomAccessCount = randomAccessCount;
+                media.firstBytes = firstBytes;
+                if (encryption != null) {
+                    encryption.run();
+                }
+            };
+        }
+
         void addRandomAccess(long time, long moofOffset, int trafNumber) {
             if (3 * randomAccessCount + 3 > randomAccess.length) {
                 randomAccess = Arrays.copyOf(randomAccess, randomAccess.length * 2);

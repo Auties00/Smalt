@@ -176,7 +176,7 @@ public final class Mp4Muxer implements Muxer {
     /**
      * The sample writers of the text subtitle tracks, which turn cue packets into samples.
      */
-    private final List<TextSamples<RuntimeException>> textTracks = new ArrayList<>();
+    private final List<TextSamples> textTracks = new ArrayList<>();
 
     /**
      * The spool of a fast-start file, or {@code null}.
@@ -699,7 +699,7 @@ public final class Mp4Muxer implements Muxer {
             encryptors.put(track.id(), TrackEncryptor.of(encryption, state, random, true));
         }
         if (TextSamples.handles(track)) {
-            textTracks.add(new TextSamples<>(track, this::writeTextSample));
+            textTracks.add(new TextSamples(track, this::writeTextSample));
         }
         tracks.add(state);
     }
