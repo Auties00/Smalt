@@ -496,4 +496,94 @@ class InterruptibleWorkTest {
             }, () -> aborted.set(true), Aborted.class, slots)));
         }
     }
+
+    @Nested
+    @DisplayName("a stop signal")
+    class Signals {
+        /**
+         * Requests the stop once {@code started} work began.
+         */
+        private static void requestWhen(CountDownLatch started, ParallelBands.StopSignal signal) {
+            Thread.ofPlatform().start(() -> {
+                Uninterruptible.await(started);
+                signal.request();
+            });
+        }
+
+        @Test
+        @Timeout(60)
+        @DisplayName("stops the bands of the calling thread and its helpers, once")
+        void bands() throws Exception {
+            var signal = new ParallelBands.StopSignal();
+            var started = new CountDownLatch(1);
+            var running = new AtomicInteger();
+            requestWhen(started, signal);
+            try (var _ = ParallelBands.heed(signal)) {
+                assertThrows(InterruptedException.class, () -> ParallelBands.runInterruptibly(4, _ -> {
+                    running.incrementAndGet();
+                    started.countDown();
+                    try {
+                        while (true) {
+                            ParallelBands.checkStop();
+                            Thread.onSpinWait();
+                        }
+                    } finally {
+                        running.decrementAndGet();
+                    }
+                }));
+                assertEquals(0, running.get());
+                assertTrue(signal.delivered());
+                assertFalse(Thread.currentThread().isInterrupted());
+                ParallelBands.runInterruptibly(4, _ -> ParallelBands.checkStop());
+            }
+        }
+
+        @Test
+        @Timeout(60)
+        @DisplayName("ends the wait for a computation of a helper")
+        void waits() throws Exception {
+            for (var detached : new boolean[]{false, true}) {
+                var signal = new ParallelBands.StopSignal();
+                var started = new CountDownLatch(1);
+                var release = new AtomicBoolean();
+                requestWhen(started, signal);
+                try (var _ = ParallelBands.heed(signal)) {
+                    if (detached && ParallelBands.enabled()) {
+                        var pending = ParallelBands.<RuntimeException>startDetached(() -> {
+                            started.countDown();
+                            while (!release.get()) {
+                                Thread.onSpinWait();
+                            }
+                        });
+                        Uninterruptible.await(started);
+                        assertThrows(InterruptedException.class, pending::awaitInterruptibly);
+                        release.set(true);
+                        pending.join();
+                    } else {
+                        var pending = ParallelBands.<RuntimeException>startInterruptibly(() -> {
+                            started.countDown();
+                            while (true) {
+                                ParallelBands.checkStop();
+                                Thread.onSpinWait();
+                            }
+                        });
+                        assertThrows(InterruptedException.class, pending::join);
+                    }
+                    assertTrue(signal.delivered());
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("is not seen by work no interrupt ends")
+        void shielded() throws Exception {
+            var signal = new ParallelBands.StopSignal();
+            signal.request();
+            try (var _ = ParallelBands.heed(signal)) {
+                Uninterruptible.run(ParallelBands::checkStop);
+                assertFalse(signal.delivered());
+                assertThrows(InterruptedException.class, ParallelBands::checkStop);
+            }
+        }
+    }
 }

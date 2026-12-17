@@ -14,9 +14,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>{@link #run()} performs the transcode on the calling thread and returns when the output is
  * complete; a job with several outputs runs through {@link #runAll()}, which returns when every output is
- * complete. {@link #cancel()}, from any thread, makes a running or later {@link #run()} stop at
- * the next packet or frame and return {@link TranscodeOutcome.Canceled}; interrupting the running thread
- * stops it at the same point with {@link InterruptedException}. A canceled, interrupted or failed run leaves
+ * complete. {@link #cancel()}, from any thread, makes a running {@link #run()} stop within a unit of the codecs'
+ * work, such as a row of the picture being coded, and return {@link TranscodeOutcome.Canceled};
+ * interrupting the running thread stops it at the same point, and ends a wait for a source or sink as well, with
+ * {@link InterruptedException}. A canceled, interrupted or failed run leaves
  * the output incomplete: the sink is never closed by the job, and what it holds is undefined, so the
  * caller discards it.
  *
@@ -139,16 +140,25 @@ public final class TranscodeJob {
         if (!ran.compareAndSet(false, true)) {
             throw new IllegalStateException("the job already ran");
         }
-        try {
+        try (var _ = cancellation.heed()) {
             return new TranscodeOutcome.Completed<>(new AvTranscode(inputs, outputs, cancellation).runAll());
         } catch (Cancellation.Canceled canceled) {
             return new TranscodeOutcome.Canceled<>();
+        } catch (InterruptedException interrupted) {
+            if (cancellation.delivered()) {
+                return new TranscodeOutcome.Canceled<>();
+            }
+            throw interrupted;
         }
     }
 
     /**
-     * Requests cancellation: a running {@link #run()} or {@link #runAll()} stops at the next packet or frame, and
-     * a later one stops before reading the input; either returns {@link TranscodeOutcome.Canceled}.
+     * Requests cancellation: a running {@link #run()} or {@link #runAll()} stops within a unit of the codecs' work,
+     * and a later one stops before reading the input; either returns {@link TranscodeOutcome.Canceled}.
+     *
+     * <p>The request does not interrupt the running thread: a read or write that waits for a source or sink ends
+     * first. To end such a wait too, interrupt the thread. A request that comes after the last unit of work leaves the
+     * run complete.
      */
     public void cancel() {
         cancellation.cancel();

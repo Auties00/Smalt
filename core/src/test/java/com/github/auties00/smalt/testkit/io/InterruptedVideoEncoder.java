@@ -192,9 +192,12 @@ public final class InterruptedVideoEncoder {
             compare(wanted, actual.packets(), "interrupted at check " + point + " of " + expected.checks()
                     + (actual.frame() < 0 ? "" : " in frame " + actual.frame()) + ", then " + then);
         }
-        for (var seed = 0; seed < Math.min(3, points); seed++) {
-            compare(expected.packets(), timed(seed), "interrupted from another thread, seed " + seed);
+        var calls = new TimedInterrupts(name, 61, 12, false);
+        compare(expected.packets(), timed(calls.measure()), "timed");
+        for (var round = 0; round < Math.min(3, points); round++) {
+            compare(expected.packets(), timed(calls.interrupt()), "interrupted from another thread, round " + round);
         }
+        calls.report();
         return expected.checks();
     }
 
@@ -285,51 +288,29 @@ public final class InterruptedVideoEncoder {
         return new Run(packets, point == 0 ? Integer.MAX_VALUE - left : 0, interrupts[0], interrupted);
     }
 
-    /** Encodes every frame while another thread interrupts this one at random moments, a few times. */
-    private List<String> timed(int seed) throws Exception {
+    /** Encodes every frame while another thread interrupts this one at random moments of its calls. */
+    private List<String> timed(TimedInterrupts calls) throws Exception {
         var packets = new ArrayList<String>();
-        var interrupts = new int[1];
-        var encoding = Thread.currentThread();
-        var random = new Random(seed);
-        var lock = new Object();
-        var running = new boolean[]{true};
         try (var encoder = factory.create()) {
-            var interrupter = Thread.ofVirtual().start(() -> {
-                for (var count = 0; count < 12; count++) {
-                    try {
-                        Thread.sleep(random.nextInt(1, 40));
-                    } catch (InterruptedException _) {
-                        return;
-                    }
-                    synchronized (lock) {
-                        if (!running[0]) {
-                            return;
-                        }
-                        encoding.interrupt();
-                    }
-                }
-            });
-            try {
-                for (var index = 0; index < frames.size(); index++) {
-                    hook.before(encoder, index);
-                    var frame = frames.get(index);
-                    retry(interrupts, () -> encoder.encode(frame));
-                    drain(encoder, packets, interrupts);
-                }
-                retry(interrupts, encoder::finish);
-                drain(encoder, packets, interrupts);
-            } finally {
-                synchronized (lock) {
-                    running[0] = false;
-                    Thread.interrupted();
-                }
-                interrupter.join();
+            for (var index = 0; index < frames.size(); index++) {
+                hook.before(encoder, index);
+                var frame = frames.get(index);
+                calls.call(() -> {
+                    encoder.encode(frame);
+                    return null;
+                });
+                drain(encoder, packets, calls);
             }
+            calls.call(() -> {
+                encoder.finish();
+                return null;
+            });
+            drain(encoder, packets, calls);
         }
         return packets;
     }
 
-    private void retry(int[] interrupts, Throwing.Runnable call) throws Exception {
+    private static void retry(int[] interrupts, Throwing.Runnable call) throws Exception {
         while (true) {
             try {
                 call.run();
@@ -347,6 +328,12 @@ public final class InterruptedVideoEncoder {
         interrupts[0]++;
     }
 
+    private static void drain(VideoEncoder encoder, List<String> packets, TimedInterrupts calls) throws Exception {
+        for (var packet = calls.call(encoder::poll); packet != null; packet = calls.call(encoder::poll)) {
+            packets.add(describe(packet));
+        }
+    }
+
     private void drain(VideoEncoder encoder, List<String> packets, int[] interrupts) throws Exception {
         while (true) {
             Packet packet;
@@ -359,10 +346,14 @@ public final class InterruptedVideoEncoder {
             if (packet == null) {
                 return;
             }
-            var crc = new CRC32();
-            crc.update(packet.data());
-            packets.add(packet.pts() + "/" + packet.dts() + "+" + packet.duration() + " " + packet.flags() + " "
-                    + packet.data().length + ":" + Long.toHexString(crc.getValue()) + " " + packet.sideData());
+            packets.add(describe(packet));
         }
+    }
+
+    private static String describe(Packet packet) {
+        var crc = new CRC32();
+        crc.update(packet.data());
+        return packet.pts() + "/" + packet.dts() + "+" + packet.duration() + " " + packet.flags() + " "
+                + packet.data().length + ":" + Long.toHexString(crc.getValue()) + " " + packet.sideData();
     }
 }

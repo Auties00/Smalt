@@ -34,9 +34,11 @@ import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestReporter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -93,6 +95,7 @@ class ImageEncoderInterruptContractTest {
     static final class Calls {
         private final boolean drop;
         private final int omitted;
+        private final TimedInterrupts timed;
         private int next;
         private int dropped = -1;
         private int interrupted;
@@ -100,9 +103,22 @@ class ImageEncoderInterruptContractTest {
         Calls(boolean drop, int omitted) {
             this.drop = drop;
             this.omitted = omitted;
+            this.timed = null;
+        }
+
+        /**
+         * Constructs the calls of a run another thread interrupts.
+         */
+        Calls(TimedInterrupts timed) {
+            this.drop = false;
+            this.omitted = -1;
+            this.timed = timed;
         }
 
         <T> T call(Throwing.Supplier<T> call) throws Exception {
+            if (timed != null) {
+                return timed.call(call);
+            }
             while (true) {
                 try {
                     return call.get();
@@ -114,6 +130,13 @@ class ImageEncoderInterruptContractTest {
         }
 
         void frame(Throwing.Runnable call) throws Exception {
+            if (timed != null) {
+                timed.call(() -> {
+                    call.run();
+                    return null;
+                });
+                return;
+            }
             var index = next++;
             if (index == omitted) {
                 return;
@@ -389,6 +412,18 @@ class ImageEncoderInterruptContractTest {
         }
         assertTrue(interrupted > 0, input + " never threw at " + count + " of " + checks + " checks");
         return checks;
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cases")
+    @DisplayName("a call answers the interrupt of another thread")
+    void anotherThread(Case input) throws Exception {
+        var calls = new TimedInterrupts(input + " encoder", 53, 12, false);
+        var expected = input.scenario.run(new Calls(calls.measure()));
+        for (var round = 0; round < 3; round++) {
+            assertArrayEquals(expected, input.scenario.run(new Calls(calls.interrupt())), input.name);
+        }
+        calls.report();
     }
 
     @ParameterizedTest(name = "{0}")

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import com.github.auties00.smalt.testkit.io.InterruptedVideoEncoder;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.video.VideoEncoderOptions;
@@ -146,6 +147,41 @@ class EncoderInterruptContractTest {
                 assertEquals(expected, run(codec, point, interrupts, checks), codec + " interrupted at check " + point);
                 assertEquals(1, interrupts[0], codec + " interrupted at check " + point);
             }
+        }
+
+        private static List<String> timed(Codec codec, TimedInterrupts calls) throws Exception {
+            var packets = new ArrayList<String>();
+            try (var encoder = create(codec)) {
+                for (var block : blocks(encoder)) {
+                    calls.call(() -> {
+                        encoder.encode(block);
+                        return null;
+                    });
+                    for (var packet = calls.call(encoder::poll); packet != null; packet = calls.call(encoder::poll)) {
+                        packets.add(packet.pts() + " " + Arrays.hashCode(packet.data()));
+                    }
+                }
+                calls.call(() -> {
+                    encoder.finish();
+                    return null;
+                });
+                for (var packet = calls.call(encoder::poll); packet != null; packet = calls.call(encoder::poll)) {
+                    packets.add(packet.pts() + " " + Arrays.hashCode(packet.data()));
+                }
+            }
+            return packets;
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("encoders")
+        @DisplayName("a call answers the interrupt of another thread")
+        void anotherThread(Codec codec) throws Exception {
+            var calls = new TimedInterrupts(codec + " encoder", 59, 30, false);
+            var expected = timed(codec, calls.measure());
+            for (var round = 0; round < 3; round++) {
+                assertEquals(expected, timed(codec, calls.interrupt()), codec.toString());
+            }
+            calls.report();
         }
 
         @ParameterizedTest(name = "{0}")
