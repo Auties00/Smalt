@@ -22,7 +22,7 @@ import com.github.auties00.smalt.image.Picture;
  * libaom requires the uncounted blocks to number below zero, which never holds and leaves only
  * pictures that repeat the previous one entirely with whole-sample motion.
  */
-final class IntegerMvDecision implements Cloneable {
+final class IntegerMvDecision {
     /**
      * The side of the compared blocks ({@code FORCE_INT_MV_DECISION_BLOCK_SIZE}).
      */
@@ -66,7 +66,7 @@ final class IntegerMvDecision implements Cloneable {
     /**
      * The counted share of the recent pictures, a ring.
      */
-    private double[] shares = new double[HISTORY];
+    private final double[] shares = new double[HISTORY];
 
     /**
      * The position in {@link #shares} of the next share.
@@ -90,18 +90,32 @@ final class IntegerMvDecision implements Cloneable {
     }
 
     /**
-     * {@return a copy to go back to when a picture is given up: the planes, which both share, hold the previous picture
-     * until the copy advances}
+     * Copies this state for {@link #copyFrom} to go back to when a picture is given up, allocating only for a first
+     * copy and after a change of picture size.
+     *
+     * @param kept the copy made before, or {@code null}
+     * @return the copy: {@code kept}, or a new instance when there is none of this picture size
      */
-    @Override
-    protected IntegerMvDecision clone() {
-        try {
-            var copy = (IntegerMvDecision) super.clone();
-            copy.shares = shares.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    IntegerMvDecision saveTo(IntegerMvDecision kept) {
+        var copy = kept != null && kept.width == width && kept.height == height ? kept
+                : new IntegerMvDecision(width, height);
+        copy.copyFrom(this);
+        return copy;
+    }
+
+    /**
+     * Copies the state of another decision of the same picture size into this one, without allocating: the state to
+     * go back to when a picture is given up. The planes, which both share, hold the previous picture until one of
+     * them advances.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(IntegerMvDecision other) {
+        current = other.current;
+        previous = other.previous;
+        System.arraycopy(other.shares, 0, shares, 0, shares.length);
+        next = other.next;
+        count = other.count;
     }
 
     /**

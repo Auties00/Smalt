@@ -2,6 +2,7 @@ package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayDeque;
@@ -29,7 +30,7 @@ public final class Av1PicturePool {
     /**
      * The free pictures when {@link #save()} was called, in their order.
      */
-    private final ArrayDeque<Av1Picture> savedFree = new ArrayDeque<>();
+    private final SavedElements<Av1Picture> savedFree = new SavedElements<>();
 
     /**
      * The free pictures taken since {@link #save()}, with the samples they held.
@@ -126,8 +127,7 @@ public final class Av1PicturePool {
      */
     public void save() {
         forget();
-        savedFree.clear();
-        savedFree.addAll(free);
+        savedFree.save(free);
         keeping = true;
     }
 
@@ -143,8 +143,7 @@ public final class Av1PicturePool {
                 }
             }
         }
-        free.clear();
-        free.addAll(savedFree);
+        savedFree.restore(free);
         forget();
     }
 

@@ -18,7 +18,7 @@ import java.util.Arrays;
  * @implNote This implementation ports libvpx's {@code vp9/encoder/vp9_aq_cyclicrefresh.c},
  * BSD-3, with content mode on and without screen content, VBR or spatial layers.
  */
-final class Vp9RtCyclicRefresh implements Cloneable {
+final class Vp9RtCyclicRefresh {
     /**
      * The segment of blocks coded at the frame quantizer.
      */
@@ -48,12 +48,12 @@ final class Vp9RtCyclicRefresh implements Cloneable {
      * The refresh state of each 8x8 block: positive when not a candidate, zero when a candidate,
      * negative while recently refreshed.
      */
-    byte[] map;
+    final byte[] map;
 
     /**
      * The quantizer each 8x8 block was last coded with.
      */
-    byte[] lastCodedQMap;
+    final byte[] lastCodedQMap;
 
     /**
      * The superblock the next refresh scan starts at.
@@ -103,7 +103,7 @@ final class Vp9RtCyclicRefresh implements Cloneable {
     /**
      * The quantizer index delta of each segment.
      */
-    int[] qindexDelta = new int[3];
+    final int[] qindexDelta = new int[3];
 
     /**
      * The rate distortion multiplier of segment 1.
@@ -161,21 +161,36 @@ final class Vp9RtCyclicRefresh implements Cloneable {
         lastCodedQMap = new byte[miRows * miCols];
         Arrays.fill(lastCodedQMap, (byte) MAXQ);
     }
-    /**
-     * {@return a copy of the state but {@link #map} and {@link #lastCodedQMap}, which both share, to go back to when a
-     * frame is given up}
-     */
-    @Override
-    protected Vp9RtCyclicRefresh clone() {
-        try {
-            var copy = (Vp9RtCyclicRefresh) super.clone();
-            copy.qindexDelta = qindexDelta.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
 
+    /**
+     * Copies the state of another refresh of the same picture size into this one, without allocating: the state to go
+     * back to when a frame is given up.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(Vp9RtCyclicRefresh other) {
+        System.arraycopy(other.map, 0, map, 0, map.length);
+        System.arraycopy(other.lastCodedQMap, 0, lastCodedQMap, 0, lastCodedQMap.length);
+        sbIndex = other.sbIndex;
+        percentRefresh = other.percentRefresh;
+        maxQdeltaPerc = other.maxQdeltaPerc;
+        timeForRefresh = other.timeForRefresh;
+        motionThresh = other.motionThresh;
+        rateBoostFac = other.rateBoostFac;
+        rateRatioQdelta = other.rateRatioQdelta;
+        threshRateSb = other.threshRateSb;
+        threshDistSb = other.threshDistSb;
+        System.arraycopy(other.qindexDelta, 0, qindexDelta, 0, qindexDelta.length);
+        rdmult = other.rdmult;
+        apply = other.apply;
+        reduceRefresh = other.reduceRefresh;
+        weightSegment = other.weightSegment;
+        actualNumSeg1Blocks = other.actualNumSeg1Blocks;
+        actualNumSeg2Blocks = other.actualNumSeg2Blocks;
+        targetNumSegBlocks = other.targetNumSegBlocks;
+        lowContentAvg = other.lowContentAvg;
+        counterEncodeMaxqSceneChange = other.counterEncodeMaxqSceneChange;
+    }
 
     /**
      * Returns whether a segment is boosted ({@code cyclic_refresh_segment_id_boosted}).

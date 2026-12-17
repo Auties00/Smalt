@@ -21,7 +21,8 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
 - The test kit (`Oracle`, `Fixtures`, `Conformance`, `Skip`, `Quality`, `Tolerance`, `Ieee1180`, `Dumps`, `Scratch`,
   `HeifBuilder`, `Bytes`, `Packets`, `Codecs` (one call on a codec, then polls until `null` into a consumer),
   `ScriptedVideoDecoder` (a fake that keeps the decoder contract), `Throwing` (functional interfaces that may throw),
-  `Caches` (a map filled by a loader that may throw a checked exception), `Truncation` (a truncated input is rejected
+  `Caches` (a map filled by a loader that may throw a checked exception), `CopiedState` (a `copyFrom` copies every
+  field), `Truncation` (a truncated input is rejected
   with `MediaException.Malformed` or `EOFException`), and the helpers in `testkit.audio`, `testkit.image`,
   `testkit.container`, `testkit.io`, `testkit.fuzz` and `testkit.validate`) lives in core's `src/test/java` under
   `testkit` and reaches the other modules through core's test jar (`smalt-core` with `<type>test-jar</type>`, test
@@ -196,7 +197,10 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   the unit it stopped before (decoding a picture on the calling thread advances row by row from a cursor kept in its
   state), or runs the packet again from a snapshot; an encoder takes a checkpoint of its queue, rate control,
   references and adaptive state before a picture and puts it back on any failure, and takes the frame only after its
-  last check. `encode()` and each `poll()` after `finish()` code one picture, so that `finish()` resumes: the packets
+  last check. The checkpoint is made once and copied into, since an encoder takes it 30 times a second for hours: a state
+  object has a `copyFrom` next to its fields, held to every field by the test kit's `CopiedState`, a queue goes through
+  `internal.codec.SavedElements`, and a wavefront's owner keeps its `Wavefronts.Team`.
+  `encode()` and each `poll()` after `finish()` code one picture, so that `finish()` resumes: the packets
   complete stay queued. A new unit of work is also a new interrupt point of `InterruptedVideoEncoder` and of `it`'s
   `*InterruptContractTest` classes, which find the points themselves with `ParallelBands.interruptAt(int)`.
 - **Throws clauses.** A public or SPI method declares its media failures in its `throws` clause: the root

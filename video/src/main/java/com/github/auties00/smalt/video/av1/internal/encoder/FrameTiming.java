@@ -24,7 +24,7 @@ import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
  *
  * <p>An instance belongs to one encoder and is used by one thread at a time.
  */
-final class FrameTiming implements Cloneable {
+final class FrameTiming {
     /**
      * The relative margin a removal time keeps above its bounds, which absorbs the rounding of the
      * model's floating-point times.
@@ -116,16 +116,27 @@ final class FrameTiming implements Cloneable {
     }
 
     /**
-     * {@return a copy of the state, to go back to when a frame is given up; good until the next {@link #advance}
-     * or {@link #showExisting}, since both share the decoder models}
+     * Copies the times of another instance into this one, without allocating: the state to go back to when a frame is
+     * given up, good until the next {@link #advance} or {@link #showExisting}, since both share the decoder models.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    protected FrameTiming clone() {
-        try {
-            return (FrameTiming) super.clone();
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    void copyFrom(FrameTiming other) {
+        seq = other.seq;
+        retiredViolations = other.retiredViolations;
+        stream = other.stream;
+        segment = other.segment;
+        segmentStart = other.segmentStart;
+        firstPts = other.firstPts;
+        keyPts = other.keyPts;
+        keyed = other.keyed;
+        keyTicks = other.keyTicks;
+        lastTicks = other.lastTicks;
+        lastNominal = other.lastNominal;
+        pendingBytes = other.pendingBytes;
+        scheduledTicks = other.scheduledTicks;
+        scheduledNominal = other.scheduledNominal;
+        scheduledBytes = other.scheduledBytes;
     }
 
     /**

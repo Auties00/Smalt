@@ -130,11 +130,6 @@ final class RowWavefront {
     private final int rows;
 
     /**
-     * The started helper participants of the current run.
-     */
-    private ParallelBands.InterruptiblePending<Void, Aborted>[] helpers = ParallelBands.InterruptiblePending.array(0);
-
-    /**
      * The row after the last of the current run.
      */
     private int endRow;
@@ -150,9 +145,9 @@ final class RowWavefront {
     private final Wavefronts.Participant<Aborted> participant = this::participate;
 
     /**
-     * Aborts the current run.
+     * The participants of the runs.
      */
-    private final Runnable abort = this::abort;
+    private final Wavefronts.Team<Aborted> team = new Wavefronts.Team<>(this::abort, Aborted.class);
 
     /**
      * Creates the wavefront of a frame.
@@ -214,11 +209,8 @@ final class RowWavefront {
         this.endRow = endRow;
         this.body = body;
         var count = participants - 1;
-        if (helpers.length < count) {
-            helpers = ParallelBands.InterruptiblePending.array(count);
-        }
         try {
-            Wavefronts.run(count, participant, participant, abort, Aborted.class, helpers);
+            team.run(count, participant, participant);
         } finally {
             this.tasks = NO_TASKS;
             this.body = null;

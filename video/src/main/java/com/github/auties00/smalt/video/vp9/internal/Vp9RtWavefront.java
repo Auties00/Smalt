@@ -49,12 +49,6 @@ final class Vp9RtWavefront {
     private final AtomicInteger nextJob = new AtomicInteger();
 
     /**
-     * The helper participants of the current frame.
-     */
-    private ParallelBands.InterruptiblePending<Void, Vp9Wavefront.Aborted>[] participants =
-            ParallelBands.InterruptiblePending.array(0);
-
-    /**
      * The coders of the current frame, one per participant.
      */
     private Vp9RtCoder[] coders;
@@ -70,9 +64,10 @@ final class Vp9RtWavefront {
     private final Wavefronts.Participant<Vp9Wavefront.Aborted> participant = this::participate;
 
     /**
-     * Aborts the current frame.
+     * The participants of the frames.
      */
-    private final Runnable abortAction = this::abort;
+    private final Wavefronts.Team<Vp9Wavefront.Aborted> team =
+            new Wavefronts.Team<>(this::abort, Vp9Wavefront.Aborted.class);
 
     /**
      * The number of tiles of the current frame.
@@ -151,11 +146,8 @@ final class Vp9RtWavefront {
             filterTaken.set(row, 0);
         }
         nextJob.set(0);
-        if (participants.length < helpers) {
-            participants = ParallelBands.InterruptiblePending.array(helpers);
-        }
         try {
-            Wavefronts.run(helpers, participant, participant, abortAction, Vp9Wavefront.Aborted.class, participants);
+            team.run(helpers, participant, participant);
         } finally {
             this.coders = null;
         }

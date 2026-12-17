@@ -129,12 +129,6 @@ final class SbRowWavefront {
     private final ReentrantLock lock = new ReentrantLock();
 
     /**
-     * The started helper participants of the current frame.
-     */
-    private ParallelBands.InterruptiblePending<Void, Aborted>[] participants =
-            ParallelBands.InterruptiblePending.array(0);
-
-    /**
      * The unit encoder of the current frame.
      */
     private UnitCoder coder;
@@ -145,9 +139,9 @@ final class SbRowWavefront {
     private final Wavefronts.Participant<Aborted> participant = this::participate;
 
     /**
-     * Aborts the current frame.
+     * The participants of the frames.
      */
-    private final Runnable abortAction = this::abort;
+    private final Wavefronts.Team<Aborted> team = new Wavefronts.Team<>(this::abort, Aborted.class);
 
     /**
      * Creates a wavefront.
@@ -213,14 +207,11 @@ final class SbRowWavefront {
             }
             return follow(follower);
         }
-        if (this.participants.length < helpers) {
-            this.participants = ParallelBands.InterruptiblePending.array(helpers);
-        }
         this.coder = coder;
         var following = follow(follower);
         var completed = false;
         try {
-            Wavefronts.run(helpers, participant, participant, abortAction, Aborted.class, this.participants);
+            team.run(helpers, participant, participant);
             completed = true;
         } finally {
             this.coder = null;

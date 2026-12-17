@@ -4,6 +4,7 @@ package com.github.auties00.smalt.video.vp8.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
@@ -138,7 +139,7 @@ public final class GoodEncoder {
     /**
      * The rate control.
      */
-    private GoodRateControl rc;
+    private final GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -195,11 +196,11 @@ public final class GoodEncoder {
      */
     private boolean lastKey;
 
-    private GoodRateControl savedRc;
+    private final GoodRateControl savedRc;
 
-    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+    private final SavedElements<Source> savedQueue = new SavedElements<>();
 
-    private final ArrayDeque<FrameBuffer> savedFree = new ArrayDeque<>();
+    private final SavedElements<FrameBuffer> savedFree = new SavedElements<>();
 
     private int savedShowIdx;
 
@@ -230,6 +231,7 @@ public final class GoodEncoder {
         this.threads = enc.threads;
         this.analyzer = new FirstPassAnalyzer(width, height, options.limits());
         this.rc = new GoodRateControl(mbCols * mbRows, mbCols * 16 * mbRows * 16);
+        this.savedRc = new GoodRateControl(mbCols * mbRows, mbCols * 16 * mbRows * 16);
         this.filter = new TemporalFilter(mbCols, mbRows, options.limits());
     }
 
@@ -296,11 +298,9 @@ public final class GoodEncoder {
     public void save() {
         enc.save();
         analyzer.save();
-        savedRc = rc.clone();
-        savedQueue.clear();
-        savedQueue.addAll(queue);
-        savedFree.clear();
-        savedFree.addAll(free);
+        savedRc.copyFrom(rc);
+        savedQueue.save(queue);
+        savedFree.save(free);
         savedShowIdx = showIdx;
         savedPushed = pushed;
         savedLastQindex = lastQindex;
@@ -313,11 +313,9 @@ public final class GoodEncoder {
     public void restore() {
         enc.restore();
         analyzer.restore();
-        rc = savedRc;
-        queue.clear();
-        queue.addAll(savedQueue);
-        free.clear();
-        free.addAll(savedFree);
+        rc.copyFrom(savedRc);
+        savedQueue.restore(queue);
+        savedFree.restore(free);
         showIdx = savedShowIdx;
         pushed = savedPushed;
         lastQindex = savedLastQindex;

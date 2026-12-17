@@ -7,6 +7,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.function.CheckedConsumer;
 
 import java.util.ArrayDeque;
@@ -136,7 +137,7 @@ public final class Vp9GoodEncoder {
     /**
      * The rate control.
      */
-    private Vp9GoodRateControl rc;
+    private final Vp9GoodRateControl rc;
 
     /**
      * The temporal filter of the alternate references.
@@ -208,11 +209,11 @@ public final class Vp9GoodEncoder {
      */
     private boolean lastKey;
 
-    private Vp9GoodRateControl savedRc;
+    private final Vp9GoodRateControl savedRc;
 
-    private final ArrayDeque<Source> savedQueue = new ArrayDeque<>();
+    private final SavedElements<Source> savedQueue = new SavedElements<>();
 
-    private final ArrayDeque<Vp9EncPicture> savedFree = new ArrayDeque<>();
+    private final SavedElements<Vp9EncPicture> savedFree = new SavedElements<>();
 
     private final byte[][] savedHidden = new byte[8][];
 
@@ -271,6 +272,7 @@ public final class Vp9GoodEncoder {
         enc.good = true;
         this.analyzer = new Vp9FirstPassAnalyzer(width, height);
         this.rc = new Vp9GoodRateControl(width, height);
+        this.savedRc = new Vp9GoodRateControl(width, height);
         this.filter = new Vp9TemporalFilter(width, height, ssX, ssY, bitDepth);
     }
 
@@ -351,11 +353,9 @@ public final class Vp9GoodEncoder {
     public void save() {
         enc.save();
         analyzer.save();
-        savedRc = rc.clone();
-        savedQueue.clear();
-        savedQueue.addAll(queue);
-        savedFree.clear();
-        savedFree.addAll(free);
+        savedRc.copyFrom(rc);
+        savedQueue.save(queue);
+        savedFree.save(free);
         System.arraycopy(hidden, 0, savedHidden, 0, hidden.length);
         System.arraycopy(hiddenSizes, 0, savedHiddenSizes, 0, hiddenSizes.length);
         savedHiddenCount = hiddenCount;
@@ -371,11 +371,9 @@ public final class Vp9GoodEncoder {
     public void restore() {
         enc.restore();
         analyzer.restore();
-        rc = savedRc;
-        queue.clear();
-        queue.addAll(savedQueue);
-        free.clear();
-        free.addAll(savedFree);
+        rc.copyFrom(savedRc);
+        savedQueue.restore(queue);
+        savedFree.restore(free);
         System.arraycopy(savedHidden, 0, hidden, 0, hidden.length);
         System.arraycopy(savedHiddenSizes, 0, hiddenSizes, 0, hiddenSizes.length);
         hiddenCount = savedHiddenCount;

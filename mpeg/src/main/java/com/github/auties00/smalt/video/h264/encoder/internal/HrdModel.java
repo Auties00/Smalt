@@ -38,7 +38,7 @@ import java.util.Arrays;
  *
  * <p>Instances are not thread-safe.
  */
-final class HrdModel implements Cloneable {
+final class HrdModel {
     /**
      * The length in bits of {@code initial_cpb_removal_delay} and its offset.
      */
@@ -243,17 +243,23 @@ final class HrdModel implements Cloneable {
     }
 
     /**
-     * {@return a copy of the buffer's state, to go back to when the access unit being coded is given up}
+     * Copies the buffer's state of another model of the same stream into this one, without allocating: the state to
+     * go back to when the access unit being coded is given up. The scratch buffers are no part of it.
      *
-     * <p>The copy shares the scratch buffers, so only one of the two may be in use.
+     * @param other the instance to copy
      */
-    @Override
-    protected HrdModel clone() {
-        try {
-            return (HrdModel) super.clone();
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    void copyFrom(HrdModel other) {
+        units = other.units;
+        ticks = other.ticks;
+        periodTicks = other.periodTicks;
+        removalDelay = other.removalDelay;
+        period = other.period;
+        periodDelay = other.periodDelay;
+        removal = other.removal;
+        startWhole = other.startWhole;
+        startFraction = other.startFraction;
+        endWhole = other.endWhole;
+        endFraction = other.endFraction;
     }
 
     /**

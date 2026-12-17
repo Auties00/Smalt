@@ -25,7 +25,7 @@ package com.github.auties00.smalt.video.vp8.internal;
  * stream's recent quantizer when they fit ({@link #ambientKeyFrameQ(int)}), and frames are dropped
  * only when the buffer is empty, never by libvpx's water-mark decimation.
  */
-final class RtRateControl implements Cloneable {
+final class RtRateControl {
     /**
      * The smallest rate correction factor.
      */
@@ -224,12 +224,12 @@ final class RtRateControl implements Cloneable {
     /**
      * The last quantizer index of key frames ({@code [0]}) and inter frames ({@code [1]}).
      */
-    int[] lastQ = new int[2];
+    final int[] lastQ = new int[2];
 
     /**
      * The number of macroblocks coded from each reference in the last frame of the layer.
      */
-    int[] refFrameUsage = new int[4];
+    final int[] refFrameUsage = new int[4];
 
     /**
      * The average bits per frame the target bandwidth allows.
@@ -274,7 +274,7 @@ final class RtRateControl implements Cloneable {
     /**
      * The distances between the last key frames.
      */
-    private int[] priorKeyFrameDistance = new int[KEY_FRAME_CONTEXT];
+    private final int[] priorKeyFrameDistance = new int[KEY_FRAME_CONTEXT];
 
     /**
      * The target size of the current frame, in bits.
@@ -331,7 +331,7 @@ final class RtRateControl implements Cloneable {
     /**
      * The saved state of each temporal layer.
      */
-    private LayerContext[] layerContexts;
+    private final LayerContext[] layerContexts;
 
     /**
      * Creates the rate control of a stream.
@@ -346,26 +346,72 @@ final class RtRateControl implements Cloneable {
             layerContexts[i] = new LayerContext();
         }
     }
-    /**
-     * {@return an independent copy of the rate control's state, to go back to when a frame is given up}
-     */
-    @Override
-    protected RtRateControl clone() {
-        try {
-            var copy = (RtRateControl) super.clone();
-            copy.lastQ = lastQ.clone();
-            copy.refFrameUsage = refFrameUsage.clone();
-            copy.priorKeyFrameDistance = priorKeyFrameDistance.clone();
-            copy.layerContexts = layerContexts == null ? null : layerContexts.clone();
-            for (var i = 0; copy.layerContexts != null && i < layerContexts.length; i++) {
-                copy.layerContexts[i] = layerContexts[i] == null ? null : layerContexts[i].clone();
-            }
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
 
+    /**
+     * Copies the state of another rate control of the same picture size into this one, without allocating: the state
+     * to go back to when a frame is given up.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(RtRateControl other) {
+        underShootPct = other.underShootPct;
+        overShootPct = other.overShootPct;
+        maxIntraBitratePct = other.maxIntraBitratePct;
+        framerate = other.framerate;
+        outputFramerate = other.outputFramerate;
+        targetBandwidth = other.targetBandwidth;
+        startingBufferLevel = other.startingBufferLevel;
+        optimalBufferLevel = other.optimalBufferLevel;
+        maximumBufferSize = other.maximumBufferSize;
+        startingBufferMillis = other.startingBufferMillis;
+        optimalBufferMillis = other.optimalBufferMillis;
+        maximumBufferMillis = other.maximumBufferMillis;
+        bufferLevel = other.bufferLevel;
+        bitsOffTarget = other.bitsOffTarget;
+        totalActualBits = other.totalActualBits;
+        totalByteCount = other.totalByteCount;
+        worstQuality = other.worstQuality;
+        bestQuality = other.bestQuality;
+        activeWorstQuality = other.activeWorstQuality;
+        activeBestQuality = other.activeBestQuality;
+        niAvQi = other.niAvQi;
+        niTotQi = other.niTotQi;
+        niFrames = other.niFrames;
+        avgFrameQindex = other.avgFrameQindex;
+        rateCorrectionFactor = other.rateCorrectionFactor;
+        keyFrameRateCorrectionFactor = other.keyFrameRateCorrectionFactor;
+        gfRateCorrectionFactor = other.gfRateCorrectionFactor;
+        zbinOverQuant = other.zbinOverQuant;
+        interFrameTarget = other.interFrameTarget;
+        filterLevel = other.filterLevel;
+        lastFramePercentIntra = other.lastFramePercentIntra;
+        System.arraycopy(other.lastQ, 0, lastQ, 0, lastQ.length);
+        System.arraycopy(other.refFrameUsage, 0, refFrameUsage, 0, refFrameUsage.length);
+        perFrameBandwidth = other.perFrameBandwidth;
+        avPerFrameBandwidth = other.avPerFrameBandwidth;
+        kfOverspendBits = other.kfOverspendBits;
+        kfBitrateAdjustment = other.kfBitrateAdjustment;
+        gfOverspendBits = other.gfOverspendBits;
+        nonGfBitrateAdjustment = other.nonGfBitrateAdjustment;
+        framesSinceKey = other.framesSinceKey;
+        keyFrameCount = other.keyFrameCount;
+        System.arraycopy(other.priorKeyFrameDistance, 0, priorKeyFrameDistance, 0, priorKeyFrameDistance.length);
+        thisFrameTarget = other.thisFrameTarget;
+        projectedFrameSize = other.projectedFrameSize;
+        framesTillGfUpdateDue = other.framesTillGfUpdateDue;
+        baselineGfInterval = other.baselineGfInterval;
+        gfUpdateOnepassCbr = other.gfUpdateOnepassCbr;
+        keyFrameFrequency = other.keyFrameFrequency;
+        dropFramesAllowed = other.dropFramesAllowed;
+        dropFrame = other.dropFrame;
+        layers = other.layers;
+        currentLayer = other.currentLayer;
+        for (var i = 0; i < layerContexts.length; i++) {
+            layerContexts[i].copyFrom(other.layerContexts[i]);
+        }
+        framesTillGfUpdateInterval = other.framesTillGfUpdateInterval;
+        gfNoboostOnepassCbr = other.gfNoboostOnepassCbr;
+    }
 
     /**
      * Sets the frame rate and recomputes the per-frame bandwidth, libvpx's
@@ -1228,7 +1274,7 @@ final class RtRateControl implements Cloneable {
     /**
      * Holds the rate control state of one temporal layer, libvpx's {@code LAYER_CONTEXT}.
      */
-    static final class LayerContext implements Cloneable {
+    static final class LayerContext {
         /**
          * The layer's frame rate.
          */
@@ -1357,7 +1403,7 @@ final class RtRateControl implements Cloneable {
         /**
          * The layer's last reference usage counts.
          */
-        int[] refFrameUsage = new int[4];
+        final int[] refFrameUsage = new int[4];
 
         /**
          * Creates an empty context.
@@ -1365,15 +1411,38 @@ final class RtRateControl implements Cloneable {
         LayerContext() {
         }
 
-        @Override
-        protected LayerContext clone() {
-            try {
-                var copy = (LayerContext) super.clone();
-                copy.refFrameUsage = refFrameUsage.clone();
-                return copy;
-            } catch (CloneNotSupportedException impossible) {
-                throw new AssertionError(impossible);
-            }
+        /**
+         * Copies the state of another layer into this one, without allocating.
+         *
+         * @param other the instance to copy
+         */
+        void copyFrom(LayerContext other) {
+            framerate = other.framerate;
+            targetBandwidth = other.targetBandwidth;
+            startingBufferLevel = other.startingBufferLevel;
+            optimalBufferLevel = other.optimalBufferLevel;
+            maximumBufferSize = other.maximumBufferSize;
+            bufferLevel = other.bufferLevel;
+            bitsOffTarget = other.bitsOffTarget;
+            totalActualBits = other.totalActualBits;
+            totalByteCount = other.totalByteCount;
+            avgFrameSizeForLayer = other.avgFrameSizeForLayer;
+            activeWorstQuality = other.activeWorstQuality;
+            activeBestQuality = other.activeBestQuality;
+            niAvQi = other.niAvQi;
+            niTotQi = other.niTotQi;
+            niFrames = other.niFrames;
+            avgFrameQindex = other.avgFrameQindex;
+            rateCorrectionFactor = other.rateCorrectionFactor;
+            keyFrameRateCorrectionFactor = other.keyFrameRateCorrectionFactor;
+            gfRateCorrectionFactor = other.gfRateCorrectionFactor;
+            zbinOverQuant = other.zbinOverQuant;
+            interFrameTarget = other.interFrameTarget;
+            filterLevel = other.filterLevel;
+            lastFramePercentIntra = other.lastFramePercentIntra;
+            lastQ0 = other.lastQ0;
+            lastQ1 = other.lastQ1;
+            System.arraycopy(other.refFrameUsage, 0, refFrameUsage, 0, refFrameUsage.length);
         }
     }
 }

@@ -22,7 +22,7 @@ import java.util.Arrays;
  * camera content, without the noise estimate, active maps or the boosted segments'
  * Lagrangian multiplier.
  */
-final class CyclicRefresh implements Cloneable {
+final class CyclicRefresh {
     /**
      * The segment of the blocks coded at the frame's quantizer.
      */
@@ -147,7 +147,7 @@ final class CyclicRefresh implements Cloneable {
     /**
      * The quantizer index delta of each segment.
      */
-    int[] qindexDelta = new int[3];
+    final int[] qindexDelta = new int[3];
 
     /**
      * Whether the cycle skips every other 4x4 row when updating the map.
@@ -168,38 +168,44 @@ final class CyclicRefresh implements Cloneable {
     }
 
     /**
-     * {@return a copy of the state but the maps, which both share, to go back to when a frame is given up;
-     * {@link #copyMaps} keeps the maps}
+     * Copies this state for {@link #copyFrom} to go back to when a frame is given up, allocating only for a first
+     * copy and after a change of picture size.
+     *
+     * @param kept the copy made before, or {@code null}
+     * @return the copy: {@code kept}, or a new instance when there is none of this picture size
      */
-    @Override
-    protected CyclicRefresh clone() {
-        try {
-            var copy = (CyclicRefresh) super.clone();
-            copy.qindexDelta = qindexDelta.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    CyclicRefresh saveTo(CyclicRefresh kept) {
+        var copy = kept != null && kept.miCols == miCols && kept.miRows == miRows ? kept : new CyclicRefresh(miCols, miRows);
+        copy.copyFrom(this);
+        return copy;
     }
 
     /**
-     * Copies the maps to or from an array, which holds both.
+     * Copies the state of another refresh of the same picture size into this one, without allocating: the state to go
+     * back to when a frame is given up.
      *
-     * @param kept the array, or {@code null} or one of another size to make one
-     * @param restore whether to copy from the array
-     * @return the array
+     * @param other the instance to copy
      */
-    byte[] copyMaps(byte[] kept, boolean restore) {
-        var size = map.length;
-        if (restore) {
-            System.arraycopy(kept, 0, map, 0, size);
-            System.arraycopy(kept, size, segmentMap, 0, size);
-            return kept;
-        }
-        var target = kept != null && kept.length == 2 * size ? kept : new byte[2 * size];
-        System.arraycopy(map, 0, target, 0, size);
-        System.arraycopy(segmentMap, 0, target, size, size);
-        return target;
+    void copyFrom(CyclicRefresh other) {
+        System.arraycopy(other.map, 0, map, 0, map.length);
+        System.arraycopy(other.segmentMap, 0, segmentMap, 0, segmentMap.length);
+        apply = other.apply;
+        percentRefresh = other.percentRefresh;
+        percentRefreshAdjustment = other.percentRefreshAdjustment;
+        rateRatioQdelta = other.rateRatioQdelta;
+        rateRatioQdeltaAdjustment = other.rateRatioQdeltaAdjustment;
+        maxQdeltaPerc = other.maxQdeltaPerc;
+        motionThresh = other.motionThresh;
+        rateBoostFac = other.rateBoostFac;
+        threshRateSb = other.threshRateSb;
+        threshDistSb = other.threshDistSb;
+        sbIndex = other.sbIndex;
+        targetNumSegBlocks = other.targetNumSegBlocks;
+        actualNumSeg1Blocks = other.actualNumSeg1Blocks;
+        actualNumSeg2Blocks = other.actualNumSeg2Blocks;
+        counterEncodeMaxqSceneChange = other.counterEncodeMaxqSceneChange;
+        System.arraycopy(other.qindexDelta, 0, qindexDelta, 0, qindexDelta.length);
+        skipOver4x4 = other.skipOver4x4;
     }
 
     /**

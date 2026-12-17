@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.internal.plane.Planes;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -60,7 +61,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * macroblock decisions need both. With a single worker it runs right after the picture is coded.
  *
  * @implNote This implementation starts no threads of its own. Each wavefront starts, with
- * {@link Wavefronts#run}, at most as many participants as the configured workers
+ * {@link Wavefronts}, at most as many participants as the configured workers
  * allow and {@link ParallelBands#available()} reports free, so concurrent encoders share the
  * pool's processors instead of each starting its own threads; the calling thread takes part, and
  * before returning it cancels the participants no helper has claimed and waits for the others.
@@ -344,9 +345,22 @@ public final class EncoderCore implements EncoderEngine {
     private final SliceWriter writer;
 
     /**
-     * The started participants of the running wavefront, in start order.
+     * The participants of the preparation wavefront, each of which aborts it itself when one of its rows fails, so that
+     * a stop lets the started rows end.
      */
-    private final ParallelBands.InterruptiblePending<Void, Wavefront.Aborted>[] participants;
+    private final Wavefronts.Team<Wavefront.Aborted> preparers = new Wavefronts.Team<>(() -> {
+    }, Wavefront.Aborted.class);
+
+    /**
+     * The participants of the wavefront of a slice.
+     */
+    private final Wavefronts.Team<Wavefront.Aborted> coders =
+            new Wavefronts.Team<>(this::abortSlice, Wavefront.Aborted.class);
+
+    /**
+     * The part of each helper participant of the wavefront of a slice.
+     */
+    private final Wavefronts.Participant<Wavefront.Aborted> decider = this::decideRows;
 
     /**
      * The number of helper participants to start per wavefront, or {@code -1} to ask the pool.
@@ -420,7 +434,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * What the frame being encoded changes before it is complete.
      */
-    private final Checkpoint checkpoint = new Checkpoint();
+    private final Checkpoint checkpoint;
 
     /**
      * The picture analyzer.
@@ -430,7 +444,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * The rate controller.
      */
-    private RateController rateControl;
+    private final RateController rateControl;
 
     /**
      * The access unit assembler.
@@ -590,7 +604,7 @@ public final class EncoderCore implements EncoderEngine {
      * The coded picture buffer of the hypothetical reference decoder the stream signals, or {@code null}
      * when it signals none.
      */
-    private HrdModel hrd;
+    private final HrdModel hrd;
 
     /**
      * The number of macroblock columns each picture of an intra refresh cycle refreshes, or 0
@@ -696,7 +710,6 @@ public final class EncoderCore implements EncoderEngine {
             analyzers[i] = new MacroblockAnalyzer(settings, pixels, transform, interpolation);
         }
         this.writer = new SliceWriter(settings, pixels);
-        this.participants = ParallelBands.InterruptiblePending.array(threads);
         if (parallel) {
             this.ring = new Macroblock[2 * workers + 2][settings.mbWidth()];
             for (var row : ring) {
@@ -729,6 +742,7 @@ public final class EncoderCore implements EncoderEngine {
                 : config.adaptiveQuantizationStrength();
         this.staticSei = ParameterSets.staticSei(config.color());
         this.hrd = config.hrd() ? new HrdModel(settings) : null;
+        this.checkpoint = new Checkpoint();
         this.temporalLayers = settings.temporalLayers();
         if (settings.intraRefresh() > 0) {
             this.refreshBand = Math.ceilDiv(settings.mbWidth(), settings.intraRefresh());
@@ -1504,12 +1518,10 @@ public final class EncoderCore implements EncoderEngine {
         var info = picture.info;
         var finish = finishing == null ? 0 : mbHeight - firstRow;
         var count = finish + (analyze ? mbHeight : 0);
+        Wavefronts.Participant<Wavefront.Aborted> part =
+                worker -> prepareRows(worker, finishing, firstRow, info, finish, count);
         try {
-            // a participant aborts the wavefront itself, when a row fails, so that a stop lets the started rows end
-            Wavefronts.run(helpers(workers - 1),
-                    worker -> prepareRows(worker, finishing, firstRow, info, finish, count),
-                    worker -> prepareRows(worker, finishing, firstRow, info, finish, count), () -> {
-                    }, Wavefront.Aborted.class, participants);
+            preparers.run(helpers(workers - 1), part, part);
         } finally {
             var taken = Math.min(tickets.get(), count);
             finishedRows = firstRow + Math.min(finish, count > finish ? (taken + 1) / 2 : taken);
@@ -2024,10 +2036,15 @@ public final class EncoderCore implements EncoderEngine {
         decided.reset();
         written.reset();
         nextRow.set(0);
-        Wavefronts.run(helpers, index -> writeRows(helpers), this::decideRows, () -> {
-            decided.abort();
-            written.abort();
-        }, Wavefront.Aborted.class, participants);
+        coders.run(helpers, _ -> writeRows(helpers), decider);
+    }
+
+    /**
+     * Aborts the wavefront of a slice.
+     */
+    private void abortSlice() {
+        decided.abort();
+        written.abort();
     }
 
     /**
@@ -2164,8 +2181,8 @@ public final class EncoderCore implements EncoderEngine {
      */
     private int runningParticipants(int helpers) {
         var running = 0;
-        for (var i = 0; i < helpers; i++) {
-            if (participants[i].started()) {
+        for (var i = 1; i <= helpers; i++) {
+            if (coders.started(i)) {
                 running++;
             }
         }
@@ -2350,17 +2367,17 @@ public final class EncoderCore implements EncoderEngine {
      * finished.
      */
     private final class Checkpoint {
-        private final List<LookaheadFrame> queue = new ArrayList<>();
+        private final SavedElements<LookaheadFrame> queue = new SavedElements<>();
 
-        private final List<LookaheadFrame> spare = new ArrayList<>();
+        private final SavedElements<LookaheadFrame> spare = new SavedElements<>();
 
-        private final List<LookaheadFrame> plan = new ArrayList<>();
+        private final SavedElements<LookaheadFrame> plan = new SavedElements<>();
 
-        private final List<Frame> pool = new ArrayList<>();
+        private final SavedElements<Frame> pool = new SavedElements<>();
 
-        private RateController rateControl;
+        private final RateController rateControl = new RateController(config);
 
-        private HrdModel hrd;
+        private final HrdModel hrd = config.hrd() ? new HrdModel(settings) : null;
 
         private int appliedBitrate;
 
@@ -2391,12 +2408,14 @@ public final class EncoderCore implements EncoderEngine {
         private boolean analyzed;
 
         private void save() {
-            copy(EncoderCore.this.queue, queue);
-            copy(EncoderCore.this.spare, spare);
-            copy(EncoderCore.this.plan, plan);
-            copy(EncoderCore.this.pool, pool);
-            rateControl = EncoderCore.this.rateControl.clone();
-            hrd = EncoderCore.this.hrd == null ? null : EncoderCore.this.hrd.clone();
+            queue.save(EncoderCore.this.queue);
+            spare.save(EncoderCore.this.spare);
+            plan.save(EncoderCore.this.plan);
+            pool.save(EncoderCore.this.pool);
+            rateControl.copyFrom(EncoderCore.this.rateControl);
+            if (hrd != null) {
+                hrd.copyFrom(EncoderCore.this.hrd);
+            }
             appliedBitrate = EncoderCore.this.appliedBitrate;
             takenBitrate = 0;
             keyframeRequestsQueued = EncoderCore.this.keyframeRequestsQueued;
@@ -2411,13 +2430,15 @@ public final class EncoderCore implements EncoderEngine {
         }
 
         private void restore() {
-            copy(queue, EncoderCore.this.queue);
-            copy(spare, EncoderCore.this.spare);
-            copy(plan, EncoderCore.this.plan);
-            copy(pool, EncoderCore.this.pool);
+            queue.restore(EncoderCore.this.queue);
+            spare.restore(EncoderCore.this.spare);
+            plan.restore(EncoderCore.this.plan);
+            pool.restore(EncoderCore.this.pool);
             head = null;
-            EncoderCore.this.rateControl = rateControl;
-            EncoderCore.this.hrd = hrd;
+            EncoderCore.this.rateControl.copyFrom(rateControl);
+            if (hrd != null) {
+                EncoderCore.this.hrd.copyFrom(hrd);
+            }
             EncoderCore.this.appliedBitrate = appliedBitrate;
             if (takenBitrate > 0) {
                 // a target set since then replaces it
@@ -2434,11 +2455,6 @@ public final class EncoderCore implements EncoderEngine {
             if (analyzed) {
                 analyzer.undo();
             }
-        }
-
-        private static <T> void copy(List<T> from, List<T> to) {
-            to.clear();
-            to.addAll(from);
         }
     }
 }

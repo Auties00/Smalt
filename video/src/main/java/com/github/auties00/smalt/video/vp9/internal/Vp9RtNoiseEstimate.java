@@ -14,7 +14,7 @@ package com.github.auties00.smalt.video.vp9.internal;
  * @implNote This implementation ports libvpx's {@code vp9/encoder/vp9_noise_estimate.c},
  *           BSD-3, without the denoiser and spatial layers.
  */
-final class Vp9RtNoiseEstimate implements Cloneable {
+final class Vp9RtNoiseEstimate {
     /**
      * The lowest noise level ({@code kLowLow}).
      */
@@ -88,7 +88,7 @@ final class Vp9RtNoiseEstimate implements Cloneable {
     /**
      * The variance histogram.
      */
-    private int[] hist = new int[BINS];
+    private final int[] hist = new int[BINS];
 
     /**
      * Creates an estimator for a frame size ({@code vp9_noise_estimate_init}).
@@ -110,20 +110,25 @@ final class Vp9RtNoiseEstimate implements Cloneable {
         numFramesEstimate = 15;
         adaptThresh = (3 * thresh) >> 1;
     }
-    /**
-     * {@return an independent copy of the state, to go back to when a frame is given up}
-     */
-    @Override
-    protected Vp9RtNoiseEstimate clone() {
-        try {
-            var copy = (Vp9RtNoiseEstimate) super.clone();
-            copy.hist = hist.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
 
+    /**
+     * Copies the state of another estimate into this one, without allocating: the state to go back to when a frame is
+     * given up.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(Vp9RtNoiseEstimate other) {
+        enabled = other.enabled;
+        level = other.level;
+        value = other.value;
+        count = other.count;
+        thresh = other.thresh;
+        adaptThresh = other.adaptThresh;
+        numFramesEstimate = other.numFramesEstimate;
+        lastWidth = other.lastWidth;
+        lastHeight = other.lastHeight;
+        System.arraycopy(other.hist, 0, hist, 0, hist.length);
+    }
 
     /**
      * Returns the noise level of the current value ({@code vp9_noise_estimate_extract_level}).

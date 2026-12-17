@@ -181,17 +181,17 @@ public final class Vp9RtEncoder {
     /**
      * The rate control of the current frame's layer.
      */
-    Vp9RtRateControl rc = new Vp9RtRateControl();
+    final Vp9RtRateControl rc = new Vp9RtRateControl();
 
     /**
      * The cyclic refresh.
      */
-    Vp9RtCyclicRefresh cr;
+    final Vp9RtCyclicRefresh cr;
 
     /**
      * The source noise estimate.
      */
-    Vp9RtNoiseEstimate noise;
+    final Vp9RtNoiseEstimate noise;
 
     /**
      * The skin detector.
@@ -979,7 +979,7 @@ public final class Vp9RtEncoder {
     /**
      * What the cost tables of the real-time modes were built from, some frames ago.
      */
-    private CostSources costs = new CostSources(null, null, null, false);
+    private final CostSources costs = new CostSources();
 
     /**
      * What the running call goes back to when it fails or is interrupted.
@@ -2495,14 +2495,11 @@ public final class Vp9RtEncoder {
             }
         } else if ((currentFrame & 7) == 1 || keyFrame) {
             // the tables serve the frames after this one too
-            var probs = fc.probs.clone();
-            fillModeCosts(probs);
-            if (keyFrame) {
-                costs = new CostSources(probs, costs.highPrecision(), costs.lowPrecision(), costs.lastHighPrecision());
-            } else {
-                costs = new CostSources(probs, allowHp ? probs : costs.highPrecision(),
-                        allowHp ? costs.lowPrecision() : probs, allowHp);
-                fillMotionCosts(probs, allowHp);
+            costs.setModes(fc.probs);
+            fillModeCosts(fc.probs);
+            if (!keyFrame) {
+                costs.setMotion(fc.probs, allowHp);
+                fillMotionCosts(fc.probs, allowHp);
             }
         }
     }
@@ -2516,7 +2513,7 @@ public final class Vp9RtEncoder {
         }
         Arrays.fill(mvJointCost, 0);
         Arrays.fill(interModeCost, 0);
-        for (var high : new boolean[]{!costs.lastHighPrecision(), costs.lastHighPrecision()}) {
+        for (var high : new boolean[]{!costs.lastHighPrecision, costs.lastHighPrecision}) {
             if (costs.motion(high) != null) {
                 fillMotionCosts(costs.motion(high), high);
             } else {
@@ -3426,16 +3423,77 @@ public final class Vp9RtEncoder {
     }
 
     /**
-     * The probabilities the cost tables of the real-time modes were built from, {@code null} before they were.
-     *
-     * @param modes those of the mode costs
-     * @param highPrecision those of the costs of high precision motion vectors
-     * @param lowPrecision those of the costs of low precision motion vectors
-     * @param lastHighPrecision whether the former are the later ones, which the inter mode and joint costs go with
+     * The probabilities the cost tables of the real-time modes were built from.
      */
-    private record CostSources(int[] modes, int[] highPrecision, int[] lowPrecision, boolean lastHighPrecision) {
+    static final class CostSources {
+        private final int[] modes = new int[Vp9FrameContext.SIZE];
+
+        private final int[] highPrecision = new int[Vp9FrameContext.SIZE];
+
+        private final int[] lowPrecision = new int[Vp9FrameContext.SIZE];
+
+        private boolean modesBuilt;
+
+        private boolean highPrecisionBuilt;
+
+        private boolean lowPrecisionBuilt;
+
+        /**
+         * Whether the costs of high precision motion vectors are the later ones, which the inter mode and joint costs
+         * go with.
+         */
+        private boolean lastHighPrecision;
+
+        /**
+         * The number of changes since the stream started, which tells apart the states one encoder goes through.
+         */
+        private long version;
+
+        private void setModes(int[] probs) {
+            System.arraycopy(probs, 0, modes, 0, modes.length);
+            modesBuilt = true;
+            version++;
+        }
+
+        private void setMotion(int[] probs, boolean high) {
+            System.arraycopy(probs, 0, high ? highPrecision : lowPrecision, 0, probs.length);
+            if (high) {
+                highPrecisionBuilt = true;
+            } else {
+                lowPrecisionBuilt = true;
+            }
+            lastHighPrecision = high;
+            version++;
+        }
+
+        /**
+         * {@return the probabilities of the mode costs, or {@code null} before they were built}
+         */
+        private int[] modes() {
+            return modesBuilt ? modes : null;
+        }
+
+        /**
+         * {@return the probabilities of the motion vector costs of a precision, or {@code null} before they were built}
+         */
         private int[] motion(boolean high) {
-            return high ? highPrecision : lowPrecision;
+            return high ? highPrecisionBuilt ? highPrecision : null : lowPrecisionBuilt ? lowPrecision : null;
+        }
+
+        /**
+         * Copies another state into this one, without allocating.
+         *
+         * @param other the state to copy
+         */
+        void copyFrom(CostSources other) {
+            System.arraycopy(other.modes, 0, modes, 0, modes.length);
+            System.arraycopy(other.highPrecision, 0, highPrecision, 0, highPrecision.length);
+            System.arraycopy(other.lowPrecision, 0, lowPrecision, 0, lowPrecision.length);
+            modesBuilt = other.modesBuilt;
+            highPrecisionBuilt = other.highPrecisionBuilt;
+            lowPrecisionBuilt = other.lowPrecisionBuilt;
+            lastHighPrecision = other.lastHighPrecision;
+            version = other.version;
         }
     }
 
@@ -3493,19 +3551,16 @@ public final class Vp9RtEncoder {
         private final Vp9FrameContext[] frameContexts = {new Vp9FrameContext(), new Vp9FrameContext(),
                 new Vp9FrameContext(), new Vp9FrameContext()};
 
-        private final Vp9RtRateControl[] layerRc = new Vp9RtRateControl[3];
+        private final Vp9RtRateControl[] layerRc = {new Vp9RtRateControl(), new Vp9RtRateControl(),
+                new Vp9RtRateControl()};
 
-        private Vp9RtRateControl rc;
+        private final Vp9RtRateControl rc = new Vp9RtRateControl();
 
-        private Vp9RtCyclicRefresh cr;
+        private final Vp9RtCyclicRefresh cr = new Vp9RtCyclicRefresh(miRows, miCols);
 
-        private final byte[] crMap = new byte[Vp9RtEncoder.this.cr.map.length];
+        private final Vp9RtNoiseEstimate noise = new Vp9RtNoiseEstimate(width, height);
 
-        private final byte[] crLastCodedQMap = new byte[Vp9RtEncoder.this.cr.lastCodedQMap.length];
-
-        private Vp9RtNoiseEstimate noise;
-
-        private CostSources costs;
+        private final CostSources costs = new CostSources();
 
         private boolean skipEncodeFrame;
 
@@ -3647,16 +3702,14 @@ public final class Vp9RtEncoder {
                 frameContexts[i].copyFrom(Vp9RtEncoder.this.frameContexts[i]);
             }
             for (var i = 0; i < layerRc.length && temporalLayers > 1; i++) {
-                layerRc[i] = Vp9RtEncoder.this.layerRc[i].clone();
+                layerRc[i].copyFrom(Vp9RtEncoder.this.layerRc[i]);
             }
-            rc = Vp9RtEncoder.this.rc.clone();
-            cr = Vp9RtEncoder.this.cr.clone();
-            if (cyclicRefreshEnabled) {
-                System.arraycopy(cr.map, 0, crMap, 0, crMap.length);
-                System.arraycopy(cr.lastCodedQMap, 0, crLastCodedQMap, 0, crLastCodedQMap.length);
+            rc.copyFrom(Vp9RtEncoder.this.rc);
+            cr.copyFrom(Vp9RtEncoder.this.cr);
+            noise.copyFrom(Vp9RtEncoder.this.noise);
+            if (costs.version != Vp9RtEncoder.this.costs.version) {
+                costs.copyFrom(Vp9RtEncoder.this.costs);
             }
-            noise = Vp9RtEncoder.this.noise.clone();
-            costs = Vp9RtEncoder.this.costs;
             skipEncodeFrame = sf.skipEncodeFrame;
             source = Vp9RtEncoder.this.source;
             lastSource = Vp9RtEncoder.this.lastSource;
@@ -3738,17 +3791,13 @@ public final class Vp9RtEncoder {
                 Vp9RtEncoder.this.frameContexts[i].copyFrom(frameContexts[i]);
             }
             for (var i = 0; i < layerRc.length && temporalLayers > 1; i++) {
-                Vp9RtEncoder.this.layerRc[i] = layerRc[i];
+                Vp9RtEncoder.this.layerRc[i].copyFrom(layerRc[i]);
             }
-            Vp9RtEncoder.this.rc = rc;
-            Vp9RtEncoder.this.cr = cr;
-            if (cyclicRefreshEnabled) {
-                System.arraycopy(crMap, 0, cr.map, 0, crMap.length);
-                System.arraycopy(crLastCodedQMap, 0, cr.lastCodedQMap, 0, crLastCodedQMap.length);
-            }
-            Vp9RtEncoder.this.noise = noise;
-            if (costs != Vp9RtEncoder.this.costs) {
-                Vp9RtEncoder.this.costs = costs;
+            Vp9RtEncoder.this.rc.copyFrom(rc);
+            Vp9RtEncoder.this.cr.copyFrom(cr);
+            Vp9RtEncoder.this.noise.copyFrom(noise);
+            if (costs.version != Vp9RtEncoder.this.costs.version) {
+                Vp9RtEncoder.this.costs.copyFrom(costs);
                 rebuildCosts();
             }
             sf.skipEncodeFrame = skipEncodeFrame;
