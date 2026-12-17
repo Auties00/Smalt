@@ -18,6 +18,7 @@ import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.codec.VvcSyntax;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
@@ -44,6 +45,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -325,9 +327,9 @@ public final class TsMuxer implements Muxer {
     private static final byte[] VVC_KEY_DELIMITER = {0, 0, 0, 1, 0x00, (byte) 0xA1, (byte) 0xA8};
 
     /**
-     * The single-stream output, or {@code null}.
+     * The single-stream output; for a segmented output one over memory that carries the writes of the segments.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The segmented output, or {@code null}.
@@ -481,7 +483,7 @@ public final class TsMuxer implements Muxer {
      * @param options the configuration; its segment duration is ignored
      */
     public TsMuxer(MediaSink output, TsMuxerOptions options) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.segments = null;
         this.options = Objects.requireNonNull(options, "options");
     }
@@ -493,7 +495,7 @@ public final class TsMuxer implements Muxer {
      * @param options the configuration
      */
     public TsMuxer(SegmentSink segments, TsMuxerOptions options) {
-        this.output = null;
+        this.output = new CallOutput(MediaSink.memory());
         this.segments = Objects.requireNonNull(segments, "segments");
         this.options = Objects.requireNonNull(options, "options");
     }
@@ -1286,6 +1288,17 @@ public final class TsMuxer implements Muxer {
     @Override
     public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1550,6 +1563,67 @@ public final class TsMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    /**
+     * Saves the state that {@link #complete()} changes.
+     *
+     * @return puts the muxer back to its state at the time of this call
+     */
+    private Runnable undoFinish() {
+        var shift = this.shift;
+        var lastPcr = this.lastPcr;
+        var currentPcr = this.currentPcr;
+        var packetsWritten = this.packetsWritten;
+        var lastArrival = this.lastArrival;
+        var lastPsi = this.lastPsi;
+        var tablesDue = this.tablesDue;
+        var patCounter = this.patCounter;
+        var sdtCounter = this.sdtCounter;
+        var newestMicros = this.newestMicros;
+        var queuedBytes = this.queuedBytes;
+        var sequence = this.sequence;
+        var segmentStart = this.segmentStart;
+        var segmentEnd = this.segmentEnd;
+        var segmentIndependent = this.segmentIndependent;
+        var started = this.started;
+        var finished = this.finished;
+        var buffer = this.buffer.undo();
+        var undone = new ArrayList<Runnable>();
+        for (var stream : streams) {
+            undone.add(stream.undo());
+        }
+        for (var program : programs) {
+            undone.add(program.undo());
+        }
+        return () -> {
+            this.shift = shift;
+            this.lastPcr = lastPcr;
+            this.currentPcr = currentPcr;
+            this.packetsWritten = packetsWritten;
+            this.lastArrival = lastArrival;
+            this.lastPsi = lastPsi;
+            this.tablesDue = tablesDue;
+            this.patCounter = patCounter;
+            this.sdtCounter = sdtCounter;
+            this.newestMicros = newestMicros;
+            this.queuedBytes = queuedBytes;
+            this.sequence = sequence;
+            this.segmentStart = segmentStart;
+            this.segmentEnd = segmentEnd;
+            this.segmentIndependent = segmentIndependent;
+            this.started = started;
+            this.finished = finished;
+            buffer.run();
+            undone.forEach(Runnable::run);
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -1581,6 +1655,7 @@ public final class TsMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
@@ -1603,8 +1678,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            InterruptedException {
+    private void drain(boolean all) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         while (true) {
             Stream oldest = null;
             var complete = true;
@@ -1637,8 +1711,8 @@ public final class TsMuxer implements Muxer {
      * @param stream the packet's stream
      * @param packet the packet to write
      */
-    private void emit(Stream stream, Packet packet) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void emit(Stream stream, Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
         var dts = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
@@ -1705,8 +1779,7 @@ public final class TsMuxer implements Muxer {
      * @param packet the frame
      * @param ptsOut the frame's PES presentation time
      */
-    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException,
-            MediaException.CapacityExceeded, InterruptedException {
+    private void gather(Stream stream, Packet packet, long ptsOut) throws IOException, MediaException.CapacityExceeded {
         var frame = audioFrame(stream, packet);
         var limit = stream == stream.program.pcrStream ? Math.min(MAX_AUDIO_TICKS, options.pcrIntervalMicros() * 9 / 100)
                 : MAX_AUDIO_TICKS;
@@ -1732,7 +1805,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the audio stream to flush
      */
-    private void flushAudio(Stream stream) throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void flushAudio(Stream stream) throws IOException, MediaException.CapacityExceeded {
         if (stream.gathered.size() == 0) {
             return;
         }
@@ -2033,7 +2106,7 @@ public final class TsMuxer implements Muxer {
      * @param ptsOut the PES presentation time of the packet
      */
     private void writePcm(Stream stream, Packet packet, long ptsOut)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded {
         var data = packet.data();
         var frameBytes = stream.pcmChannels * stream.pcmWidth;
         var frames = data.length / frameBytes;
@@ -2140,10 +2213,8 @@ public final class TsMuxer implements Muxer {
      * {@code CRC_32} hold
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the input is corrupt
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void writeSplice(Stream stream, Packet cue)
-            throws IOException, MediaException.Malformed, InterruptedException {
+    private void writeSplice(Stream stream, Packet cue) throws IOException, MediaException.Malformed {
         var section = cue.data();
         if (section.length < 15 || (section[0] & 0xFF) != Psi.SPLICE_INFO_TABLE
                 || 3 + ((section[1] & 0x0F) << 8 | (section[2] & 0xFF)) != section.length
@@ -2254,7 +2325,7 @@ public final class TsMuxer implements Muxer {
      * @param key whether the payload starts with a random access point
      */
     private void writePes(Stream stream, byte[] payload, long ptsOut, long dtsOut, boolean key)
-            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.CapacityExceeded {
         var delay = options.delayMicros() * 9 / 100;
         var due = (dtsOut - delay) * 300;
         if (options.muxRate() > 0) {
@@ -2339,7 +2410,7 @@ public final class TsMuxer implements Muxer {
      *
      * @param writing the program whose PES packet is being written, which carries its own clock reference
      */
-    private void refreshClocks(Program writing) throws IOException, InterruptedException {
+    private void refreshClocks(Program writing) throws IOException {
         for (var other : programs) {
             var now = pcrAt(packetsWritten);
             if (other != writing && now - other.lastPcr >= pcrInterval()) {
@@ -2497,7 +2568,7 @@ public final class TsMuxer implements Muxer {
      * @param program the program whose clock PID carries the packet
      * @param pcr the clock reference in 27 MHz ticks
      */
-    private void writePcrOnly(Program program, long pcr) throws IOException, InterruptedException {
+    private void writePcrOnly(Program program, long pcr) throws IOException {
         var clock = program.pcrStream;
         startPacket(clock.pid, false, true, false, clock.counter == 0 ? 15 : clock.counter - 1);
         writeAdaptation(4, PAYLOAD, pcr, false, false);
@@ -2510,7 +2581,7 @@ public final class TsMuxer implements Muxer {
     /**
      * Writes a null packet.
      */
-    private void writeNull() throws IOException, InterruptedException {
+    private void writeNull() throws IOException {
         startPacket(NULL_PID, false, false, true, 0);
         Arrays.fill(packet, 4, PACKET, (byte) 0xFF);
         commit(-1, null);
@@ -2520,7 +2591,7 @@ public final class TsMuxer implements Muxer {
      * Writes the program association table, the map table of every program and, when a program is named, the service
      * description table.
      */
-    private void writeTables() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    private void writeTables() throws IOException, MediaException.CapacityExceeded {
         var pat = new ByteWriter(8 + 4 * programs.size());
         pat.u16be(TRANSPORT_STREAM_ID);
         pat.u8(0xC1);
@@ -2638,7 +2709,7 @@ public final class TsMuxer implements Muxer {
      * @param counter the continuity counter of the next packet of the PID
      * @return the continuity counter after the section
      */
-    private int writeSection(int pid, byte[] section, int counter) throws IOException, InterruptedException {
+    private int writeSection(int pid, byte[] section, int counter) throws IOException {
         var position = 0;
         var first = true;
         while (position < section.length) {
@@ -2664,7 +2735,7 @@ public final class TsMuxer implements Muxer {
      * @param pcr the clock reference the packet carries, or {@code -1}
      * @param program the program whose clock reference the packet carries, or {@code null} when it carries none
      */
-    private void commit(long pcr, Program program) throws IOException, InterruptedException {
+    private void commit(long pcr, Program program) throws IOException {
         if (pcr >= 0) {
             lastPcr = Math.max(lastPcr, pcr);
             program.lastPcr = Math.max(program.lastPcr, pcr);
@@ -2689,20 +2760,20 @@ public final class TsMuxer implements Muxer {
      *
      * @param end the presentation time at which the segment ends, in microseconds
      */
-    private void closeSegment(long end) throws IOException, InterruptedException {
+    private void closeSegment(long end) throws IOException {
         if (buffer.size() == 0) {
             return;
         }
         var start = segmentStart == Long.MIN_VALUE ? 0 : segmentStart;
         var duration = end == Long.MIN_VALUE ? 0 : Math.max(0, end - start);
         var segment = new Segment(Segment.Kind.MEDIA, sequence++, start, duration, segmentIndependent, buffer.size());
-        var sink = segments.open(segment);
-        try {
-            buffer.writeTo(sink);
-            sink.finish();
-        } finally {
-            sink.close();
-        }
+        var data = buffer.toByteArray();
+        output.step(() -> {
+            try (var sink = segments.open(segment)) {
+                sink.write(ByteBuffer.wrap(data));
+                sink.finish();
+            }
+        });
         buffer.reset();
         segmentStart = Long.MIN_VALUE;
     }
@@ -2765,6 +2836,20 @@ public final class TsMuxer implements Muxer {
         Program(int number, int pmtPid) {
             this.number = number;
             this.pmtPid = pmtPid;
+        }
+
+        /**
+         * Saves the state that writing changes, for a call that may be taken back.
+         *
+         * @return puts the program back to its state at the time of this call
+         */
+        Runnable undo() {
+            var lastPcr = this.lastPcr;
+            var pmtCounter = this.pmtCounter;
+            return () -> {
+                this.lastPcr = lastPcr;
+                this.pmtCounter = pmtCounter;
+            };
         }
     }
 
@@ -3007,6 +3092,51 @@ public final class TsMuxer implements Muxer {
          */
         String metadataFormat() {
             return klv ? "KLVA" : "ID3 ";
+        }
+
+        /**
+         * Saves the state that writing changes, for a call that may be taken back.
+         *
+         * @return puts the stream back to its state at the time of this call
+         */
+        Runnable undo() {
+            var queue = List.copyOf(this.queue);
+            var gathered = this.gathered.undo();
+            var gatheredPts = this.gatheredPts;
+            var counter = this.counter;
+            var parameterSets = this.parameterSets;
+            var adts = this.adts;
+            var appliedConfig = this.appliedConfig;
+            var firstOpus = this.firstOpus;
+            var cellSequence = this.cellSequence;
+            var latmConfigDue = this.latmConfigDue;
+            var aes3Frame = this.aes3Frame;
+            var window = List.copyOf(this.window);
+            var pending = List.copyOf(this.pending);
+            var reorderDelay = this.reorderDelay;
+            var delayKnown = this.delayKnown;
+            var lastDts = this.lastDts;
+            return () -> {
+                this.queue.clear();
+                this.queue.addAll(queue);
+                gathered.run();
+                this.gatheredPts = gatheredPts;
+                this.counter = counter;
+                this.parameterSets = parameterSets;
+                this.adts = adts;
+                this.appliedConfig = appliedConfig;
+                this.firstOpus = firstOpus;
+                this.cellSequence = cellSequence;
+                this.latmConfigDue = latmConfigDue;
+                this.aes3Frame = aes3Frame;
+                this.window.clear();
+                this.window.addAll(window);
+                this.pending.clear();
+                this.pending.addAll(pending);
+                this.reorderDelay = reorderDelay;
+                this.delayKnown = delayKnown;
+                this.lastDts = lastDts;
+            };
         }
     }
 }
