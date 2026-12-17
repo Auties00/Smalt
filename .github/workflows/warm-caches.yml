@@ -20,6 +20,7 @@ on:
       - '**/pom.xml'
       - '.github/actions/**'
       - '.github/scripts/cache-policy.sh'
+      - '.github/scripts/fill-maven-cache.sh'
       - '.github/workflows/oracle-tools.yml'
       - '.github/workflows/warm-caches.yml'
   schedule:

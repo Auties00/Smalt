@@ -28,13 +28,12 @@ env:
   JAVA_VERSION: '26'
 
 jobs:
-  # The local Maven repository of the test jobs: one test through the whole reactor resolves the plugins and
-  # dependencies of every module, surefire's JUnit provider included, which Maven resolves only when a test runs. A
-  # push that changed no pom finds its entry and stops there.
+  # The local Maven repository of every job that builds: the plugins and dependencies of all modules and of every
+  # profile the workflows use. A push that changed neither a pom nor the script finds its entry and stops there.
   maven:
     name: Maven repository (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -51,10 +50,10 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Resolve what the builds and tests need
+      - name: Resolve what the workflows need
         if: steps.cache.outputs.hit != 'true'
         shell: bash
-        run: mvn -B -ntp verify -Dtest=SkipTest -Dsurefire.failIfNoSpecifiedTests=false
+        run: bash .github/scripts/fill-maven-cache.sh
 
       - name: Decide whether to save the entry
         id: policy

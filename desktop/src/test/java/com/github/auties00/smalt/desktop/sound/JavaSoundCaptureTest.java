@@ -320,6 +320,29 @@ class JavaSoundCaptureTest {
             return energy == 0 ? 0 : 2 * power / (mono.length * energy);
         }
 
+        /**
+         * Records until the tone arrives, at most five seconds, and half a second more: a process tap of macOS may
+         * deliver silence when it starts, and a loopback driver such as VB-Audio Virtual Cable stale blocks of an
+         * earlier tone, as AudioLoopbackLiveTest of smalt-capture describes.
+         */
+        private static void awaitTone(TargetDataLine line, AudioFormat format) throws Exception {
+            var bytes = new byte[4_800 * format.getFrameSize()];
+            var planes = new float[format.getChannels()][4_800];
+            var blocks = 0;
+            var ratio = 0.0;
+            do {
+                assertTrue(blocks < 50, "no 1 kHz tone in five seconds; it holds " + ratio + " of the last 100 ms");
+                assertEquals(bytes.length, line.read(bytes, 0, bytes.length));
+                SampledAudio.read(bytes, 0, 4_800, format, planes, 0);
+                ratio = toneRatio(planes[0], 48_000);
+                blocks++;
+            } while (ratio <= 0.9);
+            System.out.println("the tone arrived in block " + blocks + " of 100 ms");
+            for (var block = 0; block < 5; block++) {
+                assertEquals(bytes.length, line.read(bytes, 0, bytes.length));
+            }
+        }
+
         /** Records the tone through a Smalt mixer's line in big-endian 32-bit floats at 48 kHz stereo. */
         private static void assertRecordsTone(Pair pair, Mixer.Info info) throws Exception {
             var failure = new AtomicReference<Throwable>();
@@ -331,9 +354,7 @@ class JavaSoundCaptureTest {
                 try {
                     line.open(format, 48_000 * 8);
                     line.start();
-                    // let the tone reach the input (a loopback driver such as VB-Audio Virtual Cable may first deliver
-                    // stale blocks, as AudioLoopbackLiveTest of smalt-capture describes), then record half a second
-                    line.read(new byte[48_000 * 8 / 2], 0, 48_000 * 8 / 2);
+                    awaitTone(line, format);
                     var bytes = new byte[48_000 * 8 / 2];
                     assertEquals(bytes.length, line.read(bytes, 0, bytes.length));
                     var planes = new float[2][bytes.length / 8];
