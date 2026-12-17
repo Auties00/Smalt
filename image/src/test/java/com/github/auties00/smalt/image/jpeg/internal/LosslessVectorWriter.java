@@ -31,7 +31,8 @@ import java.util.Map;
 class LosslessVectorWriter {
     @Test
     @DisplayName("writes the lossless JPEG variant vectors")
-    void write() throws IOException, MediaException.Malformed, NoSuchAlgorithmException {
+    void write()
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, NoSuchAlgorithmException {
         var directory = Path.of(System.getProperty("smalt.jpeg.writeLosslessVectors"));
         Files.createDirectories(directory);
         var files = new LinkedHashMap<String, byte[]>();

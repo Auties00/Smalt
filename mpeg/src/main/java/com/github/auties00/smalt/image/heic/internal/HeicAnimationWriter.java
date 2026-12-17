@@ -233,11 +233,16 @@ public final class HeicAnimationWriter implements AnimationWriter {
     /**
      * Codes the alpha planes that wait; an interrupt leaves the ones not coded for the next call.
      *
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    private void encodeAlpha() throws InterruptedException {
+    private void encodeAlpha() throws MediaException.CapacityExceeded, InterruptedException {
         while (!alphaFrames.isEmpty()) {
-            alpha.encode(alphaFrames.getFirst());
+            try {
+                alpha.encode(alphaFrames.getFirst());
+            } catch (MediaException.Unsupported exception) {
+                throw new AssertionError("the alpha planes have the sequence's own format", exception);
+            }
             alphaFrames.removeFirst();
             takePackets(alpha, alphaPackets);
         }
@@ -248,8 +253,10 @@ public final class HeicAnimationWriter implements AnimationWriter {
      *
      * @param encoder the encoder of a track
      * @param packets the packets of the track
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private static void takePackets(VideoEncoder encoder, List<Packet> packets) throws InterruptedException {
+    private static void takePackets(VideoEncoder encoder, List<Packet> packets)
+            throws MediaException.CapacityExceeded, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             packets.add(packet);
         }

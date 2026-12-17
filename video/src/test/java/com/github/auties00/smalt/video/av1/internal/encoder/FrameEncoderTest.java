@@ -24,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FrameEncoderTest {
     static List<byte[]> encode(List<YuvPicture> pictures, int width, int height, int qindex, int lf, int cdef,
-                               int tilesLog2, List<byte[]> recons) throws MediaException.LimitExceeded, InterruptedException {
+                               int tilesLog2, List<byte[]> recons)
+            throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var fe = new FrameEncoder(width, height, ColorInfo.BT601_LIMITED, 8, MediaLimits.DEFAULT);
         var units = new ArrayList<byte[]>();
         for (var i = 0; i < pictures.size(); i++) {

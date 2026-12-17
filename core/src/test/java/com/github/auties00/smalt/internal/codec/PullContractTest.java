@@ -232,7 +232,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("of raw video codes one packet per frame, whenever it is polled")
-        void videoQueue() throws InterruptedException {
+        void videoQueue() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var encoder = new RawVideoEncoder(RawVideoFormat.of(RawPixelFormat.GRAY), 2, 2, new Rational(25, 1), null);
             for (var index = 0; index < 3; index++) {
                 var picture = YuvPicture.allocate(2, 2, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);

@@ -1818,6 +1818,27 @@ final class GoodRateControl {
     }
 
     /**
+     * Passes over a shown frame that is not coded. What was due with it, such as a key frame or a golden frame, stays
+     * due.
+     *
+     * @param showIdx the display index of the frame
+     */
+    void skipFrame(int showIdx) {
+        if (has(showIdx)) {
+            for (var i = 0; i < FIELDS; i++) {
+                totalLeftStats[i] -= s(showIdx, i);
+            }
+        }
+        framesToKey--;
+        if (framesTillGfUpdateDue > 0 && !sourceAltRefPending) {
+            framesTillGfUpdateDue--;
+        }
+        if (currentVideoFrame > 0) {
+            currentVideoFrame++;
+        }
+    }
+
+    /**
      * Plans the next shown frame and sets its type, references and target
      * ({@code vp8_second_pass} and the target sizing of {@code encode_frame_to_data_rate}).
      *

@@ -212,7 +212,8 @@ class JpegRobustnessTest {
         }
     }
 
-    private static List<byte[]> twelveBitSeeds() throws IOException, MediaException.Malformed {
+    private static List<byte[]> twelveBitSeeds()
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         var seeds = new ArrayList<byte[]>();
         for (var name : List.of("227x149-yuv420-baseline-rst3.jpg", "33x65-yuv422-progressive.jpg",
                 "33x65-yuv444-progressive-arithmetic.jpg", "227x149-monochrome-arithmetic.jpg",

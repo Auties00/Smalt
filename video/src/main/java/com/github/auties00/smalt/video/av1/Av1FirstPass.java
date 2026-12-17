@@ -90,9 +90,11 @@ public final class Av1FirstPass {
      * @param picture the picture, of the pass's size; converted to the options' matrix and range
      * when it is not a Y'CbCr picture with them
      * @throws IllegalArgumentException if the picture size differs from the pass's
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws InterruptedException if the thread is interrupted; the picture is then not counted
      */
-    public void analyze(Picture picture) throws InterruptedException {
+    public void analyze(Picture picture) throws MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         if (picture.width() != width || picture.height() != height) {
             throw new IllegalArgumentException("picture is " + picture.width() + "x" + picture.height()
@@ -107,8 +109,6 @@ public final class Av1FirstPass {
         } else {
             try {
                 yuv = ImageOps.toYuv(picture, ChromaFormat.YUV420, color);
-            } catch (MediaException.Unsupported exception) {
-                throw EncoderInput.unconvertible(exception);
             } catch (MediaException.CapacityExceeded exception) {
                 throw EncoderInput.oversized(exception);
             }

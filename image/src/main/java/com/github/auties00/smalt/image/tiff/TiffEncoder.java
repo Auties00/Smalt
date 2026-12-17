@@ -1799,9 +1799,11 @@ public final class TiffEncoder {
      * @param page the samples
      * @param pageOptions the settings of the page
      * @return the compressed chunks
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the call was interrupted
      */
-    private Chunks compress(Samples page, TiffEncoderOptions pageOptions) throws InterruptedException {
+    private Chunks compress(Samples page, TiffEncoderOptions pageOptions)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var compression = pageOptions.compression();
         var tiled = pageOptions.tileWidth().isPresent();
         var codec = compression == TiffCompression.JPEG;

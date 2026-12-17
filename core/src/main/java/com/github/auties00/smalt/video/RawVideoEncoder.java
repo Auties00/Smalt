@@ -135,10 +135,13 @@ public final class RawVideoEncoder implements VideoEncoder {
      *
      * <p>Every frame is coded at once, so each call completes exactly one packet.
      *
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         var picture = frame.picture();
@@ -171,8 +174,6 @@ public final class RawVideoEncoder implements VideoEncoder {
                 }
                 case PALETTE -> throw new IllegalStateException("palette frames cannot be encoded");
             }
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -181,7 +182,7 @@ public final class RawVideoEncoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         return packets.poll();
     }
@@ -191,10 +192,11 @@ public final class RawVideoEncoder implements VideoEncoder {
      *
      * <p>No frame is ever held back, so this completes no packet.
      *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
     }
 

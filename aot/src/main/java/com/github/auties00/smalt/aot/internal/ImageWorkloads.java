@@ -231,8 +231,9 @@ final class ImageWorkloads {
      * encoder.
      *
      * @return the packets
+     * @throws MediaException if the encoder fails
      */
-    private static List<Packet> vp8Stream() throws MediaException.LimitExceeded, InterruptedException {
+    private static List<Packet> vp8Stream() throws MediaException, MediaException.LimitExceeded, InterruptedException {
         var encoder = new Vp8Encoder(WIDTH, HEIGHT, Vp8EncoderOptions.forRealtime().toBuilder()
                 .timeBase(TIME_BASE).bitrate(VP8_BITRATE).build());
         return VideoStreams.encodeAll(encoder, SyntheticVideo.natural(WIDTH, HEIGHT, VideoStreams.DECODED_FRAMES));

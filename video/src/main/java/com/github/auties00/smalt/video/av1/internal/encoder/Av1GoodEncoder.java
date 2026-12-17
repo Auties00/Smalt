@@ -693,9 +693,10 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param duration the duration, in the time base
      * @param forceKey whether the frame must be a key frame
      * @param output the receiver of the coded temporal units
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output)
-            throws InterruptedException {
+            throws MediaException.CapacityExceeded, InterruptedException {
         encode(picture, pts, duration, forceKey, null, output);
     }
 
@@ -712,10 +713,11 @@ public final class Av1GoodEncoder implements Av1Engine {
      * signals film grain
      * @param output the receiver of the coded temporal units
      * @throws IllegalArgumentException if the grain cannot be coded in the stream's chroma format
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Av1FilmGrain grain,
-                       Consumer<Unit> output) throws InterruptedException {
+                       Consumer<Unit> output) throws MediaException.CapacityExceeded, InterruptedException {
         perform(() -> {
             take(picture, pts, duration, forceKey, grain);
             codeNext(false, output);
@@ -724,7 +726,12 @@ public final class Av1GoodEncoder implements Av1Engine {
         // interrupt does not ask them to return
         var ahead = true;
         while (ahead && held() > lookahead + MAX_GF_INTERVAL) {
-            ahead = Uninterruptible.attempt(() -> perform(() -> codeNext(false, output)));
+            try {
+                ahead = Uninterruptible.attempt(() -> perform(() -> codeNext(false, output)));
+            } catch (MediaException.CapacityExceeded _) {
+                // the picture of this call is taken: the next call codes this step again and reports the failure
+                ahead = false;
+            }
         }
     }
 
@@ -743,8 +750,13 @@ public final class Av1GoodEncoder implements Av1Engine {
 
     /**
      * Runs a part of a call that has no effect when it fails or is interrupted.
+     *
+     * @param part the part
+     * @throws MediaException.CapacityExceeded if a coded frame exceeds the largest array
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void perform(ParallelBands.InterruptibleAction<RuntimeException> part) throws InterruptedException {
+    private void perform(ParallelBands.InterruptibleAction<MediaException.CapacityExceeded> part)
+            throws MediaException.CapacityExceeded, InterruptedException {
         checkpoint.save();
         var completed = false;
         try {
@@ -773,9 +785,10 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param output receives the units the picture completes, none when it is hidden
      * @return whether a picture was coded, {@code false} when no frame is left
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted; the call then had no effect
      */
-    public boolean finishNext(Consumer<Unit> output) throws InterruptedException {
+    public boolean finishNext(Consumer<Unit> output) throws MediaException.CapacityExceeded, InterruptedException {
         if (queue.isEmpty() && arriving.isEmpty()) {
             return false;
         }
@@ -910,9 +923,11 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param flushing whether no frame follows those given
      * @param output receives the units completed
      * @return whether a picture was coded
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    private boolean codeNext(boolean flushing, Consumer<Unit> output) throws InterruptedException {
+    private boolean codeNext(boolean flushing, Consumer<Unit> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         while (nextStep == steps.size()) {
             if (due && queue.size() >= lookahead) {
                 planGroup(false);
@@ -1443,8 +1458,10 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param step the coding step
      * @param output the receiver of the coded temporal units
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void codeStep(Step step, Consumer<Unit> output) throws InterruptedException {
+    private void codeStep(Step step, Consumer<Unit> output)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var source = sourceOf(step.display);
         var startUnit = unit.size() == 0;
         var codedOverlay = step.type == OVERLAY && !showArf;
@@ -1579,9 +1596,10 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param pts the timestamp of the frame, in time base units
      * @return the temporal delimiter when starting a unit, the sequence header OBU and the frame
      * OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
     private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts)
-            throws InterruptedException {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var settings = StillSettings.of(q, keyStillSpeed()).tiles(tileColsLog2, tileRowsLog2).threads(threads).forGoodKey()
                 .screenContent(screenContent == Av1ScreenContent.ALWAYS);
         StillFrameEncoder encoder;

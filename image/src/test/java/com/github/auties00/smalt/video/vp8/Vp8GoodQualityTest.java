@@ -62,7 +62,7 @@ class Vp8GoodQualityTest {
     }
 
     static Vp8FirstPassStats firstPass(Vp8EncoderOptions options, List<YuvPicture> pictures)
-            throws MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var pass = new Vp8FirstPass(WIDTH, HEIGHT, options);
         for (var i = 0; i < pictures.size(); i++) {
             pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -132,7 +132,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("each usage rejects the settings of the other")
-        void combinations() throws MediaException.LimitExceeded, InterruptedException {
+        void combinations() throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             assertThrows(IllegalArgumentException.class, () -> Vp8EncoderOptions.builder()
                     .rateControl(Vp8RateControl.VARIABLE_BITRATE).build());
             assertThrows(IllegalArgumentException.class, () -> Vp8EncoderOptions.builder()
@@ -161,7 +161,7 @@ class Vp8GoodQualityTest {
 
         @Test
         @DisplayName("first-pass statistics of another picture size are rejected")
-        void statsSize() throws MediaException.LimitExceeded, InterruptedException {
+        void statsSize() throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
             var options = Vp8EncoderOptions.ofBitrate(300_000);
             var stats = firstPass(options, clip(3));
             var second = options.toBuilder().firstPassStats(stats).build();

@@ -438,8 +438,10 @@ public final class JpegWriter {
      * @param format the subsampling of the streams the tables serve
      * @param huffman whether the DHT segments are written
      * @return the stream
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    public static byte[] tables(int quality, ChromaFormat format, boolean huffman) {
+    public static byte[] tables(int quality, ChromaFormat format, boolean huffman)
+            throws MediaException.CapacityExceeded {
         var out = new JpegBitWriter(1024);
         out.writeMarker(0xD8);
         out.writeDqt(0, scaledTable(JpegTables.STD_LUMINANCE_QUANT, quality), false);
@@ -491,9 +493,10 @@ public final class JpegWriter {
      *
      * @param optimize whether to build optimal Huffman tables
      * @return the JPEG file
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
-    private byte[] encode(boolean optimize) throws InterruptedException {
+    private byte[] encode(boolean optimize) throws MediaException.CapacityExceeded, InterruptedException {
         var perMcu = blocksPerMcu();
         var bands = ParallelBands.bands(mcusHigh, (long) mcusWide * mcusHigh * perMcu * BLOCK_WORK);
         var bandCount = threads > 0 ? Math.min(bands, threads) : bands;
@@ -617,10 +620,11 @@ public final class JpegWriter {
      * @param stores the kept blocks of every band, in band order, with DC differences
      * @param dc the DC tables by slot
      * @param ac the AC tables by slot
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     private void replay(BlockStore[] stores, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac)
-            throws InterruptedException {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var componentOf = mcuComponents();
         var perMcu = componentOf.length;
         var mcu = 0L;
@@ -652,10 +656,11 @@ public final class JpegWriter {
      * @param dc the DC tables by slot
      * @param ac the AC tables by slot
      * @return a writer without stuffing holding the band's bits
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     private JpegBitWriter code(BlockStore store, HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac)
-            throws InterruptedException {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var componentOf = mcuComponents();
         var perMcu = componentOf.length;
         var raw = new JpegBitWriter(Math.max(1024, store.count), false);
@@ -763,8 +768,10 @@ public final class JpegWriter {
      *
      * @param dc the DC tables by slot
      * @param ac the AC tables by slot
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeHeaders(HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac) {
+    private void writeHeaders(HuffmanEncodingTable[] dc, HuffmanEncodingTable[] ac)
+            throws MediaException.CapacityExceeded {
         out.writeMarker(0xD8);
         if (app0 != null) {
             out.writeMarker(0xE0);

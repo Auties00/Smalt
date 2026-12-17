@@ -66,15 +66,14 @@ final class Vp9Pictures {
      * @param picture the picture to code
      * @return {@code picture} itself when it is in that representation already, otherwise a
      * converted copy, valid until the next call
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    YuvPicture toCoded(Picture picture) {
+    YuvPicture toCoded(Picture picture) throws MediaException.Unsupported {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
             return yuv;
         }
         try {
             return converter.convert(picture);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -87,8 +86,9 @@ final class Vp9Pictures {
      * @return {@code picture} itself when it is an 8-bit picture or a picture of the stream's bit
      * depth in the chroma format, matrix and range the stream codes, whose 8-bit samples the
      * encoder scales up, otherwise a converted copy at the stream's bit depth
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    Picture toCodedHigh(Picture picture) {
+    Picture toCodedHigh(Picture picture) throws MediaException.Unsupported {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == format && sameSamples(yuv.color(), color)) {
             return yuv;
         }
@@ -98,8 +98,6 @@ final class Vp9Pictures {
                 return ImageOps.toBitDepth(yuv, bitDepth);
             }
             return ImageOps.toYuv16(picture, format, color, bitDepth);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

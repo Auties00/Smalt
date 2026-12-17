@@ -167,7 +167,7 @@ final class TestJpegWriter {
     /**
      * Writes a sequential stream whose scans cover the given components, in order.
      */
-    byte[] sequential(int[]... scans) throws MediaException.Malformed {
+    byte[] sequential(int[]... scans) throws MediaException.Malformed, MediaException.CapacityExceeded {
         var list = new ArrayList<Scan>();
         for (var scan : scans) {
             list.add(new Scan(scan, 0, 63, 0, 0));
@@ -178,11 +178,12 @@ final class TestJpegWriter {
     /**
      * Writes a progressive stream with the given script.
      */
-    byte[] progressive(List<Scan> script) throws MediaException.Malformed {
+    byte[] progressive(List<Scan> script) throws MediaException.Malformed, MediaException.CapacityExceeded {
         return write(script, true);
     }
 
-    private byte[] write(List<Scan> scans, boolean progressive) throws MediaException.Malformed {
+    private byte[] write(List<Scan> scans, boolean progressive)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var out = new JpegBitWriter(4096);
         out.writeMarker(0xD8);
         if (jfif) {
@@ -248,7 +249,7 @@ final class TestJpegWriter {
     }
 
     private void writeScan(JpegBitWriter out, Scan scan, boolean progressive, boolean first)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var dcCounts = new long[2][256];
         var acCounts = new long[2][256];
         var gather = new ScanCoder(this, scan, progressive, null, null, null, dcCounts, acCounts);
@@ -296,7 +297,7 @@ final class TestJpegWriter {
         out.flushBits();
     }
 
-    private static void writeTable(JpegBitWriter out, int index, HuffmanSpec spec) {
+    private static void writeTable(JpegBitWriter out, int index, HuffmanSpec spec) throws MediaException.CapacityExceeded {
         out.writeMarker(0xC4);
         out.writeShort(19 + spec.size());
         out.writeByte(index);
@@ -343,7 +344,7 @@ final class TestJpegWriter {
             return out == null;
         }
 
-        private void symbol(boolean isDc, int table, int symbol) {
+        private void symbol(boolean isDc, int table, int symbol) throws MediaException.CapacityExceeded {
             if (gathering()) {
                 (isDc ? dcCounts : acCounts)[table][symbol]++;
             } else {
@@ -352,13 +353,13 @@ final class TestJpegWriter {
             }
         }
 
-        private void bits(int value, int count) {
+        private void bits(int value, int count) throws MediaException.CapacityExceeded {
             if (!gathering() && count > 0) {
                 out.put(value & ((1 << count) - 1), count);
             }
         }
 
-        void run() {
+        void run() throws MediaException.CapacityExceeded {
             var comps = scan.components;
             var single = comps.length == 1;
             var first = writer.components[comps[0]];
@@ -412,7 +413,7 @@ final class TestJpegWriter {
             emitEobRun();
         }
 
-        private void block(Component component, int index, int ci, int base) {
+        private void block(Component component, int index, int ci, int base) throws MediaException.CapacityExceeded {
             var coefficients = component.coefficients;
             var table = writer.table(index);
             if (!progressive) {
@@ -439,7 +440,7 @@ final class TestJpegWriter {
             }
         }
 
-        private void sequentialBlock(short[] coefficients, int base, int table, int ci) {
+        private void sequentialBlock(short[] coefficients, int base, int table, int ci) throws MediaException.CapacityExceeded {
             var value = coefficients[base];
             var diff = value - (writer.differentialDc ? 0 : lastDc[ci]);
             lastDc[ci] = value;
@@ -467,7 +468,7 @@ final class TestJpegWriter {
             }
         }
 
-        private void emitEobRun() {
+        private void emitEobRun() throws MediaException.CapacityExceeded {
             if (eobRun > 0) {
                 var size = 31 - Integer.numberOfLeadingZeros(eobRun);
                 symbol(false, acTable, size << 4);
@@ -480,7 +481,7 @@ final class TestJpegWriter {
             }
         }
 
-        private void acFirst(short[] coefficients, int base) {
+        private void acFirst(short[] coefficients, int base) throws MediaException.CapacityExceeded {
             var run = 0;
             for (var k = scan.ss; k <= scan.se; k++) {
                 int value = coefficients[base + JpegTables.ZIGZAG[k]];
@@ -519,7 +520,7 @@ final class TestJpegWriter {
             }
         }
 
-        private void acRefine(short[] coefficients, int base) {
+        private void acRefine(short[] coefficients, int base) throws MediaException.CapacityExceeded {
             var absolute = new int[64];
             var eob = 0;
             for (var k = scan.ss; k <= scan.se; k++) {

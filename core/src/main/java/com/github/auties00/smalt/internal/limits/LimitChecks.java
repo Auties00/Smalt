@@ -93,6 +93,20 @@ public final class LimitChecks {
     }
 
     /**
+     * Checks that an output fits one Java array.
+     *
+     * @param bytes the size of the output in bytes
+     * @param what the output, a noun phrase for the message, such as {@code "coded frame"}
+     * @throws MediaException.CapacityExceeded if the output exceeds {@link #MAX_ARRAY_BYTES}
+     */
+    public static void checkCapacity(long bytes, String what) throws MediaException.CapacityExceeded {
+        if (bytes > MAX_ARRAY_BYTES) {
+            throw new MediaException.CapacityExceeded("the " + what + " of " + bytes
+                    + " bytes exceeds the largest Java array");
+        }
+    }
+
+    /**
      * Checks that the area of a picture or mask is within the limits, whatever its sides are.
      *
      * @param limits the bounds

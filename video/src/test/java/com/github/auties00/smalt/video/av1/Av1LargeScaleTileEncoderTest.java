@@ -282,8 +282,28 @@ class Av1LargeScaleTileEncoderTest {
     }
 
     @Test
+    @DisplayName("a tile beyond the 64 KiB of a list entry is CapacityExceeded, and the encoder goes on")
+    void tileTooLarge() throws Exception {
+        var options = Av1EncoderOptions.forIntraOnly(100).toBuilder().pictureFormat(ChromaFormat.YUV444, 8).build();
+        var flat = YuvPicture.allocate(256, 256, ChromaFormat.YUV444, false, options.color());
+        var noise = YuvPicture.allocate(256, 256, ChromaFormat.YUV444, false, options.color());
+        var random = new java.util.SplittableRandom(5);
+        for (var plane : List.of(noise.y(), noise.u(), noise.v())) {
+            random.nextBytes(plane);
+        }
+        try (var encoder = new Av1LargeScaleTileEncoder(256, 256, options);
+             var plain = new Av1LargeScaleTileEncoder(256, 256, options)) {
+            assertArrayEquals(plain.encodeAnchor(flat).data(), encoder.encodeAnchor(flat).data());
+            assertThrows(MediaException.CapacityExceeded.class, () -> encoder.encodeTileList(1, 1,
+                    List.of(new Av1LargeScaleTileEncoder.Tile(noise, 0, 0, 0))));
+            var tiles = List.of(new Av1LargeScaleTileEncoder.Tile(flat, 0, 0, 0));
+            assertArrayEquals(plain.encodeTileList(1, 1, tiles).data(), encoder.encodeTileList(1, 1, tiles).data());
+        }
+    }
+
+    @Test
     @DisplayName("rejects tile layouts of unequal tiles, missing anchors and out-of-range tile lists")
-    void rejections() throws IOException, MediaException.LimitExceeded, InterruptedException {
+    void rejections() throws Exception {
         var options = Av1EncoderOptions.forIntraOnly(70).toBuilder().tileColumnsLog2(2).tileRowsLog2(1).build();
         assertThrows(IllegalArgumentException.class, () -> new Av1LargeScaleTileEncoder(WIDTH + 8, HEIGHT, options));
         assertThrows(IllegalArgumentException.class,

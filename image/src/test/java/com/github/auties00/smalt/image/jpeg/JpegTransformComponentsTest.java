@@ -73,7 +73,7 @@ class JpegTransformComponentsTest {
 
     private static final int[] ONES_6 = {1, 1, 1, 1, 1, 1};
 
-    private static List<Source> sources() throws MediaException.Malformed {
+    private static List<Source> sources() throws MediaException.Malformed, MediaException.CapacityExceeded {
         var sources = new ArrayList<Source>();
         sources.add(new Source("2 components 2x2,1x1 48x32",
                 ComponentFrames.write(48, 32, new int[]{2, 1}, new int[]{2, 1}, 1, Scans.INTERLEAVED), true));
@@ -364,7 +364,7 @@ class JpegTransformComponentsTest {
     @Nested
     @DisplayName("decoded component planes")
     class Planes {
-        static Stream<Arguments> cases() throws MediaException.Malformed {
+        static Stream<Arguments> cases() throws MediaException.Malformed, MediaException.CapacityExceeded {
             var list = new ArrayList<Arguments>();
             for (var source : sources()) {
                 if (source.perfect()) {
@@ -430,7 +430,8 @@ class JpegTransformComponentsTest {
     }
 
     // jpegtran writes frames of at most four components whose MCU holds at most ten blocks
-    private static Map<String, byte[]> jpegtranSources() throws MediaException.Malformed {
+    private static Map<String, byte[]> jpegtranSources()
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var sources = new LinkedHashMap<String, byte[]>();
         sources.put("2 components 2x2,1x1 45x29",
                 ComponentFrames.write(45, 29, new int[]{2, 1}, new int[]{2, 1}, 2, Scans.INTERLEAVED));
@@ -483,7 +484,7 @@ class JpegTransformComponentsTest {
             List.of("-grayscale"),
             List.of("-copy", "none", "-rotate", "180"));
 
-    static Stream<Arguments> jpegtranPairs() throws MediaException.Malformed {
+    static Stream<Arguments> jpegtranPairs() throws MediaException.Malformed, MediaException.CapacityExceeded {
         var list = new ArrayList<Arguments>();
         for (var entry : jpegtranSources().entrySet()) {
             for (var switches : SWITCHES) {
@@ -520,7 +521,7 @@ class JpegTransformComponentsTest {
     }
 
     // YCbCr frames whose MCU is over ten blocks: jpegtran refuses to write them, but djpeg reads them
-    static Stream<Arguments> djpegCases() throws MediaException.Malformed {
+    static Stream<Arguments> djpegCases() throws MediaException.Malformed, MediaException.CapacityExceeded {
         var sources = new LinkedHashMap<String, byte[]>();
         sources.put("YCbCr 4x2,2x2,1x1 64x32", sources().get(10).jpeg());
         sources.put("YCbCr 4x2,2x2,1x1 61x27 progressive", ComponentFrames.write(61, 27, new int[]{4, 2, 1},
@@ -632,7 +633,7 @@ class JpegTransformComponentsTest {
 
         @Test
         @DisplayName("a grayscale conversion, an imperfect transform under perfect and a crop outside are rejected")
-        void rejects() throws MediaException.Malformed {
+        void rejects() throws MediaException.Malformed, MediaException.CapacityExceeded {
             var five = sources().get(6).jpeg();
             assertThrows(MediaException.Unsupported.class, () -> JpegTransforms.grayscale(MediaSource.of(five)));
             assertThrows(MediaException.Unsupported.class, () -> transform(five,
@@ -789,7 +790,8 @@ class JpegTransformComponentsTest {
     class Robustness {
         @Test
         @DisplayName("mutated and truncated sources transform to decodable files or raise MediaException")
-        void mutations() throws IOException, MediaException.Malformed, InterruptedException {
+        void mutations()
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
             var seeds = new ArrayList<byte[]>();
             for (var index : List.of(3, 6, 7, 9)) {
                 seeds.add(sources().get(index).jpeg());

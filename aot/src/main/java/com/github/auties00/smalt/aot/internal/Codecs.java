@@ -88,19 +88,20 @@ final class Codecs {
     }
 
     static <X extends Exception> void encode(VideoEncoder encoder, VideoFrame frame,
-                                             CheckedConsumer<? super Packet, X> output) throws X, InterruptedException {
+                                             CheckedConsumer<? super Packet, X> output)
+            throws X, MediaException, InterruptedException {
         encoder.encode(frame);
         drain(encoder, output);
     }
 
     static <X extends Exception> void finish(VideoEncoder encoder, CheckedConsumer<? super Packet, X> output)
-            throws X, InterruptedException {
+            throws X, MediaException, InterruptedException {
         encoder.finish();
         drain(encoder, output);
     }
 
     private static <X extends Exception> void drain(VideoEncoder encoder, CheckedConsumer<? super Packet, X> output)
-            throws X, InterruptedException {
+            throws X, MediaException, InterruptedException {
         for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
             output.accept(packet);
         }

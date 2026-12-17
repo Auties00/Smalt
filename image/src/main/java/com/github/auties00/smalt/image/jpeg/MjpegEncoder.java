@@ -202,16 +202,19 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if the coded frame, two images for an interlaced one, exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         packets.add(encodeFrame(frame));
     }
 
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         return packets.poll();
     }
@@ -224,9 +227,13 @@ public final class MjpegEncoder implements VideoEncoder {
      * timestamp
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if the coded frame, two images for an interlaced one, exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeFrame(VideoFrame frame) throws InterruptedException {
+    public Packet encodeFrame(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
@@ -281,10 +288,11 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * <p>No frame is ever held back, so this completes no packet.
      *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
     }
 
@@ -295,17 +303,14 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param quality the quality, from 0 to 100
      * @param app0 the {@code APP0} payload, or {@code null} for the JFIF one
      * @return the image
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the image exceeds the largest array
      * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeImage(Picture picture, int quality, byte[] app0) throws InterruptedException {
-        try {
-            return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
-                    options.restartInterval(), app0, options.huffmanTables(), options.threads());
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
-        } catch (MediaException.CapacityExceeded exception) {
-            throw EncoderInput.oversized(exception);
-        }
+    private byte[] encodeImage(Picture picture, int quality, byte[] app0)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
+                options.restartInterval(), app0, options.huffmanTables(), options.threads());
     }
 
     /**
@@ -315,14 +320,15 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param picture the frame to split into fields
      * @param quality the quality, from 0 to 100
      * @return the two images, concatenated
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.CapacityExceeded if the two images exceed the largest array
      * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeFields(Picture picture, int quality) throws InterruptedException {
+    private byte[] encodeFields(Picture picture, int quality)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Picture source;
         try {
             source = picture instanceof ChannelPicture channels ? ImageOps.toRgba(channels) : picture;
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }
@@ -331,6 +337,7 @@ public final class MjpegEncoder implements VideoEncoder {
         var second = encodeImage(field(source, topFirst), quality, avi1[1]);
         writeSize(first);
         writeSize(second);
+        LimitChecks.checkCapacity((long) first.length + second.length, "coded frame");
         var data = new byte[first.length + second.length];
         System.arraycopy(first, 0, data, 0, first.length);
         System.arraycopy(second, 0, data, first.length, second.length);

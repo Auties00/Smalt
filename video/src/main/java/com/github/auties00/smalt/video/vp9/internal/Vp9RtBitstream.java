@@ -2,6 +2,8 @@
    authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.video.vp9.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
@@ -262,10 +264,13 @@ final class Vp9RtBitstream {
      * @param data the bytes
      * @param off the index of the first byte
      * @param len the number of bytes
+     * @throws MediaException.CapacityExceeded if the packet exceeds the largest Java array
      */
-    private void append(byte[] data, int off, int len) {
-        if (outSize + len > out.length) {
-            out = Arrays.copyOf(out, Math.max(out.length * 2, outSize + len));
+    private void append(byte[] data, int off, int len) throws MediaException.CapacityExceeded {
+        if (len > out.length - outSize) {
+            var needed = (long) outSize + len;
+            LimitChecks.checkCapacity(needed, "vp9 frame");
+            out = Arrays.copyOf(out, (int) Math.max(needed, Math.min(out.length * 2L, LimitChecks.MAX_ARRAY_BYTES)));
         }
         System.arraycopy(data, off, out, outSize, len);
         outSize += len;
@@ -275,8 +280,9 @@ final class Vp9RtBitstream {
      * Writes the coded frame ({@code vp9_pack_bitstream}).
      *
      * @return the packet size in bytes
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    int pack() {
+    int pack() throws MediaException.CapacityExceeded {
         outSize = 0;
         header.reset();
         writeUncompressedHeader();
@@ -831,7 +837,7 @@ final class Vp9RtBitstream {
      * <p>The above partition contexts are cleared once per frame: the tiles of a tile column
      * continue the contexts of the tile above it, as the decoder reads them.
      */
-    private void writeTiles() {
+    private void writeTiles() throws MediaException.CapacityExceeded {
         var tileCols = 1 << enc.log2TileCols;
         var tileRows = 1 << enc.log2TileRows;
         var aligned = (enc.miCols + 7) & ~7;
@@ -865,8 +871,9 @@ final class Vp9RtBitstream {
      *
      * @param w the stopped boolean encoder of the tile
      * @param last whether the tile is the frame's last
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void appendTile(Vp9BoolEncoder w, boolean last) {
+    private void appendTile(Vp9BoolEncoder w, boolean last) throws MediaException.CapacityExceeded {
         var size = w.size();
         if (!last) {
             sizeBytes[0] = (byte) (size >>> 24);
@@ -906,8 +913,9 @@ final class Vp9RtBitstream {
      *
      * @param tileCols the number of tile columns, above 1
      * @param tileRows the number of tile rows
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void writeTilesInParallel(int tileCols, int tileRows) {
+    private void writeTilesInParallel(int tileCols, int tileRows) throws MediaException.CapacityExceeded {
         if (tileWorkers.length < tileCols) {
             var grown = Arrays.copyOf(tileWorkers, tileCols);
             for (var i = tileWorkers.length; i < tileCols; i++) {

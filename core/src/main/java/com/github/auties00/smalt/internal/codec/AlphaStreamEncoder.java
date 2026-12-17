@@ -136,8 +136,9 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * @param packet a packet of the owning encoder
      * @return the packet with its alpha frame, or {@code packet} itself when it is hidden, its picture
      * was not pushed or the engine produced no frame
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    public Packet attach(Packet packet) throws InterruptedException {
+    public Packet attach(Packet packet) throws MediaException.CapacityExceeded, InterruptedException {
         if (packet.flags().contains(PacketFlag.DISCARD)) {
             return packet;
         }
@@ -184,11 +185,13 @@ public final class AlphaStreamEncoder implements AutoCloseable {
         engine.close();
     }
 
-    private void encode(Pending entry) throws InterruptedException {
+    private void encode(Pending entry) throws MediaException.CapacityExceeded, InterruptedException {
         var taken = false;
         try {
             engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false));
             taken = true;
+        } catch (MediaException.Unsupported exception) {
+            throw new AssertionError("the alpha picture has the color space the engine codes", exception);
         } finally {
             if (!taken) {
                 withdrawKeyframe.run();

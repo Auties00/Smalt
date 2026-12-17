@@ -355,10 +355,14 @@ public final class Vp9Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds 2 GiB, which ends a
+     * good-quality stream: the encoder cannot drop a picture others are predicted from
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (good == null) {
             encodeFrame(frame).ifPresent(packets::add);
             return;
@@ -395,7 +399,7 @@ public final class Vp9Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         return packets.poll();
     }
@@ -443,8 +447,9 @@ public final class Vp9Encoder implements VideoEncoder {
      * Counts a good-quality packet and queues it for {@link #poll()}.
      *
      * @param packet the loop's packet
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    private void complete(Vp9GoodEncoder.Packet packet) throws InterruptedException {
+    private void complete(Vp9GoodEncoder.Packet packet) throws MediaException.CapacityExceeded, InterruptedException {
         var delivered = state.delivered(packet.data(), new FrameClock.Timing(packet.pts(), packet.duration()),
                 packet.key());
         packets.add(alpha != null ? alpha.attach(delivered) : delivered);
@@ -466,9 +471,13 @@ public final class Vp9Encoder implements VideoEncoder {
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage
      * below the constant bitrate, whose lookahead holds pictures back; use
      * {@link #encode(VideoFrame)} and {@link #poll()} there
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
+    public Optional<Packet> encodeFrame(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
@@ -549,10 +558,12 @@ public final class Vp9Encoder implements VideoEncoder {
      * encoder stays usable, later pictures continuing the stream.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds 2 GiB, which ends a
+     * good-quality stream: the encoder cannot drop a picture others are predicted from
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         checkOpen();
         ParallelBands.checkStop();
         if (good == null) {

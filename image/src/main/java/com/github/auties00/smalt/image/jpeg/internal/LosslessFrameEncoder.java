@@ -142,8 +142,10 @@ final class LosslessFrameEncoder {
      * @param scans the scans: components, predictor as {@code ss} and point transform as {@code al}
      * @return the file
      * @throws IllegalArgumentException if the restart interval is not a whole number of MCU rows of a scan
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    byte[] write(CoefficientWriter.Header header, List<MarkerSegment> markers, List<CoefficientWriter.Scan> scans) {
+    byte[] write(CoefficientWriter.Header header, List<MarkerSegment> markers, List<CoefficientWriter.Scan> scans)
+            throws MediaException.CapacityExceeded {
         for (var scan : scans) {
             var perRow = scan.components().length == 1 ? layout.sampleWidth[scan.components()[0]] : layout.mcusWide();
             if (restartInterval % perRow != 0) {
@@ -196,8 +198,9 @@ final class LosslessFrameEncoder {
      * Writes the DAC segment of a scan's tables, with the default conditioning {@code L = 0} and {@code U = 1}.
      *
      * @param scan the scan to describe
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeConditioning(CoefficientWriter.Scan scan) {
+    private void writeConditioning(CoefficientWriter.Scan scan) throws MediaException.CapacityExceeded {
         var used = new boolean[16];
         var entries = 0;
         for (var c : scan.components()) {
@@ -220,8 +223,9 @@ final class LosslessFrameEncoder {
      * Writes the SOS segment of a scan.
      *
      * @param scan the scan to describe
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeScanHeader(CoefficientWriter.Scan scan) {
+    private void writeScanHeader(CoefficientWriter.Scan scan) throws MediaException.CapacityExceeded {
         out.writeMarker(0xDA);
         out.writeShort(6 + 2 * scan.components().length);
         out.writeByte(scan.components().length);
@@ -241,8 +245,10 @@ final class LosslessFrameEncoder {
      * @param counts the symbol counts of each table slot, filled when counting, or {@code null}
      * @param tables the Huffman tables by slot when coding with them, or {@code null} when counting or arithmetic
      * coding
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void code(CoefficientWriter.Scan scan, long[][] counts, HuffmanEncodingTable[] tables) {
+    private void code(CoefficientWriter.Scan scan, long[][] counts, HuffmanEncodingTable[] tables)
+            throws MediaException.CapacityExceeded {
         var members = scan.components();
         var count = members.length;
         var interleaved = count > 1;
@@ -374,8 +380,10 @@ final class LosslessFrameEncoder {
      * @param slot the table slot
      * @param counts the symbol counts when counting, or {@code null}
      * @param tables the tables when coding
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void huffman(int difference, int slot, long[][] counts, HuffmanEncodingTable[] tables) {
+    private void huffman(int difference, int slot, long[][] counts, HuffmanEncodingTable[] tables)
+            throws MediaException.CapacityExceeded {
         int magnitude;
         int bits;
         if ((difference & 0x8000) != 0) {

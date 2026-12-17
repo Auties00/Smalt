@@ -104,9 +104,11 @@ public final class Vp8FirstPass {
      * previous one by the nominal frame duration
      * @throws IllegalArgumentException if the picture size differs from the pass's or the
      * timestamp does not follow the previous one
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) throws InterruptedException {
+    public void add(VideoFrame frame) throws MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         var picture = frame.picture();
         if (picture.width() != width || picture.height() != height) {
@@ -141,8 +143,10 @@ public final class Vp8FirstPass {
      * @param picture the picture to measure
      * @return {@code picture} itself when it is in that representation already, otherwise a
      * converted copy, valid until the next call
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
      */
-    private YuvPicture toYuv420(Picture picture) {
+    private YuvPicture toYuv420(Picture picture) throws MediaException.Unsupported {
         if (picture instanceof YuvPicture yuv && yuv.chromaFormat() == ChromaFormat.YUV420
                 && yuv.color().range() == ColorRange.LIMITED) {
             var matrix = yuv.color().matrix().effective();
@@ -152,8 +156,6 @@ public final class Vp8FirstPass {
         }
         try {
             return converter.convert(picture);
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

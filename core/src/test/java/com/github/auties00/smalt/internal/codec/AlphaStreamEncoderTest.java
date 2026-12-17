@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Channel16Picture;
 import com.github.auties00.smalt.image.Channel8Picture;
 import com.github.auties00.smalt.image.ChannelFloatPicture;
@@ -145,7 +146,7 @@ class AlphaStreamEncoderTest {
     class Pairing {
         @Test
         @DisplayName("each shown packet carries the coded alpha plane of the picture pushed at its timestamp")
-        void attaches() throws InterruptedException {
+        void attaches() throws MediaException.CapacityExceeded, InterruptedException {
             var engine = new LumaEngine();
             var stream = new AlphaStreamEncoder(engine, () -> {
             }, ColorInfo.BT601_LIMITED);
@@ -168,7 +169,7 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("pictures whose packets never come (dropped frames) are skipped")
-        void dropped() throws InterruptedException {
+        void dropped() throws MediaException.CapacityExceeded, InterruptedException {
             var engine = new LumaEngine();
             var stream = new AlphaStreamEncoder(engine, () -> {
             }, ColorInfo.BT601_LIMITED);
@@ -182,7 +183,7 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("hidden packets, packets without a pushed picture and frames the engine drops get no alpha frame")
-        void untouched() throws InterruptedException {
+        void untouched() throws MediaException.CapacityExceeded, InterruptedException {
             var engine = new LumaEngine();
             var stream = new AlphaStreamEncoder(engine, () -> {
             }, ColorInfo.BT601_LIMITED);
@@ -204,7 +205,7 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("an engine packet of another picture's timestamp is never attached")
-        void otherTimestamp() throws InterruptedException {
+        void otherTimestamp() throws MediaException.CapacityExceeded, InterruptedException {
             var engine = new LumaEngine();
             engine.shift = -1;
             var stream = new AlphaStreamEncoder(engine, () -> {
@@ -217,7 +218,7 @@ class AlphaStreamEncoderTest {
 
         @Test
         @DisplayName("keeps the other side data of the packet")
-        void keepsSideData() throws InterruptedException {
+        void keepsSideData() throws MediaException.CapacityExceeded, InterruptedException {
             var stream = new AlphaStreamEncoder(new LumaEngine(), () -> {
             }, ColorInfo.BT601_LIMITED);
             stream.push(withAlpha(3), 0, 1);

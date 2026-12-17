@@ -36,13 +36,22 @@ import java.util.Optional;
  * and calling {@code finish} again goes on with the rest. An interrupt that arrives after the last check of a call
  * lets it complete with the interrupt status still set, so that the next call throws at its start.
  *
+ * <p>A call that fails with a {@link MediaException} has no effect either. {@link MediaException.Unsupported} is about
+ * the picture of that call, which was not taken: the caller may convert it
+ * ({@link com.github.auties00.smalt.image.ops.ImageOps}) or go on with the next one.
+ * {@link MediaException.CapacityExceeded} is about the coded form of a picture, whose size depends on its content, so
+ * no check ahead of the call finds it; few formats have a limit a real picture reaches (a partition of a VP8 frame
+ * holds 512 KiB or 16 MiB). When that picture is one an earlier call gave, which the encoder held back, the encoder
+ * drops it, the only effect of the failed call: the stream goes on without that frame, and the same call made again
+ * takes its input.
+ *
  * @implSpec
  * Implementations must accept pictures of exactly {@link #width()} by {@link #height()} pixels in
  * any {@link com.github.auties00.smalt.image.Picture} representation, converting color as
  * needed, and must not retain the frame after {@link #encode(VideoFrame)} returns unless they
  * copied it. They must check the interrupt status at the start of every method that declares
- * {@link InterruptedException} and at every unit of work, keep the effect of an interrupted call as described above,
- * and have no thread of theirs running for the call when they throw it.
+ * {@link InterruptedException} and at every unit of work, keep the effect of an interrupted or failed call as
+ * described above, and have no thread of theirs running for the call when they throw it.
  */
 public interface VideoEncoder extends AutoCloseable {
     /**
@@ -86,30 +95,33 @@ public interface VideoEncoder extends AutoCloseable {
      * Encodes one frame; {@link #poll()} then returns the packets that became complete.
      *
      * @param frame the next frame in presentation order
-     * @throws IllegalArgumentException if the picture size differs from the encoder's, or the picture has no form
-     * the encoder codes (ink separations, or a Y'CbCr matrix without fixed-point coefficients; convert it first
-     * with {@link com.github.auties00.smalt.image.ops.ImageOps}, which reports it as
-     * {@link MediaException.Unsupported})
+     * @throws IllegalArgumentException if the picture size differs from the encoder's
      * @throws IllegalStateException if {@link #finish()} ran and the encoder does not document that it goes on
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    void encode(VideoFrame frame) throws InterruptedException;
+    void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Returns the next packet that is complete, in decoding order.
      *
      * @return the packet, which the caller owns, or {@code null} when the encoder needs more frames
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    Packet poll() throws InterruptedException;
+    Packet poll() throws MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Ends the stream after the last frame: completes every packet the encoder still holds, which {@link #poll()} then
      * returns. An encoder may code the pictures it holds as they are polled, so poll until {@code null}.
      *
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    void finish() throws InterruptedException;
+    void finish() throws MediaException.CapacityExceeded, InterruptedException;
 
     /**
      * Requests that the next frame passed to {@link #encode(VideoFrame)} be coded as a

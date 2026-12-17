@@ -223,10 +223,13 @@ public final class HevcEncoder implements VideoEncoder {
      * {@link HevcEncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or the profile is a still picture profile and
      * the stream already holds its picture
+     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) throws InterruptedException {
+    public void encode(VideoFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         ParallelBands.checkStop();
         engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), frame.sideData(), packets::add);
@@ -239,10 +242,11 @@ public final class HevcEncoder implements VideoEncoder {
      * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
      * {@link #stats()} are those of the packet polled last.
      *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public Packet poll() throws InterruptedException {
+    public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         var packet = packets.poll();
         if (packet == null && finishing) {
@@ -259,10 +263,11 @@ public final class HevcEncoder implements VideoEncoder {
      * picture, one by one as they are polled. Without B pictures the encoder holds none. Later frames continue the
      * stream.
      *
+     * @throws MediaException.CapacityExceeded {@inheritDoc}
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws InterruptedException {
+    public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         finishing = engine.finish(packets::add);
     }

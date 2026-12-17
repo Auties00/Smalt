@@ -70,7 +70,8 @@ public class Vp8RtEncodeBenchmark {
     }
 
     @Benchmark
-    public Object encodeFrame() throws InterruptedException {
+    public Object encodeFrame()
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var period = 2 * frames.size() - 2;
         var phase = (int) (pts % period);
         var picture = frames.get(phase < frames.size() ? phase : period - phase);

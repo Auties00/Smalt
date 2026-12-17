@@ -136,8 +136,9 @@ final class InputConverter {
      * @param width the picture width
      * @param height the picture height
      * @param frame the destination
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      */
-    void convert(Picture picture, int width, int height, Frame frame) {
+    void convert(Picture picture, int width, int height, Frame frame) throws MediaException.Unsupported {
         try {
             switch (picture) {
                 case YuvPicture yuv -> convertYuv(yuv, width, height, frame);
@@ -148,8 +149,6 @@ final class InputConverter {
                 case Rgba16Picture high -> convertRgba(ImageOps.toEightBit(high), width, height, frame);
                 case ChannelPicture channels -> convertRgba(ImageOps.toRgba(channels), width, height, frame);
             }
-        } catch (MediaException.Unsupported exception) {
-            throw EncoderInput.unconvertible(exception);
         } catch (MediaException.CapacityExceeded exception) {
             throw EncoderInput.oversized(exception);
         }

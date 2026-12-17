@@ -1183,8 +1183,9 @@ final class FrameEncoder implements FilterTarget {
      * @param p the frame parameters
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    byte[] encode(Picture in, FrameParams p) throws InterruptedException {
+    byte[] encode(Picture in, FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         load(in);
         analyze(Integer.MAX_VALUE);
         return encode(p);
@@ -1459,8 +1460,9 @@ final class FrameEncoder implements FilterTarget {
      * @param p the frame parameters
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    byte[] encode(FrameParams p) throws InterruptedException {
+    byte[] encode(FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         var data = code(p);
         commit();
         return data;
@@ -1473,8 +1475,9 @@ final class FrameEncoder implements FilterTarget {
      * @param p the frame parameters
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      */
-    byte[] code(FrameParams p) throws InterruptedException {
+    byte[] code(FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         if (pending != null) {
             discard();
         }
@@ -1519,7 +1522,7 @@ final class FrameEncoder implements FilterTarget {
         }
     }
 
-    private byte[] codeFrame(FrameParams p) throws InterruptedException {
+    private byte[] codeFrame(FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         this.params = p;
         if (p.goodSpeed > 0) {
             if (speed.goodLevel != Math.clamp(p.goodSpeed, 2, 6)) {
@@ -1618,6 +1621,7 @@ final class FrameEncoder implements FilterTarget {
         }
         hdr.tilingUpdate = largest;
         hdr.tilingNBytes = ObuWriter.tileSizeBytes(maxSize);
+        ObuWriter.checkFrameSize(nTiles, sizes);
         if (hdr.refreshContext) {
             System.arraycopy(f.inCdf, 0, f.outCdf, 0, Cdf.SIZE);
             Cdf.update(f.outCdf, tiles[largest].ts.cdf, hdr.isKeyOrIntra());

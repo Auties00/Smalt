@@ -57,7 +57,7 @@ class Av1EncoderTwoPassTest {
     }
 
     static Av1FirstPassStatistics firstPass(List<YuvPicture> pictures, Av1EncoderOptions options)
-            throws InterruptedException {
+            throws MediaException.Unsupported, InterruptedException {
         var pass = new Av1FirstPass(WIDTH, HEIGHT, options);
         for (var p : pictures) {
             pass.analyze(p);

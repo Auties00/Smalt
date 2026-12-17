@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("VP9 API")
 class Vp9EncoderApiTest {
-    private static List<Packet> encode(int frames) throws MediaException.LimitExceeded, InterruptedException {
+    private static List<Packet> encode(int frames) throws Exception {
         var pictures = Vp9TestVideo.synthesize(64, 48, frames);
         var packets = new ArrayList<Packet>();
         try (var encoder = new Vp9Encoder(64, 48, Vp9EncoderOptions.forRealtime())) {
@@ -169,7 +169,7 @@ class Vp9EncoderApiTest {
 
         @Test
         @DisplayName("the statistics report the temporal layer of every frame and count the key frames")
-        void stats() throws MediaException.LimitExceeded, InterruptedException {
+        void stats() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 4);
             var options = Vp9EncoderOptions.forRealtime().toBuilder().temporalLayers(2).build();
             try (var encoder = new Vp9Encoder(64, 48, options)) {

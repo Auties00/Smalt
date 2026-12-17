@@ -265,9 +265,11 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * @param strides the row stride of each plane
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
      * @throws IllegalStateException if {@link #MAX_ANCHOR_FRAMES} anchor frames are coded
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
      * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encodeAnchor(short[][] planes, int[] strides) throws InterruptedException {
+    public byte[] encodeAnchor(short[][] planes, int[] strides)
+            throws MediaException.CapacityExceeded, InterruptedException {
         if (anchors.size() == MAX_ANCHOR_FRAMES) {
             throw new IllegalStateException("a light field holds at most " + MAX_ANCHOR_FRAMES + " anchor frames");
         }
@@ -321,10 +323,11 @@ public final class LargeScaleTileEngine implements AutoCloseable {
      * most the output frame's tiles; their indices are checked
      * @return the temporal unit: a temporal delimiter, the camera frame header OBU when it was not
      * written since the last anchor frame, and the tile list OBU
-     * @throws IllegalStateException if a coded tile exceeds {@link #MAX_TILE_BYTES}
+     * @throws MediaException.CapacityExceeded if a coded tile exceeds {@link #MAX_TILE_BYTES}
      * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) throws InterruptedException {
+    public byte[] encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles)
+            throws MediaException.CapacityExceeded, InterruptedException {
         var count = tiles.size();
         var coded = new byte[count][];
         var done = new boolean[count];
@@ -348,7 +351,7 @@ public final class LargeScaleTileEngine implements AutoCloseable {
                     if (!done[j] && other.camera() == tile.camera() && other.anchor() == tile.anchor()) {
                         coded[j] = frame.pendingTile(other.row() * tileCols + other.column());
                         if (coded[j].length > MAX_TILE_BYTES) {
-                            throw new IllegalStateException("the tile at row " + other.row() + ", column "
+                            throw new MediaException.CapacityExceeded("the tile at row " + other.row() + ", column "
                                     + other.column() + " codes to " + coded[j].length + " bytes, more than the "
                                     + MAX_TILE_BYTES + " of a tile list entry: code smaller tiles or at a lower "
                                     + "quality");

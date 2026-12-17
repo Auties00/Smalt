@@ -216,7 +216,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("the statistics count the frames and key frames and report the last quantizer index")
-        void stats() throws MediaException.LimitExceeded, InterruptedException {
+        void stats() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 3);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 for (var i = 0; i < pictures.size(); i++) {
@@ -287,7 +287,7 @@ class Av1EncoderApiTest {
 
         @Test
         @DisplayName("a frame whose timestamp does not follow the last one is rejected and leaves the clock")
-        void timestamps() throws MediaException.LimitExceeded, InterruptedException {
+        void timestamps() throws Exception {
             var pictures = Vp9TestVideo.synthesize(64, 48, 2);
             try (var encoder = new Av1Encoder(64, 48, Av1EncoderOptions.forRealtime())) {
                 encoder.encodeFrame(new VideoFrame(pictures.get(0), 3000, 3000, false));

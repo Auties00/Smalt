@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.h264.encoder.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.FrameSideData;
@@ -35,9 +36,11 @@ public interface EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or the
      * timestamp does not increase outside real-time mode
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
-    Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException;
+    Packet encode(Picture picture, long pts, long duration, FrameSideData side)
+            throws MediaException.Unsupported, InterruptedException;
 
     /**
      * Encodes the frames still held, one per call.

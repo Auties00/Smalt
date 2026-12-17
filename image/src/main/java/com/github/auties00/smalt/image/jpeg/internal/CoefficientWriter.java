@@ -336,10 +336,12 @@ final class CoefficientWriter {
      * @param ycbcr whether the components are YCbCr, which selects the progressive script
      * @return the file
      * @throws MediaException.Malformed if a coefficient is too large for the precision
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     byte[] write(Header header, List<MarkerSegment> markers, boolean progressive, boolean arithmetic,
-                 boolean optimize, boolean ycbcr) throws MediaException.Malformed, InterruptedException {
+                 boolean optimize, boolean ycbcr)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         var interleave = interleavable();
         var scans = progressive ? progressiveScript(components.length, ycbcr, interleave)
                 : sequentialScans(interleave);
@@ -375,10 +377,12 @@ final class CoefficientWriter {
      * 12-bit Huffman file, and meaningless for arithmetic coding
      * @return the file
      * @throws MediaException.Malformed if a coefficient is too large for the precision
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     byte[] write(Header header, List<MarkerSegment> markers, List<Scan> scans, boolean progressive,
-                 boolean arithmetic, boolean optimize) throws MediaException.Malformed, InterruptedException {
+                 boolean arithmetic, boolean optimize)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         this.arithmetic = arithmetic;
         if (arithmetic) {
             coder = new ArithmeticEncoder(out);
@@ -431,8 +435,10 @@ final class CoefficientWriter {
      * @param out the output
      * @param header the file header
      * @param markers the marker segments
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    static void writeFileHeader(JpegBitWriter out, Header header, List<MarkerSegment> markers) {
+    static void writeFileHeader(JpegBitWriter out, Header header, List<MarkerSegment> markers)
+            throws MediaException.CapacityExceeded {
         if (header.jfif()) {
             out.writeMarker(0xE0);
             out.writeShort(16);
@@ -581,8 +587,9 @@ final class CoefficientWriter {
      * Writes the DQT segments of the tables the components use and the SOF segment.
      *
      * @param progressive whether the file is progressive
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeFrameHeader(boolean progressive) {
+    private void writeFrameHeader(boolean progressive) throws MediaException.CapacityExceeded {
         var wide = false;
         for (var component : components) {
             var slot = component.quantSlot;
@@ -624,8 +631,9 @@ final class CoefficientWriter {
      * segment.
      *
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeScanHeader(Scan scan) throws MediaException.Malformed {
+    private void writeScanHeader(Scan scan) throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (arithmetic) {
             writeConditioning(scan);
         } else {
@@ -663,8 +671,9 @@ final class CoefficientWriter {
      * {@code U = 1} and {@code Kx = 5}.
      *
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeConditioning(Scan scan) {
+    private void writeConditioning(Scan scan) throws MediaException.CapacityExceeded {
         var dc = new boolean[16];
         var ac = new boolean[16];
         for (var index : scan.components) {
@@ -702,8 +711,10 @@ final class CoefficientWriter {
      *
      * @param slot the table slot
      * @param ac whether the table is an AC table
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void writeHuffmanTable(int slot, boolean ac) throws MediaException.Malformed {
+    private void writeHuffmanTable(int slot, boolean ac)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var sent = ac ? acSent : dcSent;
         if (sent[slot]) {
             return;
@@ -721,8 +732,10 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void gatherPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
+    private void gatherPass(Scan scan, boolean progressive)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         gather = true;
         for (var counts : dcCounts) {
             Arrays.fill(counts, 0);
@@ -779,8 +792,10 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void outputPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
+    private void outputPass(Scan scan, boolean progressive)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         if (arithmetic) {
             startArithmetic(scan, progressive);
             encodeScan(scan, progressive);
@@ -827,8 +842,10 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void encodeScan(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
+    private void encodeScan(Scan scan, boolean progressive)
+            throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Arrays.fill(lastDc, 0);
         eobRun = 0;
         bufferedBits = 0;
@@ -917,8 +934,10 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      * @param blocks the number of blocks in the MCU
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void encodeMcu(Scan scan, boolean progressive, int blocks) throws MediaException.Malformed {
+    private void encodeMcu(Scan scan, boolean progressive, int blocks)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (arithmetic) {
             encodeArithmeticMcu(scan, progressive, blocks);
             return;
@@ -975,8 +994,10 @@ final class CoefficientWriter {
      * @param scan the scan being written
      * @param progressive whether the file is progressive
      * @param blocks the number of blocks in the MCU
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void encodeArithmeticMcu(Scan scan, boolean progressive, int blocks) throws MediaException.Malformed {
+    private void encodeArithmeticMcu(Scan scan, boolean progressive, int blocks)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (restartInterval != 0) {
             if (restartsToGo == 0) {
                 coder.finish();
@@ -1016,8 +1037,9 @@ final class CoefficientWriter {
      * @param value the DC value, after the point transform
      * @param slot the table slot
      * @param member the component's position in the scan
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void arithmeticDc(int value, int slot, int member) {
+    private void arithmeticDc(int value, int slot, int member) throws MediaException.CapacityExceeded {
         var stats = dcStats[slot];
         var s0 = dcContext[member];
         var difference = value - lastDc[member];
@@ -1047,9 +1069,10 @@ final class CoefficientWriter {
      * @param ss the first coefficient of the band
      * @param se the last coefficient of the band
      * @param al the point transform
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
     private void arithmeticAc(short[] data, int base, int slot, int ss, int se, int al)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var stats = acStats[slot];
         var end = se;
         for (; end > 0; end--) {
@@ -1093,8 +1116,10 @@ final class CoefficientWriter {
      * @param base the index of the block's first coefficient
      * @param slot the AC table slot
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void arithmeticAcRefine(short[] data, int base, int slot, Scan scan) {
+    private void arithmeticAcRefine(short[] data, int base, int slot, Scan scan)
+            throws MediaException.CapacityExceeded {
         var stats = acStats[slot];
         var end = scan.se;
         for (; end > 0; end--) {
@@ -1153,9 +1178,10 @@ final class CoefficientWriter {
      * @param base the index of the block's first coefficient
      * @param component the block's component
      * @param member the component's position in the scan
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
     private void sequentialBlock(short[] data, int base, Component component, int member)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var difference = data[base] - lastDc[member];
         lastDc[member] = data[base];
         var magnitude = Math.abs(difference);
@@ -1200,9 +1226,10 @@ final class CoefficientWriter {
      * @param component the block's component
      * @param member the component's position in the scan
      * @param al the point transform
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
     private void dcFirst(short[] data, int base, Component component, int member, int al)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var shifted = data[base] >> al;
         var difference = shifted - lastDc[member];
         lastDc[member] = shifted;
@@ -1222,8 +1249,10 @@ final class CoefficientWriter {
      * @param data the coefficient array
      * @param base the index of the block's first coefficient
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void acFirst(short[] data, int base, Scan scan) throws MediaException.Malformed {
+    private void acFirst(short[] data, int base, Scan scan)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var table = components[scan.components[0]].acTable;
         var run = 0;
         var pendingEob = true;
@@ -1267,8 +1296,10 @@ final class CoefficientWriter {
      * @param data the coefficient array
      * @param base the index of the block's first coefficient
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void acRefine(short[] data, int base, Scan scan) throws MediaException.Malformed {
+    private void acRefine(short[] data, int base, Scan scan)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         var table = components[scan.components[0]].acTable;
         var length = scan.se - scan.ss + 1;
         var magnitudes = new int[length];
@@ -1322,8 +1353,9 @@ final class CoefficientWriter {
      * Codes or counts the pending end-of-band run, then writes the correction bits held with it.
      *
      * @param scan the scan being written
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emitEobRun(Scan scan) throws MediaException.Malformed {
+    private void emitEobRun(Scan scan) throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (eobRun <= 0) {
             return;
         }
@@ -1345,8 +1377,9 @@ final class CoefficientWriter {
      *
      * @param start the index of the first bit
      * @param count the number of bits
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emitBuffered(int start, int count) {
+    private void emitBuffered(int start, int count) throws MediaException.CapacityExceeded {
         if (gather) {
             return;
         }
@@ -1360,8 +1393,9 @@ final class CoefficientWriter {
      *
      * @param slot the table slot
      * @param symbol the Huffman symbol
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emitDc(int slot, int symbol) throws MediaException.Malformed {
+    private void emitDc(int slot, int symbol) throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (gather) {
             dcCounts[slot][symbol]++;
             return;
@@ -1379,8 +1413,9 @@ final class CoefficientWriter {
      *
      * @param slot the table slot
      * @param symbol the Huffman symbol
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emitAc(int slot, int symbol) throws MediaException.Malformed {
+    private void emitAc(int slot, int symbol) throws MediaException.Malformed, MediaException.CapacityExceeded {
         if (gather) {
             acCounts[slot][symbol]++;
             return;
@@ -1398,8 +1433,9 @@ final class CoefficientWriter {
      *
      * @param value the bits, right-aligned, no bit set above {@code length}
      * @param length the number of bits
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emitBits(int value, int length) {
+    private void emitBits(int value, int length) throws MediaException.CapacityExceeded {
         if (!gather) {
             out.put(value, length);
         }

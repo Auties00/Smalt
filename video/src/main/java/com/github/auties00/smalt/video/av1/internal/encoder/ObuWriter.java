@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.video.av1.internal.FrameHeader;
 import com.github.auties00.smalt.video.av1.internal.Obu;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
@@ -35,6 +37,11 @@ final class ObuWriter {
      * The largest tile area, in 64x64 superblocks ({@code MAX_TILE_AREA_SB}).
      */
     private static final int MAX_TILE_AREA_SB = 4096 * 2304 >> 12;
+
+    /**
+     * More bytes than the headers of a temporal unit take beside its tiles.
+     */
+    private static final int HEADERS_ROOM = 1 << 16;
 
     /**
      * The scratch writer for header payloads.
@@ -142,6 +149,21 @@ final class ObuWriter {
             }
             out.write(data[i], 0, sizes[i]);
         }
+    }
+
+    /**
+     * Checks that a frame's tiles, with room for its headers, fit one Java array.
+     *
+     * @param nTiles the number of tiles
+     * @param sizes the coded sizes of the tiles
+     * @throws MediaException.CapacityExceeded if they do not
+     */
+    static void checkFrameSize(int nTiles, int[] sizes) throws MediaException.CapacityExceeded {
+        var bytes = (long) HEADERS_ROOM + 4L * nTiles;
+        for (var i = 0; i < nTiles; i++) {
+            bytes += sizes[i];
+        }
+        LimitChecks.checkCapacity(bytes, "av1 frame");
     }
 
     /**

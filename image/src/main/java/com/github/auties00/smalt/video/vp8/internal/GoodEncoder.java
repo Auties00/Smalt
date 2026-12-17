@@ -5,7 +5,6 @@ package com.github.auties00.smalt.video.vp8.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.SavedElements;
-import com.github.auties00.smalt.internal.function.CheckedConsumer;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
 import java.util.ArrayDeque;
@@ -83,6 +82,22 @@ public final class GoodEncoder {
      * @param qindex the frame's quantizer index
      */
     public record Packet(byte[] data, long pts, long duration, boolean key, boolean hidden, int qindex) {
+    }
+
+    /**
+     * Receives the coded frames.
+     */
+    @FunctionalInterface
+    public interface Output {
+        /**
+         * Takes a coded frame.
+         *
+         * @param packet the frame
+         * @throws MediaException.CapacityExceeded if the alpha frame that belongs to it exceeds a limit of the
+         * bitstream
+         * @throws InterruptedException if the thread is interrupted
+         */
+        void accept(Packet packet) throws MediaException.CapacityExceeded, InterruptedException;
     }
 
     /**
@@ -196,6 +211,16 @@ public final class GoodEncoder {
      */
     private boolean lastKey;
 
+    /**
+     * Whether the frame coded last, or being coded, is an alternate reference.
+     */
+    private boolean codingAltRef;
+
+    /**
+     * Whether a picture the caller wanted as a key frame was dropped, so the next one is a key frame.
+     */
+    private boolean keyOwed;
+
     private final GoodRateControl savedRc;
 
     private final SavedElements<Source> savedQueue = new SavedElements<>();
@@ -209,6 +234,8 @@ public final class GoodEncoder {
     private int savedLastQindex;
 
     private boolean savedLastKey;
+
+    private boolean savedKeyOwed;
 
     /**
      * Creates the loop of a picture size.
@@ -305,6 +332,7 @@ public final class GoodEncoder {
         savedPushed = pushed;
         savedLastQindex = lastQindex;
         savedLastKey = lastKey;
+        savedKeyOwed = keyOwed;
     }
 
     /**
@@ -320,6 +348,23 @@ public final class GoodEncoder {
         pushed = savedPushed;
         lastQindex = savedLastQindex;
         lastKey = savedLastKey;
+        keyOwed = savedKeyOwed;
+    }
+
+    /**
+     * Gives up the frame whose coding failed, once {@link #restore()} took the failed step back, so that the next step
+     * does not fail on it again: an alternate reference is not coded, and a held picture leaves the lookahead. Without
+     * a lookahead the failed picture is the one of the failed call, which was not taken.
+     */
+    public void dropUncodable() {
+        if (codingAltRef) {
+            rc.cancelAltRef();
+        } else if (!queue.isEmpty()) {
+            var source = queue.removeFirst();
+            free.add(source.picture());
+            keyOwed |= source.forceKey();
+            rc.skipFrame(showIdx++);
+        }
     }
 
     /**
@@ -337,7 +382,7 @@ public final class GoodEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public void encode(YuvPicture picture, long pts, long duration, long durationTicks, boolean forceKey,
-                       CheckedConsumer<Packet, InterruptedException> output)
+                       Output output)
                                throws MediaException.CapacityExceeded, InterruptedException {
         if (twoPass && pushed >= settings.firstPassFrames()) {
             throw new IllegalStateException("the first pass analyzed " + settings.firstPassFrames()
@@ -420,7 +465,7 @@ public final class GoodEncoder {
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a limit of the bitstream
      * @throws InterruptedException if the thread is interrupted
      */
-    public boolean finishNext(CheckedConsumer<Packet, InterruptedException> output)
+    public boolean finishNext(Output output)
             throws MediaException.CapacityExceeded, InterruptedException {
         rc.finishStats();
         if (queue.isEmpty()) {
@@ -435,7 +480,7 @@ public final class GoodEncoder {
      *
      * @param output the receiver of the packets
      */
-    private void codeNext(CheckedConsumer<Packet, InterruptedException> output)
+    private void codeNext(Output output)
             throws MediaException.CapacityExceeded, InterruptedException {
         if (rc.nextIsArf()) {
             var offset = rc.arfSourceOffset();
@@ -445,13 +490,15 @@ public final class GoodEncoder {
             }
             rc.cancelAltRef();
         }
+        codingAltRef = false;
         var source = queue.removeFirst();
-        rc.beginFrame(showIdx, source.forceKey());
+        rc.beginFrame(showIdx, source.forceKey() || keyOwed);
         var key = rc.keyFrame();
         var data = codeFrame(source.picture(), true);
         showIdx++;
         free.add(source.picture());
         lastKey = key;
+        keyOwed = false;
         output.accept(new Packet(data, source.pts(), source.duration(), key, false, lastQindex));
     }
 
@@ -462,8 +509,9 @@ public final class GoodEncoder {
      * @param offset the distance
      * @param output the receiver of the packets
      */
-    private void codeAltRef(int offset, CheckedConsumer<Packet, InterruptedException> output)
+    private void codeAltRef(int offset, Output output)
             throws MediaException.CapacityExceeded, InterruptedException {
+        codingAltRef = true;
         rc.beginAltRef(showIdx + offset);
         var picture = queued(offset);
         if (settings.filterFrames() > 0) {

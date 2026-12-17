@@ -1009,9 +1009,11 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or
      * the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
+    public Packet encode(Picture picture, long pts, long duration, FrameSideData side)
+            throws MediaException.Unsupported, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             checkpoint.save();
             var completed = false;
@@ -1039,10 +1041,11 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or,
      * outside real-time mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
      * @throws InterruptedException if the thread is interrupted
      */
     private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
-            throws InterruptedException {
+            throws MediaException.Unsupported, InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }

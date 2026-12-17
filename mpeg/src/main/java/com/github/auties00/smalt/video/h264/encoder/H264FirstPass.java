@@ -73,9 +73,11 @@ public final class H264FirstPass {
      * @throws IllegalArgumentException if the picture size differs from the pass's or the timestamp does not
      * increase
      * @throws IllegalStateException if {@link #finish()} ended the pass
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink
+     * separations or Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) throws InterruptedException {
+    public void add(VideoFrame frame) throws MediaException.Unsupported, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         if (stats != null) {
             throw new IllegalStateException("the first pass is finished");

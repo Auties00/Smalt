@@ -302,7 +302,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("requestKeyframe makes the next frame a key frame, from any thread")
-        void requested() throws MediaException.LimitExceeded, InterruptedException {
+        void requested() throws Exception {
             var frames = Vp9TestVideo.synthesize(64, 64, 12);
             try (var encoder = config(64, 64, 100_000).encoder()) {
                 for (var i = 0; i < frames.size(); i++) {
@@ -319,7 +319,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("a request racing with an encode is taken by that frame or the next one")
-        void racingRequest() throws MediaException.LimitExceeded, InterruptedException {
+        void racingRequest() throws Exception {
             var frames = Vp9TestVideo.synthesize(64, 64, 2);
             try (var encoder = config(64, 64, 100_000).encoder()) {
                 var pts = 0L;
@@ -678,7 +678,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("wrong sizes, decreasing timestamps, illegal reconfigurations and closed encoders are rejected")
-        void misuse() throws MediaException.LimitExceeded, InterruptedException {
+        void misuse() throws Exception {
             var frame = Vp9TestVideo.synthesize(64, 48, 1).getFirst();
             var encoder = config(64, 48, 100_000).encoder();
             assertThrows(IllegalArgumentException.class, () -> encoder.encodeFrame(
@@ -705,7 +705,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("missing, jittering and jumping timestamps still code every frame")
-        void timestamps() throws MediaException.LimitExceeded, InterruptedException {
+        void timestamps() throws Exception {
             var frames = Vp9TestVideo.synthesize(96, 64, 30);
             var random = new Random(7);
             try (var encoder = Vp9Setup.realtime(96, 64, new Rational(30, 1), 100_000).encoder()) {
@@ -785,7 +785,7 @@ class Vp9VideoEncoderTest {
 
         @Test
         @DisplayName("the widest and tallest pictures encode")
-        void extremeSizes() throws MediaException.LimitExceeded, InterruptedException {
+        void extremeSizes() throws Exception {
             for (var size : new int[][]{{16384, 2}, {2, 16384}}) {
                 var picture = YuvPicture.allocate(size[0], size[1], ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
                 Arrays.fill(picture.y(), (byte) 77);

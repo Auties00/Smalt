@@ -2,6 +2,8 @@
    2015-2022, D. R. Commander; IJG License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jpeg.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
+
 import java.util.Arrays;
 
 /**
@@ -113,7 +115,7 @@ final class ArithmeticEncoder {
      * is then byte-aligned, ready for a marker. The registers must be {@link #reset()} before the next
      * decision.
      */
-    void finish() {
+    void finish() throws MediaException.CapacityExceeded {
         var temp = (a - 1 + c) & 0xFFFF0000L;
         if (temp < c) {
             c = temp + 0x8000L;
@@ -167,8 +169,9 @@ final class ArithmeticEncoder {
      * @param stats the statistics bins
      * @param index the bin
      * @param value the decision, 0 or 1
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    void encode(byte[] stats, int index, int value) {
+    void encode(byte[] stats, int index, int value) throws MediaException.CapacityExceeded {
         var sv = stats[index] & 0xFF;
         var state = (sv & 0x7F) << 2;
         long qe = STATES[state];
@@ -236,15 +239,16 @@ final class ArithmeticEncoder {
      * Codes one decision with the fixed probability estimate of 0.5.
      *
      * @param value the decision, 0 or 1
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    void encodeFixed(int value) {
+    void encodeFixed(int value) throws MediaException.CapacityExceeded {
         encode(fixedBin, 0, value);
     }
 
     /**
      * Writes the pending zero bytes.
      */
-    private void emitZeros() {
+    private void emitZeros() throws MediaException.CapacityExceeded {
         while (zc > 0) {
             out.writeByte(0);
             zc--;
@@ -255,8 +259,9 @@ final class ArithmeticEncoder {
      * Writes one byte.
      *
      * @param value the byte
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    private void emit(int value) {
+    private void emit(int value) throws MediaException.CapacityExceeded {
         out.writeByte(value);
     }
 
@@ -270,8 +275,9 @@ final class ArithmeticEncoder {
      * @param value the nonzero value
      * @return the magnitude category {@code m}: 0 for {@code |value| == 1}, otherwise the largest power of
      * two not above {@code |value| - 1}
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    int encodeDcMagnitude(byte[] stats, int s0, int x1, int value) {
+    int encodeDcMagnitude(byte[] stats, int s0, int x1, int value) throws MediaException.CapacityExceeded {
         int st;
         var v = value;
         if (v > 0) {
@@ -311,8 +317,9 @@ final class ArithmeticEncoder {
      * @param k the zigzag index of the coefficient
      * @param kx the conditioning bound {@code Kx}
      * @param magnitude the magnitude, at least 1
+     * @throws MediaException.CapacityExceeded if the output exceeds the largest Java array
      */
-    void encodeAcMagnitude(byte[] stats, int st, int k, int kx, int magnitude) {
+    void encodeAcMagnitude(byte[] stats, int st, int k, int kx, int magnitude) throws MediaException.CapacityExceeded {
         var v = magnitude;
         var m = 0;
         if ((v -= 1) != 0) {
