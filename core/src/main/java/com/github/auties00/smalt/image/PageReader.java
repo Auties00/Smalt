@@ -14,17 +14,17 @@ import java.util.List;
  * {@link #pageCount()} is known when the reader opens, and {@link #read(int)} decodes any page,
  * any number of times, in any order. An image whose format holds a single image has one page.
  *
- * <p>An interrupt ends a reader, as it ends every other Smalt reader: after a call that throws
- * {@link InterruptedException}, every later {@link #probe(int)} and {@link #read(int)} throws
- * {@link IllegalStateException}, and the caller closes the reader and opens the source again.
+ * <p>A call that ends with {@link InterruptedException} had no effect: made again it returns what it would have
+ * returned without the interrupt, and so does any other call. A page that fails with {@link IOException} or
+ * {@link MediaException} does not keep the others from being read.
  *
  * <p>A reader is not thread-safe.
  *
  * @implSpec
  * Implementations must check every page against their limits before allocating it, must count
  * pages against the frame limit when opening, and must raise {@link MediaException.Malformed} for
- * a corrupt page. Once a call ended with {@link InterruptedException}, they must reject every later
- * {@link #probe(int)} and {@link #read(int)} with {@link IllegalStateException}.
+ * a corrupt page. A call that ends with {@link InterruptedException} must leave the reader as it was: an
+ * implementation waits before it changes anything, or takes its changes back.
  */
 public interface PageReader extends AutoCloseable {
     /**

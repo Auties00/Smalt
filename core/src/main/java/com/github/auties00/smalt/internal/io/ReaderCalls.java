@@ -141,6 +141,26 @@ public final class ReaderCalls<S extends ReaderState<S>> {
      * @throws InterruptedException if the thread is interrupted or the call throws it
      */
     public <X extends Exception> void seek(Action<X> call) throws IOException, X, InterruptedException {
+        drive(call, true);
+    }
+
+    /**
+     * Runs a call that moves the reader and the readers it drives, and that an interrupt takes back for all of them. Any
+     * other failure leaves each of them where it is, unlike {@link #seek}.
+     *
+     * @param <X> the checked exception of the call other than those of its source
+     * @param call what the reader does
+     * @throws IOException if the call throws it
+     * @throws X if the call throws it
+     * @throws InterruptedException if the thread is interrupted or the call throws it; every reader is then as it was
+     */
+    public <X extends Exception> void seekUnlessInterrupted(Action<X> call) throws IOException, X,
+            InterruptedException {
+        drive(call, false);
+    }
+
+    private <X extends Exception> void drive(Action<X> call, boolean everyFailure) throws IOException, X,
+            InterruptedException {
         if (running) {
             call.run();
             return;
@@ -149,24 +169,27 @@ public final class ReaderCalls<S extends ReaderState<S>> {
         var outer = UNDO.get();
         var undo = new Undo();
         UNDO.set(undo);
-        var done = false;
+        var undone = everyFailure;
         try {
             call.run();
-            done = true;
+            undone = false;
+        } catch (InterruptedException exception) {
+            undone = true;
+            throw exception;
         } finally {
             if (outer == null) {
                 UNDO.remove();
             } else {
                 UNDO.set(outer);
             }
-            if (!done) {
+            if (undone) {
                 undo.restore();
             } else if (outer != null) {
                 outer.join(undo);
             } else {
                 undo.release();
             }
-            end(!done);
+            end(undone);
         }
     }
 

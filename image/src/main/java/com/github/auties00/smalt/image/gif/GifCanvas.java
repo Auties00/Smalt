@@ -119,7 +119,8 @@ final class GifCanvas {
     }
 
     /**
-     * Applies the pending disposal, then decodes an image and draws it.
+     * Decodes an image, then applies the pending disposal and draws it. An interrupted call leaves the canvas as it
+     * was.
      *
      * @param frame the image
      * @return {@code true} when every pixel of the image was decoded
@@ -130,8 +131,9 @@ final class GifCanvas {
      * @throws InterruptedException if the decoding was stopped
      */
     boolean draw(GifFrame frame) throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
-        var total = begin(frame);
+        var total = (long) frame.width * frame.height;
         if (total == 0) {
+            begin(frame);
             return true;
         }
         if (indices.length < total) {
@@ -140,6 +142,7 @@ final class GifCanvas {
         }
         var decoded = lzw.decode(frame.data, frame.dataLength, frame.minimumCodeSize, indices,
                 (int) total);
+        begin(frame);
         draw(frame, indices, decoded);
         return decoded == total;
     }
@@ -149,9 +152,8 @@ final class GifCanvas {
      * saving the rectangle it covers when its disposal restores the previous content.
      *
      * @param frame the image
-     * @return the number of pixels of the image, whose indices the LZW data should produce
      */
-    long begin(GifFrame frame) {
+    void begin(GifFrame frame) {
         if (pending) {
             dispose();
         }
@@ -166,7 +168,6 @@ final class GifCanvas {
         if (disposal == GifFrame.DISPOSE_PREVIOUS) {
             save();
         }
-        return (long) frame.width * frame.height;
     }
 
     /**

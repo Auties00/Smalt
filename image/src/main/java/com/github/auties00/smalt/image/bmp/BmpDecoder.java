@@ -25,9 +25,10 @@ import com.github.auties00.smalt.image.jpeg.JpegDecoder;
 import com.github.auties00.smalt.image.jpeg.internal.JpegProbe;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.PngDecoder;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.region.ImageRegions;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -320,7 +321,7 @@ public final class BmpDecoder {
         var entries = entries(input, options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
-            private final InterruptGuard guard = new InterruptGuard();
+            private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
             @Override
             public int pageCount() {
@@ -330,13 +331,13 @@ public final class BmpDecoder {
             @Override
             public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return guard.call(() -> info(input, BmpHeader.read(input, entry.start()), entries.size()));
+                return calls.call(() -> info(input, BmpHeader.read(input, entry.start()), entries.size()));
             }
 
             @Override
             public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return guard.call(() -> decodeBitmap(input, BmpHeader.read(input, entry.start()), full));
+                return calls.call(() -> decodeBitmap(input, BmpHeader.read(input, entry.start()), full));
             }
         };
     }

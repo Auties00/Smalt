@@ -771,18 +771,12 @@ public final class DemuxerAsserts {
          * gives from there on with uninterrupted runs.
          */
         private void checkInterrupts(boolean seekable) throws Exception {
-            try {
-                interruptedReads();
-                interruptedStream();
-                if (seekable) {
-                    for (var target : new long[]{presentationEnd() / 3, presentationEnd() * 2 / 3}) {
-                        seekAfterInterruptedRead(target);
-                        readAfterInterruptedSeek(target);
-                    }
-                }
-            } catch (IllegalStateException exception) {
-                if (!InterruptedReaders.isRefusal(exception)) {
-                    throw exception;
+            interruptedReads();
+            interruptedStream();
+            if (seekable) {
+                for (var target : new long[]{presentationEnd() / 3, presentationEnd() * 2 / 3}) {
+                    seekAfterInterruptedRead(target);
+                    readAfterInterruptedSeek(target);
                 }
             }
         }

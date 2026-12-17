@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.container;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.AnimationReader;
+import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.io.ReaderStates;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -125,6 +128,29 @@ class ReaderStatesTest {
             try {
                 ReaderStates.assertComplete(reader, NAMED.getOrDefault(name, Map.of()),
                         references.getOrDefault(name, Map.of()));
+            } catch (AssertionError | IllegalAccessException exception) {
+                problems.add(name + ": " + exception.getMessage());
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    @Test
+    @DisplayName("is saved and restored whole for animation and page readers too")
+    void images() throws IOException, URISyntaxException {
+        // a wrapper without a state of its own, and a frame that is already decoded
+        var none = Set.of("ImageRegions", "StillAnimationReader");
+        var place = "the delegate and the frame it has reached, a cache: a call whose frame lies elsewhere moves it";
+        var named = Map.of("SeekableAnimationReader", Map.of("delegate", place, "reached", place, "start", place,
+                "found", place, "failed", place, "ended", place));
+        var problems = new ArrayList<String>();
+        for (var reader : ReaderStates.implementations(Demuxer.class, AnimationReader.class, PageReader.class)) {
+            var name = reader.getSimpleName();
+            if (none.contains(name.isEmpty() ? reader.getEnclosingClass().getSimpleName() : name)) {
+                continue;
+            }
+            try {
+                ReaderStates.assertComplete(reader, named.getOrDefault(name, Map.of()), Map.of());
             } catch (AssertionError | IllegalAccessException exception) {
                 problems.add(name + ": " + exception.getMessage());
             }

@@ -8,6 +8,7 @@ import javax.sound.sampled.AudioFormat;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.Objects;
 
 /**
@@ -57,11 +58,6 @@ final class DecodingInputStream extends InputStream {
      * Whether the reader reached its end.
      */
     private boolean ended;
-
-    /**
-     * Whether an interrupt ended the reader.
-     */
-    private boolean interrupted;
 
     /**
      * Whether the stream is closed.
@@ -126,7 +122,18 @@ final class DecodingInputStream extends InputStream {
             return 0;
         }
         var done = 0;
-        while (done < length && fill()) {
+        while (done < length) {
+            try {
+                if (!fill()) {
+                    break;
+                }
+            } catch (InterruptedIOException exception) {
+                if (done == 0) {
+                    throw exception;
+                }
+                // the interrupt status is set: the bytes read so far are returned, and the next read reports it
+                return done;
+            }
             var count = Math.min(length - done, limit - position);
             System.arraycopy(block, position, buffer, offset + done, count);
             position += count;
@@ -168,9 +175,6 @@ final class DecodingInputStream extends InputStream {
             if (closed) {
                 throw new IOException("the stream is closed");
             }
-            if (interrupted) {
-                throw new IOException("an interrupt ended the stream");
-            }
             while (position == limit) {
                 if (ended) {
                     return false;
@@ -197,7 +201,7 @@ final class DecodingInputStream extends InputStream {
             }
             return true;
         } catch (InterruptedException exception) {
-            interrupted = true;
+            // the reader is where it was: the next read goes on
             throw Interruptions.restore(exception);
         }
     }

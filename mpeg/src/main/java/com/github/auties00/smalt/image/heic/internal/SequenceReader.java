@@ -12,7 +12,6 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.heif.HeifCanvas;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifGeometry;
@@ -21,6 +20,8 @@ import com.github.auties00.smalt.internal.heif.HeifPictures;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifSequence;
 import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
@@ -78,7 +79,7 @@ public final class SequenceReader implements AnimationReader {
     private static final Predicate<String> CODED = entry -> entry.equals("hvc1") || entry.equals("hev1")
             || entry.equals("avc1") || entry.equals("avc3");
 
-    private final InterruptGuard guard = new InterruptGuard();
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
      * The demuxer of the file.
@@ -89,6 +90,11 @@ public final class SequenceReader implements AnimationReader {
      * The color track.
      */
     private final VideoTrack colorTrack;
+
+    /**
+     * The alpha track, or {@code null} without one.
+     */
+    private final VideoTrack alphaTrack;
 
     /**
      * The color track's description from its sample entry.
@@ -116,21 +122,6 @@ public final class SequenceReader implements AnimationReader {
     private final MediaLimits limits;
 
     /**
-     * The samples of the color and alpha tracks, in track order.
-     */
-    private final HeifSequence samples;
-
-    /**
-     * The decoding lane of the color track.
-     */
-    private final Lane<ColorPicture> color;
-
-    /**
-     * The decoding lane of the alpha track, or {@code null}.
-     */
-    private final Lane<AlphaPicture> alpha;
-
-    /**
      * The canvas width.
      */
     private final int width;
@@ -155,22 +146,6 @@ public final class SequenceReader implements AnimationReader {
      * {@link Packet#NO_TIMESTAMP} until it is known.
      */
     private long colorBase = Packet.NO_TIMESTAMP;
-
-    /**
-     * The frame a seek decoded, which the next {@link #read()} returns, or {@code null}.
-     */
-    private AnimationFrame pending;
-
-    /**
-     * Whether a seek went past the last frame, so that the next {@link #read()} returns
-     * {@code null}.
-     */
-    private boolean exhausted;
-
-    /**
-     * The number of frames returned since the reader was opened or last sought.
-     */
-    private int frames;
 
     /**
      * A decoded picture and the sample that carried it.
@@ -287,6 +262,16 @@ public final class SequenceReader implements AnimationReader {
         private boolean flushed;
 
         /**
+         * The sample taken and not decoded yet, or {@code null}.
+         */
+        private Packet due;
+
+        /**
+         * Whether no sample follows.
+         */
+        private boolean drained;
+
+        /**
          * The error of the sample whose reading or feeding failed, raised once the pictures of the samples before it
          * are read, or {@code null}.
          */
@@ -337,6 +322,8 @@ public final class SequenceReader implements AnimationReader {
             decoder.configure(configuration);
             pictures.clear();
             flushed = false;
+            due = null;
+            drained = false;
             failure = null;
             fed = 0;
             lastFed = Packet.NO_SAMPLE_INDEX;
@@ -435,30 +422,34 @@ public final class SequenceReader implements AnimationReader {
                 }
                 return false;
             }
+            // every wait comes before what it changes, so that an interrupted step is made again
             try {
-                var packet = samples.get();
-                if (packet == null) {
-                    flushed = true;
-                    decoder.flush();
-                } else {
-                    var slot = fed % fedPts.length;
-                    fedPts[slot] = packet.pts();
-                    fedIndexes[slot] = packet.sampleIndex();
-                    fedOutput[slot] = false;
-                    fed++;
-                    lastFed = packet.sampleIndex();
-                    decoder.feed(packet.data(), packet.pts(), packet.duration());
+                if (due == null && !drained) {
+                    due = samples.get();
+                    if (due == null) {
+                        drained = true;
+                    } else {
+                        var slot = fed % fedPts.length;
+                        fedPts[slot] = due.pts();
+                        fedIndexes[slot] = due.sampleIndex();
+                        fedOutput[slot] = false;
+                        fed++;
+                        lastFed = due.sampleIndex();
+                    }
+                }
+                if (due != null) {
+                    decoder.feed(due.data(), due.pts(), due.duration());
+                    due = null;
                 }
             } catch (MediaException exception) {
                 // how many samples the frame-threaded engine takes ahead of its output depends on its timing, so
                 // the pictures of the samples before a failing one are output first and the error raised after
                 failure = exception;
-                flushed = true;
-                try {
-                    decoder.flush();
-                } catch (MediaException ignored) {
-                    // the first error is the one reported
-                }
+                due = null;
+                drained = true;
+            }
+            if (drained) {
+                flush();
             }
             try {
                 takeDecoded();
@@ -468,6 +459,24 @@ public final class SequenceReader implements AnimationReader {
                 flushed = true;
             }
             return true;
+        }
+
+        /**
+         * Makes the decoder output what it holds back, keeping the first failure.
+         */
+        private void flush() throws InterruptedException {
+            while (!flushed) {
+                try {
+                    decoder.flush();
+                    flushed = true;
+                } catch (MediaException exception) {
+                    // after a failure the pictures before it are asked for once more
+                    flushed = failure != null;
+                    if (failure == null) {
+                        failure = exception;
+                    }
+                }
+            }
         }
 
         /**
@@ -554,33 +563,14 @@ public final class SequenceReader implements AnimationReader {
         this.alphaNclx = alphaInfo == null ? null : alphaInfo.property(HeifProperty.ColorNclx.class);
         this.aperture = colorInfo.property(HeifProperty.CleanAperture.class);
         this.demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().limits(limits).build());
-        ItemDecoder colorDecoder = null;
-        ItemDecoder alphaDecoder = null;
         try {
             this.colorTrack = videoTrack(colorInfo.id());
-            var alphaTrack = alphaInfo == null ? null : videoTrack(alphaInfo.id());
+            this.alphaTrack = alphaInfo == null ? null : videoTrack(alphaInfo.id());
             this.width = colorInfo.width() > 0 ? colorInfo.width() : colorTrack.width();
             this.height = colorInfo.height() > 0 ? colorInfo.height() : colorTrack.height();
             LimitChecks.checkPicture(limits, width, height);
-            this.samples = new HeifSequence(demuxer, colorTrack.id(), alphaTrack == null ? -1 : alphaTrack.id(), limits,
-                    "heic");
-            colorDecoder = ItemDecoder.of(colorTrack.codec(), limits, ParallelBands.THREADS);
-            this.color = new Lane<>(colorDecoder, samples::nextColor, limits);
-            color.start(this::copyColor, colorTrack.codecConfig().orElse(null));
-            if (alphaTrack != null) {
-                alphaDecoder = ItemDecoder.of(alphaTrack.codec(), limits, ParallelBands.THREADS);
-                this.alpha = new Lane<>(alphaDecoder, samples::nextAlpha, limits);
-                alpha.start(this::copyAlpha, alphaTrack.codecConfig().orElse(null));
-            } else {
-                this.alpha = null;
-            }
+            calls.state().run = new Run();
         } catch (Throwable exception) {
-            if (alphaDecoder != null) {
-                alphaDecoder.close();
-            }
-            if (colorDecoder != null) {
-                colorDecoder.close();
-            }
             demuxer.close();
             throw exception;
         }
@@ -667,11 +657,11 @@ public final class SequenceReader implements AnimationReader {
     private ColorPicture copyColor(CodedFrame frame) throws MediaException.Malformed,
             MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
-        var index = color.indexOf(frame.pts());
+        var index = calls.state().run.color.indexOf(frame.pts());
         if (hidden(frame)) {
             return null;
         }
-        var canvas = frame.canvas(limits, frame.width(), frame.height(), wide, alpha != null);
+        var canvas = frame.canvas(limits, frame.width(), frame.height(), wide, alphaTrack != null);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
         return new ColorPicture(canvas, Colors.override(frame.color(), info), frame.pts(), frame.duration(), index);
     }
@@ -686,7 +676,7 @@ public final class SequenceReader implements AnimationReader {
     private AlphaPicture copyAlpha(CodedFrame frame) throws MediaException.Malformed,
             MediaException.Unsupported.Feature,
             MediaException.LimitExceeded {
-        var index = alpha.indexOf(frame.pts());
+        var index = calls.state().run.alpha.indexOf(frame.pts());
         var canvas = frame.canvas(limits, frame.width(), frame.height(), true, false);
         canvas.writeColor(frame, 0, 0, canvas.width(), canvas.height(), true);
         return new AlphaPicture(canvas.toPicture(frame.color()), frame.limitedAlpha(alphaNclx), index);
@@ -721,27 +711,42 @@ public final class SequenceReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextFrame);
+        return calls.call(this::nextFrame);
     }
 
     private AnimationFrame nextFrame() throws IOException, MediaException, InterruptedException {
-        if (pending != null) {
-            var frame = pending;
-            pending = null;
+        var state = calls.state();
+        if (state.pending != null) {
+            var frame = state.pending;
+            state.pending = null;
             return frame;
         }
-        if (exhausted) {
+        if (state.exhausted) {
             return null;
         }
         wide = highBitDepth;
-        var next = color.next();
-        if (next == null) {
-            return null;
+        var run = state.run;
+        if (run.shown == null) {
+            run.shown = run.color.next();
+            if (run.shown == null) {
+                return null;
+            }
         }
-        LimitChecks.checkFrames(limits, frames + 1L);
-        var frame = frame(next, alphaOf(next));
-        frames++;
-        return frame;
+        var done = true;
+        try {
+            LimitChecks.checkFrames(limits, state.frames + 1L);
+            var frame = frame(run.shown, alphaOf(run.shown));
+            state.frames++;
+            return frame;
+        } catch (InterruptedException exception) {
+            // the run keeps the color picture for the next call
+            done = false;
+            throw exception;
+        } finally {
+            if (done) {
+                run.shown = null;
+            }
+        }
     }
 
     /**
@@ -756,10 +761,10 @@ public final class SequenceReader implements AnimationReader {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private AlphaPicture alphaOf(ColorPicture next) throws IOException, MediaException, InterruptedException {
-        if (alpha == null) {
+        if (alphaTrack == null) {
             return null;
         }
-        var plane = alpha.take(next.index());
+        var plane = calls.state().run.alpha.take(next.index());
         if (plane == null) {
             throw new MediaException.Malformed("heic: the alpha track has no picture for color sample " + next.index());
         }
@@ -821,11 +826,33 @@ public final class SequenceReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        var state = calls.state();
+        // the first picture stays queued
+        calls.run(this::findStart);
+        var before = state.run;
+        var after = new Run();
+        try {
+            calls.seekUnlessInterrupted(() -> {
+                state.run = after;
+                seekFrom(Math.max(0, micros));
+            });
+        } finally {
+            // an interrupt brought the run of before back
+            (state.run == before ? after : before).close();
+        }
     }
 
-    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
-        seekFrom(Math.max(0, micros));
+    /**
+     * Finds the timestamp of the first color picture, where the sequence starts.
+     */
+    private void findStart() throws IOException, MediaException, InterruptedException {
+        if (colorBase == Packet.NO_TIMESTAMP) {
+            wide = highBitDepth;
+            var first = calls.state().run.color.peek();
+            if (first != null) {
+                colorBase = first.pts();
+            }
+        }
     }
 
     /**
@@ -841,16 +868,15 @@ public final class SequenceReader implements AnimationReader {
      * @param target the time relative to the first picture shown, in microseconds, at least zero
      */
     private void seekFrom(long target) throws IOException, MediaException, InterruptedException {
-        pending = null;
-        exhausted = false;
+        var state = calls.state();
+        var color = state.run.color;
+        var alpha = state.run.alpha;
+        state.pending = null;
+        state.exhausted = false;
         wide = highBitDepth;
         if (colorBase == Packet.NO_TIMESTAMP) {
-            var first = color.peek();
-            if (first == null) {
-                exhausted = true;
-                return;
-            }
-            colorBase = first.pts();
+            state.exhausted = true;
+            return;
         }
         var base = colorTrack.timeBase().toMicros(colorBase);
         restart(base + target);
@@ -858,7 +884,7 @@ public final class SequenceReader implements AnimationReader {
         while (true) {
             next = color.next();
             if (next == null) {
-                exhausted = true;
+                state.exhausted = true;
                 return;
             }
             if (relative(next.pts() + Math.max(0, next.duration())) > target) {
@@ -894,7 +920,7 @@ public final class SequenceReader implements AnimationReader {
                 next = colorPicture(index);
             }
         }
-        pending = frame(next, plane);
+        state.pending = frame(next, plane);
     }
 
     /**
@@ -903,12 +929,13 @@ public final class SequenceReader implements AnimationReader {
      * @param micros the presentation time the demuxer seeks to, in microseconds
      */
     private void restart(long micros) throws IOException, MediaException, InterruptedException {
-        samples.seek(micros);
-        color.restart();
-        if (alpha != null) {
-            alpha.restart();
+        var state = calls.state();
+        state.run.samples.seek(micros);
+        state.run.color.restart();
+        if (state.run.alpha != null) {
+            state.run.alpha.restart();
         }
-        frames = 0;
+        state.frames = 0;
     }
 
     /**
@@ -918,10 +945,10 @@ public final class SequenceReader implements AnimationReader {
      * @param index the index of the sample
      */
     private boolean alphaRestartsBy(long index) throws IOException, MediaException, InterruptedException {
-        if (alpha.lastFed != Packet.NO_SAMPLE_INDEX) {
+        if (calls.state().run.alpha.lastFed != Packet.NO_SAMPLE_INDEX) {
             return true;
         }
-        var first = samples.peekAlpha();
+        var first = calls.state().run.samples.peekAlpha();
         return first != null && (index < 0 || first.sampleIndex() <= index);
     }
 
@@ -937,7 +964,7 @@ public final class SequenceReader implements AnimationReader {
      */
     private ColorPicture colorPicture(long index) throws IOException, MediaException, InterruptedException {
         while (true) {
-            var next = color.next();
+            var next = calls.state().run.color.next();
             if (next == null) {
                 throw new MediaException.Malformed("heic: color sample " + index + " shows no picture");
             }
@@ -959,7 +986,7 @@ public final class SequenceReader implements AnimationReader {
      */
     public Picture readFirstPicture(boolean highBitDepth) throws IOException, MediaException, InterruptedException {
         wide = highBitDepth;
-        var next = color.next();
+        var next = calls.state().run.color.next();
         if (next == null) {
             throw new MediaException.Malformed("heic: the sequence has no frame");
         }
@@ -993,11 +1020,101 @@ public final class SequenceReader implements AnimationReader {
 
     @Override
     public void close() {
-        color.close();
-        if (alpha != null) {
-            alpha.close();
-        }
+        calls.state().run.close();
         demuxer.close();
-        samples.clear();
+    }
+
+    /**
+     * The decoding from the start of the sequence or from a seek on: the samples read and not decoded, the decoders with
+     * the pictures they output, and the color picture an interrupted call waited to complete. A seek starts another one,
+     * so that a seek given up leaves this one as it was.
+     */
+    private final class Run {
+        /**
+         * The samples read from the demuxer.
+         */
+        private final HeifSequence samples;
+
+        /**
+         * The pictures of the color track.
+         */
+        private final Lane<ColorPicture> color;
+
+        /**
+         * The pictures of the alpha track, or {@code null} without one.
+         */
+        private final Lane<AlphaPicture> alpha;
+
+        /**
+         * The color picture of the frame being completed, or {@code null}.
+         */
+        private ColorPicture shown;
+
+        /**
+         * Opens the decoders.
+         *
+         * @throws MediaException if a configuration record cannot be handled
+         * @throws InterruptedException if the thread is interrupted
+         */
+        private Run() throws MediaException, InterruptedException {
+            this.samples = new HeifSequence(demuxer, colorTrack.id(), alphaTrack == null ? -1 : alphaTrack.id(), limits,
+                    "heic");
+            this.color = new Lane<>(ItemDecoder.of(colorTrack.codec(), limits, ParallelBands.THREADS),
+                    samples::nextColor, limits);
+            this.alpha = alphaTrack == null ? null
+                    : new Lane<>(ItemDecoder.of(alphaTrack.codec(), limits, ParallelBands.THREADS), samples::nextAlpha,
+                            limits);
+            try {
+                color.start(SequenceReader.this::copyColor, colorTrack.codecConfig().orElse(null));
+                if (alpha != null) {
+                    alpha.start(SequenceReader.this::copyAlpha, alphaTrack.codecConfig().orElse(null));
+                }
+            } catch (Throwable exception) {
+                close();
+                throw exception;
+            }
+        }
+
+        private void close() {
+            shown = null;
+            color.close();
+            if (alpha != null) {
+                alpha.close();
+            }
+            samples.clear();
+        }
+    }
+
+    /**
+     * Where the reader is.
+     */
+    static final class State implements ReaderState<State> {
+        /**
+         * The decoding the next frame comes from.
+         */
+        private Run run;
+
+        /**
+         * The frame a seek decoded and the next read returns, or {@code null}.
+         */
+        private AnimationFrame pending;
+
+        /**
+         * Whether a seek reached the end.
+         */
+        private boolean exhausted;
+
+        /**
+         * The number of frames returned since the start or the last seek.
+         */
+        private int frames;
+
+        @Override
+        public void copyFrom(State from) {
+            run = from.run;
+            pending = from.pending;
+            exhausted = from.exhausted;
+            frames = from.frames;
+        }
     }
 }

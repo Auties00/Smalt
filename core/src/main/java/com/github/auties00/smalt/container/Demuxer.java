@@ -32,16 +32,18 @@ import java.util.Set;
  * decodes correctly and a caller that wants sample-accurate output discards what precedes the
  * requested time. Demuxers that cannot seek report {@code false} from {@link #isSeekable()}.
  *
- * <p>An interrupt ends a demuxer: a call that throws {@link InterruptedException} loses what it had read of the source,
- * so every later call that reads or seeks throws {@link IllegalStateException}, and the caller closes the demuxer and
- * opens the source again. What the demuxer already holds, such as its tracks and metadata, is still returned.
+ * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
+ * have returned without the interrupt, and any other call works as if the interrupted one had never been made. The same
+ * holds for a {@link #seek(long)} that fails in any other way. A {@link #read()} that ends with {@link IOException} or
+ * {@link MediaException} is not taken back; where the demuxer goes on then depends on the container.
  *
  * @implSpec
  * Implementations must raise {@link MediaException.Malformed} for a corrupt container rather than
  * any unchecked runtime exception, must bound every size they read from the input before
- * allocating, and must terminate on every input, including cyclic or self-referencing structures. Once
- * a call ended with {@link InterruptedException}, they must reject every later {@link #read()} and
- * {@link #seek(long)} with {@link IllegalStateException}.
+ * allocating, and must terminate on every input, including cyclic or self-referencing structures. A call
+ * that ends with {@link InterruptedException} must leave the demuxer as it was: an implementation waits before it
+ * changes anything, or takes its changes back. A read of the source that an interrupt ended may be made again with the
+ * same arguments.
  */
 public interface Demuxer extends AutoCloseable {
     /**
@@ -220,8 +222,7 @@ public interface Demuxer extends AutoCloseable {
      * a caller that decodes resets or recreates them.
      *
      * @implSpec The default implementation throws {@link UnsupportedOperationException}.
-     * Implementations must leave the demuxer usable after a failed seek, positioned where it was, unless an
-     * interrupt ended it.
+     * Implementations must leave the demuxer usable after a failed seek, positioned where it was.
      *
      * @param micros the presentation time in microseconds
      * @throws UnsupportedOperationException if the demuxer cannot seek ({@link #isSeekable()} is {@code false}),

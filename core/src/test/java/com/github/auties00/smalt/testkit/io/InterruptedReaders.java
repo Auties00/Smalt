@@ -1,8 +1,11 @@
 package com.github.auties00.smalt.testkit.io;
 
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.image.DecodedImage;
+import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.track.Packet;
 import org.opentest4j.AssertionFailedError;
 
@@ -119,6 +122,34 @@ public final class InterruptedReaders {
         return insist(behavior, interrupter, call, () -> {
         });
     }
+    /**
+     * Makes a call until it gets through, as {@link #insist(String, Interrupter, Throwing.Supplier)} does, with points
+     * that double from one retry to the next: together the retries cost about two calls more, for a call that decodes
+     * much.
+     *
+     * @param <T> the result type
+     * @param behavior what is interrupted, for the failure message
+     * @param first the first point to interrupt
+     * @param interrupter arms the interrupts
+     * @param call the call
+     * @return the result of the call that was not interrupted
+     */
+    public static <T> T insistDoubling(String behavior, int first, Interrupter interrupter, Throwing.Supplier<T> call)
+            throws Exception {
+        var next = new int[]{first};
+        return insist(behavior, new Interrupter() {
+            @Override
+            public void arm(int point) {
+                interrupter.arm(next[0]);
+                next[0] *= 2;
+            }
+
+            @Override
+            public void disarm() {
+                interrupter.disarm();
+            }
+        }, call);
+    }
 
     /**
      * Interrupts every wait of a demuxer in turn and compares what it returns, from where it is, after seeks to times
@@ -184,54 +215,143 @@ public final class InterruptedReaders {
     }
 
     /**
-     * Returns whether a failure is the refusal of a reader that does not keep the rule yet and still ends with its
-     * first interrupt.
-     *
-     * @param failure the failure
-     * @return {@code true} for the {@link IllegalStateException} of {@code InterruptGuard}
+     * A reader of a stream, whose outputs are compared as the objects {@link #read()} makes of them.
      */
-    public static boolean isRefusal(Throwable failure) {
-        return failure instanceof IllegalStateException && failure.getMessage() != null
-                && failure.getMessage().startsWith("an earlier call of this reader was interrupted");
+    public interface Stream {
+        /**
+         * Reads on.
+         *
+         * @return what the reader returned, in a form that can be compared, or {@code null} at the end
+         */
+        Object read() throws Exception;
+
+        /**
+         * Seeks.
+         *
+         * @param micros the time
+         */
+        void seek(long micros) throws Exception;
     }
 
     /**
-     * Interrupts a call of a reader that still runs on {@code InterruptGuard} and checks that the reader is unusable
-     * afterwards.
+     * Interrupts the waits of a reader in turn, all of them for the first reads, and compares what it returns with a
+     * reader that is not interrupted: from the start to the end, then after seeks, after seeks given up and after reads
+     * given up for a seek. A failure must be the same for both.
      *
-     * @param behavior what is interrupted, for the failure message
-     * @param arm makes a later unit of work of the reader see an interrupt: an armed
-     * {@linkplain SimulatedSource#interruptNextRead() source} or the interrupt status of the thread
-     * @param call the call to interrupt, repeated until it throws or returns {@code null}
-     * @param later the calls that must be refused afterwards
-     * @return {@code true} if a call was interrupted, {@code false} if the reader finished without one, having read
-     * everything before
+     * @param plain the reader that is not interrupted, at its start
+     * @param reader the reader over the same content, at its start
+     * @param interrupter arms the interrupts of the waits of {@code reader}
+     * @param span the duration in microseconds to seek in, or a negative number when the readers cannot seek
      */
-    public static boolean check(String behavior, Throwing.Runnable arm, Throwing.Supplier<?> call,
-                                Throwing.Runnable... later) throws Exception {
-        arm.run();
-        try {
-            while (call.get() != null) {
-                // goes on to the unit of work that sees the interrupt
+    public static void assertRetries(Stream plain, Stream reader, Interrupter interrupter, long span) throws Exception {
+        var ends = 0;
+        for (var index = 0; ends < 2; index++) {
+            var expected = outcome(plain::read);
+            var actual = index < 3 ? insist("read " + index, interrupter, () -> outcome(reader::read))
+                    : index < 40 || index % 10 == 0 ? insistDoubling("read " + index, 1 + index % 7, interrupter,
+                            () -> outcome(reader::read))
+                    : outcome(reader::read);
+            assertEquals(expected, actual, "read " + index);
+            if (expected.equals("end") || expected instanceof Failure) {
+                ends++;
             }
+        }
+        for (var index = 0; span >= 0 && index < 3; index++) {
+            var target = span * index / 3;
+            assertEquals(outcome(seek(plain, target)), insistDoubling("seek to " + target, 1 + index, interrupter,
+                    () -> outcome(seek(reader, target))));
+            assertEquals(outcome(plain::read), outcome(reader::read), "after a seek to " + target);
+            var elsewhere = span - target;
+            for (var point = 1; point < 40; point += 1 + point) {
+                if (interrupted(interrupter, point, seek(reader, elsewhere))) {
+                    assertEquals(outcome(plain::read), outcome(reader::read), "after a seek given up");
+                } else {
+                    outcome(seek(plain, elsewhere));
+                    break;
+                }
+            }
+            assertEquals(outcome(plain::read), outcome(reader::read), "after the last seek");
+            if (interrupted(interrupter, 1 + index, reader::read)) {
+                assertEquals(outcome(seek(plain, target)), outcome(seek(reader, target)));
+            } else {
+                outcome(plain::read);
+            }
+            assertEquals(outcome(plain::read), outcome(reader::read), "after a read given up");
+        }
+    }
+
+    private record Failure(String text) {
+    }
+
+    private static Throwing.Supplier<Object> seek(Stream stream, long micros) {
+        return () -> {
+            stream.seek(micros);
+            return "sought";
+        };
+    }
+
+    private static Object outcome(Throwing.Supplier<Object> call) throws Exception {
+        try {
+            var result = call.get();
+            return result == null ? "end" : result;
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
+        } catch (Exception failure) {
+            return new Failure(failure.toString());
+        }
+    }
+
+    private static boolean interrupted(Interrupter interrupter, int point, Throwing.Supplier<Object> call)
+            throws Exception {
+        interrupter.arm(point);
+        try {
+            outcome(call);
             return false;
         } catch (InterruptedException expected) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new AssertionFailedError(behavior + ": the interrupt status is set after the throw");
-            }
+            return true;
         } finally {
-            // an interrupt no call saw
-            Thread.interrupted();
+            interrupter.disarm();
         }
-        for (var index = 0; index < later.length; index++) {
-            try {
-                later[index].run();
-            } catch (IllegalStateException expected) {
-                continue;
-            }
-            throw new AssertionFailedError(behavior + ": call " + index + " after the interrupted one went on instead of"
-                    + " throwing IllegalStateException");
+    }
+
+    /**
+     * Interrupts every wait of a page reader in turn and compares what it returns for each page with a reader that is
+     * not interrupted. A page that fails must fail the same way.
+     *
+     * @param plain the reader that is not interrupted, over the same content
+     * @param reader the reader
+     * @param interrupter arms the interrupts of the waits of {@code reader}
+     */
+    public static void assertRetries(PageReader plain, PageReader reader, Interrupter interrupter) throws Exception {
+        assertEquals(plain.pageCount(), reader.pageCount());
+        var last = Math.min(plain.pageCount(), 4) - 1;
+        for (var page = last; page >= 0; page--) {
+            var index = page;
+            assertEquals(page(() -> plain.probe(index)), insist("probe of page " + index, interrupter,
+                    () -> page(() -> reader.probe(index))));
+            assertEquals(page(() -> plain.read(index)), insist("read of page " + index, interrupter,
+                    () -> page(() -> reader.read(index))));
         }
-        return true;
+        // a page given up for another one
+        interrupter.arm(2);
+        try {
+            page(() -> reader.read(0));
+        } catch (InterruptedException expected) {
+            // the reader goes on
+        } finally {
+            interrupter.disarm();
+        }
+        assertEquals(page(() -> plain.read(last)), page(() -> reader.read(last)));
+    }
+
+    private static Object page(Throwing.Supplier<?> call) throws Exception {
+        try {
+            var result = call.get();
+            return result instanceof DecodedImage image ? PictureDump.image(image) : result;
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
+        } catch (Exception failure) {
+            return failure.toString();
+        }
     }
 }

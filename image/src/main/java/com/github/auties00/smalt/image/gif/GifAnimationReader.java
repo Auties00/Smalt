@@ -4,6 +4,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.io.IOException;
@@ -47,26 +49,12 @@ final class GifAnimationReader implements AnimationReader {
      */
     private final GifReader<IOException, InterruptedException> reader;
 
-    /**
-     * The images of the current group, with their decompressed indices.
-     */
-    private Slot[] slots;
+    private final ReaderCalls<State> calls;
 
     /**
-     * The images of the next group, read ahead and being decompressed, or of the group after the
-     * current one once that is consumed.
+     * Whether images are read and decompressed in groups rather than one by one.
      */
-    private Slot[] spare;
-
-    /**
-     * The number of images of the next group.
-     */
-    private int spareCount;
-
-    /**
-     * The decompression of the next group, or {@code null} when no group is pending.
-     */
-    private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
+    private final boolean grouped;
 
     /**
      * The compositing canvas.
@@ -84,36 +72,6 @@ final class GifAnimationReader implements AnimationReader {
     private final GifSummary summary;
 
     /**
-     * The number of images of the current group.
-     */
-    private int count;
-
-    /**
-     * The group position of the next image to composite.
-     */
-    private int position;
-
-    /**
-     * The number of frames rendered.
-     */
-    private int index;
-
-    /**
-     * The display time of the current frame, in milliseconds.
-     */
-    private int duration;
-
-    /**
-     * The sum of the durations of the frames returned so far, in microseconds.
-     */
-    private long elapsedMicros;
-
-    /**
-     * Whether the animation has ended or failed.
-     */
-    private boolean ended;
-
-    /**
      * Constructs a reader over a datastream whose header has been read.
      *
      * @param reader the block reader, positioned after the header
@@ -128,22 +86,13 @@ final class GifAnimationReader implements AnimationReader {
         var area = (long) summary.width() * summary.height();
         var ahead = (int) Math.min(Math.min(MAX_GROUP, summary.frames()), GROUP_BYTES / Math.max(1, area));
         var group = ParallelBands.bands(ahead, area * ahead);
-        this.slots = slots(Math.max(1, group));
-        this.spare = group > 1 ? slots(group) : null;
-    }
-
-    /**
-     * Creates the empty slots of a group.
-     *
-     * @param size the number of slots
-     * @return the slots
-     */
-    private static Slot[] slots(int size) {
-        var result = new Slot[size];
-        for (var s = 0; s < size; s++) {
-            result[s] = new Slot();
-        }
-        return result;
+        this.grouped = group > 1;
+        this.calls = new ReaderCalls<>(State::new, reader.in());
+        var state = calls.state();
+        state.current = new Group(Math.max(1, group));
+        state.current.count = 0;
+        state.ahead = grouped ? new Group(group) : null;
+        reader.placeIn(state.place);
     }
 
     @Override
@@ -181,44 +130,54 @@ final class GifAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        if (!advance()) {
-            return null;
-        }
-        var micros = duration * 1000L;
-        var frame = new AnimationFrame(canvas.picture(), elapsedMicros, micros);
-        elapsedMicros += micros;
-        return frame;
+        return calls.call(() -> {
+            if (!advance()) {
+                return null;
+            }
+            var state = calls.state();
+            var micros = state.duration * 1000L;
+            var frame = new AnimationFrame(canvas.picture(), state.elapsedMicros, micros);
+            state.elapsedMicros += micros;
+            return frame;
+        });
     }
 
     /**
-     * Composites the next frame onto the canvas.
+     * Renders the next frame onto the canvas.
      *
-     * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
+     * @return {@code false} at the end of the animation
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the next image is corrupt
+     * @throws MediaException.LimitExceeded if the image or the frame count exceeds the limits
+     * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean advance() throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
         try (var _ = ParallelBands.operation(operation)) {
-            if (ended) {
+            if (state.ended) {
                 return false;
             }
             if (summary.blank()) {
-                ended = true;
-                duration = 0;
+                state.ended = true;
+                state.duration = 0;
                 return true;
             }
             try {
-                if (slots.length == 1) {
+                if (!grouped) {
                     return nextAlone();
                 }
-                if (position == count && !readGroup()) {
-                    ended = true;
+                if (state.position == state.current.count && !readGroup()) {
+                    state.ended = true;
                     return false;
                 }
-                var slot = slots[position++];
+                // nothing waits from here on: an interrupted call has not touched the canvas
+                var slot = state.current.slots[state.position++];
                 if (slot.readFailure != null) {
                     throw slot.readFailure;
                 }
-                index++;
-                LimitChecks.checkFrames(limits, index);
+                state.index++;
+                LimitChecks.checkFrames(limits, state.index);
                 var frame = slot.frame;
                 canvas.begin(frame);
                 if (slot.decodeFailure != null) {
@@ -227,86 +186,93 @@ final class GifAnimationReader implements AnimationReader {
                 if (slot.decoded > 0) {
                     canvas.draw(frame, slot.indices, slot.decoded);
                 }
-                duration = frame.delay * 10;
+                state.duration = frame.delay * 10;
                 return true;
             } catch (MediaException exception) {
-                ended = true;
+                state.ended = true;
                 throw exception;
             }
         }
     }
 
     /**
-     * Reads, decompresses and composites the next image on the calling thread.
+     * Reads, decompresses and composites the next image without reading ahead.
      *
-     * @return {@code false} when the animation has ended
+     * @return {@code false} at the end of the animation
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.LimitExceeded if the content exceeds the configured limits
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean nextAlone()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
-        var frame = slots[0].frame;
+        var state = calls.state();
+        var frame = state.current.slots[0].frame;
         if (!reader.nextFrame(frame, true)) {
-            ended = true;
+            state.ended = true;
             return false;
         }
-        index++;
-        LimitChecks.checkFrames(limits, index);
+        state.index++;
+        LimitChecks.checkFrames(limits, state.index);
         canvas.draw(frame);
-        duration = frame.delay * 10;
+        state.duration = frame.delay * 10;
         return true;
     }
 
     /**
-     * Makes the next group of images current: waits for the group read ahead, or reads and
-     * decompresses one when none is pending, then reads the group after it and starts
-     * decompressing that one on the helper threads.
-     *
-     * <p>Reading stops at the end of the animation or at the first image that fails to read,
-     * whose failure is kept in its slot.
+     * Makes the next group the current one and starts decompressing the group after it on the shared threads, whose
+     * blocks are read by the calling thread. A step that an interrupt ends is made again by the next call.
      *
      * @return {@code false} when no image is left
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean readGroup() throws IOException, InterruptedException {
-        if (pending == null) {
-            count = read(slots);
-            if (count == 0) {
-                return false;
-            }
-            var images = count;
-            var group = slots;
-            ParallelBands.runInterruptibly(images, band -> group[band].decode(limits));
-        } else {
-            var handle = pending;
-            pending = null;
-            handle.join();
-            var current = slots;
-            slots = spare;
-            spare = current;
-            count = spareCount;
-            if (count == 0) {
-                return false;
-            }
+        var state = calls.state();
+        var next = state.ahead;
+        fill(next);
+        next.decompress(limits);
+        if (next.count == 0) {
+            return false;
         }
-        position = 0;
-        if (slots[count - 1].readFailure == null && count == slots.length) {
-            spareCount = read(spare);
-            if (spareCount > 0) {
-                var images = spareCount;
-                var group = spare;
-                pending = ParallelBands.startInterruptibly(() ->
-                        ParallelBands.runInterruptibly(images, band -> group[band].decode(limits)));
-            } else {
-                pending = null;
-            }
+        state.ahead = state.current;
+        state.current = next;
+        state.position = 0;
+        state.ahead.count = -1;
+        calls.progress();
+        if (next.slots[next.count - 1].readFailure == null && next.count == next.slots.length) {
+            fill(state.ahead);
+            state.ahead.start(limits);
         }
         return true;
     }
 
     /**
-     * Reads the images of a group into its slots, stopping at the end of the animation or at the
-     * first image that fails to read.
+     * Reads the blocks of the images of a group, unless that was done before.
      *
-     * @param group the slots
-     * @return the number of slots filled, counting one whose image failed to read
+     * @param group the group
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted; the group is then not read
+     */
+    private void fill(Group group) throws IOException, InterruptedException {
+        if (group.count >= 0) {
+            return;
+        }
+        group.count = read(group.slots);
+        group.decompressed = group.count == 0;
+        calls.progress();
+    }
+
+    /**
+     * Reads the blocks of up to a whole group of images.
+     *
+     * <p>A failure is recorded in its slot and ends the group, so that it is reported once every
+     * image before it has been composited.
+     *
+     * @param group the slots to fill
+     * @return the number of slots filled
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private int read(Slot[] group) throws IOException, InterruptedException {
         var filled = 0;
@@ -329,16 +295,98 @@ final class GifAnimationReader implements AnimationReader {
     }
 
     /**
-     * Ends the animation, first canceling the decompression of a group read ahead, or waiting for
-     * it when a helper thread has already started it; the source is not closed.
+     * Stops and waits for a decompression in flight; the source is not closed.
      */
     @Override
     public void close() {
-        ended = true;
-        if (pending != null) {
+        var state = calls.state();
+        state.ended = true;
+        if (state.ahead != null) {
+            state.ahead.stop();
+        }
+    }
+
+    /**
+     * A run of images that are read together and decompressed concurrently.
+     */
+    private static final class Group {
+        /**
+         * The images, in order.
+         */
+        private final Slot[] slots;
+
+        /**
+         * The number of images read, or {@code -1} while the group is not read.
+         */
+        private int count = -1;
+
+        /**
+         * Whether every image read is decompressed.
+         */
+        private boolean decompressed;
+
+        /**
+         * The decompression in flight, or {@code null}.
+         */
+        private ParallelBands.InterruptiblePending<Void, RuntimeException> pending;
+
+        /**
+         * Constructs a group that is not read.
+         *
+         * @param size the number of slots
+         */
+        Group(int size) {
+            this.slots = new Slot[size];
+            for (var s = 0; s < size; s++) {
+                slots[s] = new Slot();
+            }
+        }
+
+        /**
+         * Starts decompressing the images on the shared threads.
+         *
+         * @param limits the limits the index buffers are checked against
+         */
+        void start(MediaLimits limits) {
+            if (!decompressed) {
+                pending = ParallelBands.startInterruptibly(() -> decompressAll(limits));
+            }
+        }
+
+        /**
+         * Decompresses the images, or waits for the decompression in flight.
+         *
+         * @param limits the limits the index buffers are checked against
+         * @throws InterruptedException if the thread is interrupted; the images are decompressed again later
+         */
+        void decompress(MediaLimits limits) throws InterruptedException {
+            if (decompressed) {
+                return;
+            }
             var handle = pending;
-            pending = null;
-            handle.cancel();
+            if (handle != null) {
+                // an interrupt stops it
+                pending = null;
+                handle.join();
+            } else {
+                decompressAll(limits);
+            }
+            decompressed = true;
+        }
+
+        private void decompressAll(MediaLimits limits) throws InterruptedException {
+            ParallelBands.runInterruptibly(count, band -> slots[band].decode(limits));
+        }
+
+        /**
+         * Stops and waits for the decompression in flight.
+         */
+        void stop() {
+            if (pending != null) {
+                var handle = pending;
+                pending = null;
+                handle.cancel();
+            }
         }
     }
 
@@ -408,6 +456,63 @@ final class GifAnimationReader implements AnimationReader {
             } catch (MediaException exception) {
                 decodeFailure = exception;
             }
+        }
+    }
+
+    /**
+     * Where the reader is.
+     */
+    static final class State implements ReaderState<State> {
+        /**
+         * Where the blocks go on.
+         */
+        private final GifReader.Place place = new GifReader.Place();
+
+        /**
+         * The images being composited.
+         */
+        private Group current;
+
+        /**
+         * The images after them, or {@code null} when the reader reads them one by one.
+         */
+        private Group ahead;
+
+        /**
+         * The place in the current group of the next image to composite.
+         */
+        private int position;
+
+        /**
+         * The number of frames rendered.
+         */
+        private int index;
+
+        /**
+         * The display time of the last frame, in milliseconds.
+         */
+        private int duration;
+
+        /**
+         * The time at which the next frame starts.
+         */
+        private long elapsedMicros;
+
+        /**
+         * Whether the animation has ended or failed.
+         */
+        private boolean ended;
+
+        @Override
+        public void copyFrom(State from) {
+            place.copyFrom(from.place);
+            current = from.current;
+            ahead = from.ahead;
+            position = from.position;
+            index = from.index;
+            duration = from.duration;
+            elapsedMicros = from.elapsedMicros;
+            ended = from.ended;
         }
     }
 }

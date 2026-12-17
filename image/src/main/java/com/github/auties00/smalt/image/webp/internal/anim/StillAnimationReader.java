@@ -6,6 +6,8 @@ import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 
 import com.github.auties00.smalt.internal.io.IoSupplier;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import java.io.IOException;
 import java.util.function.Supplier;
 
@@ -31,15 +33,7 @@ public final class StillAnimationReader implements AnimationReader {
      */
     private final IoSupplier<RgbaPicture, MediaException> decoder;
 
-    /**
-     * The decoded frame, or {@code null} before the first {@link #advance()}.
-     */
-    private RgbaPicture frame;
-
-    /**
-     * Whether the single frame has been returned.
-     */
-    private boolean done;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
      * Constructs a reader.
@@ -53,11 +47,6 @@ public final class StillAnimationReader implements AnimationReader {
         this.height = height;
         this.decoder = decoder;
     }
-
-    /**
-     * The sum of the durations of the frames returned so far, in microseconds.
-     */
-    private long elapsedMicros;
 
     @Override
     public int width() {
@@ -86,52 +75,29 @@ public final class StillAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        if (!advance()) {
-            return null;
-        }
-        var duration = durationMillis() * 1000L;
-        var frame = new AnimationFrame(frame(), elapsedMicros, duration);
-        elapsedMicros += duration;
-        return frame;
+        return calls.call(() -> {
+            var state = calls.state();
+            if (state.done) {
+                return null;
+            }
+            var frame = new AnimationFrame(decoder.get(), 0, 0);
+            state.done = true;
+            return frame;
+        });
     }
 
     /**
-     * Composites the next frame onto the canvas.
-     *
-     * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
+     * Where the reader is.
      */
-    private boolean advance() throws IOException, MediaException, InterruptedException {
-        if (done) {
-            return false;
-        }
-        frame = decoder.get();
-        done = true;
-        return true;
-    }
+    static final class State implements ReaderState<State> {
+        /**
+         * Whether the frame was returned.
+         */
+        private boolean done;
 
-    /**
-     * Returns the canvas holding the frame rendered by the last successful {@link #advance()}.
-     *
-     * @return the canvas
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private RgbaPicture frame() {
-        if (frame == null) {
-            throw new IllegalStateException("no frame was rendered yet");
+        @Override
+        public void copyFrom(State from) {
+            done = from.done;
         }
-        return frame;
-    }
-
-    /**
-     * Returns how long the frame rendered by the last successful {@link #advance()} is displayed.
-     *
-     * @return the duration in milliseconds, as stored
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private int durationMillis() {
-        if (frame == null) {
-            throw new IllegalStateException("no frame was rendered yet");
-        }
-        return 0;
     }
 }

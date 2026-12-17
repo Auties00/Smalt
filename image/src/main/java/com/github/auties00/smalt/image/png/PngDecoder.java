@@ -346,7 +346,6 @@ public final class PngDecoder {
         try (var _ = ParallelBands.operation()) {
             var limits = options.limits();
             var reader = new PngReader<>(input, limits, true);
-            reader.releaseWhileReading();
             reader.readPrelude();
             var header = reader.header();
             var width = header.width();

@@ -47,6 +47,10 @@ import java.util.Optional;
  * below; a run of
  * {@value #MAX_CONSECUTIVE_FAILURES} corrupt packets in a row fails.
  *
+ * <p>A call of {@link #decode(Packet)} that ends with {@link InterruptedException} has not taken the packet, and one of
+ * {@link #finish()} leaves the end of the track due: the same call made again goes on, and the output is that of an
+ * uninterrupted run.
+ *
  * <p>A packet that presents samples starts on the track's timeline at its timestamp plus its discard
  * start. When that is later than the end of the samples the presenting packet before it presented,
  * the gap is filled with silence: an MP4 empty edit or audio dwell edit after a media edit, a media
@@ -293,6 +297,36 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * Whether {@link #finish()} ran.
      */
     private boolean finished;
+
+    /**
+     * Whether {@link #finish()} was called, which an interrupt may have ended before {@link #finished}.
+     */
+    private boolean finishing;
+
+    /**
+     * Whether the trimming of {@link #pending} is set up, so that decoding it again after an interrupt goes on from there.
+     */
+    private boolean begun;
+
+    /**
+     * Whether the codec has taken {@link #pending} and blocks may be left to receive.
+     */
+    private boolean taken;
+
+    /**
+     * Whether the codec was told of the end of its packets and blocks may be left to receive.
+     */
+    private boolean draining;
+
+    /**
+     * The codec that replaces the one being drained, or {@code null}.
+     */
+    private AudioDecoder successor;
+
+    /**
+     * The failure to report once the blocks the codec still holds are dropped, or {@code null}.
+     */
+    private MediaException.LimitExceeded refused;
 
     /**
      * The presentation time in microseconds the output starts at after a seek, applied when the
@@ -815,7 +849,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (timing.trackId != track.id()) {
             throw new IllegalArgumentException("timing of track " + timing.trackId + ", expected " + track.id());
         }
-        if (pending != null || finished || consecutiveFailures != 0) {
+        if (pending != null || finishing || consecutiveFailures != 0) {
             throw new IllegalStateException("the stream already started");
         }
         this.startMicros = Math.max(0, micros);
@@ -924,7 +958,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
-        if (finished) {
+        if (finishing) {
             throw new IllegalStateException("the stream is finished");
         }
         if (packet.trackId() != track.id()) {
@@ -1108,16 +1142,23 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (finished) {
             return;
         }
-        finished = true;
-        if (pending != null) {
-            decodeHeld(true);
+        finishing = true;
+        var interrupted = false;
+        try {
+            if (pending != null) {
+                decodeHeld(true);
+            }
+            packetLimit = Long.MAX_VALUE;
+            packetDiscarded = false;
+            packetSkip = 0;
+            current = null;
+            drain();
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            finished = !interrupted;
         }
-        packetLimit = Long.MAX_VALUE;
-        packetDiscarded = false;
-        packetSkip = 0;
-        current = null;
-        decoder.finish();
-        receive();
         if (aligning) {
             align(heldStart);
         }
@@ -1222,26 +1263,45 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     private void receive() throws MediaException, InterruptedException {
-        try {
-            for (var block = pollCodec(); block != null; block = pollCodec()) {
-                produce(block, switch (block) {
-                    case AudioBuffer floats -> floats.frames();
-                    case IntegerAudioBuffer integers -> integers.frames();
-                    case DoubleAudioBuffer doubles -> doubles.frames();
-                    default -> throw new AssertionError();
-                });
-                trim(block, true);
-            }
-        } catch (MediaException.LimitExceeded exception) {
+        if (refused == null) {
             try {
-                while (pollCodec() != null) {
-                    // dropped
+                for (var block = pollCodec(); block != null; block = pollCodec()) {
+                    produce(block, switch (block) {
+                        case AudioBuffer floats -> floats.frames();
+                        case IntegerAudioBuffer integers -> integers.frames();
+                        case DoubleAudioBuffer doubles -> doubles.frames();
+                        default -> throw new AssertionError();
+                    });
+                    trim(block, true);
                 }
-            } catch (MediaException suppressed) {
-                exception.addSuppressed(suppressed);
+                return;
+            } catch (MediaException.LimitExceeded exception) {
+                refused = exception;
             }
-            throw exception;
         }
+        try {
+            while (pollCodec() != null) {
+                // dropped
+            }
+        } catch (MediaException suppressed) {
+            refused.addSuppressed(suppressed);
+        }
+        var exception = refused;
+        refused = null;
+        throw exception;
+    }
+
+    /**
+     * Tells the codec of the end of its packets and consumes what it still holds. An interrupted call goes on when it is
+     * made again.
+     */
+    private void drain() throws MediaException, InterruptedException {
+        if (!draining) {
+            decoder.finish();
+            draining = true;
+        }
+        receive();
+        draining = false;
     }
 
     /**
@@ -1259,13 +1319,46 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Decodes {@link #pending}.
+     * Decodes {@link #pending}. An interrupted call goes on when it is made again.
      *
      * @param last whether it is the track's last packet, whose declared duration trims it
      */
     private void decodeHeld(boolean last) throws MediaException, InterruptedException {
+        var interrupted = false;
+        try {
+            if (!begun) {
+                begin(last);
+                begun = true;
+            }
+            if (!taken) {
+                decoder.decode(pending);
+                taken = true;
+            }
+            receive();
+            consecutiveFailures = 0;
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } catch (MediaException.Malformed exception) {
+            // a failure before the codec is asked to decode is not one of the packet's data
+            if (!begun || ++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+                throw begun ? new MediaException.Malformed(consecutiveFailures + " consecutive corrupt audio packets",
+                        exception) : exception;
+            }
+        } finally {
+            if (!interrupted) {
+                pending = null;
+                begun = false;
+                taken = false;
+            }
+        }
+    }
+
+    /**
+     * Sets up the trimming of {@link #pending}, after the codec was replaced if the packet brings a new configuration.
+     */
+    private void begin(boolean last) throws MediaException, InterruptedException {
         var packet = pending;
-        pending = null;
         ConfigChanges.rejectSwitch(packet);
         var newConfig = packet.sideData().newCodecConfig().orElse(null);
         if (newConfig != null && !Arrays.equals(newConfig, config)) {
@@ -1282,15 +1375,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
         packetProduced = 0;
         current = packet;
         currentProduced = false;
-        try {
-            decoder.decode(packet);
-            receive();
-            consecutiveFailures = 0;
-        } catch (MediaException.Malformed exception) {
-            if (++consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-                throw new MediaException.Malformed(consecutiveFailures + " consecutive corrupt audio packets", exception);
-            }
-        }
     }
 
     /**
@@ -1307,6 +1391,30 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     private void reconfigure(byte[] newConfig) throws MediaException, InterruptedException {
+        if (successor == null) {
+            successor = successor(newConfig);
+            packetLimit = Long.MAX_VALUE;
+            packetDiscarded = false;
+            packetSkip = 0;
+            current = null;
+        }
+        var interrupted = false;
+        try {
+            drain();
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!interrupted) {
+                var replacement = successor;
+                successor = null;
+                draining = false;
+                replace(replacement, newConfig);
+            }
+        }
+    }
+
+    private AudioDecoder successor(byte[] newConfig) throws MediaException {
         var builder = track.toBuilder().codecConfig(newConfig);
         if (track.codec() == Codec.AAC) {
             try {
@@ -1328,16 +1436,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             replacement.close();
             throw exception;
         }
-        packetLimit = Long.MAX_VALUE;
-        packetDiscarded = false;
-        packetSkip = 0;
-        current = null;
-        try {
-            decoder.finish();
-            receive();
-        } finally {
-            replace(replacement, newConfig);
-        }
+        return replacement;
     }
 
     /**
@@ -1888,6 +1987,10 @@ public final class AudioStreamDecoder implements AutoCloseable {
     @Override
     public void close() {
         decoder.close();
+        if (successor != null) {
+            successor.close();
+            successor = null;
+        }
     }
 
     /**

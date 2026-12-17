@@ -3,10 +3,11 @@ package com.github.auties00.smalt.image;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ops.ImageOps;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifImageCodec;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.provider.Providers;
 import com.github.auties00.smalt.internal.region.ImageRegions;
@@ -844,7 +845,7 @@ public final class Images {
      * Presents an image of a single-image format as a one-page reader.
      */
     private static final class SinglePageReader implements PageReader {
-        private final InterruptGuard guard = new InterruptGuard();
+        private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 
         /**
          * The provider decoding the image.
@@ -889,7 +890,7 @@ public final class Images {
 
         @Override
         public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
-            return guard.call(() -> probePage(index));
+            return calls.call(() -> probePage(index));
         }
 
         private ImageInfo probePage(int index) throws IOException, MediaException, InterruptedException {
@@ -901,7 +902,7 @@ public final class Images {
 
         @Override
         public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
-            return guard.call(() -> readPage(index));
+            return calls.call(() -> readPage(index));
         }
 
         private DecodedImage readPage(int index) throws IOException, MediaException, InterruptedException {

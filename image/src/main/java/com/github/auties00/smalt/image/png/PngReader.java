@@ -16,8 +16,8 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifReader;
 import com.github.auties00.smalt.image.internal.zlib.Zlib;
 import com.github.auties00.smalt.internal.io.ByteArrays;
-import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.tiff.TiffExif;
 import com.github.auties00.smalt.internal.tiff.TiffHeader;
@@ -129,40 +129,9 @@ final class PngReader<X extends Exception, Y extends Exception> {
     private byte[] drain;
 
     /**
-     * The type of the current chunk.
+     * Where the reader is in the datastream.
      */
-    private int chunkType;
-
-    /**
-     * The declared data length of the current chunk.
-     */
-    private long chunkLength;
-
-    /**
-     * The number of data bytes of the current chunk not read yet.
-     */
-    private long chunkRemaining;
-
-    /**
-     * Whether a chunk header has been read and its data and CRC are not fully consumed.
-     */
-    private boolean chunkOpen;
-
-    /**
-     * Whether the current chunk header has been read by a data stream that stopped in front of
-     * it, so that the next {@link #nextChunk()} returns it again.
-     */
-    private boolean chunkPending;
-
-    /**
-     * The data stream mode, one of {@link #DATA_NONE}, {@link #DATA_IDAT}, {@link #DATA_FDAT}.
-     */
-    private int dataMode;
-
-    /**
-     * The next expected APNG sequence number.
-     */
-    private long nextSequence;
+    private Place place = new Place();
 
     /**
      * The validated image header.
@@ -313,12 +282,6 @@ final class PngReader<X extends Exception, Y extends Exception> {
     private String animationError;
 
     /**
-     * Whether the image data read is released from a source that reads its input once, set by
-     * {@link #releaseWhileReading()}.
-     */
-    private boolean releasing;
-
-    /**
      * Constructs a reader positioned at the start of the datastream.
      *
      * @param input the encoded input, read from its start
@@ -332,6 +295,37 @@ final class PngReader<X extends Exception, Y extends Exception> {
         this.crc = new CRC32();
         this.scratch = new byte[26];
         this.orientation = Orientation.NORMAL;
+    }
+
+    /**
+     * Returns the input, whose position is part of the place of this reader.
+     *
+     * @return the reader of the input
+     */
+    SourceReader<X, Y> in() {
+        return in;
+    }
+
+    /**
+     * Makes a caller keep the place of this reader from now on, so that it can save it and put it back between two
+     * frames of an animation.
+     *
+     * @param target the object to keep the place in, which takes over the present one
+     */
+    void placeIn(Place target) {
+        target.copyFrom(place);
+        place = target;
+    }
+
+    /**
+     * Starts the checksum of the current chunk again after its place was put back in front of the data.
+     */
+    void restartChecksum() {
+        if (place.chunkOpen && place.chunkRemaining == place.chunkLength) {
+            ByteArrays.put32be(scratch, 0, place.chunkType);
+            crc.reset();
+            crc.update(scratch, 0, 4);
+        }
     }
 
     /**
@@ -488,11 +482,11 @@ final class PngReader<X extends Exception, Y extends Exception> {
         if (!Arrays.equals(signature, PngChunks.SIGNATURE)) {
             throw new MediaException.Malformed("missing PNG signature");
         }
-        if (!nextChunk() || chunkType != PngChunks.IHDR) {
+        if (!nextChunk() || place.chunkType != PngChunks.IHDR) {
             throw new MediaException.Malformed("PNG datastream does not start with IHDR");
         }
-        if (chunkLength != 13) {
-            throw new MediaException.Malformed("IHDR has invalid length " + chunkLength);
+        if (place.chunkLength != 13) {
+            throw new MediaException.Malformed("IHDR has invalid length " + place.chunkLength);
         }
         var data = readChunk(true);
         header = PngHeader.of(ByteArrays.u32be(data, 0), ByteArrays.u32be(data, 4),
@@ -501,12 +495,12 @@ final class PngReader<X extends Exception, Y extends Exception> {
             if (!nextChunk()) {
                 throw new MediaException.Malformed("PNG datastream ends before its image data");
             }
-            switch (chunkType) {
+            switch (place.chunkType) {
                 case PngChunks.IDAT -> {
                     if (header.colorType() == PngHeader.PALETTE && palette == null) {
                         throw new MediaException.Malformed("indexed-color PNG has no PLTE chunk");
                     }
-                    dataMode = DATA_IDAT;
+                    place.dataMode = DATA_IDAT;
                     return;
                 }
                 case PngChunks.IHDR -> throw new MediaException.Malformed("PNG datastream has a second IHDR");
@@ -543,38 +537,30 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws Y if the thread is interrupted while it waits for the input
      */
     boolean nextChunk() throws X, MediaException.Malformed, Y {
-        if (chunkPending) {
-            chunkPending = false;
+        if (place.chunkPending) {
+            place.chunkPending = false;
             return true;
         }
-        if (chunkOpen) {
+        if (place.chunkOpen) {
             finishChunk();
         }
         if (in.atEnd()) {
             return false;
         }
-        chunkLength = in.u32be();
+        place.chunkLength = in.u32be();
         in.readFully(scratch, 0, 4);
-        chunkType = ByteArrays.i32be(scratch, 0);
-        if (chunkLength > PngChunks.MAX_CHUNK_LENGTH) {
-            throw new MediaException.Malformed("PNG chunk " + PngChunks.name(chunkType) + " has invalid length " + chunkLength);
+        place.chunkType = ByteArrays.i32be(scratch, 0);
+        if (place.chunkLength > PngChunks.MAX_CHUNK_LENGTH) {
+            throw new MediaException.Malformed("PNG chunk " + PngChunks.name(place.chunkType) + " has invalid length " + place.chunkLength);
         }
-        if (!PngChunks.isValidType(chunkType)) {
-            throw new MediaException.Malformed("invalid PNG chunk type 0x" + Integer.toHexString(chunkType));
+        if (!PngChunks.isValidType(place.chunkType)) {
+            throw new MediaException.Malformed("invalid PNG chunk type 0x" + Integer.toHexString(place.chunkType));
         }
-        chunkRemaining = chunkLength;
-        chunkOpen = true;
+        place.chunkRemaining = place.chunkLength;
+        place.chunkOpen = true;
         crc.reset();
         crc.update(scratch, 0, 4);
         return true;
-    }
-
-    /**
-     * Makes this reader tell a source that reads its input once that the image data it has read
-     * will not be read again, for a decode that reads the datastream once, front to back.
-     */
-    void releaseWhileReading() {
-        releasing = true;
     }
 
     /**
@@ -583,7 +569,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @return the packed chunk type
      */
     int chunkType() {
-        return chunkType;
+        return place.chunkType;
     }
 
     /**
@@ -592,7 +578,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @return the length in bytes
      */
     long chunkLength() {
-        return chunkLength;
+        return place.chunkLength;
     }
 
     /**
@@ -608,13 +594,13 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws Y if the thread is interrupted while it waits for the input
      */
     byte[] readChunk(boolean critical) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        var data = in.bytes(chunkRemaining, Integer.MAX_VALUE);
+        var data = in.bytes(place.chunkRemaining, Integer.MAX_VALUE);
         crc.update(data, 0, data.length);
-        chunkRemaining = 0;
-        chunkOpen = false;
+        place.chunkRemaining = 0;
+        place.chunkOpen = false;
         if (!crcMatches()) {
             if (critical) {
-                throw new MediaException.Malformed("CRC mismatch in PNG chunk " + PngChunks.name(chunkType));
+                throw new MediaException.Malformed("CRC mismatch in PNG chunk " + PngChunks.name(place.chunkType));
             }
             return null;
         }
@@ -625,9 +611,9 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * Skips the data and CRC of the current chunk without verifying the CRC.
      */
     void skipChunk() {
-        in.skip(chunkRemaining + 4);
-        chunkRemaining = 0;
-        chunkOpen = false;
+        in.skip(place.chunkRemaining + 4);
+        place.chunkRemaining = 0;
+        place.chunkOpen = false;
     }
 
     /**
@@ -636,9 +622,9 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws MediaException.Unsupported.Feature if the current chunk is critical
      */
     void skipUnknown() throws MediaException.Unsupported.Feature {
-        if (PngChunks.isCritical(chunkType)) {
-            throw new MediaException.Unsupported.Feature("png " + PngChunks.name(chunkType),
-                    "unknown critical PNG chunk " + PngChunks.name(chunkType));
+        if (PngChunks.isCritical(place.chunkType)) {
+            throw new MediaException.Unsupported.Feature("png " + PngChunks.name(place.chunkType),
+                    "unknown critical PNG chunk " + PngChunks.name(place.chunkType));
         }
         skipChunk();
     }
@@ -652,19 +638,19 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws Y if the thread is interrupted while it waits for the input
      */
     private void finishChunk() throws X, MediaException.Malformed, Y {
-        if (chunkRemaining > 0 && drain == null) {
+        if (place.chunkRemaining > 0 && drain == null) {
             drain = new byte[8192];
         }
         var buffer = drain;
-        while (chunkRemaining > 0) {
-            var count = (int) Math.min(chunkRemaining, buffer.length);
+        while (place.chunkRemaining > 0) {
+            var count = (int) Math.min(place.chunkRemaining, buffer.length);
             in.readFully(buffer, 0, count);
             crc.update(buffer, 0, count);
-            chunkRemaining -= count;
+            place.chunkRemaining -= count;
         }
-        chunkOpen = false;
-        if (!crcMatches() && (PngChunks.isCritical(chunkType) || chunkType == PngChunks.FDAT)) {
-            throw new MediaException.Malformed("CRC mismatch in PNG chunk " + PngChunks.name(chunkType));
+        place.chunkOpen = false;
+        if (!crcMatches() && (PngChunks.isCritical(place.chunkType) || place.chunkType == PngChunks.FDAT)) {
+            throw new MediaException.Malformed("CRC mismatch in PNG chunk " + PngChunks.name(place.chunkType));
         }
     }
 
@@ -685,7 +671,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * follow the current position.
      */
     void beginFrameData() {
-        dataMode = DATA_FDAT;
+        place.dataMode = DATA_FDAT;
     }
 
     /**
@@ -695,10 +681,10 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if it is not the next number in sequence
      */
     void checkSequence(long sequence) throws MediaException.Malformed {
-        if (sequence != nextSequence) {
-            throw new MediaException.Malformed("APNG sequence number " + sequence + " where " + nextSequence + " was expected");
+        if (sequence != place.nextSequence) {
+            throw new MediaException.Malformed("APNG sequence number " + sequence + " where " + place.nextSequence + " was expected");
         }
-        nextSequence++;
+        place.nextSequence++;
     }
 
     /**
@@ -722,38 +708,35 @@ final class PngReader<X extends Exception, Y extends Exception> {
     int readImageData(byte[] buffer, int offset, int length)
             throws X, MediaException.Malformed, MediaException.Unsupported.Feature, Y {
         while (true) {
-            if (dataMode == DATA_NONE) {
+            if (place.dataMode == DATA_NONE) {
                 return -1;
             }
-            if (chunkOpen && chunkRemaining > 0) {
-                var count = (int) Math.min(length, chunkRemaining);
+            if (place.chunkOpen && place.chunkRemaining > 0) {
+                var count = (int) Math.min(length, place.chunkRemaining);
                 in.readFully(buffer, offset, count);
                 crc.update(buffer, offset, count);
-                chunkRemaining -= count;
-                if (releasing) {
-                    ForwardOnlySource.release(in.source(), in.position());
-                }
+                place.chunkRemaining -= count;
                 return count;
             }
             if (!nextChunk()) {
-                dataMode = DATA_NONE;
+                place.dataMode = DATA_NONE;
                 return -1;
             }
-            if (dataMode == DATA_IDAT) {
-                if (chunkType != PngChunks.IDAT) {
+            if (place.dataMode == DATA_IDAT) {
+                if (place.chunkType != PngChunks.IDAT) {
                     stopBefore();
                     return -1;
                 }
                 continue;
             }
-            switch (chunkType) {
+            switch (place.chunkType) {
                 case PngChunks.FDAT -> {
-                    if (chunkLength < 4) {
-                        throw new MediaException.Malformed("fdAT chunk of " + chunkLength + " bytes has no sequence number");
+                    if (place.chunkLength < 4) {
+                        throw new MediaException.Malformed("fdAT chunk of " + place.chunkLength + " bytes has no sequence number");
                     }
                     in.readFully(scratch, 0, 4);
                     crc.update(scratch, 0, 4);
-                    chunkRemaining -= 4;
+                    place.chunkRemaining -= 4;
                     checkSequence(ByteArrays.u32be(scratch, 0));
                 }
                 case PngChunks.FCTL, PngChunks.IEND -> {
@@ -771,8 +754,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * {@link #nextChunk()} returns.
      */
     private void stopBefore() {
-        chunkPending = true;
-        dataMode = DATA_NONE;
+        place.chunkPending = true;
+        place.dataMode = DATA_NONE;
     }
 
     /**
@@ -784,10 +767,10 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws Y if the thread is interrupted while it waits for the input
      */
     void finishImageData() throws X, MediaException.Malformed, Y {
-        if (chunkOpen && !chunkPending) {
+        if (place.chunkOpen && !place.chunkPending) {
             finishChunk();
         }
-        dataMode = DATA_NONE;
+        place.dataMode = DATA_NONE;
     }
 
     /**
@@ -846,9 +829,9 @@ final class PngReader<X extends Exception, Y extends Exception> {
             frames = 1;
         }
         skipChunk();
-        dataMode = DATA_NONE;
+        place.dataMode = DATA_NONE;
         while (nextChunk()) {
-            switch (chunkType) {
+            switch (place.chunkType) {
                 case PngChunks.IDAT -> {
                     if (afterImageData) {
                         throw new MediaException.Malformed("IDAT chunks are not consecutive");
@@ -857,8 +840,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
                     continue;
                 }
                 case PngChunks.FCTL -> {
-                    if (chunkLength != ApngFrameControl.LENGTH) {
-                        throw new MediaException.Malformed("fcTL has invalid length " + chunkLength);
+                    if (place.chunkLength != ApngFrameControl.LENGTH) {
+                        throw new MediaException.Malformed("fcTL has invalid length " + place.chunkLength);
                     }
                     var data = readChunk(false);
                     if (data == null) {
@@ -878,11 +861,11 @@ final class PngReader<X extends Exception, Y extends Exception> {
                     if (!acceptsFrameData) {
                         throw new MediaException.Malformed("fdAT chunk without a preceding fcTL");
                     }
-                    if (chunkLength < 4) {
-                        throw new MediaException.Malformed("fdAT chunk of " + chunkLength + " bytes has no sequence number");
+                    if (place.chunkLength < 4) {
+                        throw new MediaException.Malformed("fdAT chunk of " + place.chunkLength + " bytes has no sequence number");
                     }
                     checkSequence(in.u32be());
-                    chunkRemaining -= 4;
+                    place.chunkRemaining -= 4;
                     skipChunk();
                     frameHasData = true;
                 }
@@ -935,9 +918,9 @@ final class PngReader<X extends Exception, Y extends Exception> {
             skipChunk();
             return;
         }
-        if (chunkLength == 0 || chunkLength % 3 != 0 || chunkLength > 768) {
+        if (place.chunkLength == 0 || place.chunkLength % 3 != 0 || place.chunkLength > 768) {
             if (colorType == PngHeader.PALETTE) {
-                throw new MediaException.Malformed("PLTE has invalid length " + chunkLength);
+                throw new MediaException.Malformed("PLTE has invalid length " + place.chunkLength);
             }
             skipChunk();
             return;
@@ -959,7 +942,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * Reads {@code tRNS} and applies it when valid for the color type.
      */
     private void readTransparency() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (transparency || chunkLength > 256) {
+        if (transparency || place.chunkLength > 256) {
             skipChunk();
             return;
         }
@@ -1008,19 +991,19 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * valid one of each type that precedes {@code PLTE}.
      */
     private void readColorChunk() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        var expected = switch (chunkType) {
+        var expected = switch (place.chunkType) {
             case PngChunks.GAMA -> 4;
             case PngChunks.CHRM -> 32;
             case PngChunks.SRGB -> 1;
             default -> 4;
         };
-        var seen = switch (chunkType) {
+        var seen = switch (place.chunkType) {
             case PngChunks.GAMA -> gamma != 0;
             case PngChunks.CHRM -> chromaticities != null;
             case PngChunks.SRGB -> srgb;
             default -> cicp != null;
         };
-        if (seen || paletteSeen || chunkLength != expected) {
+        if (seen || paletteSeen || place.chunkLength != expected) {
             skipChunk();
             return;
         }
@@ -1028,7 +1011,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
         if (data == null) {
             return;
         }
-        switch (chunkType) {
+        switch (place.chunkType) {
             case PngChunks.GAMA -> gamma = ByteArrays.u32be(data, 0);
             case PngChunks.CHRM -> {
                 var values = new long[8];
@@ -1047,8 +1030,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * precedes {@code PLTE}.
      */
     private void readHdrChunk() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        var mastering = chunkType == PngChunks.MDCV || chunkType == PngChunks.MDCV_DRAFT;
-        if ((mastering ? masteringSeen : lightLevelSeen) || paletteSeen || chunkLength != (mastering ? 24 : 8)) {
+        var mastering = place.chunkType == PngChunks.MDCV || place.chunkType == PngChunks.MDCV_DRAFT;
+        if ((mastering ? masteringSeen : lightLevelSeen) || paletteSeen || place.chunkLength != (mastering ? 24 : 8)) {
             skipChunk();
             return;
         }
@@ -1172,7 +1155,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * Reads {@code iCCP} and decompresses its profile when it is valid and in place.
      */
     private void readProfile() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (profileSeen || paletteSeen || !extractProfile || chunkLength > MAX_METADATA_CHUNK) {
+        if (profileSeen || paletteSeen || !extractProfile || place.chunkLength > MAX_METADATA_CHUNK) {
             skipChunk();
             return;
         }
@@ -1199,7 +1182,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * Reads {@code pHYs}: two 31-bit pixel counts per unit and the unit, 0 for none and 1 for the meter.
      */
     private void readPhysicalDimensions() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (densitySeen || chunkLength != 9) {
+        if (densitySeen || place.chunkLength != 9) {
             densitySeen = true;
             skipChunk();
             return;
@@ -1222,7 +1205,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * Reads {@code eXIf} and extracts the orientation.
      */
     private void readExif() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (exif != null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
+        if (exif != null || place.chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
         }
@@ -1245,7 +1228,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * A chunk that is corrupt or larger than the metadata bound is skipped.
      */
     private void readText() throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (xmp != null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
+        if (xmp != null || place.chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
         }
@@ -1287,8 +1270,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
             return;
         }
         try {
-            while (nextChunk() && chunkType != PngChunks.IEND) {
-                if (chunkType == PngChunks.ITXT) {
+            while (nextChunk() && place.chunkType != PngChunks.IEND) {
+                if (place.chunkType == PngChunks.ITXT) {
                     readText();
                     if (xmp != null) {
                         return;
@@ -1319,11 +1302,11 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @param imageData whether the chunk follows the image data
      */
     private void readAncillary(boolean imageData) throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
-        if (ancillary == null || chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
+        if (ancillary == null || place.chunkLength > Math.min(MAX_METADATA_CHUNK, limits.maxBytes())) {
             skipChunk();
             return;
         }
-        ancillary.accept(chunkType, readChunk(false), header, paletteSeen ? paletteEntries : -1, imageData);
+        ancillary.accept(place.chunkType, readChunk(false), header, paletteSeen ? paletteEntries : -1, imageData);
     }
 
     /**
@@ -1335,11 +1318,11 @@ final class PngReader<X extends Exception, Y extends Exception> {
      * @throws Y if the thread is interrupted while it waits for the input
      */
     void readTrailingAncillary() throws X, Y {
-        dataMode = DATA_NONE;
+        place.dataMode = DATA_NONE;
         try {
             skipChunk();
-            while (nextChunk() && chunkType != PngChunks.IEND) {
-                if (PngAncillaryChunks.Collector.collects(chunkType)) {
+            while (nextChunk() && place.chunkType != PngChunks.IEND) {
+                if (PngAncillaryChunks.Collector.collects(place.chunkType)) {
                     readAncillary(true);
                 } else {
                     skipChunk();
@@ -1360,7 +1343,7 @@ final class PngReader<X extends Exception, Y extends Exception> {
             return;
         }
         animationControlSeen = true;
-        if (chunkLength != 8) {
+        if (place.chunkLength != 8) {
             skipChunk();
             return;
         }
@@ -1387,8 +1370,8 @@ final class PngReader<X extends Exception, Y extends Exception> {
             skipChunk();
             return;
         }
-        if (chunkLength != ApngFrameControl.LENGTH) {
-            animationError = "fcTL has invalid length " + chunkLength;
+        if (place.chunkLength != ApngFrameControl.LENGTH) {
+            animationError = "fcTL has invalid length " + place.chunkLength;
             skipChunk();
             return;
         }
@@ -1398,5 +1381,58 @@ final class PngReader<X extends Exception, Y extends Exception> {
             return;
         }
         defaultFrameControl = ApngFrameControl.parse(data);
+    }
+
+    /**
+     * What moves while the chunks are read.
+     */
+    static final class Place implements ReaderState<Place> {
+        /**
+         * The type of the current chunk.
+         */
+        private int chunkType;
+
+        /**
+         * The declared data length of the current chunk.
+         */
+        private long chunkLength;
+
+        /**
+         * The number of data bytes of the current chunk not read yet.
+         */
+        private long chunkRemaining;
+
+        /**
+         * Whether a chunk header has been read and its data and CRC are not fully consumed.
+         */
+        private boolean chunkOpen;
+
+        /**
+         * Whether the current chunk header has been read by a data stream that stopped in front of
+         * it, so that the next {@link PngReader#nextChunk()} returns it again.
+         */
+        private boolean chunkPending;
+
+        /**
+         * The data stream mode, one of {@link PngReader#DATA_NONE},
+         * {@link PngReader#DATA_IDAT}, {@link PngReader#DATA_FDAT}.
+         */
+        private int dataMode;
+
+        /**
+         * The next expected APNG sequence number.
+         */
+        private long nextSequence;
+
+        @Override
+        public void copyFrom(Place from) {
+            chunkType = from.chunkType;
+            chunkLength = from.chunkLength;
+            chunkRemaining = from.chunkRemaining;
+            chunkOpen = from.chunkOpen;
+            chunkPending = from.chunkPending;
+            dataMode = from.dataMode;
+            nextSequence = from.nextSequence;
+        }
     }
 }

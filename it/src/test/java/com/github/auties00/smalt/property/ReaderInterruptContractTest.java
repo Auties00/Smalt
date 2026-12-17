@@ -10,7 +10,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
-import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.container.ReaderAsserts;
 import com.github.auties00.smalt.testkit.image.AnimationSeeks;
 import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
@@ -23,17 +23,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.io.ByteArrayInputStream;
 import java.util.List;
-import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Holds the readers to their interrupt rule: once a call of a {@link Demuxer}, an {@link AudioReader}, a
- * {@link VideoReader}, an animation reader or a page reader ended with {@link InterruptedException}, whether it waited
- * for its source or decoded, every later call that reads or seeks throws {@link IllegalStateException}, what the reader
- * already holds is still returned, and the reader closes.
+ * Holds the readers to their interrupt rule: a call of a {@link Demuxer}, an {@link AudioReader}, a
+ * {@link VideoReader}, an animation reader or a page reader that ended with {@link InterruptedException}, whether it
+ * waited for its source or decoded, had no effect: made again it returns what an uninterrupted run returns, and any other
+ * call works as if it had never been made.
  */
 @DisplayName("interrupt contract of the readers")
 class ReaderInterruptContractTest {
@@ -50,45 +49,32 @@ class ReaderInterruptContractTest {
         return SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, 3);
     }
 
-    private static Throwing.Supplier<Object> once(Throwing.Runnable call) {
-        return () -> {
-            call.run();
-            return null;
-        };
+    private static List<InterruptedReaders.Interrupter> interrupters(SimulatedSource source) {
+        return List.of(InterruptedReaders.reads(source), InterruptedReaders.checks());
     }
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ImageFormat.class)
-    @DisplayName("an interrupted animation reader is unusable")
+    @DisplayName("an animation reader goes on after an interrupt")
     void animation(ImageFormat format) throws Exception {
         if (!Images.isAnimationEncodable(format)) {
             return;
         }
-        var sink = MediaSink.memory();
-        try (var writer = Images.openAnimationWriter(format, 128, 96, sink)) {
-            for (var frame = 0; frame < FRAMES; frame++) {
-                writer.write(ImageOps.toRgba(Streams.picture(128, 96, frame, 7)), 50_000);
+        // the larger canvas is decoded in several units a frame
+        for (var width : new int[]{128, 512}) {
+            var height = width * 3 / 4;
+            var sink = MediaSink.memory();
+            try (var writer = Images.openAnimationWriter(format, width, height, sink)) {
+                for (var frame = 0; frame < (width == 128 ? FRAMES : 3); frame++) {
+                    writer.write(ImageOps.toRgba(Streams.picture(width, height, frame, 7)), 50_000);
+                }
+                writer.finish();
             }
-            writer.finish();
-        }
-        for (var bySource : new boolean[]{true, false}) {
-            for (var seek : new boolean[]{false, true}) {
-                var source = source(sink.toByteArray());
-                try (var reader = Images.openAnimation(source)) {
-                    if (seek && !reader.isSeekable()) {
-                        continue;
-                    }
-                    reader.read();
-                    var interrupted = InterruptedReaders.check(format + (seek ? " seek" : " read"),
-                            bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
-                            seek ? once(() -> reader.seek(50_000L * (FRAMES - 1))) : reader::read,
-                            reader::read, reader::read);
-                    if (reader.isSeekable() && interrupted) {
-                        assertEquals(IllegalStateException.class, failure(() -> reader.seek(0)));
-                    }
-                    source.disarm();
-                    assertEquals(128, reader.width());
-                    assertTrue(bySource || interrupted, format + " reads and seeks check the interrupt status");
+            var source = source(sink.toByteArray());
+            for (var interrupter : interrupters(source)) {
+                try (var plain = Images.openAnimation(MediaSource.of(sink.toByteArray()));
+                     var reader = Images.openAnimation(source)) {
+                    AnimationSeeks.assertRetries(plain, reader, interrupter, 4);
                 }
                 assertEquals(0, source.closes(), "the source is the caller's");
             }
@@ -97,128 +83,86 @@ class ReaderInterruptContractTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(ImageFormat.class)
-    @DisplayName("an interrupt inside a frame ends the animation reader, and another reader gives every frame")
-    void insideFrame(ImageFormat format) throws Exception {
-        if (!Images.isAnimationEncodable(format)) {
-            return;
-        }
-        var sink = MediaSink.memory();
-        try (var writer = Images.openAnimationWriter(format, 512, 384, sink)) {
-            for (var frame = 0; frame < 3; frame++) {
-                writer.write(ImageOps.toRgba(Streams.picture(512, 384, frame, 7)), 50_000);
-            }
-            writer.finish();
-        }
-        var file = sink.toByteArray();
-        List<AnimationSeeks.Frame> expected;
-        int checks;
-        ParallelBands.interruptAt(Integer.MAX_VALUE);
-        try (var reader = Images.openAnimation(MediaSource.of(file))) {
-            expected = AnimationSeeks.sequential(reader);
-        } finally {
-            checks = Integer.MAX_VALUE - ParallelBands.disarm();
-        }
-        // one check starts each of the four reads
-        assertTrue(checks > 4, format + " checks " + checks + " times");
-        for (var point = 1; point <= checks; point += Math.max(1, checks / 12)) {
-            var armed = point;
-            try (var reader = Images.openAnimation(MediaSource.of(file))) {
-                InterruptedReaders.check(format + " at check " + point, () -> ParallelBands.interruptAt(armed),
-                        reader::read, reader::read, () -> reader.seek(0));
-            } finally {
-                ParallelBands.disarm();
-            }
-        }
-        try (var reader = Images.openAnimation(MediaSource.of(file))) {
-            var frames = AnimationSeeks.sequential(reader);
-            assertEquals(expected.size(), frames.size());
-            for (var index = 0; index < frames.size(); index++) {
-                assertEquals(expected.get(index).timestamp(), frames.get(index).timestamp());
-                assertTrue(Objects.deepEquals(expected.get(index).pixels(), frames.get(index).pixels()),
-                        format + " frame " + index);
-            }
-        }
-    }
-
-    private static Class<?> failure(Throwing.Runnable call) throws Exception {
-        try {
-            call.run();
-            return null;
-        } catch (RuntimeException failure) {
-            return failure.getClass();
-        }
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(ImageFormat.class)
-    @DisplayName("an interrupted page reader is unusable")
+    @DisplayName("a page reader goes on after an interrupt")
     void pages(ImageFormat format) throws Exception {
         if (!Images.isEncodable(format) || !Images.isDecodable(format)) {
             return;
         }
         var file = Images.encode(Streams.picture(128, 96, 0, 7), format, ImageEncoderOptions.defaults());
-        for (var bySource : new boolean[]{true, false}) {
-            for (var probe : new boolean[]{false, true}) {
-                var source = source(file);
-                try (var reader = Images.openPages(source)) {
-                    var interrupted = InterruptedReaders.check(format + (probe ? " probe" : " read"),
-                            bySource ? source::interruptNextRead : () -> Thread.currentThread().interrupt(),
-                            once(probe ? () -> reader.probe(0) : () -> reader.read(0)),
-                            () -> reader.read(0), () -> reader.probe(0));
-                    source.disarm();
-                    assertEquals(1, reader.pageCount());
-                    assertTrue(bySource || interrupted, format + " reads and probes check the interrupt status");
-                }
-                assertEquals(0, source.closes(), "the source is the caller's");
+        var source = source(file);
+        for (var interrupter : interrupters(source)) {
+            try (var plain = Images.openPages(MediaSource.of(file)); var reader = Images.openPages(source)) {
+                InterruptedReaders.assertRetries(plain, reader, interrupter);
             }
+            assertEquals(0, source.closes(), "the source is the caller's");
         }
     }
 
-    @Test
-    @DisplayName("a demuxer goes on after an interrupt, and an interrupted audio reader or video reader is unusable")
-    void streams() throws Exception {
-        var video = Catalog.stream(OutputContainer.MP4, Codec.H264);
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ImageFormat.class)
+    @DisplayName("a page over a stream that is read once is read again after an interrupt")
+    void pageOfStream(ImageFormat format) throws Exception {
+        if (!Images.isEncodable(format) || !Images.isDecodable(format)) {
+            return;
+        }
+        var file = Images.encode(Streams.picture(512, 384, 0, 7), format, ImageEncoderOptions.defaults());
+        try (var plain = Images.openPages(MediaSource.of(file));
+             var stream = MediaSource.of(new ByteArrayInputStream(file), file.length);
+             var reader = Images.openPages(stream)) {
+            InterruptedReaders.assertRetries(plain, reader, InterruptedReaders.checks());
+        }
+    }
+
+    private static byte[] mux(OutputContainer container, Codec codec) throws Exception {
+        var stream = Catalog.stream(container, codec);
         var sink = MediaSink.memory();
-        try (var muxer = Containers.openMuxer(OutputContainer.MP4, sink)) {
-            muxer.addTrack(video.track());
-            for (var packet : video.packets()) {
+        try (var muxer = Containers.openMuxer(container, sink)) {
+            muxer.addTrack(stream.track());
+            for (var packet : stream.packets()) {
                 muxer.writePacket(packet);
             }
             muxer.finish();
         }
-        var movie = sink.toByteArray();
+        return sink.toByteArray();
+    }
+
+    @Test
+    @DisplayName("a demuxer goes on after an interrupt")
+    void demuxer() throws Exception {
+        var movie = mux(OutputContainer.MP4, Codec.H264);
         var source = source(movie);
         try (var plain = Containers.openDemuxer(MediaSource.of(movie)); var demuxer = Containers.openDemuxer(source)) {
             InterruptedReaders.assertRetries(plain, demuxer, InterruptedReaders.reads(source), 5);
             assertEquals(plain.tracks(), demuxer.tracks());
         }
-        for (var bySource : new boolean[]{true, false}) {
-            var frames = source(movie);
-            try (var reader = VideoReader.open(frames)) {
-                assertTrue(InterruptedReaders.check("video reader",
-                        bySource ? frames::interruptNextRead : () -> Thread.currentThread().interrupt(), reader::read,
-                        reader::read, () -> reader.seek(0), reader::durationMicros));
-                assertEquals(Codec.H264, reader.track().codec());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Codec.class, names = {"H264", "HEVC", "AV1", "VP9"})
+    @DisplayName("a video reader goes on after an interrupt")
+    void video(Codec codec) throws Exception {
+        var movie = mux(OutputContainer.MP4, codec);
+        var source = source(movie);
+        for (var interrupter : interrupters(source)) {
+            try (var plain = VideoReader.open(MediaSource.of(movie)); var reader = VideoReader.open(source)) {
+                InterruptedReaders.assertRetries(ReaderAsserts.stream(plain), ReaderAsserts.stream(reader), interrupter,
+                        plain.durationMicros());
+                assertEquals(codec, reader.track().codec());
             }
         }
-        var audio = Catalog.stream(OutputContainer.OGG, Codec.OPUS);
-        var opus = MediaSink.memory();
-        try (var muxer = Containers.openMuxer(OutputContainer.OGG, opus)) {
-            muxer.addTrack(audio.track());
-            for (var packet : audio.packets()) {
-                muxer.writePacket(packet);
-            }
-            muxer.finish();
-        }
-        for (var seek : List.of(false, true)) {
-            var samples = source(opus.toByteArray());
-            try (var reader = AudioReader.open(samples)) {
-                assertTrue(InterruptedReaders.check("audio reader", () -> Thread.currentThread().interrupt(),
-                        seek ? once(() -> {
-                            reader.seek(100_000);
-                            reader.read();
-                        }) : reader::read, reader::read, () -> reader.seek(0), reader::durationMicros));
-                assertEquals(Codec.OPUS, reader.track().codec());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Codec.class, names = {"OPUS", "FLAC", "VORBIS"})
+    @DisplayName("an audio reader goes on after an interrupt")
+    void audio(Codec codec) throws Exception {
+        var file = mux(OutputContainer.OGG, codec);
+        var source = source(file);
+        for (var interrupter : interrupters(source)) {
+            try (var plain = AudioReader.open(MediaSource.of(file)); var reader = AudioReader.open(source)) {
+                InterruptedReaders.assertRetries(ReaderAsserts.stream(plain), ReaderAsserts.stream(reader), interrupter,
+                        plain.durationMicros());
+                assertEquals(codec, reader.track().codec());
             }
         }
     }

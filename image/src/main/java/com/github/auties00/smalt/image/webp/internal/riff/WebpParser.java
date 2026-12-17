@@ -6,6 +6,7 @@ import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lDecoder;
 import com.github.auties00.smalt.internal.io.Input;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -384,11 +385,11 @@ public final class WebpParser {
         layout.loopCount = 1;
         layout.backgroundColor = 0xFFFFFFFF;
         layout.framesStart = 12L + 8 + VP8X_SIZE;
-        var cursor = new AnimationCursor(layout);
+        var cursor = new AnimationCursor();
         var frames = 0;
         var coversCanvas = true;
         Frame frame;
-        while ((frame = cursor.next(in)) != null) {
+        while ((frame = cursor.next(in, layout)) != null) {
             ++frames;
             LimitChecks.checkFrames(limits, frames);
             if (frame.xOffset() != 0 || frame.yOffset() != 0 || frame.width() != layout.canvasWidth
@@ -412,14 +413,9 @@ public final class WebpParser {
      * <p>The same walk validates the file when it is opened and yields the frames while it is
      * played, so both passes accept exactly the same input.
      */
-    public static final class AnimationCursor {
+    public static final class AnimationCursor implements ReaderState<AnimationCursor> {
         /**
-         * The layout of the file.
-         */
-        private final Layout layout;
-
-        /**
-         * The offset of the next top-level chunk.
+         * The offset of the next chunk to visit, or 0 in front of the first frame.
          */
         private long pos;
 
@@ -429,26 +425,32 @@ public final class WebpParser {
         private boolean sawAnim;
 
         /**
-         * Constructs a cursor at the first chunk after {@code VP8X}.
-         *
-         * @param layout the layout of the file
+         * Constructs a cursor in front of the first frame.
          */
-        public AnimationCursor(Layout layout) {
-            this.layout = layout;
-            this.pos = layout.framesStart;
+        public AnimationCursor() {
+        }
+
+        @Override
+        public void copyFrom(AnimationCursor from) {
+            pos = from.pos;
+            sawAnim = from.sawAnim;
         }
 
         /**
          * Reads chunks up to and including the next frame.
          *
          * @param in the reader
+         * @param layout the layout of the file, always the same one
          * @return the next frame, or {@code null} at the end of the animation
          * @throws X if reading the input fails
          * @throws MediaException.Malformed if a chunk is invalid
          * @throws Y if the thread is interrupted while it waits for the input
          */
-        public <X extends Exception, Y extends Exception> Frame next(SourceReader<X, Y> in)
+        public <X extends Exception, Y extends Exception> Frame next(SourceReader<X, Y> in, Layout layout)
                 throws X, MediaException.Malformed, Y {
+            if (pos == 0) {
+                pos = layout.framesStart;
+            }
             var riffEnd = layout.riffEnd;
             while (pos < riffEnd) {
                 if (riffEnd - pos < 8) {
@@ -485,7 +487,7 @@ public final class WebpParser {
                     if (!sawAnim) {
                         throw new MediaException.Malformed("ANMF chunk before the ANIM chunk");
                     }
-                    var frame = readFrame(in, pos, padded);
+                    var frame = readFrame(in, layout, pos, padded);
                     if (frame != null) {
                         return frame;
                     }
@@ -501,12 +503,13 @@ public final class WebpParser {
          * Parses one {@code ANMF} chunk and its image sub-chunks.
          *
          * @param in the reader
+         * @param layout the layout of the file
          * @param chunkStart the offset of the {@code ANMF} header
          * @param padded the padded payload size
          * @return the frame, or {@code null} when the chunk holds no image data
          */
-        private <X extends Exception, Y extends Exception> Frame readFrame(SourceReader<X, Y> in, long chunkStart,
-                long padded) throws X, MediaException.Malformed, Y {
+        private <X extends Exception, Y extends Exception> Frame readFrame(SourceReader<X, Y> in, Layout layout,
+                long chunkStart, long padded) throws X, MediaException.Malformed, Y {
             if (padded < ANMF_HEADER_SIZE) {
                 throw new MediaException.Malformed("ANMF chunk of " + padded + " bytes is too short");
             }

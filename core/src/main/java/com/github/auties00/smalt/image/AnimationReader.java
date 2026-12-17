@@ -17,18 +17,20 @@ import java.io.IOException;
  * so that the next {@link #read()} returns the frame displayed at the requested time. A reader
  * whose {@link #isSeekable()} is {@code false} rejects it.
  *
- * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
- * the frames it had composited, so every later call that reads or seeks throws
- * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
- * reader already holds, such as the canvas size, is still returned.
+ * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
+ * have returned without the interrupt, and any other call works as if the interrupted one had never been made. Only the
+ * picture returned before it is no longer valid, as after every call. A {@link #read()} or {@link #seek(long)} that ends
+ * with {@link IOException} or {@link MediaException} is not taken back: what the next {@link #read()} does then depends
+ * on the format, and a reader that can seek may be positioned again.
  *
  * <p>A reader is not thread-safe.
  *
  * @implSpec
  * Implementations must check the canvas size against their limits before allocating it, must
  * count frames against the frame limit, and must raise {@link MediaException.Malformed} for a
- * corrupt frame. Once a call ended with {@link InterruptedException}, they must reject every later
- * {@link #read()} and {@link #seek(long)} with {@link IllegalStateException}.
+ * corrupt frame. A call that ends with {@link InterruptedException} must leave the reader as it was
+ * before the call, except for the content of the canvas: an implementation waits before it changes anything, or
+ * takes its changes back.
  */
 public interface AnimationReader extends AutoCloseable {
     /**
@@ -66,7 +68,7 @@ public interface AnimationReader extends AutoCloseable {
     /**
      * Composites the next frame onto the canvas and returns it.
      *
-     * @return the frame, whose picture is the canvas and stays valid until the next call, or
+     * @return the frame, whose picture is the canvas and stays valid until the next call, even an interrupted one, or
      *         {@code null} at the end of the animation
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed     if the frame is corrupt

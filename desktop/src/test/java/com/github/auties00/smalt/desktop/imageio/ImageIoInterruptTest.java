@@ -81,6 +81,10 @@ class ImageIoInterruptTest {
             Thread.currentThread().interrupt();
             assertThrows(InterruptedIOException.class, () -> interrupted.read(2));
             assertTrue(Thread.interrupted(), "the interrupt status is set again");
+            assertArrayEquals(expected[0], argb(interrupted.read(0)), "the image read before the interrupt");
+            Thread.currentThread().interrupt();
+            assertThrows(InterruptedIOException.class, () -> interrupted.read(2));
+            assertTrue(Thread.interrupted(), "the interrupt status is set again");
             assertArrayEquals(expected[2], argb(interrupted.read(2)));
             assertArrayEquals(expected[1], argb(interrupted.read(1)));
         } finally {

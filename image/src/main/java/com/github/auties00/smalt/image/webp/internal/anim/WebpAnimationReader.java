@@ -6,6 +6,8 @@ import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpParser;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -48,15 +50,12 @@ public final class WebpAnimationReader implements AnimationReader {
      */
     private final WebpParser.Layout layout;
 
+    private final ReaderCalls<State> calls;
+
     /**
      * The resource bounds.
      */
     private final MediaLimits limits;
-
-    /**
-     * The walk over the frames.
-     */
-    private final WebpParser.AnimationCursor cursor;
 
     /**
      * The canvas holding the current frame.
@@ -74,31 +73,6 @@ public final class WebpAnimationReader implements AnimationReader {
     private final RgbaPicture picture;
 
     /**
-     * The previous frame, or {@code null} before the second frame.
-     */
-    private WebpParser.Frame previous;
-
-    /**
-     * Whether the previous frame was a key frame.
-     */
-    private boolean previousWasKeyFrame;
-
-    /**
-     * The number of frames rendered so far.
-     */
-    private int rendered;
-
-    /**
-     * The duration of the current frame.
-     */
-    private int duration;
-
-    /**
-     * Whether the reader failed and must not be used any more.
-     */
-    private boolean failed;
-
-    /**
      * Opens an animation whose layout was parsed.
      *
      * @param source the file
@@ -112,7 +86,7 @@ public final class WebpAnimationReader implements AnimationReader {
         this.in = SourceReader.of(source, 16 * 1024);
         this.layout = layout;
         this.limits = limits;
-        this.cursor = new WebpParser.AnimationCursor(layout);
+        this.calls = new ReaderCalls<>(State::new, in);
         var width = layout.canvasWidth;
         var height = layout.canvasHeight;
         LimitChecks.checkPicture(limits, width, height);
@@ -122,11 +96,6 @@ public final class WebpAnimationReader implements AnimationReader {
         var hasAlpha = (layout.flags & WebpParser.FLAG_ALPHA) != 0 || !layout.framesCoverCanvas;
         this.picture = RgbaPicture.of(width, height, width * 4, current, hasAlpha);
     }
-
-    /**
-     * The sum of the durations of the frames returned so far, in microseconds.
-     */
-    private long elapsedMicros;
 
     @Override
     public int width() {
@@ -168,13 +137,16 @@ public final class WebpAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        if (!advance()) {
-            return null;
-        }
-        var duration = durationMillis() * 1000L;
-        var frame = new AnimationFrame(frame(), elapsedMicros, duration);
-        elapsedMicros += duration;
-        return frame;
+        return calls.call(() -> {
+            if (!advance()) {
+                return null;
+            }
+            var state = calls.state();
+            var micros = state.duration * 1000L;
+            var frame = new AnimationFrame(picture, state.elapsedMicros, micros);
+            state.elapsedMicros += micros;
+            return frame;
+        });
     }
 
     /**
@@ -183,22 +155,23 @@ public final class WebpAnimationReader implements AnimationReader {
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
     private boolean advance() throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
         try (var _ = ParallelBands.operation(operation)) {
-            if (failed) {
-                throw new IllegalStateException("the animation reader failed");
+            if (state.failed) {
+                throw new IllegalStateException("the animation reader state.failed");
             }
-            if (rendered >= layout.frameCount) {
+            if (state.rendered >= layout.frameCount) {
                 return false;
             }
             try {
-                var frame = cursor.next(in);
+                var frame = state.cursor.next(in, layout);
                 if (frame == null) {
                     return false;
                 }
                 render(frame);
                 return true;
             } catch (MediaException exception) {
-                failed = true;
+                state.failed = true;
                 throw exception;
             }
         }
@@ -210,10 +183,11 @@ public final class WebpAnimationReader implements AnimationReader {
      * @param frame the frame header
      */
     private void render(WebpParser.Frame frame) throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
         var width = layout.canvasWidth;
         var height = layout.canvasHeight;
         var stride = width * 4;
-        LimitChecks.checkFrames(limits, rendered + 1L);
+        LimitChecks.checkFrames(limits, state.rendered + 1L);
         var keyFrame = isKeyFrame(frame);
         if (keyFrame) {
             Arrays.fill(current, (byte) 0);
@@ -222,8 +196,8 @@ public final class WebpAnimationReader implements AnimationReader {
         }
         FrameDecoder.decodeInto(in, frame.image(), frame.lossless(), frame.alpha(), frame.width(), frame.height(),
                 limits, current, frame.yOffset() * stride + frame.xOffset() * 4, stride, true);
-        if (rendered > 0 && frame.blend() && !keyFrame) {
-            if (!previous.disposeBackground()) {
+        if (state.rendered > 0 && frame.blend() && !keyFrame) {
+            if (!state.previous.disposeBackground()) {
                 for (var y = 0; y < frame.height(); y++) {
                     var offset = ((frame.yOffset() + y) * width + frame.xOffset()) * 4;
                     blendRow(current, previousDisposed, offset, frame.width());
@@ -235,8 +209,8 @@ public final class WebpAnimationReader implements AnimationReader {
                 }
             }
         }
-        previous = frame;
-        previousWasKeyFrame = keyFrame;
+        state.previous = frame;
+        state.previousWasKeyFrame = keyFrame;
         System.arraycopy(current, 0, previousDisposed, 0, current.length);
         if (frame.disposeBackground()) {
             for (var y = 0; y < frame.height(); y++) {
@@ -244,8 +218,8 @@ public final class WebpAnimationReader implements AnimationReader {
                 Arrays.fill(previousDisposed, offset, offset + frame.width() * 4, (byte) 0);
             }
         }
-        duration = frame.duration();
-        ++rendered;
+        state.duration = frame.duration();
+        ++state.rendered;
     }
 
     /**
@@ -274,7 +248,7 @@ public final class WebpAnimationReader implements AnimationReader {
         var height = layout.canvasHeight;
         LimitChecks.checkPicture(limits, width, height);
         LimitChecks.checkAllocation(limits, (long) width * height * 4);
-        var frame = new WebpParser.AnimationCursor(layout).next(in);
+        var frame = new WebpParser.AnimationCursor().next(in, layout);
         if (frame == null) {
             throw new MediaException.Malformed("animation holds no frame");
         }
@@ -294,13 +268,14 @@ public final class WebpAnimationReader implements AnimationReader {
      * @return whether it is a key frame
      */
     private boolean isKeyFrame(WebpParser.Frame frame) {
-        if (rendered == 0) {
+        var state = calls.state();
+        if (state.rendered == 0) {
             return true;
         }
         if ((!frame.hasAlpha() || !frame.blend()) && isFullFrame(frame)) {
             return true;
         }
-        return previous.disposeBackground() && (isFullFrame(previous) || previousWasKeyFrame);
+        return state.previous.disposeBackground() && (isFullFrame(state.previous) || state.previousWasKeyFrame);
     }
 
     /**
@@ -322,6 +297,8 @@ public final class WebpAnimationReader implements AnimationReader {
      * @param width the canvas width
      */
     private void blendOutsidePrevious(WebpParser.Frame frame, int canvasY, int width) {
+        var state = calls.state();
+        var previous = state.previous;
         var srcMaxX = frame.xOffset() + frame.width();
         var dstMaxX = previous.xOffset() + previous.width();
         var dstMaxY = previous.yOffset() + previous.height();
@@ -372,36 +349,61 @@ public final class WebpAnimationReader implements AnimationReader {
     }
 
     /**
-     * Returns the canvas holding the frame rendered by the last successful {@link #advance()}.
-     *
-     * @return the canvas
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private RgbaPicture frame() {
-        if (rendered == 0) {
-            throw new IllegalStateException("no frame was rendered yet");
-        }
-        return picture;
-    }
-
-    /**
-     * Returns how long the frame rendered by the last successful {@link #advance()} is displayed.
-     *
-     * @return the duration in milliseconds, as stored
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private int durationMillis() {
-        if (rendered == 0) {
-            throw new IllegalStateException("no frame was rendered yet");
-        }
-        return duration;
-    }
-
-    /**
      * Leaves the underlying source open and does nothing else: the reader owns no threads, and no
      * work of it runs once a call to {@link #advance()} has returned.
      */
     @Override
     public void close() {
+    }
+
+    /**
+     * Where the reader is.
+     */
+    static final class State implements ReaderState<State> {
+        /**
+         * Where the chunks go on.
+         */
+        private final WebpParser.AnimationCursor cursor = new WebpParser.AnimationCursor();
+
+        /**
+         * The last frame rendered, or {@code null}.
+         */
+        private WebpParser.Frame previous;
+
+        /**
+         * Whether that frame did not depend on the ones before it.
+         */
+        private boolean previousWasKeyFrame;
+
+        /**
+         * The number of frames rendered.
+         */
+        private int rendered;
+
+        /**
+         * The duration of the last frame in milliseconds.
+         */
+        private int duration;
+
+        /**
+         * The time at which the next frame starts.
+         */
+        private long elapsedMicros;
+
+        /**
+         * Whether a frame was corrupt.
+         */
+        private boolean failed;
+
+        @Override
+        public void copyFrom(State from) {
+            cursor.copyFrom(from.cursor);
+            previous = from.previous;
+            previousWasKeyFrame = from.previousWasKeyFrame;
+            rendered = from.rendered;
+            duration = from.duration;
+            elapsedMicros = from.elapsedMicros;
+            failed = from.failed;
+        }
     }
 }

@@ -7,6 +7,8 @@ import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
@@ -63,6 +65,8 @@ final class ApngAnimationReader implements AnimationReader {
      * The chunk reader, positioned inside the datastream.
      */
     private final PngReader<IOException, InterruptedException> reader;
+
+    private final ReaderCalls<State> calls;
 
     /**
      * The pixel decoder shared by every frame.
@@ -132,31 +136,6 @@ final class ApngAnimationReader implements AnimationReader {
     private Object saved;
 
     /**
-     * The frame control of the last rendered frame, or {@code null}.
-     */
-    private ApngFrameControl previous;
-
-    /**
-     * The effective dispose operation of the last rendered frame.
-     */
-    private int previousDispose;
-
-    /**
-     * The number of frames rendered.
-     */
-    private int index;
-
-    /**
-     * Whether the animation has ended or failed.
-     */
-    private boolean ended;
-
-    /**
-     * The display time of the current frame, in milliseconds.
-     */
-    private int duration;
-
-    /**
      * Constructs a reader over a datastream whose prelude has been read.
      *
      * @param reader the chunk reader, positioned at the start of the image data
@@ -169,6 +148,8 @@ final class ApngAnimationReader implements AnimationReader {
             throws MediaException.Malformed, MediaException.LimitExceeded {
         var header = reader.header();
         this.reader = reader;
+        this.calls = new ReaderCalls<>(State::new, reader.in());
+        reader.placeIn(calls.state().place);
         this.width = header.width();
         this.height = header.height();
         this.wide = highBitDepth && header.bitDepth() == 16;
@@ -211,11 +192,6 @@ final class ApngAnimationReader implements AnimationReader {
                 PngFilterKernel.INSTANCE);
     }
 
-    /**
-     * The sum of the durations of the frames returned so far, in microseconds.
-     */
-    private long elapsedMicros;
-
     @Override
     public int width() {
         return width;
@@ -238,13 +214,16 @@ final class ApngAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
-        if (!advance()) {
-            return null;
-        }
-        var duration = durationMillis() * 1000L;
-        var frame = new AnimationFrame(frame(), elapsedMicros, duration);
-        elapsedMicros += duration;
-        return frame;
+        return calls.call(() -> {
+            if (!advance()) {
+                return null;
+            }
+            var state = calls.state();
+            var micros = state.duration * 1000L;
+            var frame = new AnimationFrame(canvas, state.elapsedMicros, micros);
+            state.elapsedMicros += micros;
+            return frame;
+        });
     }
 
     /**
@@ -253,18 +232,19 @@ final class ApngAnimationReader implements AnimationReader {
      * @return {@code true} when a frame was rendered, {@code false} at the end of the animation
      */
     private boolean advance() throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
         try (var _ = ParallelBands.operation(operation)) {
-            if (ended) {
+            if (state.ended) {
                 return false;
             }
             try {
                 if (renderNext()) {
                     return true;
                 }
-                ended = true;
+                state.ended = true;
                 return false;
             } catch (MediaException exception) {
-                ended = true;
+                state.ended = true;
                 throw exception;
             }
         }
@@ -276,8 +256,10 @@ final class ApngAnimationReader implements AnimationReader {
      * @return {@code true} when a frame was rendered, {@code false} at the end
      */
     private boolean renderNext() throws IOException, MediaException, InterruptedException {
+        var state = calls.state();
+        reader.restartChecksum();
         if (!animated) {
-            if (index == 1) {
+            if (state.index == 1) {
                 return false;
             }
             if (wide) {
@@ -285,21 +267,18 @@ final class ApngAnimationReader implements AnimationReader {
             } else {
                 pixels.decode(reader, width, height, canvasPixels, 0, width * 4);
             }
-            index = 1;
-            duration = 0;
+            state.index = 1;
+            state.duration = 0;
             return true;
         }
-        if (index >= frameCount) {
+        if (state.index >= frameCount) {
             return false;
         }
-        if (previous != null) {
-            dispose();
-        }
         ApngFrameControl control;
-        if (index == 0 && reader.defaultFrameControl() != null) {
+        if (state.index == 0 && reader.defaultFrameControl() != null) {
             control = reader.defaultFrameControl();
         } else {
-            if (index == 0) {
+            if (state.index == 0) {
                 reader.drainImageData();
             }
             control = nextFrameControl();
@@ -312,7 +291,7 @@ final class ApngAnimationReader implements AnimationReader {
         var frameWidth = (int) control.width();
         var frameHeight = (int) control.height();
         var dispose = control.dispose();
-        if (index == 0 && dispose == ApngFrameControl.DISPOSE_PREVIOUS) {
+        if (state.index == 0 && dispose == ApngFrameControl.DISPOSE_PREVIOUS) {
             dispose = ApngFrameControl.DISPOSE_BACKGROUND;
         }
         var frameSamples = frameWidth * frameHeight * 4;
@@ -321,19 +300,23 @@ final class ApngAnimationReader implements AnimationReader {
         } else if (!wide && (frameBuffer == null || frameBuffer.length < frameSamples)) {
             frameBuffer = new byte[frameSamples];
         }
-        if (dispose == ApngFrameControl.DISPOSE_PREVIOUS) {
-            saveRegion(control);
-        }
         if (wide) {
             pixels.decodeWide(reader, frameWidth, frameHeight, frameWide, 0, frameWidth * 4);
         } else {
             pixels.decode(reader, frameWidth, frameHeight, frameBuffer, 0, frameWidth * 4);
         }
-        if (index > 0 || reader.defaultFrameControl() == null) {
+        if (state.index > 0 || reader.defaultFrameControl() == null) {
             pixels.checkEnd(reader);
         }
         reader.drainImageData();
-        if (control.blend() == ApngFrameControl.BLEND_OVER && index > 0) {
+        // nothing waits from here on: an interrupted call has not touched the canvas
+        if (state.previous != null) {
+            dispose();
+        }
+        if (dispose == ApngFrameControl.DISPOSE_PREVIOUS) {
+            saveRegion(control);
+        }
+        if (control.blend() == ApngFrameControl.BLEND_OVER && state.index > 0) {
             if (wide) {
                 blendOverWide(control);
             } else {
@@ -342,10 +325,10 @@ final class ApngAnimationReader implements AnimationReader {
         } else {
             blendSource(control);
         }
-        previous = control;
-        previousDispose = dispose;
-        duration = control.durationMillis();
-        index++;
+        state.previous = control;
+        state.previousDispose = dispose;
+        state.duration = control.durationMillis();
+        state.index++;
         return true;
     }
 
@@ -391,12 +374,13 @@ final class ApngAnimationReader implements AnimationReader {
      * Applies the disposal of the last rendered frame.
      */
     private void dispose() {
+        var previous = calls.state().previous;
         var x = (int) previous.x();
         var y = (int) previous.y();
         var frameWidth = (int) previous.width();
         var frameHeight = (int) previous.height();
         var rowSamples = frameWidth * 4;
-        switch (previousDispose) {
+        switch (calls.state().previousDispose) {
             case ApngFrameControl.DISPOSE_BACKGROUND -> {
                 for (var row = 0; row < frameHeight; row++) {
                     var start = ((y + row) * width + x) * 4;
@@ -549,37 +533,62 @@ final class ApngAnimationReader implements AnimationReader {
     }
 
     /**
-     * Returns the canvas holding the frame rendered by the last successful {@link #advance()}.
-     *
-     * @return the canvas
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private Picture frame() {
-        if (index == 0) {
-            throw new IllegalStateException("no frame has been rendered yet");
-        }
-        return canvas;
-    }
-
-    /**
-     * Returns how long the frame rendered by the last successful {@link #advance()} is displayed.
-     *
-     * @return the duration in milliseconds, as stored
-     * @throws IllegalStateException if no frame was rendered yet
-     */
-    private int durationMillis() {
-        if (index == 0) {
-            throw new IllegalStateException("no frame has been rendered yet");
-        }
-        return duration;
-    }
-
-    /**
      * Releases the native zlib state; the source is not closed.
      */
     @Override
     public void close() {
-        ended = true;
+        calls.state().ended = true;
         pixels.close();
+    }
+
+    /**
+     * Where the reader is and what the canvas holds.
+     */
+    static final class State implements ReaderState<State> {
+        /**
+         * Where the chunks go on.
+         */
+        private final PngReader.Place place = new PngReader.Place();
+
+        /**
+         * The control of the last frame on the canvas, or {@code null}.
+         */
+        private ApngFrameControl previous;
+
+        /**
+         * How the last frame is disposed of.
+         */
+        private int previousDispose;
+
+        /**
+         * The number of frames returned.
+         */
+        private int index;
+
+        /**
+         * Whether there is no further frame, or the last one was corrupt.
+         */
+        private boolean ended;
+
+        /**
+         * The duration of the last frame in milliseconds.
+         */
+        private int duration;
+
+        /**
+         * The time at which the next frame starts.
+         */
+        private long elapsedMicros;
+
+        @Override
+        public void copyFrom(State from) {
+            place.copyFrom(from.place);
+            previous = from.previous;
+            previousDispose = from.previousDispose;
+            index = from.index;
+            ended = from.ended;
+            duration = from.duration;
+            elapsedMicros = from.elapsedMicros;
+        }
     }
 }
