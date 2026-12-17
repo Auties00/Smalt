@@ -126,7 +126,7 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     /**
      * Starts a new decoding state.
      */
-    abstract void open() throws InterruptedException;
+    abstract void open();
 
     /**
      * Returns the next picture that is due, in output order, also after a call that failed.

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.av1.internal.Av1Block;
 import com.github.auties00.smalt.video.av1.internal.BlockContext;
 import com.github.auties00.smalt.video.av1.internal.Cdf;
@@ -213,7 +214,7 @@ final class StillTileEncoder implements CoefficientSource {
      * @param tileRow the tile row
      * @param tileCol the tile column
      */
-    void encode(int tileRow, int tileCol) {
+    void encode(int tileRow, int tileCol) throws InterruptedException {
         bind(tileRow, tileCol);
         var f = frame.f;
         var hdr = f.frameHdr;
@@ -240,7 +241,8 @@ final class StillTileEncoder implements CoefficientSource {
      * @param unit the wavefront unit of the row
      * @param above the wavefront unit of the row above in the tile, or -1 for the first row
      */
-    void encodeWavefrontRow(int tileRow, int tileCol, int sby, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
+    void encodeWavefrontRow(int tileRow, int tileCol, int sby, SbRowWavefront wavefront, int unit, int above)
+            throws SbRowWavefront.Aborted, InterruptedException {
         bind(tileRow, tileCol);
         encodeRow(sby, frame.f.frameHdr.colStartSb[tileCol], wavefront, unit, above);
     }
@@ -286,7 +288,8 @@ final class StillTileEncoder implements CoefficientSource {
      * @param unit the wavefront unit of the row
      * @param above the wavefront unit of the row above, or -1
      */
-    private void encodeRow(int sby, int colSbStart, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
+    private void encodeRow(int sby, int colSbStart, SbRowWavefront wavefront, int unit, int above)
+            throws SbRowWavefront.Aborted, InterruptedException {
         var f = frame.f;
         var sbCount = (ts.colEnd - ts.colStart + f.sbStep - 1) >> f.sbShift;
         var sbInRow = 0;
@@ -301,6 +304,7 @@ final class StillTileEncoder implements CoefficientSource {
         t.lfMaskIdx = sb128y * f.sb128w + (colSbStart >> 1);
         refreshKernels();
         for (t.bx = ts.colStart; t.bx < ts.colEnd; t.bx += f.sbStep, sbInRow++) {
+            ParallelBands.checkStop();
             if (wavefront != null && above >= 0) {
                 wavefront.await(above, Math.min(sbInRow + 2, sbCount));
             }

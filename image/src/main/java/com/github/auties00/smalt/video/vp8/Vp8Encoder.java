@@ -355,7 +355,8 @@ public final class Vp8Encoder implements VideoEncoder {
     }
 
     /**
-     * Keeps the state before a call codes a frame, or a hidden frame and the shown one after it, for {@link #restore()}.
+     * Keeps the state before a call codes a frame, or a hidden frame and the shown one after it, for
+     * {@link #restore()}.
      */
     private void save() {
         clock.save();

@@ -93,7 +93,7 @@ class Vp8EncoderInterruptTest {
     @MethodSource("cases")
     @DisplayName("an interrupted call has no effect")
     void interrupted(Case input) throws Exception {
-        var checks = InterruptedVideoEncoder.check(input, 40);
+        var checks = InterruptedVideoEncoder.check(input, 24);
         // at least a few rows of every frame, and the start of every call
         assertTrue(checks > 8 * input.frames().size(), () -> input + ": " + checks + " unit checks");
     }

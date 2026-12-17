@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -255,6 +256,7 @@ public final class PcmEncoder implements AudioEncoder {
     public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
+        ParallelBands.checkStop();
         encodePlanes(input.planes(), null, null, 0, input.frames());
     }
 
@@ -272,6 +274,7 @@ public final class PcmEncoder implements AudioEncoder {
     public void encode(IntegerAudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
+        ParallelBands.checkStop();
         encodePlanes(null, input.planes(), null, input.bitsPerSample(), input.frames());
     }
 
@@ -289,6 +292,7 @@ public final class PcmEncoder implements AudioEncoder {
     public void encode(DoubleAudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         checkFormat(input.sampleRate(), input.layout());
+        ParallelBands.checkStop();
         encodePlanes(null, null, input.planes(), 0, input.frames());
     }
 
@@ -610,6 +614,7 @@ public final class PcmEncoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -622,6 +627,7 @@ public final class PcmEncoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (pendingFrames > 0) {
             emit(Arrays.copyOf(pending, pendingFrames * frameBytes));
         }

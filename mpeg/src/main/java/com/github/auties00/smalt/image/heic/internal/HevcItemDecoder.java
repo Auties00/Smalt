@@ -84,7 +84,7 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void open() throws InterruptedException {
+    void open() {
         close();
         if (outputLayerSet < 0) {
             engine = new HevcDecoderEngine(limits, false, threads);

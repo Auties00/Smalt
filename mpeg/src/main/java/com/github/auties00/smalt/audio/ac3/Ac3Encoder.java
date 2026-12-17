@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderSession;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderTools;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -122,11 +123,13 @@ public final class Ac3Encoder implements AudioEncoder {
      */
     @Override
     public void encode(AudioBuffer input) throws InterruptedException {
+        ParallelBands.checkStop();
         session.encode(input);
     }
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return session.poll();
     }
 
@@ -140,6 +143,7 @@ public final class Ac3Encoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         session.finish();
     }
 }

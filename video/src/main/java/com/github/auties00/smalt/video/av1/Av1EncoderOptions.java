@@ -313,7 +313,8 @@ public final class Av1EncoderOptions {
     /**
      * {@return the lookahead of good-quality coding in frames, from 0 to 64; 35 by default}
      *
-     * <p>The lookahead is the number of pictures the encoder buffers before coding a frame group.
+     * <p>The lookahead is the number of pictures the encoder buffers before coding a frame group, which it then
+     * codes a picture per call while it buffers those that follow.
      * Groups use alternate references from a lookahead of 4; the temporal filter and the dependency
      * model see the more frames the longer it is.
      */

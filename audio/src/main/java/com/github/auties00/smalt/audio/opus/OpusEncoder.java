@@ -428,6 +428,7 @@ public final class OpusEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input is " + input.sampleRate() + " Hz " + input.layout()
                     + ", encoder expects " + options.sampleRate() + " Hz " + layout);
         }
+        ParallelBands.checkStop();
         var frames = input.frames();
         var read = 0;
         while (read < frames) {
@@ -500,6 +501,7 @@ public final class OpusEncoder implements AudioEncoder {
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         var complete = packets.poll();
         if (complete == null) {
             return null;
@@ -519,6 +521,7 @@ public final class OpusEncoder implements AudioEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

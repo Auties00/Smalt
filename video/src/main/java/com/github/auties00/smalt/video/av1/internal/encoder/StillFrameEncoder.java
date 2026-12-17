@@ -892,7 +892,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
                 tileEncoders[0].encode(i / cols, i % cols);
             }
         } else {
-            ParallelBands.run(bands, band -> {
+            ParallelBands.runInterruptibly(bands, band -> {
                 for (var i = band; i < nTiles; i += bands) {
                     tileEncoders[band].encode(i / cols, i % cols);
                 }
@@ -952,7 +952,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * Picks the deblocking levels and CDEF strengths, applies the in-loop filters to the
      * reconstruction and records each superblock's CDEF index.
      */
-    private void pickFilters() {
+    private void pickFilters() throws InterruptedException {
         Arrays.fill(sbCdef, 0);
         if (hdr.allLossless || hdr.allowIntrabc) {
             return;
@@ -961,12 +961,14 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
         f.cdef = CdefDsp.select();
         LoopFilterSearch.pick(this, settings.loopFilterSearch);
         for (var sby = 0; sby < f.sbh; sby++) {
+            ParallelBands.checkStop();
             EncoderBridge.deblockSbrow(f, sby);
         }
         CdefSearch.pick(this, settings.cdefSearch);
         var task = new TaskContext();
         task.f = f;
         for (var sby = 0; sby < f.sbh; sby++) {
+            ParallelBands.checkStop();
             EncoderBridge.cdefSbrow(task, f, sby);
         }
         if (seq.restoration && settings.restoration) {

@@ -63,6 +63,12 @@ public final class Av1SvcEncoder implements Av1Engine {
      */
     private int lastSpatialId;
 
+    private Av1RtEncoder savedLast;
+
+    private int savedOrderHint;
+
+    private int savedLastSpatialId;
+
     /**
      * Creates the loop of a picture size.
      *
@@ -162,6 +168,39 @@ public final class Av1SvcEncoder implements Av1Engine {
                  | MediaException.CapacityExceeded exception) {
             throw new AssertionError("a smaller copy of a YUV picture is resampled plane by plane, without a"
                     + " conversion or a limit", exception);
+        }
+    }
+
+    /**
+     * Keeps the state before a call that codes one picture, for {@link #restore()}.
+     */
+    public void save() {
+        for (var layer : layers) {
+            layer.save();
+        }
+        savedLast = last;
+        savedOrderHint = orderHint;
+        savedLastSpatialId = lastSpatialId;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        for (var layer : layers) {
+            layer.restore();
+        }
+        last = savedLast;
+        orderHint = savedOrderHint;
+        lastSpatialId = savedLastSpatialId;
+    }
+
+    /**
+     * Lets go of what {@link #save()} kept of the references, once the call is complete.
+     */
+    public void release() {
+        for (var layer : layers) {
+            layer.release();
         }
     }
 

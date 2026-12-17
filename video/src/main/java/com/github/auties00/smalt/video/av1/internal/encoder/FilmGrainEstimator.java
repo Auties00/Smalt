@@ -102,14 +102,29 @@ public final class FilmGrainEstimator {
     }
 
     /**
+     * Keeps the noise model before a picture joins it, for {@link #restore()}.
+     */
+    public void save() {
+        model.save();
+    }
+
+    /**
+     * Goes back to the noise model {@link #save()} kept, when the picture is not coded.
+     */
+    public void restore() {
+        model.restore();
+    }
+
+    /**
      * Denoises a picture and estimates its grain ({@code aom_denoise_and_model_run}).
      *
      * @param picture the picture, a {@code YuvPicture} at 8 bits or a {@code Yuv16Picture} of the
      * estimator's depth, in its chroma format
      * @param threads the most threads to use
      * @return the picture to code and its grain; a denoised picture is overwritten by the next run
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Result run(Picture picture, int threads) {
+    public Result run(Picture picture, int threads) throws InterruptedException {
         var planes = format.hasChroma() ? 3 : 1;
         var subX = format.shiftX();
         var subY = format.shiftY();

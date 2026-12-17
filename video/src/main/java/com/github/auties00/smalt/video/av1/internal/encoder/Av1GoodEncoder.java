@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.video.av1.internal.Av1PicturePool;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.video.av1.Av1FilmGrain;
 import com.github.auties00.smalt.video.av1.Av1ScreenContent;
 import com.github.auties00.smalt.video.av1.internal.FilmGrainData;
@@ -268,6 +269,12 @@ public final class Av1GoodEncoder implements Av1Engine {
     }
 
     /**
+     * A frame, or new settings, waiting for the group being coded to end; the other component is {@code null}.
+     */
+    private record Arrival(Source source, Settings settings) {
+    }
+
+    /**
      * One step of a group's coding plan.
      *
      * @param type the step type
@@ -333,7 +340,7 @@ public final class Av1GoodEncoder implements Av1Engine {
     /**
      * The rate control.
      */
-    private final GoodRateControl rc = new GoodRateControl();
+    private GoodRateControl rc = new GoodRateControl();
 
     /**
      * The parameters of the frame being coded.
@@ -344,6 +351,35 @@ public final class Av1GoodEncoder implements Av1Engine {
      * The lookahead, in display order, from the first frame not yet shown.
      */
     private final ArrayDeque<Source> queue = new ArrayDeque<>();
+
+    /**
+     * The frames given while a group is coded, and the settings set in between, in order: they join {@link #queue} once
+     * the group is complete, so that the groups do not depend on how the work is spread over the calls.
+     */
+    private final ArrayDeque<Arrival> arriving = new ArrayDeque<>();
+
+    /**
+     * The steps of the group being coded, empty between groups.
+     */
+    private List<Step> steps = List.of();
+
+    private int nextStep;
+
+    /**
+     * The number of frames at the head of {@link #queue} the group being coded takes.
+     */
+    private int groupFrames;
+
+    /**
+     * Whether a frame joined {@link #queue} or a group ended last, not a change of the settings: the next group may be
+     * planned.
+     */
+    private boolean due;
+
+    /**
+     * What the running call goes back to when it fails or is interrupted.
+     */
+    private final Checkpoint checkpoint = new Checkpoint();
 
     /**
      * The last frames pushed, newest last, whose luma the next statistics need.
@@ -596,6 +632,15 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param settings the rate control and coding settings
      */
     public void configure(Settings settings) {
+        if (nextStep < steps.size() || !arriving.isEmpty()) {
+            arriving.add(new Arrival(null, settings));
+        } else {
+            apply(settings);
+        }
+    }
+
+    private void apply(Settings settings) {
+        due = false;
         this.speed = Math.clamp(settings.speed(), 2, 6);
         this.keyInterval = Math.max(0, settings.keyInterval());
         this.lookahead = Math.max(1, settings.lookahead());
@@ -670,26 +715,71 @@ public final class Av1GoodEncoder implements Av1Engine {
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Av1FilmGrain grain,
                        Consumer<Unit> output) throws InterruptedException {
+        perform(() -> {
+            take(picture, pts, duration, forceKey, grain);
+            codeNext(false, output);
+        });
+        // a group that codes its last frame twice takes a call more than it has frames: the calls catch up when an
+        // interrupt does not ask them to return
+        var ahead = true;
+        while (ahead && held() > lookahead + MAX_GF_INTERVAL) {
+            ahead = Uninterruptible.attempt(() -> perform(() -> codeNext(false, output)));
+        }
+    }
+
+    /**
+     * {@return the number of frames given and not coded yet, or in the group being coded}
+     */
+    private int held() {
+        var count = queue.size();
+        for (var arrival : arriving) {
+            if (arrival.source != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Runs a part of a call that has no effect when it fails or is interrupted.
+     */
+    private void perform(ParallelBands.InterruptibleAction<RuntimeException> part) throws InterruptedException {
+        checkpoint.save();
+        var completed = false;
+        try {
+            part.run();
+            completed = true;
+        } finally {
+            if (!completed) {
+                checkpoint.restore();
+            }
+        }
+        checkpoint.complete();
+    }
+
+    private void take(Picture picture, long pts, long duration, boolean forceKey, Av1FilmGrain grain)
+            throws InterruptedException {
         var source = new Source(SourcePlanes.copy(picture), pts, duration, forceKey, nextDisplay++);
         var seq = latestSeq;
         source.seq = seq;
         source.grain = grain == null || !seq.filmGrainPresent ? null : FilmGrains.toData(grain, seq);
         measure(source);
-        queue.add(source);
-        while (queue.size() >= lookahead) {
-            codeGroup(false, output);
-        }
+        arriving.add(new Arrival(source, null));
     }
 
     /**
-     * Codes every picture left in the lookahead.
+     * Codes the next picture still held at the end of the stream.
      *
-     * @param output the receiver of the coded temporal units
+     * @param output receives the units the picture completes, none when it is hidden
+     * @return whether a picture was coded, {@code false} when no frame is left
+     * @throws InterruptedException if the thread is interrupted; the call then had no effect
      */
-    public void finish(Consumer<Unit> output) throws InterruptedException {
-        while (!queue.isEmpty()) {
-            codeGroup(true, output);
+    public boolean finishNext(Consumer<Unit> output) throws InterruptedException {
+        if (queue.isEmpty() && arriving.isEmpty()) {
+            return false;
         }
+        perform(() -> codeNext(true, output));
+        return true;
     }
 
     /**
@@ -697,10 +787,9 @@ public final class Av1GoodEncoder implements Av1Engine {
      *
      * @param source the new picture
      */
-    private void measure(Source source) {
+    private void measure(Source source) throws InterruptedException {
         if (source.display < firstPassFrames) {
             source.stats = FirstPassAnalyzer.read(firstPass, source.display * FirstPassAnalyzer.VALUES);
-            rc.observe(source.stats.codedError);
             // the frames right before the end of the measurements give their luma to those after
             if (source.display + 2 >= firstPassFrames) {
                 source.luma = FirstPass.luma(source.picture);
@@ -722,7 +811,6 @@ public final class Av1GoodEncoder implements Av1Engine {
         var bands = threads > 0 ? Math.min(threads, ParallelBands.THREADS) : ParallelBands.THREADS;
         source.stats = FirstPass.measure(source.luma, last == null || source.forceKey ? null : lumaAt(last, source),
                 second == null ? null : lumaAt(second, source), source.width, source.height, bands);
-        rc.observe(source.stats.codedError);
         recent.add(source);
         while (recent.size() > 2) {
             recent.removeFirst().luma = null;
@@ -816,12 +904,64 @@ public final class Av1GoodEncoder implements Av1Engine {
     }
 
     /**
-     * Plans and codes the group at the head of the lookahead.
+     * Codes the next picture, if one is due, and shows the pictures coded before it that come right after it.
      *
-     * @param flushing whether the lookahead is being drained
-     * @param output the receiver of the coded temporal units
+     * @param flushing whether no frame follows those given
+     * @param output receives the units completed
+     * @return whether a picture was coded
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void codeGroup(boolean flushing, Consumer<Unit> output) throws InterruptedException {
+    private boolean codeNext(boolean flushing, Consumer<Unit> output) throws InterruptedException {
+        while (nextStep == steps.size()) {
+            if (due && queue.size() >= lookahead) {
+                planGroup(false);
+            } else if (!arriving.isEmpty()) {
+                admit(arriving.removeFirst());
+            } else if (flushing && !queue.isEmpty()) {
+                planGroup(true);
+            } else {
+                return false;
+            }
+        }
+        codeStep(steps.get(nextStep++), output);
+        while (nextStep < steps.size() && showsExisting(steps.get(nextStep))) {
+            codeStep(steps.get(nextStep++), output);
+        }
+        if (nextStep == steps.size()) {
+            for (var i = 0; i < groupFrames; i++) {
+                queue.removeFirst();
+            }
+            steps = List.of();
+            nextStep = 0;
+            due = true;
+        }
+        return true;
+    }
+
+    private void admit(Arrival arrival) {
+        if (arrival.source == null) {
+            apply(arrival.settings);
+            return;
+        }
+        rc.observe(arrival.source.stats.codedError);
+        queue.add(arrival.source);
+        due = true;
+    }
+
+    /**
+     * {@return whether a step shows a picture coded before instead of coding one}
+     */
+    private boolean showsExisting(Step step) {
+        return step.type == INTERNAL_OVERLAY || step.type == OVERLAY && showArf;
+    }
+
+    /**
+     * Plans the next group of pictures from the frames at the head of the queue.
+     *
+     * @param flushing whether no frame follows those of the queue
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void planGroup(boolean flushing) throws InterruptedException {
         var head = queue.peekFirst();
         if (head.seq != frame.sequenceHeader() || !head.sized(width, height)) {
             switchSize(head);
@@ -879,12 +1019,9 @@ public final class Av1GoodEncoder implements Av1Engine {
         runTpl(steps, start + n);
         rc.importance(keyImportance, arfImportance);
         planRate(steps, start + n);
-        for (var step : steps) {
-            codeStep(step, output);
-        }
-        for (var i = 0; i < start + n; i++) {
-            queue.removeFirst();
-        }
+        this.steps = steps;
+        nextStep = 0;
+        groupFrames = start + n;
     }
 
     /**
@@ -910,7 +1047,8 @@ public final class Av1GoodEncoder implements Av1Engine {
         } else {
             next.inherit(frame);
         }
-        frame.close();
+        // closed once the picture that comes first in the new size is coded
+        checkpoint.replaced = frame;
         frame = next;
         width = head.width;
         height = head.height;
@@ -930,7 +1068,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param steps the group's steps
      * @param frames the number of lookahead frames the group shows
      */
-    private void runTpl(List<Step> steps, int frames) {
+    private void runTpl(List<Step> steps, int frames) throws InterruptedException {
         keyImportance = 0;
         arfImportance = 0;
         if (!tpl) {
@@ -1309,7 +1447,7 @@ public final class Av1GoodEncoder implements Av1Engine {
         var source = sourceOf(step.display);
         var startUnit = unit.size() == 0;
         var codedOverlay = step.type == OVERLAY && !showArf;
-        if (step.type == INTERNAL_OVERLAY || (step.type == OVERLAY && !codedOverlay)) {
+        if (showsExisting(step)) {
             var slot = slotOf(step.display);
             unit.writeBytes(frame.showExisting(slot, startUnit, source.pts));
             emit(source, false, slotQindex[slot], output);
@@ -1521,7 +1659,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param step the step of the frame
      * @param q the frame's quantizer index
      */
-    private void filter(Step step, int q) {
+    private void filter(Step step, int q) throws InterruptedException {
         if (step.type != INTERNAL_ARF) {
             showArf = true;
         }
@@ -1928,5 +2066,183 @@ public final class Av1GoodEncoder implements Av1Engine {
     @Override
     public void close() {
         frame.close();
+    }
+
+    /**
+     * The state of the encoder before a part of a call that codes one picture. What the picture changes once it is
+     * complete is not here, since nothing stops the part after that.
+     */
+    private final class Checkpoint {
+        private int speed;
+
+        private int keyInterval;
+
+        private int lookahead;
+
+        private int tileColsLog2;
+
+        private int tileRowsLog2;
+
+        private int threads;
+
+        private int width;
+
+        private int height;
+
+        private FrameEncoder frame;
+
+        private int sizeKeyDisplay;
+
+        private boolean screenFrames;
+
+        private int nextDisplay;
+
+        private int cutDisplay;
+
+        private int gfuBoost;
+
+        private int kfBoost;
+
+        private boolean showArf;
+
+        private int groupStart;
+
+        private int nextKey;
+
+        private int sizeEnd;
+
+        private double keyImportance;
+
+        private double arfImportance;
+
+        private List<Step> steps;
+
+        private int nextStep;
+
+        private int groupFrames;
+
+        private boolean due;
+
+        private final ArrayDeque<Source> queue = new ArrayDeque<>();
+
+        private final ArrayDeque<Arrival> arriving = new ArrayDeque<>();
+
+        private final ArrayDeque<Source> recent = new ArrayDeque<>();
+
+        /**
+         * The luma planes of {@link #recent}, which a frame that leaves it gives up.
+         */
+        private final ArrayList<short[]> lumas = new ArrayList<>();
+
+        private final int[] slotDisplay = new int[FrameEncoder.SLOTS];
+
+        private final Picture[] slotPicture = new Picture[FrameEncoder.SLOTS];
+
+        private GoodRateControl rc;
+
+        private IntegerMvDecision integerMv;
+
+        /**
+         * The frame encoder the part replaced by one of another picture size, or {@code null}.
+         */
+        private FrameEncoder replaced;
+
+        private void save() {
+            speed = Av1GoodEncoder.this.speed;
+            keyInterval = Av1GoodEncoder.this.keyInterval;
+            lookahead = Av1GoodEncoder.this.lookahead;
+            tileColsLog2 = Av1GoodEncoder.this.tileColsLog2;
+            tileRowsLog2 = Av1GoodEncoder.this.tileRowsLog2;
+            threads = Av1GoodEncoder.this.threads;
+            width = Av1GoodEncoder.this.width;
+            height = Av1GoodEncoder.this.height;
+            frame = Av1GoodEncoder.this.frame;
+            sizeKeyDisplay = Av1GoodEncoder.this.sizeKeyDisplay;
+            screenFrames = Av1GoodEncoder.this.screenFrames;
+            nextDisplay = Av1GoodEncoder.this.nextDisplay;
+            cutDisplay = Av1GoodEncoder.this.cutDisplay;
+            gfuBoost = Av1GoodEncoder.this.gfuBoost;
+            kfBoost = Av1GoodEncoder.this.kfBoost;
+            showArf = Av1GoodEncoder.this.showArf;
+            groupStart = Av1GoodEncoder.this.groupStart;
+            nextKey = Av1GoodEncoder.this.nextKey;
+            sizeEnd = Av1GoodEncoder.this.sizeEnd;
+            keyImportance = Av1GoodEncoder.this.keyImportance;
+            arfImportance = Av1GoodEncoder.this.arfImportance;
+            steps = Av1GoodEncoder.this.steps;
+            nextStep = Av1GoodEncoder.this.nextStep;
+            groupFrames = Av1GoodEncoder.this.groupFrames;
+            due = Av1GoodEncoder.this.due;
+            copy(Av1GoodEncoder.this.queue, queue);
+            copy(Av1GoodEncoder.this.arriving, arriving);
+            copy(Av1GoodEncoder.this.recent, recent);
+            lumas.clear();
+            for (var source : recent) {
+                lumas.add(source.luma);
+            }
+            System.arraycopy(Av1GoodEncoder.this.slotDisplay, 0, slotDisplay, 0, slotDisplay.length);
+            System.arraycopy(Av1GoodEncoder.this.slotPicture, 0, slotPicture, 0, slotPicture.length);
+            rc = Av1GoodEncoder.this.rc.clone();
+            integerMv = Av1GoodEncoder.this.integerMv == null ? null : Av1GoodEncoder.this.integerMv.clone();
+            replaced = null;
+            frame.save(false);
+        }
+
+        private void restore() {
+            if (replaced != null) {
+                Av1GoodEncoder.this.frame.close();
+                replaced = null;
+            }
+            Av1GoodEncoder.this.speed = speed;
+            Av1GoodEncoder.this.keyInterval = keyInterval;
+            Av1GoodEncoder.this.lookahead = lookahead;
+            Av1GoodEncoder.this.tileColsLog2 = tileColsLog2;
+            Av1GoodEncoder.this.tileRowsLog2 = tileRowsLog2;
+            Av1GoodEncoder.this.threads = threads;
+            Av1GoodEncoder.this.width = width;
+            Av1GoodEncoder.this.height = height;
+            Av1GoodEncoder.this.frame = frame;
+            Av1GoodEncoder.this.sizeKeyDisplay = sizeKeyDisplay;
+            Av1GoodEncoder.this.screenFrames = screenFrames;
+            Av1GoodEncoder.this.nextDisplay = nextDisplay;
+            Av1GoodEncoder.this.cutDisplay = cutDisplay;
+            Av1GoodEncoder.this.gfuBoost = gfuBoost;
+            Av1GoodEncoder.this.kfBoost = kfBoost;
+            Av1GoodEncoder.this.showArf = showArf;
+            Av1GoodEncoder.this.groupStart = groupStart;
+            Av1GoodEncoder.this.nextKey = nextKey;
+            Av1GoodEncoder.this.sizeEnd = sizeEnd;
+            Av1GoodEncoder.this.keyImportance = keyImportance;
+            Av1GoodEncoder.this.arfImportance = arfImportance;
+            Av1GoodEncoder.this.steps = steps;
+            Av1GoodEncoder.this.nextStep = nextStep;
+            Av1GoodEncoder.this.groupFrames = groupFrames;
+            Av1GoodEncoder.this.due = due;
+            copy(queue, Av1GoodEncoder.this.queue);
+            copy(arriving, Av1GoodEncoder.this.arriving);
+            copy(recent, Av1GoodEncoder.this.recent);
+            var index = 0;
+            for (var source : recent) {
+                source.luma = lumas.get(index++);
+            }
+            System.arraycopy(slotDisplay, 0, Av1GoodEncoder.this.slotDisplay, 0, slotDisplay.length);
+            System.arraycopy(slotPicture, 0, Av1GoodEncoder.this.slotPicture, 0, slotPicture.length);
+            Av1GoodEncoder.this.rc = rc;
+            Av1GoodEncoder.this.integerMv = integerMv;
+            filtered = null;
+            frame.restore();
+        }
+
+        private void complete() {
+            if (replaced != null) {
+                replaced.close();
+                replaced = null;
+            }
+        }
+
+        private static <T> void copy(ArrayDeque<T> from, ArrayDeque<T> to) {
+            to.clear();
+            to.addAll(from);
+        }
     }
 }

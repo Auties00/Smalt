@@ -56,7 +56,8 @@ class Av1EncoderTwoPassTest {
         return out;
     }
 
-    static Av1FirstPassStatistics firstPass(List<YuvPicture> pictures, Av1EncoderOptions options) {
+    static Av1FirstPassStatistics firstPass(List<YuvPicture> pictures, Av1EncoderOptions options)
+            throws InterruptedException {
         var pass = new Av1FirstPass(WIDTH, HEIGHT, options);
         for (var p : pictures) {
             pass.analyze(p);
@@ -141,7 +142,7 @@ class Av1EncoderTwoPassTest {
 
     @Test
     @DisplayName("statistics serialize and parse back, and malformed bytes are rejected")
-    void serialization() {
+    void serialization() throws Exception {
         var pictures = video(12);
         var options = Av1EncoderOptions.ofBitrate(200_000).toBuilder().timeBase(TIME_BASE).build();
         var statistics = firstPass(pictures, options);
@@ -180,7 +181,7 @@ class Av1EncoderTwoPassTest {
 
     @Test
     @DisplayName("rejects statistics outside the good-quality usage and of another picture size")
-    void rejects() throws MediaException.LimitExceeded {
+    void rejects() throws Exception {
         var pictures = video(4);
         var options = Av1EncoderOptions.ofBitrate(200_000).toBuilder().timeBase(TIME_BASE).build();
         var statistics = firstPass(pictures, options);

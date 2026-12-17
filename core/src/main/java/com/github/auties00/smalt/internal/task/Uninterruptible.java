@@ -176,6 +176,19 @@ public final class Uninterruptible {
     }
 
     /**
+     * Runs work of a call that the call is complete without, such as coding a picture ahead: an interrupt ends the
+     * work, which must then have had no effect, and stays set for the next call.
+     *
+     * @param work the work, which throws InterruptedException when an interrupt ends it
+     * @return whether the work was completed
+     */
+    public static boolean attempt(ParallelBands.InterruptibleAction<RuntimeException> work) {
+        var interrupted = interruptedDuring(work);
+        restore(interrupted);
+        return !interrupted;
+    }
+
+    /**
      * Runs one wait that an interrupt ends with {@link InterruptedException}.
      *
      * @param wait the wait, which throws InterruptedException when an interrupt ends it

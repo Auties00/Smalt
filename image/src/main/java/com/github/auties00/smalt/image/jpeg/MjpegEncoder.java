@@ -206,11 +206,13 @@ public final class MjpegEncoder implements VideoEncoder {
      */
     @Override
     public void encode(VideoFrame frame) throws InterruptedException {
+        ParallelBands.checkStop();
         packets.add(encodeFrame(frame));
     }
 
     @Override
     public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -226,6 +228,7 @@ public final class MjpegEncoder implements VideoEncoder {
      */
     public Packet encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             var picture = frame.picture();
             if (picture.width() != width || picture.height() != height) {
@@ -282,6 +285,7 @@ public final class MjpegEncoder implements VideoEncoder {
      */
     @Override
     public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
     }
 
     /**
