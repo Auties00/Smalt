@@ -4,10 +4,11 @@ package com.github.auties00.smalt.io;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
-import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -47,6 +48,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * name is unlinked right after the file is opened, so the file is gone from the directory while it
  * is still in use; on Windows it is opened with {@link StandardOpenOption#DELETE_ON_CLOSE}, which
  * the operating system honors when the process ends in any way.
+ *
+ * <p>An interrupt neither ends a read or a write of the file nor harms it: a chunk is transferred whole, and the
+ * interrupt status stays set for the next check of the caller. The channel the file is created through would be closed
+ * by an interrupt, and the file lost with it, so it is never read or written; {@link Content} is.
  */
 final class SpillFile implements AutoCloseable {
     /**
@@ -76,9 +81,14 @@ final class SpillFile implements AutoCloseable {
     private static volatile UserPrincipal windowsOwner;
 
     /**
-     * The file channel; the only handle on the file.
+     * The channel the file was created through, which keeps it in existence on Windows; never read or written.
      */
-    private final FileChannel channel;
+    private final FileChannel anchor;
+
+    /**
+     * Reads and writes the file.
+     */
+    private final Content content;
 
     /**
      * The path the file was created at; the name no longer exists on POSIX file systems.
@@ -111,14 +121,16 @@ final class SpillFile implements AutoCloseable {
     private final byte[] scratch;
 
     /**
-     * Constructs a spill file over an open channel and draws its key and nonce.
+     * Constructs a spill file over an open file and draws its key and nonce.
      *
-     * @param channel  the open channel
+     * @param anchor   the channel the file was created through
+     * @param content  reads and writes the file
      * @param path     the path the file was created at
      * @param slotSize the size of one slot in bytes
      */
-    private SpillFile(FileChannel channel, Path path, int slotSize) {
-        this.channel = channel;
+    private SpillFile(FileChannel anchor, Content content, Path path, int slotSize) {
+        this.anchor = anchor;
+        this.content = content;
         this.path = path;
         this.slotSize = slotSize;
         var keyBytes = new byte[32];
@@ -158,24 +170,33 @@ final class SpillFile implements AutoCloseable {
         var path = directory.resolve("smalt-" + HexFormat.of().formatHex(randomBytes(16)) + ".spill");
         var views = FileSystems.getDefault().supportedFileAttributeViews();
         FileChannel channel = null;
+        Content content = null;
         try {
             if (views.contains("posix")) {
                 channel = FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.READ,
                         StandardOpenOption.WRITE), PosixFilePermissions.asFileAttribute(OWNER_ONLY));
-                if (unlink) {
+                // only a file system of the operating system gives a file that outlives its name
+                if (unlink && path.getFileSystem() == FileSystems.getDefault()) {
+                    content = new Unlinked(new RandomAccessFile(path.toFile(), "rw"));
                     Files.delete(path);
+                } else {
+                    content = Named.open(path);
                 }
             } else if (views.contains("acl")) {
                 channel = openOwnerOnlyAcl(directory, path);
+                content = Named.open(path);
             } else {
                 throw new IOException("the file system of " + directory + " supports neither POSIX permissions nor"
                         + " access-control lists, so a spill file could not be protected");
             }
-            return new SpillFile(channel, path, slotSize);
+            return new SpillFile(channel, content, path, slotSize);
         } catch (Throwable exception) {
-            if (channel != null) {
+            for (var opened : new Closeable[]{content, channel}) {
+                if (opened == null) {
+                    continue;
+                }
                 try {
-                    channel.close();
+                    opened.close();
                 } catch (IOException closeFailure) {
                     exception.addSuppressed(closeFailure);
                 }
@@ -279,19 +300,10 @@ final class SpillFile implements AutoCloseable {
      * @param data   the chunk bytes
      * @param length the number of bytes to write, at most the slot size
      * @throws IOException if the write fails
-     * @throws InterruptedException if the thread is interrupted during the write, which closes the file
      */
-    void write(long slot, long chunk, byte[] data, int length) throws IOException, InterruptedException {
+    void write(long slot, long chunk, byte[] data, int length) throws IOException {
         crypt(chunk, 0, data, 0, scratch, length);
-        var buffer = ByteBuffer.wrap(scratch, 0, length);
-        var position = slot * slotSize;
-        try {
-            while (buffer.hasRemaining()) {
-                position += channel.write(buffer, position);
-            }
-        } catch (ClosedByInterruptException exception) {
-            throw Interrupts.of(exception, "interrupted while writing the spill file, which is now closed");
-        }
+        content.write(ByteBuffer.wrap(scratch, 0, length), slot * slotSize);
     }
 
     /**
@@ -304,22 +316,12 @@ final class SpillFile implements AutoCloseable {
      * @param offset the index in {@code target} of the first byte written
      * @param length the number of bytes to read; the range lies inside the written chunk
      * @throws IOException if the read fails or the file is shorter than the slot
-     * @throws InterruptedException if the thread is interrupted during the read, which closes the file
      */
-    void read(long slot, long chunk, int within, byte[] target, int offset, int length)
-            throws IOException, InterruptedException {
+    void read(long slot, long chunk, int within, byte[] target, int offset, int length) throws IOException {
         var buffer = ByteBuffer.wrap(target, offset, length);
-        var position = slot * slotSize + within;
-        try {
-            while (buffer.hasRemaining()) {
-                var read = channel.read(buffer, position);
-                if (read < 0) {
-                    throw new EOFException("the spill file ends inside slot " + slot);
-                }
-                position += read;
-            }
-        } catch (ClosedByInterruptException exception) {
-            throw Interrupts.of(exception, "interrupted while reading the spill file, which is now closed");
+        content.read(buffer, slot * slotSize + within);
+        if (buffer.hasRemaining()) {
+            throw new EOFException("the spill file ends inside slot " + slot);
         }
         crypt(chunk, within, target, offset, target, length);
     }
@@ -367,10 +369,98 @@ final class SpillFile implements AutoCloseable {
      */
     @Override
     public void close() throws IOException {
-        try {
-            channel.close();
+        try (anchor; content) {
+            // closes the content first, then the handle that deletes the file on Windows
         } finally {
             Files.deleteIfExists(path);
+        }
+    }
+
+    /**
+     * Reads and writes whole buffers of the file at a position; an interrupt does not end a transfer, and leaves the
+     * status set.
+     */
+    private sealed interface Content extends Closeable {
+        /**
+         * Writes a whole buffer.
+         *
+         * @param source   the bytes
+         * @param position the offset in the file
+         * @throws IOException if the write fails
+         */
+        void write(ByteBuffer source, long position) throws IOException;
+
+        /**
+         * Reads until a buffer is full or the file ends.
+         *
+         * @param target   the buffer to fill
+         * @param position the offset in the file
+         * @throws IOException if the read fails
+         */
+        void read(ByteBuffer target, long position) throws IOException;
+    }
+
+    /**
+     * A file that has a name, opened again after an interrupt.
+     *
+     * @param channel the channel
+     */
+    private record Named(ReopeningChannel channel) implements Content {
+        private static Named open(Path path) throws IOException {
+            ReopeningChannel.Opener opener = () -> FileChannel.open(path, StandardOpenOption.READ,
+                    StandardOpenOption.WRITE);
+            return new Named(new ReopeningChannel(opener.open(), opener));
+        }
+
+        @Override
+        public void write(ByteBuffer source, long position) throws IOException {
+            channel.writeUninterruptibly(source, position);
+        }
+
+        @Override
+        public void read(ByteBuffer target, long position) throws IOException {
+            channel.readUninterruptibly(target, position);
+        }
+
+        @Override
+        public void close() throws IOException {
+            channel.close();
+        }
+    }
+
+    /**
+     * A file whose name is gone, so that it cannot be opened again: the JDK does not close a {@link RandomAccessFile}
+     * when a thread is interrupted in it. Its position is shared, so the transfers are serialized.
+     *
+     * @param file the file
+     */
+    private record Unlinked(RandomAccessFile file) implements Content {
+        @Override
+        public void write(ByteBuffer source, long position) throws IOException {
+            synchronized (file) {
+                file.seek(position);
+                file.write(source.array(), source.arrayOffset() + source.position(), source.remaining());
+            }
+            source.position(source.limit());
+        }
+
+        @Override
+        public void read(ByteBuffer target, long position) throws IOException {
+            synchronized (file) {
+                file.seek(position);
+                while (target.hasRemaining()) {
+                    var read = file.read(target.array(), target.arrayOffset() + target.position(), target.remaining());
+                    if (read < 0) {
+                        return;
+                    }
+                    target.position(target.position() + read);
+                }
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            file.close();
         }
     }
 }

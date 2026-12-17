@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.Behaviors;
 import com.github.auties00.smalt.testkit.io.InterruptedReaders;
+import com.github.auties00.smalt.io.StreamSourceOptions;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
 import com.github.auties00.smalt.testkit.io.SimulatedStream;
@@ -74,9 +75,10 @@ import java.util.function.Function;
  *       stay positioned where it was;</li>
  *   <li>a seek whose first read fails must either succeed or throw {@link IOException} and leave
  *       the demuxer positioned where it was, as {@link Demuxer#seek(long)} requires;</li>
- *   <li>a read and a seek interrupted while they wait for the source leave the demuxer unusable: every later read and
- *       seek throws {@link IllegalStateException}, and the tracks are still listed
- *       ({@link InterruptedReaders}).</li>
+ *   <li>a read and a seek interrupted at each source read and each interrupt check in turn have no effect: made again
+ *       they give the packets of an uninterrupted run, a seek after an interrupted read and a read after an
+ *       interrupted seek work as if the interrupted call had never been made, and the same holds over a stream whose
+ *       every read is interrupted ({@link InterruptedReaders}).</li>
  * </ol>
  * Every run is bounded by a timeout, so a demuxer that loops fails. Failures of all behaviors are
  * collected and reported together.
@@ -765,42 +767,162 @@ public final class DemuxerAsserts {
         }
 
         /**
-         * Interrupts reads, from the first packet and from the middle, and a seek.
+         * Interrupts every call at each of its source reads and interrupt checks in turn, and compares what the demuxer
+         * gives from there on with uninterrupted runs.
          */
         private void checkInterrupts(boolean seekable) throws Exception {
-            for (var lead : new int[]{0, reference.size() / 2}) {
-                var source = SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
-                try (var demuxer = open(source)) {
-                    read(demuxer, lead);
-                    checkEnded("a read after packet " + lead, seekable, source, demuxer, demuxer::read);
+            try {
+                interruptedReads();
+                interruptedStream();
+                if (seekable) {
+                    for (var target : new long[]{presentationEnd() / 3, presentationEnd() * 2 / 3}) {
+                        seekAfterInterruptedRead(target);
+                        readAfterInterruptedSeek(target);
+                    }
                 }
-            }
-            if (seekable) {
-                var source = SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
-                try (var demuxer = open(source)) {
-                    checkEnded("a seek", true, source, demuxer, () -> {
-                        demuxer.seek(presentationEnd() / 3);
-                        return null;
-                    });
+            } catch (IllegalStateException exception) {
+                if (!InterruptedReaders.isRefusal(exception)) {
+                    throw exception;
                 }
             }
         }
 
-        private void checkEnded(String behavior, boolean seekable, SimulatedSource source, Demuxer demuxer,
-                                Throwing.Supplier<?> call) throws Exception {
-            Behaviors.withTimeout(options.timeout, options.name, () -> {
-                var refused = new ArrayList<Throwing.Runnable>(List.of(demuxer::read, demuxer::read));
-                if (seekable) {
-                    refused.add(() -> demuxer.seek(0));
+        private SimulatedSource interruptible() {
+            return SimulatedSource.of(options.data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+        }
+
+        private void interruptedReads() throws Exception {
+            for (var checks : new boolean[]{false, true}) {
+                var source = interruptible();
+                var behavior = checks ? "reads interrupted at their checks" : "reads interrupted at their source reads";
+                try (var demuxer = open(source)) {
+                    var packets = Behaviors.withTimeout(options.timeout, options.name, () -> insistOnRest(behavior,
+                            checks ? InterruptedReaders.checks() : InterruptedReaders.reads(source), demuxer));
+                    comparePackets(behavior, referenceLines, DemuxDump.lines(packets));
                 }
-                InterruptedReaders.check("an interrupt of " + behavior, source::interruptNextRead, call,
-                        refused.toArray(Throwing.Runnable[]::new));
-                source.disarm();
-                if (demuxer.tracks().isEmpty() && !tracks.isEmpty()) {
-                    throw new AssertionFailedError("an interrupt of " + behavior + ": the tracks are no longer listed");
+            }
+        }
+
+        private static List<Packet> insistOnRest(String behavior, InterruptedReaders.Interrupter interrupter,
+                                                 Demuxer demuxer) throws Exception {
+            var packets = new ArrayList<Packet>();
+            while (true) {
+                var tracks = demuxer.tracks();
+                var packet = InterruptedReaders.insist(behavior, interrupter, demuxer::read, () -> {
+                    if (!tracks.equals(demuxer.tracks())) {
+                        throw new AssertionFailedError(behavior + ": an interrupted read changed the tracks");
+                    }
+                });
+                if (packet == null) {
+                    return packets;
                 }
-                return null;
-            });
+                packets.add(packet);
+            }
+        }
+
+        /**
+         * Reads a stream every read of which is interrupted once, through a source that keeps little in memory.
+         */
+        private void interruptedStream() throws Exception {
+            if (refused.contains(IoVariant.READ_ONCE)) {
+                return;
+            }
+            var budget = StreamSourceOptions.builder().memoryBudget(16 << 10).build();
+            List<String> expected;
+            try (var source = MediaSource.of(SimulatedStream.of(options.data), options.data.length, budget);
+                 var demuxer = open(source)) {
+                expected = DemuxDump.lines(readAll(demuxer));
+            } catch (MediaException.Unsupported _) {
+                // the container keeps what it needs far from where it needs it
+                return;
+            }
+            var stream = SimulatedStream.of(options.data);
+            try (var source = MediaSource.of(stream, options.data.length, budget); var demuxer = open(source)) {
+                stream.interruptReads();
+                var packets = Behaviors.withTimeout(options.timeout, options.name, () -> {
+                    var read = new ArrayList<Packet>();
+                    while (true) {
+                        try {
+                            var packet = demuxer.read();
+                            if (packet == null) {
+                                return read;
+                            }
+                            read.add(packet);
+                        } catch (InterruptedException _) {
+                            // read again
+                        }
+                    }
+                });
+                comparePackets("an interrupted stream", expected, DemuxDump.lines(packets));
+            }
+        }
+
+        private void seekAfterInterruptedRead(long target) throws Exception {
+            var lead = reference.size() / 2;
+            List<String> expected;
+            try (var demuxer = open(interruptible())) {
+                read(demuxer, lead);
+                seek(demuxer, target);
+                expected = DemuxDump.lines(readAll(demuxer));
+            }
+            for (var point = 1; point <= 3; point++) {
+                var source = interruptible();
+                try (var demuxer = open(source)) {
+                    read(demuxer, lead);
+                    var nth = point;
+                    Behaviors.withTimeout(options.timeout, options.name, () -> {
+                        source.interruptRead(nth);
+                        try {
+                            while (demuxer.read() != null) {
+                                // goes on to the source read that is interrupted
+                            }
+                        } catch (InterruptedException _) {
+                            // the seek works as if that read had never been made
+                        }
+                        source.disarm();
+                        return null;
+                    });
+                    seek(demuxer, target);
+                    comparePackets("a seek to " + target + " after a read interrupted at its source read " + point,
+                            expected, DemuxDump.lines(readAll(demuxer)));
+                }
+            }
+        }
+
+        private void readAfterInterruptedSeek(long target) throws Exception {
+            for (var checks : new boolean[]{false, true}) {
+                var source = interruptible();
+                var behavior = "a seek to " + target + " interrupted at its " + (checks ? "checks" : "source reads");
+                var position = new int[]{reference.size() / 3};
+                try (var demuxer = open(source)) {
+                    read(demuxer, position[0]);
+                    List<String> rest = DemuxDump.lines(Behaviors.withTimeout(options.timeout, options.name, () -> {
+                        InterruptedReaders.insist(behavior,
+                                checks ? InterruptedReaders.checks() : InterruptedReaders.reads(source), () -> {
+                                    demuxer.seek(target);
+                                    return null;
+                                }, () -> {
+                                    var next = demuxer.read();
+                                    var got = next == null ? List.<String>of() : DemuxDump.lines(List.of(next));
+                                    comparePackets(behavior + ", then a read", referenceLines.subList(position[0],
+                                            Math.min(position[0] + 1, referenceLines.size())), got);
+                                    position[0] += got.size();
+                                });
+                        var packets = new ArrayList<Packet>();
+                        for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                            packets.add(packet);
+                        }
+                        return packets;
+                    }));
+                    List<String> expected;
+                    try (var plain = open(interruptible())) {
+                        read(plain, position[0]);
+                        seek(plain, target);
+                        expected = DemuxDump.lines(readAll(plain));
+                    }
+                    comparePackets(behavior + ", then made again", expected, rest);
+                }
+            }
         }
 
         private void chainedSeeks(List<Long> targets, Map<Long, List<String>> expected) throws Exception {

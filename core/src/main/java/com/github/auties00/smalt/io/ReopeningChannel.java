@@ -1,0 +1,167 @@
+package com.github.auties00.smalt.io;
+
+import com.github.auties00.smalt.internal.task.Uninterruptible;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.ClosedByInterruptException;
+import java.nio.channels.ClosedChannelException;
+import java.nio.channels.FileChannel;
+import java.util.Objects;
+
+/**
+ * A file of this module's own that stays usable after an interrupt: the JDK closes a {@link FileChannel} when a thread
+ * is interrupted in one of its calls, for every thread that uses it, and this class opens the file again then.
+ *
+ * <p>Reads and writes state their position and are safe for concurrent calls.
+ */
+final class ReopeningChannel implements AutoCloseable {
+    /**
+     * Opens the file again after an interrupt.
+     */
+    @FunctionalInterface
+    interface Opener {
+        /**
+         * Opens the file.
+         *
+         * @return the open channel
+         * @throws IOException if the file cannot be opened, or is no longer the one it was
+         */
+        FileChannel open() throws IOException;
+    }
+
+    /**
+     * Opens the file again.
+     */
+    private final Opener opener;
+
+    /**
+     * Guards {@link #channel} while the file is opened again or closed.
+     */
+    private final Object lock;
+
+    /**
+     * The channel in use, closed if an interrupt hit it since.
+     */
+    private volatile FileChannel channel;
+
+    /**
+     * Whether {@link #close()} ran.
+     */
+    private volatile boolean closed;
+
+    /**
+     * Takes over an open file.
+     *
+     * @param channel the open channel
+     * @param opener opens the file again
+     */
+    ReopeningChannel(FileChannel channel, Opener opener) {
+        this.channel = Objects.requireNonNull(channel, "channel");
+        this.opener = Objects.requireNonNull(opener, "opener");
+        this.lock = new Object();
+    }
+
+    /**
+     * Reads bytes at a position, as {@link FileChannel#read(ByteBuffer, long)} does.
+     *
+     * @param target the buffer to read into
+     * @param position the offset in the file
+     * @return the number of bytes read, or {@code -1} at the end of the file
+     * @throws IOException if the read fails, or the file cannot be opened again after an interrupt
+     * @throws InterruptedException if the thread is interrupted; the next call opens the file again
+     */
+    int read(ByteBuffer target, long position) throws IOException, InterruptedException {
+        while (true) {
+            var channel = current();
+            try {
+                return channel.read(target, position);
+            } catch (ClosedByInterruptException exception) {
+                throw Interrupts.of(exception, "interrupted while reading " + target.remaining() + " bytes at offset "
+                        + position);
+            } catch (ClosedChannelException exception) {
+                // another thread was interrupted in the channel, unless close() ran
+                if (closed) {
+                    throw exception;
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads bytes at a position until the buffer is full or the file ends, whatever interrupts the thread: the
+     * interrupt status stays set.
+     *
+     * @param target the buffer to fill
+     * @param position the offset in the file
+     * @throws IOException if a read fails, or the file cannot be opened again after an interrupt
+     */
+    void readUninterruptibly(ByteBuffer target, long position) throws IOException {
+        transferUninterruptibly(target, position, FileChannel::read);
+    }
+
+    /**
+     * Writes a whole buffer at a position, whatever interrupts the thread: the interrupt status stays set.
+     *
+     * @param source the bytes to write
+     * @param position the offset in the file
+     * @throws IOException if a write fails, or the file cannot be opened again after an interrupt
+     */
+    void writeUninterruptibly(ByteBuffer source, long position) throws IOException {
+        transferUninterruptibly(source, position, FileChannel::write);
+    }
+
+    private void transferUninterruptibly(ByteBuffer buffer, long position, Transfer transfer) throws IOException {
+        // an interrupt that is already pending would close the channel at once
+        var interrupted = Thread.interrupted();
+        var start = position - buffer.position();
+        try {
+            while (buffer.hasRemaining()) {
+                try {
+                    if (transfer.run(current(), buffer, start + buffer.position()) < 0) {
+                        return;
+                    }
+                } catch (ClosedChannelException exception) {
+                    interrupted |= Thread.interrupted();
+                    if (closed) {
+                        throw exception;
+                    }
+                }
+            }
+        } finally {
+            Uninterruptible.restore(interrupted);
+        }
+    }
+
+    private FileChannel current() throws IOException {
+        var channel = this.channel;
+        if (channel.isOpen()) {
+            return channel;
+        }
+        synchronized (lock) {
+            if (closed) {
+                throw new ClosedChannelException();
+            }
+            if (!this.channel.isOpen()) {
+                this.channel = opener.open();
+            }
+            return this.channel;
+        }
+    }
+
+    @Override
+    public void close() throws IOException {
+        synchronized (lock) {
+            closed = true;
+            channel.close();
+        }
+    }
+
+    /**
+     * A read or a write of a channel.
+     */
+    @FunctionalInterface
+    private interface Transfer {
+        int run(FileChannel channel, ByteBuffer buffer, long position) throws IOException;
+    }
+}

@@ -1,7 +1,10 @@
 package com.github.auties00.smalt.container.ts;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
+import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -177,8 +180,7 @@ abstract class FrameParser extends ElementaryParser {
      * @param first whether this is the first frame since the stream was located
      * @param output receives the units
      */
-    abstract void frame(byte[] data, int offset, int length, boolean first, FrameOutput output)
-            throws InterruptedException;
+    abstract void frame(byte[] data, int offset, int length, boolean first, FrameOutput output);
 
     /**
      * Decrypts a frame of a {@code SAMPLE-AES} stream in place, before it is decoded.
@@ -193,6 +195,20 @@ abstract class FrameParser extends ElementaryParser {
      */
     void decrypt(byte[] data, int offset, int length, long fileOffset, boolean corrupt)
             throws MediaException.Malformed, MediaException.Unsupported.Feature {
+    }
+
+    /**
+     * Returns an AAC track with the HE-AAC extensions its first payload shows.
+     *
+     * <p>That decodes one payload. An interrupt does not end it, since the parser has taken the bytes of the packet it
+     * is part of; the status stays set for the next read of the source.
+     *
+     * @param track the track as its configuration describes it
+     * @param payload its first payload
+     * @return the track
+     */
+    static AudioTrack refined(AudioTrack track, byte[] payload) {
+        return Uninterruptible.call(() -> AacExtensions.refine(track, payload));
     }
 
     /**
@@ -249,7 +265,7 @@ abstract class FrameParser extends ElementaryParser {
 
     @Override
     final void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature {
         origin = clock.origin();
         var pts = pes.pts() == TsClock.NONE ? TsClock.NONE : clock.ticks(trackId(), pes.pts(), true);
         if (buffer.append(pes, pts, TsClock.NONE)) {
@@ -260,7 +276,7 @@ abstract class FrameParser extends ElementaryParser {
 
     @Override
     final void flush(TsClock clock, UnitSink sink)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         process(sink, true);
     }
 
@@ -272,7 +288,7 @@ abstract class FrameParser extends ElementaryParser {
      * at the end needs no successor
      */
     private void process(UnitSink sink, boolean flushing) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, InterruptedException {
+            MediaException.Unsupported.Feature {
         this.flushing = flushing;
         while (buffer.available() > 0) {
             var data = buffer.array();
@@ -336,7 +352,7 @@ abstract class FrameParser extends ElementaryParser {
      * @param sink receives the packets
      */
     private void emit(byte[] data, int start, int length, boolean first, UnitSink sink)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature {
         var position = buffer.position();
         var marker = buffer.markerAt(position);
         if (marker == null) {

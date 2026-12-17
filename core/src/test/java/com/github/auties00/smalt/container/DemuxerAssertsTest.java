@@ -1,7 +1,7 @@
 package com.github.auties00.smalt.container;
 
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -77,8 +77,8 @@ class DemuxerAssertsTest {
         LOOPS_ON_SHORT_READ,
         /** Lands on the packet at the target, key frame or not. */
         SEEKS_TO_NON_KEY,
-        /** Goes on after an interrupted read. */
-        GOES_ON_AFTER_INTERRUPT,
+        /** Skips the packet whose read was interrupted. */
+        LOSES_INTERRUPTED_PACKET,
         /**
          * Reads through a buffer refilled on demand and turns a read failure into the end of the stream, so
          * only a fault that lands after the first whole read reveals it.
@@ -112,7 +112,6 @@ class DemuxerAssertsTest {
         private final MediaSource source;
         private final Bug bug;
         private final List<long[]> index = new ArrayList<>();
-        private final InterruptGuard guard = new InterruptGuard();
         private int next;
 
         ToyDemuxer(MediaSource source, Bug bug) throws IOException, MediaException.Malformed, InterruptedException {
@@ -182,7 +181,22 @@ class DemuxerAssertsTest {
 
         @Override
         public Packet read() throws IOException, MediaException, InterruptedException {
-            return bug == Bug.GOES_ON_AFTER_INTERRUPT ? next() : guard.call(this::next);
+            ParallelBands.checkStop();
+            var reached = next;
+            try {
+                return next();
+            } catch (InterruptedException exception) {
+                next = bug == Bug.LOSES_INTERRUPTED_PACKET ? reached + 1 : reached;
+                throw exception;
+            }
+        }
+
+        int reached() {
+            return next;
+        }
+
+        void moveTo(int packet) {
+            next = packet;
         }
 
         private Packet next() throws IOException, MediaException.Malformed, InterruptedException {
@@ -215,7 +229,8 @@ class DemuxerAssertsTest {
 
         @Override
         public void seek(long micros) throws IOException, MediaException, InterruptedException {
-            guard.run(() -> seekTo(micros));
+            ParallelBands.checkStop();
+            seekTo(micros);
         }
 
         private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
@@ -258,7 +273,6 @@ class DemuxerAssertsTest {
         private final int count;
         private byte[] cache = new byte[0];
         private int cached;
-        private final InterruptGuard guard = new InterruptGuard();
         private long position = 8;
         private int next;
 
@@ -310,7 +324,8 @@ class DemuxerAssertsTest {
 
         @Override
         public Packet read() throws IOException, MediaException, InterruptedException {
-            return guard.call(this::next);
+            ParallelBands.checkStop();
+            return next();
         }
 
         private Packet next() throws IOException, MediaException.Malformed, InterruptedException {
@@ -340,7 +355,8 @@ class DemuxerAssertsTest {
 
         @Override
         public void seek(long micros) throws IOException, MediaException, InterruptedException {
-            guard.run(() -> seekTo(micros));
+            ParallelBands.checkStop();
+            seekTo(micros);
         }
 
         private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
@@ -409,7 +425,7 @@ class DemuxerAssertsTest {
             case SHARED_STATE -> "second open";
             case LOOPS_ON_SHORT_READ -> "no result within";
             case SEEKS_TO_NON_KEY -> "not a sync point";
-            case GOES_ON_AFTER_INTERRUPT -> "after the interrupted one went on";
+            case LOSES_INTERRUPTED_PACKET -> "reads interrupted at their source reads";
             case BUFFERS_AND_SWALLOWS_IO -> "(random chunks): the fault was swallowed";
         };
         assertTrue(text.contains(expected), () -> bug + ": expected a failure mentioning <" + expected + "> in\n" + text);
@@ -422,9 +438,15 @@ class DemuxerAssertsTest {
         Throwing.Function<MediaSource, Demuxer> early = source -> new ToyDemuxer(source, null) {
             @Override
             public void seek(long micros) throws IOException, MediaException, InterruptedException {
-                super.seek(micros);
-                var landed = read();
-                super.seek(landed == null ? micros : Math.max(-1, landed.pts() * 10_000 - 30_000));
+                var reached = reached();
+                try {
+                    super.seek(micros);
+                    var landed = read();
+                    super.seek(landed == null ? micros : Math.max(-1, landed.pts() * 10_000 - 30_000));
+                } catch (InterruptedException exception) {
+                    moveTo(reached);
+                    throw exception;
+                }
             }
         };
         assertThrows(AssertionError.class, () -> DemuxerAsserts.of("toy", data).factory(early).noDump().run());

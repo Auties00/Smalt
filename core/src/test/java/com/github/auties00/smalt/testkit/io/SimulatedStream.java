@@ -3,7 +3,9 @@ package com.github.auties00.smalt.testkit.io;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StreamSourceOptions;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.Objects;
 
 /**
@@ -26,6 +28,9 @@ public final class SimulatedStream extends InputStream {
     private long state = 0x2545F4914F6CDD1DL;
     private long reads;
 
+    private boolean interrupted;
+    private boolean interruptNext;
+
     private SimulatedStream(byte[] data, long failAt) {
         this.data = Objects.requireNonNull(data, "data");
         this.failAt = failAt;
@@ -39,6 +44,15 @@ public final class SimulatedStream extends InputStream {
      */
     public static SimulatedStream of(byte[] data) {
         return new SimulatedStream(data, -1);
+    }
+
+    /**
+     * Makes every read from now on throw an interrupt first, the way a {@link java.io.PipedInputStream} reports one,
+     * and deliver when it is made again.
+     */
+    public void interruptReads() {
+        interrupted = true;
+        interruptNext = true;
     }
 
     /**
@@ -73,17 +87,23 @@ public final class SimulatedStream extends InputStream {
     }
 
     @Override
-    public int read() throws SimulatedSource.InjectedFault {
+    public int read() throws IOException {
         var one = new byte[1];
         var count = read(one, 0, 1);
         return count < 0 ? -1 : one[0] & 0xFF;
     }
 
     @Override
-    public int read(byte[] buffer, int offset, int length) throws SimulatedSource.InjectedFault {
+    public int read(byte[] buffer, int offset, int length) throws IOException {
         Objects.checkFromIndexSize(offset, length, buffer.length);
         if (length == 0) {
             return 0;
+        }
+        if (interrupted) {
+            interruptNext = !interruptNext;
+            if (!interruptNext) {
+                throw new InterruptedIOException();
+            }
         }
         var index = reads++;
         if (failAt >= 0 && index >= failAt) {

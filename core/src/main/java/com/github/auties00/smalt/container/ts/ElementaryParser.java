@@ -152,7 +152,7 @@ abstract class ElementaryParser {
      * @param sink receives the packets completed by this payload
      */
     abstract void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException;
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * Completes the packets still buffered at the end of the input.
@@ -161,7 +161,7 @@ abstract class ElementaryParser {
      * @param sink receives the packets
      */
     abstract void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException;
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded;
 
     /**
      * Creates a parser with an empty state that describes its stream with this parser's track.

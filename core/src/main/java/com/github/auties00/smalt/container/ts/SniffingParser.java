@@ -41,7 +41,7 @@ final class SniffingParser extends ElementaryParser {
     @Override
     void accept(Pes pes, TsClock clock, UnitSink sink) throws MediaException.Malformed,
             MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded {
         if (delegate == null) {
             if (pes.length() < 4) {
                 return;
@@ -71,7 +71,7 @@ final class SniffingParser extends ElementaryParser {
 
     @Override
     void flush(TsClock clock, UnitSink sink) throws MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, InterruptedException {
+            MediaException.LimitExceeded {
         if (delegate != null) {
             delegate.flush(clock, (packet, offset) -> {
                 track = delegate.track();

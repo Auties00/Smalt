@@ -16,12 +16,14 @@ import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
 import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -32,7 +34,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -148,21 +149,6 @@ public final class AdtsDemuxer implements Demuxer {
     private static final int PACKET_OVERHEAD = 64;
 
     /**
-     * The smallest initial capacity of the packet queue, the default capacity of an
-     * {@link ArrayDeque}.
-     */
-    private static final int MIN_QUEUE = 16;
-
-    /**
-     * The largest initial capacity of the queue of kept packets.
-     *
-     * @implNote This implementation caps it at 16384 slots (64 KiB of references), more than the
-     * frames of the 8 MiB budget at typical bitrates, so a crafted stream of tiny frames cannot
-     * make the queue allocate much ahead of the packets it actually keeps.
-     */
-    private static final int MAX_EXPECTED_KEPT = 1 << 14;
-
-    /**
      * The identifier of the single track.
      */
     private static final int TRACK_ID = 0;
@@ -177,8 +163,6 @@ public final class AdtsDemuxer implements Demuxer {
      * the probe of the next header.
      */
     private static final int MAX_FRAME_LENGTH = (1 << 13) - 1;
-
-    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read.
@@ -217,9 +201,78 @@ public final class AdtsDemuxer implements Demuxer {
     private final long durationMicros;
 
     /**
-     * The packets split from the current frame and not yet returned.
+     * What changes while the demuxer reads.
      */
-    private final ArrayDeque<Packet> pending;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The offset of the next frame.
+         */
+        private long position;
+
+        /**
+         * The timestamp of the next raw data block.
+         */
+        private long timestamp;
+
+        /**
+         * Whether the end of the audio was reached, or is known to lie right after the packets in
+         * {@link #pending}.
+         */
+        private boolean finished;
+
+        /**
+         * The offset of the frame found by the last successful {@link #frameAt(long)}.
+         */
+        private long locatedStart;
+
+        /**
+         * The packed header of the frame found by the last successful {@link #frameAt(long)}.
+         */
+        private int locatedWord;
+
+        /**
+         * The index of every sixteenth frame, built on the first exact seek, or {@code null}.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of samples the walk that built {@link #index} counted.
+         */
+        private long indexSamples;
+
+        /**
+         * The offset after the last frame the walk that built {@link #index} found.
+         */
+        private long indexEnd;
+
+        /**
+         * The packets split from the current frame and not yet returned.
+         */
+        private final Backlog<Packet> pending = new Backlog<>();
+
+        @Override
+        public void copyFrom(State from) {
+            position = from.position;
+            timestamp = from.timestamp;
+            finished = from.finished;
+            locatedStart = from.locatedStart;
+            locatedWord = from.locatedWord;
+            index = from.index;
+            indexSamples = from.indexSamples;
+            indexEnd = from.indexEnd;
+            pending.copyFrom(from.pending);
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The scratch buffer for header reads.
@@ -246,66 +299,19 @@ public final class AdtsDemuxer implements Demuxer {
     private final ArrayBacked backing;
 
     /**
-     * The offset of the next frame.
-     */
-    private long position;
-
-    /**
-     * The timestamp of the next raw data block.
-     */
-    private long timestamp;
-
-    /**
-     * Whether the end of the audio was reached, or is known to lie right after the packets in
-     * {@link #pending}.
-     */
-    private boolean finished;
-
-    /**
-     * The offset of the frame found by the last successful {@link #frameAt(long)}.
-     */
-    private long locatedStart;
-
-    /**
-     * The packed header of the frame found by the last successful {@link #frameAt(long)}.
-     */
-    private int locatedWord;
-
-    /**
-     * The packets of the frame the construction-time walk is keeping, before they join
-     * {@link #pending}.
-     */
-    private final ArrayDeque<Packet> kept;
-
-    /**
      * The offset of the first frame.
      */
-    private long firstFrame;
-
-    /**
-     * The index of every sixteenth frame, built on the first exact seek, or {@code null}.
-     */
-    private SeekIndex index;
-
-    /**
-     * The number of samples the walk that built {@link #index} counted.
-     */
-    private long indexSamples;
-
-    /**
-     * The offset after the last frame the walk that built {@link #index} found.
-     */
-    private long indexEnd;
+    private final long firstFrame;
 
     /**
      * The chapters of the ID3v2 tags.
      */
-    private List<Chapter> chapters;
+    private final List<Chapter> chapters;
 
     /**
      * The pictures of the ID3v2 tags.
      */
-    private List<AttachedPicture> pictures;
+    private final List<AttachedPicture> pictures;
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -343,7 +349,6 @@ public final class AdtsDemuxer implements Demuxer {
         this.window = new byte[WINDOW_SIZE];
         this.cache = new ReadAheadCache(source, 2 * WINDOW_SIZE, MAX_FRAME_LENGTH);
         this.backing = ArrayBacked.of(source);
-        this.kept = new ArrayDeque<>(4);
         var tags = new LinkedHashMap<String, String>();
         var size = source.size();
         var annotations = new Annotations();
@@ -367,7 +372,7 @@ public final class AdtsDemuxer implements Demuxer {
         this.reference = readWord(first);
         this.firstFrame = first;
         var header = Header.of(reference);
-        this.position = first;
+        state.position = first;
         this.metadata = Collections.unmodifiableMap(tags);
         var sampleRate = AacRates.rate(header.frequencyIndex);
         var config = audioSpecificConfig(header, first, 0, false);
@@ -375,7 +380,6 @@ public final class AdtsDemuxer implements Demuxer {
         long samples = -1;
         long micros;
         var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-        this.pending = new ArrayDeque<>(expectedKept(first, header.frameLength, budget));
         if (audioEnd >= 0 && audioEnd - first <= MAX_SCANNED_BYTES && ForwardOnlySource.isCheapToReach(source, audioEnd)) {
             samples = countSamples(first, budget);
             micros = Rational.timeBaseOf(sampleRate).toMicros(samples);
@@ -796,27 +800,6 @@ public final class AdtsDemuxer implements Demuxer {
         return Optional.ofNullable(AudioConfigs.aacLayout(configuration));
     }
 
-    /**
-     * Estimates how many packets the construction-time walk keeps, so that the queue holding them
-     * is allocated once at about the right size instead of growing by doubling.
-     *
-     * <p>The estimate assumes every frame is as long as the first and holds one raw data block,
-     * adds an eighth for variable frame sizes, and is kept between {@value #MIN_QUEUE}, the
-     * capacity that holds the packets of one frame, and {@value #MAX_EXPECTED_KEPT}; the queue
-     * still grows past it when needed.
-     *
-     * @param first the offset of the first frame
-     * @param frameLength the length of the first frame
-     * @param budget the bytes of packets that may be kept, {@code 0} to keep none
-     * @return the initial queue capacity
-     */
-    private int expectedKept(long first, int frameLength, long budget) {
-        var frames = budget / (frameLength + PACKET_OVERHEAD);
-        if (audioEnd >= 0) {
-            frames = Math.min(frames, (audioEnd - first) / frameLength + 1);
-        }
-        return (int) Math.clamp(frames + frames / 8, MIN_QUEUE, MAX_EXPECTED_KEPT);
-    }
 
     /**
      * Counts the samples of every frame from {@code first} to the end of the audio, keeping the
@@ -837,13 +820,13 @@ public final class AdtsDemuxer implements Demuxer {
         var used = budget > 0 ? 0L : -1L;
         while (true) {
             if (!frameAt(offset)) {
-                finished = used >= 0;
+                state.finished = used >= 0;
                 return samples;
             }
-            var frameStart = locatedStart;
-            var word = locatedWord;
+            var frameStart = state.locatedStart;
+            var word = state.locatedWord;
             if (audioEnd >= 0 && frameStart + frameLength(word) > audioEnd) {
-                finished = used >= 0;
+                state.finished = used >= 0;
                 return samples;
             }
             samples += 1024L * blocks(word);
@@ -875,15 +858,15 @@ public final class AdtsDemuxer implements Demuxer {
         var used = budget > 0 ? 0L : -1L;
         for (var i = 0; i < ESTIMATE_FRAMES; i++) {
             if (!frameAt(offset)) {
-                finished = used >= 0;
+                state.finished = used >= 0;
                 break;
             }
-            var frameStart = locatedStart;
-            var word = locatedWord;
+            var frameStart = state.locatedStart;
+            var word = state.locatedWord;
             samples += 1024L * blocks(word);
             if (used >= 0) {
                 if (frameStart + frameLength(word) > audioEnd) {
-                    finished = true;
+                    state.finished = true;
                     used = -1;
                 } else {
                     used = keep(frameStart, word, used, budget);
@@ -920,9 +903,9 @@ public final class AdtsDemuxer implements Demuxer {
         if (cost > budget) {
             return -1;
         }
-        var savedPosition = position;
-        var savedTimestamp = timestamp;
-        kept.clear();
+        var savedPosition = state.position;
+        var savedTimestamp = state.timestamp;
+        var kept = new Backlog<Packet>();
         boolean complete;
         try {
             complete = split(start, word, kept);
@@ -930,14 +913,12 @@ public final class AdtsDemuxer implements Demuxer {
             complete = false;
         }
         if (!complete) {
-            kept.clear();
-            position = savedPosition;
-            timestamp = savedTimestamp;
+            state.position = savedPosition;
+            state.timestamp = savedTimestamp;
             return -1;
         }
-        pending.addAll(kept);
-        kept.clear();
-        ForwardOnlySource.release(source, position - MAX_FRAME_LENGTH);
+        state.pending.addAll(kept);
+        calls.release(source, state.position - MAX_FRAME_LENGTH);
         return cost;
     }
 
@@ -987,8 +968,8 @@ public final class AdtsDemuxer implements Demuxer {
         if (word == 0) {
             throw new MediaException.Malformed("ADTS header at offset " + start + " vanished");
         }
-        locatedStart = start;
-        locatedWord = word;
+        state.locatedStart = start;
+        state.locatedWord = word;
         return true;
     }
 
@@ -1041,7 +1022,7 @@ public final class AdtsDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -1054,36 +1035,37 @@ public final class AdtsDemuxer implements Demuxer {
         long offset;
         long time;
         if (audioEnd - firstFrame <= MAX_SCANNED_BYTES) {
-            if (index == null) {
+            if (state.index == null) {
                 buildIndex();
+                calls.progress();
             }
-            if (target >= indexSamples || index.size() == 0) {
-                pending.clear();
-                position = indexEnd;
-                timestamp = indexSamples;
-                finished = true;
+            if (target >= state.indexSamples || state.index.size() == 0) {
+                state.pending.clear();
+                state.position = state.indexEnd;
+                state.timestamp = state.indexSamples;
+                state.finished = true;
                 return;
             }
-            var entry = Math.max(0, index.floor(target));
-            offset = index.offset(entry);
-            time = index.timestamp(entry);
+            var entry = Math.max(0, state.index.floor(target));
+            offset = state.index.offset(entry);
+            time = state.index.timestamp(entry);
         } else {
             var average = averageFrameBytes();
             var frames = target / 1024;
             offset = Math.min(audioEnd, firstFrame + Math.round(frames * average));
             var found = offset <= firstFrame ? firstFrame : synchronize(offset, reference);
             if (found < 0) {
-                pending.clear();
-                position = audioEnd;
-                finished = true;
+                state.pending.clear();
+                state.position = audioEnd;
+                state.finished = true;
                 return;
             }
             offset = found;
             time = Math.round((offset - firstFrame) / average) * 1024;
         }
         while (frameAt(offset)) {
-            var start = locatedStart;
-            var word = locatedWord;
+            var start = state.locatedStart;
+            var word = state.locatedWord;
             var samples = 1024L * blocks(word);
             if (time + samples > target || (audioEnd >= 0 && start + frameLength(word) + 7 > audioEnd)) {
                 offset = start;
@@ -1092,18 +1074,18 @@ public final class AdtsDemuxer implements Demuxer {
             offset = start + frameLength(word);
             time += samples;
         }
-        pending.clear();
-        position = offset;
-        timestamp = time;
-        finished = false;
-        while (pending.isEmpty() && readFrame()) {
-            while (!pending.isEmpty() && pending.peek().pts() + pending.peek().duration() <= target
-                    && pending.size() > 1) {
-                pending.poll();
+        state.pending.clear();
+        state.position = offset;
+        state.timestamp = time;
+        state.finished = false;
+        while (state.pending.isEmpty() && readFrame()) {
+            while (!state.pending.isEmpty() && state.pending.peek().pts() + state.pending.peek().duration() <= target
+                    && state.pending.size() > 1) {
+                state.pending.poll();
             }
         }
-        if (pending.isEmpty()) {
-            finished = true;
+        if (state.pending.isEmpty()) {
+            state.finished = true;
         }
     }
 
@@ -1116,8 +1098,8 @@ public final class AdtsDemuxer implements Demuxer {
         var samples = 0L;
         var count = 0L;
         while (frameAt(offset)) {
-            var start = locatedStart;
-            var word = locatedWord;
+            var start = state.locatedStart;
+            var word = state.locatedWord;
             if (start + frameLength(word) > audioEnd) {
                 break;
             }
@@ -1128,9 +1110,9 @@ public final class AdtsDemuxer implements Demuxer {
             offset = start + frameLength(word);
             count++;
         }
-        indexSamples = samples;
-        indexEnd = offset;
-        index = built;
+        state.indexSamples = samples;
+        state.indexEnd = offset;
+        state.index = built;
     }
 
     /**
@@ -1142,7 +1124,7 @@ public final class AdtsDemuxer implements Demuxer {
         var offset = firstFrame;
         var frames = 0;
         while (frames < ESTIMATE_FRAMES && frameAt(offset)) {
-            offset = locatedStart + frameLength(locatedWord);
+            offset = state.locatedStart + frameLength(state.locatedWord);
             frames++;
         }
         return frames == 0 ? 1 : Math.max(1.0, (double) (offset - firstFrame) / frames);
@@ -1150,17 +1132,17 @@ public final class AdtsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
-        while (pending.isEmpty()) {
-            if (finished || !readFrame()) {
-                finished = true;
+        while (state.pending.isEmpty()) {
+            if (state.finished || !readFrame()) {
+                state.finished = true;
                 return null;
             }
         }
-        return pending.poll();
+        return state.pending.poll();
     }
 
     /**
@@ -1169,18 +1151,18 @@ public final class AdtsDemuxer implements Demuxer {
      * @return {@code false} at the end of the audio
      */
     private boolean readFrame() throws IOException, MediaException.Malformed, InterruptedException {
-        if (!frameAt(position)) {
+        if (!frameAt(state.position)) {
             return false;
         }
-        var start = locatedStart;
-        var word = locatedWord;
+        var start = state.locatedStart;
+        var word = state.locatedWord;
         if (audioEnd >= 0 && start + frameLength(word) > audioEnd) {
             return false;
         }
-        if (!split(start, word, pending)) {
+        if (!split(start, word, state.pending)) {
             return false;
         }
-        ForwardOnlySource.release(source, position - MAX_FRAME_LENGTH);
+        calls.release(source, state.position - MAX_FRAME_LENGTH);
         return true;
     }
 
@@ -1200,7 +1182,7 @@ public final class AdtsDemuxer implements Demuxer {
      * @throws MediaException.Malformed if a raw data block position is invalid
      * @throws InterruptedException if the thread is interrupted
      */
-    private boolean split(long start, int word, ArrayDeque<Packet> out) throws IOException, MediaException.Malformed,
+    private boolean split(long start, int word, Backlog<Packet> out) throws IOException, MediaException.Malformed,
             InterruptedException {
         var frameLength = frameLength(word);
         var blocks = blocks(word);
@@ -1212,17 +1194,17 @@ public final class AdtsDemuxer implements Demuxer {
             if (cache.readUpTo(start + headerSize, payload, 0, payload.length) < payload.length) {
                 return false;
             }
-            position = start + frameLength;
+            state.position = start + frameLength;
             var duration = 1024L * blocks;
-            out.add(new Packet(TRACK_ID, payload, timestamp, timestamp, duration, true));
-            timestamp += duration;
+            out.add(new Packet(TRACK_ID, payload, state.timestamp, state.timestamp, duration, true));
+            state.timestamp += duration;
             return true;
         }
         var frame = new byte[frameLength];
         if (cache.readUpTo(start, frame, 0, frame.length) < frame.length) {
             return false;
         }
-        position = start + frameLength;
+        state.position = start + frameLength;
         // ISO/IEC 14496-3 1.A.3.2.2: raw_data_block_position[i] is the offset of block i from the start of the frame
         var starts = new int[blocks + 1];
         starts[0] = headerSize;
@@ -1236,9 +1218,9 @@ public final class AdtsDemuxer implements Demuxer {
             if (from < headerSize || to <= from || to > frame.length) {
                 throw new MediaException.Malformed("invalid ADTS raw data block position");
             }
-            out.add(new Packet(TRACK_ID, Arrays.copyOfRange(frame, from, to), timestamp, timestamp,
+            out.add(new Packet(TRACK_ID, Arrays.copyOfRange(frame, from, to), state.timestamp, state.timestamp,
                     1024, true));
-            timestamp += 1024;
+            state.timestamp += 1024;
         }
         return true;
     }

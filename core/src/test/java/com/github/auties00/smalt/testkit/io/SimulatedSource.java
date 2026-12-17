@@ -5,6 +5,7 @@ import com.github.auties00.smalt.io.MediaSource;
 
 import com.github.auties00.smalt.testkit.io.SimulatedSource.InjectedFault;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -76,7 +77,7 @@ public final class SimulatedSource implements MediaSource {
     private final AtomicInteger closes = new AtomicInteger();
     private final AtomicInteger readsAfterClose = new AtomicInteger();
     private volatile long failArmed;
-    private volatile boolean interruptArmed;
+    private volatile long interruptAt = -1;
 
     private SimulatedSource(byte[] data, boolean sized, Chunking chunking, long seed, long failAt, boolean permanent) {
         this.data = Objects.requireNonNull(data, "data");
@@ -160,7 +161,17 @@ public final class SimulatedSource implements MediaSource {
      * it waited for the source.
      */
     public void interruptNextRead() {
-        interruptArmed = true;
+        interruptRead(1);
+    }
+
+    /**
+     * Makes one of the next counted reads throw {@link InterruptedException} once, as {@link #interruptNextRead()} does
+     * for the first.
+     *
+     * @param read the number of the read from now on, from 1
+     */
+    public void interruptRead(int read) {
+        interruptAt = reads.get() + read - 1;
     }
 
     /**
@@ -168,7 +179,7 @@ public final class SimulatedSource implements MediaSource {
      * read has consumed yet.
      */
     public void disarm() {
-        interruptArmed = false;
+        interruptAt = -1;
         if (!permanent) {
             failArmed = -1;
         }
@@ -192,8 +203,10 @@ public final class SimulatedSource implements MediaSource {
             return 0;
         }
         var index = reads.getAndIncrement();
-        if (interruptArmed) {
-            interruptArmed = false;
+        if (index == interruptAt) {
+            interruptAt = -1;
+            // what an interrupted read stored is undefined
+            Arrays.fill(buffer, offset, offset + length, (byte) 0xA5);
             throw new InterruptedException("injected interrupt at read " + index);
         }
         var armed = failArmed;

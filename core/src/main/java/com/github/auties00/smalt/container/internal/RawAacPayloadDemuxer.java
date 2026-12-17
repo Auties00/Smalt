@@ -9,6 +9,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -124,34 +126,59 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     private int bufferLength;
 
     /**
-     * The offset where the data was found to end, at or before {@link #dataEnd}.
+     * What changes while the demuxer reads.
      */
-    private long end;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The offset where the data was found to end, at or before {@link #dataEnd}.
+         */
+        private long end;
+
+        /**
+         * The index of every sixteenth block, or {@code null} before the walk.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of samples the walk counted, or {@code -1}.
+         */
+        private long walkedSamples = -1;
+
+        /**
+         * The offset of the next block.
+         */
+        private long position;
+
+        /**
+         * The timestamp of the next packet.
+         */
+        private long timestamp;
+
+        /**
+         * The timestamp before which packets are dropped after a seek.
+         */
+        private long skipBefore = Long.MIN_VALUE;
+
+        @Override
+        public void copyFrom(State from) {
+            end = from.end;
+            index = from.index;
+            walkedSamples = from.walkedSamples;
+            position = from.position;
+            timestamp = from.timestamp;
+            skipBefore = from.skipBefore;
+        }
+    }
 
     /**
-     * The index of every sixteenth block, or {@code null} before the walk.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private SeekIndex index;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The number of samples the walk counted, or {@code -1}.
+     * The state {@link #calls} saves.
      */
-    private long walkedSamples = -1;
-
-    /**
-     * The offset of the next block.
-     */
-    private long position;
-
-    /**
-     * The timestamp of the next packet.
-     */
-    private long timestamp;
-
-    /**
-     * The timestamp before which packets are dropped after a seek.
-     */
-    private long skipBefore = Long.MIN_VALUE;
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over the blocks of a range of a source.
@@ -178,7 +205,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
-        this.end = this.dataEnd;
+        state.end = this.dataEnd;
         var available = fill(dataStart);
         var start = (int) (dataStart - bufferStart);
         var declaredChannels = 0;
@@ -215,7 +242,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
         if (count > 0) {
             LimitChecks.checkChannels(limits, count);
         }
-        this.position = firstBlock;
+        state.position = firstBlock;
         var first = nextBlock();
         if (first == null) {
             throw new MediaException.Malformed("raw AAC data without a complete raw data block");
@@ -232,7 +259,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
         }
         if (dataEnd >= 0 && dataEnd - dataStart <= MAX_WALK && ForwardOnlySource.isCheapToReach(source, dataEnd)) {
             walk();
-            described = described.toBuilder().duration(walkedSamples).build();
+            described = described.toBuilder().duration(state.walkedSamples).build();
         }
         this.track = described;
         this.tracks = List.of(track);
@@ -270,18 +297,18 @@ public final class RawAacPayloadDemuxer implements Demuxer {
             bufferLength = 0;
             held = 0;
         }
-        if (held >= MAX_BLOCK || bufferStart + bufferLength >= end) {
+        if (held >= MAX_BLOCK || bufferStart + bufferLength >= state.end) {
             return (int) Math.min(held, MAX_BLOCK);
         }
         var keep = (int) held;
         System.arraycopy(buffer, (int) (at - bufferStart), buffer, 0, keep);
         bufferStart = at;
         bufferLength = keep;
-        while (bufferLength < buffer.length && bufferStart + bufferLength < end) {
-            var want = (int) Math.min(buffer.length - bufferLength, end - (bufferStart + bufferLength));
+        while (bufferLength < buffer.length && bufferStart + bufferLength < state.end) {
+            var want = (int) Math.min(buffer.length - bufferLength, state.end - (bufferStart + bufferLength));
             var read = source.read(bufferStart + bufferLength, buffer, bufferLength, want);
             if (read <= 0) {
-                end = bufferStart + bufferLength;
+                state.end = bufferStart + bufferLength;
                 break;
             }
             bufferLength += read;
@@ -298,16 +325,16 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     private int measure() throws IOException, MediaException.Malformed, InterruptedException {
-        if (position >= end) {
+        if (state.position >= state.end) {
             return -1;
         }
-        var available = fill(position);
-        var length = blocks.measure(buffer, (int) (position - bufferStart), available);
+        var available = fill(state.position);
+        var length = blocks.measure(buffer, (int) (state.position - bufferStart), available);
         if (length < 0) {
-            if (position + available < end) {
+            if (state.position + available < state.end) {
                 throw new MediaException.Malformed("AAC raw data block longer than " + MAX_BLOCK + " bytes");
             }
-            position = end;
+            state.position = state.end;
             return -1;
         }
         return length;
@@ -323,8 +350,8 @@ public final class RawAacPayloadDemuxer implements Demuxer {
         if (length < 0) {
             return null;
         }
-        var offset = (int) (position - bufferStart);
-        position += length;
+        var offset = (int) (state.position - bufferStart);
+        state.position += length;
         return Arrays.copyOfRange(buffer, offset, offset + length);
     }
 
@@ -334,11 +361,11 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      */
     private void walk() throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
-        position = firstBlock;
+        state.position = firstBlock;
         var count = 0L;
         try {
             while (true) {
-                var at = position;
+                var at = state.position;
                 var length = measure();
                 if (length < 0) {
                     break;
@@ -346,14 +373,14 @@ public final class RawAacPayloadDemuxer implements Demuxer {
                 if (count % 16 == 0) {
                     walkIndex.add(count * frameLength, at, 0, 0);
                 }
-                position += length;
+                state.position += length;
                 count++;
             }
         } catch (MediaException.Malformed | EOFException exception) {
-            position = end;
+            state.position = state.end;
         }
-        index = walkIndex;
-        walkedSamples = count * frameLength;
+        state.index = walkIndex;
+        state.walkedSamples = count * frameLength;
     }
 
     /**
@@ -363,8 +390,8 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @param time its timestamp
      */
     private void restart(long at, long time) {
-        position = at;
-        timestamp = time;
+        state.position = at;
+        state.timestamp = time;
     }
 
     @Override
@@ -407,36 +434,44 @@ public final class RawAacPayloadDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("raw AAC of unknown size cannot seek");
         }
-        if (index == null) {
+        if (state.index == null) {
             walk();
         }
         // the time base counts samples of the core rate, which an HE-AAC refinement does not change
         var rate = track.timeBase().denominator();
         var target = micros <= 0 ? 0 : micros / 1_000_000 * rate + micros % 1_000_000 * rate / 1_000_000;
-        var entry = index.size() == 0 ? -1 : Math.max(0, index.floor(target));
+        var entry = state.index.size() == 0 ? -1 : Math.max(0, state.index.floor(target));
         if (entry < 0) {
-            restart(end, walkedSamples);
+            restart(state.end, state.walkedSamples);
         } else {
-            restart(index.offset(entry), index.timestamp(entry));
+            restart(state.index.offset(entry), state.index.timestamp(entry));
         }
-        skipBefore = target;
+        state.skipBefore = target;
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, InterruptedException {
         while (true) {
             var block = nextBlock();
             if (block == null) {
                 return null;
             }
-            ForwardOnlySource.release(source, position);
-            var time = timestamp;
-            timestamp += frameLength;
-            if (time + frameLength <= skipBefore) {
+            calls.release(source, state.position);
+            var time = state.timestamp;
+            state.timestamp += frameLength;
+            if (time + frameLength <= state.skipBefore) {
                 continue;
             }
             return new Packet(track.id(), block, time, time, frameLength, KEY, PacketSideData.NONE);

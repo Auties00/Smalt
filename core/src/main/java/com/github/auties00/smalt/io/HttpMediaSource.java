@@ -30,8 +30,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.InflaterInputStream;
 
 /**
  * Implements {@link MediaSource} over an HTTP or HTTPS resource fetched with range requests (RFC 9110 section 14).
@@ -463,7 +461,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
             throw io("the server sent " + response.uri() + " with the content coding " + encoding
                     + ", which cannot be decoded");
         }
-        return new StreamMediaSource(new DecodedBody(response.body(), encoding), null, true, -1,
+        return new StreamMediaSource(new InflatedBody(response.body(), !encoding.equals("deflate")), null, true, -1,
                 options.streamOptions(), false);
     }
 
@@ -476,57 +474,6 @@ final class HttpMediaSource implements MediaSource, LocalSource {
     private static String encoding(HttpHeaders headers) {
         var value = headers.firstValue("content-encoding").map(String::strip).orElse("");
         return value.isEmpty() ? "identity" : value.toLowerCase(Locale.ROOT);
-    }
-
-    /**
-     * Decodes a body compressed with {@code gzip} or {@code deflate}; the decoder is created by the first read, so
-     * that creating the source reads nothing.
-     */
-    private static final class DecodedBody extends InputStream {
-        private final InputStream body;
-        private final String encoding;
-        private InputStream decoded;
-
-        /**
-         * Constructs the decoder.
-         *
-         * @param body the compressed response body, closed by {@link #close()}
-         * @param encoding {@code gzip}, {@code x-gzip} or {@code deflate}
-         */
-        DecodedBody(InputStream body, String encoding) {
-            this.body = body;
-            this.encoding = encoding;
-        }
-
-        /**
-         * {@return the decoding stream, created on first use}
-         *
-         * @throws IOException if the gzip header cannot be read
-         */
-        private InputStream decoded() throws IOException {
-            if (decoded == null) {
-                decoded = encoding.equals("deflate") ? new InflaterInputStream(body) : new GZIPInputStream(body);
-            }
-            return decoded;
-        }
-
-        @Override
-        public int read() throws IOException {
-            return decoded().read();
-        }
-
-        @Override
-        public int read(byte[] buffer, int offset, int length) throws IOException {
-            return decoded().read(buffer, offset, length);
-        }
-
-        @Override
-        public void close() throws IOException {
-            if (decoded != null) {
-                decoded.close();
-            }
-            body.close();
-        }
     }
 
     /**
@@ -646,7 +593,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         /**
          * {@inheritDoc}
          *
-         * <p>An interrupt of the wait for the body cancels it, restores the interrupt status and throws
+         * <p>An interrupt of the wait for the body takes nothing from it, restores the interrupt status and throws
          * {@link InterruptedIOException}, the form {@link InputStream} allows; this source's own reads use
          * {@link #readInterruptibly(byte[], int, int)} instead.
          */
@@ -661,7 +608,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         /**
          * {@inheritDoc}
          *
-         * <p>An interrupt of the wait for the body cancels it, restores the interrupt status and throws
+         * <p>An interrupt of the wait for the body takes nothing from it, restores the interrupt status and throws
          * {@link InterruptedIOException}, the form {@link InputStream} allows; this source's own reads use
          * {@link #readInterruptibly(byte[], int, int)} instead.
          */
@@ -687,8 +634,8 @@ final class HttpMediaSource implements MediaSource, LocalSource {
          * @param length the maximum number of bytes to read
          * @return the number of bytes read, or {@code -1} at the end of the body
          * @throws IOException if the stream is closed, the body failed, or no byte arrives within the timeout
-         * @throws InterruptedException if the thread is interrupted while it waits for the body, which is then
-         * canceled
+         * @throws InterruptedException if the thread is interrupted while it waits for the body, which can be
+         * read on
          */
         int readInterruptibly(byte[] destination, int offset, int length) throws IOException, InterruptedException {
             Objects.checkFromIndexSize(offset, length, destination.length);
@@ -727,7 +674,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
          *
          * @return {@code false} at the end of the body
          * @throws IOException if the stream is closed, the body failed, or no byte arrives within the timeout
-         * @throws InterruptedException if the thread is interrupted while it waits, which cancels the body
+         * @throws InterruptedException if the thread is interrupted while it waits; the body can be read on
          */
         private boolean fill() throws IOException, InterruptedException {
             while (buffer == null || !buffer.hasRemaining()) {
@@ -744,13 +691,8 @@ final class HttpMediaSource implements MediaSource, LocalSource {
                 if (closed) {
                     throw new IOException("the response body is closed");
                 }
-                Object item;
-                try {
-                    item = queue.poll(timeoutNanos, TimeUnit.NANOSECONDS);
-                } catch (InterruptedException exception) {
-                    cancel();
-                    throw exception;
-                }
+                // an interrupt leaves the body as it is, so that the caller can go on reading it
+                var item = queue.poll(timeoutNanos, TimeUnit.NANOSECONDS);
                 if (item == null) {
                     cancel();
                     throw new HttpTimeoutException("no byte of the response body arrived within "
@@ -1271,8 +1213,7 @@ final class HttpMediaSource implements MediaSource, LocalSource {
      * Reads from a response body, reporting an interrupt of the wait as {@link InterruptedException}.
      *
      * <p>The body is this source's own {@link TimedBody} unless the {@link HttpClient} of the options delivers
-     * another stream; an {@link InterruptedIOException} of such a stream that leaves the interrupt status set is
-     * the interrupt, so the status is cleared and it becomes the cause of the {@code InterruptedException}.
+     * another stream; {@link Interrupts#of(IOException)} tells which of its failures stand for an interrupt.
      *
      * @param body the response body
      * @param destination the destination array
@@ -1289,13 +1230,12 @@ final class HttpMediaSource implements MediaSource, LocalSource {
         }
         try {
             return body.read(destination, offset, length);
-        } catch (InterruptedIOException exception) {
-            if (!Thread.interrupted()) {
-                throw exception;
+        } catch (IOException exception) {
+            var interrupted = Interrupts.of(exception);
+            if (interrupted != null) {
+                throw interrupted;
             }
-            var interrupt = new InterruptedException("interrupted while reading the response body");
-            interrupt.initCause(exception);
-            throw interrupt;
+            throw exception;
         }
     }
 

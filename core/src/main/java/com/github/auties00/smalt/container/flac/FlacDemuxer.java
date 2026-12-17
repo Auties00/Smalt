@@ -4,7 +4,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
@@ -15,6 +14,8 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.tags.FlacCuesheet;
 import com.github.auties00.smalt.internal.tags.FlacPicture;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
@@ -122,8 +123,6 @@ public final class FlacDemuxer implements Demuxer {
      */
     private static final long UNCONFIRMED = -2;
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source being read.
      */
@@ -155,9 +154,59 @@ public final class FlacDemuxer implements Demuxer {
     private final long durationMicros;
 
     /**
-     * The header of the frame that the next packet returns.
+     * What changes while the demuxer reads.
      */
-    private final FlacFrameHeader current;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The header of the frame that the next packet returns.
+         */
+        private final FlacFrameHeader current = new FlacFrameHeader();
+
+        /**
+         * The offset of the end of the audio, lowered when the source ends early.
+         */
+        private long audioEnd;
+
+        /**
+         * The offset of the frame that the next packet returns.
+         */
+        private long frameStart;
+
+        /**
+         * Whether a frame remains to be returned.
+         */
+        private boolean hasFrame;
+
+        /**
+         * The timestamp of the next packet in samples.
+         */
+        private long nextPts;
+
+        /**
+         * The number of samples returned so far.
+         */
+        private long samplesRead;
+
+        @Override
+        public void copyFrom(State from) {
+            current.copyFrom(from.current);
+            audioEnd = from.audioEnd;
+            frameStart = from.frameStart;
+            hasFrame = from.hasFrame;
+            nextPts = from.nextPts;
+            samplesRead = from.samplesRead;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The header being validated as the start of the next frame.
@@ -168,11 +217,6 @@ public final class FlacDemuxer implements Demuxer {
      * The best fallback next header found while scanning.
      */
     private final FlacFrameHeader fallback;
-
-    /**
-     * The offset of the end of the audio, lowered when the source ends early.
-     */
-    private long audioEnd;
 
     /**
      * The array holding the buffered bytes: the demuxer's own buffer, or the array of an
@@ -205,26 +249,6 @@ public final class FlacDemuxer implements Demuxer {
      * The number of valid bytes in the buffer.
      */
     private int bufferLength;
-
-    /**
-     * The offset of the frame that the next packet returns.
-     */
-    private long frameStart;
-
-    /**
-     * Whether a frame remains to be returned.
-     */
-    private boolean hasFrame;
-
-    /**
-     * The timestamp of the next packet in samples.
-     */
-    private long nextPts;
-
-    /**
-     * The number of samples returned so far.
-     */
-    private long samplesRead;
 
     /**
      * The offset of the first frame, or {@code -1} when the stream has none.
@@ -301,7 +325,6 @@ public final class FlacDemuxer implements Demuxer {
             MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         this.limits = Objects.requireNonNull(limits, "limits");
-        this.current = new FlacFrameHeader();
         this.candidate = new FlacFrameHeader();
         this.fallback = new FlacFrameHeader();
         this.backing = ArrayBacked.of(source);
@@ -309,15 +332,15 @@ public final class FlacDemuxer implements Demuxer {
         this.capacity = READ_CHUNK;
         var tags = new LinkedHashMap<String, String>();
         var size = source.size();
-        this.audioEnd = size < 0 ? Long.MAX_VALUE : size;
-        var position = Id3v2.skip(source, 0, audioEnd, tags, annotations);
+        state.audioEnd = size < 0 ? Long.MAX_VALUE : size;
+        var position = Id3v2.skip(source, 0, state.audioEnd, tags, annotations);
         TrailingTags.Tail tail = null;
         List<TrailingTags.Region> trailing = List.of();
         if (size >= 0 && ForwardOnlySource.isCheapToReach(source, size)) {
             tail = new TrailingTags.Tail(source, position);
-            tail.load(audioEnd);
-            trailing = TrailingTags.regions(tail, position, audioEnd);
-            audioEnd = trailing.isEmpty() ? audioEnd : trailing.getFirst().offset();
+            tail.load(state.audioEnd);
+            trailing = TrailingTags.regions(tail, position, state.audioEnd);
+            state.audioEnd = trailing.isEmpty() ? state.audioEnd : trailing.getFirst().offset();
         }
         bufferStart = position;
         rebase();
@@ -332,21 +355,21 @@ public final class FlacDemuxer implements Demuxer {
             config = finishConfig(blocks.toByteArray());
             discardBefore(position);
             if (ensure(position, 1) > 0) {
-                if (!parseAt(position, current)) {
+                if (!parseAt(position, state.current)) {
                     throw new MediaException.Malformed("no FLAC frame header follows the metadata blocks");
                 }
-                hasFrame = true;
+                state.hasFrame = true;
             }
         } else {
             position = findFirstFrame(position);
-            hasFrame = true;
+            state.hasFrame = true;
         }
         this.streamInfo = info;
-        this.frameStart = position;
-        if (hasFrame) {
+        state.frameStart = position;
+        if (state.hasFrame) {
             firstFrame = position;
             nominalBlockSize = info != null && info.minBlockSize() == info.maxBlockSize() ? info.maxBlockSize()
-                    : current.blockSize();
+                    : state.current.blockSize();
         }
         int rate;
         int channels;
@@ -355,20 +378,21 @@ public final class FlacDemuxer implements Demuxer {
             rate = info.sampleRate();
             channels = info.channels();
             bitsPerSample = info.bitsPerSample();
-            if (hasFrame) {
+            if (state.hasFrame) {
                 checkFirstFrame(info);
             }
         } else {
-            rate = current.sampleRate();
-            channels = current.channels();
-            bitsPerSample = current.bitsPerSample();
+            rate = state.current.sampleRate();
+            channels = state.current.channels();
+            bitsPerSample = state.current.bitsPerSample();
             if (rate == 0 || bitsPerSample == 0) {
                 throw new MediaException.Malformed("FLAC frame defers to an absent STREAMINFO");
             }
         }
         LimitChecks.checkChannels(limits, channels);
-        if (hasFrame) {
-            nextPts = current.variableBlocking() ? current.number() : current.number() * current.blockSize();
+        if (state.hasFrame) {
+            state.nextPts = state.current.variableBlocking() ? state.current.number()
+                    : state.current.number() * state.current.blockSize();
         }
         var duration = info != null && info.totalSamples() > 0 ? info.totalSamples() : -1;
         var timeBase = Rational.timeBaseOf(rate);
@@ -418,7 +442,7 @@ public final class FlacDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
@@ -442,7 +466,7 @@ public final class FlacDemuxer implements Demuxer {
         var first = true;
         var header = new byte[4];
         while (true) {
-            if (audioEnd - position < 4) {
+            if (state.audioEnd - position < 4) {
                 throw new MediaException.Malformed("FLAC metadata ends without a last-block flag");
             }
             source.readFully(position, header, 0, 4);
@@ -452,7 +476,7 @@ public final class FlacDemuxer implements Demuxer {
             if (type == 127) {
                 throw new MediaException.Malformed("invalid FLAC metadata block type 127");
             }
-            if (length > audioEnd - position - 4) {
+            if (length > state.audioEnd - position - 4) {
                 throw new MediaException.Malformed("FLAC metadata block of " + length + " bytes runs past the end of the file");
             }
             if (first != (type == 0)) {
@@ -525,7 +549,7 @@ public final class FlacDemuxer implements Demuxer {
      */
     @Override
     public boolean isSeekable() {
-        return firstFrame >= 0 && audioEnd != Long.MAX_VALUE;
+        return firstFrame >= 0 && state.audioEnd != Long.MAX_VALUE;
     }
 
     @Override
@@ -547,75 +571,58 @@ public final class FlacDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }
-        var savedStart = frameStart;
-        var savedHeader = new FlacFrameHeader();
-        savedHeader.copyFrom(current);
-        var savedPts = nextPts;
-        var savedRead = samplesRead;
-        var savedHasFrame = hasFrame;
-        try {
-            var rate = tracks.getFirst() instanceof AudioTrack audio ? audio.sampleRate() : 0;
-            var target = micros <= 0 || rate <= 0 ? 0 : micros > Long.MAX_VALUE / rate
-                    ? Long.MAX_VALUE / 4 : micros * rate / 1_000_000;
-            if (streamInfo != null && streamInfo.totalSamples() > 0 && target >= streamInfo.totalSamples()) {
-                hasFrame = false;
+        var rate = tracks.getFirst() instanceof AudioTrack audio ? audio.sampleRate() : 0;
+        var target = micros <= 0 || rate <= 0 ? 0 : micros > Long.MAX_VALUE / rate
+                ? Long.MAX_VALUE / 4 : micros * rate / 1_000_000;
+        if (streamInfo != null && streamInfo.totalSamples() > 0 && target >= streamInfo.totalSamples()) {
+            state.hasFrame = false;
+            return;
+        }
+        var low = firstFrame;
+        if (seekSamples != null) {
+            for (var index = seekSamples.length - 1; index >= 0; index--) {
+                var offset = firstFrame + seekOffsets[index];
+                if (seekSamples[index] <= target && offset < state.audioEnd && locateFrame(offset, offset + 1) >= 0
+                        && frameSample(state.current) <= target) {
+                    low = offset;
+                    break;
+                }
+            }
+        }
+        var high = state.audioEnd;
+        var stop = Math.max(64 * 1024, maximumFrameSize());
+        while (high - low > stop) {
+            var middle = low + (high - low) / 2;
+            var found = locateFrame(middle, high);
+            if (found < 0 || frameSample(state.current) > target) {
+                high = middle;
+            } else {
+                low = found;
+            }
+        }
+        if (locateFrame(low, low + 1) < 0) {
+            throw new MediaException.Malformed("no FLAC frame at offset " + low);
+        }
+        while (frameSample(state.current) + state.current.blockSize() <= target) {
+            discardBefore(state.frameStart);
+            var end = scanFrame(false);
+            if (end < 0) {
+                state.hasFrame = false;
                 return;
             }
-            var low = firstFrame;
-            if (seekSamples != null) {
-                for (var index = seekSamples.length - 1; index >= 0; index--) {
-                    var offset = firstFrame + seekOffsets[index];
-                    if (seekSamples[index] <= target && offset < audioEnd && locateFrame(offset, offset + 1) >= 0
-                            && frameSample(current) <= target) {
-                        low = offset;
-                        break;
-                    }
-                }
-            }
-            var high = audioEnd;
-            var stop = Math.max(64 * 1024, maximumFrameSize());
-            while (high - low > stop) {
-                var middle = low + (high - low) / 2;
-                var found = locateFrame(middle, high);
-                if (found < 0 || frameSample(current) > target) {
-                    high = middle;
-                } else {
-                    low = found;
-                }
-            }
-            if (locateFrame(low, low + 1) < 0) {
-                throw new MediaException.Malformed("no FLAC frame at offset " + low);
-            }
-            while (frameSample(current) + current.blockSize() <= target) {
-                discardBefore(frameStart);
-                var end = scanFrame(false);
-                if (end < 0) {
-                    hasFrame = false;
-                    return;
-                }
-                frameStart = end;
-                current.copyFrom(candidate);
-            }
-            nextPts = frameSample(current);
-            samplesRead = nextPts;
-            hasFrame = true;
-        } catch (Throwable exception) {
-            // a failed seek leaves the demuxer where it was
-            moveBuffer(savedStart);
-            frameStart = savedStart;
-            current.copyFrom(savedHeader);
-            nextPts = savedPts;
-            samplesRead = savedRead;
-            hasFrame = savedHasFrame;
-            throw exception;
+            state.frameStart = end;
+            state.current.copyFrom(candidate);
         }
+        state.nextPts = frameSample(state.current);
+        state.samplesRead = state.nextPts;
+        state.hasFrame = true;
     }
 
     /**
@@ -650,8 +657,8 @@ public final class FlacDemuxer implements Demuxer {
     private long locateFrame(long from, long limit) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
         moveBuffer(from);
-        var syncSecond = current.variableBlocking() ? (byte) 0xF9 : (byte) 0xF8;
-        var bound = Math.min(limit, audioEnd);
+        var syncSecond = state.current.variableBlocking() ? (byte) 0xF9 : (byte) 0xF8;
+        var bound = Math.min(limit, state.audioEnd);
         for (var p = from; p < bound; p++) {
             discardBefore(p);
             if (ensure(p, 2) < 2) {
@@ -660,21 +667,21 @@ public final class FlacDemuxer implements Demuxer {
             if (at(p) != (byte) 0xFF || at(p + 1) != syncSecond) {
                 continue;
             }
-            if (!parseAt(p, candidate) || candidate.channels() != current.channels()
-                    || candidate.sampleRate() != current.sampleRate()
-                    || candidate.bitsPerSample() != current.bitsPerSample()) {
+            if (!parseAt(p, candidate) || candidate.channels() != state.current.channels()
+                    || candidate.sampleRate() != state.current.sampleRate()
+                    || candidate.bitsPerSample() != state.current.bitsPerSample()) {
                 continue;
             }
-            var previous = frameStart;
-            frameStart = p;
+            var previous = state.frameStart;
+            state.frameStart = p;
             var header = new FlacFrameHeader();
-            header.copyFrom(current);
-            current.copyFrom(candidate);
+            header.copyFrom(state.current);
+            state.current.copyFrom(candidate);
             if (scanFrame(true) != UNCONFIRMED) {
                 return p;
             }
-            frameStart = previous;
-            current.copyFrom(header);
+            state.frameStart = previous;
+            state.current.copyFrom(header);
         }
         return -1;
     }
@@ -714,10 +721,11 @@ public final class FlacDemuxer implements Demuxer {
      * @throws MediaException.Malformed if the sample rate, channel count or sample size differs
      */
     private void checkFirstFrame(FlacStreamInfo info) throws MediaException.Malformed {
-        var rate = current.sampleRate() == 0 ? info.sampleRate() : current.sampleRate();
-        var bits = current.bitsPerSample() == 0 ? info.bitsPerSample() : current.bitsPerSample();
-        if (rate != info.sampleRate() || current.channels() != info.channels() || bits != info.bitsPerSample()) {
-            throw new MediaException.Malformed("first FLAC frame (" + rate + " Hz, " + current.channels() + " channels, "
+        var rate = state.current.sampleRate() == 0 ? info.sampleRate() : state.current.sampleRate();
+        var bits = state.current.bitsPerSample() == 0 ? info.bitsPerSample() : state.current.bitsPerSample();
+        if (rate != info.sampleRate() || state.current.channels() != info.channels() || bits != info.bitsPerSample()) {
+            throw new MediaException.Malformed("first FLAC frame (" + rate + " Hz, " + state.current.channels()
+                    + " channels, "
                     + bits + " bits) disagrees with STREAMINFO (" + info.sampleRate() + " Hz, " + info.channels()
                     + " channels, " + info.bitsPerSample() + " bits)");
         }
@@ -737,7 +745,7 @@ public final class FlacDemuxer implements Demuxer {
      */
     private long findFirstFrame(long position) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
-        var limit = Math.min(audioEnd, position + FIRST_FRAME_SEARCH);
+        var limit = Math.min(state.audioEnd, position + FIRST_FRAME_SEARCH);
         for (var p = position; p < limit; p++) {
             discardBefore(p);
             if (ensure(p, 2) < 2) {
@@ -746,10 +754,10 @@ public final class FlacDemuxer implements Demuxer {
             if (at(p) != (byte) 0xFF || (at(p + 1) & 0xFE) != 0xF8) {
                 continue;
             }
-            if (!parseAt(p, current)) {
+            if (!parseAt(p, state.current)) {
                 continue;
             }
-            frameStart = p;
+            state.frameStart = p;
             if (scanFrame(true) != UNCONFIRMED) {
                 return p;
             }
@@ -764,22 +772,26 @@ public final class FlacDemuxer implements Demuxer {
      */
     private Packet nextFrame() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
-        if (!hasFrame) {
+        if (!state.hasFrame) {
             return null;
         }
-        discardBefore(frameStart);
+        if (state.frameStart < bufferStart || state.frameStart > bufferStart + bufferLength) {
+            // a seek that failed or was interrupted left the buffer elsewhere
+            moveBuffer(state.frameStart);
+        }
+        discardBefore(state.frameStart);
         var end = scanFrame(false);
         var hasNext = end >= 0;
         if (!hasNext) {
-            end = Math.min(audioEnd, bufferStart + bufferLength);
+            end = Math.min(state.audioEnd, bufferStart + bufferLength);
             // bytes that belong to no frame may trail the last one; the decoder ignores what follows a
             // frame's CRC-16, so the packet only needs to be capped at the largest declared frame
             if (streamInfo != null && streamInfo.maxFrameSize() > 0 && matchesStreamInfo()) {
-                end = Math.min(end, frameStart + streamInfo.maxFrameSize());
+                end = Math.min(end, state.frameStart + streamInfo.maxFrameSize());
             }
         }
-        var size = end - frameStart;
-        var blockSize = current.blockSize();
+        var size = end - state.frameStart;
+        var blockSize = state.current.blockSize();
         if (streamInfo != null && matchesStreamInfo()) {
             if (streamInfo.maxFrameSize() > 0 && size > streamInfo.maxFrameSize()) {
                 throw new MediaException.Malformed("FLAC frame of " + size + " bytes exceeds the STREAMINFO maximum "
@@ -791,7 +803,7 @@ public final class FlacDemuxer implements Demuxer {
             }
         }
         if (streamInfo != null) {
-            if (streamInfo.totalSamples() > 0 && samplesRead + blockSize > streamInfo.totalSamples()) {
+            if (streamInfo.totalSamples() > 0 && state.samplesRead + blockSize > streamInfo.totalSamples()) {
                 throw new MediaException.Malformed("FLAC stream holds more than the " + streamInfo.totalSamples()
                         + " samples STREAMINFO declares");
             }
@@ -799,18 +811,18 @@ public final class FlacDemuxer implements Demuxer {
         if (hasNext && blockSize < 16) {
             throw new MediaException.Malformed("FLAC block size " + blockSize + " below 16 outside the last frame");
         }
-        var offset = base + (int) (frameStart - bufferStart);
+        var offset = base + (int) (state.frameStart - bufferStart);
         var payload = Arrays.copyOfRange(data, offset, offset + (int) size);
-        var packet = new Packet(0, payload, nextPts, nextPts, blockSize, true);
-        nextPts += blockSize;
-        samplesRead += blockSize;
+        var packet = new Packet(0, payload, state.nextPts, state.nextPts, blockSize, true);
+        state.nextPts += blockSize;
+        state.samplesRead += blockSize;
         if (hasNext) {
-            frameStart = end;
-            current.copyFrom(candidate);
+            state.frameStart = end;
+            state.current.copyFrom(candidate);
         } else {
-            hasFrame = false;
+            state.hasFrame = false;
         }
-        ForwardOnlySource.release(source, frameStart);
+        calls.release(source, state.frameStart);
         return packet;
     }
 
@@ -831,16 +843,17 @@ public final class FlacDemuxer implements Demuxer {
      */
     private long scanFrame(boolean strict) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
-        var syncSecond = (byte) (current.variableBlocking() ? 0xF9 : 0xF8);
+        var syncSecond = (byte) (state.current.variableBlocking() ? 0xF9 : 0xF8);
         var bound = maximumFrameSize();
-        var limit = frameStart + bound;
+        var limit = state.frameStart + bound;
         var crc = 0;
-        var crcPosition = frameStart;
+        var crcPosition = state.frameStart;
         var fallbackPosition = -1L;
         var fallbackStrength = 0;
-        var p = frameStart + current.size() + MIN_FRAME_BODY;
+        var p = state.frameStart + state.current.size() + MIN_FRAME_BODY;
         while (p < limit) {
-            if (bufferStart + bufferLength < p + 2 && !fill()) {
+            // one short read need not reach p, and the search must not go back before it
+            if (ensure(p, 2) < 2) {
                 break;
             }
             var index = (int) (p - bufferStart);
@@ -876,7 +889,7 @@ public final class FlacDemuxer implements Demuxer {
             p++;
         }
         if (strict) {
-            var end = Math.min(audioEnd, bufferStart + bufferLength);
+            var end = Math.min(state.audioEnd, bufferStart + bufferLength);
             if (p < limit && end - 2 > crcPosition) {
                 crc = Crc16.crc16(crc, data, base + (int) (crcPosition - bufferStart), (int) (end - 2 - crcPosition));
                 var index = (int) (end - bufferStart);
@@ -891,8 +904,9 @@ public final class FlacDemuxer implements Demuxer {
             candidate.copyFrom(fallback);
             return fallbackPosition;
         }
-        if (p >= limit && limit < audioEnd && ensure(limit, 1) > 0) {
-            throw new MediaException.Malformed("no FLAC frame boundary within " + bound + " bytes of offset " + frameStart);
+        if (p >= limit && limit < state.audioEnd && ensure(limit, 1) > 0) {
+            throw new MediaException.Malformed("no FLAC frame boundary within " + bound + " bytes of offset "
+                    + state.frameStart);
         }
         return -1;
     }
@@ -942,9 +956,9 @@ public final class FlacDemuxer implements Demuxer {
      * @return {@code true} when the sample rate, channel count and sample size match
      */
     private boolean matchesStreamInfo() {
-        return (current.sampleRate() == 0 || current.sampleRate() == streamInfo.sampleRate())
-                && current.channels() == streamInfo.channels()
-                && (current.bitsPerSample() == 0 || current.bitsPerSample() == streamInfo.bitsPerSample());
+        return (state.current.sampleRate() == 0 || state.current.sampleRate() == streamInfo.sampleRate())
+                && state.current.channels() == streamInfo.channels()
+                && (state.current.bitsPerSample() == 0 || state.current.bitsPerSample() == streamInfo.bitsPerSample());
     }
 
     /**
@@ -960,9 +974,9 @@ public final class FlacDemuxer implements Demuxer {
      * @return {@code true} when sample rate, sample size, channel count and, for fixed blocking, block size all match
      */
     private boolean sameFormat(FlacFrameHeader next) {
-        return next.sampleRate() == current.sampleRate() && next.bitsPerSample() == current.bitsPerSample()
-                && next.channels() == current.channels()
-                && (current.variableBlocking() || next.blockSize() == current.blockSize());
+        return next.sampleRate() == state.current.sampleRate() && next.bitsPerSample() == state.current.bitsPerSample()
+                && next.channels() == state.current.channels()
+                && (state.current.variableBlocking() || next.blockSize() == state.current.blockSize());
     }
 
     /**
@@ -975,11 +989,11 @@ public final class FlacDemuxer implements Demuxer {
      * @return {@code true} when the candidate's number follows the current frame's
      */
     private boolean continues(FlacFrameHeader next) {
-        var number = current.number();
-        if (current.variableBlocking()) {
-            return next.number() == number + current.blockSize();
+        var number = state.current.number();
+        if (state.current.variableBlocking()) {
+            return next.number() == number + state.current.blockSize();
         }
-        return next.number() == number + 1 || next.number() == number + current.blockSize();
+        return next.number() == number + 1 || next.number() == number + state.current.blockSize();
     }
 
     /**
@@ -991,8 +1005,8 @@ public final class FlacDemuxer implements Demuxer {
      * @return the bound in bytes
      */
     private long maximumFrameSize() {
-        var verbatim = (long) current.channels() * (current.blockSize() * 33L + 64) / 8;
-        return Math.min(limits.maxBytes(), 2 * verbatim + current.size() + 1024);
+        var verbatim = (long) state.current.channels() * (state.current.blockSize() * 33L + 64) / 8;
+        return Math.min(limits.maxBytes(), 2 * verbatim + state.current.size() + 1024);
     }
 
     /**
@@ -1046,11 +1060,11 @@ public final class FlacDemuxer implements Demuxer {
     private boolean fill() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         var bufferEnd = bufferStart + bufferLength;
-        if (bufferEnd >= audioEnd) {
+        if (bufferEnd >= state.audioEnd) {
             return false;
         }
         if (bufferLength == capacity) {
-            var keep = Math.max(bufferStart, Math.min(frameStart, bufferEnd));
+            var keep = Math.max(bufferStart, Math.min(state.frameStart, bufferEnd));
             if (keep > bufferStart && keep - bufferStart >= capacity / 2) {
                 discardBefore(keep);
             } else {
@@ -1062,10 +1076,10 @@ public final class FlacDemuxer implements Demuxer {
                 capacity = (int) grown;
             }
         }
-        var want = (int) Math.min(capacity - bufferLength, audioEnd - bufferEnd);
+        var want = (int) Math.min(capacity - bufferLength, state.audioEnd - bufferEnd);
         var read = readInto(bufferEnd, want);
         if (read <= 0) {
-            audioEnd = bufferEnd;
+            state.audioEnd = bufferEnd;
             return false;
         }
         bufferLength += read;

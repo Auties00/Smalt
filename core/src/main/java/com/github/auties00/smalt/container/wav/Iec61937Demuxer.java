@@ -14,8 +14,10 @@ import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
-import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -260,12 +262,74 @@ final class Iec61937Demuxer implements Demuxer {
     /**
      * The number of samples a repetition period carries, or 0 while the first burst is read to describe the stream.
      */
-    private long periodSamples;
+    private final long periodSamples;
 
     /**
-     * The header of the first ADTS frame, kept while describing an AAC stream.
+     * What changes while the demuxer reads.
      */
-    private AdtsHeader adtsHeader;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The packets of the last burst that are not returned yet.
+         */
+        private final Backlog<Packet> queued = new Backlog<>();
+
+        /**
+         * The offset from which the next preamble is searched.
+         */
+        private long searchFrom;
+
+        /**
+         * The offset where the next burst is expected, one repetition period after the last, or {@code -1}.
+         */
+        private long expected;
+
+        /**
+         * The sample before which access units are dropped after a seek.
+         */
+        private long skipBefore;
+
+        /**
+         * The {@code Pc} word of the burst being split.
+         */
+        private int lastBurstInfo;
+
+        /**
+         * Whether the end of the bursts was reached.
+         */
+        private boolean finished;
+
+        /**
+         * The first {@code StreamMuxConfig} of an MPEG-4 AAC stream, once read.
+         */
+        private Latm.Config loasConfig;
+
+        /**
+         * The header of the first ADTS frame, kept while describing an AAC stream.
+         */
+        private AdtsHeader adtsHeader;
+
+        @Override
+        public void copyFrom(State from) {
+            queued.copyFrom(from.queued);
+            searchFrom = from.searchFrom;
+            expected = from.expected;
+            skipBefore = from.skipBefore;
+            lastBurstInfo = from.lastBurstInfo;
+            finished = from.finished;
+            loasConfig = from.loasConfig;
+            adtsHeader = from.adtsHeader;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The single audio track.
@@ -309,11 +373,6 @@ final class Iec61937Demuxer implements Demuxer {
     private final MsbBitReader loasReader = new MsbBitReader(new byte[0], 0, 0);
 
     /**
-     * The first {@code StreamMuxConfig} of an MPEG-4 AAC stream, once read.
-     */
-    private Latm.Config loasConfig;
-
-    /**
      * The offsets of the access units of the current burst in {@link #units}.
      */
     private int[] unitStarts = new int[8];
@@ -344,36 +403,6 @@ final class Iec61937Demuxer implements Demuxer {
     private int unitCount;
 
     /**
-     * The index of the next access unit of the current burst to return.
-     */
-    private int unitIndex;
-
-    /**
-     * The offset from which the next preamble is searched.
-     */
-    private long searchFrom;
-
-    /**
-     * The offset where the next burst is expected, one repetition period after the last, or {@code -1}.
-     */
-    private long expected;
-
-    /**
-     * The sample before which access units are dropped after a seek.
-     */
-    private long skipBefore;
-
-    /**
-     * The {@code Pc} word of the burst being split.
-     */
-    private int lastBurstInfo;
-
-    /**
-     * Whether the end of the bursts was reached.
-     */
-    private boolean finished;
-
-    /**
      * Constructs a demuxer over the bursts of a data chunk.
      *
      * @param source the input, not closed by this demuxer
@@ -397,8 +426,8 @@ final class Iec61937Demuxer implements Demuxer {
         this.family = family(start.type());
         this.bitstream = start.bitstream();
         this.start = start;
-        this.searchFrom = start.offset();
-        this.expected = -1;
+        state.searchFrom = start.offset();
+        state.expected = -1;
         this.periodFrames = family == Family.AAC || family == Family.LOAS ? 1 : period(start.burstInfo(), 0);
         var description = describe();
         this.periodSamples = description.periodSamples;
@@ -476,7 +505,7 @@ final class Iec61937Demuxer implements Demuxer {
                         MpegAudioHeader.sampleRate(header), layout, null, MpegAudioHeader.samplesPerFrame(header), null);
             }
             case AAC -> {
-                var header = adtsHeader;
+                var header = state.adtsHeader;
                 var config = header.channelConfiguration() == 0 ? programConfig(header, data, offset, length)
                         : header.audioSpecificConfig();
                 var layout = AudioConfigs.aacLayout(header.channelConfiguration());
@@ -484,7 +513,7 @@ final class Iec61937Demuxer implements Demuxer {
                         config, 1, Arrays.copyOfRange(data, offset, offset + length));
             }
             case LOAS -> {
-                var config = loasConfig;
+                var config = state.loasConfig;
                 var layout = AudioConfigs.aacLayout(config.channels());
                 yield new Description(Codec.AAC, config.coreRate(), layout, config.audioSpecificConfig(), 1,
                         Arrays.copyOfRange(data, offset, offset + length));
@@ -728,11 +757,10 @@ final class Iec61937Demuxer implements Demuxer {
      * @param at the offset from which the next preamble is searched
      */
     private void restart(long at) {
-        searchFrom = at;
-        expected = -1;
-        unitCount = 0;
-        unitIndex = 0;
-        finished = false;
+        state.searchFrom = at;
+        state.expected = -1;
+        state.queued.clear();
+        state.finished = false;
     }
 
     /**
@@ -743,9 +771,9 @@ final class Iec61937Demuxer implements Demuxer {
     private boolean nextBurst() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         unitCount = 0;
-        unitIndex = 0;
         while (true) {
-            var at = expected >= searchFrom && preambleAt(expected) ? expected : findPreamble(searchFrom);
+            var at = state.expected >= state.searchFrom && preambleAt(state.expected) ? state.expected
+                    : findPreamble(state.searchFrom);
             if (at < 0) {
                 return false;
             }
@@ -757,8 +785,8 @@ final class Iec61937Demuxer implements Demuxer {
             if (stored > dataEnd - payloadStart) {
                 return false;
             }
-            searchFrom = payloadStart + stored;
-            expected = -1;
+            state.searchFrom = payloadStart + stored;
+            state.expected = -1;
             if (family(burstType) != family || pc >>> 13 != bitstream || length == 0
                     || family == Family.AC3 && burstType != start.type()) {
                 continue;
@@ -770,14 +798,14 @@ final class Iec61937Demuxer implements Demuxer {
             if (cache.readUpTo(payloadStart, payload, 0, stored) < stored) {
                 return false;
             }
-            ForwardOnlySource.release(source, searchFrom);
+            calls.release(source, state.searchFrom);
             if (littleEndian) {
                 swap(payload, stored);
             }
             var corrupt = (pc & 0x80) != 0;
-            lastBurstInfo = pc;
+            state.lastBurstInfo = pc;
             var samples = split(length, timeAt(at), corrupt);
-            expected = at + (long) period(pc, samples) * FRAME;
+            state.expected = at + (long) period(pc, samples) * FRAME;
             if (unitCount > 0) {
                 return true;
             }
@@ -806,7 +834,7 @@ final class Iec61937Demuxer implements Demuxer {
         units = payload;
         return switch (family) {
             case AC3 -> splitAc3(length, time, corrupt);
-            case MPEG -> splitMpeg(length, time, corrupt, (lastBurstInfo & 0x1F) == TYPE_MPEG2_EXTENSION);
+            case MPEG -> splitMpeg(length, time, corrupt, (state.lastBurstInfo & 0x1F) == TYPE_MPEG2_EXTENSION);
             case AAC -> splitAac(length, time, corrupt);
             case LOAS -> splitLoas(length, time, corrupt);
         };
@@ -938,8 +966,8 @@ final class Iec61937Demuxer implements Demuxer {
             if (header == null || header.frameLength() > length - position) {
                 break;
             }
-            if (adtsHeader == null) {
-                adtsHeader = header;
+            if (state.adtsHeader == null) {
+                state.adtsHeader = header;
             }
             var frameEnd = position + header.frameLength();
             var blocks = header.blocks();
@@ -989,14 +1017,14 @@ final class Iec61937Demuxer implements Demuxer {
                 if (parsed != null && parsed.codec() != Codec.AAC) {
                     parsed = null;
                 }
-                if (parsed != null && loasConfig == null) {
-                    loasConfig = parsed;
+                if (parsed != null && state.loasConfig == null) {
+                    state.loasConfig = parsed;
                 }
                 if (parsed != null) {
                     payloads = Latm.readPayloads(loasReader, parsed, frame);
                 }
-            } else if (loasConfig != null) {
-                payloads = Latm.readPayloads(loasReader, loasConfig, frame);
+            } else if (state.loasConfig != null) {
+                payloads = Latm.readPayloads(loasReader, state.loasConfig, frame);
             }
             if (payloads != null) {
                 for (var block : payloads) {
@@ -1053,6 +1081,10 @@ final class Iec61937Demuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) {
+        calls.move(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) {
         // the time base counts samples of the coded rate, which an HE-AAC refinement does not change
         var rate = track.timeBase().denominator();
         var target = micros <= 0 ? 0 : micros / 1_000_000 * rate + micros % 1_000_000 * rate / 1_000_000;
@@ -1060,15 +1092,19 @@ final class Iec61937Demuxer implements Demuxer {
         var frame = Math.max(0, target - back) * periodFrames / periodSamples;
         var from = frame > (dataEnd - dataStart) / FRAME ? dataEnd : dataStart + frame * FRAME;
         restart(Math.max(dataStart, from));
-        skipBefore = target;
+        state.skipBefore = target;
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         while (true) {
             var packet = nextUnit();
-            if (packet == null || packet.pts() + packet.duration() > skipBefore) {
+            if (packet == null || packet.pts() + packet.duration() > state.skipBefore) {
                 return packet;
             }
         }
@@ -1081,18 +1117,29 @@ final class Iec61937Demuxer implements Demuxer {
      */
     private Packet nextUnit() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
-        while (!finished) {
-            if (unitIndex < unitCount) {
-                var index = unitIndex++;
-                var data = Arrays.copyOfRange(units, unitStarts[index], unitEnds[index]);
-                var flags = unitCorrupt[index] ? KEY_CORRUPT : KEY;
-                return new Packet(track.id(), data, unitTimes[index], unitTimes[index], unitSamples[index], flags,
-                        PacketSideData.NONE);
+        while (!state.finished) {
+            var packet = state.queued.poll();
+            if (packet != null) {
+                return packet;
             }
-            if (!nextBurst()) {
-                finished = true;
+            if (nextBurst()) {
+                queueUnits();
+            } else {
+                state.finished = true;
             }
         }
         return null;
+    }
+
+    /**
+     * Queues the packets of the units the last burst was split into.
+     */
+    private void queueUnits() {
+        for (var index = 0; index < unitCount; index++) {
+            var data = Arrays.copyOfRange(units, unitStarts[index], unitEnds[index]);
+            var flags = unitCorrupt[index] ? KEY_CORRUPT : KEY;
+            state.queued.add(new Packet(track.id(), data, unitTimes[index], unitTimes[index], unitSamples[index], flags,
+                    PacketSideData.NONE));
+        }
     }
 }

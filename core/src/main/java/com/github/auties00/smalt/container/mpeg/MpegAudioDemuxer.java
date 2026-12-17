@@ -4,7 +4,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
@@ -14,7 +13,10 @@ import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -25,7 +27,6 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -138,18 +139,6 @@ public final class MpegAudioDemuxer implements Demuxer {
     private static final int PACKET_OVERHEAD = 64;
 
     /**
-     * The largest initial capacity of the queue of kept packets.
-     *
-     * @implNote This implementation caps it at 16384 slots (64 KiB of references), more than the
-     * frames of the 8 MiB budget at typical bitrates, so a crafted stream of tiny frames cannot
-     * make the queue allocate much ahead of the packets it actually keeps; the queue still grows
-     * past it when needed.
-     */
-    private static final int MAX_EXPECTED_KEPT = 1 << 14;
-
-    private final InterruptGuard guard = new InterruptGuard();
-
-    /**
      * The source being demuxed.
      */
     private final MediaSource source;
@@ -185,89 +174,124 @@ public final class MpegAudioDemuxer implements Demuxer {
     private final int trackRate;
 
     /**
-     * The timestamp, in track units, where the current rate segment starts.
+     * What changes while the demuxer reads.
      */
-    private long segmentBase;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The timestamp, in track units, where the current rate segment starts.
+         */
+        private long segmentBase;
+
+        /**
+         * The number of samples output in the current rate segment.
+         */
+        private long segmentSamples;
+
+        /**
+         * The sampling rate of the current rate segment.
+         */
+        private int segmentRate;
+
+        /**
+         * Whether the cursor holds a frame that was located during construction but not returned yet.
+         */
+        private boolean pendingFirst;
+
+        /**
+         * The packets the construction-time frame count kept and {@link #read()} has not
+         * returned; replaced by a queue sized for the count when packets are kept.
+         */
+        private final Backlog<Packet> kept = new Backlog<>();
+
+        /**
+         * Whether the end of the stream is known to lie right after the packets in {@link #kept}.
+         */
+        private boolean finished;
+
+        /**
+         * Whether {@link #read()} starts from the packets in {@link #kept}: set when the
+         * construction-time count kept packets or found the end, so the other demuxes test one flag.
+         */
+        private boolean replaying;
+
+        /**
+         * The index of every sixteenth frame built on the first exact seek, or {@code null}: the
+         * frame timestamp in the track's time base, its offset, the cursor's reference header
+         * (state) and free-format size (extra) there.
+         */
+        private SeekIndex index;
+
+        /**
+         * The cursor end at the end of the walk that built {@link #index}.
+         */
+        private long indexEnd;
+
+        /**
+         * The total number of samples the walk that built {@link #index} counted, in the track's
+         * time base.
+         */
+        private long indexSamples;
+
+        /**
+         * The place of {@link #cursor}.
+         */
+        private final FrameCursor.Place place = new FrameCursor.Place();
+
+        @Override
+        public void copyFrom(State from) {
+            place.copyFrom(from.place);
+            segmentBase = from.segmentBase;
+            segmentSamples = from.segmentSamples;
+            segmentRate = from.segmentRate;
+            pendingFirst = from.pendingFirst;
+            kept.copyFrom(from.kept);
+            finished = from.finished;
+            replaying = from.replaying;
+            index = from.index;
+            indexEnd = from.indexEnd;
+            indexSamples = from.indexSamples;
+        }
+    }
 
     /**
-     * The number of samples output in the current rate segment.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private long segmentSamples;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The sampling rate of the current rate segment.
+     * The state {@link #calls} saves.
      */
-    private int segmentRate;
-
-    /**
-     * Whether the cursor holds a frame that was located during construction but not returned yet.
-     */
-    private boolean pendingFirst;
-
-    /**
-     * The packets the construction-time frame count kept and {@link #read()} has not
-     * returned; replaced by a queue sized for the count when packets are kept.
-     */
-    private ArrayDeque<Packet> kept;
-
-    /**
-     * Whether the end of the stream is known to lie right after the packets in {@link #kept}.
-     */
-    private boolean finished;
-
-    /**
-     * Whether {@link #read()} starts from the packets in {@link #kept}: set when the
-     * construction-time count kept packets or found the end, so the other demuxes test one flag.
-     */
-    private boolean replaying;
+    private final State state = calls.state();
 
     /**
      * The first byte of the audio region, after the leading tags.
      */
-    private long regionStart;
+    private final long regionStart;
 
     /**
      * The offset of the first audio frame, after any tag frame.
      */
-    private long firstAudio = -1;
+    private final long firstAudio;
 
     /**
      * The reference header of the cursor at the first audio frame.
      */
-    private int firstReference;
+    private final int firstReference;
 
     /**
      * The free-format frame size of the cursor at the first audio frame.
      */
-    private int firstFreeFormat;
+    private final int firstFreeFormat;
 
     /**
      * The end of the audio region.
      */
-    private long regionEnd;
+    private final long regionEnd;
 
     /**
      * The Xing, Info or VBRI tag of the stream, or {@code null}.
      */
-    private VbrInfo vbr;
-
-    /**
-     * The index of every sixteenth frame built on the first exact seek, or {@code null}: the
-     * frame timestamp in the track's time base, its offset, the cursor's reference header
-     * (state) and free-format size (extra) there.
-     */
-    private SeekIndex index;
-
-    /**
-     * The cursor end at the end of the walk that built {@link #index}.
-     */
-    private long indexEnd;
-
-    /**
-     * The total number of samples the walk that built {@link #index} counted, in the track's
-     * time base.
-     */
-    private long indexSamples;
+    private final VbrInfo vbr;
 
     /**
      * The chapters of the ID3v2 tags.
@@ -311,7 +335,6 @@ public final class MpegAudioDemuxer implements Demuxer {
             MediaException.LimitExceeded, InterruptedException {
         this.source = Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
-        this.kept = new ArrayDeque<>(0);
         var size = source.size();
         var end = size < 0 ? Long.MAX_VALUE : size;
         var tags = new LinkedHashMap<String, String>();
@@ -327,16 +350,16 @@ public final class MpegAudioDemuxer implements Demuxer {
             TrailingTags.readMetadata(tail, located, trailing, tags, annotations, Id3v2.Merge.REPLACE);
         }
         this.metadata = Collections.unmodifiableMap(tags);
-        var cursor = new FrameCursor(source, start, end);
+        var cursor = new FrameCursor(source, start, end, state.place);
         if (!cursor.next()) {
             throw new MediaException.Malformed("no MPEG audio frame found");
         }
-        var first = new byte[cursor.frameLength];
-        if (!cursor.copy(cursor.frameOffset, first, first.length)) {
+        var first = new byte[cursor.frameLength()];
+        if (!cursor.copy(cursor.frameOffset(), first, first.length)) {
             throw new MediaException.Malformed("truncated first MPEG audio frame");
         }
-        var header = cursor.frameHeader;
-        var firstOffset = cursor.frameOffset;
+        var header = cursor.frameHeader();
+        var firstOffset = cursor.frameOffset();
         var info = VbrInfo.parse(header, first);
         var pending = true;
         if (info != null) {
@@ -345,14 +368,12 @@ public final class MpegAudioDemuxer implements Demuxer {
         this.vbr = info;
         this.regionStart = start;
         this.regionEnd = end;
-        if (pending) {
-            this.firstAudio = cursor.frameOffset;
-            this.firstReference = cursor.reference();
-            this.firstFreeFormat = cursor.freeFormatBytes();
-        }
+        this.firstAudio = pending ? cursor.frameOffset() : -1;
+        this.firstReference = pending ? cursor.reference() : 0;
+        this.firstFreeFormat = pending ? cursor.freeFormatBytes() : 0;
         LimitChecks.checkChannels(limits, MpegAudioHeader.channels(header));
         this.trackRate = MpegAudioHeader.sampleRate(header);
-        this.segmentRate = trackRate;
+        state.segmentRate = trackRate;
         var samplesPerFrame = MpegAudioHeader.samplesPerFrame(header);
         long skip = 0;
         long duration = -1;
@@ -368,13 +389,10 @@ public final class MpegAudioDemuxer implements Demuxer {
             duration = 0;
         } else if (size >= 0 && end - start <= SCAN_LIMIT && ForwardOnlySource.isCheapToReach(source, end)) {
             var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-            if (budget > 0) {
-                this.kept = new ArrayDeque<>(expectedKept(cursor.frameLength, end - cursor.frameOffset, budget));
-            }
             var walk = new FrameCursor(cursor);
-            duration = countSamples(walk, MpegAudioHeader.samplesPerFrame(cursor.frameHeader),
-                    MpegAudioHeader.sampleRate(cursor.frameHeader), cursor, info == null ? first : null, budget);
-            pending = pendingFirst;
+            duration = countSamples(walk, MpegAudioHeader.samplesPerFrame(cursor.frameHeader()),
+                    MpegAudioHeader.sampleRate(cursor.frameHeader()), cursor, info == null ? first : null, budget);
+            pending = state.pendingFirst;
         }
         this.durationMicros = duration >= 0
                 ? Rational.timeBaseOf(trackRate).toMicros(duration)
@@ -389,28 +407,11 @@ public final class MpegAudioDemuxer implements Demuxer {
                 .build();
         this.tracks = List.of(track);
         this.cursor = cursor;
-        this.pendingFirst = pending;
+        state.pendingFirst = pending;
         this.chapters = annotations.chapters(durationMicros);
         this.pictures = annotations.pictures();
     }
 
-    /**
-     * Estimates how many packets the construction-time frame count keeps, so that the queue
-     * holding them is allocated once at about the right size instead of growing step by step.
-     *
-     * <p>The estimate assumes every frame is as long as the first, adds an eighth for variable
-     * bitrates, and is capped at {@value #MAX_EXPECTED_KEPT}.
-     *
-     * @param frameLength the length of the first frame
-     * @param payload     the bytes from the first frame to the end of the audio
-     * @param budget      the bytes of packets that may be kept
-     * @return the initial queue capacity
-     */
-    private static int expectedKept(int frameLength, long payload, long budget) {
-        var length = Math.max(1, frameLength);
-        var frames = Math.min(budget / (length + PACKET_OVERHEAD), payload / length + 1);
-        return (int) Math.min(MAX_EXPECTED_KEPT, frames + frames / 8);
-    }
 
     /**
      * Counts the decoded samples of every frame from the cursor's current frame to the end,
@@ -434,12 +435,12 @@ public final class MpegAudioDemuxer implements Demuxer {
      */
     private long countSamples(FrameCursor walk, long firstFrame, int firstRate, FrameCursor reader, byte[] firstData,
                               long budget) throws IOException, InterruptedException {
-        pendingFirst = true;
+        state.pendingFirst = true;
         var used = budget > 0 ? 0L : -1L;
         if (used >= 0) {
             used = keep(reader, firstData, used, budget);
             if (used >= 0) {
-                pendingFirst = false;
+                state.pendingFirst = false;
             }
         }
         var resumePosition = walk.position();
@@ -450,13 +451,13 @@ public final class MpegAudioDemuxer implements Demuxer {
         long samples = firstFrame;
         var rate = firstRate;
         while (walk.next()) {
-            var frameRate = MpegAudioHeader.sampleRate(walk.frameHeader);
+            var frameRate = MpegAudioHeader.sampleRate(walk.frameHeader());
             if (frameRate != rate) {
                 base += Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
                 samples = 0;
                 rate = frameRate;
             }
-            samples += MpegAudioHeader.samplesPerFrame(walk.frameHeader);
+            samples += MpegAudioHeader.samplesPerFrame(walk.frameHeader());
             if (used >= 0) {
                 used = keep(walk, null, used, budget);
                 if (used >= 0) {
@@ -470,8 +471,8 @@ public final class MpegAudioDemuxer implements Demuxer {
                 }
             }
         }
-        finished = used >= 0;
-        replaying = finished || !kept.isEmpty();
+        state.finished = used >= 0;
+        state.replaying = state.finished || !state.kept.isEmpty();
         return base + Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
     }
 
@@ -488,17 +489,17 @@ public final class MpegAudioDemuxer implements Demuxer {
      */
     private long keep(FrameCursor cursor, byte[] data, long used, long budget) throws IOException,
             InterruptedException {
-        var cost = used + cursor.frameLength + PACKET_OVERHEAD;
+        var cost = used + cursor.frameLength() + PACKET_OVERHEAD;
         if (cost > budget) {
             return -1;
         }
         if (data == null) {
-            data = new byte[cursor.frameLength];
-            if (!cursor.copy(cursor.frameOffset, data, data.length)) {
+            data = new byte[cursor.frameLength()];
+            if (!cursor.copy(cursor.frameOffset(), data, data.length)) {
                 return -1;
             }
         }
-        kept.add(packet(data, cursor.frameHeader));
+        state.kept.add(packet(data, cursor.frameHeader()));
         return cost;
     }
 
@@ -511,16 +512,17 @@ public final class MpegAudioDemuxer implements Demuxer {
      */
     private Packet packet(byte[] data, int header) {
         var rate = MpegAudioHeader.sampleRate(header);
-        if (rate != segmentRate) {
-            segmentBase += Rational.timeBaseOf(segmentRate).rescale(segmentSamples, Rational.timeBaseOf(trackRate));
-            segmentSamples = 0;
-            segmentRate = rate;
+        if (rate != state.segmentRate) {
+            state.segmentBase += Rational.timeBaseOf(state.segmentRate).rescale(state.segmentSamples,
+                    Rational.timeBaseOf(trackRate));
+            state.segmentSamples = 0;
+            state.segmentRate = rate;
         }
-        var pts = segmentBase + Rational.timeBaseOf(segmentRate)
-                .rescale(segmentSamples, Rational.timeBaseOf(trackRate));
-        segmentSamples += MpegAudioHeader.samplesPerFrame(header);
-        var next = segmentBase + Rational.timeBaseOf(segmentRate)
-                .rescale(segmentSamples, Rational.timeBaseOf(trackRate));
+        var pts = state.segmentBase + Rational.timeBaseOf(state.segmentRate)
+                .rescale(state.segmentSamples, Rational.timeBaseOf(trackRate));
+        state.segmentSamples += MpegAudioHeader.samplesPerFrame(header);
+        var next = state.segmentBase + Rational.timeBaseOf(state.segmentRate)
+                .rescale(state.segmentSamples, Rational.timeBaseOf(trackRate));
         return new Packet(TRACK_ID, data, pts, pts, next - pts, true);
     }
 
@@ -593,7 +595,7 @@ public final class MpegAudioDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -615,23 +617,24 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @param target the target in the track's time base
      */
     private void seekExactly(long target) throws IOException, InterruptedException {
-        if (index == null) {
+        if (state.index == null) {
             buildIndex();
+            calls.progress();
         }
-        replaying = false;
-        finished = false;
-        kept.clear();
-        pendingFirst = false;
-        if (index.size() == 0 || target >= indexSamples) {
-            cursor.restore(indexEnd, firstReference, firstFreeFormat, indexEnd);
+        state.replaying = false;
+        state.finished = false;
+        state.kept.clear();
+        state.pendingFirst = false;
+        if (state.index.size() == 0 || target >= state.indexSamples) {
+            cursor.restore(state.indexEnd, firstReference, firstFreeFormat, state.indexEnd);
             return;
         }
-        var entry = Math.max(0, index.floor(target));
-        var position = index.offset(entry);
-        var reference = index.state(entry);
-        var freeFormat = index.extra(entry);
-        var pts = index.timestamp(entry);
-        cursor.restore(position, reference, freeFormat, indexEnd);
+        var entry = Math.max(0, state.index.floor(target));
+        var position = state.index.offset(entry);
+        var reference = state.index.state(entry);
+        var freeFormat = state.index.extra(entry);
+        var pts = state.index.timestamp(entry);
+        cursor.restore(position, reference, freeFormat, state.indexEnd);
         while (true) {
             var savedPosition = cursor.position();
             var savedReference = cursor.reference();
@@ -640,8 +643,8 @@ public final class MpegAudioDemuxer implements Demuxer {
             if (!cursor.next()) {
                 return;
             }
-            var rate = MpegAudioHeader.sampleRate(cursor.frameHeader);
-            var next = pts + Rational.timeBaseOf(rate).rescale(MpegAudioHeader.samplesPerFrame(cursor.frameHeader),
+            var rate = MpegAudioHeader.sampleRate(cursor.frameHeader());
+            var next = pts + Rational.timeBaseOf(rate).rescale(MpegAudioHeader.samplesPerFrame(cursor.frameHeader()),
                     Rational.timeBaseOf(trackRate));
             if (next > target) {
                 cursor.restore(savedPosition, savedReference, savedFreeFormat, savedEnd);
@@ -659,16 +662,16 @@ public final class MpegAudioDemuxer implements Demuxer {
      * @param rate the sampling rate of the next frame
      */
     private void startSegment(long pts, int rate) {
-        segmentBase = pts;
-        segmentSamples = 0;
-        segmentRate = rate;
+        state.segmentBase = pts;
+        state.segmentSamples = 0;
+        state.segmentRate = rate;
     }
 
     /**
      * Walks every frame from the first audio frame, indexing every sixteenth one.
      */
     private void buildIndex() throws IOException, InterruptedException {
-        var walk = new FrameCursor(source, regionStart, regionEnd);
+        var walk = new FrameCursor(source, regionStart, regionEnd, new FrameCursor.Place());
         walk.restore(firstAudio, firstReference, firstFreeFormat, regionEnd);
         var built = new SeekIndex();
         var base = 0L;
@@ -682,7 +685,7 @@ public final class MpegAudioDemuxer implements Demuxer {
             if (!walk.next()) {
                 break;
             }
-            var frameRate = MpegAudioHeader.sampleRate(walk.frameHeader);
+            var frameRate = MpegAudioHeader.sampleRate(walk.frameHeader());
             if (frameRate != rate) {
                 base += Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
                 samples = 0;
@@ -690,16 +693,16 @@ public final class MpegAudioDemuxer implements Demuxer {
             }
             var pts = base + Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
             if (count % 16 == 0) {
-                var compatible = reference != 0 && MpegAudioHeader.isCompatible(reference, walk.frameHeader);
-                built.add(pts, compatible ? position : walk.frameOffset, compatible ? reference : walk.reference(),
+                var compatible = reference != 0 && MpegAudioHeader.isCompatible(reference, walk.frameHeader());
+                built.add(pts, compatible ? position : walk.frameOffset(), compatible ? reference : walk.reference(),
                         compatible ? freeFormat : walk.freeFormatBytes());
             }
-            samples += MpegAudioHeader.samplesPerFrame(walk.frameHeader);
+            samples += MpegAudioHeader.samplesPerFrame(walk.frameHeader());
             count++;
         }
-        indexSamples = base + Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
-        indexEnd = walk.end();
-        index = built;
+        state.indexSamples = base + Rational.timeBaseOf(rate).rescale(samples, Rational.timeBaseOf(trackRate));
+        state.indexEnd = walk.end();
+        state.index = built;
     }
 
     /**
@@ -726,10 +729,10 @@ public final class MpegAudioDemuxer implements Demuxer {
             position = firstAudio + target / samplesPerFrame * frameBytes;
         }
         position = Math.clamp(position, firstAudio, regionEnd);
-        replaying = false;
-        finished = false;
-        kept.clear();
-        pendingFirst = false;
+        state.replaying = false;
+        state.finished = false;
+        state.kept.clear();
+        state.pendingFirst = false;
         if (position == firstAudio) {
             cursor.restore(firstAudio, firstReference, firstFreeFormat, regionEnd);
             startSegment(0, MpegAudioHeader.sampleRate(firstReference));
@@ -739,7 +742,7 @@ public final class MpegAudioDemuxer implements Demuxer {
         if (!cursor.next()) {
             return;
         }
-        var found = cursor.frameOffset;
+        var found = cursor.frameOffset();
         var estimate = (double) (found - firstAudio) / Math.max(1, payload);
         long frames;
         if (total > 0 && vbr.toc() != null) {
@@ -763,27 +766,27 @@ public final class MpegAudioDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
-        if (replaying) {
-            var packet = kept.poll();
-            if (packet != null || finished) {
+        if (state.replaying) {
+            var packet = state.kept.poll();
+            if (packet != null || state.finished) {
                 return packet;
             }
-            replaying = false;
+            state.replaying = false;
         }
-        if (pendingFirst) {
-            pendingFirst = false;
+        if (state.pendingFirst) {
+            state.pendingFirst = false;
         } else if (!cursor.next()) {
             return null;
         }
-        var data = new byte[cursor.frameLength];
-        if (!cursor.copy(cursor.frameOffset, data, data.length)) {
+        var data = new byte[cursor.frameLength()];
+        if (!cursor.copy(cursor.frameOffset(), data, data.length)) {
             return null;
         }
-        ForwardOnlySource.release(source, cursor.lowestRead());
-        return packet(data, cursor.frameHeader);
+        calls.release(source, cursor.lowestRead());
+        return packet(data, cursor.frameHeader());
     }
 }

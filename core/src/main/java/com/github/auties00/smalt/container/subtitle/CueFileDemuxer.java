@@ -3,6 +3,8 @@ package com.github.auties00.smalt.container.subtitle;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.io.MediaSource;
@@ -68,9 +70,29 @@ abstract sealed class CueFileDemuxer implements Demuxer
     private final long duration;
 
     /**
-     * The index of the next packet.
+     * What changes while the demuxer reads.
      */
-    private int next;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the next packet.
+         */
+        private int next;
+
+        @Override
+        public void copyFrom(State from) {
+            next = from.next;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The tags of each track, by track identifier.
@@ -239,7 +261,11 @@ abstract sealed class CueFileDemuxer implements Demuxer
 
     @Override
     public Packet read() {
-        return next < packets.length ? packets[next++] : null;
+        var packet = state.next < packets.length ? packets[state.next] : null;
+        if (packet != null) {
+            calls.move(() -> state.next++);
+        }
+        return packet;
     }
 
     /**
@@ -260,10 +286,14 @@ abstract sealed class CueFileDemuxer implements Demuxer
      */
     @Override
     public void seek(long micros) {
+        calls.move(() -> state.next = shownAt(micros));
+    }
+
+    private int shownAt(long micros) {
         var index = 0;
         while (index < packets.length && ends[index] <= micros && starts[index] < micros) {
             index++;
         }
-        next = index;
+        return index;
     }
 }

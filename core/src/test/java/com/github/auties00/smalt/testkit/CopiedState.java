@@ -1,9 +1,12 @@
 package com.github.auties00.smalt.testkit;
 
+import com.github.auties00.smalt.internal.io.Backlog;
+
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -24,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Every field is set to a new value, the state is saved into a second instance, every field is changed again, and the
  * state is restored; then every field must have the value it had at the save. The fields follow a convention: the elements
  * of a {@code final} array and the fields of a {@code final} object belong to the state, so they are changed in place,
- * while another reference is shared between the copies, so it is replaced. A {@code final} field that is neither is a
+ * while another reference is shared between the copies, so it is replaced. A {@code final} {@link Backlog} gets one
+ * more element. A {@code final} field that is neither is a
  * constant of the instance.
  */
 public final class CopiedState {
@@ -130,7 +134,11 @@ public final class CopiedState {
                 field.set(state, other(type, value));
             } else if (value == null) {
                 var reference = references.get(field.getName());
-                assertTrue(reference != null, () -> field + " is null: the test must name a value for it");
+                if (reference == null) {
+                    reference = sample(type);
+                }
+                var found = reference;
+                assertTrue(found != null, () -> field + " is null: the test must name a value for it");
                 field.set(state, reference);
             } else {
                 references.putIfAbsent(field.getName(), value);
@@ -139,7 +147,37 @@ public final class CopiedState {
         }
     }
 
+    /**
+     * Returns some value of a type that a class without one in its fields can do with: the identity is all that counts.
+     */
+    private static Object sample(Class<?> type) {
+        if (type.isArray()) {
+            return Array.newInstance(type.componentType(), 1);
+        }
+        if (type.isAssignableFrom(ArrayList.class)) {
+            return new ArrayList<>();
+        }
+        try {
+            if (type.isRecord()) {
+                var constructor = type.getDeclaredConstructors()[0];
+                constructor.setAccessible(true);
+                return constructor.newInstance(Arrays.stream(constructor.getParameterTypes())
+                        .map(parameter -> Array.get(Array.newInstance(parameter, 1), 0)).toArray());
+            }
+            var constructor = type.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            return constructor.newInstance();
+        } catch (ReflectiveOperationException exception) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
     private void changeInPlace(Object value) throws IllegalAccessException {
+        if (value instanceof Backlog<?> backlog) {
+            ((Backlog<Object>) backlog).add(new Object());
+            return;
+        }
         if (!value.getClass().isArray()) {
             assertTrue(value.getClass().getName().startsWith("com.github.auties00.smalt."),
                     () -> "the test cannot change a " + value.getClass());
@@ -209,6 +247,14 @@ public final class CopiedState {
     }
 
     private void collectInPlace(String name, Object value, Map<String, Object> values) throws IllegalAccessException {
+        if (value instanceof Backlog<?> backlog) {
+            var elements = new ArrayList<>();
+            for (var element : backlog) {
+                elements.add(identities.computeIfAbsent(element, _ -> identities.size()));
+            }
+            values.put(name, elements);
+            return;
+        }
         if (!value.getClass().isArray()) {
             collect(name + ".", value, values);
             return;

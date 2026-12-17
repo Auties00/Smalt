@@ -94,7 +94,7 @@ final class LatmParser extends FrameParser {
     }
 
     @Override
-    void frame(byte[] data, int offset, int length, boolean first, FrameOutput output) throws InterruptedException {
+    void frame(byte[] data, int offset, int length, boolean first, FrameOutput output) {
         var bits = new MsbBitReader(data, offset + 3, length - 3);
         try {
             if (!bits.readFlag()) {
@@ -119,7 +119,7 @@ final class LatmParser extends FrameParser {
                 if (refinePending) {
                     refinePending = false;
                     if (config.codec() == Codec.AAC) {
-                        track = AacExtensions.refine((AudioTrack) track, payload);
+                        track = refined((AudioTrack) track, payload);
                     }
                 }
                 if (changePending != null) {
@@ -182,14 +182,14 @@ final class LatmParser extends FrameParser {
      * @param parsed the new configuration
      * @param payload the first payload coded with it, which tells HE-AAC apart
      */
-    private void announceChange(Config parsed, byte[] payload) throws InterruptedException {
+    private void announceChange(Config parsed, byte[] payload) {
         var described = ((AudioTrack) track).toBuilder()
                 .codecConfig(parsed.audioSpecificConfig())
                 .sampleRate(parsed.coreRate())
                 .layout(layoutOf(parsed))
                 .build();
         if (parsed.codec() == Codec.AAC) {
-            described = AacExtensions.refine(described, payload);
+            described = refined(described, payload);
         }
         reportedConfig = parsed.audioSpecificConfig();
         rate = parsed.coreRate();

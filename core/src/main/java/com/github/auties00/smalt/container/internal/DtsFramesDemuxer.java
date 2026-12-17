@@ -6,6 +6,8 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.DtsConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -166,39 +168,65 @@ public final class DtsFramesDemuxer implements Demuxer {
     private int bufferLength;
 
     /**
-     * The offset where the data was found to end, at or before {@link #dataEnd}.
+     * What changes while the demuxer reads.
      */
-    private long end;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The offset where the data was found to end, at or before {@link #dataEnd}.
+         */
+        private long end;
+
+        /**
+         * The length in the 16-bit form of the frame {@link #measure()} found.
+         */
+        private int frameBytes;
+
+        /**
+         * The index of every sixteenth frame, or {@code null} before the walk.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of samples the walk counted, or {@code -1}.
+         */
+        private long walkedSamples = -1;
+
+        /**
+         * The offset of the next frame.
+         */
+        private long position;
+
+        /**
+         * The timestamp of the next packet.
+         */
+        private long timestamp;
+
+        /**
+         * The timestamp before which packets are dropped after a seek.
+         */
+        private long skipBefore = Long.MIN_VALUE;
+
+        @Override
+        public void copyFrom(State from) {
+            end = from.end;
+            frameBytes = from.frameBytes;
+            index = from.index;
+            walkedSamples = from.walkedSamples;
+            position = from.position;
+            timestamp = from.timestamp;
+            skipBefore = from.skipBefore;
+        }
+    }
 
     /**
-     * The length in the 16-bit form of the frame {@link #measure()} found.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private int frameBytes;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The index of every sixteenth frame, or {@code null} before the walk.
+     * The state {@link #calls} saves.
      */
-    private SeekIndex index;
-
-    /**
-     * The number of samples the walk counted, or {@code -1}.
-     */
-    private long walkedSamples = -1;
-
-    /**
-     * The offset of the next frame.
-     */
-    private long position;
-
-    /**
-     * The timestamp of the next packet.
-     */
-    private long timestamp;
-
-    /**
-     * The timestamp before which packets are dropped after a seek.
-     */
-    private long skipBefore = Long.MIN_VALUE;
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over the frames of a data chunk.
@@ -221,7 +249,7 @@ public final class DtsFramesDemuxer implements Demuxer {
         this.source = source;
         this.dataStart = dataStart;
         this.dataEnd = dataEnd < 0 ? Long.MAX_VALUE : dataEnd;
-        this.end = this.dataEnd;
+        state.end = this.dataEnd;
         var lead = new byte[MAX_LEADING];
         var read = readFully(source, dataStart, lead, 0, (int) Math.min(MAX_LEADING, this.dataEnd - dataStart));
         Form found = null;
@@ -253,12 +281,12 @@ public final class DtsFramesDemuxer implements Demuxer {
                 .build();
         if (dataEnd >= 0 && dataEnd - dataStart <= MAX_WALK && ForwardOnlySource.isCheapToReach(source, dataEnd)) {
             walk();
-            described = described.toBuilder().duration(walkedSamples).build();
+            described = described.toBuilder().duration(state.walkedSamples).build();
         }
         this.track = described;
         this.tracks = List.of(track);
-        position = first;
-        timestamp = 0;
+        state.position = first;
+        state.timestamp = 0;
     }
 
     /**
@@ -419,18 +447,18 @@ public final class DtsFramesDemuxer implements Demuxer {
             bufferLength = 0;
             held = 0;
         }
-        if (held - (at - base) >= window || bufferStart + bufferLength >= end) {
+        if (held - (at - base) >= window || bufferStart + bufferLength >= state.end) {
             return (int) Math.max(0, Math.min(bufferStart + bufferLength - at, window));
         }
         var keep = (int) held;
         System.arraycopy(buffer, (int) (base - bufferStart), buffer, 0, keep);
         bufferStart = base;
         bufferLength = keep;
-        while (bufferLength < buffer.length && bufferStart + bufferLength < end) {
-            var want = (int) Math.min(buffer.length - bufferLength, end - (bufferStart + bufferLength));
+        while (bufferLength < buffer.length && bufferStart + bufferLength < state.end) {
+            var want = (int) Math.min(buffer.length - bufferLength, state.end - (bufferStart + bufferLength));
             want = form.swapped ? want & ~1 : want;
             if (want == 0) {
-                end = bufferStart + bufferLength;
+                state.end = bufferStart + bufferLength;
                 break;
             }
             var from = bufferLength;
@@ -440,7 +468,7 @@ public final class DtsFramesDemuxer implements Demuxer {
                 swapWords(buffer, from, from + (read & ~1));
             }
             if (read < want) {
-                end = bufferStart + bufferLength;
+                state.end = bufferStart + bufferLength;
                 break;
             }
         }
@@ -473,18 +501,18 @@ public final class DtsFramesDemuxer implements Demuxer {
      */
     private int measure() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
-        while (position < end) {
-            var available = fill(position);
-            var at = (int) (position - bufferStart);
+        while (state.position < state.end) {
+            var available = fill(state.position);
+            var at = (int) (state.position - bufferStart);
             if (available < PACKED_HEADER) {
-                position = end;
+                state.position = state.end;
                 return -1;
             }
             if (syncAt(at)) {
                 readHeader(buffer, at);
-                frameBytes = DtsConfigs.frameSize(header, 0);
+                state.frameBytes = DtsConfigs.frameSize(header, 0);
             }
-            if (!syncAt(at) || frameBytes < DtsConfigs.MIN_FRAME_SIZE) {
+            if (!syncAt(at) || state.frameBytes < DtsConfigs.MIN_FRAME_SIZE) {
                 // a frame of the 16-bit forms may end on an odd byte, so their sync words are searched at every byte
                 var step = form.packed ? 2 : 1;
                 var next = -1;
@@ -494,26 +522,26 @@ public final class DtsFramesDemuxer implements Demuxer {
                         break;
                     }
                 }
-                position += next < 0 ? Math.max(2, available - 6) & -step : next - at;
+                state.position += next < 0 ? Math.max(2, available - 6) & -step : next - at;
                 continue;
             }
-            var length = form.packed ? DtsConfigs.packedSize(frameBytes) : frameBytes;
+            var length = form.packed ? DtsConfigs.packedSize(state.frameBytes) : state.frameBytes;
             if (!form.packed) {
                 while (length + DtsConfigs.EXTENSION_HEADER_SIZE <= available
                         && DtsConfigs.isSubstreamSync(buffer, at + length)) {
                     length += DtsConfigs.extensionSize(buffer, at + length);
                 }
-                frameBytes = length;
+                state.frameBytes = length;
             }
             if (length > available) {
-                if (position + available < end) {
+                if (state.position + available < state.end) {
                     var grown = Math.max(length, 2L * window);
                     LimitChecks.checkAllocation(limits, 2 * grown);
                     window = (int) grown;
                     buffer = Arrays.copyOf(buffer, 2 * window);
                     continue;
                 }
-                position = end;
+                state.position = state.end;
                 return -1;
             }
             return length;
@@ -527,7 +555,7 @@ public final class DtsFramesDemuxer implements Demuxer {
      */
     private void walk() throws IOException, MediaException.LimitExceeded, InterruptedException {
         var walkIndex = new SeekIndex();
-        position = first;
+        state.position = first;
         var time = 0L;
         var count = 0L;
         try {
@@ -537,17 +565,17 @@ public final class DtsFramesDemuxer implements Demuxer {
                     break;
                 }
                 if (count % 16 == 0) {
-                    walkIndex.add(time, position, 0, 0);
+                    walkIndex.add(time, state.position, 0, 0);
                 }
                 time += DtsConfigs.samples(header, 0);
-                position += length;
+                state.position += length;
                 count++;
             }
         } catch (MediaException.Malformed | EOFException exception) {
-            position = end;
+            state.position = state.end;
         }
-        index = walkIndex;
-        walkedSamples = time;
+        state.index = walkIndex;
+        state.walkedSamples = time;
     }
 
     @Override
@@ -590,48 +618,56 @@ public final class DtsFramesDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, MediaException.LimitExceeded, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException.LimitExceeded, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("DTS in a WAVE file of unknown size cannot seek");
         }
-        if (index == null) {
+        if (state.index == null) {
             walk();
         }
         var rate = track.sampleRate();
         var target = micros <= 0 ? 0 : micros / 1_000_000 * rate + micros % 1_000_000 * rate / 1_000_000;
-        var entry = index.size() == 0 ? -1 : Math.max(0, index.floor(target));
+        var entry = state.index.size() == 0 ? -1 : Math.max(0, state.index.floor(target));
         if (entry < 0) {
-            position = end;
-            timestamp = walkedSamples;
+            state.position = state.end;
+            state.timestamp = state.walkedSamples;
         } else {
-            position = index.offset(entry);
-            timestamp = index.timestamp(entry);
+            state.position = state.index.offset(entry);
+            state.timestamp = state.index.timestamp(entry);
         }
-        skipBefore = target;
+        state.skipBefore = target;
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         while (true) {
             var length = measure();
             if (length < 0) {
                 return null;
             }
-            var at = (int) (position - bufferStart);
+            var at = (int) (state.position - bufferStart);
             var samples = DtsConfigs.samples(header, 0);
             byte[] data;
             if (form.packed) {
-                data = new byte[frameBytes];
-                DtsConfigs.unpack(buffer, at, data, 0, frameBytes);
+                data = new byte[state.frameBytes];
+                DtsConfigs.unpack(buffer, at, data, 0, state.frameBytes);
             } else {
                 data = Arrays.copyOfRange(buffer, at, at + length);
             }
-            position += length;
-            ForwardOnlySource.release(source, position);
-            var time = timestamp;
-            timestamp += samples;
-            if (time + samples <= skipBefore) {
+            state.position += length;
+            calls.release(source, state.position);
+            var time = state.timestamp;
+            state.timestamp += samples;
+            if (time + samples <= state.skipBefore) {
                 continue;
             }
             return new Packet(track.id(), data, time, time, samples, KEY, PacketSideData.NONE);
