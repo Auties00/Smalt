@@ -437,7 +437,7 @@ jobs:
           for round in $(seq 1 ${{ inputs.repeat || 1 }}); do
             if [ "$round" != 1 ]; then echo "::notice::capture tests, round $round"; fi
             set +e
-            mvn -B -ntp -fae -pl capture,desktop -am verify $SMALT_TEST_JVM \
+            bash .github/scripts/mvn-tests.sh -pl capture,desktop -am verify $SMALT_TEST_JVM \
               -Dtest='${{ inputs.tests || 'com/github/auties00/smalt/capture/**/*,com/github/auties00/smalt/desktop/sound/JavaSoundReadTest,com/github/auties00/smalt/desktop/sound/JavaSoundCaptureTest' }}' \
               -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee "$RUNNER_TEMP/capture-round.log"
             status=${PIPESTATUS[0]}
