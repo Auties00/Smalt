@@ -16,6 +16,7 @@ import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.subtitle.AssScript;
@@ -351,7 +352,7 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * The output sink.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The configuration.
@@ -556,7 +557,7 @@ public final class MatroskaMuxer implements Muxer {
      * @param options the configuration
      */
     public MatroskaMuxer(MediaSink output, MatroskaMuxerOptions options) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.options = Objects.requireNonNull(options, "options");
         this.segmentBase = new Rational(options.timestampScaleNanos(), 1_000_000_000L);
         this.indexed = output.isSeekable() && !options.live();
@@ -855,6 +856,16 @@ public final class MatroskaMuxer implements Muxer {
     @Override
     public void updateCodecConfig(int trackId, byte[] config)
             throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            configure(trackId, config);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void configure(int trackId, byte[] config)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(config, "config");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -951,6 +962,16 @@ public final class MatroskaMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -1059,14 +1080,19 @@ public final class MatroskaMuxer implements Muxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     public void startCluster() throws IOException, MediaException.Malformed, InterruptedException {
-        if (finished) {
-            throw new IllegalStateException("the muxer is finished");
+        output.begin();
+        try {
+            if (finished) {
+                throw new IllegalStateException("the muxer is finished");
+            }
+            drain(true);
+            if (!started) {
+                writeHeader();
+            }
+            closeCluster();
+        } finally {
+            output.end();
         }
-        drain(true);
-        if (!started) {
-            writeHeader();
-        }
-        closeCluster();
     }
 
     /**
@@ -1082,6 +1108,70 @@ public final class MatroskaMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var cues = this.cues;
+        var cueLength = this.cueLength;
+        var clusterOpen = this.clusterOpen;
+        var clusterTicks = this.clusterTicks;
+        var clusterPosition = this.clusterPosition;
+        var clusterBytes = this.clusterBytes;
+        var clusterPrefix = this.clusterPrefix;
+        var segmentStart = this.segmentStart;
+        var segmentSizeOffset = this.segmentSizeOffset;
+        var seekHeadOffset = this.seekHeadOffset;
+        var seekHeadArea = this.seekHeadArea;
+        var infoPosition = this.infoPosition;
+        var tracksPosition = this.tracksPosition;
+        var durationOffset = this.durationOffset;
+        var shiftTicks = this.shiftTicks;
+        var endTicks = this.endTicks;
+        var queuedBytes = this.queuedBytes;
+        var tracksSize = this.tracksSize;
+        var relocated = this.relocated;
+        var declaredInHeader = this.declaredInHeader;
+        var started = this.started;
+        var accepting = this.accepting;
+        var finished = this.finished;
+        var cluster = this.cluster.undo();
+        var metadataPositions = this.metadataPositions.clone();
+        var undone = tracks.stream().map(TrackState::undo).toList();
+        return () -> {
+            this.cues = cues;
+            this.cueLength = cueLength;
+            this.clusterOpen = clusterOpen;
+            this.clusterTicks = clusterTicks;
+            this.clusterPosition = clusterPosition;
+            this.clusterBytes = clusterBytes;
+            this.clusterPrefix = clusterPrefix;
+            this.segmentStart = segmentStart;
+            this.segmentSizeOffset = segmentSizeOffset;
+            this.seekHeadOffset = seekHeadOffset;
+            this.seekHeadArea = seekHeadArea;
+            this.infoPosition = infoPosition;
+            this.tracksPosition = tracksPosition;
+            this.durationOffset = durationOffset;
+            this.shiftTicks = shiftTicks;
+            this.endTicks = endTicks;
+            this.queuedBytes = queuedBytes;
+            this.tracksSize = tracksSize;
+            this.relocated = relocated;
+            this.declaredInHeader = declaredInHeader;
+            this.started = started;
+            this.accepting = accepting;
+            this.finished = finished;
+            cluster.run();
+            this.metadataPositions = metadataPositions;
+            undone.forEach(Runnable::run);
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -1132,7 +1222,7 @@ public final class MatroskaMuxer implements Muxer {
                 value[index] = (byte) (bits >>> (56 - 8 * index));
             }
             output.position(durationOffset);
-            output.write(ByteBuffer.wrap(value));
+            output.write(value);
         } else if (durationOffset >= 0) {
             // a Duration must be positive: an output without a timed frame turns the 11-byte element (2-byte id,
             // 1-byte size, 8-byte value) into a Void element of the same size (1-byte id, 2-byte size)
@@ -1141,7 +1231,7 @@ public final class MatroskaMuxer implements Muxer {
             placeholder[1] = 0x40;
             placeholder[2] = 0x08;
             output.position(durationOffset - 3);
-            output.write(ByteBuffer.wrap(placeholder));
+            output.write(placeholder);
         }
         output.position(end);
     }
@@ -1150,7 +1240,7 @@ public final class MatroskaMuxer implements Muxer {
      * Writes the {@code Tracks} element at the end of the output, with every track, and turns the one the header
      * holds into a {@code Void} element of the same size.
      */
-    private void relocateTracks() throws IOException, InterruptedException {
+    private void relocateTracks() throws IOException {
         var first = segmentStart + tracksPosition;
         tracksPosition = output.position() - segmentStart;
         buildTracks().writeTo(output);
@@ -1168,6 +1258,7 @@ public final class MatroskaMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
@@ -1209,7 +1300,7 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param all whether to write every queued packet
      */
-    private void drain(boolean all) throws IOException, MediaException.Malformed, InterruptedException {
+    private void drain(boolean all) throws IOException, MediaException.Malformed {
         while (true) {
             TrackState oldest = null;
             var waiting = false;
@@ -1253,7 +1344,7 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * Writes the EBML header and the segment up to the first cluster.
      */
-    private void writeHeader() throws IOException, InterruptedException {
+    private void writeHeader() throws IOException {
         started = true;
         var minimum = Long.MAX_VALUE;
         for (var state : tracks) {
@@ -1440,8 +1531,7 @@ public final class MatroskaMuxer implements Muxer {
      * @param state the packet's track
      * @param packet the packet to write, on the track's time base
      */
-    private void writeBlock(TrackState state, Packet packet) throws IOException, MediaException.Malformed,
-            InterruptedException {
+    private void writeBlock(TrackState state, Packet packet) throws IOException, MediaException.Malformed {
         var raw = state.rawTicks(packet);
         var previousTicks = state.lastTicks;
         var ticks = raw == Long.MIN_VALUE ? state.lastTicks : Math.max(0, saturatingAdd(raw, shiftTicks));
@@ -1488,7 +1578,7 @@ public final class MatroskaMuxer implements Muxer {
         var position = clusterPrefix + clusterBytes;
         if (options.live()) {
             header.writeTo(output);
-            output.write(ByteBuffer.wrap(data, 0, size));
+            output.write(data, 0, size);
         } else {
             cluster.raw(header.buffer(), 0, header.size());
             cluster.raw(data, 0, size);
@@ -1562,8 +1652,8 @@ public final class MatroskaMuxer implements Muxer {
      * @param packet the subtitle or data packet to write
      * @param ticks the block timestamp in segment ticks
      */
-    private void writeTextBlock(TrackState state, Packet packet, long ticks) throws IOException,
-            MediaException.Malformed, InterruptedException {
+    private void writeTextBlock(TrackState state, Packet packet, long ticks)
+            throws IOException, MediaException.Malformed {
         var relative = ticks - clusterTicks;
         var data = state.track.codec() == Codec.WEBVTT ? WebVttSamples.webmBlock(packet) : packet.data();
         if (state.encoder != null) {
@@ -1619,7 +1709,7 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param ticks the cluster timestamp in segment ticks
      */
-    private void openCluster(long ticks) throws IOException, InterruptedException {
+    private void openCluster(long ticks) throws IOException {
         closeCluster();
         clusterOpen = true;
         clusterTicks = ticks;
@@ -1647,7 +1737,7 @@ public final class MatroskaMuxer implements Muxer {
     /**
      * Writes the open cluster with its size, when the output is not live.
      */
-    private void closeCluster() throws IOException, InterruptedException {
+    private void closeCluster() throws IOException {
         if (!clusterOpen) {
             return;
         }
@@ -1902,6 +1992,45 @@ public final class MatroskaMuxer implements Muxer {
                 case PCM_F32BE -> 4;
                 case PCM_F64BE, PCM_S64BE -> 8;
                 default -> 0;
+            };
+        }
+
+        /**
+         * Returns what takes back what the end of the file does to the track.
+         *
+         * @return puts the queue and the state of the last block back
+         */
+        Runnable undo() {
+            var privateMark = this.privateMark;
+            var privateOffset = this.privateOffset;
+            var privateArea = this.privateArea;
+            var codecPrivate = this.codecPrivate;
+            var latestConfig = this.latestConfig;
+            var inBandSets = this.inBandSets;
+            var inBandLengthSize = this.inBandLengthSize;
+            var lastTicks = this.lastTicks;
+            var lastMicros = this.lastMicros;
+            var cuedInCluster = this.cuedInCluster;
+            var hdr10PlusMapping = this.hdr10PlusMapping;
+            var queue = List.copyOf(this.queue);
+            var encoded = encoder != null ? encoder.undo() : null;
+            return () -> {
+                if (encoded != null) {
+                    encoded.run();
+                }
+                this.privateMark = privateMark;
+                this.privateOffset = privateOffset;
+                this.privateArea = privateArea;
+                this.codecPrivate = codecPrivate;
+                this.latestConfig = latestConfig;
+                this.inBandSets = inBandSets;
+                this.inBandLengthSize = inBandLengthSize;
+                this.lastTicks = lastTicks;
+                this.lastMicros = lastMicros;
+                this.cuedInCluster = cuedInCluster;
+                this.hdr10PlusMapping = hdr10PlusMapping;
+                this.queue.clear();
+                this.queue.addAll(queue);
             };
         }
 

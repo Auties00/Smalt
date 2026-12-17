@@ -4,6 +4,11 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.aiff.AiffMuxer;
 import com.github.auties00.smalt.container.caf.CafMuxer;
+import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
+import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
+import com.github.auties00.smalt.container.matroska.WebmEncryption;
+import com.github.auties00.smalt.container.ogg.OggMuxer;
+import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
 import com.github.auties00.smalt.container.raw.RawMuxer;
 import com.github.auties00.smalt.container.subtitle.AssMuxer;
 import com.github.auties00.smalt.container.subtitle.AssScriptType;
@@ -23,6 +28,7 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import com.github.auties00.smalt.track.Track;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,8 +64,7 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "MatroskaMuxer", "Mp4Muxer", "OggMuxer",
-            "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "Mp4Muxer", "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
 
     /**
      * Muxers that only pass calls on.
@@ -100,6 +105,10 @@ class MuxerInterruptTest {
     static Stream<Sample> samples() {
         var iec = WavMuxerOptions.builder().encapsulation(WavMuxerOptions.Encapsulation.IEC61937_PCM).build();
         var rf64 = WavMuxerOptions.builder().rf64Policy(WavMuxerOptions.Rf64.ALWAYS).build();
+        var ogg = OggMuxerOptions.builder().serial(7).maxPacketsPerPage(3);
+        var oggScratch = Set.of("OggCrc.scratch");
+        var ebmlScratch = Set.of("EbmlOutput.buffer", "MatroskaMuxer.blockHeader", "MatroskaMuxer.blockTrailer",
+                "CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
         return Stream.of(
                 new Sample("wav/s16.wav", WavMuxer::new),
                 new Sample("adts/aac.aac", WavMuxer::new, Set.of("WavCodedWriter.scratch")),
@@ -115,6 +124,20 @@ class MuxerInterruptTest {
                 new Sample("mp3/vbr-xing.mp3", RawMuxer::new),
                 new Sample("flac/flac.flac", RawMuxer::new),
                 new Sample("amr/nb.amr", RawMuxer::new),
+                new Sample("ogg/opus.opus", sink -> new OggMuxer(sink, ogg.build()), oggScratch),
+                new Sample("ogg/vorbis.ogg", sink -> new OggMuxer(sink, ogg.build()), oggScratch),
+                new Sample("flac/flac.flac", sink -> new OggMuxer(sink, ogg.build()), oggScratch),
+                new Sample("matroska/vp8-alpha.webm", sink -> new OggMuxer(sink, OggMuxerOptions.builder().serial(7)
+                        .maxPacketsPerPage(4).skeleton(true).build()), oggScratch),
+                new Sample("matroska/h264-opus.mkv", MatroskaMuxer::new, ebmlScratch),
+                new Sample("matroska/h264-opus.mkv", sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.builder()
+                        .maxClusterMicros(50_000).encryption(WebmEncryption.builder().keyId(new byte[16]).key(new byte[16])
+                                .initializationVector(new byte[8]).build()).build()), ebmlScratch),
+                new Sample("matroska/vp9-vorbis.webm", sink -> new MatroskaMuxer(sink,
+                        MatroskaMuxerOptions.liveWebm()), ebmlScratch),
+                new Sample("matroska/vp8-alpha.webm", sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()),
+                        ebmlScratch),
+                new Sample("flac/flac.flac", MatroskaMuxer::new, ebmlScratch),
                 new Sample("subtitle/cues.srt", SubRipMuxer::new),
                 new Sample("subtitle/cues.vtt", WebVttMuxer::new),
                 new Sample("subtitle/cues.ass", AssMuxer::new),
@@ -138,6 +161,7 @@ class MuxerInterruptTest {
     private static InterruptedWriters.Scenario<Muxer> scenario(Sample sample) throws Exception {
         var setup = new ArrayList<Throwing.Consumer<Muxer>>();
         var packets = new ArrayList<Packet>();
+        var tracks = new ArrayList<Track>();
         if (sample.sample.equals(EAC3_BLOCKS)) {
             var track = AudioTrack.builder().id(1).codec(Codec.EAC3).timeBase(Rational.timeBaseOf(48_000)).sampleRate(48_000)
                     .layout(ChannelLayout.STEREO).build();
@@ -155,6 +179,7 @@ class MuxerInterruptTest {
         } else try (var source = MediaSource.of(SAMPLES.resolve(sample.sample)); var demuxer = Containers.openDemuxer(source)) {
             for (var track : demuxer.tracks()) {
                 setup.add(muxer -> muxer.addTrack(track));
+                tracks.add(track);
             }
             for (var packet = demuxer.read(); packet != null && packets.size() <= PACKETS;
                     packet = demuxer.read()) {
@@ -174,6 +199,12 @@ class MuxerInterruptTest {
             calls.add(muxer -> muxer.writePacket(packet));
         }
         var late = calls.removeLast();
+        for (var track : tracks) {
+            if (track.codec() == Codec.FLAC) {
+                // the final configuration of an encoder, written over the first one
+                calls.add(muxer -> muxer.updateCodecConfig(track.id(), track.codecConfig().orElseThrow()));
+            }
+        }
         return new InterruptedWriters.Scenario<>(sample.opener, setup, List.copyOf(calls), late, Muxer::finish, sample.bulk,
                 sample.caches);
     }

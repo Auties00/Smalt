@@ -170,6 +170,16 @@ final class ContentEncoder {
     }
 
     /**
+     * Returns what takes the encryption of later frames back.
+     *
+     * @return puts the initialization vector of the next frame back
+     */
+    Runnable undo() {
+        var next = iv.clone();
+        return () -> System.arraycopy(next, 0, iv, 0, next.length);
+    }
+
+    /**
      * Counts the initialization vector up by one, as an unsigned 64-bit big-endian number.
      */
     private void increment() {
