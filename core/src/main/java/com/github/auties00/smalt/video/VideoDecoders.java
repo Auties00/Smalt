@@ -66,14 +66,17 @@ public final class VideoDecoders {
      * @throws MediaException.Unsupported if the codec is not decodable, or the track is a Dolby Vision track without
      * a backward compatible base layer that cannot be reconstructed
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public static VideoDecoder create(VideoTrack track) throws MediaException, InterruptedException {
+    public static VideoDecoder create(VideoTrack track) throws MediaException {
         return create(track, VideoDecoderOptions.defaults());
     }
 
     /**
      * Creates a decoder for a track.
+     *
+     * <p>The decoder reads the parameter sets of the track's configuration but decodes nothing yet, so this method
+     * never waits: coded pictures in the configuration, which a few streams carry, are decoded with the first packet,
+     * which a corrupt one fails.
      *
      * <p>The output does not depend on {@link VideoDecoderOptions#threads()}.
      *
@@ -89,10 +92,8 @@ public final class VideoDecoders {
      * a backward compatible base layer that cannot be reconstructed: its codec is neither HEVC nor AV1, it carries no
      * reference processing units, it has an enhancement layer or an alpha plane
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public static VideoDecoder create(VideoTrack track, VideoDecoderOptions options)
-            throws MediaException, InterruptedException {
+    public static VideoDecoder create(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var codec = track.codec();

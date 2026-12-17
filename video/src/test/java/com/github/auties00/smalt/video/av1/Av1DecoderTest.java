@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -159,6 +160,53 @@ class Av1DecoderTest {
             }
         }
 
+        @ParameterizedTest(name = "frame delay {0}")
+        @ValueSource(ints = {1, 4})
+        @DisplayName("the frames of a configuration are decoded with the first packet, for reference only")
+        void codedConfiguration(int delay) throws Exception {
+            var packets = encode(8, 320, 240);
+            var options = Av1DecoderOptions.builder().maxFrameDelay(delay).build();
+            var rest = packets.subList(2, packets.size());
+            var config = configured(packets.get(0).data(), packets.get(1).data());
+            var expected = decodeAll(packets, options, 0).frames();
+            var counted = decodeAll(config, rest, options, Integer.MAX_VALUE);
+            assertEquals(expected.subList(2, expected.size()), counted.frames());
+            var checks = Integer.MAX_VALUE - counted.left();
+            for (var point = 1; point < checks; point += Math.max(1, checks / 50)) {
+                assertEquals(counted.frames(), decodeAll(config, rest, options, point).frames(),
+                        "interrupted at check " + point);
+            }
+        }
+
+        @Test
+        @DisplayName("construction answers no interrupt, reports a corrupt sequence header and leaves corrupt frames to"
+                + " a poll")
+        void configuration() throws Exception {
+            var packets = encode(2, 320, 240);
+            // a tile group without a frame header
+            var tiles = new byte[]{0x22, 1, 0};
+            Thread.currentThread().interrupt();
+            try (var decoder = new Av1Decoder(configured(tiles))) {
+                assertTrue(Thread.interrupted(), "the interrupt status is kept");
+                decoder.decode(packets.getFirst());
+                assertThrows(MediaException.Malformed.class, decoder::poll);
+                assertNull(decoder.poll());
+                decoder.decode(packets.getFirst());
+                assertEquals(0, decoder.poll().pts());
+            }
+            assertThrows(MediaException.Malformed.class,
+                    () -> new Av1Decoder(configured(new byte[]{0x0A, 1, (byte) 0xFF}, packets.getFirst().data())).close());
+        }
+
+        private static VideoTrack configured(byte[]... obus) {
+            var config = new ByteArrayOutputStream();
+            config.writeBytes(new byte[]{(byte) 0x81, 0, 0, 0});
+            for (var obu : obus) {
+                config.writeBytes(obu);
+            }
+            return track(Optional.empty(), 320, 240).toBuilder().codecConfig(config.toByteArray()).build();
+        }
+
         /**
          * The frames of a run and the unit checks left of the count it was armed with.
          */
@@ -170,9 +218,14 @@ class Av1DecoderTest {
          * 0), calling each interrupted call again.
          */
         private static Run decodeAll(List<Packet> packets, Av1DecoderOptions options, int point) throws Exception {
+            return decodeAll(track(Optional.empty(), 320, 240), packets, options, point);
+        }
+
+        private static Run decodeAll(VideoTrack track, List<Packet> packets, Av1DecoderOptions options, int point)
+                throws Exception {
             var frames = new ArrayList<String>();
             int left;
-            try (var decoder = new Av1Decoder(track(Optional.empty(), 320, 240), options)) {
+            try (var decoder = new Av1Decoder(track, options)) {
                 ParallelBands.interruptAt(point == 0 ? Integer.MAX_VALUE : point);
                 try {
                     for (var step = 0; step <= packets.size(); step++) {

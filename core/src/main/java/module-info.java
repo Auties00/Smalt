@@ -51,6 +51,8 @@
  * call has no effect: the codec is as it was before the call, so the caller may make the same call again, which
  * gives the same output as an uninterrupted one, go on with other calls or close the codec; an interrupted
  * {@code finish} of an encoder keeps the packets it completed queued, and calling it again goes on with the rest.
+ * Creating a codec is no such call: it reads the configuration of the track but codes nothing, so it declares no
+ * {@code InterruptedException}.
  * The readers that pull from a source ({@code Demuxer}, {@code AudioReader}, {@code VideoReader},
  * {@code AnimationReader} and {@code PageReader}) cannot undo a partial read: once a call of one was interrupted, the
  * caller closes it and opens the source again. An interrupt that arrives after the last check of a call lets it

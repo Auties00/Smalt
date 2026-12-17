@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.plane.Narrow;
 import com.github.auties00.smalt.internal.plane.Planes;
 import com.github.auties00.smalt.internal.sei.FilmGrainSynthesizer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -22,11 +23,13 @@ import com.github.auties00.smalt.video.VideoDecoder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.internal.AuxiliaryAlpha;
 import com.github.auties00.smalt.video.h264.internal.H264DecoderEngine;
+import com.github.auties00.smalt.video.h264.internal.H264Nal;
 import com.github.auties00.smalt.video.h264.internal.H264Sps;
 import com.github.auties00.smalt.video.h264.internal.H264SpsExtension;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -370,20 +373,39 @@ public final class H264Decoder implements VideoDecoder {
     private boolean closed;
 
     /**
+     * The NAL units of the configuration from its first coded picture on, which are decoded with the first packet, or
+     * {@code null} when there are none or they were decoded.
+     */
+    private ArrayDeque<byte[]> configuration;
+
+    /**
+     * Whether the engine began the packet of {@link #configuration}.
+     */
+    private boolean configurationBegun;
+
+    /**
+     * Whether a loss was reported before {@link #configuration} was decoded.
+     */
+    private boolean configurationLoss;
+
+    /**
      * Constructs a decoder for a track with {@link H264DecoderOptions#defaults()}.
      *
      * @param track the track to decode
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track) throws MediaException, InterruptedException {
+    public H264Decoder(VideoTrack track) throws MediaException {
         this(track, H264DecoderOptions.defaults());
     }
 
     /**
      * Constructs a decoder for a track.
+     *
+     * <p>The parameter sets of the track's configuration are read here. A configuration that holds coded pictures,
+     * as an Annex B one may, is read up to the first of them; the rest is decoded with the first packet, which a
+     * corrupt picture of it fails.
      *
      * @param track the track to decode; in low-delay mode without a configuration record, packets
      * are Annex B access units carrying their parameter sets in band
@@ -391,9 +413,8 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException, InterruptedException {
+    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.H264) {
@@ -412,18 +433,35 @@ public final class H264Decoder implements VideoDecoder {
         if (config != null && NalRecords.looksLikeAvc(config)) {
             var record = NalRecords.parseAvcStrict(config);
             this.lengthSize = record.lengthSize();
-            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-            for (var set : record.parameterSets()) {
-                engine.decodeNal(set, 0, set.length);
-            }
-            engine.endPacket();
+            loadConfiguration(record.parameterSets());
         } else {
             this.lengthSize = 0;
             if (config != null && NalUnits.looksLikeAnnexB(config)) {
-                engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-                NalUnits.forEachAnnexB(config, engine::decodeNal);
-                engine.endPacket();
+                loadConfiguration(NalUnits.splitAnnexB(config));
             }
+        }
+    }
+
+    /**
+     * Takes the NAL units of the configuration up to the first coded picture, which only set state, and keeps the
+     * others for {@link #decodeConfiguration(boolean)}.
+     *
+     * @param units the NAL units of the configuration
+     * @throws MediaException if a unit taken is corrupt or cannot be handled for another reason
+     */
+    private void loadConfiguration(List<byte[]> units) throws MediaException {
+        var coded = 0;
+        while (coded < units.size()
+                && (units.get(coded).length == 0 || !H264Nal.isCoded(units.get(coded)[0] & 0x1F))) {
+            coded++;
+        }
+        engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+        for (var unit : units.subList(0, coded)) {
+            Uninterruptible.<MediaException>run(() -> engine.decodeNal(unit, 0, unit.length));
+        }
+        engine.endPacket();
+        if (coded < units.size()) {
+            configuration = new ArrayDeque<>(units.subList(coded, units.size()));
         }
     }
 
@@ -506,6 +544,51 @@ public final class H264Decoder implements VideoDecoder {
     }
 
     /**
+     * Decodes the rest of a configuration that holds coded pictures, as a packet without a timestamp that comes
+     * before the first one.
+     *
+     * @param tolerant whether corrupt data is reported only as damage
+     * @throws MediaException if the configuration is corrupt or cannot be handled for another reason; none of it stays
+     * due
+     * @throws InterruptedException if the thread is interrupted; the units the engine did not take stay due
+     */
+    private void decodeConfiguration(boolean tolerant) throws MediaException, InterruptedException {
+        var interrupted = false;
+        try {
+            if (!configurationBegun) {
+                engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+                configurationBegun = true;
+            }
+            while (!configuration.isEmpty()) {
+                engine.settle();
+                ParallelBands.checkStop();
+                // the engine takes the unit; the next settle() completes what an interrupt inside it leaves
+                var unit = configuration.poll();
+                engine.decodeNal(unit, 0, unit.length);
+            }
+            engine.settle();
+            ParallelBands.checkStop();
+            engine.endPacket();
+        } catch (MediaException.Malformed exception) {
+            if (!tolerant) {
+                throw exception;
+            }
+            engine.noteDamage();
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!interrupted) {
+                configuration = null;
+            }
+        }
+        if (configurationLoss) {
+            configurationLoss = false;
+            engine.noteLoss();
+        }
+    }
+
+    /**
      * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
      *
      * <p>Each NAL unit is a unit of work, and so is each macroblock row of a slice and each picture in flight waited
@@ -522,6 +605,9 @@ public final class H264Decoder implements VideoDecoder {
         var taken = false;
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (configuration != null) {
+                decodeConfiguration(tolerant);
+            }
             if (!begun) {
                 engine.beginPacket(packet.pts(), packet.duration(), submittedIncomplete);
                 begun = true;
@@ -658,7 +744,7 @@ public final class H264Decoder implements VideoDecoder {
      * @return whether a key frame is needed
      */
     public boolean keyframeNeeded() {
-        return lossReported || engine.keyframeNeeded();
+        return lossReported || configurationLoss || engine.keyframeNeeded();
     }
 
     /**
@@ -680,6 +766,11 @@ public final class H264Decoder implements VideoDecoder {
         if (submitted != null) {
             // the packet taken last is decoded at the next poll: the loss follows it
             lossReported = true;
+            return;
+        }
+        if (configuration != null) {
+            // the pictures of the configuration are decoded with the first packet: the loss follows them
+            configurationLoss = true;
             return;
         }
         engine.noteLoss();
@@ -732,6 +823,9 @@ public final class H264Decoder implements VideoDecoder {
         var flushed = false;
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (configuration != null) {
+                decodeConfiguration(endTolerant);
+            }
             engine.settle();
             if (!endBegun) {
                 engine.finishStream();
@@ -767,6 +861,7 @@ public final class H264Decoder implements VideoDecoder {
         if (!closed) {
             closed = true;
             engine.close();
+            configuration = null;
             ready.clear();
             pendingFrames.clear();
             pendingAlphas.clear();

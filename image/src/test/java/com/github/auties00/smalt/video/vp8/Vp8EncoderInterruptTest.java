@@ -34,7 +34,7 @@ class Vp8EncoderInterruptTest {
         var built = options.apply(base(usage)).build();
         var input = InterruptedVideoEncoder.frames(width, height, frames, cut);
         return new Case(name, () -> new Vp8Encoder(width, height, built), built.alpha() ? withAlpha(input) : input,
-                (encoder, frame) -> {
+                built.threads(), (encoder, frame) -> {
                     if (bitrates && frame % 3 == 2) {
                         encoder.setTargetBitrate(150_000 + 50_000L * frame);
                     }
@@ -98,6 +98,6 @@ class Vp8EncoderInterruptTest {
     void interrupted(Case input) throws Exception {
         var checks = InterruptedVideoEncoder.check(input, 24);
         // at least a few rows of every frame, and the start of every call
-        assertTrue(checks > 8 * input.frames().size(), () -> input + ": " + checks + " unit checks");
+        assertTrue(checks > input.checksExceed(8), () -> input + ": " + checks + " unit checks");
     }
 }

@@ -202,14 +202,17 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public Av1Decoder(VideoTrack track) throws MediaException, InterruptedException {
+    public Av1Decoder(VideoTrack track) throws MediaException {
         this(track, Av1DecoderOptions.defaults());
     }
 
     /**
      * Constructs a decoder for an AV1 track.
+     *
+     * <p>The sequence header and metadata of the track's configuration are read here. A configuration that holds coded
+     * frames, which the AV1 ISOBMFF binding does not allow but files have, is read up to the first of them; the rest
+     * is decoded with the first packet, which a corrupt frame of it fails.
      *
      * @param track the track description, whose codec must be {@link Codec#AV1}
      * @param options the options, whose limits are checked against every frame's size before
@@ -217,9 +220,8 @@ public final class Av1Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an AV1 track
      * @throws MediaException.Malformed if the track's {@code av1C} configuration OBUs are corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException, InterruptedException {
+    public Av1Decoder(VideoTrack track, Av1DecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.AV1) {

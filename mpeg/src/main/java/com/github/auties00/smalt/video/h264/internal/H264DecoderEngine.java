@@ -2007,14 +2007,13 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Completes the work the last NAL unit left, and waits for what the next one may need, answering an interrupt
-     * of the call at its units of work; the engine is unchanged by an interrupt, except for progress any later call
-     * makes too. Called before every NAL unit and before the end of a packet.
+     * Completes the NAL unit an interrupt stopped in, answering an interrupt of the call at its units of work; the
+     * engine is unchanged by an interrupt, except for progress any later call makes too. Called before every NAL unit
+     * and before the end of a packet.
      *
      * <p>On the calling thread, a slice that an interrupt paused at the end of a macroblock row continues. With
-     * pictures decoded on the pool, the NAL unit whose picture an interrupt kept from starting is processed, the oldest
-     * pictures in flight that no helper is free to claim are decoded here (each macroblock row a unit), and the
-     * oldest are waited for until fewer than the most pictures in flight are.
+     * pictures decoded on the pool, the NAL unit whose picture an interrupt kept from starting is processed
+     * ({@link #awaitStart}).
      *
      * @throws MediaException.Unsupported.Feature if the NAL unit completed uses an unsupported coding tool
      * @throws MediaException.LimitExceeded if a size the NAL unit completed declares exceeds the limits
@@ -2037,21 +2036,10 @@ public final class H264DecoderEngine {
             heldType = 0;
             decodeRbsp(type, heldSize, heldRefIdc);
         }
-        while (!inFlight.isEmpty()) {
-            var oldest = inFlight.peekFirst();
-            if (oldest == currentJob) {
-                return;
-            }
-            if (!oldest.isDone() && inFlight.size() < queueDepth
-                    && (oldest.claimed() || ParallelBands.idle() > 0)) {
-                return;
-            }
-            joinOldestInterruptibly();
-        }
     }
 
     /**
-     * Waits, as {@link #settle()} does, for every picture this engine and its auxiliary engine started, before the end
+     * Completes what {@link #settle()} does and waits for every picture this engine and its auxiliary engine started, before the end
      * of the stream waits for them.
      *
      * @throws MediaException.Unsupported.Feature as {@link #settle()}
@@ -2075,7 +2063,16 @@ public final class H264DecoderEngine {
      * Waits for the pictures in flight a new picture starts from: every one when its sequence parameter set changes
      * the picture format, which reallocates the buffers, and otherwise those up to the frame that stands in for the
      * frames a gap in {@code frame_num} skips, so that {@link #startPicture} finds them decoded. No frame becomes due
-     * earlier than it would without the wait.
+     * earlier than it would without that wait.
+     *
+     * <p>Then decodes here (each macroblock row a unit) the oldest pictures in flight that no helper is free to claim,
+     * and waits for the oldest until fewer than the most pictures in flight are. The picture before the new one was
+     * started already, so that the helpers have it to decode meanwhile: waiting before it starts costs the decoding
+     * one picture of its parallelism.
+     *
+     * @implNote This implementation asks {@link ParallelBands#idle()}, not {@link ParallelBands#available()}, whether
+     *           the caller decodes a picture itself: a picture has to be decoded anyway, so only a busy set of
+     *           helpers, not the load of other operations, is a reason for the caller to stop parsing ahead.
      *
      * @param slice the first slice header of the picture
      * @param sps the sequence parameter set
@@ -2087,6 +2084,11 @@ public final class H264DecoderEngine {
         while (!inFlight.isEmpty() && (all || source != null && !source.isDone())) {
             ParallelBands.checkStop();
             awaitOldestInterruptibly();
+        }
+        while (!inFlight.isEmpty() && (inFlight.size() >= queueDepth
+                || ParallelBands.idle() == 0 && !inFlight.peekFirst().claimed())) {
+            ParallelBands.checkStop();
+            joinOldestInterruptibly();
         }
     }
 
@@ -2310,10 +2312,6 @@ public final class H264DecoderEngine {
             frame.beginDecoding(structure, !second);
             inlineDecoder.start(frame, structure, currentMbaff, firstSliceNum, concealSliceNum, concealSource, dsp);
         } else {
-            while (inFlight.size() >= queueDepth) {
-                joinOldest();
-                drainOutput(false);
-            }
             frame.beginDecoding(structure, !second);
             var macroblocks = activeSps.widthInMbs * activeSps.frameHeightInMbs;
             if (sliceStarts.length != macroblocks) {
@@ -2507,13 +2505,8 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Starts the job of the picture that has received all its slices; {@link #settle()} decodes on the calling
-     * thread the oldest started pictures that no helper is free to claim.
-     *
-     * @implNote This implementation leaves to {@link #settle()}, which asks {@link ParallelBands#idle()}, not
-     *           {@link ParallelBands#available()}, whether the caller decodes a picture itself: a picture has to be
-     *           decoded anyway, so only a busy set of helpers, not the load of other operations, is a reason for the
-     *           caller to stop parsing ahead and decode it itself.
+     * Starts the job of the picture that has received all its slices; before the next picture starts,
+     * {@link #awaitStart} decodes on the calling thread the oldest started pictures that no helper is free to claim.
      */
     private void startCurrentJob() {
         currentJob.start();

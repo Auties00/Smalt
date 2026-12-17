@@ -38,7 +38,7 @@ class Av1EncoderInterruptTest {
             var captions = FrameSideData.builder().closedCaptions(new byte[]{(byte) 0xFC, (byte) frame.pts(), 7}).build();
             return new VideoFrame(frame.picture(), frame.pts(), 1, false, captions);
         }).toList();
-        return new Case(name, () -> new Av1Encoder(width, height, built), input, (encoder, frame) -> {
+        return new Case(name, () -> new Av1Encoder(width, height, built), input, built.threads(), (encoder, frame) -> {
             if (bitrates && frame % 3 == 2) {
                 encoder.setTargetBitrate(100_000 + 40_000L * frame);
             }
@@ -89,7 +89,7 @@ class Av1EncoderInterruptTest {
     void interrupted(Case input) throws Exception {
         var checks = InterruptedVideoEncoder.check(input, 15);
         // the superblocks of every frame, and the start of every call
-        assertTrue(checks > 8 * input.frames().size(), () -> input + ": " + checks + " unit checks");
+        assertTrue(checks > input.checksExceed(8), () -> input + ": " + checks + " unit checks");
     }
 
     @Test

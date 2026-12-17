@@ -19,6 +19,7 @@ import com.github.auties00.smalt.internal.sei.MetadataSei;
 import com.github.auties00.smalt.internal.sei.SeiPersistence;
 import com.github.auties00.smalt.internal.sei.ViewingSei;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -31,12 +32,14 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
 import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 import com.github.auties00.smalt.video.hevc.internal.HevcFrame;
+import com.github.auties00.smalt.video.hevc.internal.HevcNal;
 import com.github.auties00.smalt.video.hevc.internal.HevcSei;
 import com.github.auties00.smalt.video.hevc.internal.HevcSps;
 import com.github.auties00.smalt.video.hevc.internal.HevcVps;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -491,6 +494,12 @@ public final class HevcDecoder implements VideoDecoder {
     }
 
     /**
+     * The NAL units of the configuration from its first coded picture on, which are decoded with the first packet, or
+     * {@code null} when there are none or they were decoded.
+     */
+    private ArrayDeque<byte[]> configuration;
+
+    /**
      * Constructs a decoder for a track with the {@linkplain HevcDecoderOptions#defaults() default}
      * options.
      *
@@ -500,14 +509,17 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track) throws MediaException, InterruptedException {
+    public HevcDecoder(VideoTrack track) throws MediaException {
         this(track, HevcDecoderOptions.defaults());
     }
 
     /**
      * Constructs a decoder for a track.
+     *
+     * <p>The parameter sets of the track's configuration are read here. A configuration that holds coded pictures,
+     * as an Annex B one may, is read up to the first of them; the rest is decoded with the first packet, which a
+     * corrupt picture of it fails.
      *
      * @param track the track to decode
      * @param options the decoder settings
@@ -516,9 +528,8 @@ public final class HevcDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the track is a Dolby Vision track without a backward compatible base
      * layer and {@link HevcDecoderOptions#dolbyVisionBaseLayer()} is clear
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException, InterruptedException {
+    public HevcDecoder(VideoTrack track, HevcDecoderOptions options) throws MediaException {
         Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.HEVC) {
@@ -553,31 +564,73 @@ public final class HevcDecoder implements VideoDecoder {
     }
 
     /**
-     * Loads the parameter sets of a codec configuration.
+     * Loads the parameter sets of a codec configuration, whose units from its first coded picture on are kept for
+     * {@link #decodeConfiguration()}.
      *
      * @param config the codec configuration, or {@code null}
      * @return the NAL unit length prefix size of the packets, or 0 for Annex B packets
      * @throws MediaException.Malformed if the configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
      */
-    private int loadConfiguration(byte[] config) throws MediaException, InterruptedException {
+    private int loadConfiguration(byte[] config) throws MediaException {
         if (config == null || config.length == 0) {
             return 0;
         }
         if (NalRecords.looksLikeHevc(config)) {
             var record = NalRecords.parseHevcStrict(config);
-            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-            for (var unit : record.parameterSets()) {
-                engine.decodeNal(unit, 0, unit.length);
-            }
+            loadConfiguration(record.parameterSets());
             return record.lengthSize();
         }
         if (NalUnits.looksLikeAnnexB(config)) {
-            engine.beginPacket(Packet.NO_TIMESTAMP, 0);
-            NalUnits.forEachAnnexB(config, engine::decodeNal);
+            loadConfiguration(NalUnits.splitAnnexB(config));
         }
         return 0;
+    }
+
+    /**
+     * Takes the NAL units of the configuration up to the first coded picture, which only set state, and keeps the
+     * others.
+     *
+     * @param units the NAL units of the configuration
+     * @throws MediaException if a unit taken is corrupt or cannot be handled for another reason
+     */
+    private void loadConfiguration(List<byte[]> units) throws MediaException {
+        engine.beginPacket(Packet.NO_TIMESTAMP, 0);
+        for (var i = 0; i < units.size(); i++) {
+            var unit = units.get(i);
+            if (unit.length > 0 && HevcNal.isSlice(unit[0] >> 1 & 0x3F)) {
+                configuration = new ArrayDeque<>(units.subList(i, units.size()));
+                return;
+            }
+            Uninterruptible.<MediaException>run(() -> engine.decodeNal(unit, 0, unit.length));
+        }
+    }
+
+    /**
+     * Decodes the rest of a configuration that holds coded pictures, as a packet without a timestamp that comes
+     * before the first one.
+     *
+     * @throws MediaException if the configuration is corrupt or cannot be handled for another reason; none of it stays
+     * due
+     * @throws InterruptedException if the thread is interrupted; the units the engine did not take stay due
+     */
+    private void decodeConfiguration() throws MediaException, InterruptedException {
+        var interrupted = false;
+        try {
+            while (!configuration.isEmpty()) {
+                ParallelBands.checkStop();
+                var unit = configuration.peek();
+                engine.decodeNal(unit, 0, unit.length);
+                configuration.remove();
+            }
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
+        } finally {
+            if (!interrupted) {
+                configuration = null;
+            }
+        }
     }
 
     /**
@@ -616,6 +669,9 @@ public final class HevcDecoder implements VideoDecoder {
         var taken = false;
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (configuration != null) {
+                decodeConfiguration();
+            }
             if (!begun) {
                 engine.beginPacket(packet.pts(), packet.duration());
                 begun = true;
@@ -783,6 +839,9 @@ public final class HevcDecoder implements VideoDecoder {
         var flushed = false;
         var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            if (configuration != null) {
+                decodeConfiguration();
+            }
             if (!endBegun) {
                 engine.finishStream();
                 endBegun = true;
@@ -839,6 +898,7 @@ public final class HevcDecoder implements VideoDecoder {
             return;
         }
         closed = true;
+        configuration = null;
         ready.clear();
         Arrays.fill(layerOutputs, null);
         try (var _ = ParallelBands.operation(operation)) {

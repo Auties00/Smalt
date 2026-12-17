@@ -316,6 +316,33 @@ class ExceptionModelTest {
         assertEquals(Set.of(), wrong, "codec calls not declaring InterruptedException");
     }
 
+    @Test
+    @DisplayName("the construction of a codec declares no InterruptedException")
+    void uninterruptibleConstruction() {
+        var codecs = Set.of("com/github/auties00/smalt/audio/AudioDecoder", "com/github/auties00/smalt/audio/AudioEncoder",
+                "com/github/auties00/smalt/video/VideoDecoder", "com/github/auties00/smalt/video/VideoEncoder");
+        var constructions = 0;
+        var wrong = new TreeSet<String>();
+        for (var method : exportedMethods()) {
+            var type = method.methodName().equalsString("<init>") ? method.parent().orElseThrow().thisClass().asSymbol()
+                    : method.methodTypeSymbol().returnType();
+            if (!type.isClassOrInterface()) {
+                continue;
+            }
+            var descriptor = type.descriptorString();
+            var made = descriptor.substring(1, descriptor.length() - 1);
+            if (codecs.stream().noneMatch(codec -> implementsType(made, codec))) {
+                continue;
+            }
+            constructions++;
+            if (thrown(method).contains("java/lang/InterruptedException")) {
+                wrong.add(key(method) + method.methodTypeSymbol().displayDescriptor());
+            }
+        }
+        assertTrue(constructions > 30, constructions + " constructors and factories of codecs");
+        assertEquals(Set.of(), wrong, "constructors and factories of codecs declaring InterruptedException");
+    }
+
     /**
      * Returns whether a method name is that of a call that codes: {@code decode}, {@code encode}, {@code poll},
      * {@code finish}, {@code conceal} and {@code recover} and their forms ({@code pollIntegers},

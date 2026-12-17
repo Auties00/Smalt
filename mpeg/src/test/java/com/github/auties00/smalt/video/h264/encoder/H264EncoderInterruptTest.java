@@ -25,7 +25,7 @@ class H264EncoderInterruptTest {
                 .timeBase(new Rational(1, 25)).rateControl(H264RateControl.AVERAGE_BITRATE).bitrate(400_000)
                 .keyframeInterval(7)).build();
         return new Case(name, () -> new H264Encoder(width, height, built),
-                InterruptedVideoEncoder.frames(width, height, frames, cut), (encoder, frame) -> {
+                InterruptedVideoEncoder.frames(width, height, frames, cut), built.threads(), (encoder, frame) -> {
             if (bitrates && frame % 3 == 2) {
                 encoder.setTargetBitrate(300_000 + 50_000L * frame);
             }
@@ -82,6 +82,6 @@ class H264EncoderInterruptTest {
     void interrupted(Case input) throws Exception {
         var checks = InterruptedVideoEncoder.check(input, 45);
         // at least a few rows of every frame, and the start of every call
-        assertTrue(checks > 8 * input.frames().size(), () -> input + ": " + checks + " unit checks");
+        assertTrue(checks > input.checksExceed(8), () -> input + ": " + checks + " unit checks");
     }
 }

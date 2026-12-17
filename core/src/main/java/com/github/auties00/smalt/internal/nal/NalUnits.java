@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.nal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.Codec;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -127,6 +128,23 @@ public final class NalUnits {
             }
             position = next;
         }
+    }
+
+    /**
+     * Returns the units {@link #forEachAnnexB} finds in an Annex B byte stream.
+     *
+     * @param data the byte stream
+     * @return a copy of each unit, none of them empty, in stream order
+     */
+    public static List<byte[]> splitAnnexB(byte[] data) {
+        var units = new ArrayList<byte[]>();
+        try {
+            forEachAnnexB(data, (array, offset, length) ->
+                    units.add(Arrays.copyOfRange(array, offset, offset + length)));
+        } catch (MediaException impossible) {
+            throw new AssertionError("the sink throws nothing", impossible);
+        }
+        return units;
     }
 
     /**

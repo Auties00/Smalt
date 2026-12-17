@@ -38,8 +38,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * @param options the decoder options
      * @param stages the stages, each created without a decoder
      */
-    VideoFanOut(VideoTrack source, VideoDecoderOptions options, List<VideoEncodeStage> stages)
-            throws MediaException, InterruptedException {
+    VideoFanOut(VideoTrack source, VideoDecoderOptions options, List<VideoEncodeStage> stages) throws MediaException {
         this.source = source;
         this.options = options;
         this.stages = List.copyOf(stages);
@@ -88,7 +87,7 @@ final class VideoFanOut implements TrackReceiver, AutoCloseable {
      * @param track the track the new decoder decodes
      * @param newConfig its codec configuration, or {@code null}
      */
-    private void replace(Track track, byte[] newConfig) throws MediaException, InterruptedException {
+    private void replace(Track track, byte[] newConfig) throws MediaException {
         var replacement = VideoDecoders.create((VideoTrack) track, options);
         decoder.close();
         decoder = replacement;

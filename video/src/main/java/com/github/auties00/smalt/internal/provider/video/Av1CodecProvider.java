@@ -69,8 +69,7 @@ public final class Av1CodecProvider implements VideoCodecProvider {
     }
 
     @Override
-    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException,
-            InterruptedException {
+    public VideoDecoder createDecoder(VideoTrack track, VideoDecoderOptions options) throws MediaException {
         return new Av1Decoder(track, Av1DecoderOptions.builder()
                 .limits(options.limits())
                 .threads(options.threads())

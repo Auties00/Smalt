@@ -55,12 +55,25 @@ public final class InterruptedVideoEncoder {
      * @param name what is encoded, for the failure messages
      * @param factory makes the encoder
      * @param frames the frames
+     * @param threads the threads the encoder may use
      * @param hook adjusts the encoder before each frame and after the last
      */
-    public record Case(String name, Factory factory, List<VideoFrame> frames, Hook hook) {
+    public record Case(String name, Factory factory, List<VideoFrame> frames, int threads, Hook hook) {
         public Case(String name, Factory factory, List<VideoFrame> frames) {
-            this(name, factory, frames, (_, _) -> {
+            this(name, factory, frames, 1, (_, _) -> {
             });
+        }
+
+        /**
+         * Returns a number of unit checks that the calling thread exceeds in every run without an interrupt. With more
+         * than one thread the helper threads may take every row, which leaves the calling thread only the checks at
+         * the start of its calls: an encode and a poll for every frame, and the end.
+         *
+         * @param units the checks of each frame, when one thread does all the work
+         * @return the bound
+         */
+        public int checksExceed(int units) {
+            return (threads == 1 ? units : 2) * frames.size();
         }
 
         /** {@return the packets of a run without an interrupt, one line each} */

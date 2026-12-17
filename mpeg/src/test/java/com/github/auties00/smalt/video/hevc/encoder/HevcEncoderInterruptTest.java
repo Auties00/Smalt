@@ -38,7 +38,7 @@ class HevcEncoderInterruptTest {
                            UnaryOperator<HevcEncoderOptions.Builder> options) {
         var built = options.apply(builder()).build();
         return new Case(name, () -> new HevcEncoder(width, height, built),
-                frames(width, height, frames, cut), (encoder, frame) -> {
+                frames(width, height, frames, cut), built.threads(), (encoder, frame) -> {
             if (bitrates && frame % 3 == 2) {
                 encoder.setTargetBitrate(200_000 + 50_000L * frame);
             }
@@ -85,7 +85,7 @@ class HevcEncoderInterruptTest {
     void interrupted(Case input) throws Exception {
         var checks = InterruptedVideoEncoder.check(input, 18);
         // the coding tree blocks of every picture, and the start of every call
-        assertTrue(checks > 10 * input.frames().size(), () -> input + ": " + checks + " unit checks");
+        assertTrue(checks > input.checksExceed(10), () -> input + ": " + checks + " unit checks");
     }
 
     @Test

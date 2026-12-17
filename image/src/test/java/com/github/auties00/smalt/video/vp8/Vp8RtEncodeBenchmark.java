@@ -25,8 +25,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * Benchmarks the real-time VP8 encoder: the time to encode one frame of a running call-like
  * stream (speed 6, one-pass CBR, error resilient), at 640x480 and 1280x720, on one thread and on
- * four. The frames are the first 60 of the hosted Xiph clip played forwards and backwards, so the
- * motion never jumps; the bitrates match the libvpx comparison runs of the report.
+ * four. The frames are 60 of synthetic motion, or with {@code -p clip=johnny} the first 60 of the hosted
+ * Xiph clip, played forwards and backwards, so the motion never jumps; the bitrates match the libvpx
+ * comparison runs of the report, which used the clip.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -44,6 +45,10 @@ public class Vp8RtEncodeBenchmark {
     @Param({"6"})
     public int speed;
 
+    /** The frames: {@code synthetic}, or the name of a hosted Xiph clip without its size, such as {@code johnny}. */
+    @Param({"synthetic"})
+    public String clip;
+
     private List<YuvPicture> frames;
     private Vp8Encoder encoder;
     private long pts;
@@ -52,8 +57,8 @@ public class Vp8RtEncodeBenchmark {
     public void prepare() throws IOException, MediaException.LimitExceeded {
         var width = size == 720 ? 1280 : 640;
         var height = size == 720 ? 720 : 480;
-        var clip = RtTestVideo.clip(size == 720 ? "johnny720.yuv" : "johnny480.yuv");
-        frames = RtTestVideo.read(clip, width, height, 0, 60);
+        frames = clip.equals("synthetic") ? RtTestVideo.synthesize(width, height, 60)
+                : RtTestVideo.read(RtTestVideo.clip(clip + size + ".yuv"), width, height, 0, 60);
         encoder = Vp8Setup.of(width, height, new Rational(30, 1), new Rational(1, 30),
                 size == 720 ? 1_200_000 : 600_000, 4, 63, 0, speed, true, 1, false, 1000, 500, 600, 1, threads).encoder();
         pts = 0;

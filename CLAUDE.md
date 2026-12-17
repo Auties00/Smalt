@@ -73,7 +73,7 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   `Throwable` (but `TrainingRound.run`) or a leaf of `MediaException.Unsupported`, no codec method taking a
   `java.util.function` callback, no in-memory entry point declaring `IOException`, every in-memory form of an operation
   that takes a transport declaring `InterruptedException` (sniffers excepted), and every codec call of an exported codec
-  implementation declaring it. CI runs the fuzz replays and these tests in a 256 MiB heap
+  implementation declaring it while no constructor or factory of a codec does. CI runs the fuzz replays and these tests in a 256 MiB heap
   (`-Dsmalt.test.jvmArgs=-Xmx256m`). `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly soak test and `-Pjcstress`
   (`it/src/jcstress`) complete it.
 - Tests skip only through the test kit's `Skip`, with a stable reason id (`[family:name] detail`; core's `SkipTest`
@@ -229,7 +229,10 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   committed by `finish()`; `close()` only releases, and the writer a sink is given to does neither. Every codec call
   (decode, poll, finish, encode and the codec-specific calls), every still-image encoder and decoder method and
   every in-memory entry point declares `InterruptedException` too, and throws it at the first unit boundary after
-  the interrupt, the call having had no effect (the contract is in the codec interfaces and the core module doc);
+  the interrupt, the call having had no effect (the contract is in the codec interfaces and the core module doc).
+  Creating a codec declares none: a video decoder constructor takes the parameter sets of the track's configuration
+  (the AV1 sequence header and metadata) and reports corrupt ones, and leaves coded pictures it finds there, from the
+  first on, to the first poll with output due, which decodes them before the packet;
   only desktop's JDK-SPI implementations turn an interrupt into `InterruptedIOException`. A broken bundled resource
   is an `InternalError`. Tests declare `throws Exception` and pass throwing lambdas through the test kit's `Throwing`.
   A reader (`Demuxer`, `AudioReader`, `VideoReader`, `AnimationReader`, `PageReader`) is not failure-atomic: once a
