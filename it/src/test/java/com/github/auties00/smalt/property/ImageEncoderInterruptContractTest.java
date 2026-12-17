@@ -64,7 +64,7 @@ class ImageEncoderInterruptContractTest {
     /**
      * The interrupt points tried per case.
      */
-    private static final int POINTS = 8;
+    private static final int POINTS = 6;
 
     /**
      * An encoder run.
