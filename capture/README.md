@@ -431,7 +431,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Timing:** `timestampMicros()` and `delayMicros()` on capture, `delayMicros()` on playback, for echo cancellation.
 - **Loss:** a full capture queue drops the oldest audio (`overruns()`); an empty playback queue plays silence (`underruns()`).
 - **Unplug:** the next read, write or drain throws `CaptureException.DeviceUnavailable` once; then reads report the end and writes discard audio.
-- **Bluetooth headsets:** a headset changes its profile when its microphone opens or closes. Shared playback goes on on the same headset, never on another device. The audio of the gap, usually a second or two, is lost, so the delay does not grow. The session ends when the headset stays away for five seconds.
+- **Bluetooth headsets:** a headset changes its profile when its microphone opens or closes. Shared playback goes on on the same headset, never on another device. The audio of the gap is lost, so the delay does not grow. The session ends when the headset stays away for five seconds.
 
 </details>
 

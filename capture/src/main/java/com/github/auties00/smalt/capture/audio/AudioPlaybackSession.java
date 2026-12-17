@@ -31,8 +31,8 @@ import com.github.auties00.smalt.capture.exception.CaptureException;
  * {@link CaptureException} once, and every later write discards its audio.
  *
  * <p>When a Bluetooth headset switches its profile (see {@link AudioDevices}), a shared session goes on on it, and the
- * format it expects does not change. Until the headset plays again, usually for a second or two, the queue empties at
- * the pace of playback and its audio is lost: a writer is neither stopped nor sped up, and the delay is no longer
+ * format it expects does not change. Until the headset plays again, the queue empties at the pace of playback and
+ * its audio is lost: a writer is neither stopped nor sped up, and the delay is no longer
  * afterwards than it was before. When the headset does not come back within a few seconds, the session fails as above.
  *
  * <p>A session is written by one thread at a time; {@link #close()} may be called from any
