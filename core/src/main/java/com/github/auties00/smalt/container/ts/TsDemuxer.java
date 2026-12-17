@@ -6,11 +6,13 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.SeekFilter;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.function.CheckedFunction;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.tags.TsDescriptors;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
@@ -20,7 +22,6 @@ import com.github.auties00.smalt.track.TrackDisposition;
 import com.github.auties00.smalt.track.TrackKind;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.ArrayList;
@@ -261,8 +262,6 @@ public final class TsDemuxer implements Demuxer {
      */
     private static final long FIRST_BACKOFF = 90_000L;
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The input.
      */
@@ -351,29 +350,52 @@ public final class TsDemuxer implements Demuxer {
     private final TsDescriptors.Service service;
 
     /**
-     * The packets completed and not yet returned.
+     * What changes while the demuxer reads.
      */
-    private final ArrayDeque<Packet> queue = new ArrayDeque<>();
+    private static final class State implements ReaderState<State> {
+        /**
+         * The packets completed and not yet returned.
+         */
+        private final Backlog<Packet> queue = new Backlog<>();
+
+        /**
+         * The scanner of the current read pass.
+         */
+        private TsScanner scanner;
+
+        /**
+         * Whether the current read pass reached the end of the input.
+         */
+        private boolean ended;
+
+        /**
+         * The filter trimming the packets read after a seek, or {@code null}.
+         */
+        private SeekFilter filter;
+
+        @Override
+        public void copyFrom(State from) {
+            queue.copyFrom(from.queue);
+            scanner = from.scanner;
+            ended = from.ended;
+            filter = from.filter;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The sink that queues completed packets.
      */
-    private final ElementaryParser.UnitSink sink = (packet, offset) -> queue.add(packet);
-
-    /**
-     * The scanner of the current read pass.
-     */
-    private TsScanner scanner;
-
-    /**
-     * Whether the current read pass reached the end of the input.
-     */
-    private boolean ended;
-
-    /**
-     * The filter trimming the packets read after a seek, or {@code null}.
-     */
-    private SeekFilter filter;
+    private final ElementaryParser.UnitSink sink = (packet, offset) -> state.queue.add(packet);
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -1783,9 +1805,9 @@ public final class TsDemuxer implements Demuxer {
      * {@link TsClock#NONE}
      */
     private void restart(long position, long reference) throws MediaException, InterruptedException {
-        scanner = newScanner(position, Long.MAX_VALUE, reference);
-        queue.clear();
-        ended = false;
+        state.scanner = newScanner(position, Long.MAX_VALUE, reference);
+        state.queue.clear();
+        state.ended = false;
     }
 
     /**
@@ -2109,25 +2131,25 @@ public final class TsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readNextPacket);
+        return calls.call(this::readNextPacket);
     }
 
     private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
-        if (filter != null) {
+        if (state.filter != null) {
             while (true) {
-                var packet = filter.poll();
+                var packet = state.filter.poll();
                 if (packet != null) {
                     return packet;
                 }
-                if (filter.isTransparent()) {
-                    filter = null;
+                if (state.filter.isTransparent()) {
+                    state.filter = null;
                     return nextPacket();
                 }
                 var next = nextPacket();
                 if (next == null) {
-                    filter.finish();
+                    state.filter.finish();
                 } else {
-                    filter.offer(next);
+                    state.filter.offer(next);
                 }
             }
         }
@@ -2141,18 +2163,21 @@ public final class TsDemuxer implements Demuxer {
      */
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
-            var packet = queue.poll();
+            var packet = state.queue.poll();
             if (packet != null) {
                 return packet;
             }
-            if (ended) {
+            if (state.ended) {
                 return null;
             }
-            ForwardOnlySource.release(source, scanner.position());
-            if (!scanner.step(sink)) {
-                scanner.finish(sink);
-                ended = true;
+            calls.release(source, state.scanner.position());
+            if (!state.scanner.step(sink)) {
+                state.scanner.finish(sink);
+                state.ended = true;
             }
+            // the units of the packet wait in the queue and its bytes in the parsers: an interrupted call goes on from
+            // there
+            calls.progress();
         }
     }
 
@@ -2178,7 +2203,7 @@ public final class TsDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -2188,7 +2213,7 @@ public final class TsDemuxer implements Demuxer {
         var target = Math.max(0, micros);
         if (target == 0) {
             restart(geometry.first(), TsClock.NONE);
-            filter = null;
+            state.filter = null;
             return;
         }
         var targetTicks = Math.floorDiv(target * 9, 100);
@@ -2204,7 +2229,7 @@ public final class TsDemuxer implements Demuxer {
             backoff = backoff * 3;
         }
         restart(search.restart >= 0 ? search.restart : start, origin + targetTicks);
-        filter = new SeekFilter(tracks, target);
+        state.filter = new SeekFilter(tracks, target);
     }
 
     /**

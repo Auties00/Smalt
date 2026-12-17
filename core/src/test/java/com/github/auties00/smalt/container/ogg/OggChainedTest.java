@@ -13,6 +13,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.audio.AudioMutations;
 import com.github.auties00.smalt.testkit.audio.UnsizedSource;
 import com.github.auties00.smalt.testkit.container.CountingSource;
+import com.github.auties00.smalt.testkit.io.ReaderStates;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -214,13 +215,11 @@ class OggChainedTest {
         return id;
     }
 
-    /** Reads how far the demuxer's parser has read, through reflection on its private field. */
+    /** Reads how far the demuxer's parser has read, through reflection on its state. */
     static long parserPosition(OggDemuxer demuxer) {
         try {
-            var field = OggDemuxer.class.getDeclaredField("parser");
-            field.setAccessible(true);
-            return ((OggParser) field.get(demuxer)).position();
-        } catch (ReflectiveOperationException exception) {
+            return ((OggParser) ReaderStates.references(demuxer).get("parser")).position();
+        } catch (IllegalAccessException exception) {
             throw new AssertionError(exception);
         }
     }

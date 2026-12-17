@@ -9,11 +9,12 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tags.CafMarkers;
@@ -110,8 +111,6 @@ public final class CafDemuxer implements Demuxer {
      */
     private static final int MAX_SMALL_CHUNK = 1 << 20;
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source read.
      */
@@ -185,9 +184,29 @@ public final class CafDemuxer implements Demuxer {
     private final long[] frames;
 
     /**
-     * The index of the next packet.
+     * What changes while the demuxer reads.
      */
-    private long packetIndex;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the next packet.
+         */
+        private long packetIndex;
+
+        @Override
+        public void copyFrom(State from) {
+            packetIndex = from.packetIndex;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -839,13 +858,21 @@ public final class CafDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws MediaException {
-        guard.check();
+        calls.move(() -> state.packetIndex = packetAt(micros));
+    }
+
+    /**
+     * Returns the packet a seek goes to.
+     *
+     * @param micros the presentation time in microseconds
+     * @return the index of the packet, {@link #packetCount} for the end
+     */
+    private long packetAt(long micros) {
         var frame = micros <= 0 ? 0 : micros >= Long.MAX_VALUE / rate ? Long.MAX_VALUE : micros * rate / 1_000_000;
         if (frames == null) {
             var index = frame / packetFrames;
             // packets of several frames restart on the grid of the groups a linear read returns
-            packetIndex = index >= packetCount ? packetCount : packetFrames == 1 ? index : index - index % groupPackets;
-            return;
+            return index >= packetCount ? packetCount : packetFrames == 1 ? index : index - index % groupPackets;
         }
         var count = (int) packetCount;
         var low = 0;
@@ -858,7 +885,7 @@ public final class CafDemuxer implements Demuxer {
                 low = middle + 1;
             }
         }
-        packetIndex = Math.max(0, Math.min(count, low - 1));
+        return Math.max(0, Math.min(count, low - 1));
     }
 
     /**
@@ -933,42 +960,42 @@ public final class CafDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
-        if (packetIndex >= packetCount) {
+        if (state.packetIndex >= packetCount) {
             return null;
         }
         if (frames == null) {
-            var count = (int) Math.min(groupPackets, packetCount - packetIndex);
+            var count = (int) Math.min(groupPackets, packetCount - state.packetIndex);
             var bytes = new byte[count * packetBytes];
-            var done = data.readUpTo(dataStart + packetIndex * packetBytes, bytes, 0, bytes.length);
+            var done = data.readUpTo(dataStart + state.packetIndex * packetBytes, bytes, 0, bytes.length);
             if (done < bytes.length) {
                 count = done / packetBytes;
                 if (count == 0) {
-                    packetIndex = packetCount;
+                    state.packetIndex = packetCount;
                     return null;
                 }
                 bytes = Arrays.copyOf(bytes, count * packetBytes);
             }
-            var start = packetIndex * packetFrames;
+            var start = state.packetIndex * packetFrames;
             var packet = new Packet(track.id(), bytes, start, start, (long) count * packetFrames, true);
-            packetIndex += count;
-            ForwardOnlySource.release(source, dataStart + packetIndex * packetBytes);
+            state.packetIndex += count;
+            calls.release(source, dataStart + state.packetIndex * packetBytes);
             return packet;
         }
-        var index = (int) packetIndex;
+        var index = (int) state.packetIndex;
         var size = (int) (offsets[index + 1] - offsets[index]);
         var bytes = new byte[size];
         if (data.readUpTo(dataStart + offsets[index], bytes, 0, size) < size) {
-            packetIndex = packetCount;
+            state.packetIndex = packetCount;
             return null;
         }
         var start = frames[index];
         var packet = new Packet(track.id(), bytes, start, start, frames[index + 1] - start, true);
-        packetIndex++;
-        ForwardOnlySource.release(source, dataStart + offsets[index + 1]);
+        state.packetIndex++;
+        calls.release(source, dataStart + offsets[index + 1]);
         return packet;
     }
 }

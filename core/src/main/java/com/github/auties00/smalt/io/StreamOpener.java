@@ -13,6 +13,9 @@ public interface StreamOpener {
     /**
      * Opens the stream, positioned at the first byte of the media.
      *
+     * <p>The source calls this once, and again only after a call that an interrupt ended: one that threw
+     * {@link java.io.InterruptedIOException} with the interrupt status set.
+     *
      * @return the stream, which the source closes when it is closed
      * @throws IOException if the stream cannot be opened
      */

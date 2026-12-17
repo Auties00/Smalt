@@ -8,9 +8,10 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.tags.RiffMetadataChunks;
@@ -88,8 +89,6 @@ public final class AiffDemuxer implements Demuxer {
      */
     private static final int READ_BLOCK = 256 * 1024;
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source read.
      */
@@ -146,9 +145,29 @@ public final class AiffDemuxer implements Demuxer {
     private final ReadAheadCache data;
 
     /**
-     * The index of the first frame of the next packet.
+     * What changes while the demuxer reads.
      */
-    private long frameIndex;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the first frame of the next packet.
+         */
+        private long frameIndex;
+
+        @Override
+        public void copyFrom(State from) {
+            frameIndex = from.frameIndex;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -508,10 +527,11 @@ public final class AiffDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws MediaException {
-        guard.check();
         var frame = frameAt(micros, track.sampleRate()) / frameSamples;
-        frameIndex = frame >= totalFrames ? totalFrames : frameSamples > 1 ? frame / packetFrames * packetFrames : frame;
+        calls.move(() -> state.frameIndex = frame >= totalFrames ? totalFrames
+                : frameSamples > 1 ? frame / packetFrames * packetFrames : frame);
     }
+
 
     /**
      * Converts a presentation time to the index of the sample frame displayed at it.
@@ -533,29 +553,29 @@ public final class AiffDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
-        if (frameIndex >= totalFrames) {
+        if (state.frameIndex >= totalFrames) {
             return null;
         }
-        var frames = (int) Math.min(packetFrames, totalFrames - frameIndex);
+        var frames = (int) Math.min(packetFrames, totalFrames - state.frameIndex);
         var data = new byte[frames * frameSize];
-        var position = dataStart + frameIndex * frameSize;
+        var position = dataStart + state.frameIndex * frameSize;
         var done = this.data.readUpTo(position, data, 0, data.length);
         if (done < data.length) {
             frames = done / frameSize;
             if (frames == 0) {
-                frameIndex = totalFrames;
+                state.frameIndex = totalFrames;
                 return null;
             }
             data = Arrays.copyOf(data, frames * frameSize);
         }
-        var time = frameIndex * frameSamples;
+        var time = state.frameIndex * frameSamples;
         var packet = new Packet(track.id(), data, time, time, (long) frames * frameSamples, true);
-        frameIndex += frames;
-        ForwardOnlySource.release(source, dataStart + frameIndex * frameSize);
+        state.frameIndex += frames;
+        calls.release(source, dataStart + state.frameIndex * frameSize);
         return packet;
     }
 }

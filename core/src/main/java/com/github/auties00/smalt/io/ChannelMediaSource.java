@@ -15,6 +15,9 @@ import java.util.Objects;
  * <p>A {@link FileChannel} is read with its thread-safe positional reads. Any other channel must
  * be repositioned before each read, so those reads are serialized on a private lock and restore
  * nothing: the channel position is owned by this source while it is in use.
+ *
+ * <p>The channel belongs to the caller, so nothing can open it again once the JDK closed it because a thread was
+ * interrupted in it: the read after the interrupted one throws {@link java.nio.channels.ClosedChannelException}.
  */
 final class ChannelMediaSource implements MediaSource, LocalSource {
     /**
@@ -28,11 +31,6 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
     private final FileChannel fileChannel;
 
     /**
-     * Whether {@link #close()} closes {@link #channel}.
-     */
-    private final boolean owned;
-
-    /**
      * The channel size sampled at construction.
      */
     private final long size;
@@ -43,22 +41,15 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
     private final Object lock;
 
     /**
-     * Whether {@link #close()} already ran.
-     */
-    private volatile boolean closed;
-
-    /**
      * Constructs a source over {@code channel}.
      *
      * @param channel the channel to read
-     * @param owned   whether {@link #close()} closes the channel
      * @throws NullPointerException if {@code channel} is {@code null}
      * @throws IOException         if the channel size cannot be read
      */
-    ChannelMediaSource(SeekableByteChannel channel, boolean owned) throws IOException {
+    ChannelMediaSource(SeekableByteChannel channel) throws IOException {
         this.channel = Objects.requireNonNull(channel, "channel");
         this.fileChannel = channel instanceof FileChannel file ? file : null;
-        this.owned = owned;
         this.lock = new Object();
         this.size = channel.size();
     }
@@ -108,17 +99,6 @@ final class ChannelMediaSource implements MediaSource, LocalSource {
 
     @Override
     public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        if (!owned) {
-            return;
-        }
-        try {
-            channel.close();
-        } catch (IOException _) {
-            // nothing read depends on a handle opened for reading, so its release cannot fail the caller
-        }
+        // the channel is the caller's
     }
 }

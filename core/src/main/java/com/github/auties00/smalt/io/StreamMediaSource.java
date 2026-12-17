@@ -8,6 +8,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
@@ -30,6 +31,10 @@ import java.util.Objects;
  * <p>A stream that ends before its declared length fails every read past its end with an
  * {@link EOFException}; bytes past the declared length are
  * never read. A stream of unknown length ends where the stream does.
+ *
+ * <p>An interrupt is no failure of the stream: the read it ends takes nothing from the caller, the bytes taken so far
+ * are kept, and the same read can be made again. It then goes on with the stream, or fails with what a stream that the
+ * interrupt closed throws.
  */
 final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySource {
     /**
@@ -273,10 +278,15 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             if (kept > 0) {
                 copy(position, buffer, offset, kept);
             }
-            raise(end);
-            if (position + kept < end) {
-                pull(end, buffer, offset, position, (int) (end - position));
+            try {
+                if (position + kept < end) {
+                    pull(end, buffer, offset, position, (int) (end - position));
+                }
+            } catch (InterruptedException exception) {
+                takeBack(position, buffer, offset);
+                throw exception;
             }
+            raise(end);
             var done = (int) Math.max(0, Math.min(end, frontier) - position);
             var failure = this.failure;
             if (done < end - position && failure != null) {
@@ -361,8 +371,8 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * @param sinkStart the offset of the first byte of the sink range
      * @param sinkLength the length of the sink range
      * @throws IllegalStateException if this source is closed
-     * @throws InterruptedException if the thread is interrupted while a chunk is spilled; the spill file is then
-     * closed, which is recorded as the failure of the later reads
+     * @throws InterruptedException if the thread is interrupted while it waits for the stream; the bytes taken so far
+     * stay readable, except the chunks that lie wholly in the sink range, which only the sink holds
      */
     private void pull(long target, byte[] sink, int sinkOffset, long sinkStart, int sinkLength)
             throws InterruptedException {
@@ -392,7 +402,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             try {
                 read = stream.read(tail, within, want);
             } catch (IOException exception) {
-                fail(exception);
+                failUnlessInterrupted(exception);
                 return;
             }
             if (read < 0) {
@@ -415,7 +425,8 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
             if (length >= 0 && frontier == length) {
                 ended = true;
             }
-            if (((position + read) & mask) == 0 && !commit((position + read - 1) >>> chunkShift)) {
+            if (((position + read) & mask) == 0
+                    && !commit((position + read - 1) >>> chunkShift, sinkStart, sinkStart + sinkLength)) {
                 return;
             }
         }
@@ -428,13 +439,14 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * {@code null}, is recorded in {@link #failure}. Must be called while holding {@link #lock}.
      *
      * @return the stream, or {@code null} when the opener failed
+     * @throws InterruptedException if the opener reports an interrupt; the next call opens the stream again
      */
-    private InputStream open() {
+    private InputStream open() throws InterruptedException {
         if (stream == null) {
             try {
                 stream = opener.open();
             } catch (IOException exception) {
-                fail(exception);
+                failUnlessInterrupted(exception);
                 return null;
             }
             if (stream == null) {
@@ -451,6 +463,20 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      */
     private void fail(Exception exception) {
         failure = exception;
+    }
+
+    /**
+     * Records the failure of the stream, unless it stands for an interrupt, after which the stream can be read on.
+     *
+     * @param exception what the stream or its opener threw
+     * @throws InterruptedException if it stands for an interrupt
+     */
+    private void failUnlessInterrupted(IOException exception) throws InterruptedException {
+        var interrupted = Interrupts.of(exception);
+        if (interrupted != null) {
+            throw interrupted;
+        }
+        fail(exception);
     }
 
     /**
@@ -496,7 +522,7 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
     }
 
     /**
-     * Commits the full chunk at the frontier: drops it when it lies below the watermark, keeps
+     * Commits the full chunk at the frontier: drops it when it lies below the watermark or in the sink range, keeps
      * it in memory while the budget allows, and otherwise spills it or, for a memory-only source,
      * fails.
      *
@@ -505,13 +531,15 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
      * bytes taken so far stay readable. Must be called while holding {@link #lock}.
      *
      * @param chunk the index of the chunk, the one {@link #tail} holds
+     * @param sinkStart the offset of the first byte that goes to a sink instead
+     * @param sinkEnd the offset just past the last byte that goes to a sink instead
      * @return {@code false} when the commit failed and reading the stream must stop
-     * @throws InterruptedException if the thread is interrupted while the chunk is spilled
      */
-    private boolean commit(long chunk) throws InterruptedException {
+    private boolean commit(long chunk, long sinkStart, long sinkEnd) {
         var full = tail;
         tail = null;
-        if ((chunk + 1) << chunkShift <= watermark) {
+        if ((chunk + 1) << chunkShift <= watermark
+                || chunk << chunkShift >= sinkStart && (chunk + 1) << chunkShift <= sinkEnd) {
             publish(chunk, null);
             return true;
         }
@@ -537,10 +565,28 @@ final class StreamMediaSource implements MediaSource, LocalSource, ForwardOnlySo
         } catch (IOException exception) {
             fail(exception);
             return false;
-        } catch (InterruptedException exception) {
-            fail(new IOException("the spill file was closed by an interrupt", exception));
-            throw exception;
         }
+    }
+
+    /**
+     * Keeps the chunks again that an interrupted {@link #readOnce} delivered to its caller alone.
+     *
+     * @param position the offset of the first byte of the read
+     * @param buffer the array the read filled up to the frontier
+     * @param offset the index in {@code buffer} of the byte at {@code position}
+     */
+    private void takeBack(long position, byte[] buffer, int offset) {
+        var directory = this.directory;
+        for (var chunk = (position + chunkSize - 1) >>> chunkShift; chunk < frontier >>> chunkShift; chunk++) {
+            var index = (int) (chunk - directory.base());
+            if (directory.entries()[index] == null) {
+                var from = offset + (int) ((chunk << chunkShift) - position);
+                directory.entries()[index] = Arrays.copyOfRange(buffer, from, from + chunkSize);
+                memoryUsed += chunkSize;
+            }
+        }
+        // readers see the entries of a directory through the volatile field
+        this.directory = directory;
     }
 
     @Override

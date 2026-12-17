@@ -10,9 +10,10 @@ import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -207,28 +208,74 @@ public final class OggDemuxer implements Demuxer {
      */
     private static final long MAX_SETTLED_TAIL_BYTES = 15L * TAIL_CHUNK;
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The resource bounds.
      */
     private final MediaLimits limits;
 
     /**
-     * The parser producing the packets, replaced by a seek.
+     * What changes while the demuxer reads.
      */
-    private OggParser parser;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The parser producing the packets, replaced by a seek.
+         */
+        private OggParser parser;
+
+        /**
+         * What the accessors return.
+         */
+        private View view;
+
+        /**
+         * The filter trimming the packets read after a seek, or {@code null}.
+         */
+        private SeekFilter filter;
+
+        /**
+         * The tracks of the links before the one the last seek by reading targeted, whose packets are
+         * dropped.
+         */
+        private Set<Integer> passedTracks = Set.of();
+
+        /**
+         * The target of the last seek by reading while no link that starts after it was met, or {@link Long#MIN_VALUE};
+         * a later link that starts at or before it moves the seek into that link.
+         */
+        private long readingTarget = Long.MIN_VALUE;
+
+        /**
+         * The latest end, in microseconds, of a timestamped packet the parser produced, or
+         * {@link Long#MIN_VALUE}; tracked only for a source that seeks by reading.
+         */
+        private long producedMicros = Long.MIN_VALUE;
+
+        @Override
+        public void copyFrom(State from) {
+            parser = from.parser;
+            view = from.view;
+            filter = from.filter;
+            passedTracks = from.passedTracks;
+            readingTarget = from.readingTarget;
+            producedMicros = from.producedMicros;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The tracks, in stream order: those described at construction, then those of later links in the order
      * {@link #read()} met them.
      */
     private final List<Track> trackList;
-
-    /**
-     * The unmodifiable snapshot of {@link #trackList} that {@link #tracks()} returns.
-     */
-    private List<Track> tracks;
 
     /**
      * The identifiers of {@link #tracks}.
@@ -244,6 +291,24 @@ public final class OggDemuxer implements Demuxer {
      * The tags of every track, by identifier.
      */
     private final Map<Integer, Map<String, String>> trackTags;
+
+    /**
+     * What the accessors return, with the links described so far. A read that describes a link and is then interrupted
+     * goes on from there when it is made again, so {@link State#view} follows only when the call ends.
+     */
+    private View described;
+
+    /**
+     * What the demuxer shows of the links it described.
+     *
+     * @param tracks    the tracks, in container order
+     * @param links     the links, in file order
+     * @param chapters  the chapters of every link
+     * @param trackTags the tags of each track, by its identifier
+     */
+    private record View(List<Track> tracks, List<OggLink> links, List<Chapter> chapters,
+                        Map<Integer, Map<String, String>> trackTags) {
+    }
 
     /**
      * The metadata of the first link.
@@ -288,11 +353,6 @@ public final class OggDemuxer implements Demuxer {
     private final long[] linkDurations;
 
     /**
-     * The public description of {@link #spans}, unmodifiable.
-     */
-    private List<OggLink> links;
-
-    /**
      * The start of every link in microseconds, indexed by link, grown by {@link #linkStarted} as later links begin.
      */
     private long[] linkStarts;
@@ -301,11 +361,6 @@ public final class OggDemuxer implements Demuxer {
      * The numbering every parser applies to the described links.
      */
     private final OggParser.Plan plan;
-
-    /**
-     * The chapters of every link, on the presentation timeline; unmodifiable.
-     */
-    private List<Chapter> chapters;
 
     /**
      * The pictures of the first link.
@@ -321,29 +376,6 @@ public final class OggDemuxer implements Demuxer {
      * The number of valid entries in {@link #trustedPages}.
      */
     private int trustedCount;
-
-    /**
-     * The filter trimming the packets read after a seek, or {@code null}.
-     */
-    private SeekFilter filter;
-
-    /**
-     * The tracks of the links before the one the last seek by reading targeted, whose packets are
-     * dropped.
-     */
-    private Set<Integer> passedTracks = Set.of();
-
-    /**
-     * The target of the last seek by reading while no link that starts after it was met, or {@link Long#MIN_VALUE};
-     * a later link that starts at or before it moves the seek into that link.
-     */
-    private long readingTarget = Long.MIN_VALUE;
-
-    /**
-     * The latest end, in microseconds, of a timestamped packet the parser produced, or
-     * {@link Long#MIN_VALUE}; tracked only for a source that seeks by reading.
-     */
-    private long producedMicros = Long.MIN_VALUE;
 
     /**
      * Holds a described link and where it lies in the file.
@@ -412,23 +444,23 @@ public final class OggDemuxer implements Demuxer {
             cache = new CachingSource(source, Math.min(MAX_CACHED_BYTES, limits.maxBytes()));
             source = cache;
         }
-        this.parser = new OggParser(source, limits, false);
-        while (!linkReady(parser) && parser.position() < MAX_HEADER_BYTES && parser.pump()) {
+        state.parser = new OggParser(source, limits, false);
+        while (!linkReady(state.parser) && state.parser.position() < MAX_HEADER_BYTES && state.parser.pump()) {
             // the headers of the first link are consumed as the pages arrive
         }
-        if (parser.streams.isEmpty()) {
+        if (state.parser.streams.isEmpty()) {
             throw new MediaException.Malformed("no Ogg logical stream found");
         }
         if (cache != null) {
-            cache.start(parser.position());
+            cache.start(state.parser.position());
         }
-        for (var stream : parser.streams) {
+        for (var stream : state.parser.streams) {
             if (stream.link == 0 && stream.mapping != null && !stream.headersDone) {
                 throw new MediaException.Malformed("incomplete headers in Ogg logical stream " + stream.index);
             }
         }
         var size = source.size();
-        var firstLink = parser.link(0);
+        var firstLink = state.parser.link(0);
         var found = new ArrayList<Span>();
         var reachable = ForwardOnlySource.isCheapToReach(source, size);
         if (size >= 0 && size <= MAX_SCANNED_BYTES && reachable) {
@@ -530,21 +562,22 @@ public final class OggDemuxer implements Demuxer {
         if (!known) {
             Arrays.fill(linkDurations, -1);
         }
-        parser.setPlan(plan);
-        parser.setLinkStarts(starts);
-        parser.observeLinks(this::linkStarted);
+        state.parser.setPlan(plan);
+        state.parser.setLinkStarts(starts);
+        state.parser.observeLinks(this::linkStarted);
         if (trustedPages != null) {
-            parser.trustPages(trustedPages, trustedCount);
+            state.parser.trustPages(trustedPages, trustedCount);
         }
         this.spans = spans;
-        this.links = List.copyOf(described);
+        var links = List.copyOf(described);
         this.trackList = result;
-        this.tracks = List.copyOf(result);
+        var tracks = List.copyOf(result);
         this.trackIds = ids;
         this.timeBases = bases;
         this.trackTags = tags;
         this.metadata = links.getFirst().metadata();
-        this.chapters = List.copyOf(allChapters);
+        this.described = new View(tracks, links, List.copyOf(allChapters), Map.copyOf(tags));
+        state.view = this.described;
         this.pictures = links.getFirst().pictures();
         this.input = source;
         this.size = size;
@@ -662,7 +695,7 @@ public final class OggDemuxer implements Demuxer {
      *         construction or its headers are incomplete
      */
     private boolean describeLate(int trackId) {
-        var stream = parser.stream(trackId);
+        var stream = state.parser.stream(trackId);
         if (stream == null || stream.link < describedLinks || stream.mapping == null || !stream.headersDone) {
             return false;
         }
@@ -686,7 +719,6 @@ public final class OggDemuxer implements Demuxer {
         linkTracks.add(track);
         spans.set(position, spans.get(position).with(start, List.copyOf(linkTracks)));
         trackList.add(track);
-        tracks = List.copyOf(trackList);
         trackIds.add(track.id());
         timeBases.put(track.id(), track.timeBase());
         trackTags.put(track.id(), Collections.unmodifiableMap(stream.trackTags()));
@@ -699,37 +731,37 @@ public final class OggDemuxer implements Demuxer {
         for (var described : linkTracks) {
             ids.add(described.id());
         }
-        var described = new ArrayList<>(links);
+        var links = new ArrayList<>(this.described.links());
         var entry = new OggLink(start, -1, ids, owner.metadata(), linkChapters, owner.annotations.pictures());
         if (fresh) {
-            described.add(entry);
+            links.add(entry);
         } else {
-            described.set(position, entry);
+            links.set(position, entry);
         }
-        links = List.copyOf(described);
         var allChapters = new ArrayList<Chapter>();
         for (var link : links) {
             allChapters.addAll(link.chapters());
         }
-        chapters = List.copyOf(allChapters);
-        if (fresh && readingTarget != Long.MIN_VALUE && start <= readingTarget) {
-            var passed = new HashSet<>(passedTracks);
+        described = new View(List.copyOf(trackList), List.copyOf(links), List.copyOf(allChapters),
+                Map.copyOf(trackTags));
+        if (fresh && state.readingTarget != Long.MIN_VALUE && start <= state.readingTarget) {
+            var passed = new HashSet<>(state.passedTracks);
             for (var index = 0; index < position; index++) {
                 for (var earlier : spans.get(index).tracks()) {
                     passed.add(earlier.id());
                 }
             }
-            passedTracks = passed;
-            filter = new SeekFilter(List.of(track), readingTarget);
+            state.passedTracks = passed;
+            state.filter = new SeekFilter(List.of(track), state.readingTarget);
         } else {
             if (fresh) {
-                readingTarget = Long.MIN_VALUE;
+                state.readingTarget = Long.MIN_VALUE;
             }
-            if (filter != null) {
-                filter.addTrack(track);
-            } else if (readingTarget != Long.MIN_VALUE) {
+            if (state.filter != null) {
+                state.filter.addTrack(track);
+            } else if (state.readingTarget != Long.MIN_VALUE) {
                 // a stream of the link the seek moved into whose first page follows the end of the filter
-                filter = new SeekFilter(List.of(track), readingTarget);
+                state.filter = new SeekFilter(List.of(track), state.readingTarget);
             }
         }
         return true;
@@ -973,15 +1005,15 @@ public final class OggDemuxer implements Demuxer {
      *         way, or {@code null} when the file must be scanned
      */
     private Tail settledTail(MediaSource source, long size) throws IOException, InterruptedException {
-        if (parser.link != 0) {
+        if (state.parser.link != 0) {
             return null;
         }
-        if (parser.exhausted) {
+        if (state.parser.exhausted) {
             return new Tail(Map.of(), new long[0], 0);
         }
         var serials = new HashSet<Integer>();
         var wanted = new HashSet<Integer>();
-        for (var stream : parser.streams) {
+        for (var stream : state.parser.streams) {
             var mapping = stream.mapping;
             if (mapping == null || !stream.headersDone || mapping.timestamped() && !stream.anchored
                     || !serials.add(stream.serial)) {
@@ -991,7 +1023,7 @@ public final class OggDemuxer implements Demuxer {
                 wanted.add(stream.serial);
             }
         }
-        return tail(source, size, parser.position(), serials, wanted, true);
+        return tail(source, size, state.parser.position(), serials, wanted, true);
     }
 
     /**
@@ -1076,7 +1108,7 @@ public final class OggDemuxer implements Demuxer {
 
     @Override
     public List<Track> tracks() {
-        return tracks;
+        return state.view.tracks();
     }
 
     @Override
@@ -1093,7 +1125,7 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public Map<String, String> trackMetadata(int trackId) {
-        return trackTags.getOrDefault(trackId, Map.of());
+        return state.view.trackTags().getOrDefault(trackId, Map.of());
     }
 
     @Override
@@ -1103,7 +1135,7 @@ public final class OggDemuxer implements Demuxer {
 
     @Override
     public List<Chapter> chapters() {
-        return chapters;
+        return state.view.chapters();
     }
 
     @Override
@@ -1122,7 +1154,7 @@ public final class OggDemuxer implements Demuxer {
      * @return the links; unmodifiable and never empty
      */
     public List<OggLink> links() {
-        return links;
+        return state.view.links();
     }
 
     /**
@@ -1137,30 +1169,39 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readNextPacket);
+        return calls.call(this::readNextPacket);
     }
 
     private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
+        try {
+            return nextFilteredPacket();
+        } finally {
+            state.view = described;
+        }
+    }
+
+    private Packet nextFilteredPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
-            if (filter != null) {
-                var packet = filter.poll();
+            if (state.filter != null) {
+                var packet = state.filter.poll();
                 if (packet != null) {
                     return packet;
                 }
-                if (filter.isTransparent()) {
-                    filter = null;
+                if (state.filter.isTransparent()) {
+                    state.filter = null;
                 }
             }
             // reading may describe a later link, which can start a filter for a seek by reading
             var next = nextPacket();
-            if (filter == null) {
+            if (state.filter == null) {
                 return next;
             }
             if (next == null) {
-                filter.finish();
+                state.filter.finish();
             } else {
-                filter.offer(next);
+                state.filter.offer(next);
             }
+            calls.progress();
         }
     }
 
@@ -1172,24 +1213,27 @@ public final class OggDemuxer implements Demuxer {
     private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded, InterruptedException {
         while (true) {
-            var packet = parser.output.poll();
+            var packet = state.parser.output.poll();
             if (packet != null) {
                 if (!trackIds.contains(packet.trackId()) && !describeLate(packet.trackId())) {
                     continue;
                 }
                 if (seeksByReading() && packet.pts() != Packet.NO_TIMESTAMP) {
                     var end = packet.pts() + Math.max(0, packet.duration());
-                    producedMicros = Math.max(producedMicros, timeBases.get(packet.trackId()).toMicros(end));
+                    state.producedMicros = Math.max(state.producedMicros,
+                            timeBases.get(packet.trackId()).toMicros(end));
                 }
-                if (!passedTracks.contains(packet.trackId())) {
+                if (!state.passedTracks.contains(packet.trackId())) {
                     return packet;
                 }
                 continue;
             }
-            if (!parser.pump() && parser.output.isEmpty()) {
+            if (!state.parser.pump() && state.parser.output.isEmpty()) {
                 return null;
             }
-            ForwardOnlySource.release(input, parser.position());
+            // the packets of the page wait in the parser: an interrupted call goes on from them
+            calls.release(input, state.parser.position());
+            calls.progress();
         }
     }
 
@@ -1245,7 +1289,7 @@ public final class OggDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -1256,7 +1300,7 @@ public final class OggDemuxer implements Demuxer {
             seekByReading(micros);
             return;
         }
-        readingTarget = Long.MIN_VALUE;
+        state.readingTarget = Long.MIN_VALUE;
         var span = spans.get(linkAt(micros, describedLinks));
         var position = span.end();
         var located = false;
@@ -1284,9 +1328,9 @@ public final class OggDemuxer implements Demuxer {
         if (position > span.link().dataStart) {
             replacement.reposition(position);
         }
-        parser = replacement;
-        filter = new SeekFilter(span.tracks(), micros);
-        passedTracks = Set.of();
+        state.parser = replacement;
+        state.filter = new SeekFilter(span.tracks(), micros);
+        state.passedTracks = Set.of();
     }
 
     /**
@@ -1297,18 +1341,18 @@ public final class OggDemuxer implements Demuxer {
      *                                    the end of the packets read
      */
     private void seekByReading(long micros) throws MediaException.Unsupported.Feature {
-        if (forwardOnly && producedMicros != Long.MIN_VALUE && hasKeyFrameVideo()) {
+        if (forwardOnly && state.producedMicros != Long.MIN_VALUE && hasKeyFrameVideo()) {
             throw new MediaException.Unsupported.Feature("seek",
                     "an Ogg stream with Theora or VP8 video that is read once"
                     + " cannot seek after a packet was read");
         }
-        if (micros < producedMicros) {
+        if (micros < state.producedMicros) {
             if (forwardOnly) {
                 throw new MediaException.Unsupported.Feature("seek",
                         "an Ogg stream that is read once cannot seek backward");
             }
-            parser = newParser(spans.getFirst());
-            producedMicros = Long.MIN_VALUE;
+            state.parser = newParser(spans.getFirst());
+            state.producedMicros = Long.MIN_VALUE;
         }
         var index = linkAt(micros, spans.size());
         var kept = new ArrayList<Track>();
@@ -1322,9 +1366,9 @@ public final class OggDemuxer implements Demuxer {
                 }
             }
         }
-        filter = new SeekFilter(kept, micros);
-        passedTracks = passed;
-        readingTarget = micros;
+        state.filter = new SeekFilter(kept, micros);
+        state.passedTracks = passed;
+        state.readingTarget = micros;
     }
 
     /**

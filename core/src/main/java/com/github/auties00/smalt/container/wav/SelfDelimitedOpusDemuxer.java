@@ -9,6 +9,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -106,54 +108,83 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     private final byte[] header = new byte[MAX_HEADER];
 
     /**
-     * The index of every sixteenth packet, or {@code null} before the walk.
+     * What changes while the demuxer reads.
      */
-    private SeekIndex index;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of every sixteenth packet, or {@code null} before the walk.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of samples of every packet, counted by the walk, or {@code -1} before it.
+         */
+        private long walkedSamples = -1;
+
+        /**
+         * The offset of the next packet.
+         */
+        private long position;
+
+        /**
+         * The timestamp of the next packet.
+         */
+        private long timestamp;
+
+        /**
+         * The timestamp before which packets are dropped after a seek.
+         */
+        private long skipBefore = Long.MIN_VALUE;
+
+        /**
+         * The length of the packet {@link #parse} parsed, in the self-delimiting framing.
+         */
+        private int storedLength;
+
+        /**
+         * The length of the packet {@link #parse} parsed, in the standard framing.
+         */
+        private int standardLength;
+
+        /**
+         * The index of the self-delimiting length field the standard framing drops.
+         */
+        private int droppedAt;
+
+        /**
+         * The size of the dropped length field, 1 or 2.
+         */
+        private int droppedSize;
+
+        /**
+         * The number of samples of the packet {@link #parse} parsed.
+         */
+        private int samples;
+
+        @Override
+        public void copyFrom(State from) {
+            index = from.index;
+            walkedSamples = from.walkedSamples;
+            position = from.position;
+            timestamp = from.timestamp;
+            skipBefore = from.skipBefore;
+            storedLength = from.storedLength;
+            standardLength = from.standardLength;
+            droppedAt = from.droppedAt;
+            droppedSize = from.droppedSize;
+            samples = from.samples;
+        }
+    }
 
     /**
-     * The number of samples of every packet, counted by the walk, or {@code -1} before it.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private long walkedSamples = -1;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The offset of the next packet.
+     * The state {@link #calls} saves.
      */
-    private long position;
-
-    /**
-     * The timestamp of the next packet.
-     */
-    private long timestamp;
-
-    /**
-     * The timestamp before which packets are dropped after a seek.
-     */
-    private long skipBefore = Long.MIN_VALUE;
-
-    /**
-     * The length of the packet {@link #parse} parsed, in the self-delimiting framing.
-     */
-    private int storedLength;
-
-    /**
-     * The length of the packet {@link #parse} parsed, in the standard framing.
-     */
-    private int standardLength;
-
-    /**
-     * The index of the self-delimiting length field the standard framing drops.
-     */
-    private int droppedAt;
-
-    /**
-     * The size of the dropped length field, 1 or 2.
-     */
-    private int droppedSize;
-
-    /**
-     * The number of samples of the packet {@link #parse} parsed.
-     */
-    private int samples;
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over the packets of a data chunk.
@@ -202,14 +233,14 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
         this.track = AudioTrack.builder()
                 .codec(Codec.OPUS)
                 .timeBase(Rational.timeBaseOf(48_000))
-                .duration(walkedSamples < 0 ? -1 : Math.max(0, walkedSamples - preSkip))
+                .duration(state.walkedSamples < 0 ? -1 : Math.max(0, state.walkedSamples - preSkip))
                 .codecConfig(head)
                 .sampleRate(48_000)
                 .layout(ChannelLayout.defaultFor(config.channels()))
                 .build();
         this.tracks = List.of(track);
-        this.position = dataStart;
-        this.timestamp = -preSkip;
+        state.position = dataStart;
+        state.timestamp = -preSkip;
     }
 
     /**
@@ -261,9 +292,9 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                 }
                 var frame = field & 0xFFFF;
                 frames = code == 0 ? 1 : 2;
-                droppedAt = 1;
-                droppedSize = field >>> 16;
-                position = 1 + droppedSize;
+                state.droppedAt = 1;
+                state.droppedSize = field >>> 16;
+                position = 1 + state.droppedSize;
                 body = (long) frame * frames;
                 checkFrame(frame);
             }
@@ -274,9 +305,9 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                     return false;
                 }
                 frames = 2;
-                droppedAt = 1 + (first >>> 16);
-                droppedSize = second >>> 16;
-                position = droppedAt + droppedSize;
+                state.droppedAt = 1 + (first >>> 16);
+                state.droppedSize = second >>> 16;
+                position = state.droppedAt + state.droppedSize;
                 checkFrame(first & 0xFFFF);
                 checkFrame(second & 0xFFFF);
                 body = (first & 0xFFFF) + (second & 0xFFFF);
@@ -314,10 +345,10 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                         return false;
                     }
                     checkFrame(field & 0xFFFF);
-                    droppedAt = position;
-                    droppedSize = field >>> 16;
+                    state.droppedAt = position;
+                    state.droppedSize = field >>> 16;
                     body += (long) (field & 0xFFFF) * frames;
-                    position += droppedSize;
+                    position += state.droppedSize;
                 } else {
                     for (var frame = 0; frame < frames; frame++) {
                         var field = length(position, available);
@@ -326,8 +357,8 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                         }
                         checkFrame(field & 0xFFFF);
                         if (frame == frames - 1) {
-                            droppedAt = position;
-                            droppedSize = field >>> 16;
+                            state.droppedAt = position;
+                            state.droppedSize = field >>> 16;
                         }
                         body += field & 0xFFFF;
                         position += field >>> 16;
@@ -343,9 +374,9 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
         if (total > dataEnd - at) {
             return false;
         }
-        storedLength = (int) total;
-        standardLength = storedLength - droppedSize;
-        samples = duration;
+        state.storedLength = (int) total;
+        state.standardLength = state.storedLength - state.droppedSize;
+        state.samples = duration;
         return true;
     }
 
@@ -391,15 +422,15 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
                 if (count % 16 == 0) {
                     walkIndex.add(time, at, 0, 0);
                 }
-                time += samples;
-                at += storedLength;
+                time += state.samples;
+                at += state.storedLength;
                 count++;
             }
         } catch (MediaException.Malformed | EOFException exception) {
             // the packets before the damage stay readable; read() reports it when it gets there
         }
-        index = walkIndex;
-        walkedSamples = time + preSkip;
+        state.index = walkIndex;
+        state.walkedSamples = time + preSkip;
     }
 
     @Override
@@ -442,40 +473,49 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("Opus in a WAVE file of unknown size cannot seek");
         }
-        if (index == null) {
+        if (state.index == null) {
             walk();
         }
         var target = micros <= 0 ? -preSkip : micros / 1_000_000 * 48_000 + micros % 1_000_000 * 48_000 / 1_000_000;
-        var entry = index.size() == 0 ? -1 : Math.max(0, index.floor(target));
+        var entry = state.index.size() == 0 ? -1 : Math.max(0, state.index.floor(target));
         if (entry < 0) {
-            position = dataEnd;
-            timestamp = walkedSamples - preSkip;
+            state.position = dataEnd;
+            state.timestamp = state.walkedSamples - preSkip;
         } else {
-            position = index.offset(entry);
-            timestamp = index.timestamp(entry);
+            state.position = state.index.offset(entry);
+            state.timestamp = state.index.timestamp(entry);
         }
-        skipBefore = target;
+        state.skipBefore = target;
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
-        while (position < dataEnd && parse(position)) {
-            var at = position;
-            var time = timestamp;
-            position += storedLength;
-            timestamp += samples;
-            if (time + samples <= skipBefore) {
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException.Malformed, InterruptedException {
+        while (state.position < dataEnd && parse(state.position)) {
+            var at = state.position;
+            var time = state.timestamp;
+            state.position += state.storedLength;
+            state.timestamp += state.samples;
+            if (time + state.samples <= state.skipBefore) {
                 continue;
             }
-            var data = new byte[standardLength];
-            cache.readUpTo(at, data, 0, droppedAt);
-            cache.readUpTo(at + droppedAt + droppedSize, data, droppedAt, standardLength - droppedAt);
-            ForwardOnlySource.release(source, position);
-            return new Packet(track.id(), data, time, time, samples, true);
+            var data = new byte[state.standardLength];
+            cache.readUpTo(at, data, 0, state.droppedAt);
+            cache.readUpTo(at + state.droppedAt + state.droppedSize, data, state.droppedAt,
+                    state.standardLength - state.droppedAt);
+            calls.release(source, state.position);
+            return new Packet(track.id(), data, time, time, state.samples, true);
         }
         return null;
     }

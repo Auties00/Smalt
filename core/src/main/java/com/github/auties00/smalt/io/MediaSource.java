@@ -12,7 +12,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 
 /**
@@ -31,6 +30,12 @@ import java.util.Objects;
  * {@link InterruptedException}: an implementation over an interruptible channel reports a
  * {@link java.nio.channels.ClosedByInterruptException} as {@link InterruptedException}, so callers meet one
  * representation of an interrupt. {@link #close()} must be idempotent.
+ *
+ * <p>An interrupted read can be made again: every Smalt reader repeats, with the same position, the read that an
+ * interrupt ended, and expects the bytes a run without the interrupt gives. What the interrupted read stored in the
+ * buffer is undefined. A source that consumes its input, such as one over a stream, therefore keeps the bytes it had
+ * taken when the interrupt came. The sources this interface creates do so, but for {@link #of(SeekableByteChannel)},
+ * whose channel the JDK closes.
  */
 public interface MediaSource extends AutoCloseable {
     /**
@@ -278,12 +283,16 @@ public interface MediaSource extends AutoCloseable {
      * method is called. Reads through a {@link FileChannel} use its native positional reads;
      * reads through any other channel are serialized because they must move its position.
      *
+     * <p>The JDK closes an interruptible channel, such as a {@link FileChannel}, when a thread is interrupted in it. A
+     * read that ends with {@link InterruptedException} then closed the channel, and every later read throws
+     * {@link java.nio.channels.ClosedChannelException}; {@link #of(Path)} has no such limit.
+     *
      * @param channel the channel to read
      * @return a source over {@code channel}
      * @throws IOException if the channel size cannot be read
      */
     static MediaSource of(SeekableByteChannel channel) throws IOException {
-        return new ChannelMediaSource(channel, false);
+        return new ChannelMediaSource(channel);
     }
 
     /**
@@ -352,24 +361,16 @@ public interface MediaSource extends AutoCloseable {
     /**
      * Creates a source over the file at {@code path}.
      *
-     * <p>The returned source owns the file handle and closes it in {@link #close()}.
+     * <p>The returned source owns the file handle and closes it in {@link #close()}. When an interrupt ends a read, the
+     * next read opens the file again; it throws {@link IOException} if the path then names another file, as far as the
+     * size and the {@linkplain java.nio.file.attribute.BasicFileAttributes#fileKey() key} the file system gives it
+     * tell.
      *
      * @param path the file to open
      * @return a source over the file
      * @throws IOException if the file cannot be opened or sized
      */
     static MediaSource of(Path path) throws IOException {
-        Objects.requireNonNull(path, "path");
-        var channel = FileChannel.open(path, StandardOpenOption.READ);
-        try {
-            return new ChannelMediaSource(channel, true);
-        } catch (Throwable exception) {
-            try {
-                channel.close();
-            } catch (IOException closeFailure) {
-                exception.addSuppressed(closeFailure);
-            }
-            throw exception;
-        }
+        return new PathMediaSource(path);
     }
 }

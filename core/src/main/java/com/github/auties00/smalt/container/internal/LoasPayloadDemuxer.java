@@ -9,6 +9,8 @@ import com.github.auties00.smalt.internal.bits.MsbBitReader;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -139,60 +141,90 @@ public final class LoasPayloadDemuxer implements Demuxer {
     private final List<Latm.Config> configs = new ArrayList<>();
 
     /**
-     * The index of every sixteenth frame with the index of its configuration in {@link #configs}, or
-     * {@code null} before the walk.
+     * What changes while the demuxer reads.
      */
-    private SeekIndex index;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of every sixteenth frame with the index of its configuration in {@link #configs}, or
+         * {@code null} before the walk.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of samples the walk counted, or {@code -1}.
+         */
+        private long walkedSamples = -1;
+
+        /**
+         * The offset of the next frame.
+         */
+        private long position;
+
+        /**
+         * The timestamp of the next packet.
+         */
+        private long timestamp;
+
+        /**
+         * The remainder of converting durations at another core rate, in units of one over that rate times the track's.
+         */
+        private long remainder;
+
+        /**
+         * The configuration in force, or {@code null} before the first.
+         */
+        private Latm.Config config;
+
+        /**
+         * The {@code AudioSpecificConfig} the track or the last announced configuration carries.
+         */
+        private byte[] reported;
+
+        /**
+         * The configuration to announce with the next packet, or {@code null}.
+         */
+        private Latm.Config pending;
+
+        /**
+         * The payloads of the current frame.
+         */
+        private byte[][] payloads = NO_PAYLOADS;
+
+        /**
+         * The index of the next payload of the current frame to return.
+         */
+        private int payloadIndex;
+
+        /**
+         * The timestamp before which packets are dropped after a seek.
+         */
+        private long skipBefore = Long.MIN_VALUE;
+
+        @Override
+        public void copyFrom(State from) {
+            index = from.index;
+            walkedSamples = from.walkedSamples;
+            position = from.position;
+            timestamp = from.timestamp;
+            remainder = from.remainder;
+            config = from.config;
+            reported = from.reported;
+            pending = from.pending;
+            payloads = from.payloads;
+            payloadIndex = from.payloadIndex;
+            skipBefore = from.skipBefore;
+        }
+    }
 
     /**
-     * The number of samples the walk counted, or {@code -1}.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private long walkedSamples = -1;
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The offset of the next frame.
+     * The state {@link #calls} saves.
      */
-    private long position;
-
-    /**
-     * The timestamp of the next packet.
-     */
-    private long timestamp;
-
-    /**
-     * The remainder of converting durations at another core rate, in units of one over that rate times the track's.
-     */
-    private long remainder;
-
-    /**
-     * The configuration in force, or {@code null} before the first.
-     */
-    private Latm.Config config;
-
-    /**
-     * The {@code AudioSpecificConfig} the track or the last announced configuration carries.
-     */
-    private byte[] reported;
-
-    /**
-     * The configuration to announce with the next packet, or {@code null}.
-     */
-    private Latm.Config pending;
-
-    /**
-     * The payloads of the current frame.
-     */
-    private byte[][] payloads = NO_PAYLOADS;
-
-    /**
-     * The index of the next payload of the current frame to return.
-     */
-    private int payloadIndex;
-
-    /**
-     * The timestamp before which packets are dropped after a seek.
-     */
-    private long skipBefore = Long.MIN_VALUE;
+    private final State state = calls.state();
 
     /**
      * Constructs a demuxer over the frames of a range of a source.
@@ -219,31 +251,32 @@ public final class LoasPayloadDemuxer implements Demuxer {
         if (first < 0) {
             throw new MediaException.Malformed("no LOAS frame found");
         }
-        this.position = first;
-        while (config == null || payloads.length == 0) {
-            if (position - first > MAX_LEADING || !nextFrame()) {
+        state.position = first;
+        while (state.config == null || state.payloads.length == 0) {
+            if (state.position - first > MAX_LEADING || !nextFrame()) {
                 throw new MediaException.Malformed("LOAS stream without a supported StreamMuxConfig");
             }
         }
-        var layout = config.codec() != Codec.AAC ? ChannelLayout.MONO : AudioConfigs.aacLayout(config.channels());
-        var count = layout != null ? layout.channels() : config.declaredChannels();
+        var layout = state.config.codec() != Codec.AAC ? ChannelLayout.MONO
+                : AudioConfigs.aacLayout(state.config.channels());
+        var count = layout != null ? layout.channels() : state.config.declaredChannels();
         LimitChecks.checkChannels(limits, count);
-        this.trackRate = config.coreRate();
-        this.baseConfig = config.audioSpecificConfig();
+        this.trackRate = state.config.coreRate();
+        this.baseConfig = state.config.audioSpecificConfig();
         var described = AudioTrack.builder()
-                .codec(config.codec())
+                .codec(state.config.codec())
                 .timeBase(Rational.timeBaseOf(trackRate))
-                .codecConfig(config.audioSpecificConfig())
+                .codecConfig(state.config.audioSpecificConfig())
                 .sampleRate(trackRate)
                 .layout(layout)
                 .build();
-        if (config.codec() == Codec.AAC) {
-            described = AacExtensions.refine(described, payloads[0]);
+        if (state.config.codec() == Codec.AAC) {
+            described = AacExtensions.refine(described, state.payloads[0]);
         }
         var size = this.dataEnd - dataStart;
         if (dataEnd >= 0 && size <= MAX_WALK && ForwardOnlySource.isCheapToReach(source, dataEnd)) {
             walk(first);
-            described = described.toBuilder().duration(walkedSamples).build();
+            described = described.toBuilder().duration(state.walkedSamples).build();
         }
         this.track = described;
         this.tracks = List.of(track);
@@ -258,14 +291,14 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @param current the configuration in force there, or {@code null}
      */
     private void restart(long at, long time, Latm.Config current) {
-        position = at;
-        timestamp = time;
-        remainder = 0;
-        config = current;
-        reported = baseConfig;
-        pending = current != null && !Arrays.equals(current.audioSpecificConfig(), baseConfig) ? current : null;
-        payloads = NO_PAYLOADS;
-        payloadIndex = 0;
+        state.position = at;
+        state.timestamp = time;
+        state.remainder = 0;
+        state.config = current;
+        state.reported = baseConfig;
+        state.pending = current != null && !Arrays.equals(current.audioSpecificConfig(), baseConfig) ? current : null;
+        state.payloads = NO_PAYLOADS;
+        state.payloadIndex = 0;
     }
 
     /**
@@ -315,24 +348,24 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @return {@code false} at the end of the data
      */
     private boolean nextFrame() throws IOException, InterruptedException {
-        payloads = NO_PAYLOADS;
-        payloadIndex = 0;
-        var length = frameAt(position, false);
+        state.payloads = NO_PAYLOADS;
+        state.payloadIndex = 0;
+        var length = frameAt(state.position, false);
         if (length < 0) {
-            var found = findFrame(position + 1, MAX_LEADING);
+            var found = findFrame(state.position + 1, MAX_LEADING);
             if (found < 0) {
-                position = dataEnd;
+                state.position = dataEnd;
                 return false;
             }
-            position = found;
-            length = frameAt(position, false);
+            state.position = found;
+            length = frameAt(state.position, false);
         }
-        if (cache.readUpTo(position, frame, 0, length) < length) {
-            position = dataEnd;
+        if (cache.readUpTo(state.position, frame, 0, length) < length) {
+            state.position = dataEnd;
             return false;
         }
-        position += length;
-        ForwardOnlySource.release(source, position);
+        state.position += length;
+        calls.release(source, state.position);
         parse(length);
         return true;
     }
@@ -347,19 +380,19 @@ public final class LoasPayloadDemuxer implements Demuxer {
         bits.reset(frame, 3, length - 3);
         if (!bits.readFlag()) {
             var parsed = Latm.readStreamMuxConfig(bits);
-            if (parsed == null || (config != null && parsed.codec() != config.codec())) {
+            if (parsed == null || (state.config != null && parsed.codec() != state.config.codec())) {
                 return;
             }
-            if (reported != null && !Arrays.equals(parsed.audioSpecificConfig(), reported)) {
-                pending = parsed;
+            if (state.reported != null && !Arrays.equals(parsed.audioSpecificConfig(), state.reported)) {
+                state.pending = parsed;
             }
-            config = parsed;
-        } else if (config == null) {
+            state.config = parsed;
+        } else if (state.config == null) {
             return;
         }
-        var read = Latm.readPayloads(bits, config, length);
+        var read = Latm.readPayloads(bits, state.config, length);
         if (read != null) {
-            payloads = read;
+            state.payloads = read;
         }
     }
 
@@ -371,15 +404,15 @@ public final class LoasPayloadDemuxer implements Demuxer {
     private void walk(long first) throws IOException, InterruptedException {
         var walkIndex = new SeekIndex();
         configs.clear();
-        position = first;
-        config = null;
-        reported = baseConfig;
+        state.position = first;
+        state.config = null;
+        state.reported = baseConfig;
         var time = 0L;
         var frames = 0L;
         var carried = 0L;
         while (true) {
-            var at = position;
-            var before = config;
+            var at = state.position;
+            var before = state.config;
             if (!nextFrame()) {
                 break;
             }
@@ -387,18 +420,18 @@ public final class LoasPayloadDemuxer implements Demuxer {
                 walkIndex.add(time, at, configIndex(before), 0);
             }
             frames++;
-            if (config == null) {
+            if (state.config == null) {
                 continue;
             }
-            configIndex(config);
-            for (var unused = 0; unused < payloads.length; unused++) {
-                var scaled = (long) config.frameSamples() * trackRate + carried;
-                carried = scaled % config.coreRate();
-                time += scaled / config.coreRate();
+            configIndex(state.config);
+            for (var unused = 0; unused < state.payloads.length; unused++) {
+                var scaled = (long) state.config.frameSamples() * trackRate + carried;
+                carried = scaled % state.config.coreRate();
+                time += scaled / state.config.coreRate();
             }
         }
-        index = walkIndex;
-        walkedSamples = time;
+        state.index = walkIndex;
+        state.walkedSamples = time;
     }
 
     /**
@@ -462,54 +495,63 @@ public final class LoasPayloadDemuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public void seek(long micros) throws IOException, InterruptedException {
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("a LOAS stream of unknown size cannot seek");
         }
-        if (index == null) {
+        if (state.index == null) {
             walk(dataStart);
         }
         var target = micros <= 0 ? 0 : micros / 1_000_000 * trackRate + micros % 1_000_000 * trackRate / 1_000_000;
-        var entry = index.size() == 0 ? -1 : Math.max(0, index.floor(target));
+        var entry = state.index.size() == 0 ? -1 : Math.max(0, state.index.floor(target));
         if (entry < 0) {
-            restart(dataEnd, walkedSamples, null);
+            restart(dataEnd, state.walkedSamples, null);
         } else {
-            var state = index.state(entry);
-            restart(index.offset(entry), index.timestamp(entry), state < 0 ? null : configs.get(state));
+            var configured = state.index.state(entry);
+            restart(state.index.offset(entry), state.index.timestamp(entry),
+                    configured < 0 ? null : configs.get(configured));
         }
-        skipBefore = target;
+        state.skipBefore = target;
     }
 
     @Override
-    public Packet read() throws IOException, InterruptedException {
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, InterruptedException {
         while (true) {
-            while (payloadIndex < payloads.length) {
-                var payload = payloads[payloadIndex++];
-                var scaled = (long) config.frameSamples() * trackRate + remainder;
-                remainder = scaled % config.coreRate();
-                var samples = scaled / config.coreRate();
-                var time = timestamp;
-                timestamp += samples;
-                if (time + samples <= skipBefore) {
+            while (state.payloadIndex < state.payloads.length) {
+                var payload = state.payloads[state.payloadIndex++];
+                var scaled = (long) state.config.frameSamples() * trackRate + state.remainder;
+                state.remainder = scaled % state.config.coreRate();
+                var samples = scaled / state.config.coreRate();
+                var time = state.timestamp;
+                state.timestamp += samples;
+                if (time + samples <= state.skipBefore) {
                     continue;
                 }
                 var sideData = PacketSideData.NONE;
-                if (pending != null) {
-                    var announced = pending.codec() != Codec.AAC ? track.toBuilder()
-                            .codecConfig(pending.audioSpecificConfig())
-                            .sampleRate(pending.coreRate())
+                if (state.pending != null) {
+                    var announced = state.pending.codec() != Codec.AAC ? track.toBuilder()
+                            .codecConfig(state.pending.audioSpecificConfig())
+                            .sampleRate(state.pending.coreRate())
                             .build() : AacExtensions.refine(track.toBuilder()
-                            .codecConfig(pending.audioSpecificConfig())
-                            .sampleRate(pending.coreRate())
-                            .layout(AudioConfigs.aacLayout(pending.channels()))
+                            .codecConfig(state.pending.audioSpecificConfig())
+                            .sampleRate(state.pending.coreRate())
+                            .layout(AudioConfigs.aacLayout(state.pending.channels()))
                             .build(), payload);
                     sideData = PacketSideData.builder().newCodecConfig(announced.codecConfig().orElseThrow()).build();
-                    reported = pending.audioSpecificConfig();
-                    pending = null;
+                    state.reported = state.pending.audioSpecificConfig();
+                    state.pending = null;
                 }
                 return new Packet(track.id(), payload, time, time, samples, KEY, sideData);
             }
-            if (position >= dataEnd || !nextFrame()) {
+            if (state.position >= dataEnd || !nextFrame()) {
                 return null;
             }
         }

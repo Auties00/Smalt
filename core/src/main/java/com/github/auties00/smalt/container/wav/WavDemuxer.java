@@ -20,10 +20,11 @@ import com.github.auties00.smalt.container.internal.RawAacPayloadDemuxer;
 import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.PrefixedSource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SlicedSource;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.io.SourceReader;
@@ -257,8 +258,6 @@ public final class WavDemuxer implements Demuxer {
         PCM, ADPCM, ATRAC, MPEG, AC3, AAC, FLAC, AMR, OPUS, DTS, IEC61937, OPAQUE
     }
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source read.
      */
@@ -342,24 +341,46 @@ public final class WavDemuxer implements Demuxer {
     private final long sampleLimit;
 
     /**
-     * The offset of the next packet.
+     * What changes while the demuxer reads.
      */
-    private long position;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The offset of the next packet.
+         */
+        private long position;
+
+        /**
+         * The index of the first frame of the next packet.
+         */
+        private long frameIndex;
+
+        /**
+         * Whether the end of the sample data was reached.
+         */
+        private boolean finished;
+
+        @Override
+        public void copyFrom(State from) {
+            position = from.position;
+            frameIndex = from.frameIndex;
+            finished = from.finished;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The read-ahead window over the sample data, or {@code null} for coded audio.
      */
     private final ReadAheadCache data;
-
-    /**
-     * The index of the first frame of the next packet.
-     */
-    private long frameIndex;
-
-    /**
-     * Whether the end of the sample data was reached.
-     */
-    private boolean finished;
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -442,7 +463,7 @@ public final class WavDemuxer implements Demuxer {
         this.channels = header.channels;
         this.dataStart = header.dataStart;
         this.dataEnd = header.dataEnd;
-        this.position = dataStart;
+        state.position = dataStart;
         this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
         long frames;
         var skip = 0L;
@@ -1516,7 +1537,7 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public List<Chapter> chapters() throws IOException, InterruptedException {
-        return guard.call(this::readChapters);
+        return calls.call(this::readChapters);
     }
 
     private List<Chapter> readChapters() throws IOException, InterruptedException {
@@ -1530,7 +1551,7 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readDuration);
+        return calls.call(this::readDuration);
     }
 
     private long readDuration() throws IOException, MediaException, InterruptedException {
@@ -1566,7 +1587,7 @@ public final class WavDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -1581,9 +1602,9 @@ public final class WavDemuxer implements Demuxer {
         }
         var available = dataEnd >= 0 ? (dataEnd - dataStart) / frameSize : (Long.MAX_VALUE - dataStart) / frameSize;
         frame = Math.min(frame, Math.max(0, available));
-        frameIndex = frame;
-        position = dataStart + frame * frameSize;
-        finished = false;
+        state.frameIndex = frame;
+        state.position = dataStart + frame * frameSize;
+        state.finished = false;
     }
 
     /**
@@ -1609,9 +1630,9 @@ public final class WavDemuxer implements Demuxer {
                 start += wholeSamples;
             }
         }
-        position = offset;
-        frameIndex = start;
-        finished = dataEnd >= 0 && offset >= dataEnd || sampleLimit >= 0 && sample >= sampleLimit;
+        state.position = offset;
+        state.frameIndex = start;
+        state.finished = dataEnd >= 0 && offset >= dataEnd || sampleLimit >= 0 && sample >= sampleLimit;
     }
 
     /**
@@ -1652,7 +1673,7 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readNextPacket);
+        return calls.call(this::readNextPacket);
     }
 
     private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
@@ -1668,7 +1689,7 @@ public final class WavDemuxer implements Demuxer {
      * @return the packet, or {@code null} at the end of the samples
      */
     private Packet nextPacket() throws IOException, InterruptedException {
-        if (finished) {
+        if (state.finished) {
             return null;
         }
         if (unitSamples > 0) {
@@ -1676,28 +1697,29 @@ public final class WavDemuxer implements Demuxer {
         }
         var wanted = (long) packetFrames * frameSize;
         if (dataEnd >= 0) {
-            wanted = Math.min(wanted, opaque ? dataEnd - position : (dataEnd - position) / frameSize * frameSize);
+            wanted = Math.min(wanted, opaque ? dataEnd - state.position
+                    : (dataEnd - state.position) / frameSize * frameSize);
         }
         if (wanted <= 0) {
-            finished = true;
+            state.finished = true;
             return null;
         }
         var data = new byte[(int) wanted];
-        var done = this.data.readUpTo(position, data, 0, data.length);
+        var done = this.data.readUpTo(state.position, data, 0, data.length);
         // passed-through data keeps the partial block that may end it
         var whole = opaque ? done : done / frameSize * frameSize;
         if (whole < data.length || opaque && whole % frameSize != 0) {
-            finished = true;
+            state.finished = true;
             if (whole == 0) {
                 return null;
             }
             data = Arrays.copyOf(data, whole);
         }
         var frames = (whole + frameSize - 1) / frameSize;
-        var packet = new Packet(track.id(), data, frameIndex, frameIndex, frames, true);
-        position += whole;
-        frameIndex += frames;
-        ForwardOnlySource.release(source, position);
+        var packet = new Packet(track.id(), data, state.frameIndex, state.frameIndex, frames, true);
+        state.position += whole;
+        state.frameIndex += frames;
+        calls.release(source, state.position);
         return packet;
     }
 
@@ -1713,35 +1735,35 @@ public final class WavDemuxer implements Demuxer {
         }
         var wanted = (long) packetFrames * frameSize;
         if (dataEnd >= 0) {
-            wanted = Math.min(wanted, dataEnd - position);
+            wanted = Math.min(wanted, dataEnd - state.position);
         }
-        if (wanted <= 0 || sampleLimit >= 0 && frameIndex >= sampleLimit) {
-            finished = true;
+        if (wanted <= 0 || sampleLimit >= 0 && state.frameIndex >= sampleLimit) {
+            state.finished = true;
             return null;
         }
         var data = new byte[(int) wanted];
-        var done = this.data.readUpTo(position, data, 0, data.length);
+        var done = this.data.readUpTo(state.position, data, 0, data.length);
         var whole = done / frameSize * frameSize;
         var size = whole;
-        if (whole == 0 && (done < data.length || dataEnd >= 0 && position + done >= dataEnd)) {
+        if (whole == 0 && (done < data.length || dataEnd >= 0 && state.position + done >= dataEnd)) {
             size = AdpcmBlocks.tail(track.codec(), done, channels, codeSize);
-            finished = true;
+            state.finished = true;
         } else if (done < data.length && whole == done) {
-            finished = true;
+            state.finished = true;
         }
         if (size == 0) {
-            finished = true;
+            state.finished = true;
             return null;
         }
         if (size < data.length) {
             data = Arrays.copyOf(data, size);
         }
         var samples = AdpcmBlocks.samples(track.codec(), size, channels, codeSize);
-        var duration = sampleLimit >= 0 ? Math.min(samples, sampleLimit - frameIndex) : samples;
-        var packet = new Packet(track.id(), data, frameIndex, frameIndex, duration, true);
-        position += size;
-        frameIndex += samples;
-        ForwardOnlySource.release(source, position);
+        var duration = sampleLimit >= 0 ? Math.min(samples, sampleLimit - state.frameIndex) : samples;
+        var packet = new Packet(track.id(), data, state.frameIndex, state.frameIndex, duration, true);
+        state.position += size;
+        state.frameIndex += samples;
+        calls.release(source, state.position);
         return packet;
     }
 
@@ -1752,24 +1774,24 @@ public final class WavDemuxer implements Demuxer {
      * @return the packet, or {@code null} at the end of the samples
      */
     private Packet nextSuperframe() throws IOException, InterruptedException {
-        var wanted = dataEnd >= 0 ? Math.min(frameSize, dataEnd - position) : frameSize;
+        var wanted = dataEnd >= 0 ? Math.min(frameSize, dataEnd - state.position) : frameSize;
         if (wanted <= 0) {
-            finished = true;
+            state.finished = true;
             return null;
         }
         var data = new byte[(int) wanted];
-        var done = this.data.readUpTo(position, data, 0, data.length);
+        var done = this.data.readUpTo(state.position, data, 0, data.length);
         if (done < frameSize) {
-            finished = true;
+            state.finished = true;
             if (done == 0) {
                 return null;
             }
             data = Arrays.copyOf(data, done);
         }
-        var packet = new Packet(track.id(), data, frameIndex, frameIndex, unitSamples, true);
-        position += done;
-        frameIndex += unitSamples;
-        ForwardOnlySource.release(source, position);
+        var packet = new Packet(track.id(), data, state.frameIndex, state.frameIndex, unitSamples, true);
+        state.position += done;
+        state.frameIndex += unitSamples;
+        calls.release(source, state.position);
         return packet;
     }
 

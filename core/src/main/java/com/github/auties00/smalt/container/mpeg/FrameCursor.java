@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.mpeg;
 
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.internal.io.ArrayBacked;
 import com.github.auties00.smalt.io.MediaSource;
@@ -63,9 +64,60 @@ final class FrameCursor {
     private final long start;
 
     /**
-     * The offset of the end of the audio region, lowered when the source ends early.
+     * What changes while the cursor moves; the buffered bytes are a cache.
      */
-    private long end;
+    static final class Place implements ReaderState<Place> {
+        /**
+         * The offset where the next frame is expected.
+         */
+        private long position;
+
+        /**
+         * The header of the stream's current format, or {@code 0} before the first frame.
+         */
+        private int reference;
+
+        /**
+         * The size of free-format frames without padding, or {@code 0} when unknown.
+         */
+        private int freeFormatBytes;
+
+        /**
+         * The offset of the end of the audio region, lowered when the source ends early.
+         */
+        private long end;
+
+        /**
+         * The offset of the frame returned by the last successful {@link #next()}.
+         */
+        private long frameOffset;
+
+        /**
+         * The header of the frame returned by the last successful {@link #next()}.
+         */
+        private int frameHeader;
+
+        /**
+         * The size of the frame returned by the last successful {@link #next()}, padding included.
+         */
+        private int frameLength;
+
+        @Override
+        public void copyFrom(Place from) {
+            position = from.position;
+            reference = from.reference;
+            freeFormatBytes = from.freeFormatBytes;
+            end = from.end;
+            frameOffset = from.frameOffset;
+            frameHeader = from.frameHeader;
+            frameLength = from.frameLength;
+        }
+    }
+
+    /**
+     * The state of this cursor, which its owner saves.
+     */
+    private final Place place;
 
     /**
      * The window of buffered bytes, or the array of an in-memory source.
@@ -88,47 +140,19 @@ final class FrameCursor {
     private int windowLength;
 
     /**
-     * The offset where the next frame is expected.
-     */
-    private long position;
-
-    /**
-     * The header of the stream's current format, or {@code 0} before the first frame.
-     */
-    private int reference;
-
-    /**
-     * The size of free-format frames without padding, or {@code 0} when unknown.
-     */
-    private int freeFormatBytes;
-
-    /**
-     * The offset of the frame returned by the last successful {@link #next()}.
-     */
-    long frameOffset;
-
-    /**
-     * The header of the frame returned by the last successful {@link #next()}.
-     */
-    int frameHeader;
-
-    /**
-     * The size of the frame returned by the last successful {@link #next()}, padding included.
-     */
-    int frameLength;
-
-    /**
      * Constructs a cursor over the region {@code [start, end)}.
      *
      * @param source the input holding the frames
      * @param start the offset of the first byte of the region
      * @param end the offset of the end of the region, or {@link Long#MAX_VALUE} when unknown
+     * @param place the state to use, which this cursor sets to the start of the region
      */
-    FrameCursor(MediaSource source, long start, long end) {
+    FrameCursor(MediaSource source, long start, long end, Place place) {
+        this.place = place;
         this.source = source;
         this.start = start;
-        this.end = end;
-        this.position = start;
+        place.end = end;
+        place.position = start;
         var backing = ArrayBacked.of(source);
         if (backing != null) {
             this.window = backing.array();
@@ -151,7 +175,7 @@ final class FrameCursor {
      * @param other the cursor to copy
      */
     FrameCursor(FrameCursor other) {
-        this(other.source, other.start, other.end);
+        this(other.source, other.start, other.place.end, new Place());
         copyFrom(other);
     }
 
@@ -165,10 +189,10 @@ final class FrameCursor {
      * @param end the region end at that position
      */
     void restore(long position, int reference, int freeFormatBytes, long end) {
-        this.position = position;
-        this.reference = reference;
-        this.freeFormatBytes = freeFormatBytes;
-        this.end = end;
+        place.position = position;
+        place.reference = reference;
+        place.freeFormatBytes = freeFormatBytes;
+        place.end = end;
     }
 
     /**
@@ -178,13 +202,7 @@ final class FrameCursor {
      * @param other the cursor to copy, reading the same source and region
      */
     void copyFrom(FrameCursor other) {
-        this.position = other.position;
-        this.reference = other.reference;
-        this.freeFormatBytes = other.freeFormatBytes;
-        this.end = other.end;
-        this.frameOffset = other.frameOffset;
-        this.frameHeader = other.frameHeader;
-        this.frameLength = other.frameLength;
+        place.copyFrom(other.place);
         if (!direct) {
             System.arraycopy(other.window, 0, window, 0, other.windowLength);
             this.windowStart = other.windowStart;
@@ -193,17 +211,38 @@ final class FrameCursor {
     }
 
     /**
+     * {@return the offset of the current frame}
+     */
+    long frameOffset() {
+        return place.frameOffset;
+    }
+
+    /**
+     * {@return the header of the current frame}
+     */
+    int frameHeader() {
+        return place.frameHeader;
+    }
+
+    /**
+     * {@return the length of the current frame in bytes}
+     */
+    int frameLength() {
+        return place.frameLength;
+    }
+
+    /**
      * {@return the offset of the end of the region, possibly lowered after the source ended early}
      */
     long end() {
-        return end;
+        return place.end;
     }
 
     /**
      * {@return the offset where the next frame is expected}
      */
     long position() {
-        return position;
+        return place.position;
     }
 
     /**
@@ -213,21 +252,21 @@ final class FrameCursor {
      * @return the offset below which the source is not read again unless the cursor is restored to an earlier position
      */
     long lowestRead() {
-        return Math.max(start, position - LOOK_BEHIND);
+        return Math.max(start, place.position - LOOK_BEHIND);
     }
 
     /**
      * {@return the reference header, the header of the current format, or {@code 0} before the first frame}
      */
     int reference() {
-        return reference;
+        return place.reference;
     }
 
     /**
      * {@return the free-format frame size of the stream, without padding, or {@code 0} when unknown}
      */
     int freeFormatBytes() {
-        return freeFormatBytes;
+        return place.freeFormatBytes;
     }
 
     /**
@@ -238,7 +277,7 @@ final class FrameCursor {
      * @return {@code true} when every byte is inside the region and was read
      */
     private boolean ensure(long offset, int length) throws IOException, InterruptedException {
-        if (offset < start || offset + length > end) {
+        if (offset < start || offset + length > place.end) {
             return false;
         }
         if (offset >= windowStart && offset + length <= windowStart + windowLength) {
@@ -259,11 +298,11 @@ final class FrameCursor {
         }
         windowStart = reload;
         windowLength = keep;
-        var wanted = (int) Math.min(WINDOW, end - reload);
+        var wanted = (int) Math.min(WINDOW, place.end - reload);
         while (windowLength < wanted) {
             var read = source.read(reload + windowLength, window, windowLength, wanted - windowLength);
             if (read <= 0) {
-                end = reload + windowLength;
+                place.end = reload + windowLength;
                 break;
             }
             windowLength += read;
@@ -317,7 +356,7 @@ final class FrameCursor {
      * @return the size, or {@code 0} for a free-format frame of unknown size
      */
     private int size(int header) {
-        var bytes = MpegAudioHeader.frameBytes(header, freeFormatBytes);
+        var bytes = MpegAudioHeader.frameBytes(header, place.freeFormatBytes);
         return bytes == 0 ? 0 : bytes + MpegAudioHeader.padding(header);
     }
 
@@ -328,27 +367,27 @@ final class FrameCursor {
      * @return {@code false} at the end of the stream
      */
     boolean next() throws IOException, InterruptedException {
-        while (position + MpegAudioHeader.SIZE <= end) {
-            var header = header(position);
-            if (reference != 0 && MpegAudioHeader.isCompatible(reference, header)) {
+        while (place.position + MpegAudioHeader.SIZE <= place.end) {
+            var header = header(place.position);
+            if (place.reference != 0 && MpegAudioHeader.isCompatible(place.reference, header)) {
                 var length = size(header);
                 if (length > 0 && length <= MAX_FRAME) {
-                    if (position + length > end) {
-                        length = (int) (end - position);
+                    if (place.position + length > place.end) {
+                        length = (int) (place.end - place.position);
                     }
-                    frameOffset = position;
-                    frameHeader = header;
-                    frameLength = length;
-                    position += length;
+                    place.frameOffset = place.position;
+                    place.frameHeader = header;
+                    place.frameLength = length;
+                    place.position += length;
                     return true;
                 }
             }
-            var found = resync(position, reference != 0);
+            var found = resync(place.position, place.reference != 0);
             if (found < 0) {
-                position = end;
+                place.position = place.end;
                 return false;
             }
-            position = found;
+            place.position = found;
         }
         return false;
     }
@@ -376,7 +415,7 @@ final class FrameCursor {
      * @return the offset of the chain's first frame, or {@code -1} when none exists
      */
     private long resync(long from, boolean midStream) throws IOException, InterruptedException {
-        var limit = midStream ? end : Math.min(end, start + MpegAudioDemuxer.INITIAL_SYNC_WINDOW);
+        var limit = midStream ? place.end : Math.min(place.end, start + MpegAudioDemuxer.INITIAL_SYNC_WINDOW);
         for (var p = from; p + MpegAudioHeader.SIZE <= limit; p++) {
             if (!ensure(p, MpegAudioHeader.SIZE)) {
                 return -1;
@@ -408,11 +447,11 @@ final class FrameCursor {
             }
             length += MpegAudioHeader.padding(header);
             if (chain(p, header, length, freeFormat, midStream || p == start)) {
-                reference = header;
+                place.reference = header;
                 if (freeFormat != 0) {
-                    freeFormatBytes = freeFormat;
+                    place.freeFormatBytes = freeFormat;
                 } else if (!MpegAudioHeader.isFreeFormat(header)) {
-                    freeFormatBytes = 0;
+                    place.freeFormatBytes = 0;
                 }
                 return p;
             }
@@ -432,12 +471,12 @@ final class FrameCursor {
      */
     private boolean chain(long offset, int header, int length, int freeFormat, boolean shortOk) throws IOException,
             InterruptedException {
-        if (offset + length > end) {
+        if (offset + length > place.end) {
             return false;
         }
         var next = offset + length;
         for (var count = 0; count < CHAIN; count++) {
-            if (next + MpegAudioHeader.SIZE > end) {
+            if (next + MpegAudioHeader.SIZE > place.end) {
                 return shortOk;
             }
             var candidate = header(next);
@@ -449,7 +488,7 @@ final class FrameCursor {
                 return false;
             }
             next += bytes + MpegAudioHeader.padding(candidate);
-            if (next > end) {
+            if (next > place.end) {
                 return shortOk;
             }
         }
@@ -465,14 +504,14 @@ final class FrameCursor {
      * @return the size without padding, or {@code 0} when none is found
      */
     private int freeFormatSize(long offset, int header) throws IOException, InterruptedException {
-        for (var k = MpegAudioHeader.SIZE; k < MAX_FRAME && offset + 2L * k < end - MpegAudioHeader.SIZE; k++) {
+        for (var k = MpegAudioHeader.SIZE; k < MAX_FRAME && offset + 2L * k < place.end - MpegAudioHeader.SIZE; k++) {
             var candidate = header(offset + k);
             if (!MpegAudioHeader.isCompatible(header, candidate)) {
                 continue;
             }
             var bytes = k - MpegAudioHeader.padding(header);
             var nextBytes = bytes + MpegAudioHeader.padding(candidate);
-            if (bytes <= 0 || offset + k + nextBytes + MpegAudioHeader.SIZE > end
+            if (bytes <= 0 || offset + k + nextBytes + MpegAudioHeader.SIZE > place.end
                     || !MpegAudioHeader.isCompatible(header, header(offset + k + nextBytes))) {
                 continue;
             }

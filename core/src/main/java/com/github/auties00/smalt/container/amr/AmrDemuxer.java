@@ -10,7 +10,9 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.Backlog;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
@@ -29,7 +31,6 @@ import com.github.auties00.smalt.track.Track;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -107,20 +108,9 @@ public final class AmrDemuxer implements Demuxer {
     private static final int PACKET_OVERHEAD = 64;
 
     /**
-     * The largest initial capacity of the queue of kept packets.
-     *
-     * @implNote This implementation caps it at 16384 slots (64 KiB of references), more than the frames of a few
-     * minutes of speech, so a crafted file cannot make the queue allocate much ahead of the packets it actually keeps;
-     * the queue still grows past it when needed.
-     */
-    private static final int MAX_EXPECTED_KEPT = 1 << 14;
-
-    /**
      * The bytes that recognize the start of a trailing tag: {@code LYRICSBEGIN}, the longest signature.
      */
     private static final int TAG_PROBE = 11;
-
-    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read: the input, or the range of it between the leading and the trailing tags.
@@ -178,46 +168,71 @@ public final class AmrDemuxer implements Demuxer {
     private final int frameSamples;
 
     /**
-     * The timestamp of the next packet.
+     * What changes while the demuxer reads.
      */
-    private long timestamp;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The timestamp of the next packet.
+         */
+        private long timestamp;
+
+        /**
+         * Whether the end of the frames was reached, or is known to lie right after the packets in
+         * {@link #kept}.
+         */
+        private boolean finished;
+
+        /**
+         * Whether {@link #read()} starts from the packets in {@link #kept}: set when the
+         * construction-time walk kept packets or found the end, so the other demuxes test one flag.
+         */
+        private boolean replaying;
+
+        /**
+         * The packets the construction-time walk kept and {@link #read()} has not returned.
+         */
+        private final Backlog<Packet> kept = new Backlog<>();
+
+        /**
+         * The index of every sixteenth frame, built on the first seek, or {@code null}.
+         */
+        private SeekIndex index;
+
+        /**
+         * The number of whole frames the walk that built {@link #index} counted.
+         */
+        private long indexFrames;
+
+        @Override
+        public void copyFrom(State from) {
+            timestamp = from.timestamp;
+            finished = from.finished;
+            replaying = from.replaying;
+            kept.copyFrom(from.kept);
+            index = from.index;
+            indexFrames = from.indexFrames;
+        }
+    }
 
     /**
-     * Whether the end of the frames was reached, or is known to lie right after the packets in
-     * {@link #kept}.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private boolean finished;
+    private final ReaderCalls<State> calls;
 
     /**
-     * Whether {@link #read()} starts from the packets in {@link #kept}: set when the
-     * construction-time walk kept packets or found the end, so the other demuxes test one flag.
+     * The state {@link #calls} saves.
      */
-    private boolean replaying;
-
-    /**
-     * The packets the construction-time walk kept and {@link #read()} has not returned.
-     */
-    private final ArrayDeque<Packet> kept;
+    private final State state;
 
     /**
      * The size of the storage file header, where the first frame starts.
      */
-    private int headerSize;
+    private final int headerSize;
 
     /**
      * The number of frames of a frame-block, 1 for a single-channel file.
      */
     private final int channels;
-
-    /**
-     * The index of every sixteenth frame, built on the first seek, or {@code null}.
-     */
-    private SeekIndex index;
-
-    /**
-     * The number of whole frames the walk that built {@link #index} counted.
-     */
-    private long indexFrames;
 
     /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
@@ -317,8 +332,9 @@ public final class AmrDemuxer implements Demuxer {
         var sampleRate = wideband ? 16000 : 8000;
         this.frameSamples = wideband ? 320 : 160;
         var budget = SegmentBacked.isInMemory(source) ? 0 : Math.min(MAX_KEPT_BYTES, limits.maxBytes());
-        this.kept = new ArrayDeque<>(expectedKept(magic, read, headerSize, budget));
         this.reader = SourceReader.of(source, 4096);
+        this.calls = new ReaderCalls<>(State::new, reader);
+        this.state = calls.state();
         var frames = countFrames(headerSize, budget);
         this.track = AudioTrack.builder().codec(wideband ? Codec.AMR_WB : Codec.AMR_NB)
                 .timeBase(Rational.timeBaseOf(sampleRate))
@@ -350,29 +366,6 @@ public final class AmrDemuxer implements Demuxer {
         return true;
     }
 
-    /**
-     * Estimates how many packets the construction-time walk keeps, so that the queue holding them
-     * is allocated once at about the right size instead of growing step by step.
-     *
-     * <p>The estimate assumes every frame has the type of the first (which a multichannel file
-     * stores after its header only when it has room in {@code magic}), adds an eighth for frames of
-     * other types, and is capped at {@value #MAX_EXPECTED_KEPT}.
-     *
-     * @param magic the leading bytes of the file
-     * @param read the number of valid bytes in {@code magic}
-     * @param headerSize the size of the magic
-     * @param budget the bytes of packets that may be kept, {@code 0} to keep none
-     * @return the initial queue capacity, {@code 0} when nothing is kept or the size is unknown
-     */
-    private int expectedKept(byte[] magic, int read, int headerSize, long budget) {
-        var size = source.size();
-        if (budget <= 0 || size < 0 || read <= headerSize) {
-            return 0;
-        }
-        var frameBytes = channels * (1 + payloadSize(magic[headerSize] & 0xFF));
-        var frames = Math.min(budget / (frameBytes + PACKET_OVERHEAD), (size - headerSize) / frameBytes + 1);
-        return (int) Math.min(MAX_EXPECTED_KEPT, frames + frames / 8);
-    }
 
     /**
      * Counts the complete frame-blocks after the header, keeping the packets of the blocks
@@ -413,8 +406,8 @@ public final class AmrDemuxer implements Demuxer {
             scan.seek(start + length);
             frames++;
         }
-        finished = used >= 0;
-        replaying = finished || !kept.isEmpty();
+        state.finished = used >= 0;
+        state.replaying = state.finished || !state.kept.isEmpty();
         reader.seek(resume);
         return frames;
     }
@@ -441,8 +434,8 @@ public final class AmrDemuxer implements Demuxer {
         } catch (MediaException.Malformed | EOFException truncated) {
             return -1;
         }
-        kept.add(new Packet(0, data, timestamp, timestamp, frameSamples, true));
-        timestamp += frameSamples;
+        state.kept.add(new Packet(0, data, state.timestamp, state.timestamp, frameSamples, true));
+        state.timestamp += frameSamples;
         return cost;
     }
 
@@ -563,14 +556,14 @@ public final class AmrDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an AMR file of unknown size cannot seek");
         }
-        if (index == null) {
+        if (state.index == null) {
             var built = new SeekIndex();
             var scan = SourceReader.of(source, 16 * 1024);
             scan.seek(headerSize);
@@ -587,60 +580,61 @@ public final class AmrDemuxer implements Demuxer {
                 scan.seek(start + length);
                 frames++;
             }
-            indexFrames = frames;
-            index = built;
+            state.indexFrames = frames;
+            state.index = built;
+            calls.progress();
         }
         var target = micros <= 0 ? 0 : micros / 20_000;
-        replaying = false;
-        kept.clear();
-        if (target >= indexFrames || index.size() == 0) {
-            finished = true;
+        state.replaying = false;
+        state.kept.clear();
+        if (target >= state.indexFrames || state.index.size() == 0) {
+            state.finished = true;
             return;
         }
-        var entry = Math.max(0, index.floor(target));
-        var frame = index.timestamp(entry);
-        var position = index.offset(entry);
+        var entry = Math.max(0, state.index.floor(target));
+        var frame = state.index.timestamp(entry);
+        var position = state.index.offset(entry);
         while (frame < target) {
             reader.seek(position);
             position += blockLength(reader);
             frame++;
         }
         reader.seek(position);
-        timestamp = frame * frameSamples;
-        finished = false;
+        state.timestamp = frame * frameSamples;
+        state.finished = false;
     }
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::nextPacket);
+        return calls.call(this::nextPacket);
     }
 
     private Packet nextPacket() throws IOException, MediaException, InterruptedException {
-        if (replaying) {
-            var packet = kept.poll();
-            if (packet != null || finished) {
+        if (state.replaying) {
+            var packet = state.kept.poll();
+            if (packet != null || state.finished) {
                 return packet;
             }
-            replaying = false;
+            state.replaying = false;
         }
-        if (finished) {
+        if (state.finished) {
             return null;
         }
         var length = blockLength(reader);
         if (length < 0) {
-            finished = true;
+            state.finished = true;
             return null;
         }
         var data = new byte[length];
         try {
             reader.readFully(data, 0, length);
         } catch (MediaException.Malformed | EOFException truncated) {
-            finished = true;
+            state.finished = true;
             return null;
         }
-        var packet = new Packet(track.id(), data, timestamp, timestamp, frameSamples, true);
-        timestamp += frameSamples;
-        ForwardOnlySource.release(source, reader.position());
+        var packet = new Packet(track.id(), data, state.timestamp, state.timestamp, frameSamples, true);
+        state.timestamp += frameSamples;
+        calls.release(source, reader.position());
         return packet;
     }
 }
