@@ -40,6 +40,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,6 +48,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
@@ -814,6 +816,54 @@ class JxlEncoderTest {
             dnl[sof + 5] = 0;
             dnl[sof + 6] = 0;
             assertThrows(MediaException.Unsupported.class, () -> JxlEncoder.recompressJpeg(MediaSource.of(dnl)));
+        }
+
+        /** A one-block gray sequential JPEG file of a scan's spectral selection end and entropy-coded data. */
+        static byte[] grayBlock(boolean acTable, int spectralEnd, int... scan) {
+            var out = new ByteArrayOutputStream();
+            var hex = HexFormat.of();
+            out.writeBytes(hex.parseHex("ffd8ffdb004300" + "01".repeat(64)));
+            out.writeBytes(hex.parseHex("ffc0000b080008000801011100"));
+            // DC symbol 11 and AC symbol 0 (end of block), each as the one-bit code 0
+            out.writeBytes(hex.parseHex("ffc400140001" + "00".repeat(15) + "0b"));
+            if (acTable) {
+                out.writeBytes(hex.parseHex("ffc400141001" + "00".repeat(15) + "00"));
+            }
+            out.writeBytes(hex.parseHex("ffda000801010000" + hex.toHexDigits((byte) spectralEnd) + "00"));
+            for (var value : scan) {
+                out.write(value);
+            }
+            out.writeBytes(hex.parseHex("ffd9"));
+            return out.toByteArray();
+        }
+
+        @Test
+        @DisplayName("rejects a sequential scan without an AC table, whatever spectral selection its header states")
+        void missingAcTable() {
+            for (var spectralEnd : new int[]{0, 63}) {
+                var jpeg = grayBlock(false, spectralEnd, 0x7F, 0xF7);
+                assertThrows(MediaException.Malformed.class, () -> JxlEncoder.recompressJpeg(MediaSource.of(jpeg)));
+            }
+        }
+
+        @Test
+        @DisplayName("rebuilds a file whose DC coefficient is 2047, the largest a decoder rebuilds")
+        void largestDc() throws IOException, MediaException, InterruptedException {
+            // 0, eleven ones, 0, padded with ones
+            var jpeg = grayBlock(true, 63, 0x7F, 0xF7);
+            var jxl = JxlEncoder.recompressJpeg(MediaSource.of(jpeg));
+            assertArrayEquals(jpeg, JxlDecoder.reconstructJpeg(MediaSource.of(jxl)).orElseThrow());
+        }
+
+        @Test
+        @DisplayName("rejects files whose DC differences add up past what a decoder rebuilds")
+        void dcPastRange() throws IOException {
+            var directory = Path.of("src/test/resources/fuzz-regressions/ImageFuzzTest/jxlRecompress");
+            for (var name : List.of("dc-past-2047-1.jpg", "dc-below-minus-2047.jpg")) {
+                var jpeg = read(directory.resolve(name));
+                assertThrows(MediaException.Unsupported.class, () -> JxlEncoder.recompressJpeg(MediaSource.of(jpeg)),
+                        name);
+            }
         }
 
         @Test

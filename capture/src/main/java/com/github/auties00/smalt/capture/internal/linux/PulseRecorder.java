@@ -29,20 +29,14 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT_UNALIGNED;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Records with the asynchronous streams of the PulseAudio-protocol sound server, on a dedicated
- * platform thread: one source with properties the blocking streams cannot set, or the playback
- * streams of some processes, mixed.
+ * Records the playback streams of some processes, mixed, from the PulseAudio-protocol sound server, on a
+ * dedicated platform thread.
  *
- * <p>A voice capture records one source with the stream properties {@code media.role=phone} and
- * {@code filter.want=echo-cancel}: a PulseAudio server with {@code module-filter-heuristics} and
- * {@code module-filter-apply} (both in its default configuration) then moves the stream to an
- * {@code echo-cancel} filter of the source, cancelling the echo of the sink paired with it, and a
- * server without them records the source unprocessed.
- *
- * <p>A process loopback records each playback stream (sink input) whose {@code application.process.id}
+ * <p>It records each playback stream (sink input) whose {@code application.process.id}
  * belongs to the target's process tree (or, leaving the tree out, each one that does not) through a
  * monitor stream of that sink input on its sink's monitor source ({@code pa_stream_set_monitor_stream}),
- * which the server ends rather than moves when the sink input moves ({@code PA_STREAM_DONT_MOVE}).
+ * which the server ends rather than moves when the sink input moves ({@code PA_STREAM_DONT_MOVE}), and which PipeWire
+ * must not link to the default source, a microphone, when the sink input has ended ({@link PulseStream#ONLY_TARGET}).
  * The connection's subscription to the sink inputs and sinks makes the thread list them again after
  * every change, so streams that start, stop or move are followed, as are the processes the tree gains;
  * a sink input without a process id is recorded only when the tree is left out.
@@ -72,30 +66,25 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     private static final long MIN_STALL_NANOS = 60_000_000L;
 
     /**
-     * The rate of a process loopback without a default sink.
+     * The rate of a recording without a default sink.
      */
     private static final int DEFAULT_RATE = 48_000;
 
     /**
-     * The channel count of a process loopback without a default sink.
+     * The channel count of a recording without a default sink.
      */
     private static final int DEFAULT_CHANNELS = 2;
 
     /**
-     * The stream properties of a voice capture.
-     */
-    private static final Map<String, String> VOICE_PROPERTIES = Map.of("media.role", "phone", "filter.want", "echo-cancel");
-
-    /**
      * The upcall stub of the streams' state callback, which signals the main loop passed as user data.
      */
-    private static final MemorySegment STATE_CALLBACK = stub("onState", MethodType.methodType(void.class,
+    static final MemorySegment STATE_CALLBACK = stub("onState", MethodType.methodType(void.class,
             MemorySegment.class, MemorySegment.class), Pulse.STREAM_NOTIFY_CALLBACK);
 
     /**
-     * The upcall stub of the streams' read callback, which signals the main loop passed as user data.
+     * The upcall stub of the streams' read and write callbacks, which signals the main loop passed as user data.
      */
-    private static final MemorySegment READ_CALLBACK = stub("onRead", MethodType.methodType(void.class,
+    static final MemorySegment READY_CALLBACK = stub("onReady", MethodType.methodType(void.class,
             MemorySegment.class, long.class, MemorySegment.class), Pulse.STREAM_REQUEST_CALLBACK);
 
     /**
@@ -109,27 +98,12 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     private final AudioStreamOptions options;
 
     /**
-     * The source a voice capture records, or {@code null} for the default source; unused by a loopback.
-     */
-    private final String source;
-
-    /**
-     * The device's own rate, or {@code 0}.
-     */
-    private final int nativeRate;
-
-    /**
-     * The device's own channel count, or {@code 0}.
-     */
-    private final int nativeChannels;
-
-    /**
-     * The target of a process loopback, or {@code -1} for a voice capture.
+     * The target process.
      */
     private final long processId;
 
     /**
-     * Whether a process loopback records the target's tree rather than every process but that tree.
+     * Whether the recording is of the target's tree rather than every process but that tree.
      */
     private final boolean includeTree;
 
@@ -139,8 +113,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     private final PumpThread pump;
 
     /**
-     * The streams being recorded, by sink input index ({@code -1} for the source of a voice capture);
-     * owned by the thread.
+     * The streams being recorded, by sink input index; owned by the thread.
      */
     private final Map<Integer, Source> sources = new LinkedHashMap<>();
 
@@ -191,7 +164,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         final MemorySegment stream;
 
         /**
-         * The index of the sink the sink input played to when the stream was created, or {@code -1}.
+         * The index of the sink the sink input played to when the stream was created.
          */
         final int sink;
 
@@ -223,34 +196,12 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         }
     }
 
-    private PulseRecorder(AudioDevice device, AudioStreamOptions options, String source, int nativeRate, int nativeChannels,
-                          long processId, boolean includeTree) {
+    private PulseRecorder(AudioDevice device, AudioStreamOptions options, long processId, boolean includeTree) {
         this.device = device;
         this.options = options;
-        this.source = source;
-        this.nativeRate = nativeRate;
-        this.nativeChannels = nativeChannels;
         this.processId = processId;
         this.includeTree = includeTree;
-        this.pump = new PumpThread(processId >= 0 ? "smalt-audio-loopback" : "smalt-audio-capture", Thread.MAX_PRIORITY);
-    }
-
-    /**
-     * Records a source with the server's voice processing asked for.
-     *
-     * @param device the input the session reports
-     * @param source the server's name of the source, or {@code null} for the default source
-     * @param rate the source's sample rate, or {@code 0}
-     * @param channels the source's channel count, or {@code 0}
-     * @param options the stream options
-     * @return the session
-     * @throws CaptureException if the server refuses the stream
-     * @throws CaptureException.Unsupported if no server answers or the library lacks the stream API
-     * @throws InterruptedException if the thread is interrupted while it waits for the device
-     */
-    static AudioCaptureSession openVoice(AudioDevice.Input device, String source, int rate, int channels, AudioStreamOptions options)
-            throws CaptureException, InterruptedException {
-        return start(new PulseRecorder(device, options, source, rate, channels, -1, false));
+        this.pump = new PumpThread("smalt-audio-loopback", Thread.MAX_PRIORITY);
     }
 
     /**
@@ -267,7 +218,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      */
     static AudioCaptureSession openProcesses(AudioDevice.Output device, long processId, boolean includeTree, AudioStreamOptions options)
             throws CaptureException, InterruptedException {
-        return start(new PulseRecorder(device, options, null, 0, 0, processId, includeTree));
+        return start(new PulseRecorder(device, options, processId, includeTree));
     }
 
     /**
@@ -323,7 +274,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     }
 
     /**
-     * Connects, resolves the geometry, creates the session and, for a voice capture, its stream.
+     * Connects, resolves the geometry, subscribes to the playback streams and creates the session.
      */
     private void open() throws CaptureException {
         var connection = PulseServer.connect();
@@ -333,9 +284,9 @@ final class PulseRecorder implements DeviceEngine, Runnable {
         synchronized (serverLock) {
             server = connection;
         }
-        var rate = nativeRate;
-        var channels = nativeChannels;
-        if (processId >= 0 && (options.sampleRate().isEmpty() || options.channels().isEmpty())) {
+        var rate = 0;
+        var channels = 0;
+        if (options.sampleRate().isEmpty() || options.channels().isEmpty()) {
             var snapshot = connection.snapshot();
             var sink = snapshot == null ? null : snapshot.sinks().stream()
                     .filter(candidate -> candidate.name().equals(snapshot.defaultSink())).findFirst().orElse(null);
@@ -343,18 +294,9 @@ final class PulseRecorder implements DeviceEngine, Runnable {
             channels = sink == null ? 0 : sink.channels();
         }
         plan = StreamPlan.resolve(options, rate > 0 ? rate : DEFAULT_RATE, channels > 0 ? channels : DEFAULT_CHANNELS);
-        if (processId >= 0) {
-            if (!connection.subscribeSinkInputs(this::onChange)) {
-                throw Pulse.failure("pa_context_subscribe", "cannot follow the playback streams of the sound server",
-                        connection.error());
-            }
-        } else {
-            Pulse.lock(connection.mainloop());
-            try {
-                sources.put(-1, connect(VOICE_PROPERTIES, -1, -1, source));
-            } finally {
-                Pulse.unlock(connection.mainloop());
-            }
+        if (!connection.subscribeSinkInputs(this::onChange)) {
+            throw Pulse.failure("pa_context_subscribe", "cannot follow the playback streams of the sound server",
+                    connection.error());
         }
         var session = new RingCaptureSession(device, plan);
         session.attach(this, plan.nanos(plan.periodFrames()));
@@ -364,33 +306,29 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     /**
      * Creates and connects one record stream; called with the loop's lock held.
      *
-     * @param properties the stream's properties
-     * @param sinkInput the sink input to monitor, or {@code -1}
-     * @param sink the sink of that sink input, or {@code -1}
-     * @param target the source to record, or {@code null} for the default source
+     * @param sinkInput the sink input to monitor
+     * @param sink the sink of that sink input
+     * @param monitor the monitor source of that sink
      * @return the stream
      * @throws CaptureException if the server refuses the stream
      */
-    private Source connect(Map<String, String> properties, int sinkInput, int sink, String target)
-            throws CaptureException {
+    private Source connect(int sinkInput, int sink, String monitor) throws CaptureException {
         var mainloop = server.mainloop();
-        var stream = Pulse.streamNew(server.context(), sinkInput < 0 ? "capture" : "loopback", plan.sampleRate(), plan.channels(), properties);
+        var stream = Pulse.streamNew(server.context(), "loopback", plan.sampleRate(), plan.channels(),
+                PulseStream.ONLY_TARGET);
         if (stream.equals(MemorySegment.NULL)) {
             throw failure("pa_stream_new_with_proplist", "cannot create a record stream on the sound server");
         }
-        Pulse.setStreamCallbacks(stream, STATE_CALLBACK, READ_CALLBACK, mainloop);
+        Pulse.setStreamCallbacks(stream, STATE_CALLBACK, READY_CALLBACK, mainloop);
         var frameBytes = plan.channels() * AudioSampleFormat.FLOAT32.bytes();
-        var flags = Pulse.STREAM_ADJUST_LATENCY;
-        if (sinkInput >= 0) {
-            flags |= Pulse.STREAM_DONT_MOVE;
-            if (Pulse.setMonitorStream(stream, sinkInput) < 0) {
-                var refused = failure("pa_stream_set_monitor_stream", "cannot monitor the playback stream " + sinkInput);
-                Pulse.streamFree(stream);
-                throw refused;
-            }
+        if (Pulse.setMonitorStream(stream, sinkInput) < 0) {
+            var refused = failure("pa_stream_set_monitor_stream", "cannot monitor the playback stream " + sinkInput);
+            Pulse.streamFree(stream);
+            throw refused;
         }
-        if (Pulse.connectRecord(stream, target, plan.periodFrames() * frameBytes, flags) < 0) {
-            var refused = failure("pa_stream_connect_record", "cannot record " + (target == null ? "the default source" : target));
+        if (Pulse.connectStream(stream, false, monitor, plan.periodFrames() * frameBytes,
+                Pulse.STREAM_ADJUST_LATENCY | Pulse.STREAM_DONT_MOVE) < 0) {
+            var refused = failure("pa_stream_connect_record", "cannot record " + monitor);
             Pulse.streamFree(stream);
             throw refused;
         }
@@ -400,8 +338,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
                 break;
             }
             if (state == Pulse.STREAM_FAILED || state == Pulse.STREAM_TERMINATED || stopping) {
-                var refused = failure("pa_stream_connect_record", "the sound server refused to record "
-                        + (target == null ? "the default source" : target));
+                var refused = failure("pa_stream_connect_record", "the sound server refused to record " + monitor);
                 Pulse.streamFree(stream);
                 throw refused;
             }
@@ -424,7 +361,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
             Pulse.lock(mainloop);
             try {
                 while (!stopping && !captureSession.stopped()) {
-                    if (processId >= 0 && changed) {
+                    if (changed) {
                         changed = false;
                         Pulse.unlock(mainloop);
                         try {
@@ -479,7 +416,7 @@ final class PulseRecorder implements DeviceEngine, Runnable {
                     continue;
                 }
                 try {
-                    sources.put(input.index(), connect(Map.of(), input.index(), input.sink(), monitor));
+                    sources.put(input.index(), connect(input.index(), input.sink(), monitor));
                 } catch (CaptureException exception) {
                     // the sink input ended meanwhile; the change it made lists the sink inputs again
                 }
@@ -522,15 +459,11 @@ final class PulseRecorder implements DeviceEngine, Runnable {
      * Moves every readable fragment of every stream into the stream's queue; called with the loop's
      * lock held.
      */
-    private void drain(MemorySegment data, MemorySegment size, long frameBytes) throws CaptureException {
+    private void drain(MemorySegment data, MemorySegment size, long frameBytes) {
         var channels = plan.channels();
-        for (var entry : sources.entrySet()) {
-            var source = entry.getValue();
+        for (var source : sources.values()) {
             var state = Pulse.streamState(source.stream);
             if (state == Pulse.STREAM_FAILED || state == Pulse.STREAM_TERMINATED) {
-                if (entry.getKey() < 0) {
-                    throw failure("pa_stream_peek", "the audio device " + device.name() + " failed");
-                }
                 changed = true;
                 continue;
             }
@@ -681,13 +614,13 @@ final class PulseRecorder implements DeviceEngine, Runnable {
     }
 
     /**
-     * Wakes the thread after a stream received a fragment; called on the loop's thread.
+     * Wakes the thread after a stream received a fragment or takes more samples; called on the loop's thread.
      *
-     * @param stream the stream that received the fragment, unused
-     * @param bytes the readable bytes
+     * @param stream the stream, unused
+     * @param bytes the readable or writable bytes, unused
      * @param mainloop the main loop
      */
-    private static void onRead(MemorySegment stream, long bytes, MemorySegment mainloop) {
+    private static void onReady(MemorySegment stream, long bytes, MemorySegment mainloop) {
         try {
             Pulse.signal(mainloop);
         } catch (Throwable ignored) {

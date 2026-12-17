@@ -20,7 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Lists and captures a camera node of the user's PipeWire daemon: a {@code libcamera} camera, or a
  * Video4Linux2 camera the session manager's {@code v4l2} monitor publishes (such as CI's loopback and
- * vivid cameras when PipeWire and WirePlumber run). The node is reached directly, as outside a sandbox;
+ * vivid cameras when PipeWire and WirePlumber run). The node is the one {@code SMALT_TEST_PIPEWIRE_CAMERA} names, since
+ * a session manager may list a camera it cannot stream, else the first. It is reached directly, as outside a sandbox;
  * its {@code EnumFormat} parameters must yield modes, and the default mode must stream converted frames
  * of its size until the session closes.
  */
@@ -36,7 +37,9 @@ class PipeWireCameraLiveTest {
             try (var graph = PipeWireGraph.open(-1)) {
                 Skip.unlessDevice(graph != null && !graph.cameras().isEmpty(), "pipewire-camera",
                         "no PipeWire daemon with a camera node answers");
-                var node = graph.cameras().getFirst();
+                var name = Skip.setting("smalt.test.pipewireCamera", "SMALT_TEST_PIPEWIRE_CAMERA");
+                var node = name.isEmpty() ? graph.cameras().getFirst() : graph.cameras().stream()
+                        .filter(candidate -> name.equals(candidate.properties().get("node.name"))).findFirst().orElseThrow();
                 assertTrue(PipeWireCameraFormats.isCamera(node.properties()), node.properties().toString());
                 camera = PipeWireCameras.camera(node, graph.enumFormats(node.id()));
             }

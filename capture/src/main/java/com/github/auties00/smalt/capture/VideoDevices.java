@@ -31,7 +31,8 @@ import java.util.Optional;
  * caller can act on apart: it is gone ({@link CaptureException.DeviceUnavailable}), another application holds
  * it ({@link CaptureException.DeviceBusy}), the system or the user refused access, also by dismissing the
  * dialog that asks ({@link CaptureException.AccessDenied}), or the request cannot be served
- * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}.
+ * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}. A session
+ * never continues on another camera, screen or window than the one it was opened on, so it ends when that goes away.
  *
  * <p>Listing the cameras asks every camera for its modes, which on Windows activates each camera's media
  * source; {@link #defaultCamera()} and {@link #camera(String)} ask only the camera they return.
@@ -441,8 +442,8 @@ public final class VideoDevices {
      * library creates none:
      * <ul>
      * <li>On Linux, the output nodes of the {@code v4l2loopback} kernel module that no other process feeds
-     * (with its {@code exclusive_caps} option, a node a producer is feeding is a camera and no longer
-     * listed here).</li>
+     * (with its {@code exclusive_caps} option, a node becomes a camera, and is no longer listed here, once a
+     * producer has written its first picture).</li>
      * <li>On macOS 12.3 and later, the devices of the Core Media I/O camera extensions that offer a sink
      * stream, such as the virtual camera of OBS Studio once it is installed.</li>
      * <li>Windows has none: its only virtual camera API, {@code MFCreateVirtualCamera}, runs a media source

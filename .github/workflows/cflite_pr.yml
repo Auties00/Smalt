@@ -24,6 +24,17 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
+      # The build container shares the workspace: .clusterfuzzlite/build.sh uses the Maven repository it finds there.
+      # ClusterFuzzLite fuzzes a clone of its own, under storage/.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/maven-cache
+
+      - name: Hand the Maven repository to the build container
+        run: if [ -d ~/.m2/repository ]; then mv ~/.m2/repository maven-repository; fi
+
       - name: Build the fuzz targets
         id: build
         uses: google/clusterfuzzlite/actions/build_fuzzers@v1
@@ -42,3 +53,12 @@ jobs:
           fuzz-seconds: 1800
           output-sarif: true
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      # ClusterFuzzLite writes the findings as root.
+      - name: Name the findings on the page of the run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          if [ -d out/artifacts ]; then
+            sudo chmod -R a+rX out
+            python3 tools/fuzz/fuzz.py summary out/artifacts
+          fi

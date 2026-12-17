@@ -74,7 +74,7 @@ class PortalRequestsTest {
             assertEquals("osa{sv}", bus.calls("Start").getFirst().signature());
             assertEquals("oa{sv}", bus.calls("OpenPipeWireRemote").getFirst().signature());
             assertEquals("token-2", cast.restoreToken());
-            assertEquals(new ScreenCastPortal.Stream(77, 0, 0, 800, 600, ScreenCastPortal.SOURCE_WINDOW), cast.stream());
+            assertEquals(new ScreenCastPortal.Stream(77, 0, 0, 800, 600, ScreenCastPortal.SOURCE_WINDOW, 0), cast.stream());
             assertEquals(0, cast.pipewire());
             for (var request : List.of("CreateSession", "SelectSources", "Start")) {
                 var token = ((DBusMessage.Variant) bus.options(request).get("handle_token")).value();

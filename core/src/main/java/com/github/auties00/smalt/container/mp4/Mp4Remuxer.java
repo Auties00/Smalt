@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.LocalSource;
 import com.github.auties00.smalt.internal.tags.TagCarry;
@@ -442,8 +443,8 @@ public final class Mp4Remuxer {
      * @param format the input container
      * @param brand the output brand
      * @return the plan
-     * @throws MediaException.Unsupported.Feature if the codec cannot be stored or its configuration is
-     * missing
+     * @throws MediaException.Unsupported.Feature if the codec or the frame layout of uncompressed video cannot be
+     * stored, or the configuration is missing
      */
     private static Copy prepareVideo(Track track, int id, ContainerFormat format, Mp4MuxerOptions.Brand brand)
             throws MediaException.Unsupported.Feature {
@@ -456,6 +457,12 @@ public final class Mp4Remuxer {
                         + " without configuration record",
                         "the " + video.codec().displayName() + " track has no decoder configuration record (" + format + ")");
             }
+        } else if (video.codec() == Codec.VVC && video.codecConfig().filter(config -> config.length > 0).isEmpty()) {
+            throw new MediaException.Unsupported.Feature("VVC without configuration record",
+                    "the VVC track has no decoder configuration record (" + format + ")");
+        } else if (video.codec() == Codec.RAW_VIDEO && !RawVideoTags.hasSampleEntry(video)) {
+            throw new MediaException.Unsupported.Feature("raw video layout",
+                    "no QuickTime sample entry stores the frame layout of the uncompressed video track");
         }
         var output = video.toBuilder().id(id).build();
         return new Copy(track, output, null);

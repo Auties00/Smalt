@@ -274,22 +274,38 @@ jobs:
           for _ in $(seq 1 50); do test -S "$runtime/pipewire-0" && break; sleep 0.2; done
           nohup wireplumber > "$RUNNER_TEMP/wireplumber.log" 2>&1 &
           sleep 2
-          # WirePlumber publishes the Video4Linux2 cameras provisioned above as PipeWire camera nodes. The tests connect
+          # WirePlumber publishes the Video4Linux2 cameras provisioned above as PipeWire camera nodes. The test captures
+          # the loopback camera ffmpeg feeds (PipeWire fails to read some of vivid's controls). The tests connect
           # to this session's daemon through PIPEWIRE_RUNTIME_DIR, since XDG_RUNTIME_DIR stays the runner's own.
           camera=""
           for _ in $(seq 1 50); do
-            camera=$(pw-dump 2>/dev/null | /usr/bin/python3 -c "import json, sys; print(next((p['node.name'] for p in ((o.get('info') or {}).get('props') or {} for o in json.load(sys.stdin) if o.get('type') == 'PipeWire:Interface:Node') if p.get('media.class') == 'Video/Source' and p.get('media.role') == 'Camera'), ''))" || true)
+            camera=$(pw-dump 2>/dev/null | /usr/bin/python3 -c "import json, sys; print(next((p['node.name'] for p in ((o.get('info') or {}).get('props') or {} for o in json.load(sys.stdin) if o.get('type') == 'PipeWire:Interface:Node') if p.get('media.class') == 'Video/Source' and p.get('media.role') == 'Camera' and '/dev/video10' in (p.get('api.v4l2.path'), p.get('object.path', '').removeprefix('v4l2:'))), ''))" || true)
             test -n "$camera" && break
             sleep 0.2
           done
+          echo "PIPEWIRE_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
           if [ -n "$camera" ]; then
             echo "PipeWire camera: $camera"
-            echo "PIPEWIRE_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
+            echo "SMALT_TEST_PIPEWIRE_CAMERA=$camera" >> "$GITHUB_ENV"
             SMALT_CAPTURE_REQUIRE_DEVICES="$SMALT_CAPTURE_REQUIRE_DEVICES,pipewire-camera"
           else
-            echo "::warning::WirePlumber publishes no camera node; the PipeWire camera test will skip"
+            echo "::warning::WirePlumber publishes no node of the loopback camera; the PipeWire camera test will skip"
             tail -n 40 "$RUNNER_TEMP/wireplumber.log" "$RUNNER_TEMP/pipewire.log" || true
           fi
+          # PipeWire's PulseAudio server on this session's daemon, with a null sink as its default, for the sound server
+          # test that runs on it too. Only the configuration is taken from its package, which would replace PulseAudio.
+          (cd "$RUNNER_TEMP" && apt-get download -q pipewire-pulse && dpkg -x pipewire-pulse_*.deb pipewire-pulse)
+          nohup pipewire -c "$RUNNER_TEMP/pipewire-pulse/usr/share/pipewire/pipewire-pulse.conf" \
+            > "$RUNNER_TEMP/pipewire-pulse.log" 2>&1 &
+          for _ in $(seq 1 50); do test -S "$runtime/pulse/native" && break; sleep 0.2; done
+          (
+            export PULSE_SERVER="unix:$runtime/pulse/native"
+            timeout 20 pactl load-module module-null-sink sink_name=smalt sink_properties=device.description=Smalt
+            timeout 20 pactl set-default-sink smalt
+            timeout 20 pactl set-default-source smalt.monitor
+            timeout 20 pactl info
+          )
+          echo "SMALT_TEST_PIPEWIRE_PULSE=unix:$runtime/pulse/native" >> "$GITHUB_ENV"
           nohup gst-launch-1.0 -q videotestsrc is-live=true pattern=solid-color foreground-color=0xff00ff00 \
             ! video/x-raw,format=BGRx,width=1280,height=720,framerate=30/1 \
             ! pipewiresink mode=provide client-name=smalt-test stream-properties="props,node.name=smalt-test" \
@@ -309,6 +325,7 @@ jobs:
           ls -l /dev/dma_heap /dev/udmabuf 2>&1 || true
           gcc -O1 -g -Wall .github/scripts/dmabuf-screencast-source.c -o "$RUNNER_TEMP/dmabuf-source" \
             $(pkg-config --cflags --libs libpipewire-0.3)
+          echo "SMALT_TEST_SCREENCAST_SOURCE=$RUNNER_TEMP/dmabuf-source" >> "$GITHUB_ENV"
           # Prints the id of the PipeWire node of a name, once it appears.
           node_of() {
             for _ in $(seq 1 50); do
@@ -318,6 +335,20 @@ jobs:
             done
             return 1
           }
+          # The video source the session manager gives a stream whose own it cannot use: a screen session that shows its
+          # green took another source than the one it was given. The fixture itself: a stream that does not refuse it
+          # receives its pictures in place of a source that does not exist.
+          nohup gst-launch-1.0 -q videotestsrc is-live=true pattern=solid-color foreground-color=0xff00ff00 \
+            ! video/x-raw,format=BGRx,width=640,height=360,framerate=30/1 \
+            ! pipewiresink mode=provide client-name=smalt-fallback \
+            stream-properties="props,node.name=smalt-fallback,media.class=Video/Source" \
+            > "$RUNNER_TEMP/gst-fallback.log" 2>&1 &
+          fallback=$(node_of smalt-fallback) || { cat "$RUNNER_TEMP/gst-fallback.log"; exit 1; }
+          wpctl set-default "$fallback"
+          wpctl status | sed -n '/^Video/,$p'
+          timeout 20 gst-launch-1.0 -q pipewiresrc target-object=smalt-nowhere num-buffers=3 \
+            ! video/x-raw,format=BGRx,width=640,height=360 ! fakesink \
+            || echo "::warning::the session manager replaces no missing video source: the tests of a missing one prove less"
           profiles=""
           for mode in dmabuf zero both tiled resize; do
             nohup "$RUNNER_TEMP/dmabuf-source" "smalt-$mode" "$mode" > "$RUNNER_TEMP/source-$mode.log" 2>&1 &
@@ -435,7 +466,7 @@ jobs:
           for round in $(seq 1 ${{ inputs.repeat || 1 }}); do
             if [ "$round" != 1 ]; then echo "::notice::capture tests, round $round"; fi
             set +e
-            mvn -B -ntp -fae -pl capture,desktop -am verify $SMALT_TEST_JVM \
+            bash .github/scripts/mvn-tests.sh -pl capture,desktop -am verify $SMALT_TEST_JVM \
               -Dtest='${{ inputs.tests || 'com/github/auties00/smalt/capture/**/*,com/github/auties00/smalt/desktop/sound/JavaSoundReadTest,com/github/auties00/smalt/desktop/sound/JavaSoundCaptureTest' }}' \
               -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | tee "$RUNNER_TEMP/capture-round.log"
             status=${PIPESTATUS[0]}
@@ -483,7 +514,8 @@ jobs:
         if: failure() && runner.os == 'Linux'
         shell: bash
         run: |
-          for log in source-dmabuf source-zero source-both source-tiled source-resize mutter mutter-cast portal; do
+          for log in source-dmabuf source-zero source-both source-tiled source-resize gst-fallback mutter mutter-cast portal \
+            pipewire-pulse wireplumber; do
             echo "--- $log"
             tail -n 40 "$RUNNER_TEMP/$log.log" || true
           done
@@ -503,6 +535,15 @@ jobs:
           name: outcomes-${{ env.SMALT_SKIP_JOB }}${{ env.SMALT_ATTEMPT }}
           path: target/outcomes-*.tsv
           retention-days: 14
+
+      # In a JVM of its own: libpulse connects to the server PULSE_SERVER names, which the tests above left to PulseAudio.
+      - name: Sessions of named devices on PipeWire's sound server
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && runner.os == 'Linux' && inputs.tests == '' }}
+        shell: bash
+        run: |
+          PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
+            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false
 
       # Last, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
       - name: Process tap with the permission never answered
@@ -528,6 +569,7 @@ jobs:
             ${{ runner.temp }}/sway.log
             ${{ runner.temp }}/pipewire.log
             ${{ runner.temp }}/wireplumber.log
+            ${{ runner.temp }}/pipewire-pulse.log
             ${{ runner.temp }}/gst.log
             ${{ runner.temp }}/portal.log
           retention-days: 14

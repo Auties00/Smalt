@@ -12,7 +12,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -289,6 +292,107 @@ class WaylandDmaBufLiveTest {
                     }
                 }
                 assertTrue(red >= 2 && green >= 2, red + " red and " + green + " green frames");
+            }
+        });
+    }
+
+    /** A source in a process of its own, whose node goes away with it. */
+    private record Source(Process process, long node, long serial) implements AutoCloseable {
+        private static Source start() throws IOException {
+            var program = Skip.setting("smalt.test.screencastSource", "SMALT_TEST_SCREENCAST_SOURCE");
+            Skip.unlessDevice(!program.isEmpty(), "wayland-dmabuf",
+                    "set SMALT_TEST_SCREENCAST_SOURCE to the program built from dmabuf-screencast-source.c");
+            var process = new ProcessBuilder(program, "smalt-leaving", "both").redirectErrorStream(true).start();
+            var output = process.inputReader();
+            for (var line = output.readLine(); line != null; line = output.readLine()) {
+                if (line.startsWith("node ")) {
+                    Thread.ofVirtual().start(() -> output.lines().forEach(ignored -> {
+                    }));
+                    var fields = line.split(" ");
+                    assertNotEquals("0", fields[2], "the source knows no serial of its node");
+                    return new Source(process, Long.parseLong(fields[1]), Long.parseLong(fields[2]));
+                }
+            }
+            throw new IOException("the source ended without a node");
+        }
+
+        @Override
+        public void close() {
+            process.destroyForcibly().onExit().join();
+        }
+    }
+
+    private static void shareNode(long node, long serial) throws CaptureException, InterruptedException {
+        portal("ShareNode", "utuuu", node, serial, (long) WIDTH, (long) HEIGHT, 3L);
+    }
+
+    /** Asserts that a frame is the source's, red on the left and blue on the right, and not the default source's green. */
+    private static void assertSource(VideoCaptureSession.Frame frame) throws MediaException.Unsupported,
+            MediaException.CapacityExceeded {
+        var rgba = ImageOps.toRgba(frame.picture());
+        for (var point : new int[][]{{20, 20}, {300, 300}, {340, 20}, {620, 340}}) {
+            assertTrue(near(rgba.pixels(), rgba.stride(), point[0], point[1], point[0] < WIDTH / 2 ? RED : BLUE),
+                    "another source is shown: " + sample(rgba.pixels(), rgba.stride(), point[0], point[1]) + " at "
+                            + point[0] + "," + point[1]);
+        }
+    }
+
+    private static void assertMissing(CaptureDevice.Screen device) {
+        var options = ScreenCaptureOptions.builder().frameRate(30).build();
+        var failure = assertThrows(CaptureException.DeviceFailure.class,
+                () -> PortalScreenSession.open(device, ScreenCastPortal.SOURCE_MONITOR, options).close());
+        assertTrue(failure.getMessage().contains("target not found"), failure.toString());
+    }
+
+    @ParameterizedTest(name = "node serial told: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a source that goes away ends the session, which never shows the session manager's default source")
+    void sourceGoesAway(boolean serial) {
+        var device = device();
+        assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
+            try (var source = Source.start()) {
+                shareNode(source.node(), serial ? source.serial() : 0);
+                var options = ScreenCaptureOptions.builder().frameRate(30).cursor(false).build();
+                try (var session = PortalScreenSession.open(device, ScreenCastPortal.SOURCE_MONITOR, options)) {
+                    for (var index = 0; index < 10; index++) {
+                        assertSource(session.read());
+                    }
+                    source.close();
+                    var deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+                    for (var frame = session.read(); frame != null; frame = session.read()) {
+                        assertSource(frame);
+                        assertTrue(System.nanoTime() < deadline, "the session goes on without its source");
+                    }
+                }
+            }
+        });
+    }
+
+    @ParameterizedTest(name = "node serial told: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a shared source that no longer exists fails to open instead of showing the session manager's default source")
+    void missingSource(boolean serial) {
+        var device = device();
+        assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
+            try (var source = Source.start()) {
+                shareNode(source.node(), serial ? source.serial() : 0);
+                source.close();
+                Thread.sleep(500);
+                assertMissing(device);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("a node that took the id of the shared source is refused when the portal tells the source's serial")
+    void reusedId() {
+        var device = device();
+        assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
+            try (var gone = Source.start(); var other = Source.start()) {
+                gone.close();
+                Thread.sleep(500);
+                shareNode(other.node(), gone.serial());
+                assertMissing(device);
             }
         });
     }

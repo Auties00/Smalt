@@ -22,6 +22,11 @@ import java.util.List;
  * {@code jbrd} box.
  */
 public final class JpegRecompressor {
+    /**
+     * The largest magnitude of a DC coefficient: a decoder rebuilding the JPEG file clamps larger ones to it.
+     */
+    private static final int MAX_DC = 2047;
+
     private JpegRecompressor() {
         throw new AssertionError();
     }
@@ -48,6 +53,24 @@ public final class JpegRecompressor {
     }
 
     /**
+     * Checks that the reconstruction can rebuild every DC coefficient. No 8-bit JPEG encoder writes a larger one, but
+     * the differences of a corrupt scan add up to them.
+     *
+     * @param reader the parsed JPEG file
+     * @throws MediaException.Unsupported.Feature if a DC coefficient is larger than {@link #MAX_DC} in magnitude
+     */
+    private static void checkDcRange(JpegReader reader) throws MediaException.Unsupported.Feature {
+        for (var component : reader.components) {
+            for (var at = 0; at < component.coefficients.length; at += 64) {
+                if (Math.abs(component.coefficients[at]) > MAX_DC) {
+                    throw new MediaException.Unsupported.Feature("JPEG XL", "a JPEG file with the DC coefficient "
+                            + component.coefficients[at] + " cannot be recompressed");
+                }
+            }
+        }
+    }
+
+    /**
      * Recompresses a JPEG file.
      *
      * @param jpeg the JPEG file
@@ -64,6 +87,7 @@ public final class JpegRecompressor {
             InterruptedException {
         var reader = JpegReader.read(jpeg, limits);
         checkQuantTables(reader);
+        checkDcRange(reader);
         var jbrd = new JbrdWriter(reader);
         var payload = jbrd.payload();
         var count = reader.components.size();

@@ -34,7 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Feeds a {@code v4l2loopback} node that no other process feeds, named by {@code SMALT_TEST_VIRTUAL_CAMERA}
  * (CI adds one with {@code v4l2loopback-ctl add -x 1}), and reads it back as a camera: with ffmpeg's
  * {@code v4l2} input, an independent reader whose frames must equal the written pictures byte for byte, and
- * with this library's own camera capture.
+ * with this library's own camera capture. A node becomes a camera with its first picture, and a reader that joins may
+ * first receive buffers the driver has not filled yet, which are all zero: no picture is, since its samples are at
+ * least 16.
  */
 @DisplayName("Linux virtual camera (live)")
 @EnabledOnOs(value = OS.LINUX, disabledReason = "[platform:linux] the Linux backend runs only on Linux")
@@ -42,6 +44,11 @@ class V4l2VirtualCameraLiveTest {
     private static final int WIDTH = 320;
 
     private static final int HEIGHT = 240;
+
+    /**
+     * The frames read to find the pictures after the unfilled buffers.
+     */
+    private static final int FRAMES = 16;
 
     /**
      * Builds the test picture: a luma ramp along both axes and chroma that changes per row and column, so a
@@ -78,6 +85,20 @@ class V4l2VirtualCameraLiveTest {
                     WIDTH / 2);
         }
         return frame;
+    }
+
+    /**
+     * Returns whether a picture was converted from a buffer the driver had not filled.
+     */
+    private static boolean blank(YuvPicture picture) {
+        for (var y = 0; y < HEIGHT; y++) {
+            for (var x = 0; x < WIDTH; x++) {
+                if (picture.y()[y * picture.yStride() + x] != 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -132,13 +153,22 @@ class V4l2VirtualCameraLiveTest {
                 assertEquals(WIDTH, session.width());
                 assertEquals(HEIGHT, session.height());
                 assertEquals(new Rational(15, 1), session.frameRate());
+                session.write(picture);
                 var writer = feed(session, picture, failure);
                 try {
                     var output = Oracle.run(Oracle.Tool.FFMPEG, Duration.ofSeconds(30), List.of("-nostdin", "-v", "error",
-                            "-f", "v4l2", "-i", Path.of(camera.id()).toRealPath().toString(), "-frames:v", "3",
+                            "-f", "v4l2", "-i", Path.of(camera.id()).toRealPath().toString(), "-frames:v",
+                            Integer.toString(FRAMES),
                             "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"));
-                    assertEquals(3 * expected.length, output.length);
-                    for (var index = 0; index < 3; index++) {
+                    assertEquals(FRAMES * expected.length, output.length);
+                    var blank = new byte[expected.length];
+                    var first = 0;
+                    while (first < FRAMES && Arrays.equals(blank, 0, blank.length, output, first * blank.length,
+                            (first + 1) * blank.length)) {
+                        first++;
+                    }
+                    assertTrue(first <= FRAMES / 2, first + " of " + FRAMES + " frames are unfilled buffers");
+                    for (var index = first; index < FRAMES; index++) {
                         assertArrayEquals(expected, Arrays.copyOfRange(output, index * expected.length,
                                 (index + 1) * expected.length), "frame " + index);
                     }
@@ -159,6 +189,7 @@ class V4l2VirtualCameraLiveTest {
         assertTimeoutPreemptively(Duration.ofSeconds(60), () -> {
             var failure = new AtomicReference<Throwable>();
             try (var session = VideoDevices.openVirtualCamera(camera, WIDTH, HEIGHT, new Rational(15, 1))) {
+                session.write(picture);
                 var writer = feed(session, picture, failure);
                 try {
                     var source = VideoDevices.camera(camera.id());
@@ -166,9 +197,13 @@ class V4l2VirtualCameraLiveTest {
                     try (var capture = VideoDevices.openCapture(source.get())) {
                         assertEquals(WIDTH, capture.width());
                         assertEquals(HEIGHT, capture.height());
-                        var frame = capture.read();
-                        assertNotNull(frame);
-                        var read = frame.picture();
+                        YuvPicture read;
+                        var frames = 0;
+                        do {
+                            var frame = capture.read();
+                            assertNotNull(frame);
+                            read = frame.picture();
+                        } while (++frames < FRAMES && blank(read));
                         for (var y = 0; y < HEIGHT; y++) {
                             assertArrayEquals(Arrays.copyOfRange(picture.y(), y * picture.yStride(), y * picture.yStride() + WIDTH),
                                     Arrays.copyOfRange(read.y(), y * read.yStride(), y * read.yStride() + WIDTH), "luma row " + y);

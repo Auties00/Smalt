@@ -121,7 +121,7 @@ final class Mp4KeyedMetadata {
      */
     static boolean isKeyed(byte[] data, Mp4Boxes.Box meta, MediaLimits limits) throws MediaException.LimitExceeded {
         var hdlr = Mp4Boxes.find(Mp4Boxes.children(data, childrenStart(data, meta), meta.end(), limits), "hdlr");
-        return hdlr != null && hdlr.size() >= hdlr.header() + 12 && Mp4Boxes.type(data, hdlr.payload() + 8)
+        return hdlr != null && hdlr.payloadSize() >= 12 && Mp4Boxes.type(data, hdlr.payload() + 8)
                 .equals(HANDLER);
     }
 

@@ -7,8 +7,9 @@ to the PipeWire socket. The hosted runners have no GPU, and xdg-desktop-portal-w
 output that offers no DMA-BUF format, which a software-rendered compositor does not; this service stands in for it.
 
 A test can switch what the next cast shares through the org.smalt.test.ScreenCast interface: Share(s) selects a profile
-named on the command line, each a node, its size and the cursor modes the portal offers, and LastCursorMode() returns
-the mode of the last SelectSources.
+named on the command line, each a node, its size and the cursor modes the portal offers, ShareNode(utuuu) shares a node
+by its id, its serial (0 for a portal that does not tell it), size and cursor modes, whether it exists or not, and
+LastCursorMode() returns the mode of the last SelectSources.
 
 Usage: /usr/bin/python3 screencast-portal.py NODE_ID PIPEWIRE_SOCKET WIDTH HEIGHT [NAME=NODE_ID:WIDTH:HEIGHT:CURSOR_MODES]...
 """
@@ -36,6 +37,7 @@ for argument in sys.argv[5:]:
     profiles[name] = tuple(int(value) for value in values.split(':'))
 node, width, height, cursor_modes = profiles['default']
 last_cursor_mode = 0
+serial = 0
 
 
 def sender_path(sender):
@@ -87,6 +89,8 @@ class Portal(dbus.service.Object):
             'size': dbus.Struct((dbus.Int32(width), dbus.Int32(height)), signature='ii', variant_level=1),
             'source_type': dbus.UInt32(1, variant_level=1),
         }, signature='sv')
+        if serial != 0:
+            properties['pipewire-serial'] = dbus.UInt64(serial, variant_level=1)
         streams = dbus.Array([dbus.Struct((dbus.UInt32(node), properties), signature='ua{sv}')], signature='(ua{sv})',
                              variant_level=1)
         return self.respond(sender, options['handle_token'], {'streams': streams})
@@ -106,8 +110,15 @@ class Portal(dbus.service.Object):
 
     @dbus.service.method(TEST, in_signature='s', out_signature='')
     def Share(self, profile):
-        global node, width, height, cursor_modes
+        global node, serial, width, height, cursor_modes
         node, width, height, cursor_modes = profiles[profile]
+        serial = 0
+
+    @dbus.service.method(TEST, in_signature='utuuu', out_signature='')
+    def ShareNode(self, shared, shared_serial, shared_width, shared_height, modes):
+        global node, serial, width, height, cursor_modes
+        node, serial = int(shared), int(shared_serial)
+        width, height, cursor_modes = int(shared_width), int(shared_height), int(modes)
 
     @dbus.service.method(TEST, in_signature='', out_signature='u')
     def LastCursorMode(self):
