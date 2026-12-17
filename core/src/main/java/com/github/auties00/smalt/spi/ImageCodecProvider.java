@@ -49,7 +49,8 @@ import java.util.ServiceLoader;
  * (a row, a tile, a band, a frame), stops its worker threads at their next unit, waits for them and throws with the
  * interrupt status clear, so nothing it started still runs when it returns. An interrupted method returns nothing
  * and leaves its input unchanged; an interrupt that arrives after its last check lets it complete with the interrupt
- * status still set.
+ * status still set. The animation and page readers a provider opens reach the caller as they are: an interrupted call
+ * of one must leave it as it was ({@link AnimationReader}, {@link PageReader}), and the source can be read again.
  *
  * @implSpec Implementations must be thread-safe, since one instance serves every caller of the
  * JVM, and must have a public no-argument constructor that does no work: every provider is

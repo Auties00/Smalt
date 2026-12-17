@@ -43,7 +43,9 @@ import java.io.IOException;
  * public no-argument constructor that does no work: every provider is instantiated when the providers are first
  * looked up, whatever container the caller uses. The demuxers, muxers and tag edits a provider returns follow the
  * contracts of {@link Demuxer}, {@link Muxer} and {@code TagEditor}: they raise only {@link MediaException} for
- * corrupt input and bound every size they read before allocating.
+ * corrupt input and bound every size they read before allocating. A demuxer must leave itself as it was when an
+ * interrupt ends a call, since nothing above it can: {@code Containers} returns it as it is, and the Smalt readers over
+ * it, such as {@code AudioReader}, go on after an interrupt only as it does.
  */
 public interface ContainerProvider {
     /**

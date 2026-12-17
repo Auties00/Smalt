@@ -53,9 +53,11 @@
  * {@code finish} of an encoder keeps the packets it completed queued, and calling it again goes on with the rest.
  * Creating a codec is no such call: it reads the configuration of the track but codes nothing, so it declares no
  * {@code InterruptedException}.
- * The readers that pull from a source ({@code Demuxer}, {@code AudioReader}, {@code VideoReader},
- * {@code AnimationReader} and {@code PageReader}) cannot undo a partial read: once a call of one was interrupted, the
- * caller closes it and opens the source again. An interrupt that arrives after the last check of a call lets it
+ * The same holds for the readers that pull from a source ({@code Demuxer}, {@code AudioReader}, {@code VideoReader},
+ * {@code AnimationReader} and {@code PageReader}): an interrupted read or seek leaves the reader where it was, and made
+ * again it returns what an uninterrupted one returns. The source must allow it: {@code MediaSource.of(Path)} and the
+ * sources over streams and HTTP go on after an interrupt, while a channel the caller opened is closed by the JDK when
+ * the thread that reads it is interrupted. An interrupt that arrives after the last check of a call lets it
  * complete with the interrupt status still set. Pure processing over pictures and samples already decoded
  * ({@code ImageOps}, {@code ColorTransform}, resampling, loudness over samples) declares no
  * {@code InterruptedException} and runs to its end.
