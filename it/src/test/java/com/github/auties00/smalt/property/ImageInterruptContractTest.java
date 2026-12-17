@@ -123,9 +123,8 @@ class ImageInterruptContractTest {
         } finally {
             checks = Integer.MAX_VALUE - ParallelBands.disarm();
         }
-        // an icon is small; a HEIC image below the size that makes a grid is one coded picture, which the HEVC
-        // decoder decodes as one unit of work
-        if (format != ImageFormat.ICO && format != ImageFormat.HEIC) {
+        // an icon is small
+        if (format != ImageFormat.ICO) {
             assertTrue(checks >= FEWEST_CHECKS, format + " checks the interrupt status " + checks + " times");
         }
         var count = Math.min(checks, MOST_POINTS);
