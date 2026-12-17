@@ -8,7 +8,8 @@ sections refer to ("see section 17"), and renders them under an artifact-specifi
 
 The package -> artifact map comes from the source tree (every directory under an artifact's
 src/main/java/com/github/auties00/smalt that holds a .java file) and is written to packages.tsv for
-reference. A token of a "Derived Smalt packages:" list that looks like a Smalt package (its first segment is
+reference. Next to it goes META-INF/LICENSE, a copy of the repository's LICENSE, so that every jar carries both.
+A token of a "Derived Smalt packages:" list that looks like a Smalt package (its first segment is
 a top-level Smalt package) but names no package of the tree fails the run, so a renamed or moved package
 cannot silently drop its notices; file names such as kiss_fft.c or vorbis-setup.bin.gz are not packages.
 
@@ -149,6 +150,12 @@ def main():
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, 'w', encoding='utf-8', newline='\n') as sink:
             sink.write(render(artifact, header, [(n, b) for n, b in numbered if n in chosen]))
+        print('wrote', os.path.relpath(target, ROOT))
+        target = os.path.join(os.path.dirname(target), 'LICENSE')
+        with open(os.path.join(ROOT, 'LICENSE'), encoding='utf-8') as source:
+            text = source.read()
+        with open(target, 'w', encoding='utf-8', newline='\n') as sink:
+            sink.write(text)
         print('wrote', os.path.relpath(target, ROOT))
 
 
