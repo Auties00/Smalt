@@ -441,8 +441,8 @@ public final class VideoDevices {
      * library creates none:
      * <ul>
      * <li>On Linux, the output nodes of the {@code v4l2loopback} kernel module that no other process feeds
-     * (with its {@code exclusive_caps} option, a node a producer is feeding is a camera and no longer
-     * listed here).</li>
+     * (with its {@code exclusive_caps} option, a node becomes a camera, and is no longer listed here, once a
+     * producer has written its first picture).</li>
      * <li>On macOS 12.3 and later, the devices of the Core Media I/O camera extensions that offer a sink
      * stream, such as the virtual camera of OBS Studio once it is installed.</li>
      * <li>Windows has none: its only virtual camera API, {@code MFCreateVirtualCamera}, runs a media source
