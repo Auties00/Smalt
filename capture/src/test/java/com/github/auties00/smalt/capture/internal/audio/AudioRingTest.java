@@ -85,8 +85,11 @@ class AudioRingTest {
             var ring = new AudioRing(1, 8);
             var producer = Thread.ofPlatform().start(() -> {
                 for (var i = 0; i < 10; i++) {
-                    ring.append(ramp(i * 3, 3, 1), 0, 3);
                     try {
+                        while (ring.size() > 5) {
+                            Thread.sleep(1);
+                        }
+                        ring.append(ramp(i * 3, 3, 1), 0, 3);
                         Thread.sleep(5);
                     } catch (InterruptedException exception) {
                         return;

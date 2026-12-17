@@ -7,6 +7,7 @@ import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PumpThread;
+import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
 import com.github.auties00.smalt.capture.internal.audio.RingPlaybackSession;
@@ -39,6 +40,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * its target only ({@link #ONLY_TARGET}). Since session managers differ, the thread also checks what the stream
  * is connected to ({@link PulseDevices#serves}) when it opens, when the server moves it and after every change
  * of the devices, before it reads on. A stream of a default device follows the default.
+ *
+ * <p>The one exception is a playback on a Bluetooth headset. Its card keeps one sink per profile, so the sink goes
+ * away when the headset's microphone opens or closes, and the server ends the stream since it may not move. The
+ * thread then suspends the session, waits for another sink with the headset's hardware address
+ * ({@link PulseDevices#headsetSink}) and connects a new stream of the same format to it, which the server converts to
+ * the sink's. The session ends when no such sink appears in time, and when the server ended the stream of a sink it
+ * still has, which is no switch.
  *
  * <p>A capture with voice processing has the stream properties {@code media.role=phone} and
  * {@code filter.want=echo-cancel}: a PulseAudio server with {@code module-filter-heuristics} and
@@ -82,6 +90,16 @@ final class PulseStream implements DeviceEngine, Runnable {
     private static final int DEVICE_RETRY_MILLIS = 50;
 
     /**
+     * How long the sink of a headset may outlive the stream the server ended because of its removal.
+     */
+    private static final long REMOVAL_TIMEOUT_NANOS = 1_000_000_000L;
+
+    /**
+     * The pause between two looks at a stream that connects to a headset's new sink, in milliseconds.
+     */
+    private static final int CONNECT_POLL_MILLIS = 5;
+
+    /**
      * The rate of a device that reports none.
      */
     private static final int DEFAULT_RATE = 48_000;
@@ -102,9 +120,10 @@ final class PulseStream implements DeviceEngine, Runnable {
     private final AudioDevice device;
 
     /**
-     * The server's name of the sink or source streamed, or of a default one.
+     * The server's name of the sink or source streamed, or of a default one; changed by the thread only, to the
+     * name of the same headset's new sink.
      */
-    private final String target;
+    private String target;
 
     /**
      * Whether {@link #target} names one device rather than a default one.
@@ -177,6 +196,22 @@ final class PulseStream implements DeviceEngine, Runnable {
      * The index of the sink or source the stream was connected to when it was last checked; owned by the thread.
      */
     private int connectedIndex;
+
+    /**
+     * The hardware address of the Bluetooth headset played on, or {@code null}; owned by the thread.
+     */
+    private String headset;
+
+    /**
+     * The profile switches of the headset; owned by the thread.
+     */
+    private final BluetoothHeadset switches = new BluetoothHeadset();
+
+    /**
+     * Whether {@link #connectedIndex} was a listed sink when the stream connected, so that its absence means the sink
+     * was removed; owned by the thread.
+     */
+    private boolean indexed;
 
     /**
      * Describes a stream.
@@ -308,7 +343,7 @@ final class PulseStream implements DeviceEngine, Runnable {
         var deadline = System.nanoTime() + DEVICE_TIMEOUT_NANOS;
         while (true) {
             try {
-                connect(connection);
+                connect(connection, false);
                 checkDevice();
                 break;
             } catch (CaptureException.DeviceFailure | CaptureException.DeviceUnavailable refused) {
@@ -318,6 +353,13 @@ final class PulseStream implements DeviceEngine, Runnable {
             }
             disconnect(connection);
             Thread.sleep(DEVICE_RETRY_MILLIS);
+        }
+        if (named && playback) {
+            var snapshot = connection.snapshot();
+            if (snapshot != null) {
+                headset = PulseDevices.headsetOf(snapshot, target);
+                indexed = PulseDevices.listsSink(snapshot, connectedIndex);
+            }
         }
         var granted = playback ? plan.latencyNanos() : plan.nanos(plan.periodFrames());
         if (playback) {
@@ -341,8 +383,11 @@ final class PulseStream implements DeviceEngine, Runnable {
 
     /**
      * Creates the stream, connects it and waits until it is ready.
+     *
+     * @param following whether the session waits for its headset, whose timeout then ends the wait; that of the opener
+     * does otherwise
      */
-    private void connect(PulseServer connection) throws CaptureException {
+    private void connect(PulseServer connection, boolean following) throws CaptureException, InterruptedException {
         var mainloop = connection.mainloop();
         var properties = new HashMap<String, String>();
         var flags = Pulse.STREAM_ADJUST_LATENCY | Pulse.STREAM_INTERPOLATE_TIMING | Pulse.STREAM_AUTO_TIMING_UPDATE;
@@ -368,9 +413,16 @@ final class PulseStream implements DeviceEngine, Runnable {
             Pulse.setStreamCallbacks(stream, PulseRecorder.STATE_CALLBACK, PulseRecorder.READY_CALLBACK, mainloop);
             var refused = Pulse.connectStream(stream, playback, target, Math.max(frameBytes, bufferBytes), flags) < 0;
             while (!refused && Pulse.streamState(stream) != Pulse.STREAM_READY) {
-                refused = stopping || ended();
-                if (!refused) {
+                refused = stopping || ended() || following && switches.expired(System.nanoTime());
+                if (!refused && !following) {
                     Pulse.await(mainloop);
+                } else if (!refused) {
+                    Pulse.unlock(mainloop);
+                    try {
+                        Thread.sleep(CONNECT_POLL_MILLIS);
+                    } finally {
+                        Pulse.lock(mainloop);
+                    }
                 }
             }
             if (refused) {
@@ -420,7 +472,7 @@ final class PulseStream implements DeviceEngine, Runnable {
             throw new CaptureException.DeviceFailure("pa_context_get_server_info",
                     "the sound server of " + device.name() + " closed the connection");
         }
-        if (named && !PulseDevices.lists(snapshot, playback, target)) {
+        if (named && !PulseDevices.lists(snapshot, playback, target) || indexed && !PulseDevices.listsSink(snapshot, connectedIndex)) {
             throw new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed");
         }
         if (!PulseDevices.serves(snapshot, playback, connected, target)) {
@@ -495,9 +547,85 @@ final class PulseStream implements DeviceEngine, Runnable {
     }
 
     /**
-     * Plays periods until the session stops.
+     * Plays until the session stops, on the next sink of a headset that switched its profile.
      */
-    private void play(Arena arena) throws CaptureException {
+    private void play(Arena arena) throws CaptureException, InterruptedException {
+        while (!stopping && !playbackSession.stopped()) {
+            try {
+                playPeriods(arena);
+            } catch (CaptureException.DeviceUnavailable | CaptureException.DeviceFailure lost) {
+                if (headset == null) {
+                    throw lost;
+                }
+                follow(lost);
+            }
+        }
+    }
+
+    /**
+     * Connects to the sink the headset has after its profile switch, or returns when the session stops.
+     *
+     * @param lost why the stream ended
+     * @throws CaptureException if the headset's sink was not removed, or no other appears in time: {@code lost}
+     * @throws InterruptedException if the thread is interrupted while it waits for the headset
+     */
+    private void follow(CaptureException lost) throws CaptureException, InterruptedException {
+        var session = playbackSession;
+        var removed = indexed ? connectedIndex : -1;
+        var since = System.nanoTime();
+        switches.lost(since);
+        session.suspend();
+        indexed = false;
+        disconnect(server);
+        while (!stopping && !session.stopped()) {
+            var snapshot = server.snapshot();
+            var now = System.nanoTime();
+            if (snapshot == null || switches.expired(now)) {
+                throw lost;
+            }
+            if (PulseDevices.listsSink(snapshot, removed)) {
+                if (now - since >= REMOVAL_TIMEOUT_NANOS) {
+                    throw lost;
+                }
+            } else {
+                var sink = PulseDevices.headsetSink(snapshot, headset, target);
+                if (sink.isPresent() && reconnect(sink.get())) {
+                    switches.playing(System.nanoTime());
+                    session.resume(plan.latencyNanos());
+                    return;
+                }
+            }
+            Thread.sleep(BluetoothHeadset.RETRY_MILLIS);
+        }
+    }
+
+    /**
+     * Connects to a sink of the headset, which the session manager may still be preparing or may remove again.
+     *
+     * @param sink the server's name of the sink
+     * @return whether the stream plays on a sink of the headset
+     */
+    private boolean reconnect(String sink) throws InterruptedException {
+        target = sink;
+        try {
+            connect(server, true);
+            checkDevice();
+            var snapshot = server.snapshot();
+            if (snapshot != null && headset.equals(PulseDevices.headsetOf(snapshot, sink))) {
+                indexed = PulseDevices.listsSink(snapshot, connectedIndex);
+                return true;
+            }
+        } catch (CaptureException refused) {
+            // the sink went away again or is not ready: the next look decides
+        }
+        disconnect(server);
+        return false;
+    }
+
+    /**
+     * Plays periods until the session stops or the stream ends.
+     */
+    private void playPeriods(Arena arena) throws CaptureException {
         var session = playbackSession;
         var mainloop = server.mainloop();
         var channels = plan.channels();

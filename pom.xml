@@ -96,8 +96,7 @@
             reads neither, so the check stays off there.
         -->
         <smalt.forbiddenapis.skip>true</smalt.forbiddenapis.skip>
-        <!-- The release profile sets it: these test jars feed only the unpublished it module, so they are not published
-             (core's test jar, the test kit every module's tests compile against, is built in every profile) -->
+        <!-- A module whose tests no other module uses sets it. The release profile builds no test jar whatever it says -->
         <smalt.skipTestJar>false</smalt.skipTestJar>
     </properties>
 
@@ -633,12 +632,60 @@ java.lang.Thread#interrupt()
             </build>
         </profile>
 
-        <!-- The release profile itself is in smalt-build; here it only stops building the unpublished test jars -->
+        <!--
+            The release profile itself is in smalt-build; here it keeps the tests out of the release. The upload takes
+            every jar attached to a module, so no test jar may be built, and without core's (the test kit) no module
+            can resolve its test dependencies. Maven resolves them for every bound goal that asks for them, skipped or
+            not, so this unbinds those goals: the compilation and the run of the tests, the test jars and the
+            forbidden-apis check of the test classes. The verify job of release.yml runs them all before, in the
+            ordinary build.
+        -->
         <profile>
             <id>release</id>
-            <properties>
-                <smalt.skipTestJar>true</smalt.skipTestJar>
-            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-testCompile</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-test</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>test-jar</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>de.thetaphi</groupId>
+                        <artifactId>forbiddenapis</artifactId>
+                        <executions>
+                            <execution>
+                                <id>exception-model</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 </project>

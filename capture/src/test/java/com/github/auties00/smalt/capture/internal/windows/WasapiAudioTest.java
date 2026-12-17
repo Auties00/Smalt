@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
+import java.lang.foreign.Arena;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -62,6 +63,19 @@ class WasapiAudioTest {
     private static Optional<AudioDevice.Input> cableOutput() throws CaptureException {
         return AudioDevices.inputs().stream().filter(device -> device.name().startsWith("CABLE Output")
                 || device.name().contains("(VB-Audio Virtual Cable)")).findFirst();
+    }
+
+    private static boolean recording(AudioDevice.Input device) throws CaptureException {
+        return Apartment.call("smalt-test-recording", () -> {
+            try (var arena = Arena.ofConfined()) {
+                var endpoint = WasapiDevices.open(device.id(), device.name(), arena);
+                try {
+                    return WasapiHeadset.inUse(endpoint, arena);
+                } finally {
+                    Com.release(endpoint);
+                }
+            }
+        });
     }
 
     private static float[] tone(int frames, int rate, int channels, double frequency, double amplitude, long startFrame) {
@@ -166,6 +180,28 @@ class WasapiAudioTest {
             assertEquals(first.id(), AudioDevices.output(first.id()).orElseThrow().id());
             assertTrue(AudioDevices.output("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}").isEmpty());
             assertTrue(AudioDevices.input(first.id()).isEmpty(), "an output id must not resolve to an input");
+        }
+
+        @Test
+        @DisplayName("the endpoints are listed with the bus and the container that tell a Bluetooth headset's apart, no other being one")
+        void headsetEndpoints() throws CaptureException {
+            var endpoints = Apartment.call("smalt-test-endpoints", WasapiHeadset::endpoints);
+            var ids = new HashSet<String>();
+            for (var endpoint : endpoints) {
+                assertTrue(ids.add(endpoint.id()));
+                assertNotNull(endpoint.enumerator());
+                assertTrue(endpoint.container() != null && endpoint.container().matches("[0-9a-f]{32}"), endpoint.container());
+                assertEquals(endpoint.container() != null && endpoints.stream().anyMatch(other -> other.enumerator().startsWith("BTH")
+                        && other.container().equals(endpoint.container())), WasapiHeadset.containerOf(endpoints, endpoint.id()) != null);
+            }
+            for (var device : AudioDevices.outputs()) {
+                assertTrue(ids.contains(device.id()), device.name());
+            }
+            for (var device : AudioDevices.inputs()) {
+                System.out.println("  a stream records from " + device.name() + ": " + recording(device));
+            }
+            System.out.println(endpoints.size() + " endpoints on the buses " + endpoints.stream().map(WasapiHeadset.Endpoint::enumerator)
+                    .distinct().toList());
         }
     }
 
@@ -486,6 +522,19 @@ class WasapiAudioTest {
                 }
             }
             assertNull(failure.get());
+        }
+
+        @Test
+        @DisplayName("an endpoint is in use exactly while a stream records from it, as the headset watch looks")
+        void recordingEndpoint() throws CaptureException, InterruptedException {
+            var capture = cableOutput();
+            Skip.unlessDevice(capture.isPresent(), "audio-loopback", "no VB-Audio Virtual Cable");
+            assertFalse(recording(capture.get()));
+            try (var session = AudioDevices.openCapture(capture.get(), AudioStreamOptions.forVoice())) {
+                session.read(new float[1_600], 0, 1_600);
+                assertTrue(recording(capture.get()));
+            }
+            assertFalse(recording(capture.get()));
         }
 
         @Test

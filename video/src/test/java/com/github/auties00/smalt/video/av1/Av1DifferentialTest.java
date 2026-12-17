@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -26,7 +27,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -370,8 +370,7 @@ class Av1DifferentialTest {
             arguments.addAll(c.output());
             arguments.add(temporary.toString());
             run(ffmpeg, arguments);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            return target;
+            return Scratch.place(temporary, target);
         } catch (java.security.NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }

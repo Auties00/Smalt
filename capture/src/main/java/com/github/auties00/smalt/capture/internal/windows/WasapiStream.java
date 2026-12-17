@@ -9,6 +9,7 @@ import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PumpThread;
+import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
 import com.github.auties00.smalt.capture.internal.audio.ProcessLoopbackDevice;
 import com.github.auties00.smalt.capture.internal.audio.RingCaptureSession;
@@ -65,6 +66,11 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * period and no meaningful buffer size, so the stream takes the rate and channel count the caller left
  * to the device from the default output (48000 Hz stereo without one), lets the engine convert, like a
  * loopback, and sizes its buffers by the session's queue.
+ *
+ * <p>A stream ends with its endpoint, but for a shared playback on a Bluetooth headset, which follows the headset
+ * through its profile switch: when Windows invalidates the stream, as it may when the endpoint's format changes, or the
+ * headset is heard on its other endpoint ({@link WasapiHeadset}), the thread suspends the session and opens the
+ * endpoint of the same headset again, at the session's format.
  */
 final class WasapiStream implements DeviceEngine, Runnable {
     /**
@@ -213,6 +219,36 @@ final class WasapiStream implements DeviceEngine, Runnable {
     private StreamPlan plan;
 
     /**
+     * The identifier of the endpoint streamed: the device's, or another of the same headset.
+     */
+    private String endpointId;
+
+    /**
+     * The container of the Bluetooth headset played on, or {@code null} when the stream ends with its endpoint.
+     */
+    private String headset;
+
+    /**
+     * The profile switches of the headset.
+     */
+    private final BluetoothHeadset switches = new BluetoothHeadset();
+
+    /**
+     * The watch of a headset with an endpoint per profile, or {@code null}.
+     */
+    private WasapiHeadset.Watch watch;
+
+    /**
+     * The endpoint the headset is heard on as the watch last saw it, or {@code null}.
+     */
+    private volatile String audible;
+
+    /**
+     * The device buffer latency the operating system granted, in nanoseconds.
+     */
+    private long grantedNanos;
+
+    /**
      * The stream latency WASAPI reports, in 100-nanosecond units.
      */
     private long streamLatency;
@@ -234,6 +270,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
     private WasapiStream(Kind kind, AudioDevice device, AudioStreamOptions options, long processId, boolean includeTree) {
         this.kind = kind;
         this.device = device;
+        this.endpointId = device.id();
         this.options = options;
         this.processId = processId;
         this.includeTree = includeTree;
@@ -362,7 +399,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
             try {
                 Wasapi.check(Com.call(client, Wasapi.CLIENT_START), "IAudioClient::Start");
                 if (kind == Kind.PLAYBACK) {
-                    play(arena);
+                    playOn(arena);
                 } else {
                     capture(arena);
                 }
@@ -413,7 +450,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
             prepare(arena);
             return;
         }
-        endpoint = WasapiDevices.open(device.id(), device.name(), arena);
+        endpoint = WasapiDevices.open(endpointId, device.name(), arena);
         client = Wasapi.activate(endpoint, Wasapi.IID_AUDIO_CLIENT, arena);
         var mixSlot = arena.allocate(ADDRESS);
         Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_MIX_FORMAT, mixSlot), "IAudioClient::GetMixFormat");
@@ -424,7 +461,9 @@ final class WasapiStream implements DeviceEngine, Runnable {
                 throw new CaptureException.Unsupported("audio device format", "the audio device " + device.name()
                         + " mixes in a format that is neither linear PCM nor float");
             }
-            plan = StreamPlan.resolve(options, mix.sampleRate(), mix.channels());
+            if (plan == null) {
+                plan = StreamPlan.resolve(options, mix.sampleRate(), mix.channels());
+            }
             var periods = arena.allocate(JAVA_LONG, 2);
             Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_DEVICE_PERIOD, periods, periods.asSlice(8)), "IAudioClient::GetDevicePeriod");
             var defaultPeriod = periods.get(JAVA_LONG, 0);
@@ -442,14 +481,16 @@ final class WasapiStream implements DeviceEngine, Runnable {
 
     /**
      * Attaches the event to the initialized client, reads its buffer and latency, gets its service and
-     * creates the session.
+     * creates the session, unless the stream has it already.
      *
      * @param arena the arena of the stream thread
      * @throws CaptureException if a WASAPI call fails
      */
     private void prepare(Arena arena) throws CaptureException {
         synchronized (eventLock) {
-            event = Wasapi.createEvent();
+            if (event.equals(MemorySegment.NULL)) {
+                event = Wasapi.createEvent();
+            }
         }
         Wasapi.check(Com.call(client, Wasapi.CLIENT_SET_EVENT_HANDLE, event), "IAudioClient::SetEventHandle");
         if (kind == Kind.PROCESS_LOOPBACK) {
@@ -465,7 +506,7 @@ final class WasapiStream implements DeviceEngine, Runnable {
                 streamLatency = latency.get(JAVA_LONG, 0);
             }
         }
-        var grantedNanos = plan.nanos(bufferFrames);
+        grantedNanos = plan.nanos(bufferFrames);
         var periodMillis = (int) Math.max(1, TimeUnit.NANOSECONDS.toMillis(plan.nanos(plan.periodFrames())));
         waitMillis = kind == Kind.LOOPBACK || kind == Kind.PROCESS_LOOPBACK ? periodMillis : Math.max(20, 4 * periodMillis);
         var slot = arena.allocate(ADDRESS);
@@ -475,9 +516,14 @@ final class WasapiStream implements DeviceEngine, Runnable {
             if (Com.call(client, Wasapi.CLIENT_GET_SERVICE, Wasapi.IID_AUDIO_CLOCK, slot) >= 0) {
                 clock = slot.get(ADDRESS, 0);
             }
-            var session = new RingPlaybackSession((AudioDevice.Output) device, plan);
-            session.attach(this, grantedNanos);
-            playbackSession = session;
+            if (!exclusive) {
+                followHeadset();
+            }
+            if (playbackSession == null) {
+                var session = new RingPlaybackSession((AudioDevice.Output) device, plan);
+                session.attach(this, grantedNanos);
+                playbackSession = session;
+            }
         } else {
             Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_SERVICE, Wasapi.IID_AUDIO_CAPTURE_CLIENT, slot), "IAudioClient::GetService(IAudioCaptureClient)");
             service = slot.get(ADDRESS, 0);
@@ -713,7 +759,85 @@ final class WasapiStream implements DeviceEngine, Runnable {
     }
 
     /**
-     * Keeps the endpoint's buffer filled from the session until it stops.
+     * Finds the Bluetooth headset the endpoint belongs to, if any, and watches it when it has an endpoint per profile.
+     */
+    private void followHeadset() throws CaptureException {
+        var endpoints = WasapiHeadset.endpoints();
+        if (headset == null) {
+            headset = WasapiHeadset.containerOf(endpoints, endpointId);
+        }
+        if (headset != null && watch == null && WasapiHeadset.separate(endpoints, headset)) {
+            watch = new WasapiHeadset.Watch(headset, device.id(), this::heardOn);
+        }
+    }
+
+    /**
+     * Notes the endpoint the headset is heard on; called on the watch's thread.
+     */
+    private void heardOn(String id) {
+        audible = id;
+    }
+
+    /**
+     * Plays until the session stops, on the endpoint the headset has after each switch of its profile.
+     *
+     * @param arena the arena of the stream thread
+     */
+    private void playOn(Arena arena) throws CaptureException {
+        while (!stopping && !playbackSession.stopped()) {
+            CaptureException lost = null;
+            try {
+                play(arena);
+            } catch (CaptureException.DeviceUnavailable | CaptureException.DeviceFailure failure) {
+                if (headset == null) {
+                    throw failure;
+                }
+                lost = failure;
+            }
+            if (!stopping && !playbackSession.stopped()) {
+                follow(arena, lost);
+            }
+        }
+    }
+
+    /**
+     * Opens the endpoint the headset is heard on now and starts it, or returns when the session stops.
+     *
+     * @param arena the arena of the stream thread
+     * @param lost why the stream ended, or {@code null} when it moves to the headset's other endpoint
+     * @throws CaptureException if the headset has no endpoint that opens in time
+     */
+    private void follow(Arena arena, CaptureException lost) throws CaptureException {
+        var session = playbackSession;
+        switches.lost(System.nanoTime());
+        session.suspend();
+        Com.call(client, Wasapi.CLIENT_STOP);
+        releaseClient();
+        while (!stopping && !session.stopped()) {
+            try {
+                var id = WasapiHeadset.choose(WasapiHeadset.endpoints(), headset, device.id());
+                if (id.isPresent()) {
+                    endpointId = id.get();
+                    openEndpoint(arena);
+                    Wasapi.check(Com.call(client, Wasapi.CLIENT_START), "IAudioClient::Start");
+                    audible = null;
+                    switches.playing(System.nanoTime());
+                    session.resume(grantedNanos);
+                    return;
+                }
+            } catch (CaptureException refused) {
+                releaseClient();
+                lost = lost == null ? refused : lost;
+            }
+            if (switches.expired(System.nanoTime())) {
+                throw lost != null ? lost : new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed");
+            }
+            Wasapi.await(event, BluetoothHeadset.RETRY_MILLIS);
+        }
+    }
+
+    /**
+     * Keeps the endpoint's buffer filled from the session until it stops, or the headset is heard on another endpoint.
      *
      * @param arena the arena of the stream thread
      */
@@ -733,6 +857,10 @@ final class WasapiStream implements DeviceEngine, Runnable {
         }
         var written = 0L;
         while (!stopping && !session.stopped()) {
+            var heard = audible;
+            if (heard != null && !heard.equals(endpointId)) {
+                return;
+            }
             var queued = 0;
             if (!exclusive) {
                 Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_CURRENT_PADDING, padding), "IAudioClient::GetCurrentPadding");
@@ -766,6 +894,23 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * Releases the COM objects and the event; called by the stream thread when it ends.
      */
     private void releaseEndpoint() {
+        if (watch != null) {
+            watch.close();
+        }
+        releaseClient();
+        synchronized (eventLock) {
+            Wasapi.closeHandle(event);
+            event = MemorySegment.NULL;
+        }
+        if (captureSession != null) {
+            captureSession.end();
+        }
+    }
+
+    /**
+     * Releases the COM objects of the endpoint.
+     */
+    private void releaseClient() {
         Com.release(clock);
         clock = MemorySegment.NULL;
         Com.release(service);
@@ -774,12 +919,5 @@ final class WasapiStream implements DeviceEngine, Runnable {
         client = MemorySegment.NULL;
         Com.release(endpoint);
         endpoint = MemorySegment.NULL;
-        synchronized (eventLock) {
-            Wasapi.closeHandle(event);
-            event = MemorySegment.NULL;
-        }
-        if (captureSession != null) {
-            captureSession.end();
-        }
     }
 }

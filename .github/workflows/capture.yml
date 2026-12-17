@@ -6,7 +6,8 @@
 #   Linux:   an Xvfb display with a solid red root window (X11 screen capture, MIT-SHM, Composite and XFixes window
 #            and pointer capture, AWT for the fixture windows) and three more of depth 16, 15 and 30 for the pixel
 #            formats (SMALT_TEST_X11_DEPTHS), a PulseAudio null sink whose monitor is the default source (ALSA through
-#            the pulse plugin, the sound-server devices, loopback and change events), a v4l2loopback camera fed by
+#            the pulse plugin, the sound-server devices, loopback and change events; tests add sinks with the
+#            properties of a Bluetooth headset's), a v4l2loopback camera fed by
 #            ffmpeg (the module built from its pinned release against the running kernel's headers), vivid test
 #            cameras for the camera controls (checked against v4l2-ctl) and for every pixel format and field order,
 #            single-planar and multi-planar, a script that adds and removes a v4l2loopback camera for the hotplug
@@ -542,7 +543,7 @@ jobs:
         shell: bash
         run: |
           PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
-            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest' \
+            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
 
       # Last, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.

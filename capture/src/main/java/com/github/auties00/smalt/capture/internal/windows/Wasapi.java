@@ -61,6 +61,11 @@ final class Wasapi {
     static final MemorySegment IID_AUDIO_ENDPOINT_VOLUME = Com.guid("5CDF2C82-841E-4546-9722-0CF74078229A");
 
     /**
+     * The identifier of {@code IAudioSessionManager2}.
+     */
+    static final MemorySegment IID_AUDIO_SESSION_MANAGER2 = Com.guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+
+    /**
      * {@code IID_IAudioClient3}.
      */
     static final MemorySegment IID_AUDIO_CLIENT3 = Com.guid("7ED4EE07-8E67-4CD4-8C1A-2B7A5987AD42");
@@ -104,6 +109,17 @@ final class Wasapi {
      * {@code PKEY_Device_FriendlyName}: the format id followed by the property id 14.
      */
     static final MemorySegment PKEY_DEVICE_FRIENDLY_NAME = propertyKey("A45C254E-DF1C-4EFD-8020-67D146A850E0", 14);
+
+    /**
+     * {@code PKEY_Device_EnumeratorName}: the bus that found the device, {@code BTHENUM} for the stereo endpoint of a
+     * Bluetooth headset and {@code BTHHFENUM} for its hands-free ones.
+     */
+    static final MemorySegment PKEY_DEVICE_ENUMERATOR_NAME = propertyKey("A45C254E-DF1C-4EFD-8020-67D146A850E0", 24);
+
+    /**
+     * {@code PKEY_Device_ContainerId}: a GUID the endpoints of one physical device share.
+     */
+    static final MemorySegment PKEY_DEVICE_CONTAINER_ID = propertyKey("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C", 2);
 
     /**
      * {@code IMMDeviceEnumerator::EnumAudioEndpoints}.
@@ -282,6 +298,31 @@ final class Wasapi {
     static final int CAPTURE_GET_NEXT_PACKET_SIZE = 5;
 
     /**
+     * {@code IAudioSessionManager2::GetSessionEnumerator}.
+     */
+    static final int SESSIONS_GET_ENUMERATOR = 5;
+
+    /**
+     * {@code IAudioSessionEnumerator::GetCount}.
+     */
+    static final int SESSIONS_GET_COUNT = 3;
+
+    /**
+     * {@code IAudioSessionEnumerator::GetSession}.
+     */
+    static final int SESSIONS_GET_SESSION = 4;
+
+    /**
+     * {@code IAudioSessionControl::GetState}.
+     */
+    static final int SESSION_GET_STATE = 3;
+
+    /**
+     * {@code AudioSessionStateActive}: a stream of the session runs.
+     */
+    static final int SESSION_STATE_ACTIVE = 1;
+
+    /**
      * {@code IAudioRenderClient::GetBuffer}.
      */
     static final int RENDER_GET_BUFFER = 3;
@@ -335,6 +376,11 @@ final class Wasapi {
      * {@code VT_LPWSTR}: a {@code PROPVARIANT} holding a wide string.
      */
     static final short VT_LPWSTR = 31;
+
+    /**
+     * {@code VT_CLSID}: a {@code PROPVARIANT} holding a pointer to a GUID.
+     */
+    static final short VT_CLSID = 72;
 
     /**
      * The size of a {@code PROPVARIANT} on 64-bit Windows.
