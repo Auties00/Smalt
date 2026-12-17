@@ -400,7 +400,8 @@ public final class FuzzMedia {
                 floats.clear();
                 var accepted = run.step("packet " + index, () -> Codecs.decode(opened, packet, sink));
                 if (exact != null) {
-                    exactPacket(run, exact, packet, index, accepted ? floats : null, integers, doubles);
+                    exactPacket(run, exact, packet, index, accepted ? floats : null, integers, doubles,
+                            codec == Codec.PCM_S64LE || codec == Codec.PCM_S64BE);
                 }
             }
             run.step("flush", () -> Codecs.finish(opened, sink));
@@ -477,10 +478,11 @@ public final class FuzzMedia {
      * @param floats the float blocks of the packet, or {@code null} when the float decoder rejected it
      * @param integers scratch list of integer blocks
      * @param doubles scratch list of double blocks
+     * @param sixtyFourBit whether the coded samples are 64-bit integers, which both outputs round
      */
     private static void exactPacket(FuzzRun run, AudioDecoder exact, Packet packet, int index, List<AudioBuffer> floats,
-                                    List<IntegerAudioBuffer> integers, List<DoubleAudioBuffer> doubles)
-            throws Exception {
+                                    List<IntegerAudioBuffer> integers, List<DoubleAudioBuffer> doubles,
+                                    boolean sixtyFourBit) throws Exception {
         integers.clear();
         doubles.clear();
         boolean accepted;
@@ -522,7 +524,8 @@ public final class FuzzMedia {
                         if (Float.isInfinite(rounded)) {
                             rounded = Math.copySign(1.0f, rounded);
                         }
-                        if (Float.compare(rounded, expected[i]) != 0) {
+                        if (Float.compare(rounded, expected[i]) != 0
+                                && !(sixtyFourBit && roundsTwice(block.plane(c)[i], expected[i]))) {
                             throw new IllegalStateException("packet " + index + ": double " + block.plane(c)[i]
                                     + " does not round to the float " + expected[i]);
                         }
@@ -530,6 +533,20 @@ public final class FuzzMedia {
                 }
             }
         }
+    }
+
+    /**
+     * Returns whether a double lies halfway between a float and one of its neighbors. A sample too precise for a double
+     * may round to such a double from either side, so the sample itself rounds to either float, while the double rounds
+     * to the even one.
+     *
+     * @param value the sample rounded to a double
+     * @param rounded the sample rounded to a float
+     * @return {@code true} if both can be roundings of one sample
+     */
+    private static boolean roundsTwice(double value, float rounded) {
+        return value == ((double) rounded + Math.nextUp(rounded)) / 2
+                || value == ((double) rounded + Math.nextDown(rounded)) / 2;
     }
 
     /**
