@@ -212,6 +212,7 @@ class ImageBombTest {
             var options = ImageDecoderOptions.builder().limits(LIMITS).build();
             var read = new int[1];
             assertRejected(format + " animation", MediaException.LimitExceeded.class, () -> {
+                read[0] = 0;
                 try (var animation = Images.openAnimation(MediaSource.of(data), options)) {
                     while (animation.read() != null) {
                         read[0]++;
