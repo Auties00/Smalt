@@ -782,21 +782,29 @@ class Mp4TimecodeTest {
         }
 
         @Test
-        @DisplayName("rejects an address that is invalid at the video's rate when the first packet arrives")
+        @DisplayName("rejects an address that is invalid at the video's rate: with the tags once the video is declared, "
+                + "else when the first packet arrives")
         void invalid() throws IOException, MediaException, InterruptedException {
             var source = withoutData(MuxSupport.demux(Fixtures.read(video("mov", "25", List.of()))));
+            var tags = MediaTags.builder().add("timecode", "00:00:00:29").build();
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
                 for (var element : source.tracks()) {
                     muxer.addTrack(element);
                 }
-                muxer.setTags(MediaTags.builder().add("timecode", "00:00:00:29").build());
+                assertThrows(IllegalArgumentException.class, () -> muxer.setTags(tags));
+            }
+            try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
+                muxer.setTags(tags);
+                for (var element : source.tracks()) {
+                    muxer.addTrack(element);
+                }
                 assertThrows(IllegalArgumentException.class, () -> muxer.writePacket(source.order().getFirst()));
             }
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {
+                muxer.setTags(tags);
                 for (var element : source.tracks()) {
                     muxer.addTrack(element);
                 }
-                muxer.setTags(MediaTags.builder().add("timecode", "00:00:00:29").build());
                 assertThrows(IllegalArgumentException.class, muxer::finish);
             }
             try (var muxer = new FragmentedMp4Muxer(MediaSink.memory())) {

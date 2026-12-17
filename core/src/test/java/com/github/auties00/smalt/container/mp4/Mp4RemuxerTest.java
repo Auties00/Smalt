@@ -1,16 +1,31 @@
 package com.github.auties00.smalt.container.mp4;
 
+import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.ContainerProbe;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.container.MemoryChannel;
+import com.github.auties00.smalt.container.PcmPackets;
+import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.metadata.MediaTags;
+import com.github.auties00.smalt.metadata.StandardTag;
+import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.Rational;
+import com.github.auties00.smalt.track.VideoTrack;
+import com.github.auties00.smalt.transcode.OutputContainer;
+import com.github.auties00.smalt.transcode.TranscodeOptions;
+import com.github.auties00.smalt.transcode.Transcoder;
+import com.github.auties00.smalt.transcode.VideoTranscodeOptions;
+import com.github.auties00.smalt.video.RawPixelFormat;
+import com.github.auties00.smalt.video.RawVideoFormat;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -221,6 +236,91 @@ class Mp4RemuxerTest {
             Oracle.assertDecodesCleanly(audioOnly.file());
             var pcm = Fixtures.ffmpeg("mov", Mp4Fixtures.audio(22050, 0.5), List.of("-c:a", "pcm_u8"));
             assertEquals("pcm_u8", assertThrows(MediaException.Unsupported.Feature.class, () -> remux(pcm, "pcm", RemuxOptions.audio())).feature());
+        }
+    }
+
+    @Nested
+    @DisplayName("what the input declares and MP4 cannot hold")
+    class Unstorable {
+        private static final Rational RATE = new Rational(10, 1);
+
+        private static byte[] matroska(VideoTrack track, int size, MediaTags tags) throws Exception {
+            var sink = MediaSink.memory();
+            try (var muxer = new MatroskaMuxer(sink)) {
+                muxer.addTrack(track);
+                muxer.setTags(tags);
+                for (var index = 0; index < 3; index++) {
+                    muxer.writePacket(new Packet(track.id(), new byte[size], index, index, 1, true));
+                }
+                muxer.finish();
+            }
+            return sink.toByteArray();
+        }
+
+        private static VideoTrack.Builder track(Codec codec) {
+            return VideoTrack.builder().id(1).codec(codec).timeBase(RATE.invert()).frameRate(RATE).width(16).height(16);
+        }
+
+        private static byte[] remux(byte[] input, RemuxOptions options) throws Exception {
+            var sink = MediaSink.memory();
+            Mp4Remuxer.remux(MediaSource.of(input), sink, options);
+            return sink.toByteArray();
+        }
+
+        @Test
+        @DisplayName("a VVC track without its configuration record is unsupported")
+        void vvcWithoutConfiguration() throws Exception {
+            var input = matroska(track(Codec.VVC).codecConfig(new byte[]{1, 2, 3, 4, 5, 6, 7, 8}).build(), 32,
+                    MediaTags.empty());
+            // the identifier of CodecPrivate becomes one no reader knows
+            var at = 0;
+            while (!(input[at] == 0x63 && (input[at + 1] & 0xFF) == 0xA2 && (input[at + 2] & 0xFF) == 0x88)) {
+                at++;
+            }
+            input[at + 1] = (byte) 0xA3;
+            assertEquals("VVC without configuration record", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> remux(input, RemuxOptions.video())).feature());
+        }
+
+        @Test
+        @DisplayName("uncompressed video in a layout no QuickTime sample entry names is unsupported")
+        void rawLayout() throws Exception {
+            var input = matroska(track(Codec.RAW_VIDEO).codecConfig(RawVideoFormat.of(RawPixelFormat.YUV420P)
+                    .toCodecConfig()).build(), 16 * 16 * 3 / 2, MediaTags.empty());
+            assertEquals("raw video layout", assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> remux(input, RemuxOptions.builder().brand(Mp4MuxerOptions.Brand.QUICKTIME).build())).feature());
+            var copy = TranscodeOptions.of(OutputContainer.MOV).toBuilder().video(VideoTranscodeOptions.copy()).build();
+            assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> Transcoder.transcode(MediaSource.of(input), MediaSink.memory(), copy));
+        }
+
+        @Test
+        @DisplayName("a timecode the video's frame rate cannot count is left out, unless the options give it")
+        void timecode() throws Exception {
+            var tags = MediaTags.builder().set(StandardTag.TITLE, "Kept").add("timecode", "00:00:00;05").build();
+            var input = matroska(track(Codec.MJPEG).build(), 64, tags);
+            var read = TagEditor.read(remux(input, RemuxOptions.video()));
+            assertEquals("Kept", read.get(StandardTag.TITLE).orElseThrow());
+            assertTrue(read.get("timecode").isEmpty(), read.toString());
+            assertThrows(IllegalArgumentException.class, () -> remux(input, RemuxOptions.builder().tags(tags).build()));
+        }
+
+        @Test
+        @DisplayName("a timecode without a video track to count it is left out")
+        void timecodeOfAudio() throws Exception {
+            var tone = PcmPackets.tone(Codec.PCM_S16LE, 48_000, ChannelLayout.STEREO, 4_800);
+            var sink = MediaSink.memory();
+            try (var muxer = new MatroskaMuxer(sink)) {
+                muxer.addTrack(tone.track());
+                muxer.setTags(MediaTags.builder().set(StandardTag.TITLE, "Kept").add("timecode", "01:00:00:00").build());
+                for (var packet : tone.packets()) {
+                    muxer.writePacket(packet);
+                }
+                muxer.finish();
+            }
+            var read = TagEditor.read(remux(sink.toByteArray(), RemuxOptions.builder().build()));
+            assertEquals("Kept", read.get(StandardTag.TITLE).orElseThrow());
+            assertTrue(read.get("timecode").isEmpty(), read.toString());
         }
     }
 

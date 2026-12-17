@@ -657,7 +657,8 @@ public final class FragmentedMp4Muxer implements Muxer {
      * so there the tag stays a free-form iTunes item and the chapters are only in the {@code chpl} box.
      *
      * @throws IllegalArgumentException if the {@code timecode} tag of a file that is not a CMAF track file is not
-     * a time address
+     * a time address, or not one the tracks declared so far can count: it is invalid at the nominal rate of the first
+     * video track's frame rate, or there is no such rate and it is not a drop-frame address
      * @throws MediaException.Unsupported if the value of an iTunes integer atom is not an integer
      * the atom holds, or a value of the {@code loci} key is not ISO 6709 coordinates
      * @throws MediaException.CapacityExceeded if a chapter lasts longer than a 32-bit sample duration in
@@ -674,7 +675,7 @@ public final class FragmentedMp4Muxer implements Muxer {
         var timecode = options.brand() == FragmentedMp4MuxerOptions.Brand.CMAF ? null
                 : tags.get(Mp4Muxer.TIMECODE_TAG).map(String::strip).orElse(null);
         if (timecode != null) {
-            Mp4Muxer.checkTimecode(timecode);
+            Mp4Muxer.checkTimecode(timecode, !tracks.isEmpty(), timecodeRate());
         }
         var userData = MuxerTags.mp4UserData(timecode == null ? tags
                 : tags.toBuilder().remove(Mp4Muxer.TIMECODE_TAG).build(), false);
@@ -925,14 +926,20 @@ public final class FragmentedMp4Muxer implements Muxer {
         if (timecodeText == null || tracks.isEmpty() || timecodeTrack != null) {
             return;
         }
-        Rational rate = null;
+        timecodeTrack = Mp4TimecodeTrack.of(timecodeText, timecodeRate());
+    }
+
+    /**
+     * {@return the frame rate a {@code timecode} tag counts at, of the first declared video track that has one, or
+     * {@code null}}
+     */
+    private Rational timecodeRate() {
         for (var track : tracks) {
             if (track.media.track instanceof VideoTrack video && video.frameRate().isPresent()) {
-                rate = video.frameRate().get();
-                break;
+                return video.frameRate().get();
             }
         }
-        timecodeTrack = Mp4TimecodeTrack.of(timecodeText, rate);
+        return null;
     }
 
     /**
