@@ -817,9 +817,9 @@ jobs:
           retention-days: 14
 
   # Every skip of a nightly job must have passed in another job: the device, opt-in and data skips in another nightly
-  # job (the capture and opt-in jobs), the simd and platform skips in another nightly job or in the
-  # latest CI run of this branch (of master when the branch has none), whose scalar and Windows and macOS jobs run
-  # the scalar twins and each system's own tests.
+  # job (the capture and opt-in jobs), the simd and platform skips in another nightly job, in the CI run of this commit
+  # or in the latest completed CI run of this branch (of master when the branch has none), whose scalar and Windows and
+  # macOS jobs run the scalar twins and each system's own tests.
   skip-cover:
     name: skips run elsewhere
     needs: [full-conformance, arm64, kernel-jit, argon, opt-in, opt-in-windows, capture, weekly-full]
@@ -842,22 +842,12 @@ jobs:
           pattern: outcomes-*
           path: reports
 
-      - name: Download the outcomes of the latest CI run
+      # The CI run of this commit, whose finished jobs count while others still run, and the newest completed one.
+      - name: Download the outcomes of the CI runs
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p ci
-          for branch in "$GITHUB_REF_NAME" master; do
-            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$branch" --status completed \
-              --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
-            if [ -n "$run" ] && gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'skips-*' --dir ci \
-                && [ -n "$(find ci -name 'outcomes-*.tsv')" ]; then
-              echo "evidence: CI run $run of $branch"
-              break
-            fi
-          done
-          find ci -name 'outcomes-*.tsv' | sed 's/^/evidence: /'
+        run: bash .github/scripts/skip-evidence.sh ci "$GITHUB_SHA" "$GITHUB_REF_NAME" ci
 
       - name: Check every skip passed elsewhere
         shell: bash
