@@ -304,7 +304,7 @@ class SubtitleTextTest {
         void segments() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
                 InterruptedException {
             var segments = new ArrayList<String>();
-            var segmenter = new CueSegmenter<String, RuntimeException>((start, end, cues) -> segments.add(start + "-" + end + cues));
+            var segmenter = new CueSegmenter<String>((start, end, cues) -> segments.add(start + "-" + end + cues));
             segmenter.offer(1000, 5000, "a");
             segmenter.offer(2000, 3000, "b");
             segmenter.offer(2000, 2000, "empty");

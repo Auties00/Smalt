@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.testkit.io;
 
+import com.github.auties00.smalt.container.SegmentSink;
 import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.io.ByteArrayMediaSink;
 import com.github.auties00.smalt.io.MediaSink;
@@ -66,10 +67,28 @@ public final class InterruptedWriters {
      * @param bulk whether {@code finish} may have handed a sink that cannot seek a part it cannot take back
      * @param caches the fields that may differ after a call that was taken back, as {@code Type.field}, since no caller sees
      * them: scratch memory, capacities
+     * @param segmented whether the writer writes segments of its own ({@link SegmentsInSink}), which an interrupted
+     * {@code finish} may have written already: the next call writes them again
      */
     public record Scenario<W extends AutoCloseable>(Opener<W> opener, List<Throwing.Consumer<W>> setup,
                                                     List<Throwing.Consumer<W>> calls, Throwing.Consumer<W> late,
-                                                    Throwing.Consumer<W> finish, boolean bulk, Set<String> caches) {
+                                                    Throwing.Consumer<W> finish, boolean bulk, Set<String> caches,
+                                                    boolean segmented) {
+        /**
+         * Describes a writer of one file.
+         *
+         * @param opener opens the writer
+         * @param setup the calls no other one can stand in for
+         * @param calls the calls that can be left out
+         * @param late one more such call, made in place of an interrupted {@code finish}
+         * @param finish the last call
+         * @param bulk whether {@code finish} may have handed a sink that cannot seek a part it cannot take back
+         * @param caches the fields that may differ after a call that was taken back
+         */
+        public Scenario(Opener<W> opener, List<Throwing.Consumer<W>> setup, List<Throwing.Consumer<W>> calls,
+                        Throwing.Consumer<W> late, Throwing.Consumer<W> finish, boolean bulk, Set<String> caches) {
+            this(opener, setup, calls, late, finish, bulk, caches, false);
+        }
     }
 
     /**
@@ -108,8 +127,8 @@ public final class InterruptedWriters {
                 }
             }
         }
-        if (scenario.bulk && seekable) {
-            // a copy that begins again after each interrupt would hardly ever end
+        if (scenario.bulk && seekable || scenario.segmented) {
+            // a copy or a segment that begins again after each interrupt would hardly ever end
             return;
         }
         for (var every = 2; every <= 4; every++) {
@@ -194,7 +213,7 @@ public final class InterruptedWriters {
                 if (last && !(scenario.bulk && !sink.isSeekable())) {
                     assertSame(before, state(writer, scenario.caches));
                     // what an earlier call owed may have reached the sink
-                    if (!owing) {
+                    if (!owing && !scenario.segmented) {
                         assertArrayEquals(bytes, bytes(), name + ": the bytes after an interrupted finish()");
                     }
                 }
@@ -275,7 +294,8 @@ public final class InterruptedWriters {
             values.put(path, String.valueOf(value));
             return;
         }
-        if (value instanceof MediaSink || value instanceof Class<?> || value instanceof CallOutput
+        if (value instanceof MediaSink || value instanceof SegmentSink || value instanceof Class<?>
+                || value instanceof CallOutput
                 || value.getClass().isHidden() || value.getClass().isSynthetic()) {
             return;
         }

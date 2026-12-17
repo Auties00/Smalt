@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.container.mp4;
 
-import com.github.auties00.smalt.container.MemoryChannel;
-import com.github.auties00.smalt.io.MediaSink;
+import java.io.EOFException;
 import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,19 +46,15 @@ class MdatSpoolTest {
                 appended += length;
             }
             assertEquals(total, spool.size());
-            var output = new MemoryChannel();
-            spool.transferTo(MediaSink.of(output));
-            assertArrayEquals(expected.toByteArray(), output.toByteArray());
+            assertArrayEquals(expected.toByteArray(), readAll(spool));
             var bytes = expected.toByteArray();
             for (var round = 0; round < 12 && total > 0; round++) {
                 var from = random.nextInt(total);
                 var length = random.nextInt(total - from + 1);
-                var range = new MemoryChannel();
-                spool.transferTo(MediaSink.of(range), from, length);
-                assertArrayEquals(Arrays.copyOfRange(bytes, from, from + length), range.toByteArray(),
+                assertArrayEquals(Arrays.copyOfRange(bytes, from, from + length), read(spool, from, length),
                         "range " + from + " + " + length);
             }
-            assertThrows(IndexOutOfBoundsException.class, () -> spool.transferTo(MediaSink.of(new MemoryChannel()), total, 1));
+            assertThrows(EOFException.class, () -> spool.read(total, new byte[1], 1));
         }
     }
 
@@ -92,10 +87,14 @@ class MdatSpoolTest {
     }
 
     private static byte[] readAll(MdatSpool spool) throws IOException {
-        var result = new byte[Math.toIntExact(spool.size())];
+        return read(spool, 0, Math.toIntExact(spool.size()));
+    }
+
+    private static byte[] read(MdatSpool spool, long from, int length) throws IOException {
+        var result = new byte[length];
         var chunk = new byte[100_000];
         for (var at = 0; at < result.length; ) {
-            var count = spool.read(at, chunk, Math.min(chunk.length, result.length - at));
+            var count = spool.read(from + at, chunk, Math.min(chunk.length, result.length - at));
             System.arraycopy(chunk, 0, result, at, count);
             at += count;
         }

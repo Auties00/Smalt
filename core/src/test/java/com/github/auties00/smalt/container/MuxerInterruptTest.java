@@ -7,6 +7,8 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
+import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
+import com.github.auties00.smalt.container.mp4.FragmentedMp4MuxerOptions;
 import com.github.auties00.smalt.container.mp4.CommonEncryption;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
@@ -27,6 +29,7 @@ import com.github.auties00.smalt.metadata.StandardTag;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.InterruptedWriters;
 import com.github.auties00.smalt.testkit.io.ReaderStates;
+import com.github.auties00.smalt.testkit.io.SegmentsInSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -67,7 +70,7 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of("PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
 
     /**
      * Muxers that only pass calls on.
@@ -84,19 +87,27 @@ class MuxerInterruptTest {
      * @param tags whether tags are written
      * @param bulk whether {@code finish} copies media data to the sink
      * @param caches the fields whose content no caller sees, as {@code Type.field}
+     * @param segmented whether the muxer writes segments, laid end to end by {@link SegmentsInSink}
      */
     private record Sample(String sample, InterruptedWriters.Opener<Muxer> opener, boolean seekable, boolean stream,
-                          boolean tags, boolean bulk, Set<String> caches) {
+                          boolean tags, boolean bulk, Set<String> caches, boolean segmented) {
         private Sample(String sample, InterruptedWriters.Opener<Muxer> opener) {
-            this(sample, opener, true, true, true, false, Set.of());
+            this(sample, opener, true, true, true, false, Set.of(), false);
         }
 
         private Sample(String sample, InterruptedWriters.Opener<Muxer> opener, Set<String> caches) {
-            this(sample, opener, true, true, true, false, caches);
+            this(sample, opener, true, true, true, false, caches, false);
         }
 
         private Sample seekableOnly() {
-            return new Sample(sample, opener, true, false, tags, bulk, caches);
+            return new Sample(sample, opener, true, false, tags, bulk, caches, segmented);
+        }
+
+        /**
+         * {@return this sample written to segments, which are opened again after an interrupt: a sink that seeks}
+         */
+        private Sample segments() {
+            return new Sample(sample, opener, true, false, tags, bulk, caches, true);
         }
 
         @Override
@@ -114,6 +125,8 @@ class MuxerInterruptTest {
                 "CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
         var progressive = Mp4MuxerOptions.builder().fastStart(false).interleaveMicros(40_000);
         var cenc = Set.of("CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
+        var encryption = CommonEncryption.builder().keyId(new byte[16]).key(new byte[16]).initializationVector(new byte[8])
+                .build();
         return Stream.of(
                 new Sample("wav/s16.wav", WavMuxer::new),
                 new Sample("adts/aac.aac", WavMuxer::new, Set.of("WavCodedWriter.scratch")),
@@ -161,7 +174,24 @@ class MuxerInterruptTest {
                 new Sample("subtitle/cues.ttml", sink -> new Mp4Muxer(sink, progressive.build()), cenc)
                         .seekableOnly(),
                 new Sample("subtitle/cues.vtt", sink -> new Mp4Muxer(sink, progressive.build()), cenc)
-                        .seekableOnly());
+                        .seekableOnly(),
+                new Sample("matroska/h264-opus.mkv", sink -> new FragmentedMp4Muxer(sink, fragments().build()), cenc),
+                new Sample("matroska/h264-opus.mkv", sink -> new FragmentedMp4Muxer(sink, fragments().randomAccessIndex(true)
+                        .segmentIndex(FragmentedMp4MuxerOptions.SegmentIndex.SINGLE).build()), cenc),
+                new Sample("mp4/faststart.mp4", sink -> new FragmentedMp4Muxer(sink, fragments().encryption(encryption)
+                        .segmentIndex(FragmentedMp4MuxerOptions.SegmentIndex.PER_FRAGMENT).build()), cenc),
+                new Sample("subtitle/cues.vtt", sink -> new FragmentedMp4Muxer(sink, fragments().build()), cenc),
+                new Sample("matroska/h264-opus.mkv", sink -> new FragmentedMp4Muxer(new SegmentsInSink(sink),
+                        fragments().build()), cenc).segments(),
+                new Sample("adts/aac.aac", sink -> new FragmentedMp4Muxer(new SegmentsInSink(sink),
+                        FragmentedMp4MuxerOptions.cmaf().toBuilder().fragmentMicros(40_000).noProducerReferenceTimes()
+                                .build()), cenc).segments(),
+                new Sample("subtitle/cues.vtt", sink -> new FragmentedMp4Muxer(new SegmentsInSink(sink),
+                        fragments().build()), cenc).segments());
+    }
+
+    private static FragmentedMp4MuxerOptions.Builder fragments() {
+        return FragmentedMp4MuxerOptions.builder().fragmentMicros(40_000).noProducerReferenceTimes();
     }
 
     @ParameterizedTest(name = "{index} {0}")
@@ -225,7 +255,7 @@ class MuxerInterruptTest {
             }
         }
         return new InterruptedWriters.Scenario<>(sample.opener, setup, List.copyOf(calls), late, Muxer::finish, sample.bulk,
-                sample.caches);
+                sample.caches, sample.segmented);
     }
 
     @Test

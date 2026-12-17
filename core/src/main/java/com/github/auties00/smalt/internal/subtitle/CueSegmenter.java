@@ -19,17 +19,15 @@ import java.util.List;
  * <p>Instances are not thread-safe.
  *
  * @param <T> the type of the value each cue carries
- * @param <X> the exception of the output that is not an {@link IOException} or a {@link MediaException}
  */
-public final class CueSegmenter<T, X extends Exception> {
+public final class CueSegmenter<T> {
     /**
      * Receives the segments.
      *
      * @param <T> the type of the value each cue carries
-     * @param <X> the exception of the output
-     */
+         */
     @FunctionalInterface
-    public interface Output<T, X extends Exception> {
+    public interface Output<T> {
         /**
          * Receives one segment.
          *
@@ -40,10 +38,9 @@ public final class CueSegmenter<T, X extends Exception> {
          * @throws IOException if writing the sink fails
          * @throws MediaException.Malformed if the data is corrupt
          * @throws MediaException.CapacityExceeded if the output cannot represent the result
-         * @throws X if the output fails otherwise
          */
         void segment(long start, long end, List<T> cues)
-                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, X;
+                throws IOException, MediaException.Malformed, MediaException.CapacityExceeded;
     }
 
     /**
@@ -59,7 +56,7 @@ public final class CueSegmenter<T, X extends Exception> {
     /**
      * The receiver of the segments.
      */
-    private final Output<T, X> output;
+    private final Output<T> output;
 
     /**
      * The cues not yet ended at {@link #cursor}, in arrival order.
@@ -86,7 +83,7 @@ public final class CueSegmenter<T, X extends Exception> {
      *
      * @param output the receiver of the segments
      */
-    public CueSegmenter(Output<T, X> output) {
+    public CueSegmenter(Output<T> output) {
         this.output = output;
         this.active = new ArrayList<>();
         this.shown = new ArrayList<>();
@@ -102,10 +99,9 @@ public final class CueSegmenter<T, X extends Exception> {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws X if the output fails otherwise
      */
     public void offer(long start, long end, T value) throws IOException, MediaException.Malformed,
-            MediaException.CapacityExceeded, X {
+            MediaException.CapacityExceeded {
         if (!started) {
             started = true;
             cursor = Math.min(0, start);
@@ -123,10 +119,8 @@ public final class CueSegmenter<T, X extends Exception> {
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws X if the output fails otherwise
      */
-    public void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            X {
+    public void finish() throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         var last = cursor;
         for (var entry : active) {
             last = Math.max(last, entry.end());
@@ -166,8 +160,7 @@ public final class CueSegmenter<T, X extends Exception> {
      *
      * @param time the time to reach, in microseconds
      */
-    private void advance(long time) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded,
-            X {
+    private void advance(long time) throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         while (cursor < time) {
             var boundary = time;
             for (var entry : active) {
