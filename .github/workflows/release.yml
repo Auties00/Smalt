@@ -131,8 +131,8 @@ jobs:
           mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.19.1:set -f build/pom.xml -DnewVersion=${{ steps.version.outputs.version }} -DprocessAllModules=true -DgenerateBackupPoms=false
           ! grep -rn --include=pom.xml -- '-SNAPSHOT' .
 
-      # it needs the test jars, which the release profile does not build, and neither it nor kernel-lint is published;
-      # smalt-core's test jar (the test kit) is built and uploaded with smalt-core.
+      # it needs the test jars, which the release profile does not build because they are not published (smalt-core's, the
+      # test kit, included), and neither it nor kernel-lint is published.
       - name: Deploy to Central
         env:
           CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}

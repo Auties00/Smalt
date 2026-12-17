@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -48,7 +47,7 @@ final class WebpTools {
             arguments.addAll(options);
             arguments.addAll(List.of(input.toString(), "-o", temporary.toString()));
             Oracle.run(Oracle.Tool.CWEBP, Duration.ofMinutes(5), arguments);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            Scratch.place(temporary, target);
         }
         return Files.readAllBytes(target);
     }

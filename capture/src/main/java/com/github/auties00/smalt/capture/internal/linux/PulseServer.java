@@ -647,7 +647,8 @@ final class PulseServer implements AutoCloseable {
                     received.add(new Device(name, Objects.requireNonNullElse(Pulse.string(view.get(ADDRESS, Pulse.INFO_DESCRIPTION)), name),
                             view.get(JAVA_INT, Pulse.INFO_RATE), Byte.toUnsignedInt(view.get(JAVA_BYTE, Pulse.INFO_CHANNELS)),
                             Pulse.string(view.get(ADDRESS, Pulse.INFO_MONITOR_NAME)), card, device, receivingSources,
-                            Pulse.property(proplist, "device.master_device"), "true".equals(Pulse.property(proplist, "filter.smart"))));
+                            Pulse.property(proplist, "device.master_device"), "true".equals(Pulse.property(proplist, "filter.smart")),
+                            view.get(JAVA_INT, Pulse.INFO_INDEX), PulseDevices.headset(key -> Pulse.property(proplist, key))));
                 }
             }
             if (eol != 0) {
@@ -731,9 +732,12 @@ final class PulseServer implements AutoCloseable {
      * @param master the name of the device this one filters ({@code device.master_device}), or {@code null}
      * @param smartFilter whether PipeWire's session manager places this filter before its target by itself
      * ({@code filter.smart})
+     * @param index the server's index of the device, which it never gives to another
+     * @param headset the hardware address of the Bluetooth headset the device belongs to, as
+     * {@link PulseDevices#headset} reads it, or {@code null}
      */
     record Device(String name, String description, int sampleRate, int channels, String monitor, String alsaCard,
-                  String alsaDevice, boolean source, String master, boolean smartFilter) {
+                  String alsaDevice, boolean source, String master, boolean smartFilter, int index, String headset) {
     }
 
     /**

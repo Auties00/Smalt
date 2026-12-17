@@ -30,6 +30,13 @@ import java.util.Optional;
  * Linux devices that stand for the sound server's default ({@code default}, {@code pulse} and {@code pipewire})
  * follow a change of it.
  *
+ * <p>A Bluetooth headset switches from its stereo profile to its hands-free one when its microphone opens, and back,
+ * which on some systems removes one output of the headset and adds another. A playback on it is on the same device
+ * before and after the switch, so it goes on there, at the session's rate and channel count, after a short gap that
+ * {@link AudioPlaybackSession} describes. The headset is recognized by its hardware, not by its name, and a session
+ * ends when the headset does not come back within a few seconds. This holds in the {@linkplain AudioShareMode#SHARED
+ * shared} mode, and for playback only: a capture, also one of a loopback, ends with the device it was opened on.
+ *
  * <p>An input is captured with {@link #openCapture(AudioDevice.Input, AudioStreamOptions)}, an
  * output played with {@link #openPlayback(AudioDevice.Output, AudioStreamOptions)}, and on
  * Windows, on macOS 14.2 and later and on Linux with a sound server the mix an output is playing

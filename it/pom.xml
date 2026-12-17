@@ -262,7 +262,7 @@
         <!--
             The jcstress tests of the concurrent structures (src/jcstress/java), run in forked JVMs by the
             jcstress harness: those of a single computation with one shared thread, so that no helper takes
-            part, and the shared-pool test with four:
+            part, and the shared-pool tests with four:
                 mvn -Pjcstress -pl it -am verify -DskipTests -Djcstress.mode=quick
         -->
         <profile>
@@ -363,7 +363,7 @@
                                         <argument>-m</argument>
                                         <argument>${jcstress.mode}</argument>
                                         <argument>-t</argument>
-                                        <argument>BandsStress</argument>
+                                        <argument>BandsStress|NestedStopStress</argument>
                                         <argument>-jvmArgsPrepend</argument>
                                         <argument>--add-modules=jdk.incubator.vector -Dsmalt.simd=true -Dsmalt.threads=4 ${smalt.test.cpuArgs}</argument>
                                         <argument>-r</argument>

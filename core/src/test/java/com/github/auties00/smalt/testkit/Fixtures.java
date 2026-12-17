@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -54,8 +53,7 @@ public final class Fixtures {
         arguments.addAll(outputOptions);
         arguments.add(temporary.toString());
         Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), arguments);
-        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        return target;
+        return Scratch.place(temporary, target);
     }
 
     /**

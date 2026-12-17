@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.audio.opus;
 
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -9,7 +10,6 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
@@ -51,7 +51,7 @@ final class OpusVectors {
                 }
                 Files.delete(target);
             }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            Scratch.place(temporary, target);
         }
         directory = target;
         return target;

@@ -126,6 +126,21 @@ final class CoreAudio {
     static final int DEVICE_IS_ALIVE = FourCc.of("livn");
 
     /**
+     * {@code kAudioDevicePropertyTransportType}: how the device is connected.
+     */
+    static final int TRANSPORT_TYPE = FourCc.of("tran");
+
+    /**
+     * {@code kAudioDeviceTransportTypeBluetooth}.
+     */
+    static final int TRANSPORT_BLUETOOTH = FourCc.of("blue");
+
+    /**
+     * {@code kAudioDeviceTransportTypeBluetoothLE}.
+     */
+    static final int TRANSPORT_BLUETOOTH_LE = FourCc.of("blea");
+
+    /**
      * {@code kAudioDevicePropertyHogMode}: the process that owns the device exclusively, or
      * {@code -1}.
      */

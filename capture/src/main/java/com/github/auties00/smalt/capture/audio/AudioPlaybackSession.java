@@ -30,6 +30,11 @@ import com.github.auties00.smalt.capture.exception.CaptureException;
  * <p>When the device is unplugged or fails, the next write or {@link #drain()} throws a
  * {@link CaptureException} once, and every later write discards its audio.
  *
+ * <p>When a Bluetooth headset switches its profile (see {@link AudioDevices}), a shared session goes on on it, and the
+ * format it expects does not change. Until the headset plays again, the queue empties at the pace of playback and
+ * its audio is lost: a writer is neither stopped nor sped up, and the delay is no longer
+ * afterwards than it was before. When the headset does not come back within a few seconds, the session fails as above.
+ *
  * <p>A session is written by one thread at a time; {@link #close()} may be called from any
  * thread, also while another thread is blocked in a write, and the other methods are safe from
  * any thread. Implementations must be safe for a {@link #close()} from any thread while another
@@ -40,7 +45,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
     /**
      * Returns the device this session plays on.
      *
-     * @return the device
+     * @return the device as it was when the session opened, also once a Bluetooth headset plays through another output
      */
     AudioDevice.Output device();
 
@@ -82,7 +87,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
     /**
      * Returns the latency of the device buffer the operating system granted.
      *
-     * @return the latency in microseconds
+     * @return the latency in microseconds, which the profile switch of a Bluetooth headset may change
      */
     long latencyMicros();
 
@@ -161,7 +166,7 @@ public interface AudioPlaybackSession extends AutoCloseable {
 
     /**
      * Returns the number of frames of silence the device played because the queue ran dry after
-     * the first write.
+     * the first write; the audio lost while a Bluetooth headset switches its profile does not count.
      *
      * @return the silent frames since the first write
      */

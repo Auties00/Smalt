@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -91,6 +93,59 @@ final class PulseDevices {
      */
     static boolean lists(PulseServer.Snapshot snapshot, boolean sink, String name) {
         return find(snapshot, sink, name) != null;
+    }
+
+    /**
+     * Returns the Bluetooth headset a sink belongs to.
+     *
+     * @param snapshot the server's devices
+     * @param name the server's name of the sink
+     * @return the hardware address of the headset, or {@code null} when the sink is not listed or of no headset
+     */
+    static String headsetOf(PulseServer.Snapshot snapshot, String name) {
+        var sink = find(snapshot, true, name);
+        return sink == null || sink.master() != null ? null : sink.headset();
+    }
+
+    /**
+     * Returns whether the server has the sink with an index.
+     *
+     * @param snapshot the server's devices
+     * @param index the index, or {@code -1} for none
+     * @return whether the server lists it
+     */
+    static boolean listsSink(PulseServer.Snapshot snapshot, int index) {
+        return index != -1 && snapshot.sinks().stream().anyMatch(sink -> sink.index() == index);
+    }
+
+    /**
+     * Finds the sink a Bluetooth headset has now, whose name and format differ between its profiles.
+     *
+     * @param snapshot the server's devices
+     * @param headset the hardware address of the headset
+     * @param name the name the headset's sink had, preferred when the headset has several
+     * @return the server's name of the sink, or empty while the headset has none
+     */
+    static Optional<String> headsetSink(PulseServer.Snapshot snapshot, String headset, String name) {
+        var sinks = snapshot.sinks().stream().filter(sink -> headset.equals(sink.headset()) && sink.master() == null)
+                .map(PulseServer.Device::name).toList();
+        return sinks.contains(name) ? Optional.of(name) : sinks.stream().findFirst();
+    }
+
+    /**
+     * Reads the hardware address of the Bluetooth headset a sink or source belongs to: the
+     * {@code api.bluez5.address} of PipeWire, or the {@code device.string} of a device on PulseAudio's
+     * {@code bluetooth} bus.
+     *
+     * @param property returns a property of the sink or source, or {@code null}
+     * @return the address, or {@code null} when the device is not a Bluetooth one
+     */
+    static String headset(UnaryOperator<String> property) {
+        var address = BluetoothHeadset.address(property.apply("api.bluez5.address"));
+        if (address != null) {
+            return address;
+        }
+        return "bluetooth".equals(property.apply("device.bus")) ? BluetoothHeadset.address(property.apply("device.string")) : null;
     }
 
     private static PulseServer.Device find(PulseServer.Snapshot snapshot, boolean sink, String name) {
