@@ -7,6 +7,9 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
+import com.github.auties00.smalt.container.mp4.CommonEncryption;
+import com.github.auties00.smalt.container.mp4.Mp4Muxer;
+import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
 import com.github.auties00.smalt.container.ogg.OggMuxer;
 import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
 import com.github.auties00.smalt.container.raw.RawMuxer;
@@ -64,7 +67,7 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "Mp4Muxer", "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
 
     /**
      * Muxers that only pass calls on.
@@ -109,6 +112,8 @@ class MuxerInterruptTest {
         var oggScratch = Set.of("OggCrc.scratch");
         var ebmlScratch = Set.of("EbmlOutput.buffer", "MatroskaMuxer.blockHeader", "MatroskaMuxer.blockTrailer",
                 "CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
+        var progressive = Mp4MuxerOptions.builder().fastStart(false).interleaveMicros(40_000);
+        var cenc = Set.of("CencCipher.chain", "CencCipher.counter", "CencCipher.spans", "CencCipher.stream");
         return Stream.of(
                 new Sample("wav/s16.wav", WavMuxer::new),
                 new Sample("adts/aac.aac", WavMuxer::new, Set.of("WavCodedWriter.scratch")),
@@ -142,7 +147,21 @@ class MuxerInterruptTest {
                 new Sample("subtitle/cues.vtt", WebVttMuxer::new),
                 new Sample("subtitle/cues.ass", AssMuxer::new),
                 new Sample("subtitle/cues.ass", sink -> new AssMuxer(sink, AssScriptType.V4)),
-                new Sample("subtitle/cues.ttml", TtmlMuxer::new));
+                new Sample("subtitle/cues.ttml", TtmlMuxer::new),
+                new Sample("mp4/faststart.mp4", Mp4Muxer::new, cenc),
+                new Sample("mp4/faststart.mp4", sink -> new Mp4Muxer(sink, progressive.build()), cenc).seekableOnly(),
+                new Sample("matroska/h264-opus.mkv", sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
+                        .interleaveMicros(40_000).build()), cenc),
+                new Sample("matroska/h264-opus.mkv", sink -> new Mp4Muxer(sink, Mp4MuxerOptions.builder()
+                        .interleaveMicros(40_000).encryption(CommonEncryption.builder().keyId(new byte[16])
+                                .key(new byte[16]).initializationVector(new byte[8]).build()).build()), cenc),
+                new Sample("mp4/alac.m4a", sink -> new Mp4Muxer(sink, Mp4MuxerOptions.m4a()), cenc),
+                new Sample("mp4/quicktime.mov", sink -> new Mp4Muxer(sink, Mp4MuxerOptions.quickTime()), cenc),
+                new Sample("subtitle/cues.vtt", Mp4Muxer::new, cenc),
+                new Sample("subtitle/cues.ttml", sink -> new Mp4Muxer(sink, progressive.build()), cenc)
+                        .seekableOnly(),
+                new Sample("subtitle/cues.vtt", sink -> new Mp4Muxer(sink, progressive.build()), cenc)
+                        .seekableOnly());
     }
 
     @ParameterizedTest(name = "{index} {0}")

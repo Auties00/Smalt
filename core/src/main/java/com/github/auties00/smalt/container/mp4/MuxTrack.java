@@ -717,6 +717,97 @@ final class MuxTrack {
     }
 
     /**
+     * Saves the state that finishing a file changes, for a call of a muxer that may be taken back. Finishing closes the
+     * pending chunk and derives the decoding times of a track that has presentation times only; the samples it adds,
+     * the last ones of a text track, are saved on request, since that copies the sample tables.
+     *
+     * @param samples whether samples may be added, too
+     * @return puts the track back to its state at the time of this call
+     */
+    Runnable undo(boolean samples) {
+        var chunkOffsets = this.chunkOffsets;
+        var chunkSamples = this.chunkSamples;
+        var chunkEntries = this.chunkEntries;
+        var chunkCount = this.chunkCount;
+        var pending = samples && this.pending != null ? this.pending.clone() : this.pending;
+        var held = Arrays.copyOf(this.held, heldCount);
+        var heldArray = this.held;
+        var heldCount = this.heldCount;
+        var pendingBytes = this.pendingBytes;
+        var pendingSamples = this.pendingSamples;
+        var pendingStartMicros = this.pendingStartMicros;
+        var decodingTimes = ptsOnly && !samples ? Arrays.copyOf(dts, count) : null;
+        var all = samples ? sampleUndo() : null;
+        return () -> {
+            // closing a chunk only appends, so what follows the saved count was zero before
+            Arrays.fill(chunkOffsets, chunkCount, chunkOffsets.length, 0);
+            Arrays.fill(chunkSamples, chunkCount, chunkSamples.length, 0);
+            Arrays.fill(chunkEntries, chunkCount, chunkEntries.length, 0);
+            this.chunkOffsets = chunkOffsets;
+            this.chunkSamples = chunkSamples;
+            this.chunkEntries = chunkEntries;
+            this.chunkCount = chunkCount;
+            this.pending = pending;
+            Arrays.fill(heldArray, null);
+            System.arraycopy(held, 0, heldArray, 0, heldCount);
+            this.held = heldArray;
+            this.heldCount = heldCount;
+            this.pendingBytes = pendingBytes;
+            this.pendingSamples = pendingSamples;
+            this.pendingStartMicros = pendingStartMicros;
+            if (decodingTimes != null) {
+                System.arraycopy(decodingTimes, 0, dts, 0, decodingTimes.length);
+            }
+            if (all != null) {
+                all.run();
+            }
+        };
+    }
+
+    private Runnable sampleUndo() {
+        var ptsOnly = this.ptsOnly;
+        var sizes = this.sizes.clone();
+        var dts = this.dts.clone();
+        var pts = this.pts.clone();
+        var keyframes = this.keyframes.clone();
+        var count = this.count;
+        var cdpSequence = this.cdpSequence;
+        var lastDuration = this.lastDuration;
+        var extraConfigs = List.copyOf(this.extraConfigs);
+        var extraTracks = List.copyOf(this.extraTracks);
+        var entry = this.entry;
+        var firstBytes = this.firstBytes;
+        var amrModes = this.amrModes;
+        var config = this.config;
+        var pcmFrames = this.pcmFrames;
+        var subsampled = this.subsampled.clone();
+        var subsampleSizes = this.subsampleSizes.clone();
+        var subsampledCount = this.subsampledCount;
+        return () -> {
+            this.ptsOnly = ptsOnly;
+            this.sizes = sizes;
+            this.dts = dts;
+            this.pts = pts;
+            this.keyframes = keyframes;
+            this.count = count;
+            this.cdpSequence = cdpSequence;
+            this.lastDuration = lastDuration;
+            this.extraConfigs.clear();
+            this.extraConfigs.addAll(extraConfigs);
+            this.extraTracks.clear();
+            this.extraTracks.addAll(extraTracks);
+            this.entry = entry;
+            this.firstBytes = firstBytes;
+            this.amrModes = amrModes;
+            this.config = config;
+            this.pcmFrames = pcmFrames;
+            this.subsampled = subsampled;
+            this.subsampleSizes = subsampleSizes;
+            this.subsampledCount = subsampledCount;
+        };
+    }
+
+    /**
      * Derives decoding timestamps for a track that carries presentation timestamps only.
      */
     void deriveDecodingTimes() {

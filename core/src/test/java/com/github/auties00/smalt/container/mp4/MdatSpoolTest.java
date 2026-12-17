@@ -14,6 +14,7 @@ import java.util.SplittableRandom;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The media data spool: copied and held segments, in memory and spilled past the memory limit,
@@ -60,5 +61,44 @@ class MdatSpoolTest {
             }
             assertThrows(IndexOutOfBoundsException.class, () -> spool.transferTo(MediaSink.of(new MemoryChannel()), total, 1));
         }
+    }
+
+    @ParameterizedTest(name = "{0} bytes first")
+    @ValueSource(ints = {0, 70_000, MdatSpool.MEMORY_LIMIT - 1000, MdatSpool.MEMORY_LIMIT + 1})
+    @DisplayName("an interrupted thread reads and appends all, and appends are taken back, across a spill too")
+    void undoAndInterrupt(int first) throws IOException {
+        var random = new SplittableRandom(first);
+        var bytes = new byte[first + 3 * 70_000];
+        random.nextBytes(bytes);
+        try (var spool = new MdatSpool(null)) {
+            spool.write(bytes, 0, first);
+            var undo = spool.undo();
+            Thread.currentThread().interrupt();
+            try {
+                spool.hold(Arrays.copyOfRange(bytes, first, first + 70_000));
+                spool.write(bytes, first + 70_000, 140_000);
+                assertTrue(Thread.currentThread().isInterrupted(), "the interrupt status stays set");
+                assertArrayEquals(bytes, readAll(spool));
+                assertTrue(Thread.currentThread().isInterrupted(), "the interrupt status stays set");
+            } finally {
+                Thread.interrupted();
+            }
+            undo.run();
+            assertEquals(first, spool.size());
+            assertArrayEquals(Arrays.copyOf(bytes, first), readAll(spool));
+            spool.write(bytes, first, 70_000);
+            assertArrayEquals(Arrays.copyOf(bytes, first + 70_000), readAll(spool));
+        }
+    }
+
+    private static byte[] readAll(MdatSpool spool) throws IOException {
+        var result = new byte[Math.toIntExact(spool.size())];
+        var chunk = new byte[100_000];
+        for (var at = 0; at < result.length; ) {
+            var count = spool.read(at, chunk, Math.min(chunk.length, result.length - at));
+            System.arraycopy(chunk, 0, result, at, count);
+            at += count;
+        }
+        return result;
     }
 }
