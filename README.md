@@ -29,7 +29,7 @@ Jump to [Quick start](#quick-start) for code.
 - **Take only what you need.** Codecs are split by artifact; the patent-licensed ones live apart in `smalt-mpeg`.
 
 > [!IMPORTANT]
-> Smalt is pre-`1.0`: expect breaking changes between releases until the API is frozen.
+> Smalt follows [semantic versioning](https://semver.org): from `1.0.0` on, the exported API changes incompatibly only in a major release.
 
 **Contents:** [Install](#install) · [Modules](#modules) · [JVM flags](#jvm-flags) · [Quick start](#quick-start) ·
 [What it handles](#what-it-handles) · [Performance](#performance) · [Documentation](#documentation) ·
