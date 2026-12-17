@@ -38,6 +38,9 @@ outcome files of every job of a workflow run and fails when a test skipped with 
 files of another run (the nightly's, for tests that only run there) as passes, without checking their skips. A case
 matches a passed case of the same module and test class with the same name, or, for a skip reported on a whole
 method or class (an assumption in a parameter source, a disabled class), any passed case of that method or class.
+Surefire reports a parameterized method that a condition on its class disabled under the name of the class, and the
+invocations that ran under the class's display name, so such a skip matches the invocations of the same signature in
+the same test class.
 --impossible names tools/testdata/impossible-skips.tsv, the skips no hosted runner can run (a device no runner can
 provision): reason id, job glob, test class glob and the reason, one per row; cover accepts the skips that match a
 row, and the skips of a test that another job enabled and a matching row then stopped (an opt-in device test that
@@ -339,9 +342,12 @@ def impossible(row, rows):
 def cover(checked, evidence, families):
     """Returns the skipped Outcomes of checked, of the given families, that passed in no other job."""
     passed = collections.defaultdict(set)
+    invocations = collections.defaultdict(set)
     for row in checked + evidence:
         if row.status == 'passed':
             passed[(row.module, row.case)].add((row.job, row.name))
+            if '[' in row.name:
+                invocations[(row.module, row.cls, row.name[:row.name.index('[')])].add(row.job)
     holes = []
     for row in checked:
         if row.status != 'skipped' or family(row.reason) not in families:
@@ -353,6 +359,9 @@ def cover(checked, evidence, families):
         # invocation of it
         if row.name in others or (whole and others) or ('[' not in row.name
                                                         and any(method_of(name) == method for name in others)):
+            continue
+        # a parameterized method its class's condition disabled carries the class name, its invocations the display name
+        if row.case == row.cls and row.name.endswith(')') and invocations[(row.module, row.cls, row.name)] - {row.job}:
             continue
         # a skip reported on a whole class covers the cases of its nested classes too
         if whole and any(module == row.module and case.startswith(row.case + '$')
