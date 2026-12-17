@@ -20,6 +20,7 @@ import com.github.auties00.smalt.container.internal.RawAacPayloadDemuxer;
 import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.PrefixedSource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
@@ -255,6 +256,8 @@ public final class WavDemuxer implements Demuxer {
     private enum Payload {
         PCM, ADPCM, ATRAC, MPEG, AC3, AAC, FLAC, AMR, OPUS, DTS, IEC61937, OPAQUE
     }
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read.
@@ -1513,6 +1516,10 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public List<Chapter> chapters() throws IOException, InterruptedException {
+        return guard.call(this::readChapters);
+    }
+
+    private List<Chapter> readChapters() throws IOException, InterruptedException {
         return coded == null || coded.chapters().isEmpty() ? cueChapters : coded.chapters();
     }
 
@@ -1523,6 +1530,10 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         if (coded != null && coded.durationMicros() >= 0) {
             return coded.durationMicros();
         }
@@ -1555,6 +1566,10 @@ public final class WavDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (coded != null) {
             coded.seek(micros);
             return;
@@ -1637,6 +1652,10 @@ public final class WavDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         if (coded != null) {
             return coded.read();
         }

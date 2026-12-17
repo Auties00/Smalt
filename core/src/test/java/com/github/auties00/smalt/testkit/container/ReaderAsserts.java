@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.testkit.io.Behaviors;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.testkit.io.IoVariant;
 import com.github.auties00.smalt.testkit.io.SimulatedSource;
 import com.github.auties00.smalt.testkit.io.SimulatedStream;
@@ -46,7 +47,8 @@ import java.util.zip.CRC32;
  * spread the read indices over the decode of a demuxer that buffers its input) and into a stream read once.
  * A seekable reader then seeks to 0, a third, two thirds and the end of the presentation and before zero, as
  * {@link VideoReader#seek(long)} and {@link AudioReader#seek(long)} specify, and the dump records where each
- * seek restarts ({@code seek 666666: @10}).
+ * seek restarts ({@code seek 666666: @10}). Last, a read and a seek are interrupted, while they wait for the source and
+ * while they decode, and must leave the reader unusable ({@link InterruptedReaders}).
  *
  * <p>A video frame's line holds its timestamps, key flag and the CRC of every plane ({@link PictureDump}).
  * An audio block's line holds its frame count and the CRC of its samples rounded to 16 bits, so that a
@@ -250,6 +252,10 @@ public final class ReaderAsserts {
                 check(failures, "seeks", () -> seekLines.append(Behaviors.withTimeout(timeout, name,
                         () -> video ? new VideoSeeks().run() : new AudioSeeks().run())));
             }
+            check(failures, "interrupts", () -> Behaviors.withTimeout(timeout, name, () -> {
+                interrupts();
+                return null;
+            }));
             if (dump) {
                 check(failures, "golden dump", () -> Dumps.assertMatches(golden, "# " + (video ? "video" : "audio")
                         + " decode dump of " + name + "; regenerate with -Dsmalt.test.updateDumps=true\n"
@@ -257,6 +263,43 @@ public final class ReaderAsserts {
             }
             if (!failures.isEmpty()) {
                 throw new MultipleFailuresError(name + ": " + failures.size() + " behavior(s) failed", failures);
+            }
+        }
+
+        /**
+         * Interrupts a read and a seek, by a source whose next read is interrupted and by the interrupt status.
+         */
+        private void interrupts() throws Exception {
+            for (var bySource : new boolean[]{true, false}) {
+                for (var seek : new boolean[]{false, true}) {
+                    var source = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, FAULT_SEED);
+                    Throwing.Runnable arm = bySource ? source::interruptNextRead
+                            : () -> Thread.currentThread().interrupt();
+                    var behavior = "an interrupt of a " + (seek ? "seek" : "read") + (bySource ? " that waits" : "");
+                    if (video) {
+                        try (var reader = VideoReader.open(source)) {
+                            if (seek && !reader.isSeekable()) {
+                                continue;
+                            }
+                            InterruptedReaders.check(behavior, arm, seek ? () -> {
+                                reader.seek(0);
+                                return null;
+                            } : reader::read, reader::read, () -> reader.seek(0), reader::durationMicros);
+                            source.disarm();
+                        }
+                    } else {
+                        try (var reader = AudioReader.open(source)) {
+                            if (seek && !reader.isSeekable()) {
+                                continue;
+                            }
+                            InterruptedReaders.check(behavior, arm, seek ? () -> {
+                                reader.seek(0);
+                                return null;
+                            } : reader::read, reader::read, () -> reader.seek(0), reader::durationMicros);
+                            source.disarm();
+                        }
+                    }
+                }
             }
         }
 

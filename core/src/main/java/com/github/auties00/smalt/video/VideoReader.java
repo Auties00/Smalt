@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.DiscardedFrames;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.DecodeOrderTimestamps;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.io.MediaSource;
@@ -38,6 +39,11 @@ import java.util.Objects;
  * coded. {@link #seek(long)} follows the contract shared by every Smalt reader: the next
  * {@link #read()} returns the frame displayed at the requested time.
  *
+ * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
+ * the packets and frames it had read, so every later call that reads or seeks throws
+ * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
+ * reader already holds, such as its track, is still returned.
+ *
  * <p>A reader is not thread-safe, and the picture of a returned frame is valid only until the
  * next call to {@link #read()}, {@link #seek(long)} or {@link #close()}. The caller must not modify it:
  * it belongs to the codec decoder, which may predict later pictures from it.
@@ -47,6 +53,8 @@ public final class VideoReader implements AutoCloseable {
      * The number of consecutive corrupt packets after which reading fails.
      */
     private static final int MAX_CONSECUTIVE_FAILURES = 16;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The demuxer reading the container.
@@ -242,6 +250,10 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         if (track.duration() > 0) {
             return track.timeBase().toMicros(track.duration());
         }
@@ -260,6 +272,10 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public VideoFrame read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextFrame);
+    }
+
+    private VideoFrame nextFrame() throws IOException, MediaException, InterruptedException {
         if (following != null) {
             var frame = following;
             following = null;
@@ -310,6 +326,10 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         demuxer.seek(micros);
         var replacement = VideoDecoders.create(track, options);
         decoder.close();

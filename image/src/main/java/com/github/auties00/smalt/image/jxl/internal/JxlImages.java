@@ -154,6 +154,7 @@ public final class JxlImages {
      * @param canvas the canvas, in the output color space
      * @param options the decoding options
      * @return the decoded image
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the call was interrupted
      */
     public static DecodedImage image(JxlCodestream codestream, FrameImage canvas, ImageDecoderOptions options)

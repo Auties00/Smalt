@@ -17,6 +17,7 @@ import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.heif.DataReferences;
@@ -306,6 +307,8 @@ public final class Mp4Demuxer implements Demuxer {
      * The flags of a sync sample decoded only so that later samples decode.
      */
     private static final Set<PacketFlag> KEY_DISCARD_FLAGS = Set.of(PacketFlag.KEY, PacketFlag.DISCARD);
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source being demuxed.
@@ -1380,6 +1383,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public long sampleCount(int trackId) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> countSamples(trackId));
+    }
+
+    private long countSamples(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1400,6 +1407,10 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public long sampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> sumSampleBytes(trackId));
+    }
+
+    private long sumSampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -2033,6 +2044,10 @@ public final class Mp4Demuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         var starts = new int[active.length];
         for (var index = 0; index < active.length; index++) {
@@ -2116,6 +2131,10 @@ public final class Mp4Demuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
             var pending = pendingCues.pollFirst();
             if (pending != null) {

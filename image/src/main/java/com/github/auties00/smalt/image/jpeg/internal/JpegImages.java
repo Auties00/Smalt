@@ -360,6 +360,9 @@ public final class JpegImages {
      * @param inverted whether the samples are stored inverted (Adobe convention)
      * @param limits the resource bounds checked before every allocation
      * @return the picture of the {@link PixelLayout#CMYK} layout
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.Unsupported.Feature if the image uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws InterruptedException if the call was interrupted
      */
     private static Channel8Picture keptCmyk(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted,
@@ -394,6 +397,7 @@ public final class JpegImages {
      * @param icc the embedded ICC profile, or {@code null}
      * @param limits the resource bounds checked before every allocation
      * @return the opaque sRGB picture, or {@code null} when there is no usable CMYK profile
+     * @throws MediaException if the content cannot be handled
      * @throws InterruptedException if the call was interrupted, checked at every row
      */
     private static RgbaPicture cmykToSrgb(JpegPlanes planes, JpegColorSpace colorSpace, boolean inverted, byte[] icc,

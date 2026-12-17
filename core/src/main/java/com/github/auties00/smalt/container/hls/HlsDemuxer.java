@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.hls;
 
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
@@ -144,6 +145,8 @@ public final class HlsDemuxer implements Demuxer {
      * The tag of a WebVTT file.
      */
     private static final String WEBVTT = "WEBVTT";
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The streams.
@@ -1533,6 +1536,10 @@ public final class HlsDemuxer implements Demuxer {
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         if (playlistDuration < 0) {
             return -1;
         }
@@ -1542,7 +1549,7 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return merge.read();
+        return guard.call(merge::read);
     }
 
     @Override
@@ -1552,7 +1559,7 @@ public final class HlsDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        merge.seek(micros);
+        guard.run(() -> merge.seek(micros));
     }
 
     @Override

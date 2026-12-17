@@ -18,6 +18,7 @@ import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.internal.SeekTimes;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.io.SourceReader;
@@ -288,6 +289,8 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC);
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source being demuxed.
@@ -1797,6 +1800,10 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         if (timeline == null) {
             return rawRead();
         }
@@ -1887,6 +1894,10 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (timeline == null) {
             rawSeek(micros);
             return;

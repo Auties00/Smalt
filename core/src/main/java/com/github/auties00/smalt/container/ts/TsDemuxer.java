@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.SeekFilter;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
@@ -259,6 +260,8 @@ public final class TsDemuxer implements Demuxer {
      * starts.
      */
     private static final long FIRST_BACKOFF = 90_000L;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The input.
@@ -2106,6 +2109,10 @@ public final class TsDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         if (filter != null) {
             while (true) {
                 var packet = filter.poll();
@@ -2171,6 +2178,10 @@ public final class TsDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("mpeg-ts demuxing cannot seek a source of unknown size");
         }

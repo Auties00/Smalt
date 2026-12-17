@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
@@ -120,6 +121,8 @@ public final class FlacDemuxer implements Demuxer {
      * The result of a strict frame scan that found no confirming boundary.
      */
     private static final long UNCONFIRMED = -2;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source being read.
@@ -415,6 +418,10 @@ public final class FlacDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         return nextFrame();
     }
 
@@ -540,6 +547,10 @@ public final class FlacDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("this FLAC stream cannot seek: its size is unknown or it holds no frame");
         }

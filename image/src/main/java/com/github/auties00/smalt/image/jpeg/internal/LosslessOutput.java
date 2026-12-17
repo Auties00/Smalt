@@ -380,6 +380,8 @@ public final class LosslessOutput {
      * @param frame the frame header
      * @param limits the resource bounds checked before every allocation
      * @param sink receives the rows
+     * @throws MediaException.Malformed if the coded data is corrupt
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws InterruptedException if the call was interrupted
      */
     private static void decodeRows(LosslessSamples jpeg, JpegFrame frame, MediaLimits limits, LosslessJpeg.RowSink sink)

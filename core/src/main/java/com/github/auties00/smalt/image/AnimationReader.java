@@ -17,12 +17,18 @@ import java.io.IOException;
  * so that the next {@link #read()} returns the frame displayed at the requested time. A reader
  * whose {@link #isSeekable()} is {@code false} rejects it.
  *
+ * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
+ * the frames it had composited, so every later call that reads or seeks throws
+ * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
+ * reader already holds, such as the canvas size, is still returned.
+ *
  * <p>A reader is not thread-safe.
  *
  * @implSpec
  * Implementations must check the canvas size against their limits before allocating it, must
  * count frames against the frame limit, and must raise {@link MediaException.Malformed} for a
- * corrupt frame.
+ * corrupt frame. Once a call ended with {@link InterruptedException}, they must reject every later
+ * {@link #read()} and {@link #seek(long)} with {@link IllegalStateException}.
  */
 public interface AnimationReader extends AutoCloseable {
     /**

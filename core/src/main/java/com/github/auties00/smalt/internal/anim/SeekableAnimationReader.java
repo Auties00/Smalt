@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import java.io.IOException;
 import java.util.Objects;
@@ -24,6 +25,8 @@ import java.util.Objects;
  */
 public final class SeekableAnimationReader implements AnimationReader {
     // TODO: start a backward seek at the closest earlier frame that does not depend on its predecessors
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * Opens the animation from its start.
@@ -100,6 +103,10 @@ public final class SeekableAnimationReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextFrame);
+    }
+
+    private AnimationFrame nextFrame() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -137,6 +144,10 @@ public final class SeekableAnimationReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         pending = null;
         if (micros < nextTimestamp || exhausted) {
             AnimationReader reopened;

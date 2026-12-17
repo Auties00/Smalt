@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.TagEditor;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -35,9 +36,16 @@ import java.util.Objects;
  * opened with {@link AudioReaderOptions#replayGain()} scales its float and double samples by the gain the
  * input's tags carry ({@link #replayGainDb()}).
  *
+ * <p>An interrupt ends a reader: a call that throws {@link InterruptedException} loses
+ * the packets and samples it had read, so every later call that reads or seeks throws
+ * {@link IllegalStateException}, and the caller closes the reader and opens the source again. What the
+ * reader already holds, such as its track, is still returned.
+ *
  * <p>Instances are not thread-safe.
  */
 public final class AudioReader implements AutoCloseable {
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The demuxer reading the container.
      */
@@ -265,6 +273,10 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public long durationMicros() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readDuration);
+    }
+
+    private long readDuration() throws IOException, MediaException, InterruptedException {
         return track.duration() >= 0 ? track.timeBase().toMicros(track.duration()) : demuxer.durationMicros();
     }
 
@@ -300,6 +312,10 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public AudioBuffer read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextBlock);
+    }
+
+    private AudioBuffer nextBlock() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.FLOAT);
         fill();
         var frames = decoder.read(block.planes(), 0, blockFrames);
@@ -334,6 +350,10 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public IntegerAudioBuffer readIntegers() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextIntegers);
+    }
+
+    private IntegerAudioBuffer nextIntegers() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.INTEGER);
         fill();
         if (decoder.available() == 0) {
@@ -362,6 +382,10 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public DoubleAudioBuffer readDoubles() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextDoubles);
+    }
+
+    private DoubleAudioBuffer nextDoubles() throws IOException, MediaException, InterruptedException {
         requireFormat(SampleFormat.DOUBLE);
         fill();
         var frames = decoder.readDoubles(doubleBlock.planes(), 0, blockFrames);
@@ -447,6 +471,10 @@ public final class AudioReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!demuxer.isSeekable()) {
             throw new UnsupportedOperationException(demuxer.format().name().toLowerCase(Locale.ROOT)
                     + " input cannot seek");

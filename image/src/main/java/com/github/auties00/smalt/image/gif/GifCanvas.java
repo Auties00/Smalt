@@ -138,7 +138,7 @@ final class GifCanvas {
             LimitChecks.checkAllocation(limits, total);
             indices = new byte[(int) total];
         }
-        var decoded = lzw.decodeInterruptibly(frame.data, frame.dataLength, frame.minimumCodeSize, indices,
+        var decoded = lzw.decode(frame.data, frame.dataLength, frame.minimumCodeSize, indices,
                 (int) total);
         draw(frame, indices, decoded);
         return decoded == total;

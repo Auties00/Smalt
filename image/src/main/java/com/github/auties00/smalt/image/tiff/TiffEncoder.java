@@ -413,6 +413,10 @@ public final class TiffEncoder {
      * @param picture the picture to encode
      * @param pageOptions the settings of this page
      * @param out the output of the file
+     * @throws X if writing the output fails
+     * @throws MediaException.Unsupported if the encoder cannot store the picture
+     * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
+     * @throws Y if the wait for the output is interrupted
      * @throws InterruptedException if the call was interrupted
      */
     private <X extends Exception, Y extends Exception> void addPage(Picture picture, TiffEncoderOptions pageOptions,
@@ -516,6 +520,8 @@ public final class TiffEncoder {
      * @param picture the page
      * @param pageOptions the settings of the page
      * @return the page, then its levels from the largest to the smallest
+     * @throws MediaException.Unsupported if the encoder cannot store the picture
+     * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
      * @throws InterruptedException if the call was interrupted
      */
     private List<Encoded> encodeLevels(Picture picture, TiffEncoderOptions pageOptions)

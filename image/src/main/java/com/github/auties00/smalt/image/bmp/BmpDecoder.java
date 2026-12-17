@@ -25,6 +25,7 @@ import com.github.auties00.smalt.image.jpeg.JpegDecoder;
 import com.github.auties00.smalt.image.jpeg.internal.JpegProbe;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.png.PngDecoder;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.SourceBytes;
@@ -319,6 +320,8 @@ public final class BmpDecoder {
         var entries = entries(input, options.limits());
         var full = options.toBuilder().fullSize().build();
         return new PageReader() {
+            private final InterruptGuard guard = new InterruptGuard();
+
             @Override
             public int pageCount() {
                 return entries.size();
@@ -327,13 +330,13 @@ public final class BmpDecoder {
             @Override
             public ImageInfo probe(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return info(input, BmpHeader.read(input, entry.start()), entries.size());
+                return guard.call(() -> info(input, BmpHeader.read(input, entry.start()), entries.size()));
             }
 
             @Override
             public DecodedImage read(int index) throws IOException, MediaException, InterruptedException {
                 var entry = entries.get(Objects.checkIndex(index, entries.size()));
-                return decodeBitmap(input, BmpHeader.read(input, entry.start()), full);
+                return guard.call(() -> decodeBitmap(input, BmpHeader.read(input, entry.start()), full));
             }
         };
     }

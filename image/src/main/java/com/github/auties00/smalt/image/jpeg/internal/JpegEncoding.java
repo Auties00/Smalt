@@ -79,6 +79,8 @@ public final class JpegEncoding {
      * @param options the settings
      * @param baselineWriter whether {@link JpegWriter} may write a baseline frame
      * @return the JPEG file
+     * @throws MediaException.Unsupported if the encoder cannot store the picture
+     * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
      * @throws InterruptedException if the call was interrupted
      */
     static byte[] encode(Picture picture, JpegEncoderOptions options, boolean baselineWriter)

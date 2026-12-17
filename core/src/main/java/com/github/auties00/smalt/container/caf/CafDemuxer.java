@@ -9,6 +9,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
@@ -108,6 +109,8 @@ public final class CafDemuxer implements Demuxer {
      * chunk read, in bytes.
      */
     private static final int MAX_SMALL_CHUNK = 1 << 20;
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source read.
@@ -836,6 +839,7 @@ public final class CafDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws MediaException {
+        guard.check();
         var frame = micros <= 0 ? 0 : micros >= Long.MAX_VALUE / rate ? Long.MAX_VALUE : micros * rate / 1_000_000;
         if (frames == null) {
             var index = frame / packetFrames;
@@ -929,6 +933,10 @@ public final class CafDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextPacket);
+    }
+
+    private Packet nextPacket() throws IOException, MediaException, InterruptedException {
         if (packetIndex >= packetCount) {
             return null;
         }

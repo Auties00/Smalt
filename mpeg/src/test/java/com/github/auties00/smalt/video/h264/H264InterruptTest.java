@@ -133,9 +133,30 @@ class H264InterruptTest {
         if (threads > 1) {
             Skip.unless(ParallelBands.enabled(), "env:threads", "picture jobs need helper threads");
         }
-        var stream = formatChangeStream();
+        everySampledUnit(formatChangeStream(), 2 * FRAMES, threads);
+    }
+
+    @ParameterizedTest(name = "{0} threads")
+    @ValueSource(ints = {1, 4})
+    @DisplayName("an interrupt while a gap in frame_num waits for the frame that stands in has no effect")
+    void frameGap(int threads) throws Exception {
+        if (threads > 1) {
+            Skip.unless(ParallelBands.enabled(), "env:threads", "picture jobs need helper threads");
+        }
+        var whole = stream(WIDTH, HEIGHT, FRAMES);
+        var packets = new ArrayList<>(whole.packets());
+        packets.remove(FRAMES - 2);
+        packets.remove(2);
+        everySampledUnit(new Stream(whole.track(), packets), FRAMES - 2, threads);
+    }
+
+    /**
+     * Interrupts the decode of a stream at unit checks spread over it, and requires the frames of an uninterrupted
+     * decode on one thread.
+     */
+    private static void everySampledUnit(Stream stream, int frames, int threads) throws Exception {
         var expected = run(stream, 1, 0);
-        assertEquals(2 * FRAMES, expected.outputs().size());
+        assertEquals(frames, expected.outputs().size());
         var counted = run(stream, threads, 0);
         assertEquals(expected.outputs(), counted.outputs());
         var step = Math.max(1, counted.checks() / 60);
