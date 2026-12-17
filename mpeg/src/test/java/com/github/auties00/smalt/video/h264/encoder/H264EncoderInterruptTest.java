@@ -70,7 +70,10 @@ class H264EncoderInterruptTest {
                         .fieldOrder(FieldOrder.TOP_FIRST).fieldCoding(H264FieldCoding.FIELD_PICTURES).lookahead(0)
                         .bFrames(0).rateControl(H264RateControl.CONSTANT_BITRATE).hrd(true)),
                 of("lossless 4:4:4", 96, 80, 5, 5, false, builder -> builder.profile(H264Profile.HIGH_444_PREDICTIVE)
-                        .chromaFormat(ChromaFormat.YUV444).lossless(true).separateColorPlanes(true)));
+                        .chromaFormat(ChromaFormat.YUV444).lossless(true).separateColorPlanes(true)),
+                of("look-ahead, screen content", 192, 160, 9, -1, false, builder -> builder.lookahead(4).bFrames(2)
+                        .speed(H264EncoderSpeed.SLOW)),
+                of("real time, screen content", 192, 160, 8, -1, false, builder -> builder.realtime(true)));
     }
 
     @ParameterizedTest(name = "{0}")

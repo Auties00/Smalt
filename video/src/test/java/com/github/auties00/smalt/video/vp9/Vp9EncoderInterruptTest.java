@@ -86,7 +86,10 @@ class Vp9EncoderInterruptTest {
                 of("good quality, second pass, alpha", GOOD_QUALITY, 144, 112, 12, 7, false, builder -> builder
                         .lookahead(8).speed(Vp9EncoderSpeed.SPEED_4).alpha(true).firstPassStats(stats)),
                 of("best quality, no look-ahead", BEST_QUALITY, 96, 72, 4, 4, false, builder -> builder
-                        .lookahead(0)));
+                        .lookahead(0)),
+                of("good quality, screen content", GOOD_QUALITY, 192, 160, 8, -1, false, builder -> builder.lookahead(5)
+                        .speed(Vp9EncoderSpeed.SPEED_4)),
+                of("real time, screen content", REALTIME, 192, 160, 8, -1, false, builder -> builder));
     }
 
     @ParameterizedTest(name = "{0}")

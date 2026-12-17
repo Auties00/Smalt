@@ -6,13 +6,14 @@ import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
-import com.github.auties00.smalt.image.ops.ImageQuantization;
+import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.image.ops.ResizeFilter;
 import com.github.auties00.smalt.image.png.PngEncoder;
 import com.github.auties00.smalt.image.png.PngEncoderOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.internal.provider.image.IcoPageWriter;
+import com.github.auties00.smalt.internal.quantize.PictureQuantizer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -373,8 +374,8 @@ public final class IcoEncoder {
                     yield bitmap24(picture);
                 }
                 case BMP_PALETTE -> {
-                    var quantized = ImageQuantization.quantize(picture);
-                    var colors = quantized.paletteSize();
+                    var quantized = PictureQuantizer.quantize(picture, QuantizeOptions.defaults());
+                    var colors = quantized.palette().length;
                     depths[index] = colors <= 2 ? 1 : colors <= 16 ? 4 : 8;
                     yield indexed(quantized, depths[index]);
                 }
@@ -500,11 +501,11 @@ public final class IcoEncoder {
      * @param depth the bits per index: 1, 4 or 8
      * @return the bitmap header, color table and data
      */
-    private static byte[] indexed(com.github.auties00.smalt.image.ops.QuantizedImage quantized, int depth) {
+    private static byte[] indexed(PictureQuantizer.Indexed quantized, int depth) {
         var width = quantized.width();
         var height = quantized.height();
         var palette = quantized.palette();
-        var transparent = quantized.transparentIndex().orElse(-1);
+        var transparent = quantized.transparentIndex();
         var indices = quantized.indices();
         var maskRow = ((width + 31) / 32) * 4;
         var colorRow = ((width * depth + 31) / 32) * 4;

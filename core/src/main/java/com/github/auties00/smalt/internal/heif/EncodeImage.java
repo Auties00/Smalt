@@ -16,6 +16,7 @@ import com.github.auties00.smalt.internal.color.LumaWeights;
 import com.github.auties00.smalt.internal.color.YcbcrModel;
 import com.github.auties00.smalt.internal.color.YcgcoR;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Optional;
 
 /**
@@ -57,10 +58,11 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @return the prepared image
      * @throws MediaException.Unsupported if the color description cannot be applied
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public static EncodeImage of(String codec, Picture picture, ChromaFormat format, int bitDepth,
                                  ColorInfo rgbColor, boolean lossless, boolean premultiplied)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var reversible = YcgcoR.applies(rgbColor.matrix());
         return switch (picture) {
             case RgbaPicture rgba -> fromRgba(codec, rgba.width(), rgba.height(), rgba.pixels(), null, rgba.stride(),
@@ -127,11 +129,12 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param lossless whether the color is coded losslessly
      * @param premultiplied whether color is premultiplied
      * @return the image
+     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromRgba(String codec, int width, int height, byte[] rgba8, short[] rgba16,
                                         int stride, boolean hasAlpha, ChromaFormat format, int depth,
                                         ColorInfo color, boolean lossless, boolean premultiplied)
-            throws MediaException.Unsupported.Feature {
+            throws MediaException.Unsupported.Feature, InterruptedException {
         if (format == null) {
             format = lossless ? ChromaFormat.YUV444 : ChromaFormat.YUV420;
         }
@@ -156,6 +159,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
         var y = new short[width * height];
         short[] alpha = hasAlpha ? new short[width * height] : null;
         for (var py = 0; py < height; py++) {
+            ParallelBands.checkStop();
             for (var px = 0; px < width; px++) {
                 var a = sample(rgba8, rgba16, stride, px, py, 3);
                 if (alpha != null) {
@@ -178,6 +182,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
         var u = new short[cw * ch];
         var v = new short[cw * ch];
         for (var j = 0; j < ch; j++) {
+            ParallelBands.checkStop();
             for (var i = 0; i < cw; i++) {
                 double su = 0;
                 double sv = 0;
@@ -212,10 +217,11 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param color the color description, whose matrix is YCgCo-Re or YCgCo-Ro
      * @param premultiplied whether color is premultiplied
      * @return the image
+     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage reversible(int width, int height, byte[] rgba8, short[] rgba16, int stride,
                                           boolean hasAlpha, ChromaFormat format, int depth, ColorInfo color,
-                                          boolean premultiplied) {
+                                          boolean premultiplied) throws InterruptedException {
         var rgbDepth = YcgcoR.rgbDepth(color.matrix(), depth);
         var range = color.range();
         var max = (1 << depth) - 1;
@@ -226,6 +232,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
         short[] alpha = hasAlpha ? new short[width * height] : null;
         var codes = new int[3];
         for (var py = 0; py < height; py++) {
+            ParallelBands.checkStop();
             for (var px = 0; px < width; px++) {
                 var a = sample(rgba8, rgba16, stride, px, py, 3);
                 if (alpha != null) {
@@ -253,6 +260,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
         var u = new short[cw * ch];
         var v = new short[cw * ch];
         for (var j = 0; j < ch; j++) {
+            ParallelBands.checkStop();
             for (var i = 0; i < cw; i++) {
                 long su = 0;
                 long sv = 0;
@@ -390,9 +398,10 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param format the requested chroma format, or {@code null}
      * @param depth the coded bit depth
      * @return the image
+     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromYuv(YuvPicture yuv, ChromaFormat format, int depth)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (format == null && yuv.chromaFormat() == ChromaFormat.YUV440) {
             format = ChromaFormat.YUV444;
         }
@@ -417,6 +426,7 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
             var max = (1 << depth) - 1;
             alpha = new short[w * h];
             for (var y = 0; y < h; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < w; x++) {
                     alpha[y * w + x] = (short) (((yuv.alpha()[y * yuv.alphaStride() + x] & 0xFF) * max + 127) / 255);
                 }
@@ -437,10 +447,12 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param h the height
      * @param shift the left shift
      * @return the samples, with a stride of the width
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static short[] widen(byte[] src, int stride, int w, int h, int shift) {
+    private static short[] widen(byte[] src, int stride, int w, int h, int shift) throws InterruptedException {
         var out = new short[w * h];
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < w; x++) {
                 out[y * w + x] = (short) ((src[y * stride + x] & 0xFF) << shift);
             }
@@ -455,9 +467,10 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param format the requested chroma format, or {@code null}
      * @param depth the coded bit depth
      * @return the image
+     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromYuv16(Yuv16Picture yuv, ChromaFormat format, int depth)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (yuv.bitDepth() != depth) {
             yuv = ImageOps.toBitDepth(yuv, depth);
         }
@@ -499,10 +512,12 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param w the width
      * @param h the height
      * @return the samples, with a stride of the width
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static short[] copy(short[] src, int stride, int w, int h) {
+    private static short[] copy(short[] src, int stride, int w, int h) throws InterruptedException {
         var out = new short[w * h];
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             System.arraycopy(src, y * stride, out, y * w, w);
         }
         return out;
@@ -519,14 +534,17 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param from the plane's format
      * @param to the target format
      * @return the samples, with a stride of the target chroma width
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static short[] resample(short[] src, int stride, int w, int h, ChromaFormat from, ChromaFormat to) {
+    private static short[] resample(short[] src, int stride, int w, int h, ChromaFormat from, ChromaFormat to)
+            throws InterruptedException {
         var sw = from.chromaWidth(w);
         var sh = from.chromaHeight(h);
         var tw = to.chromaWidth(w);
         var th = to.chromaHeight(h);
         var out = new short[tw * th];
         for (var y = 0; y < th; y++) {
+            ParallelBands.checkStop();
             var ly0 = y << to.shiftY();
             var ly1 = Math.min(h, (y + 1) << to.shiftY());
             for (var x = 0; x < tw; x++) {

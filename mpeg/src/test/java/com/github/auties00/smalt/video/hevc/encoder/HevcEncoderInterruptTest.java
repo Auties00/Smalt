@@ -74,7 +74,9 @@ class HevcEncoderInterruptTest {
                 of("second pass", 96, 80, 11, 6, true, builder -> builder.bFrames(3).firstPassStats(stats)),
                 of("fields", 96, 128, 8, 8, true, builder -> builder.fieldOrder(FieldOrder.BOTTOM_FIRST).bFrames(3)),
                 of("4:2:2, 10 bits", 96, 80, 6, 6, false, builder -> builder.profile(HevcProfile.MAIN_422_10)
-                        .chromaFormat(ChromaFormat.YUV422).bitDepth(10).bFrames(1)));
+                        .chromaFormat(ChromaFormat.YUV422).bitDepth(10).bFrames(1)),
+                of("B pictures, screen content", 192, 160, 9, -1, false, builder -> builder.bFrames(3)),
+                of("real time, screen content", 192, 160, 8, -1, false, builder -> builder.realtime(true)));
     }
 
     @ParameterizedTest(name = "{0}")

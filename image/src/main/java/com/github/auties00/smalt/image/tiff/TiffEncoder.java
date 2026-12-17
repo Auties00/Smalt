@@ -26,7 +26,6 @@ import com.github.auties00.smalt.image.jpeg.internal.JpegEncoding;
 import com.github.auties00.smalt.image.jpeg.internal.JpegWriter;
 import com.github.auties00.smalt.image.ops.Dithering;
 import com.github.auties00.smalt.image.ops.ImageOps;
-import com.github.auties00.smalt.image.ops.ImageQuantization;
 import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.image.tiff.internal.IfdBuilder;
 import com.github.auties00.smalt.image.tiff.internal.LzwEncoder;
@@ -35,6 +34,7 @@ import com.github.auties00.smalt.image.tiff.internal.Predictor;
 import com.github.auties00.smalt.image.tiff.internal.TiffExifWriter;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
 import com.github.auties00.smalt.internal.io.Output;
+import com.github.auties00.smalt.internal.quantize.PictureQuantizer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -89,6 +89,10 @@ import java.util.Optional;
  * only the directory of the last one in the main chain until the next page or {@link #finish()} fixes its
  * link, so a sink that cannot seek works and memory use does not grow with the page count. Strips and tiles
  * are compressed in parallel on the shared pool; the output does not depend on the thread count.
+ *
+ * <p>An interrupt that ends {@link #addPage(Picture)} while the page is compressed leaves the encoder as it was, and the
+ * page can be added again. One that ends the wait for the sink leaves an incomplete file, as a failed write does: every
+ * later call then throws {@link IllegalStateException}.
  *
  * <p>An encoder is not thread-safe. The static methods are thread-safe.
  *
@@ -1174,7 +1178,7 @@ public final class TiffEncoder {
                     target[y * opaque.stride() + x * 4 + 3] = (byte) 0xFF;
                 }
             }
-            var quantized = ImageQuantization.quantize(opaque, settings);
+            var quantized = PictureQuantizer.quantize(opaque, settings);
             var palette = quantized.palette();
             var bits = palette.length <= 2 ? 1 : palette.length <= 4 ? 2 : palette.length <= 16 ? 4 : 8;
             var indices = quantized.indices();

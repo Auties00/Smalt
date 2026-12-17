@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ImageQuantization;
 import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.quantize.PictureQuantizer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
@@ -298,10 +299,11 @@ public final class BmpEncoder {
          *
          * @param sink the output
          * @param array whether the output is an array, which bounds the file size below 4 GiB
+     * @throws InterruptedException if the thread is interrupted
          */
         <X extends Exception, Y extends Exception> void write(com.github.auties00.smalt.internal.io.Output<X, Y> sink,
                                                               boolean array)
-                throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y {
+                throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             if (bitCount <= 8) {
@@ -420,9 +422,10 @@ public final class BmpEncoder {
         /**
          * Builds the color table and the index of every pixel.
          */
-        private void quantize() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        private void quantize()
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var opaque = RgbaPicture.of(picture.width(), picture.height(), picture.stride(), picture.pixels(), false);
-            var quantized = ImageQuantization.quantize(opaque, QuantizeOptions.builder().colors(1 << bitCount)
+            var quantized = PictureQuantizer.quantize(opaque, QuantizeOptions.builder().colors(1 << bitCount)
                     .method(options.method()).dithering(options.dithering()).build());
             palette = quantized.palette();
             indices = quantized.indices();
@@ -436,12 +439,13 @@ public final class BmpEncoder {
          */
         private <X extends Exception, Y extends Exception> void writeRows(
                 com.github.auties00.smalt.internal.io.Output<X, Y> sink, int stride)
-                throws X, Y {
+                throws X, Y, InterruptedException {
             var height = picture.height();
             var rowsPerChunk = Math.max(1, CHUNK / stride);
             var chunk = new byte[stride * Math.min(rowsPerChunk, height)];
             var filled = 0;
             for (var stored = 0; stored < height; stored++) {
+                ParallelBands.checkStop();
                 var y = options.isTopDown() ? stored : height - 1 - stored;
                 Arrays.fill(chunk, filled, filled + stride, (byte) 0);
                 convert(y, chunk, filled);
@@ -519,11 +523,12 @@ public final class BmpEncoder {
          *
          * @return the encoded rows
          */
-        private byte[] runLength() throws MediaException.CapacityExceeded {
+        private byte[] runLength() throws MediaException.CapacityExceeded, InterruptedException {
             var width = picture.width();
             var height = picture.height();
             var out = new Output(width * height / 2 + height * 4 + 16);
             for (var stored = 0; stored < height; stored++) {
+                ParallelBands.checkStop();
                 var base = (height - 1 - stored) * width;
                 if (bitCount == 8) {
                     encodeRle8(out, base, width);

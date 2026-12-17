@@ -60,7 +60,8 @@ public final class JpegRecompressor {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         var reader = JpegReader.read(jpeg, limits);
         checkQuantTables(reader);
         var jbrd = new JbrdWriter(reader);

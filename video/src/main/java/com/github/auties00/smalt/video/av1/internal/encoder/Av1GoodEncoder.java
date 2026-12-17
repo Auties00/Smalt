@@ -2186,6 +2186,7 @@ public final class Av1GoodEncoder implements Av1Engine {
             integerMv = Av1GoodEncoder.this.integerMv == null ? null : Av1GoodEncoder.this.integerMv.clone();
             replaced = null;
             frame.save(false);
+            frame.saveSamples();
         }
 
         private void restore() {
@@ -2231,6 +2232,7 @@ public final class Av1GoodEncoder implements Av1Engine {
             Av1GoodEncoder.this.integerMv = integerMv;
             filtered = null;
             frame.restore();
+            frame.restoreSamples();
         }
 
         private void complete() {

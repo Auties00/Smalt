@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 
 /**
  * Recycles the planes of released pictures, so that a stream of equally sized frames allocates no
@@ -24,6 +25,26 @@ public final class Av1PicturePool {
      * The free pictures, most recently released first.
      */
     private final ArrayDeque<Av1Picture> free = new ArrayDeque<>();
+
+    /**
+     * The free pictures when {@link #save()} was called, in their order.
+     */
+    private final ArrayDeque<Av1Picture> savedFree = new ArrayDeque<>();
+
+    /**
+     * The free pictures taken since {@link #save()}, with the samples they held.
+     */
+    private final ArrayList<Taken> taken = new ArrayList<>();
+
+    /**
+     * Sample arrays of earlier entries of {@link #taken}, to copy into.
+     */
+    private final ArrayDeque<short[][]> spare = new ArrayDeque<>();
+
+    /**
+     * Whether the samples of the free pictures taken are kept.
+     */
+    private boolean keeping;
 
     /**
      * The resource limits checked before every allocation.
@@ -57,6 +78,9 @@ public final class Av1PicturePool {
             var picture = it.next();
             if (picture.fits(w, h, layout)) {
                 it.remove();
+                if (keeping) {
+                    keep(picture);
+                }
                 picture.reset(w, h, bpc);
                 return picture;
             }
@@ -91,5 +115,82 @@ public final class Av1PicturePool {
         if (free.size() < MAX_FREE) {
             free.addFirst(picture);
         }
+    }
+
+    /**
+     * Keeps the order of the free pictures and, from now on, the samples of those taken, for {@link #restore()}.
+     *
+     * <p>The search of the good-quality encoder reads samples next to a block before the picture holds them, where a
+     * reused picture still has those of an earlier one, so a picture coded again must find them as the first attempt
+     * did.
+     */
+    public void save() {
+        forget();
+        savedFree.clear();
+        savedFree.addAll(free);
+        keeping = true;
+    }
+
+    /**
+     * Puts the free pictures and their samples back as they were at {@link #save()}. The pictures taken since then are
+     * in use no more.
+     */
+    public void restore() {
+        for (var entry : taken) {
+            for (var plane = 0; plane < entry.samples.length; plane++) {
+                if (entry.samples[plane] != null) {
+                    System.arraycopy(entry.samples[plane], 0, entry.picture.data[plane], 0, entry.samples[plane].length);
+                }
+            }
+        }
+        free.clear();
+        free.addAll(savedFree);
+        forget();
+    }
+
+    /**
+     * Ends what {@link #save()} began.
+     */
+    private void forget() {
+        for (var entry : taken) {
+            spare.add(entry.samples);
+        }
+        taken.clear();
+        keeping = false;
+    }
+
+    /**
+     * Copies the samples of a free picture that is taken.
+     *
+     * @param picture the picture
+     */
+    private void keep(Av1Picture picture) {
+        for (var entry : taken) {
+            if (entry.picture == picture) {
+                return;
+            }
+        }
+        var samples = spare.isEmpty() ? new short[picture.data.length][] : spare.remove();
+        for (var plane = 0; plane < samples.length; plane++) {
+            var source = picture.data[plane];
+            if (source == null) {
+                samples[plane] = null;
+                continue;
+            }
+            if (samples[plane] == null || samples[plane].length != source.length) {
+                samples[plane] = new short[source.length];
+            }
+            System.arraycopy(source, 0, samples[plane], 0, source.length);
+        }
+        taken.add(new Taken(picture, samples));
+    }
+
+    /**
+     * A free picture that was taken.
+     *
+     * @param picture the picture
+     * @param samples the samples it held, by plane
+     */
+    private record Taken(Av1Picture picture, short[][] samples) {
     }
 }

@@ -147,9 +147,10 @@ public final class HeicStillEncoder {
      * @throws MediaException.Unsupported if the picture's color description cannot be coded: a YCgCo-R matrix, or
      * the identity matrix on an image that is not 4:4:4 or, with automatic chroma, not lossless
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     static EncodeImage prepare(Picture picture, HeicEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var lossless = options.lossless();
         var format = options.chromaFormat().orElse(null);
         if (format == null) {

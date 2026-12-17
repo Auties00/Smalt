@@ -17,7 +17,7 @@ import java.util.zip.Inflater;
  */
 public final class Zlib {
     /**
-     * The bytes compressed between two checks for an interrupt.
+     * The bytes compressed or decompressed between two checks for an interrupt.
      */
     private static final int PIECE = 1 << 18;
 
@@ -103,16 +103,35 @@ public final class Zlib {
     }
 
     /**
-     * Decompresses a zlib stream whose output size is known.
+     * Decompresses a zlib stream whose output size is known, as a part of a call an interrupt may end: with a check
+     * before each piece of the output.
      *
      * @param data the stream
      * @param size the size of the output in bytes
      * @return the output, or {@code null} when the stream is corrupt or does not decompress to
      * exactly {@code size} bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] inflate(byte[] data, int size) {
-        var output = inflate(data, 0, data.length, size, size);
-        return output == null || output.length != size ? null : output;
+    public static byte[] inflateInterruptibly(byte[] data, int size) throws InterruptedException {
+        var inflater = new Inflater();
+        try {
+            inflater.setInput(data);
+            var output = new byte[size];
+            var filled = 0;
+            while (filled < size) {
+                ParallelBands.checkStop();
+                var count = inflater.inflate(output, filled, Math.min(PIECE, size - filled));
+                if (count == 0) {
+                    return null;
+                }
+                filled += count;
+            }
+            return inflater.finished() || inflater.inflate(new byte[1]) == 0 && inflater.finished() ? output : null;
+        } catch (DataFormatException exception) {
+            return null;
+        } finally {
+            inflater.end();
+        }
     }
 
     /**

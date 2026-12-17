@@ -693,7 +693,8 @@ final class HistogramImage {
         if (outSize > 1) {
             var bands = ParallelBands.bands(inSize, (long) inSize * outSize * REMAP_WORK_PER_PAIR);
             if (bands > 1) {
-                ParallelBands.runInterruptibly(bands, band -> nearest(inHisto, out, symbols, ParallelBands.start(band, bands, inSize),
+                ParallelBands.runInterruptibly(bands, band -> nearest(inHisto, out, symbols,
+                        ParallelBands.start(band, bands, inSize),
                         ParallelBands.start(band + 1, bands, inSize), new long[5], new EntropyMath.Stats()));
             } else {
                 nearest(inHisto, out, symbols, 0, inSize, new long[5], stats);
