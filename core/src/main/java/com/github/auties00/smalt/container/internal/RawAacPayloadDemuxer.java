@@ -317,7 +317,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     }
 
     /**
-     * Measures the block at {@link #position}, advancing past it.
+     * Measures the block at {@link State#position}, advancing past it.
      *
      * @return the length of the block, or {@code -1} at the end of the stream
      * @throws IOException if reading the source fails
@@ -341,7 +341,7 @@ public final class RawAacPayloadDemuxer implements Demuxer {
     }
 
     /**
-     * Reads the block at {@link #position}.
+     * Reads the block at {@link State#position}.
      *
      * @return the block, or {@code null} at the end of the stream
      */

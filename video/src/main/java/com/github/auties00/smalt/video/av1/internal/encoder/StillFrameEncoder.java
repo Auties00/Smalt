@@ -425,6 +425,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @return the OBUs
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(short[][] planes, int[] strides) throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
@@ -439,6 +440,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param strides the row stride of each plane
      * @return the OBUs
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(byte[][] planes, int[] strides) throws MediaException.CapacityExceeded, InterruptedException {
         loadSource(planes, strides);
@@ -454,6 +456,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encodeKeyFrame(byte[][] planes, int[] strides, int orderHint)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -476,6 +479,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param orderHint the frame's order hint, reduced modulo the order hint range
      * @return the frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encodeKeyFrame(short[][] planes, int[] strides, int orderHint)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -558,6 +562,7 @@ public final class StillFrameEncoder implements Av1Engine, FilterTarget {
      * @param withSequenceHeader whether the output starts with the sequence header OBU
      * @return the sequence header OBU, when requested, and the frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] encodeLoaded(boolean withSequenceHeader)
             throws MediaException.CapacityExceeded, InterruptedException {

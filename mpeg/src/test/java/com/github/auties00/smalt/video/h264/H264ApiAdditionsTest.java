@@ -170,7 +170,8 @@ class H264ApiAdditionsTest {
         void incomplete() throws Exception {
             var packets = encode(3);
             var expected = plain(packets);
-            var actual = run(packets, false, (decoder, packet, out) -> TolerantDecoding.decodeIncomplete(decoder, packet,
+            var actual = run(packets, false, (decoder, packet, out) ->
+                    TolerantDecoding.decodeIncomplete(decoder, packet,
                     collect(out)));
             assertEquals(expected.stream().map(output -> Arrays.toString(output.samples())).toList(),
                     actual.stream().map(output -> Arrays.toString(output.samples())).toList());

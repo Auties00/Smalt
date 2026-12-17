@@ -478,7 +478,7 @@ public final class MatroskaDemuxer implements Demuxer {
     private final long segmentEnd;
 
     /**
-     * The frames of the element being read, which join {@link #queue} when all of them are there.
+     * The frames of the element being read, which join {@link State#queue} when all of them are there.
      */
     private final List<Packet> unpacked = new ArrayList<>();
 
@@ -875,7 +875,7 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
-     * Reads ahead to the first frame of a track, keeping every frame read in {@link #queue} for
+     * Reads ahead to the first frame of a track, keeping every frame read in {@link State#queue} for
      * {@link #read()}.
      *
      * @param trackId the track

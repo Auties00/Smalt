@@ -494,6 +494,10 @@ public final class JxlEncoder {
      * @param options the settings
      * @return the codestream
      * @throws MediaException.Malformed if the color profile of the options is damaged
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
+     * @throws MediaException.CapacityExceeded if the output exceeds what the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -667,6 +671,9 @@ public final class JxlEncoder {
      * @param lossless whether the color channels are coded losslessly
      * @return the samples to code
      * @throws MediaException.Malformed if the color profile of the options is damaged
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

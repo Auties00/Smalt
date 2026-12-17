@@ -489,10 +489,10 @@ public final class DtsFramesDemuxer implements Demuxer {
     }
 
     /**
-     * Measures the frame at {@link #position}, resynchronizing past bytes that do not start one, and reads its
-     * header into {@link #header} and its length in the 16-bit form into {@link #frameBytes}.
+     * Measures the frame at {@link State#position}, resynchronizing past bytes that do not start one, and reads its
+     * header into {@link #header} and its length in the 16-bit form into {@link State#frameBytes}.
      *
-     * @return the stored length of the frame, read from the buffer at {@link #position}, or {@code -1} at the end of
+     * @return the stored length of the frame, read from the buffer at {@link State#position}, or {@code -1} at the end of
      * the stream
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt

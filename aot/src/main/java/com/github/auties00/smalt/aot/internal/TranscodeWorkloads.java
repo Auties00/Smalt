@@ -138,7 +138,9 @@ final class TranscodeWorkloads {
      * one output per round in turn.
      *
      * @return the workload
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     private static TrainingWorkload transcode() throws IOException, MediaException, InterruptedException {
         var source = SyntheticFiles.mp4(640, 360, 3);

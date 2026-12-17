@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 /**
  * Presents a still image as a one-frame animation that plays once.
  *
- * <p>The frame is decoded lazily by the first {@link #advance()}, so opening the reader costs only
+ * <p>The frame is decoded lazily by the first {@link #read()}, so opening the reader costs only
  * the header parse.
  */
 public final class StillAnimationReader implements AnimationReader {

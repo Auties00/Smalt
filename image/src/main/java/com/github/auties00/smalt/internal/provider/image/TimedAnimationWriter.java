@@ -109,6 +109,7 @@ abstract class TimedAnimationWriter implements AnimationWriter {
      * @param startMicros the end time of the frames written before, in microseconds
      * @param endMicros {@code startMicros + durationMicros}
      * @throws IllegalArgumentException if the encoder cannot store the frame's delay
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted

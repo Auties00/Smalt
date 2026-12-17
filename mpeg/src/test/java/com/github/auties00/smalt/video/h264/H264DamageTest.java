@@ -212,7 +212,8 @@ class H264DamageTest {
             }
         };
         var intactIdrs = new ArrayList<Integer>();
-        try (var decoder = threads > 0 ? new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))
+        try (var decoder = threads > 0 ? new H264Decoder(TRACK,
+                TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))
                 : new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
             for (var unit : received) {
                 if (!unit.incomplete() && isIdr(unit.data())) {
@@ -245,7 +246,8 @@ class H264DamageTest {
                 reference = zip.getInputStream(zip.getEntry(vector.reference())).readAllBytes();
             }
             var count = new int[1];
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(),
+                    TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> {
                     assertFalse(damaged, vector.name() + ": frame " + count[0] + " reported damaged");
                     H264ConformanceTest.compare(vector, (YuvPicture) frame.picture(), reference, count[0]);
@@ -354,7 +356,7 @@ class H264DamageTest {
             var pending = new ArrayList<Integer>();
             try (var encoder = config.encoder();
                  var reference = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()));
-                 var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+                 var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < frames; i++) {
                     if (pending.contains(i)) {
                         encoder.requestKeyframe();
@@ -449,7 +451,7 @@ class H264DamageTest {
         @DisplayName("an access unit declared incomplete is damaged even when what arrived decodes cleanly")
         void declaredIncomplete() throws Exception {
             var units = javaStream();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 var damage = new boolean[3];
                 for (var i = 0; i < 3; i++) {
                     var at = i;
@@ -539,7 +541,7 @@ class H264DamageTest {
             }
             assertEquals(List.of(false, false, false, false, false, false, false, false, false, false), clean);
             var lossy = new ArrayList<Boolean>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < units.size(); i++) {
                     if (i != 5) {
                         // the stream allows frame_num gaps, so the receiver's loss report is what marks the loss

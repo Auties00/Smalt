@@ -265,8 +265,8 @@ final class SelfDelimitedOpusDemuxer implements Demuxer {
     }
 
     /**
-     * Parses the header of the packet at an offset into {@link #storedLength}, {@link #standardLength},
-     * {@link #droppedAt}, {@link #droppedSize} and {@link #samples}.
+     * Parses the header of the packet at an offset into {@link State#storedLength}, {@link State#standardLength},
+     * {@link State#droppedAt}, {@link State#droppedSize} and {@link State#samples}.
      *
      * @param at the offset of the packet
      * @return {@code false} at the end of the data, or when the packet is cut short by it

@@ -1184,6 +1184,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] encode(Picture in, FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         load(in);
@@ -1461,6 +1462,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] encode(FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         var data = code(p);
@@ -1476,6 +1478,7 @@ final class FrameEncoder implements FilterTarget {
      * @return the temporal unit: a temporal delimiter, the sequence header on key frames and the
      * frame OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] code(FrameParams p) throws MediaException.CapacityExceeded, InterruptedException {
         if (pending != null) {

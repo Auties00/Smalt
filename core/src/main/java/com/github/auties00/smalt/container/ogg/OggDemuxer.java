@@ -948,7 +948,7 @@ public final class OggDemuxer implements Demuxer {
      * @param granules  the last granule position of every wanted stream found, keyed by serial
      *                  number
      * @param pages     the increasing offsets of the pages the search accepted, whose CRC
-     *                  {@link #parser} can then skip, in the first {@code pageCount} entries
+     *                  {@link State#parser} can then skip, in the first {@code pageCount} entries
      * @param pageCount the number of valid entries in {@code pages}
      */
     private record Tail(Map<Integer, Long> granules, long[] pages, int pageCount) {
@@ -995,7 +995,7 @@ public final class OggDemuxer implements Demuxer {
      * the pages from the end back to the last page of every timestamped stream, which must lie
      * within {@value #MAX_SETTLED_TAIL_BYTES} bytes of the end, carry only first-link serial
      * numbers and never begin a stream. The search stops at the end of the headers, where
-     * {@link #parser} stopped; a stream that has no page with a granule position after that point
+     * {@link State#parser} stopped; a stream that has no page with a granule position after that point
      * keeps the parser's last granule position, which is then final, and so does every stream when
      * the parser already reached the end of the file.
      *

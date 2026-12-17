@@ -204,7 +204,9 @@ public final class AvifStillEncoder {
      * @param sequence whether the image is a frame of an image sequence, coded with a full
      * sequence header instead of the reduced still picture header
      * @return the coded image
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence)
             throws MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
@@ -221,7 +223,9 @@ public final class AvifStillEncoder {
      * @param reconstruction receives a copy of the decoded luma, U and V planes, each with a stride of its width,
      * when not {@code null}
      * @return the coded image
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Coded code(EncodeImage image, int quality, AvifEncoderOptions options, boolean sequence,
                               short[][] reconstruction)
@@ -264,7 +268,9 @@ public final class AvifStillEncoder {
      * @param options the encoder settings
      * @return the coded image, with the size of each layer but the last
      * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Coded codeLayered(EncodeImage image, AvifEncoderOptions options)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
@@ -591,6 +597,9 @@ public final class AvifStillEncoder {
      * @param layered whether the single image is layered
      * @return the coded image
      * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
+     * @throws MediaException.CapacityExceeded if the output exceeds what the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Image codeImage(EncodeImage image, int tileSize, int quality, AvifEncoderOptions options,
                                    boolean layered)
@@ -656,7 +665,9 @@ public final class AvifStillEncoder {
      * @param quality the quality of the lossy halves
      * @param options the encoder settings
      * @return the first and the second input
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Coded[] codeExtendedCell(EncodeImage image, AvifBitDepthExtension recipe, int quality,
                                             AvifEncoderOptions options)

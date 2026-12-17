@@ -363,6 +363,9 @@ public final class PictureSource {
      * @param profile the embedded color profile of the source
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
      * @throws MediaException.Malformed if the color profile of the options is damaged
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
             throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

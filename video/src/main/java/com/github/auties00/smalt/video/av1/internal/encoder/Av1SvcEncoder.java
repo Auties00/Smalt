@@ -215,6 +215,7 @@ public final class Av1SvcEncoder implements Av1Engine {
      * @param pts the timestamp of the picture, in time base units
      * @return the temporal unit, or {@code null} when the rate control dropped the whole unit
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(Picture picture, boolean forceKey, Av1FilmGrain grain, long pts)
             throws MediaException.CapacityExceeded, InterruptedException {

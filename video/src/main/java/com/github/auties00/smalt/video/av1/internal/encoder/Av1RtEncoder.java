@@ -652,6 +652,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param forceKey whether the frame must be a key frame
      * @return the temporal unit, or {@code null} when the rate control dropped the frame
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public byte[] encode(Picture picture, boolean forceKey)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -696,6 +697,7 @@ public final class Av1RtEncoder implements Av1Engine {
      * @param pts the timestamp of the frame, in time base units
      * @return the frame's OBUs, or {@code null} when the rate control dropped the frame
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     byte[] code(Picture picture, boolean key, boolean switchFrame, boolean restart, int interLayerSlot,
                 boolean temporalDelimiter, Av1FilmGrain grain, long pts)

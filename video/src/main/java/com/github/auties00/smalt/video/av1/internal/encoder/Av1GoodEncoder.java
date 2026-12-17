@@ -694,6 +694,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param forceKey whether the frame must be a key frame
      * @param output the receiver of the coded temporal units
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public void encode(Picture picture, long pts, long duration, boolean forceKey, Consumer<Unit> output)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -1459,6 +1460,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @param step the coding step
      * @param output the receiver of the coded temporal units
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private void codeStep(Step step, Consumer<Unit> output)
             throws MediaException.CapacityExceeded, InterruptedException {
@@ -1597,6 +1599,7 @@ public final class Av1GoodEncoder implements Av1Engine {
      * @return the temporal delimiter when starting a unit, the sequence header OBU and the frame
      * OBU
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] codeKey(Picture picture, int display, int q, boolean startUnit, FilmGrainData grain, long pts)
             throws MediaException.CapacityExceeded, InterruptedException {

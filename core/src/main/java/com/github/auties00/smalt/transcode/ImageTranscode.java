@@ -279,7 +279,12 @@ final class ImageTranscode {
      * @param format the output format
      * @param options the encoder settings
      * @return the encoded image
+     * @throws IOException if reading the source or writing the sink fails
      * @throws MediaException.Malformed if the color profile of the options is damaged
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes
+     * @throws MediaException.LimitExceeded if the picture exceeds the limits of the encoder
+     * @throws MediaException.CapacityExceeded if the output exceeds what the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

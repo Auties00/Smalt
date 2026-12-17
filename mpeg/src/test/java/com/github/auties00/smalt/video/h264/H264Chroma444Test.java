@@ -661,7 +661,8 @@ class H264Chroma444Test {
                 var frames = new ArrayList<Map.Entry<String, Boolean>>();
                 TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                         Map.entry(H264HighBitDepthTest.md5(frame.picture()), damaged));
-                try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(wide(threads)))) {
+                try (var decoder = new H264Decoder(H264ConformanceTest.track(),
+                        TolerantDecoding.tolerant(wide(threads)))) {
                     for (var nal : withStartCodes(corrupted)) {
                         TolerantDecoding.decode(decoder,
                                 new Packet(1, nal, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false), sink);

@@ -113,6 +113,7 @@ final class VideoStreams {
      * @param pictures the pictures, in presentation order
      * @return the packets, in decoding order
      * @throws MediaException if the encoder fails
+     * @throws InterruptedException if the thread is interrupted
      */
     static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures)
             throws MediaException, InterruptedException {

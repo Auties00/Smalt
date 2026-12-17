@@ -136,7 +136,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
     private final byte[] baseConfig;
 
     /**
-     * The distinct configurations the walk met, by their index in {@link #index}.
+     * The distinct configurations the walk met, by their index in {@link State#index}.
      */
     private final List<Latm.Config> configs = new ArrayList<>();
 
@@ -342,7 +342,7 @@ public final class LoasPayloadDemuxer implements Demuxer {
     }
 
     /**
-     * Reads the frame at {@link #position} into {@link #payloads}, resynchronizing past bytes that do not
+     * Reads the frame at {@link State#position} into {@link State#payloads}, resynchronizing past bytes that do not
      * start one.
      *
      * @return {@code false} at the end of the data

@@ -137,6 +137,7 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * @return the packet with its alpha frame, or {@code packet} itself when it is hidden, its picture
      * was not pushed or the engine produced no frame
      * @throws MediaException.CapacityExceeded if the coded frame exceeds a size the format can hold
+     * @throws InterruptedException if the thread is interrupted
      */
     public Packet attach(Packet packet) throws MediaException.CapacityExceeded, InterruptedException {
         if (packet.flags().contains(PacketFlag.DISCARD)) {
