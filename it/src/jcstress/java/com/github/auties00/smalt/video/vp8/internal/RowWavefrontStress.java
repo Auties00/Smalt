@@ -17,6 +17,14 @@ public final class RowWavefrontStress {
     private RowWavefrontStress() {
     }
 
+    private static int await(RowWavefront wavefront) {
+        try {
+            return wavefront.await(0, 1);
+        } catch (RowWavefront.Aborted exception) {
+            throw new AssertionError("no row fails", exception);
+        }
+    }
+
     @JCStressTest(Mode.Termination)
     @Outcome(id = "TERMINATED", expect = Expect.ACCEPTABLE, desc = "the waiting row woke up when the row published")
     @Outcome(id = "STALE", expect = Expect.FORBIDDEN, desc = "the waiting row missed the publication")
@@ -26,7 +34,7 @@ public final class RowWavefrontStress {
 
         @Actor
         public void waiter() {
-            wavefront.await(0, 1);
+            RowWavefrontStress.await(wavefront);
         }
 
         @Signal
@@ -51,7 +59,7 @@ public final class RowWavefrontStress {
 
         @Actor
         public void reader(II_Result result) {
-            result.r1 = wavefront.await(0, 1);
+            result.r1 = RowWavefrontStress.await(wavefront);
             result.r2 = data;
         }
     }
