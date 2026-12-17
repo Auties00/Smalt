@@ -76,6 +76,11 @@ import java.util.concurrent.locks.LockSupport;
  * {@link InterruptedException}, so a pure computation (a resampling, a color conversion) runs to its
  * end and an interrupt that wakes a wait for it is kept in the status.
  *
+ * <p>A thread that waits runs only bands of the call it waits in: inside interruptible work, those of the same
+ * outermost interruptible work, whichever thread posted them, and outside any, those of other plain work. Its
+ * interrupt therefore stops what it runs while it waits as it stops its own share, and the answer to it never
+ * waits for a band of another operation, which may be long.
+ *
  * <p>A wait of a codec's own inside interruptible work that cannot throw, such as a wavefront row waiting
  * for the row above, gives up once {@link #stopRequested()} is {@code true}, and turns an interrupt of the
  * thread that made the call into a stop request with {@link #stopOnInterrupt()}; the participant then aborts
@@ -109,8 +114,8 @@ import java.util.concurrent.locks.LockSupport;
  * <p>Callers are often virtual threads, which the JDK does not time-slice: a virtual
  * thread that parks gives its carrier to the next runnable virtual thread, and when every
  * carrier runs long computations it waits for one of them to finish before it runs
- * again. A thread that waits here therefore first runs other posted bands and the
- * computations it started before the work it waits for that no helper has claimed, then
+ * again. A thread that waits here therefore first runs other posted bands of its own call and
+ * the computations it started before the work it waits for that no helper has claimed, then
  * spins, for up to {@link #YOUNG_SPIN_NANOS} when a young operation waits for its own
  * batch and {@link #SPIN_NANOS} otherwise, and parks only after that; a pipeline's
  * caller runs the first stage and a later stage only once every stage before it has
@@ -262,7 +267,7 @@ public final class ParallelBands {
 
     /**
      * The kind of batch posted by {@link #run}: short independent bands that a waiting thread may
-     * run for another operation.
+     * run when they belong to the call it waits in.
      */
     private static final int BANDS = 0;
 
@@ -472,12 +477,13 @@ public final class ParallelBands {
      * interrupted, and otherwise returns at once.
      *
      * <p>On the thread that made the call (not a helper, nor a thread running another call's work while it
-     * waits), this reads and clears the interrupt status; when it was set, it requests the stop of the
-     * outermost interruptible work of the call, so that every worker of the call stops at its next unit, and
-     * throws. On every thread it throws once the stop of the interruptible work it runs, or of any work around
-     * it, was requested. Outside any interruptible work it only reads and clears the interrupt status of the
-     * calling thread. Codecs call it at the boundaries of their units of work (a row or tile of a picture, a
-     * band, a picture of a group, a block of audio), in their drivers, never in a kernel.
+     * waits; a band of the same call is work of the call whichever thread posted it), this reads and clears the
+     * interrupt status; when it was set, it requests the stop of the outermost interruptible work of the call, so
+     * that every worker of the call stops at its next unit, and throws. On every thread it throws once the stop of
+     * the interruptible work it runs, or of any work around it, was requested. Outside any interruptible work it only
+     * reads and clears the interrupt status of the calling thread. Codecs call it at the boundaries of their units of
+     * work (a row or tile of a picture, a band, a picture of a group, a block of audio), in their drivers, never in a
+     * kernel.
      *
      * @throws InterruptedException if the call was interrupted; the interrupt status is then clear
      */
@@ -834,8 +840,8 @@ public final class ParallelBands {
         private Stop stop;
 
         /**
-         * Whether the thread runs work that its own interrupt status does not concern: work another thread posted,
-         * or a part of its own call that no interrupt ends ({@link #shielded}).
+         * Whether the thread runs work that its own interrupt status does not concern: work of another call, the work
+         * of any call on a helper, or a part of its own call that no interrupt ends ({@link #shielded}).
          */
         private boolean foreign;
 
@@ -1068,11 +1074,22 @@ public final class ParallelBands {
          * Requests the stop of the outermost work around this work, and so of every work nested in it.
          */
         void requestRoot() {
-            var root = this;
-            while (root.parent != null) {
+            root(this).requested = true;
+        }
+
+        /**
+         * Returns the stop request of the outermost interruptible work around a piece of work, which identifies the
+         * call the work belongs to.
+         *
+         * @param stop the stop request the work runs under, or {@code null} for work outside interruptible work
+         * @return the outermost stop request, or {@code null} when {@code stop} is
+         */
+        static Stop root(Stop stop) {
+            var root = stop;
+            while (root != null && root.parent != null) {
                 root = root.parent;
             }
-            root.requested = true;
+            return root;
         }
     }
 
@@ -1780,15 +1797,16 @@ public final class ParallelBands {
      * @param since the {@link System#nanoTime()} at which the wait began
      * @param before the sequence number of the work waited for: the thread runs only its own
      * started computations posted before it
+     * @param waited the stop request of the interruptible work waited for, or {@code null}
      * @param batch whether the thread waits for the tasks or stages of its own batch, which the
      * helpers run for it, rather than for a started computation, which may be long
      */
-    private static void pause(Object blocker, long since, long before, boolean batch) {
-        if (help(before)) {
+    private static void pause(Object blocker, long since, long before, Stop waited, boolean batch) {
+        var local = LOCAL.get();
+        if (help(local, before, waited, batch)) {
             return;
         }
         var now = System.nanoTime();
-        var local = LOCAL.get();
         if (now - since < (batch && local.young(now) ? YOUNG_SPIN_NANOS : SPIN_NANOS)) {
             Thread.onSpinWait();
             return;
@@ -1845,9 +1863,21 @@ public final class ParallelBands {
     }
 
     /**
-     * Runs one piece of posted work that a waiting thread may take on: a band of another
-     * operation, or a computation the calling thread started, before the work it waits for, and
-     * no helper has claimed.
+     * Runs one piece of posted work that a waiting thread may take on and no helper has claimed: a
+     * band of the same call, or a computation the calling thread started before the work it waits
+     * for.
+     *
+     * <p>The call is the outermost interruptible work around the wait. A band of it may have been
+     * posted by a helper, inside a task that helper runs: it is still work of the call, so the
+     * interrupt of the thread that made the call stops it. The bands of other calls are left to
+     * their callers and the helpers, because the thread could answer its own interrupt only once
+     * such a band, which may be long, has ended. Outside interruptible work a wait answers no
+     * interrupt, and the thread runs any band posted outside interruptible work too.
+     *
+     * <p>The work waited for may itself wait for the computations the thread started before it, such
+     * as the picture whose rows it refers to, so the thread runs those even when they belong to no
+     * call or to another one, with its interrupt kept for the wait. A thread waiting for its own
+     * batch leaves the interruptible computations of earlier calls, whose progress no band waits for.
      *
      * <p>Computations of {@link #invokeAll} and pipeline stages are left to their callers and the
      * helpers: the former can be long, the latter may wait. Computations the thread started after
@@ -1857,40 +1887,47 @@ public final class ParallelBands {
      * wait, until more work is posted: the look walks the board with an iterator, which a thread
      * spinning in {@link #pause} would otherwise allocate on every turn.
      *
+     * @param local the state of the calling thread
      * @param before the sequence number of the work the thread waits for
+     * @param waited the stop request of the interruptible work waited for, or {@code null}
+     * @param batch whether the thread waits for its own batch rather than for a started computation
      * @return {@code true} when a piece of work was run
      */
-    private static boolean help(long before) {
+    private static boolean help(Local local, long before, Stop waited, boolean batch) {
         if (BOARD.isEmpty()) {
             return false;
         }
-        var local = LOCAL.get();
         if (local.helpDepth >= MAX_HELP_DEPTH) {
             return false;
         }
-        var posted = POSTED.get();
-        if (posted == local.idlePosted && before == local.idleBefore) {
+        var posts = POSTED.get();
+        if (posts == local.idlePosted && before == local.idleBefore) {
             return false;
         }
         var self = Thread.currentThread();
+        var call = Stop.root(waited != null ? waited : local.stop);
         local.helpDepth++;
         try {
             for (var work : BOARD) {
                 switch (work) {
-                    case Batch batch -> {
-                        if (batch.kind == BANDS && batch.runOne()) {
+                    case Batch posted -> {
+                        if (posted.kind == BANDS && posted.call() == call && posted.runOne(call != null)) {
                             return true;
                         }
                     }
                     case Pending<?, ?> pending -> {
-                        if (pending.owner == self && pending.sequence < before && pending.runOne()) {
+                        if (pending.owner != self || pending.sequence >= before) {
+                            continue;
+                        }
+                        var same = pending.call() == call;
+                        if ((same || !batch || pending.stop == null) && pending.runOne(same)) {
                             BOARD.remove(pending);
                             return true;
                         }
                     }
                 }
             }
-            local.idlePosted = posted;
+            local.idlePosted = posts;
             local.idleBefore = before;
             return false;
         } finally {
@@ -1986,9 +2023,11 @@ public final class ParallelBands {
         /**
          * Claims and runs one unclaimed task.
          *
+         * @param own whether the calling thread runs the task as a part of the call it makes, so that its interrupt
+         * stops the task, as far as it concerns the work the thread already runs; a helper makes no call
          * @return {@code false} when no task was left to claim
          */
-        boolean runOne();
+        boolean runOne(boolean own);
 
         /**
          * Returns how many tasks no thread has claimed yet, at least as an estimate.
@@ -2060,7 +2099,7 @@ public final class ParallelBands {
                 BUSY.incrementAndGet();
                 boolean ran;
                 try {
-                    ran = work.runOne();
+                    ran = work.runOne(false);
                 } finally {
                     BUSY.decrementAndGet();
                 }
@@ -2235,8 +2274,17 @@ public final class ParallelBands {
             return Math.max(0, count - next);
         }
 
+        /**
+         * Returns the call the tasks belong to.
+         *
+         * @return the stop request of the outermost interruptible work around them, or {@code null} outside any
+         */
+        Stop call() {
+            return Stop.root(stop != null ? stop : context);
+        }
+
         @Override
-        public boolean runOne() {
+        public boolean runOne(boolean own) {
             if (next >= count) {
                 return false;
             }
@@ -2244,7 +2292,7 @@ public final class ParallelBands {
             if (index >= count) {
                 return false;
             }
-            runTask(index);
+            runTask(index, own);
             return true;
         }
 
@@ -2253,13 +2301,14 @@ public final class ParallelBands {
          * a pipeline, a stage completes.
          *
          * @param index the index of the task
+         * @param own whether the thread runs it as a part of the call it makes
          */
-        private void runTask(int index) {
+        private void runTask(int index, boolean own) {
             var local = LOCAL.get();
             var outerStop = local.stop;
             var outerForeign = local.foreign;
             local.stop = stop != null ? stop : context;
-            local.foreign = outerForeign || Thread.currentThread() != caller;
+            local.foreign = outerForeign || !own;
             try {
                 body.run(index);
             } catch (Throwable throwable) {
@@ -2283,7 +2332,7 @@ public final class ParallelBands {
         void runAll() {
             boolean claimed;
             do {
-                claimed = runOne();
+                claimed = runOne(true);
             } while (claimed);
         }
 
@@ -2293,7 +2342,7 @@ public final class ParallelBands {
          * the stages before it have finished.
          */
         void runStages() {
-            runTask(0);
+            runTask(0, true);
             var since = 0L;
             var interrupted = false;
             heedSignal(LOCAL.get(), stop);
@@ -2305,7 +2354,7 @@ public final class ParallelBands {
                 var before = (1 << stage) - 1;
                 if ((finished & before) == before) {
                     if (NEXT.compareAndSet(this, stage, stage + 1)) {
-                        runTask(stage);
+                        runTask(stage, true);
                     }
                     since = 0L;
                     continue;
@@ -2313,7 +2362,7 @@ public final class ParallelBands {
                 if (since == 0L) {
                     since = System.nanoTime();
                 }
-                pause(this, since, sequence, true);
+                pause(this, since, sequence, stop, true);
                 interrupted |= keepsInterrupt(stop);
             }
             Uninterruptible.restore(interrupted);
@@ -2343,7 +2392,7 @@ public final class ParallelBands {
             var interrupted = false;
             heedSignal(LOCAL.get(), stop);
             while (remaining != 0) {
-                pause(this, since, sequence, true);
+                pause(this, since, sequence, stop, true);
                 interrupted |= keepsInterrupt(stop);
             }
             Uninterruptible.restore(interrupted);
@@ -2536,8 +2585,17 @@ public final class ParallelBands {
             return 1;
         }
 
+        /**
+         * Returns the call the computation belongs to.
+         *
+         * @return the stop request of the outermost interruptible work around it, or {@code null} outside any
+         */
+        Stop call() {
+            return Stop.root(stop != null ? stop : context);
+        }
+
         @Override
-        public boolean runOne() {
+        public boolean runOne(boolean own) {
             if (state != QUEUED || !STATE.compareAndSet(this, QUEUED, RUNNING)) {
                 return false;
             }
@@ -2547,7 +2605,7 @@ public final class ParallelBands {
             var outerStop = local.stop;
             var outerForeign = local.foreign;
             local.stop = stop != null ? stop : context;
-            local.foreign = outerForeign || Thread.currentThread() != owner;
+            local.foreign = outerForeign || !own;
             try {
                 result = body.call();
             } catch (Throwable throwable) {
@@ -2600,10 +2658,10 @@ public final class ParallelBands {
          */
         private Throwable finish() {
             checkpoint();
-            if (runOne() && posted) {
+            if (runOne(true) && posted) {
                 BOARD.remove(this);
             }
-            awaitDone();
+            awaitDone(stop);
             if (failure == null && state == CANCELED) {
                 throw new IllegalStateException("codec task canceled");
             }
@@ -2655,7 +2713,8 @@ public final class ParallelBands {
 
         /**
          * Prevents the computation from running if no thread has started it, and otherwise waits
-         * for it to finish, ignoring its failure; an interruptible computation is first asked to stop.
+         * for it to finish, ignoring its failure; an interruptible computation is first asked to stop. This reports
+         * no stop, so an interrupt of the wait stops the work the calling thread runs, if any, or stays set.
          */
         public void cancel() {
             if (stop != null) {
@@ -2668,7 +2727,7 @@ public final class ParallelBands {
                 }
                 return;
             }
-            awaitDone();
+            awaitDone(null);
         }
 
         /**
@@ -2698,7 +2757,7 @@ public final class ParallelBands {
                         heedSignal(local, null);
                         throw new InterruptedException("the wait was stopped");
                     }
-                    pause(this, since, sequence, false);
+                    pause(this, since, sequence, null, false);
                     if (Thread.interrupted()) {
                         if (local.foreign) {
                             kept = true;
@@ -2726,18 +2785,21 @@ public final class ParallelBands {
          * <p>The waiting thread registers itself before it checks the state, and a finishing
          * computation sets the state before it looks for a waiter, so either the waiter sees the
          * computation finished or the computation wakes the waiter.
+         *
+         * @param waited the stop request of the computation when the caller reports its stop, which then consumes an
+         * interrupt of the wait, otherwise {@code null}
          */
-        private void awaitDone() {
+        private void awaitDone(Stop waited) {
             if (state >= DONE) {
                 return;
             }
             waiter = Thread.currentThread();
             var since = System.nanoTime();
             var interrupted = false;
-            heedSignal(LOCAL.get(), stop);
+            heedSignal(LOCAL.get(), waited);
             while (state < DONE) {
-                pause(this, since, sequence, false);
-                interrupted |= keepsInterrupt(stop);
+                pause(this, since, sequence, waited, false);
+                interrupted |= keepsInterrupt(waited);
             }
             waiter = null;
             Uninterruptible.restore(interrupted);

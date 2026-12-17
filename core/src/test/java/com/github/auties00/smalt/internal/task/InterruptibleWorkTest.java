@@ -8,11 +8,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,6 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class InterruptibleWorkTest {
     /** The units a band runs when nothing stops it, enough to outlast any test by far. */
     private static final int ENDLESS = 1_000_000;
+
+    /** More bands than there are threads to run them. */
+    private static final int BANDS = 2 * ParallelBands.THREADS + 2;
 
     @AfterEach
     void clearStatus() {
@@ -227,6 +233,94 @@ class InterruptibleWorkTest {
         }
 
         @Test
+        @DisplayName("stops a band of the call that another thread posted and the caller runs while it waits")
+        void nestedWhileWaiting() throws Exception {
+            for (var signaled : new boolean[]{false, true}) {
+                var caller = Thread.currentThread();
+                var signal = new ParallelBands.StopSignal();
+                var helping = new CountDownLatch(1);
+                var running = new AtomicInteger();
+                // more bands than threads: the caller, which waits for the computation that posted them, takes one
+                var pending = ParallelBands.<RuntimeException>startInterruptibly(
+                        () -> ParallelBands.<RuntimeException>runInterruptibly(BANDS, _ -> {
+                            if (Thread.currentThread() == caller) {
+                                helping.countDown();
+                            }
+                            running.incrementAndGet();
+                            try {
+                                spinUntilStopped();
+                            } finally {
+                                running.decrementAndGet();
+                            }
+                        }));
+                var interrupter = Thread.ofPlatform().start(() -> {
+                    if (!Uninterruptible.await(helping, Duration.ofSeconds(60))) {
+                        return;
+                    }
+                    if (signaled) {
+                        signal.request();
+                    } else {
+                        caller.interrupt();
+                    }
+                });
+                try (var _ = ParallelBands.heed(signal)) {
+                    // once the bands are posted, the first look of the waiting caller finds one
+                    while (ParallelBands.enabled() && running.get() == 0) {
+                        Thread.onSpinWait();
+                    }
+                    assertThrows(InterruptedException.class, pending::join);
+                }
+                interrupter.join();
+                assertEquals(0, running.get());
+                assertEquals(0, helping.getCount(), "the caller ran a band while it waited");
+                assertFalse(Thread.currentThread().isInterrupted());
+            }
+        }
+
+        @Test
+        @DisplayName("a caller that waits does not run the bands of another call, which its interrupt cannot stop")
+        void foreignBands() throws Exception {
+            if (!ParallelBands.enabled()) {
+                return;
+            }
+            var caller = Thread.currentThread();
+            var claimed = new CountDownLatch(1);
+            var posted = new CountDownLatch(1);
+            var release = new AtomicBoolean();
+            var helped = new AtomicBoolean();
+            var other = Thread.ofPlatform().start(() -> {
+                Uninterruptible.await(claimed);
+                ParallelBands.run(BANDS, _ -> {
+                    posted.countDown();
+                    if (Thread.currentThread() == caller) {
+                        helped.set(true);
+                        return;
+                    }
+                    while (!release.get()) {
+                        Thread.onSpinWait();
+                    }
+                });
+            });
+            try {
+                var interrupter = interruptAfter(caller, posted, 50);
+                assertThrows(InterruptedException.class, () -> ParallelBands.<RuntimeException>runInterruptibly(2, _ -> {
+                    if (Thread.currentThread() == caller) {
+                        // a helper has the other band, and the other call's bands are on the board
+                        Uninterruptible.await(posted);
+                        return;
+                    }
+                    claimed.countDown();
+                    spinUntilStopped();
+                }));
+                interrupter.join();
+                assertFalse(helped.get());
+            } finally {
+                release.set(true);
+                other.join();
+            }
+        }
+
+        @Test
         @DisplayName("input bands report the stop, their media failures as themselves otherwise")
         void input() {
             var malformed = new MediaException.Malformed("bad");
@@ -300,6 +394,63 @@ class InterruptibleWorkTest {
             pending.cancel();
             assertTrue(ended.get() || !pending.started());
             assertFalse(Thread.currentThread().isInterrupted());
+        }
+
+        @Test
+        @DisplayName("an interrupt of a thread that cancels a computation stays in the status")
+        void cancelKeepsInterrupt() throws Exception {
+            var running = new CountDownLatch(1);
+            var pending = ParallelBands.<RuntimeException>startInterruptibly(() -> {
+                running.countDown();
+                try {
+                    spinUntilStopped();
+                } finally {
+                    // the canceling thread waits for this and parks
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                }
+            });
+            if (ParallelBands.enabled()) {
+                assertTrue(running.await(10, TimeUnit.SECONDS));
+            }
+            Thread.currentThread().interrupt();
+            pending.cancel();
+            assertTrue(Thread.interrupted(), "canceling reports no stop, so it keeps the interrupt");
+        }
+
+        @Test
+        @DisplayName("a computation another thread started stops for the interrupt of the thread that joins it")
+        void joinFromAnotherThread() throws Exception {
+            var caller = Thread.currentThread();
+            var release = new AtomicBoolean();
+            var helpers = new java.util.ArrayList<ParallelBands.Pending<Void, RuntimeException>>();
+            // keeps the helpers busy, so that the join runs the computation itself
+            for (var i = 1; i < ParallelBands.THREADS; i++) {
+                var busy = new CountDownLatch(1);
+                helpers.add(ParallelBands.startDetached(() -> {
+                    busy.countDown();
+                    while (!release.get()) {
+                        Thread.onSpinWait();
+                    }
+                }));
+                Uninterruptible.await(busy);
+            }
+            try {
+                var ranBy = new AtomicReference<Thread>();
+                var pending = new AtomicReference<ParallelBands.InterruptiblePending<Void, RuntimeException>>();
+                Thread.ofPlatform().start(() -> pending.set(ParallelBands.startInterruptibly(() -> {
+                    ranBy.set(Thread.currentThread());
+                    caller.interrupt();
+                    spinUntilStopped();
+                }))).join();
+                assertThrows(InterruptedException.class, pending.get()::join);
+                assertSame(caller, ranBy.get());
+                assertFalse(Thread.currentThread().isInterrupted());
+            } finally {
+                release.set(true);
+                for (var helper : helpers) {
+                    helper.join();
+                }
+            }
         }
 
         @Test
