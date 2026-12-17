@@ -25,7 +25,10 @@ import java.util.Optional;
  * apart: the device is gone ({@link CaptureException.DeviceUnavailable}), another stream holds it exclusively
  * ({@link CaptureException.DeviceBusy}), the system or the user refused access
  * ({@link CaptureException.AccessDenied}), or the request cannot be served
- * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}.
+ * ({@link CaptureException.Unsupported}); anything else is a {@link CaptureException.DeviceFailure}. A session
+ * never continues on another device than the one it was opened on, so it fails when that is removed; only the
+ * Linux devices that stand for the sound server's default ({@code default}, {@code pulse} and {@code pipewire})
+ * follow a change of it.
  *
  * <p>An input is captured with {@link #openCapture(AudioDevice.Input, AudioStreamOptions)}, an
  * output played with {@link #openPlayback(AudioDevice.Output, AudioStreamOptions)}, and on

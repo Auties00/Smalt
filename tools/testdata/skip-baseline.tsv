@@ -37,6 +37,7 @@ linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linu
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	device:window	1
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	device:pipewire-camera	1
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	device:sound-server	7
+linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	device:sound-server	12
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-fields	1
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-formats	1
 linux-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-multiplanar	1
@@ -98,6 +99,7 @@ linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	device:camera-hotplug	1
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	device:window	1
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	device:sound-server	3
+linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	device:sound-server	12
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-fields	1
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-formats	1
 linux-x64-scalar-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-multiplanar	1
@@ -150,6 +152,7 @@ linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.L
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	device:window	1
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	device:pipewire-camera	1
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	device:sound-server	7
+linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	device:sound-server	12
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-fields	1
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-formats	1
 linux-x64-vector-full	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-multiplanar	1
@@ -196,6 +199,7 @@ linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	device:window	1
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	device:pipewire-camera	1
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	device:sound-server	7
+linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	device:sound-server	12
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-fields	1
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-formats	1
 linux-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	device:camera-multiplanar	1
@@ -231,6 +235,7 @@ macos-arm64-capture	capture	com.github.auties00.smalt.capture.WindowCaptureLiveT
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.LinuxCaptureTest	platform:linux	5
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	platform:linux	3
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	platform:linux	3
+macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	platform:linux	3
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.ScreenCastBufferTest	platform:linux	13
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	platform:linux	4
 macos-arm64-capture	capture	com.github.auties00.smalt.capture.internal.linux.WaylandDmaBufLiveTest	platform:linux	12
@@ -262,6 +267,7 @@ macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linu
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	platform:linux	3
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	platform:linux	1
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	platform:linux	7
+macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	platform:linux	3
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.ScreenCastBufferTest	platform:linux	13
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	platform:linux	4
 macos-arm64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2VirtualCameraLiveTest	platform:linux	3
@@ -290,6 +296,7 @@ windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.Lin
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	platform:linux	3
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	platform:linux	1
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	platform:linux	7
+windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	platform:linux	3
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.ScreenCastBufferTest	platform:linux	13
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	platform:linux	4
 windows-x64-capture	capture	com.github.auties00.smalt.capture.internal.linux.V4l2VirtualCameraLiveTest	platform:linux	3
@@ -328,6 +335,7 @@ windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linu
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.LinuxDeviceLiveTest	platform:linux	3
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PipeWireCameraLiveTest	platform:linux	1
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseLiveTest	platform:linux	7
+windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.PulseNamedDeviceLiveTest	platform:linux	3
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.ScreenCastBufferTest	platform:linux	13
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2FormatsLiveTest	platform:linux	4
 windows-x64-vector-smoke	capture	com.github.auties00.smalt.capture.internal.linux.V4l2VirtualCameraLiveTest	platform:linux	3

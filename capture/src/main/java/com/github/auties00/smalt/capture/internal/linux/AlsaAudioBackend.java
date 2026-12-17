@@ -33,10 +33,10 @@ import java.util.regex.Pattern;
  *
  * <p>Loopback capture records the monitor source of the sink an output plays to
  * ({@link PulseDevices#monitorOf}), so it needs the sound server; bare ALSA has none. So do the
- * capture of a process tree's sound and a capture with voice processing, which record through the
- * server's asynchronous streams ({@link PulseRecorder}), and the volume and mute of a device, those of
- * the sink or source it is ({@link PulseDevices#serverTarget}): an ALSA PCM has no mixer control of
- * its own, since which of a card's controls reaches it is the driver's choice and no API names it.
+ * capture of a process tree's sound ({@link PulseRecorder}), a capture with voice processing, and the
+ * volume and mute of a device, those of the sink or source it is ({@link PulseDevices#serverTarget}): an
+ * ALSA PCM has no mixer control of its own, since which of a card's controls reaches it is the driver's
+ * choice and no API names it.
  *
  * <p>Device changes are reported as they happen: the server's subscription reports new, removed
  * and changed sinks, sources and cards and a changed default, and the {@code /dev/snd} directory
@@ -200,7 +200,7 @@ public final class AlsaAudioBackend implements AudioBackend {
      * {@inheritDoc}
      *
      * @implNote This implementation records, for a capture with voice processing, the sound server's
-     * source the input is, as {@link PulseRecorder} describes.
+     * source the input is, as {@link PulseStream} describes.
      * @throws CaptureException.Unsupported if the options ask for the exclusive mode on a sound-server
      * device, or for voice processing on an ALSA device the sound server does not stand behind
      * @throws InterruptedException if the thread is interrupted while it waits for the source
@@ -214,7 +214,7 @@ public final class AlsaAudioBackend implements AudioBackend {
                     "voice processing needs a device of the PulseAudio or PipeWire sound server; the ALSA device "
                     + device.name() + " (" + device.id() + ") records without one"));
             var format = device.formats().isEmpty() ? null : device.formats().getFirst();
-            return PulseRecorder.openVoice(device, source, format == null ? 0 : format.sampleRate(),
+            return PulseStream.openCapture(device, source, format == null ? 0 : format.sampleRate(),
                     format == null ? 0 : format.channels(), options);
         }
         if (PulseDevices.owns(device.id())) {
