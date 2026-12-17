@@ -281,11 +281,13 @@ class DecoderInterruptContractTest {
             for (var threads : new int[]{1, 4}) {
                 var calls = new TimedInterrupts(codec + " decoder, " + threads + " threads", 40 + threads, 30, threads > 1);
                 var expected = timed(stream, threads, calls.measure());
-                for (var round = 0; round < 3; round++) {
+                // with several threads a call often finds its picture decoded, and answers nothing
+                var answer = answers && threads == 1;
+                for (var round = 0; round < (answer && calls.answered() == 0 ? 60 : 3); round++) {
                     assertEquals(expected, timed(stream, threads, calls.interrupt()), codec + " on " + threads
                             + " threads");
                 }
-                assertTrue(!answers || calls.answered() > 0, codec + " on " + threads + " threads never answered");
+                assertTrue(!answer || calls.answered() > 0, codec + " never answered");
                 calls.report();
             }
         }

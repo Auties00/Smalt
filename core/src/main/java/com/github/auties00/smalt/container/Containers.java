@@ -36,6 +36,7 @@ import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.wav.WavDemuxer;
 import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.io.Input;
@@ -318,6 +319,7 @@ public final class Containers {
     public static Demuxer openDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         return open(source, options);
     }
 

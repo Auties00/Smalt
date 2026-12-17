@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.io;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -43,15 +44,16 @@ public final class InMemory {
     }
 
     /**
-     * Runs an operation over sources and sinks in memory.
+     * Runs an operation over sources and sinks in memory, unless the calling thread is interrupted already.
      *
      * @param <T> the result type
      * @param operation reads sources and writes sinks in memory only
      * @return the result of the operation
      * @throws MediaException if the operation fails with one, or reads past the end of the memory
-     * @throws InterruptedException if the operation was interrupted while it computed
+     * @throws InterruptedException if the thread was interrupted before the operation or while it computed
      */
     public static <T> T run(IoSupplier<T, MediaException> operation) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         try {
             return operation.get();
         } catch (EOFException exception) {

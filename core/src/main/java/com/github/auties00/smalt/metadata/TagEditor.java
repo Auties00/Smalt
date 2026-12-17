@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
 import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.tags.TagFiles;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -234,6 +235,7 @@ public final class TagEditor {
             InterruptedException {
         Objects.requireNonNull(source, "source");
         var limits = options.limits();
+        ParallelBands.checkStop();
         return TagFiles.open(source, limits).read();
     }
 
@@ -384,6 +386,7 @@ public final class TagEditor {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
     }
 

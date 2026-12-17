@@ -299,14 +299,12 @@ final class FrameDecoder {
     }
 
     /**
-     * Decodes every superblock row of every tile and filters each superblock row behind it
-     * ({@code dav1d_decode_frame_main}).
+     * Prepares a frame for single-pass decoding by {@link #decodeRow}: resets the above contexts.
      *
      * @param f the frame
      * @param t the task context
-     * @return {@code false} when the bitstream is invalid
      */
-    static boolean decodeMain(FrameContext f, TaskContext t) {
+    static void beginSinglePass(FrameContext f, TaskContext t) {
         var hdr = f.frameHdr;
         t.f = f;
         t.pass = TaskContext.PASS_SINGLE;
@@ -314,26 +312,35 @@ final class FrameDecoder {
         for (var n = 0; n < f.sb128w * hdr.tilingRows; n++) {
             f.a[n].reset(keyOrIntra);
         }
-        for (var tileRow = 0; tileRow < hdr.tilingRows; tileRow++) {
-            var sbhEnd = Math.min(hdr.rowStartSb[tileRow + 1], f.sbh);
-            for (var sby = hdr.rowStartSb[tileRow]; sby < sbhEnd; sby++) {
-                t.by = sby << (4 + (f.seqHdr.sb128 ? 1 : 0));
-                var byEnd = (t.by + f.sbStep) >> 1;
-                if (hdr.useRefFrameMvs) {
-                    f.rf.loadTmvs(tileRow, 0, f.bw >> 1, t.by >> 1, byEnd);
-                }
-                for (var tileCol = 0; tileCol < hdr.tilingCols; tileCol++) {
-                    t.ts = f.ts[tileRow * hdr.tilingCols + tileCol];
-                    if (!TileDecoder.decodeTileSbrow(t)) {
-                        return false;
-                    }
-                }
-                if (hdr.isInterOrSwitch()) {
-                    f.rf.saveTmvs(t.rt, 0, f.bw >> 1, t.by >> 1, byEnd);
-                }
-                filterSbrow(t, f, sby);
+    }
+
+    /**
+     * Decodes one superblock row of every tile of its tile row and filters it, one step of
+     * {@code dav1d_decode_frame_main}; the rows above must have been decoded.
+     *
+     * @param f the frame, prepared by {@link #beginSinglePass}
+     * @param t the task context
+     * @param sby the superblock row
+     * @return {@code false} when the bitstream is invalid
+     */
+    static boolean decodeRow(FrameContext f, TaskContext t, int sby) {
+        var hdr = f.frameHdr;
+        var tileRow = tileRow(f, sby);
+        t.by = sby << f.sbShift;
+        var byEnd = (t.by + f.sbStep) >> 1;
+        if (hdr.useRefFrameMvs) {
+            f.rf.loadTmvs(tileRow, 0, f.bw >> 1, t.by >> 1, byEnd);
+        }
+        for (var tileCol = 0; tileCol < hdr.tilingCols; tileCol++) {
+            t.ts = f.ts[tileRow * hdr.tilingCols + tileCol];
+            if (!TileDecoder.decodeTileSbrow(t)) {
+                return false;
             }
         }
+        if (hdr.isInterOrSwitch()) {
+            f.rf.saveTmvs(t.rt, 0, f.bw >> 1, t.by >> 1, byEnd);
+        }
+        filterSbrow(t, f, sby);
         return true;
     }
 

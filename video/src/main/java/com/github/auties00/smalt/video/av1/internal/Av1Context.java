@@ -1018,7 +1018,11 @@ public final class Av1Context {
     public void reset() {
         while (!inFlight.isEmpty()) {
             var job = inFlight.pollFirst();
-            scheduler.awaitUninterruptibly(job);
+            if (job.f.twoPass) {
+                scheduler.awaitUninterruptibly(job);
+            } else {
+                job.abandonSinglePass();
+            }
             retire(job);
         }
         for (var entry : outputs) {
@@ -2184,7 +2188,8 @@ public final class Av1Context {
         f.frameThreaded = async;
         inFlight.addLast(job);
         if (!f.twoPass) {
-            job.decodeSinglePass();
+            // the retirement decodes it, between two OBUs, so that an interrupt leaves it in flight
+            job.beginSinglePass();
             retireAfter(0, true);
             return;
         }
@@ -2273,7 +2278,7 @@ public final class Av1Context {
 
     /**
      * Waits for the oldest frame in flight, helping with the decoding of the frames in flight
-     * meanwhile, and retires it.
+     * meanwhile, or decodes it here if it is not decoded in two passes, and retires it.
      *
      * @throws MediaException.Malformed if the frame is corrupt or predicts from a corrupt frame
      * @throws MediaException if the content cannot be handled for another reason
@@ -2284,7 +2289,11 @@ public final class Av1Context {
         // an interrupted wait leaves the frame in flight, its remaining tasks queued, for the next call to resume
         var settled = false;
         try {
-            scheduler.await(job);
+            if (job.f.twoPass) {
+                scheduler.await(job);
+            } else {
+                job.decodeSinglePass();
+            }
             settled = true;
         } catch (InterruptedException interrupted) {
             settled = true;

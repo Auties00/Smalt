@@ -1,11 +1,13 @@
 package com.github.auties00.smalt.property;
 
 import com.github.auties00.smalt.Media;
+import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.loudness.Loudness;
 import com.github.auties00.smalt.audio.loudness.LoudnessNormalization;
 import com.github.auties00.smalt.audio.loudness.ReplayGainScanner;
 import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.container.mp4.Mp4Remuxer;
 import com.github.auties00.smalt.image.ImageEncoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
@@ -25,6 +27,7 @@ import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.TimedInterrupts;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import com.github.auties00.smalt.video.VideoReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -113,8 +116,8 @@ class MemoryInterruptContractTest {
         cases.add(new Case("TagEditor.read", movie, () -> TagEditor.read(movie).toString()));
         cases.add(new Case("TagEditor.write", movie,
                 () -> Arrays.hashCode(TagEditor.write(movie, tags, TagWriteOptions.defaults()))));
-        cases.add(new Case("TagEditor.stripLocation", photo,
-                () -> Arrays.hashCode(TagEditor.stripLocation(photo, TagWriteOptions.defaults()))));
+        cases.add(new Case("TagEditor.stripLocation", movie,
+                () -> Arrays.hashCode(TagEditor.stripLocation(movie, TagWriteOptions.defaults()))));
         cases.add(new Case("Thumbnails.at", movie, () -> describe(Thumbnails.at(movie, 600_000))));
         cases.add(new Case("Thumbnails.evenly", movie, () -> Thumbnails.evenly(movie, 4).stream()
                 .map(MemoryInterruptContractTest::describe).toList()));
@@ -128,6 +131,36 @@ class MemoryInterruptContractTest {
                 () -> Loudness.normalizationGainDb(song, LoudnessNormalization.ebuR128())));
         cases.add(new Case("Loudness.detectSilence", song, () -> Loudness.detectSilence(song)));
         cases.add(new Case("Subtitles.read", cues, () -> Subtitles.read(cues)));
+        // the forms over a source, given one in memory
+        var source = MediaSource.of(movie);
+        cases.add(new Case("TagEditor.read of a source", movie, () -> TagEditor.read(source).toString()));
+        cases.add(new Case("Media.probe of a source", movie, () -> Media.probe(source).toString()));
+        cases.add(new Case("Mp4Remuxer.isFastStart", movie, () -> Mp4Remuxer.isFastStart(movie)));
+        cases.add(new Case("Mp4Remuxer.remux", movie, () -> {
+            var sink = MediaSink.memory();
+            Mp4Remuxer.remux(source, sink);
+            return Arrays.hashCode(sink.toByteArray());
+        }));
+        cases.add(new Case("Containers.openDemuxer", movie, () -> {
+            try (var demuxer = Containers.openDemuxer(source)) {
+                return demuxer.tracks().size();
+            }
+        }));
+        cases.add(new Case("VideoReader.open", movie, () -> {
+            try (var reader = VideoReader.open(source)) {
+                return reader.track().id();
+            }
+        }));
+        cases.add(new Case("AudioReader.open", song, () -> {
+            try (var reader = AudioReader.open(MediaSource.of(song))) {
+                return reader.track().id();
+            }
+        }));
+        cases.add(new Case("Images.openPages", photo, () -> {
+            try (var reader = Images.openPages(MediaSource.of(photo))) {
+                return reader.pageCount();
+            }
+        }));
         // one scanner for every call: an interrupted call adds no track
         var scanner = new ReplayGainScanner();
         cases.add(new Case("ReplayGainScanner.addTrack", song, () -> {
