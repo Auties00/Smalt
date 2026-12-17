@@ -7,6 +7,8 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
@@ -44,7 +46,8 @@ final class MergedDemuxer implements SegmentedDemuxer {
     private final List<Track> merged;
 
     /**
-     * The unmodifiable snapshot of {@link #merged} that {@link #tracks()} returns.
+     * The unmodifiable snapshot of {@link #merged} that {@link #tracks()} returns once the call that found the tracks
+     * ends.
      */
     private List<Track> tracks;
 
@@ -69,24 +72,58 @@ final class MergedDemuxer implements SegmentedDemuxer {
     private final List<Map<Integer, Integer>> mergedOf = new ArrayList<>();
 
     /**
-     * The next packet of each input, or {@code null} when not read yet or the input ended.
-     */
-    private final Packet[] next;
-
-    /**
-     * Whether each input ended.
-     */
-    private final boolean[] ended;
-
-    /**
      * Whether each input has a selected track and is read.
      */
     private final boolean[] read;
 
     /**
-     * The last time of each input in microseconds, which a packet without timestamps keeps.
+     * What changes while the demuxer reads, beside its inputs.
      */
-    private final long[] lastMicros;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The merged tracks of the calls that ended.
+         */
+        private List<Track> tracks = List.of();
+
+        /**
+         * The next packet of each input, or {@code null} when not read yet or the input ended.
+         */
+        private final Packet[] next;
+
+        /**
+         * Whether each input ended.
+         */
+        private final boolean[] ended;
+
+        /**
+         * The last time of each input in microseconds, which a packet without timestamps keeps.
+         */
+        private final long[] lastMicros;
+
+        private State(int count) {
+            next = new Packet[count];
+            ended = new boolean[count];
+            lastMicros = new long[count];
+        }
+
+        @Override
+        public void copyFrom(State from) {
+            tracks = from.tracks;
+            System.arraycopy(from.next, 0, next, 0, next.length);
+            System.arraycopy(from.ended, 0, ended, 0, ended.length);
+            System.arraycopy(from.lastMicros, 0, lastMicros, 0, lastMicros.length);
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls;
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state;
 
     /**
      * Constructs a demuxer over the inputs' demuxers, which it owns.
@@ -95,6 +132,8 @@ final class MergedDemuxer implements SegmentedDemuxer {
      */
     MergedDemuxer(List<Demuxer> inputs) {
         this.inputs = List.copyOf(inputs);
+        this.calls = new ReaderCalls<>(() -> new State(this.inputs.size()));
+        this.state = calls.state();
         this.merged = new ArrayList<>();
         this.adopted = new int[this.inputs.size()];
         for (var index = 0; index < this.inputs.size(); index++) {
@@ -105,11 +144,9 @@ final class MergedDemuxer implements SegmentedDemuxer {
                 segmented.segmentListener((trackId, track, startMicros) -> forward(input, trackId, track, startMicros));
             }
         }
-        this.next = new Packet[this.inputs.size()];
-        this.ended = new boolean[this.inputs.size()];
         this.read = new boolean[this.inputs.size()];
         Arrays.fill(read, true);
-        this.lastMicros = new long[this.inputs.size()];
+        state.tracks = tracks;
     }
 
     private SegmentedDemuxer.Listener listener;
@@ -241,7 +278,7 @@ final class MergedDemuxer implements SegmentedDemuxer {
 
     @Override
     public List<Track> tracks() {
-        return tracks;
+        return state.tracks;
     }
 
     @Override
@@ -299,24 +336,37 @@ final class MergedDemuxer implements SegmentedDemuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(() -> {
+            try {
+                return readEarliest();
+            } finally {
+                state.tracks = tracks;
+            }
+        });
+    }
+
+    private Packet readEarliest() throws IOException, MediaException, InterruptedException {
         while (true) {
             var best = -1;
             var bestMicros = Long.MAX_VALUE;
             for (var index = 0; index < inputs.size(); index++) {
-                if (!read[index] || ended[index]) {
+                if (!read[index] || state.ended[index]) {
                     continue;
                 }
-                if (next[index] == null) {
-                    next[index] = inputs.get(index).read();
-                    if (next[index] == null) {
-                        ended[index] = true;
+                if (state.next[index] == null) {
+                    state.next[index] = inputs.get(index).read();
+                    if (state.next[index] == null) {
+                        state.ended[index] = true;
+                        calls.progress();
                         continue;
                     }
-                    if (!mergedOf.get(index).containsKey(next[index].trackId())) {
+                    // held back, so that an interrupt while the next input is read does not lose it
+                    calls.progress();
+                    if (!mergedOf.get(index).containsKey(state.next[index].trackId())) {
                         adopt(index);
                     }
                 }
-                var micros = timeOf(index, next[index]);
+                var micros = timeOf(index, state.next[index]);
                 if (micros < bestMicros) {
                     bestMicros = micros;
                     best = index;
@@ -325,8 +375,8 @@ final class MergedDemuxer implements SegmentedDemuxer {
             if (best < 0) {
                 return null;
             }
-            var packet = next[best];
-            next[best] = null;
+            var packet = state.next[best];
+            state.next[best] = null;
             var id = mergedOf.get(best).get(packet.trackId());
             if (id != null) {
                 return packet.withTrackId(id);
@@ -344,10 +394,10 @@ final class MergedDemuxer implements SegmentedDemuxer {
         var time = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
         var id = mergedOf.get(input).get(packet.trackId());
         if (time == Packet.NO_TIMESTAMP || id == null) {
-            return lastMicros[input];
+            return state.lastMicros[input];
         }
         var micros = merged.get(id - 1).timeBase().toMicros(time);
-        lastMicros[input] = micros;
+        state.lastMicros[input] = micros;
         return micros;
     }
 
@@ -366,10 +416,14 @@ final class MergedDemuxer implements SegmentedDemuxer {
         if (!isSeekable()) {
             throw new UnsupportedOperationException("an input of the transcode cannot seek");
         }
+        calls.seek(() -> seekInputs(micros));
+    }
+
+    private void seekInputs(long micros) throws IOException, MediaException, InterruptedException {
         for (var index = 0; index < inputs.size(); index++) {
             inputs.get(index).seek(micros);
-            next[index] = null;
-            ended[index] = false;
+            state.next[index] = null;
+            state.ended[index] = false;
         }
     }
 

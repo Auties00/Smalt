@@ -2,6 +2,8 @@ package com.github.auties00.smalt.container.internal;
 
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.DataTrack;
@@ -13,6 +15,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -105,29 +108,62 @@ public final class StreamMerge implements AutoCloseable {
     private final int[] firstIds;
 
     /**
-     * The next packet of each stream, or {@code null} once it ended or before it was read.
+     * What changes while the streams are read, beside their demuxers.
      */
-    private final Packet[] next;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The next packet of each stream, or {@code null} once it ended or before it was read.
+         */
+        private final Packet[] next;
+
+        /**
+         * The decoding time of each stream's next packet, in microseconds.
+         */
+        private final long[] times;
+
+        /**
+         * Whether each stream has ended.
+         */
+        private final boolean[] ended;
+
+        /**
+         * Whether each stream has run out of the packets loaded so far and must be refilled before it is read again.
+         */
+        private final boolean[] dry;
+
+        /**
+         * Whether the next packet of each stream must be read before the merge can go on: at the start and after a seek
+         * or a refill.
+         */
+        private final boolean[] due;
+
+        private State(int count) {
+            next = new Packet[count];
+            times = new long[count];
+            ended = new boolean[count];
+            dry = new boolean[count];
+            due = new boolean[count];
+        }
+
+        @Override
+        public void copyFrom(State from) {
+            System.arraycopy(from.next, 0, next, 0, next.length);
+            System.arraycopy(from.times, 0, times, 0, next.length);
+            System.arraycopy(from.ended, 0, ended, 0, next.length);
+            System.arraycopy(from.dry, 0, dry, 0, next.length);
+            System.arraycopy(from.due, 0, due, 0, next.length);
+        }
+    }
 
     /**
-     * The decoding time of each stream's next packet, in microseconds.
+     * Runs the calls of the merge, which an interrupt leaves as it was.
      */
-    private final long[] times;
+    private final ReaderCalls<State> calls;
 
     /**
-     * Whether each stream has ended.
+     * The state {@link #calls} saves.
      */
-    private final boolean[] ended;
-
-    /**
-     * Whether each stream has run out of the packets loaded so far and must be refilled before it is read again.
-     */
-    private final boolean[] dry;
-
-    /**
-     * Whether the next packets must be read.
-     */
-    private boolean primed;
+    private final State state;
 
     /**
      * Merges streams.
@@ -136,10 +172,9 @@ public final class StreamMerge implements AutoCloseable {
      */
     public StreamMerge(List<Stream> streams) {
         this.streams = List.copyOf(streams);
-        this.next = new Packet[this.streams.size()];
-        this.times = new long[this.streams.size()];
-        this.ended = new boolean[this.streams.size()];
-        this.dry = new boolean[this.streams.size()];
+        this.calls = new ReaderCalls<>(() -> new State(this.streams.size()));
+        this.state = calls.state();
+        Arrays.fill(state.due, true);
         this.innerIds = new int[this.streams.size()][];
         this.firstIds = new int[this.streams.size()];
         var offsetList = new ArrayList<Long>();
@@ -313,23 +348,28 @@ public final class StreamMerge implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public Packet read() throws IOException, MediaException, InterruptedException {
-        if (!primed) {
-            primed = true;
-            for (var index = 0; index < streams.size(); index++) {
-                advance(index);
-            }
-        }
+        return calls.call(this::readEarliest);
+    }
+
+    private Packet readEarliest() throws IOException, MediaException, InterruptedException {
         while (true) {
+            for (var index = 0; index < streams.size(); index++) {
+                if (state.due[index]) {
+                    state.due[index] = false;
+                    advance(index);
+                    calls.progress();
+                }
+            }
             var earliest = -1;
             for (var index = 0; index < streams.size(); index++) {
-                if (next[index] != null && (earliest < 0 || times[index] < times[earliest])) {
+                if (state.next[index] != null && (earliest < 0 || state.times[index] < state.times[earliest])) {
                     earliest = index;
                 }
             }
             var refill = -1;
             var horizon = Long.MAX_VALUE;
             for (var index = 0; index < streams.size(); index++) {
-                if (dry[index]) {
+                if (state.dry[index]) {
                     var reach = horizon(index);
                     if (refill < 0 || reach < horizon) {
                         refill = index;
@@ -337,19 +377,20 @@ public final class StreamMerge implements AutoCloseable {
                     }
                 }
             }
-            if (refill >= 0 && (earliest < 0 || horizon <= times[earliest])) {
-                dry[refill] = false;
+            if (refill >= 0 && (earliest < 0 || horizon <= state.times[earliest])) {
+                state.dry[refill] = false;
                 if (((Refillable) streams.get(refill).demuxer()).refill()) {
-                    advance(refill);
+                    state.due[refill] = true;
                 } else {
-                    ended[refill] = true;
+                    state.ended[refill] = true;
                 }
+                calls.progress();
                 continue;
             }
             if (earliest < 0) {
                 return null;
             }
-            var packet = next[earliest];
+            var packet = state.next[earliest];
             advance(earliest);
             return packet;
         }
@@ -377,8 +418,8 @@ public final class StreamMerge implements AutoCloseable {
      * @param index the stream index
      */
     private void advance(int index) throws IOException, MediaException, InterruptedException {
-        next[index] = null;
-        if (ended[index]) {
+        state.next[index] = null;
+        if (state.ended[index]) {
             return;
         }
         var stream = streams.get(index);
@@ -386,9 +427,9 @@ public final class StreamMerge implements AutoCloseable {
             var packet = stream.demuxer().read();
             if (packet == null) {
                 if (stream.demuxer() instanceof Refillable) {
-                    dry[index] = true;
+                    state.dry[index] = true;
                 } else {
-                    ended[index] = true;
+                    state.ended[index] = true;
                 }
                 return;
             }
@@ -404,13 +445,13 @@ public final class StreamMerge implements AutoCloseable {
             var time = dts != Packet.NO_TIMESTAMP ? dts : pts;
             if (time != Packet.NO_TIMESTAMP) {
                 try {
-                    times[index] = tracks.get(id - 1).timeBase().toMicros(time);
+                    state.times[index] = tracks.get(id - 1).timeBase().toMicros(time);
                 } catch (ArithmeticException exception) {
                     // a time past the long range in microseconds still orders after (or before) every other
-                    times[index] = time < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
+                    state.times[index] = time < 0 ? Long.MIN_VALUE : Long.MAX_VALUE;
                 }
             }
-            next[index] = moved;
+            state.next[index] = moved;
             return;
         }
     }
@@ -437,14 +478,18 @@ public final class StreamMerge implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         for (var index = 0; index < streams.size(); index++) {
             var stream = streams.get(index);
             stream.demuxer().seek(micros - stream.offsetMicros());
-            ended[index] = false;
-            dry[index] = false;
-            next[index] = null;
+            state.ended[index] = false;
+            state.dry[index] = false;
+            state.next[index] = null;
+            state.due[index] = true;
         }
-        primed = false;
     }
 
     @Override

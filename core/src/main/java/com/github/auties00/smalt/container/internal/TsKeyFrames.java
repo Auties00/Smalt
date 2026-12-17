@@ -8,6 +8,8 @@ import com.github.auties00.smalt.container.ts.SampleAesKeys;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -67,19 +69,29 @@ public final class TsKeyFrames implements Demuxer {
     private final long origin;
 
     /**
-     * The index of the next range.
+     * What changes while the demuxer reads.
      */
-    private int next;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the range read next.
+         */
+        private int next;
+
+        @Override
+        public void copyFrom(State from) {
+            next = from.next;
+        }
+    }
 
     /**
-     * The packets of the range being read.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private final ArrayList<Packet> pending = new ArrayList<>();
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
 
     /**
-     * The index of the next pending packet.
+     * The state {@link #calls} saves.
      */
-    private int cursor;
+    private final State state = calls.state();
 
     /**
      * Opens the key frames of an I-frame playlist.
@@ -259,13 +271,13 @@ public final class TsKeyFrames implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        while (cursor >= pending.size()) {
-            if (next >= ranges.size()) {
-                return null;
-            }
-            pending.clear();
-            cursor = 0;
-            var index = next++;
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException, InterruptedException {
+        while (state.next < ranges.size()) {
+            calls.progress();
+            var index = state.next++;
             try (var source = source(index); var demuxer = new TsDemuxer(source, demuxerOptions(index))) {
                 var shift = Math.floorMod(demuxer.originTicks() - origin, WRAP);
                 if (shift >= WRAP / 2) {
@@ -278,14 +290,13 @@ public final class TsKeyFrames implements Demuxer {
                     // video tracks keep the 90 kHz time base, so the shift applies as it is
                     var pts = packet.pts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : packet.pts() + shift;
                     var dts = packet.dts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : packet.dts() + shift;
-                    pending.add(packet.withTiming(pts, dts, packet.duration()));
                     // the range holds one I-frame (RFC 8216 clause 4.3.3.6); a segmenter may end it after the
                     // packet that starts the next frame, which is not part of it
-                    break;
+                    return packet.withTiming(pts, dts, packet.duration());
                 }
             }
         }
-        return pending.get(cursor++);
+        return null;
     }
 
     /**

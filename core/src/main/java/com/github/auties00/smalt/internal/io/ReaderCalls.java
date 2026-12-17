@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.io;
 
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -185,6 +187,33 @@ public final class ReaderCalls<S extends ReaderState<S>> {
     }
 
     /**
+     * Runs calls of readers whose effect stays whatever becomes of the seek they are part of, such as reading packets
+     * ahead into a queue that outlives the seek. Each of them is still taken back on its own when it is interrupted.
+     *
+     * <p>The seek must not have called these readers before, or it would take them back to that point without the
+     * queue.
+     *
+     * @param <X> the checked exception of the call other than those of its source
+     * @param call what the readers do
+     * @throws IOException if the call throws it
+     * @throws X if the call throws it
+     * @throws InterruptedException if the call throws it
+     */
+    public static <X extends Exception> void apart(Action<X> call) throws IOException, X, InterruptedException {
+        var undo = UNDO.get();
+        if (undo == null) {
+            call.run();
+            return;
+        }
+        UNDO.remove();
+        try {
+            call.run();
+        } finally {
+            UNDO.set(undo);
+        }
+    }
+
+    /**
      * Keeps what the running call did so far: an interrupt later in the call goes back to this point, and the call
      * made again goes on from it.
      *
@@ -246,6 +275,7 @@ public final class ReaderCalls<S extends ReaderState<S>> {
 
     private void restore(S from, long position) {
         state.copyFrom(from);
+        state.restored();
         if (reader != null) {
             reader.seek(position);
         }

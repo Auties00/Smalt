@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -32,6 +31,10 @@ class ReaderStatesTest {
 
     private static final String OPENED = "written only while the demuxer is opened";
 
+    private static final String STEPS = "changes after the wait of a step of a refill, which a retry does not repeat";
+
+    private static final String SET = "set by the caller between the calls that read";
+
     /**
      * The fields that change outside the state, by the simple name of the demuxer.
      */
@@ -40,13 +43,32 @@ class ReaderStatesTest {
             named("AmrDemuxer", SCRATCH, "probe"),
             named("AssDemuxer", OPENED, "packets", "starts", "ends"),
             named("CafDemuxer", OPENED, "frames", "offsets"),
+            named("ConcatDemuxer", OPENED, "durations"),
+            named("ConcatDemuxer", SET, "listener"),
+            named("DashDemuxer", KNOWN, "found", "foundInManifest"),
+            named("DashLiveStream", KNOWN, "listed", "listedChunk", "listedEvents"),
+            named("DashLiveStream", STEPS, "chunk", "chunkEvents", "last", "period", "progress", "representation"),
             named("DtsFramesDemuxer", CACHE, "buffer", "bufferLength", "bufferStart", "header", "window"),
             named("FlacDemuxer", CACHE, "base", "bufferLength", "bufferStart", "capacity", "data"),
             named("FlacDemuxer", OPENED, "cuesheet", "firstFrame", "nominalBlockSize", "seekOffsets", "seekSamples"),
+            named("HlsDemuxer", KNOWN, "found"),
             named("Iec61937Demuxer", SCRATCH, "payload", "preamble", "scan", "unitCorrupt", "unitCount", "unitEnds",
                     "unitSamples", "unitStarts", "unitTimes", "units", "unpacked"),
+            named("LiveStream", STEPS, "anchorDate", "anchorPosition", "anchorSequence", "anchorSequenceStart",
+                    "anchorTime", "changed", "hinted", "loadedEnd", "nextPart", "nextSequence", "playlist", "shift",
+                    "stalled", "text", "waited"),
             named("LoasPayloadDemuxer", SCRATCH, "frame", "probe"),
             named("LoasPayloadDemuxer", OPENED, "baseConfig"),
+            named("MatroskaDemuxer", SCRATCH, "unpacked"),
+            named("MatroskaDemuxer", KNOWN, "clusterIndex", "cuePositions", "cueTimes", "cuesLoaded", "scanPosition",
+                    "scanner"),
+            named("MatroskaDemuxer", OPENED, "retained"),
+            named("MergedDemuxer", KNOWN, "adopted", "tracks"),
+            named("MergedDemuxer", SET, "listener", "read"),
+            named("Mp4Demuxer", SCRATCH, "multiKeyPairs", "plain", "scratch"),
+            named("Mp4Demuxer", CACHE, "window", "windowLength", "windowStart"),
+            named("Mp4Demuxer", KNOWN, "eventList"),
+            named("Mp4Demuxer", OPENED, "active", "allTracks"),
             named("OggDemuxer", KNOWN, "described", "linkDurations", "linkStarts", "trustedCount",
                     "trustedPages"),
             named("RawAacPayloadDemuxer", CACHE, "buffer", "bufferLength", "bufferStart"),
@@ -55,13 +77,6 @@ class ReaderStatesTest {
             named("TsDemuxer", OPENED, "mapsDiscovered", "versions"),
             named("TtmlDemuxer", OPENED, "packets", "starts", "ends"),
             named("WebVttDemuxer", OPENED, "packets", "starts", "ends"));
-
-    /**
-     * The demuxers whose interrupted calls are not taken back yet.
-     */
-    private static final Set<String> PENDING = Set.of("ConcatDemuxer", "DashDemuxer", "DashLiveStream",
-            "DiscontinuityDemuxer", "HlsDemuxer", "LiveStream", "MergedDemuxer", "FragmentKeyFrames", "TsKeyFrames",
-            "MatroskaDemuxer", "Mp4Demuxer");
 
     private static Map.Entry<String, Map<String, String>> named(String reader, String reason, String... fields) {
         var named = new HashMap<String, String>();
@@ -86,8 +101,9 @@ class ReaderStatesTest {
     private static Map<String, Object> references(String sample) throws IOException, MediaException,
             InterruptedException, IllegalAccessException {
         var path = "/com/github/auties00/smalt/fuzz/DemuxerFuzzTestInputs/" + sample;
-        try (var input = ReaderStatesTest.class.getResourceAsStream(path);
-             var source = MediaSource.of(input.readAllBytes()); var demuxer = Containers.openDemuxer(source)) {
+        // read once, as some state is only there for such a source
+        try (var input = ReaderStatesTest.class.getResourceAsStream(path); var source = MediaSource.of(input,
+                input.available()); var demuxer = Containers.openDemuxer(source)) {
             demuxer.seek(100_000);
             return ReaderStates.references(demuxer);
         }
@@ -98,14 +114,12 @@ class ReaderStatesTest {
     void complete() throws IOException, MediaException, URISyntaxException, InterruptedException,
             IllegalAccessException {
         // the parsers and filters a test cannot create
-        var references = Map.of("OggDemuxer", references("ogg/valid-opus.opus"),
+        var references = Map.of("MatroskaDemuxer", references("matroska/valid-vp9-opus-srt.mkv"),
+                "Mp4Demuxer", references("mp4/valid-fragmented.mp4"), "OggDemuxer", references("ogg/valid-opus.opus"),
                 "TsDemuxer", references("mpegTs/valid-dvb-subtitles.ts"));
         var problems = new ArrayList<String>();
         for (var reader : ReaderStates.implementations(Demuxer.class, Demuxer.class)) {
             var name = reader.getSimpleName();
-            if (PENDING.contains(name)) {
-                continue;
-            }
             try {
                 ReaderStates.assertComplete(reader, NAMED.getOrDefault(name, Map.of()),
                         references.getOrDefault(name, Map.of()));

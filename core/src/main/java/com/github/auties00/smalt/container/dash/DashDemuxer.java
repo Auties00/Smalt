@@ -13,7 +13,8 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.TrackEncryption;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.io.DataReferenceResolver;
@@ -96,12 +97,47 @@ import java.util.Set;
  * {@link DashDemuxerOptions.RepresentationSelector#bandwidthAtMost(long)}.
  */
 public final class DashDemuxer implements Demuxer {
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The streams.
      */
     private final StreamMerge merge;
+
+    /**
+     * The events found so far, which {@link #eventMessages()} returns once the call that found them ends.
+     */
+    private List<EventMessage> found = List.of();
+
+    /**
+     * What {@link #found} was made of: the list of each stream, and the number of events of the followed manifest.
+     */
+    private final List<List<EventMessage>> foundIn = new ArrayList<>();
+
+    private int foundInManifest;
+
+    /**
+     * What changes while the demuxer reads, beside its streams.
+     */
+    private static final class State implements ReaderState<State> {
+        /**
+         * The events the calls that ended found.
+         */
+        private List<EventMessage> events = List.of();
+
+        @Override
+        public void copyFrom(State from) {
+            events = from.events;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * The presentation duration the manifest declares, or -1; -1 for a followed manifest.
@@ -250,6 +286,8 @@ public final class DashDemuxer implements Demuxer {
         this.merge = new StreamMerge(streams);
         this.protections = List.copyOf(descriptors);
         this.offsets = streamOffsets.stream().mapToLong(Long::longValue).toArray();
+        this.found = joinedEvents();
+        noteEvents();
     }
 
     /**
@@ -625,9 +663,43 @@ public final class DashDemuxer implements Demuxer {
      * them, so the in-band events join the list as their packets are read, and a followed manifest's events as it is
      * reloaded.
      *
-     * @return the events, a new unmodifiable list
+     * @return the events, an unmodifiable list
      */
     public List<EventMessage> eventMessages() {
+        return state.events;
+    }
+
+    /**
+     * Brings {@link State#events} up to date with the streams and the manifest at the end of a call.
+     */
+    private void noteEvents() {
+        var changed = live != null && live.events().size() != foundInManifest;
+        for (var index = 0; index < offsets.length; index++) {
+            var events = streamEvents(index);
+            if (index == foundIn.size()) {
+                foundIn.add(events);
+                changed = true;
+            } else if (foundIn.get(index) != events) {
+                foundIn.set(index, events);
+                changed = true;
+            }
+        }
+        if (changed) {
+            foundInManifest = live == null ? 0 : live.events().size();
+            found = joinedEvents();
+        }
+        state.events = found;
+    }
+
+    private List<EventMessage> streamEvents(int index) {
+        return switch (merge.demuxer(index)) {
+            case DashLiveStream followed -> followed.eventMessages();
+            case Mp4Demuxer segments -> segments.eventMessages();
+            default -> List.of();
+        };
+    }
+
+    private List<EventMessage> joinedEvents() {
         var events = new ArrayList<>(live == null ? manifestEvents : live.events());
         for (var index = 0; index < offsets.length; index++) {
             var demuxer = merge.demuxer(index);
@@ -667,7 +739,7 @@ public final class DashDemuxer implements Demuxer {
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readDuration);
+        return calls.call(this::readDuration);
     }
 
     private long readDuration() throws IOException, MediaException, InterruptedException {
@@ -679,7 +751,13 @@ public final class DashDemuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(merge::read);
+        return calls.call(() -> {
+            try {
+                return merge.read();
+            } finally {
+                noteEvents();
+            }
+        });
     }
 
     @Override
@@ -689,7 +767,10 @@ public final class DashDemuxer implements Demuxer {
 
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> {
+            seekTo(micros);
+            noteEvents();
+        });
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {

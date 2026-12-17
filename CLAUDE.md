@@ -236,17 +236,19 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   only desktop's JDK-SPI implementations turn an interrupt into `InterruptedIOException`. A broken bundled resource
   is an `InternalError`. Tests declare `throws Exception` and pass throwing lambdas through the test kit's `Throwing`.
   A call of a reader (`Demuxer`, `AudioReader`, `VideoReader`, `AnimationReader`, `PageReader`) that ended with
-  `InterruptedException` had no effect: made again it returns what an uninterrupted run returns, and any other call works
-  as if it had never been made. A reader keeps everything that moves while it reads in one nested state class
+  `InterruptedException` had no effect: made again it returns what an uninterrupted run returns, and any other call
+  works as if it had never been made. A reader keeps everything that moves while it reads in one nested state class
   (`internal.io.ReaderState`, with `copyFrom`; queued packets in a `Backlog`) and runs its calls through
   `internal.io.ReaderCalls`: `call` and `run` put the state back on an interrupt, `seek` on every failure and for every
-  reader it drives, `move` serves the methods that cannot wait. `progress()` keeps what no caller can see (a page that
-  was parsed into the queue); `release` gives bytes of a forward-only source back once the call cannot be taken back. A
-  step that changes a parser must not wait after its first change: codec work in it runs through
-  `internal.task.Uninterruptible`. Every other field is final, or named with a reason in `ReaderStatesTest`, which finds
-  forgotten ones by reflection (`testkit.io.ReaderStates`); `DemuxerAsserts` interrupts every sample at each source
-  read and check (`testkit.io.InterruptedReaders.insist`). Readers that still use `internal.check.InterruptGuard` (the
-  reader ends with its first interrupt) are being moved; new code does not use it.
+  reader it drives, `move` serves the methods that cannot wait, `apart` keeps what a seek reads ahead into a queue that
+  outlives it. `progress()` keeps what no caller can see (a page that was parsed into the queue, a packet of an inner
+  reader held back), and what a caller can see of such work (events, date ranges, tracks found) enters the state only
+  when the call ends; tables that only grow are cut back in `ReaderState.restored()`; `release` gives bytes of a
+  forward-only source back once the call cannot be taken back. A step that changes a parser must not wait after its
+  first change: codec work in it runs through `internal.task.Uninterruptible`. Every other field is final, or named with
+  a reason in `ReaderStatesTest`, which finds forgotten ones by reflection (`testkit.io.ReaderStates`); `DemuxerAsserts`
+  interrupts every sample at each source read and check (`testkit.io.InterruptedReaders.insist`). Readers that still use
+  `internal.check.InterruptGuard` (the reader ends with its first interrupt) are being moved; new code does not use it.
   Sources keep the bytes they took when an interrupt ends a read: `MediaSource.of(Path)` opens its file again
   (`ReopeningChannel`), and a spill file is read and written uninterruptibly. Only a channel the caller gave stays closed.
 - **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |

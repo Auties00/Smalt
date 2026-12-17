@@ -6,7 +6,8 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.SeekTimes;
-import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.io.MediaSource;
@@ -59,9 +60,29 @@ public final class IvfReader implements Demuxer {
     private final List<Track> tracks;
 
     /**
-     * Whether the end of the stream was reached.
+     * What changes while the demuxer reads.
      */
-    private boolean finished;
+    private static final class State implements ReaderState<State> {
+        /**
+         * Whether the end of the stream was reached.
+         */
+        private boolean finished;
+
+        @Override
+        public void copyFrom(State from) {
+            finished = from.finished;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls;
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state;
 
     /**
      * The offset of the first frame header.
@@ -123,6 +144,8 @@ public final class IvfReader implements Demuxer {
         this.limits = Objects.requireNonNull(limits, "limits");
         try {
             this.reader = SourceReader.of(source, 64 * 1024);
+            this.calls = new ReaderCalls<>(State::new, reader);
+            this.state = calls.state();
             if (reader.remaining(HEADER_SIZE) < HEADER_SIZE) {
                 throw new MediaException.Malformed("truncated IVF header");
             }
@@ -273,7 +296,11 @@ public final class IvfReader implements Demuxer {
      * frame's timestamp plus the last frame interval ends the input.
      */
     @Override
-    public void seek(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+    public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        calls.seek(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         try {
             if (frameOffsets == null) {
@@ -281,13 +308,13 @@ public final class IvfReader implements Demuxer {
             }
             var target = SeekTimes.floor(micros, track.timeBase());
             if (frameCount == 0) {
-                finished = true;
+                state.finished = true;
                 return;
             }
             var last = frameTimes[frameCount - 1];
             var interval = frameCount > 1 ? Math.max(1, last - frameTimes[frameCount - 2]) : 1;
             if (target >= last + interval) {
-                finished = true;
+                state.finished = true;
                 return;
             }
             var chosen = -1;
@@ -306,7 +333,7 @@ public final class IvfReader implements Demuxer {
                 }
             }
             reader.seek(frameOffsets[chosen]);
-            finished = false;
+            state.finished = false;
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid IVF frame", exception);
         }
@@ -354,23 +381,27 @@ public final class IvfReader implements Demuxer {
     }
 
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             InterruptedException {
         try {
-            if (finished || reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
-                finished = true;
+            if (state.finished || reader.remaining(FRAME_HEADER_SIZE) < FRAME_HEADER_SIZE) {
+                state.finished = true;
                 return null;
             }
             var size = reader.u32le();
             var pts = reader.u64le();
             if (size > Integer.MAX_VALUE - 16 || size > reader.remaining(size)) {
-                finished = true;
+                state.finished = true;
                 return null;
             }
             LimitChecks.checkAllocation(limits, size);
             var data = new byte[(int) size];
             reader.readFully(data, 0, data.length);
-            ForwardOnlySource.release(reader.source(), reader.position());
+            calls.release(reader.source(), reader.position());
             return new Packet(track.id(), data, pts, pts, Packet.UNKNOWN_DURATION, keyframe(track.codec(), data));
         } catch (RuntimeException exception) {
             throw new MediaException.Malformed("invalid IVF frame", exception);

@@ -223,6 +223,20 @@ final class SampleTable {
     }
 
     /**
+     * Takes the last added samples out again.
+     *
+     * @param count the number of samples to keep
+     * @param nextNumber the number the next added sample gets
+     */
+    void truncate(int count, long nextNumber) {
+        if (crypto != null && count < this.count) {
+            Arrays.fill(crypto, count, this.count, -1);
+        }
+        this.count = count;
+        this.nextNumber = nextNumber;
+    }
+
+    /**
      * Records the number of an entry among the samples of the track, when it differs from its index, and
      * numbers the entries appended after it from the one that follows its last sample.
      *

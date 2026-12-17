@@ -24,6 +24,13 @@ public interface ReaderState<S extends ReaderState<S>> {
     void copyFrom(S from);
 
     /**
+     * Follows {@link #copyFrom} when the state of the reader, rather than a saved one, was put back: cuts tables that
+     * only grow back to the length the state holds.
+     */
+    default void restored() {
+    }
+
+    /**
      * Makes a collection that belongs to a state hold the elements of another one, in their order.
      *
      * @param <T> the type of the elements

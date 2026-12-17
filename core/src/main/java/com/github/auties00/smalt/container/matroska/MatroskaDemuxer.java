@@ -18,8 +18,10 @@ import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.internal.SeekTimes;
-import com.github.auties00.smalt.internal.check.InterruptGuard;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -290,8 +292,6 @@ public final class MatroskaDemuxer implements Demuxer {
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC);
 
-    private final InterruptGuard guard = new InterruptGuard();
-
     /**
      * The source being demuxed.
      */
@@ -398,14 +398,72 @@ public final class MatroskaDemuxer implements Demuxer {
     private boolean retained;
 
     /**
-     * The number of frame payload bytes read from the segment, whether returned or dropped.
+     * What changes while the demuxer reads.
      */
-    private long frameBytes;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The number of frame payload bytes read from the segment, whether returned or dropped.
+         */
+        private long frameBytes;
+
+        /**
+         * The offset below which a source read once no longer holds its bytes.
+         */
+        private long releasedTo;
+
+        /**
+         * Whether the reader is inside a cluster.
+         */
+        private boolean inCluster;
+
+        /**
+         * The absolute end offset of the current cluster, or {@code -1} when its size is unknown.
+         */
+        private long clusterEnd;
+
+        /**
+         * The timestamp of the current cluster.
+         */
+        private long clusterTimestamp;
+
+        /**
+         * The frames read but not yet returned: those of the last block, or, while the constructor
+         * looks for the first frame of a track, those of every block read so far.
+         */
+        private final Backlog<Packet> queue = new Backlog<>();
+
+        /**
+         * Whether the end of the segment was reached.
+         */
+        private boolean finished;
+
+        /**
+         * The filter trimming the packets read after a seek, or {@code null}.
+         */
+        private SeekFilter filter;
+
+        @Override
+        public void copyFrom(State from) {
+            frameBytes = from.frameBytes;
+            releasedTo = from.releasedTo;
+            inCluster = from.inCluster;
+            clusterEnd = from.clusterEnd;
+            clusterTimestamp = from.clusterTimestamp;
+            queue.copyFrom(from.queue);
+            finished = from.finished;
+            filter = from.filter;
+        }
+    }
 
     /**
-     * The offset below which a source read once no longer holds its bytes.
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
      */
-    private long releasedTo;
+    private final ReaderCalls<State> calls;
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state;
 
     /**
      * The segment time base, {@code TimestampScale} nanoseconds, in which block timestamps and
@@ -420,35 +478,9 @@ public final class MatroskaDemuxer implements Demuxer {
     private final long segmentEnd;
 
     /**
-     * Whether the reader is inside a cluster.
+     * The frames of the element being read, which join {@link #queue} when all of them are there.
      */
-    private boolean inCluster;
-
-    /**
-     * The absolute end offset of the current cluster, or {@code -1} when its size is unknown.
-     */
-    private long clusterEnd;
-
-    /**
-     * The timestamp of the current cluster.
-     */
-    private long clusterTimestamp;
-
-    /**
-     * The frames read but not yet returned: those of the last block, or, while the constructor
-     * looks for the first frame of a track, those of every block read so far.
-     */
-    private final ArrayList<Packet> queue;
-
-    /**
-     * The index of the next frame in {@link #queue}.
-     */
-    private int queueIndex;
-
-    /**
-     * Whether the end of the segment was reached.
-     */
-    private boolean finished;
+    private final List<Packet> unpacked = new ArrayList<>();
 
     /**
      * The absolute offset of the segment payload, to which {@code SeekHead} and {@code Cues}
@@ -551,11 +583,6 @@ public final class MatroskaDemuxer implements Demuxer {
     private SourceReader<IOException, InterruptedException> scanner;
 
     /**
-     * The filter trimming the packets read after a seek, or {@code null}.
-     */
-    private SeekFilter filter;
-
-    /**
      * Constructs a demuxer over {@code source} with {@link DemuxerOptions#defaults()}.
      *
      * @param source the input, not closed by this demuxer
@@ -651,7 +678,8 @@ public final class MatroskaDemuxer implements Demuxer {
         var keys = options.decryptionKeys();
         this.ownedSource = ownedSource;
         this.reader = SourceReader.of(source, READ_BUFFER);
-        this.queue = new ArrayList<>();
+        this.calls = new ReaderCalls<>(State::new, reader);
+        this.state = calls.state();
         this.sourceSize = source.size();
         this.docType = readEbmlHeader();
         var segmentSize = enterSegment();
@@ -761,7 +789,7 @@ public final class MatroskaDemuxer implements Demuxer {
         }
         this.referenceTrack = reference;
         reader.seek(firstCluster >= 0 ? firstCluster : Math.min(segmentEnd, Math.max(sourceSize, 0)));
-        this.finished = firstCluster < 0;
+        state.finished = firstCluster < 0;
         for (var index = 0; index < publicTracks.size(); index++) {
             if (publicTracks.get(index) instanceof AudioTrack audio && AacExtensions.mayRefine(audio)) {
                 publicTracks.set(index, AacExtensions.refine(audio, peekFirstFrame(audio.id())));
@@ -855,18 +883,17 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     private byte[] peekFirstFrame(int trackId) throws IOException, MediaException.Malformed,
             MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
-        var index = 0;
         while (true) {
-            for (; index < queue.size(); index++) {
-                if (queue.get(index).trackId() == trackId) {
-                    return queue.get(index).data();
+            for (var packet : state.queue) {
+                if (packet.trackId() == trackId) {
+                    return packet.data();
                 }
             }
-            if (finished || queue.size() >= MAX_PEEKED_FRAMES) {
+            if (state.finished || state.queue.size() >= MAX_PEEKED_FRAMES) {
                 return null;
             }
             if (!step()) {
-                finished = true;
+                state.finished = true;
             }
         }
     }
@@ -1538,7 +1565,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * {@return the number of frame payload bytes read from the segment so far, those a seek drops included}
      */
     long frameBytesRead() {
-        return frameBytes;
+        return state.frameBytes;
     }
 
     /**
@@ -1800,7 +1827,7 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
-        return guard.call(this::readNextPacket);
+        return calls.call(this::readNextPacket);
     }
 
     private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
@@ -1815,24 +1842,30 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @return the packet, or {@code null} at the end of the segment
      */
-    Packet rawRead() throws IOException, MediaException.Malformed, MediaException.MissingKey,
+    Packet rawRead() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::nextFiltered);
+    }
+
+    private Packet nextFiltered() throws IOException, MediaException.Malformed, MediaException.MissingKey,
             MediaException.LimitExceeded, InterruptedException {
-        if (filter != null) {
+        if (state.filter != null) {
             while (true) {
-                var packet = filter.poll();
+                var packet = state.filter.poll();
                 if (packet != null) {
                     return packet;
                 }
-                if (filter.isTransparent()) {
-                    filter = null;
+                if (state.filter.isTransparent()) {
+                    state.filter = null;
                     return nextPacket();
                 }
                 var next = nextPacket();
                 if (next == null) {
-                    filter.finish();
+                    state.filter.finish();
                 } else {
-                    filter.offer(next);
+                    state.filter.offer(next);
                 }
+                // the filter holds the packet, which a caller sees once the filter lets it go
+                calls.progress();
             }
         }
         return nextPacket();
@@ -1846,25 +1879,23 @@ public final class MatroskaDemuxer implements Demuxer {
     private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.MissingKey,
             MediaException.LimitExceeded, InterruptedException {
         while (true) {
-            if (queueIndex < queue.size()) {
-                var packet = queue.get(queueIndex++);
+            var packet = state.queue.poll();
+            if (packet != null) {
                 var entry = byNumber.get((long) packet.trackId());
                 if (entry != null && entry.codec == Codec.WEBVTT) {
                     packet = WebVttSamples.fromMatroska(packet, entry.codecId.startsWith("D_WEBVTT"));
                 }
                 return packet;
             }
-            queue.clear();
-            queueIndex = 0;
-            if (finished) {
+            if (state.finished) {
                 return null;
             }
             if (timeline == null && !retained) {
-                releasedTo = Math.max(releasedTo, reader.position());
-                ForwardOnlySource.release(source, releasedTo);
+                state.releasedTo = Math.max(state.releasedTo, reader.position());
+                calls.release(source, state.releasedTo);
             }
             if (!step()) {
-                finished = true;
+                state.finished = true;
             }
         }
     }
@@ -1894,7 +1925,7 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
-        guard.run(() -> seekTo(micros));
+        calls.seek(() -> seekTo(micros));
     }
 
     private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
@@ -1903,6 +1934,14 @@ public final class MatroskaDemuxer implements Demuxer {
             return;
         }
         timeline.seek(micros);
+    }
+
+    /**
+     * Keeps what the running call did so far, as {@link ReaderCalls#progress()} does, for a virtual timeline whose
+     * place already includes it.
+     */
+    void progress() {
+        calls.progress();
     }
 
     /**
@@ -1917,14 +1956,17 @@ public final class MatroskaDemuxer implements Demuxer {
      * returns it, without the trimming of a seek.
      */
     void rewind() {
-        queue.clear();
-        queueIndex = 0;
-        filter = null;
-        inCluster = false;
-        clusterEnd = -1;
-        clusterTimestamp = 0;
-        finished = firstCluster < 0;
-        if (!finished) {
+        calls.move(this::restart);
+    }
+
+    private void restart() {
+        state.queue.clear();
+        state.filter = null;
+        state.inCluster = false;
+        state.clusterEnd = -1;
+        state.clusterTimestamp = 0;
+        state.finished = firstCluster < 0;
+        if (!state.finished) {
             reader.seek(firstCluster);
         }
     }
@@ -1934,8 +1976,7 @@ public final class MatroskaDemuxer implements Demuxer {
      *
      * @param micros the time in microseconds
      */
-    void rawSeek(long micros) throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, InterruptedException {
+    void rawSeek(long micros) throws IOException, MediaException, InterruptedException {
         rawSeek(micros, track -> 0);
     }
 
@@ -1950,6 +1991,11 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param leadMicros the lead of each track in microseconds, as {@link SeekFilter} takes it
      */
     void rawSeek(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
+            MediaException, InterruptedException {
+        calls.seek(() -> moveTo(micros, leadMicros));
+    }
+
+    private void moveTo(long micros, java.util.function.ToLongFunction<Track> leadMicros) throws IOException,
             MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
             InterruptedException {
         var target = SeekTimes.floor(micros, segmentBase);
@@ -1958,19 +2004,18 @@ public final class MatroskaDemuxer implements Demuxer {
             requireReachable(reader, position);
         }
         var replacement = new SeekFilter(tracks, micros, leadMicros);
-        queue.clear();
-        queueIndex = 0;
-        inCluster = false;
-        clusterEnd = -1;
-        clusterTimestamp = 0;
+        state.queue.clear();
+        state.inCluster = false;
+        state.clusterEnd = -1;
+        state.clusterTimestamp = 0;
         if (position < 0) {
-            finished = true;
-            filter = null;
+            state.finished = true;
+            state.filter = null;
             return;
         }
         reader.seek(position);
-        finished = false;
-        filter = replacement;
+        state.finished = false;
+        state.filter = replacement;
     }
 
     /**
@@ -2027,7 +2072,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param position the absolute offset
      */
     private boolean isReachable(long position) {
-        return !ForwardOnlySource.isForwardOnly(source) || position >= releasedTo;
+        return !ForwardOnlySource.isForwardOnly(source) || position >= state.releasedTo;
     }
 
     /**
@@ -2103,7 +2148,21 @@ public final class MatroskaDemuxer implements Demuxer {
         if (cuesPosition >= 0 && (sourceSize < 0 || cuesPosition < sourceSize)) {
             requireReachable(scanner(), cuesPosition);
         }
+        try {
+            parseCues();
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            cuesLoaded = true;
+            throw exception;
+        }
         cuesLoaded = true;
+    }
+
+    /**
+     * Reads the {@code Cues} into {@link #cueTimes} and {@link #cuePositions}, which it changes after the last read.
+     */
+    private void parseCues() throws IOException, InterruptedException {
         if (cuesPosition < 0 || (sourceSize >= 0 && cuesPosition >= sourceSize)) {
             return;
         }
@@ -2432,9 +2491,21 @@ public final class MatroskaDemuxer implements Demuxer {
      */
     private boolean step() throws IOException, MediaException.Malformed, MediaException.MissingKey,
             MediaException.LimitExceeded, InterruptedException {
+        try {
+            return readElement();
+        } finally {
+            if (!unpacked.isEmpty()) {
+                state.queue.addAll(unpacked);
+                unpacked.clear();
+            }
+        }
+    }
+
+    private boolean readElement() throws IOException, MediaException.Malformed, MediaException.MissingKey,
+            MediaException.LimitExceeded, InterruptedException {
         var position = reader.position();
-        if (inCluster && clusterEnd >= 0 && position >= clusterEnd) {
-            inCluster = false;
+        if (state.inCluster && state.clusterEnd >= 0 && position >= state.clusterEnd) {
+            state.inCluster = false;
         }
         if (position >= segmentEnd || reader.atEnd()) {
             return false;
@@ -2451,11 +2522,11 @@ public final class MatroskaDemuxer implements Demuxer {
             return resync(position);
         }
         var dataStart = reader.position();
-        if (!inCluster) {
+        if (!state.inCluster) {
             if (id == EbmlIds.CLUSTER) {
-                inCluster = true;
-                clusterEnd = size == EbmlCursor.UNKNOWN_SIZE ? -1 : dataStart + size;
-                clusterTimestamp = 0;
+                state.inCluster = true;
+                state.clusterEnd = size == EbmlCursor.UNKNOWN_SIZE ? -1 : dataStart + size;
+                state.clusterTimestamp = 0;
                 return true;
             }
             if (id == EbmlIds.EBML || id == EbmlIds.SEGMENT) {
@@ -2467,12 +2538,13 @@ public final class MatroskaDemuxer implements Demuxer {
             reader.seek(dataStart + size);
             return true;
         }
-        if (clusterEnd < 0 && EbmlIds.isTopLevel(id)) {
-            inCluster = false;
+        if (state.clusterEnd < 0 && EbmlIds.isTopLevel(id)) {
+            state.inCluster = false;
             reader.seek(position);
             return true;
         }
-        if (size == EbmlCursor.UNKNOWN_SIZE || (clusterEnd >= 0 && dataStart + size > clusterEnd) || dataStart + size > segmentEnd) {
+        if (size == EbmlCursor.UNKNOWN_SIZE || (state.clusterEnd >= 0 && dataStart + size > state.clusterEnd)
+                || dataStart + size > segmentEnd) {
             return resync(position);
         }
         if (sourceSize >= 0 && dataStart + size > sourceSize) {
@@ -2483,7 +2555,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 if (size > 8) {
                     return resync(position);
                 }
-                clusterTimestamp = new EbmlCursor(reader.bytes(size, 8)).unsigned();
+                state.clusterTimestamp = new EbmlCursor(reader.bytes(size, 8)).unsigned();
             }
             case EbmlIds.SIMPLE_BLOCK -> readSimpleBlock(dataStart, size);
             case EbmlIds.BLOCK_GROUP -> {
@@ -2525,20 +2597,17 @@ public final class MatroskaDemuxer implements Demuxer {
             return;
         }
         if (block != null) {
-            var queued = queue.size();
             readBlock(block, false, referenced, duration);
-            if (queue.size() > queued) {
+            if (!unpacked.isEmpty()) {
                 if (!additions.isEmpty()) {
-                    var entry = byNumber.get((long) queue.get(queued).trackId());
+                    var entry = byNumber.get((long) unpacked.getFirst().trackId());
                     var sideData = entry != null && entry.alphaMode == 1 ? alphaAdditions(additions) : additions;
-                    for (var index = queued; index < queue.size(); index++) {
-                        queue.set(index, queue.get(index).withSideData(sideData));
-                    }
+                    unpacked.replaceAll(packet -> packet.withSideData(sideData));
                 }
                 if (padding > 0) {
                     trimLast(padding);
                 } else if (padding < 0) {
-                    discardFirst(queued, -padding);
+                    discardFirst(-padding);
                 }
             }
         }
@@ -2616,11 +2685,10 @@ public final class MatroskaDemuxer implements Demuxer {
      * Records a negative {@code DiscardPadding} as the discard at the start of the first frame of
      * a block, leaving its duration unchanged.
      *
-     * @param index the queue index of the block's first frame
      * @param paddingNanos the padding in nanoseconds; positive
      */
-    private void discardFirst(int index, long paddingNanos) {
-        var first = queue.get(index);
+    private void discardFirst(long paddingNanos) {
+        var first = unpacked.getFirst();
         var entry = byNumber.get((long) first.trackId());
         if (entry == null) {
             return;
@@ -2628,7 +2696,7 @@ public final class MatroskaDemuxer implements Demuxer {
         var padding = MatroskaTrackEntry.NANOSECONDS.rescale(paddingNanos, entry.timeBase);
         if (padding > 0) {
             var sideData = first.sideData().toBuilder().discard(padding, first.sideData().discardEnd()).build();
-            queue.set(index, first.withSideData(sideData));
+            unpacked.set(0, first.withSideData(sideData));
         }
     }
 
@@ -2638,7 +2706,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param paddingNanos the padding in nanoseconds; positive
      */
     private void trimLast(long paddingNanos) {
-        var last = queue.getLast();
+        var last = unpacked.getLast();
         var entry = byNumber.get((long) last.trackId());
         if (last.duration() <= 0 || entry == null) {
             return;
@@ -2647,7 +2715,7 @@ public final class MatroskaDemuxer implements Demuxer {
         var trimmed = Math.max(0, last.duration() - padding);
         var sideData = last.sideData().toBuilder().discard(last.sideData().discardStart(), last.duration() - trimmed)
                 .build();
-        queue.set(queue.size() - 1, last.withTiming(last.pts(), last.dts(), trimmed).withSideData(sideData));
+        unpacked.set(unpacked.size() - 1, last.withTiming(last.pts(), last.dts(), trimmed).withSideData(sideData));
     }
 
     /**
@@ -2672,7 +2740,7 @@ public final class MatroskaDemuxer implements Demuxer {
             return;
         }
         var keyframe = simple ? (layout.flags() & 0x80) != 0 : !referenced;
-        var timestamp = clusterTimestamp + layout.relativeTimestamp();
+        var timestamp = state.clusterTimestamp + layout.relativeTimestamp();
         var frames = layout.frameCount();
         var encoded = entry.encodesFrames();
         // the samples of the earlier frames of an Opus lace, which time the later frames when no duration is declared
@@ -2724,7 +2792,7 @@ public final class MatroskaDemuxer implements Demuxer {
         }
         var data = new byte[(int) (size - length - 3)];
         reader.readFully(data, 0, data.length);
-        queueFrame(entry, data, clusterTimestamp + relative, 0, 1, -1, (flags & 0x80) != 0, flags, -1);
+        queueFrame(entry, data, state.clusterTimestamp + relative, 0, 1, -1, (flags & 0x80) != 0, flags, -1);
     }
 
     /**
@@ -2777,12 +2845,12 @@ public final class MatroskaDemuxer implements Demuxer {
         } else {
             duration = Packet.UNKNOWN_DURATION;
         }
-        frameBytes += data.length;
+        state.frameBytes += data.length;
         if (entry.adpcmBlockBytes > 0 && data.length > entry.adpcmBlockBytes) {
             queueBlocks(entry, data, pts, keyframe, blockFlags);
             return;
         }
-        queue.add(withBlockFlags(new Packet((int) entry.number, data, pts,
+        unpacked.add(withBlockFlags(new Packet((int) entry.number, data, pts,
                 entry.reorders() ? Packet.NO_TIMESTAMP : pts, duration, keyframe), blockFlags));
     }
 
@@ -2808,7 +2876,7 @@ public final class MatroskaDemuxer implements Demuxer {
                 break;
             }
             var block = java.util.Arrays.copyOfRange(data, offset, offset + length);
-            queue.add(withBlockFlags(new Packet((int) entry.number, block, time, time, samples, keyframe),
+            unpacked.add(withBlockFlags(new Packet((int) entry.number, block, time, time, samples, keyframe),
                     blockFlags));
             time = time == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : time + samples;
         }
@@ -2874,7 +2942,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * @return {@code true} when a cluster was found, {@code false} at the end of the input
      */
     private boolean resync(long damaged) throws IOException, InterruptedException {
-        inCluster = false;
+        state.inCluster = false;
         var found = scan(damaged + 1, false);
         if (found < 0) {
             return false;

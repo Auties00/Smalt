@@ -10,6 +10,8 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
 import com.github.auties00.smalt.testkit.container.PresentationSamples;
+import com.github.auties00.smalt.testkit.io.InterruptedFiles;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -111,8 +113,13 @@ class DashLiveTest {
      * @return the packets of each representation, by track
      */
     private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
-                                             List<String> fetches, Clock clock) throws IOException, MediaException,
-            InterruptedException {
+                                             List<String> fetches, Clock clock) throws Exception {
+        return follow(edit, dashOptions, fetches, clock, new InterruptedFiles(), false);
+    }
+
+    private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
+                                             List<String> fetches, Clock clock, InterruptedFiles interrupts,
+                                             boolean interrupted) throws Exception {
         var original = new String(bytes(Conformance.vector(PREFIX + "Manifest.mpd")), StandardCharsets.UTF_8);
         assertTrue(original.contains("minimumUpdatePeriod=\"PT2S\""), original);
         var requested = new ArrayList<String>();
@@ -132,14 +139,25 @@ class DashLiveTest {
             requested.add(location);
             return segment(location);
         };
-        var options = DemuxerOptions.builder().dataReferences(resolver).build();
-        var built = dashOptions.followLive(true).clock(clock).sleeper(clock::sleep).build();
+        var options = DemuxerOptions.builder().dataReferences(interrupts.of(resolver)).build();
+        var built = dashOptions.followLive(true).clock(clock).sleeper(duration -> {
+            interrupts.point();
+            clock.sleep(duration);
+        }).build();
         var tracks = new ArrayList<List<Packet>>();
         try (var demuxer = DashDemuxer.open("Manifest.mpd", options, built)) {
             assertEquals(2, demuxer.tracks().size());
             assertEquals(-1, demuxer.durationMicros());
             assertFalse(demuxer.isSeekable());
-            var all = packets(demuxer);
+            var all = new ArrayList<Packet>();
+            while (true) {
+                var packet = interrupted ? InterruptedReaders.insist("read", interrupts, demuxer::read)
+                        : demuxer.read();
+                if (packet == null) {
+                    break;
+                }
+                all.add(packet);
+            }
             for (var track : demuxer.tracks()) {
                 tracks.add(all.stream().filter(packet -> packet.trackId() == track.id()).toList());
             }
@@ -165,10 +183,20 @@ class DashLiveTest {
         }
     }
 
+    @Test
+    @DisplayName("goes on after an interrupt of any request, read or wait as if there had been none")
+    void interrupted() throws Exception {
+        var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
+        var tracks = follow(Function.identity(), DashDemuxerOptions.builder(), new ArrayList<>(), clock,
+                new InterruptedFiles(), true);
+        assertSame(joined("A48"), tracks.get(0), "A48");
+        assertSame(joined("V300"), tracks.get(1), "V300");
+    }
+
     @ParameterizedTest(name = "from the first segment: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("follows livesim2's two periods from near the live edge, or the time-shift buffer's start, to its end")
-    void periods(boolean fromFirst) throws IOException, MediaException, InterruptedException {
+    void periods(boolean fromFirst) throws Exception {
         var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
         var fetches = new ArrayList<String>();
         // three maximum segment durations behind the clock, or a time-shift buffer of six seconds: segment 497
@@ -184,7 +212,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("reloads the manifest from its Location")
-    void location() throws IOException, MediaException, InterruptedException {
+    void location() throws Exception {
         var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z"));
         var fetches = new ArrayList<String>();
         follow(text -> text.replace("<UTCTiming", "<Location>next/../Manifest2.mpd</Location><UTCTiming"),
@@ -195,7 +223,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("ends a manifest whose segments stop coming after the stall timeout")
-    void stall() throws IOException, MediaException, InterruptedException {
+    void stall() throws Exception {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         var manifest = """
@@ -244,7 +272,7 @@ class DashLiveTest {
 
     @Test
     @DisplayName("reloads a manifest that does not update by period when a segment carries an MPD validity event")
-    void mpdEvent() throws IOException, MediaException, InterruptedException {
+    void mpdEvent() throws Exception {
         var sample = PresentationSamples.of("dash-template", Long.MAX_VALUE);
         var files = new LinkedHashMap<String, byte[]>(sample.files());
         assertTrue(files.containsKey("clip_video_00003.m4s"));

@@ -13,6 +13,8 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.container.PresentationSamples;
+import com.github.auties00.smalt.testkit.io.InterruptedFiles;
+import com.github.auties00.smalt.testkit.io.InterruptedReaders;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 import java.io.IOException;
@@ -678,6 +680,25 @@ class HlsLiveTest {
                     assertEquals(want.get(index).pts(), got.get(index).pts(), "track " + track.id() + " packet "
                             + index + " pts");
                 }
+            }
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"ts", "cmaf"})
+        @DisplayName("go on after an interrupt of any request, read or wait as if there had been none")
+        void retried(String layout) throws Exception {
+            var recording = Packaged.live((layout.equals("ts") ? PackagingOptions.hls() : PackagingOptions.hlsCmaf())
+                    .toBuilder().windowSegments(1000).build());
+            var interrupts = new InterruptedFiles();
+            var server = interrupts.of(new Server(recording.files(), recording.versions(), 0, 1));
+            try (var plain = HlsDemuxer.open("master.m3u8", DemuxerOptions.builder().dataReferences(
+                         new Server(recording.files(), recording.versions(), 0, 1)).build(),
+                         HlsLiveTest.live(new Waits()).liveFromFirstSegment(true).build());
+                 var demuxer = HlsDemuxer.open("master.m3u8", DemuxerOptions.builder().dataReferences(server).build(),
+                         HlsDemuxerOptions.builder().followLive(true).liveFromFirstSegment(true)
+                                 .sleeper(_ -> interrupts.point()).build())) {
+                InterruptedReaders.assertRetries(plain, demuxer, interrupts, 0);
+                assertEquals(plain.dateRanges(), demuxer.dateRanges());
             }
         }
 

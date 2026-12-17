@@ -6,6 +6,8 @@ import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.internal.StreamMerge;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
@@ -112,6 +114,21 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
     private int chunkEvents;
 
     /**
+     * The list {@link #eventMessages()} returned last, with the chunk and the events of the chunk it was made of.
+     */
+    private List<EventMessage> listed = List.of();
+
+    private Chunk listedChunk;
+
+    private List<EventMessage> listedEvents = List.of();
+
+    /**
+     * Runs the calls of the stream. An interrupt has nothing to put back: each step of a refill waits first and changes
+     * the stream afterwards, so that the call made again goes on with the step that was interrupted.
+     */
+    private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
+
+    /**
      * A chunk: the segments read together, with their demuxer.
      *
      * @param opened the demuxer and the sources it reads
@@ -195,6 +212,10 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException, InterruptedException {
         if (chunk == null) {
             return null;
         }
@@ -282,11 +303,18 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
      * {@return the events the segments read so far carried, timed on the presentation timeline}
      */
     List<EventMessage> eventMessages() {
-        var all = new ArrayList<>(events);
-        if (chunk != null) {
-            all.addAll(chunkEvents(chunk));
+        var found = chunk != null && chunk.opened().demuxer() instanceof Mp4Demuxer segments
+                ? segments.eventMessages() : List.<EventMessage>of();
+        if (chunk != listedChunk || found != listedEvents) {
+            var all = new ArrayList<>(events);
+            if (chunk != null) {
+                all.addAll(chunkEvents(chunk));
+            }
+            listed = all;
+            listedChunk = chunk;
+            listedEvents = found;
         }
-        return all;
+        return listed;
     }
 
     /**
@@ -324,6 +352,10 @@ final class DashLiveStream implements Demuxer, StreamMerge.Refillable {
 
     @Override
     public boolean refill() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::loadNext);
+    }
+
+    private boolean loadNext() throws IOException, MediaException, InterruptedException {
         closeChunk();
         while (true) {
             var manifest = live.manifest();

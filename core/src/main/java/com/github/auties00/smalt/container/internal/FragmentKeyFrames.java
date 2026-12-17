@@ -5,6 +5,8 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
@@ -37,9 +39,29 @@ public final class FragmentKeyFrames implements Demuxer {
     private final List<Track> tracks;
 
     /**
-     * The index of the next range.
+     * What changes while the demuxer reads.
      */
-    private int next;
+    private static final class State implements ReaderState<State> {
+        /**
+         * The index of the range read next.
+         */
+        private int next;
+
+        @Override
+        public void copyFrom(State from) {
+            next = from.next;
+        }
+    }
+
+    /**
+     * Runs the calls of this demuxer, which an interrupt leaves as it was.
+     */
+    private final ReaderCalls<State> calls = new ReaderCalls<>(State::new);
+
+    /**
+     * The state {@link #calls} saves.
+     */
+    private final State state = calls.state();
 
     /**
      * Opens the key frames of an I-frame playlist.
@@ -94,10 +116,14 @@ public final class FragmentKeyFrames implements Demuxer {
      * @throws InterruptedException if the thread is interrupted while it waits for the source
      */
     @Override
-    public Packet read() throws IOException, MediaException.Malformed, MediaException.Unsupported,
-            MediaException.LimitExceeded, InterruptedException {
-        while (next < ranges.size()) {
-            var range = ranges.get(next++);
+    public Packet read() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::readNext);
+    }
+
+    private Packet readNext() throws IOException, MediaException, InterruptedException {
+        while (state.next < ranges.size()) {
+            calls.progress();
+            var range = ranges.get(state.next++);
             byte[] bytes;
             try (var source = new SegmentSource(List.of(range), resolver, options.limits())) {
                 bytes = SourceBytes.readAll(source, options.limits(), false);

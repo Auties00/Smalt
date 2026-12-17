@@ -38,6 +38,22 @@ final class CompressedBoxes {
     private int count;
 
     /**
+     * {@return the number of added boxes}
+     */
+    int count() {
+        return count;
+    }
+
+    /**
+     * Takes the last added boxes out again.
+     *
+     * @param count the number of boxes to keep
+     */
+    void truncate(int count) {
+        this.count = count;
+    }
+
+    /**
      * Returns the size of a box holding a payload, with the shortest header that can state it.
      *
      * @param payload the size of the payload

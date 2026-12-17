@@ -137,6 +137,44 @@ final class CencSamples {
     }
 
     /**
+     * How much the tables hold.
+     *
+     * @param records the number of records
+     * @param ivBytes the bytes of their initialization vectors
+     * @param subsampleInts the values of their subsamples
+     * @param groups the number of groups
+     */
+    record Length(int records, int ivBytes, int subsampleInts, int groups) {
+    }
+
+    /**
+     * {@return how much the tables hold now}
+     */
+    Length length() {
+        return new Length(count, ivBytes, subsampleInts, groups.size());
+    }
+
+    /**
+     * Takes the last added records and groups out again.
+     *
+     * @param length how much the tables held before they were added
+     */
+    void truncate(Length length) {
+        if (length.records() < count) {
+            // a record that has a group only keeps the values of a new table
+            Arrays.fill(ivOffset, length.records(), count, 0);
+            Arrays.fill(ivLength, length.records(), count, (byte) 0);
+            Arrays.fill(subsampleOffset, length.records(), count, 0);
+            Arrays.fill(subsampleCount, length.records(), count, 0);
+            Arrays.fill(hasInfo, length.records(), count, false);
+        }
+        count = length.records();
+        ivBytes = length.ivBytes();
+        subsampleInts = length.subsampleInts();
+        groups.subList(length.groups(), groups.size()).clear();
+    }
+
+    /**
      * Appends a record without auxiliary information.
      *
      * @param groupIndex the group, or {@link #NO_GROUP}

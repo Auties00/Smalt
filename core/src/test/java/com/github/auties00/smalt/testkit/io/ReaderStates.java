@@ -154,11 +154,18 @@ public final class ReaderStates {
     @SuppressWarnings("unchecked")
     private static <S> S create(Class<?> type) {
         try {
+            for (var constructor : type.getDeclaredConstructors()) {
+                constructor.setAccessible(true);
+                if (List.of(constructor.getParameterTypes()).equals(List.of(int.class))) {
+                    // the size of its arrays
+                    return (S) constructor.newInstance(2);
+                }
+            }
             var constructor = type.getDeclaredConstructor();
             constructor.setAccessible(true);
             return (S) constructor.newInstance();
         } catch (ReflectiveOperationException exception) {
-            throw new AssertionError(type + " has no constructor without parameters", exception);
+            throw new AssertionError(type + " has no constructor without parameters or with a size", exception);
         }
     }
 }
