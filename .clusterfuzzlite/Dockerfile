@@ -1,7 +1,8 @@
 # The ClusterFuzzLite build image of Smalt's fuzz targets (tools/fuzz/README.md). The OSS-Fuzz JVM base image
 # brings an older JDK, so the build installs the Java 26 JDK the targets need and bundles it with the targets.
 FROM gcr.io/oss-fuzz-base/base-builder-jvm
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/90smalt-retries \
+    && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 # Downloaded to a file, so that a retry after a failure in the middle starts the archive over.
 RUN curl -fsSL --retry 5 --retry-all-errors -o /tmp/maven.tar.gz \

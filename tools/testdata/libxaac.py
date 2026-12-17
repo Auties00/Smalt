@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 
 COMMIT = '2fbadd57bca46693b7a077bcf1513131106d960c'
@@ -32,8 +33,17 @@ DRC_CONFIG = 'impd_drc_config_params.txt'
 
 
 def fetch(url, target, expected):
-    if not os.path.exists(target):
-        urllib.request.urlretrieve(url, target)
+    attempt = 0
+    while not os.path.exists(target):
+        attempt += 1
+        try:
+            urllib.request.urlretrieve(url, target + '.part')
+            os.replace(target + '.part', target)
+        except OSError as error:
+            if attempt == 4:
+                raise SystemExit('cannot download %s: %s' % (url, error))
+            print('download of %s failed (%s), retrying in %d s' % (url, error, 20 * attempt), flush=True)
+            time.sleep(20 * attempt)
     digest = hashlib.sha256(open(target, 'rb').read()).hexdigest()
     if digest != expected:
         raise SystemExit(target + ' has SHA-256 ' + digest + ', expected ' + expected)
