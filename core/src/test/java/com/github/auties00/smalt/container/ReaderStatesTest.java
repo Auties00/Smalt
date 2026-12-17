@@ -1,10 +1,12 @@
 package com.github.auties00.smalt.container;
 
+import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.PageReader;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.io.ReaderStates;
+import com.github.auties00.smalt.video.VideoReader;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -156,5 +158,26 @@ class ReaderStatesTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    @Test
+    @DisplayName("has no field of an audio or video reader that was not considered")
+    void streams() throws IllegalAccessException {
+        var step = "changes after the last wait of a step, which a call made again does not repeat";
+        var block = "the block a read returns, valid until the next call";
+        var audio = new HashMap<String, String>();
+        for (var field : List.of("submitting", "decoder")) {
+            audio.put(field, step);
+        }
+        audio.put("timing", KNOWN);
+        audio.put("seekFailed", "put back by hand when an interrupt ends a seek");
+        audio.put("integerBlock", block);
+        ReaderStates.assertComplete(AudioReader.class, audio, Map.of());
+        var video = new HashMap<String, String>();
+        for (var field : List.of("candidate", "config", "decoder", "decoding", "dropBefore", "ended", "failures",
+                "finished", "finishing", "following", "observedInterval", "previousPts", "submitting", "switching")) {
+            video.put(field, step);
+        }
+        ReaderStates.assertComplete(VideoReader.class, video, Map.of());
     }
 }
