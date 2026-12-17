@@ -3,6 +3,11 @@
 # method, the bundled Java 26 JDK, the module class paths, seed corpus zips and dictionaries.
 export JAVA_HOME="$SMALT_JDK"
 export PATH="$JAVA_HOME/bin:$SMALT_MAVEN/bin:$PATH"
+# The workflows leave the Maven repository of the test jobs in the workspace, which this container shares: Maven then
+# downloads only what that repository lacks.
+if [ -d /github/workspace/maven-repository ]; then
+  export MAVEN_ARGS="-Dmaven.repo.local=/github/workspace/maven-repository"
+fi
 python3 tools/fuzz/fuzz.py build --online
 # The vectors of the hosted test data add seeds to the committed ones when SMALT_TESTDATA holds them; the build
 # downloads none.

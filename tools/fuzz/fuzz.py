@@ -17,6 +17,9 @@ Commands:
   save TARGET FILE [--name NAME]       copies a (minimized) finding to the module's fuzz-regressions, where
                                        every build replays it
   minimize TARGET FILE                 shrinks a crashing input with libFuzzer's -minimize_crash
+  summary DIR... [--unsaved]           names the findings under directories of a fuzzing run (target, exception,
+                                       input) as a table, and in a GitHub workflow also on the page of the run;
+                                       --unsaved leaves out the inputs saved under fuzz-regressions
   package --out DIR [--select SPEC]    lays the targets out for ClusterFuzzLite: a JDK, the class paths, one
                                        launcher per target, seed corpus zips and dictionaries
 
@@ -25,6 +28,7 @@ target, starting at the Kth); a file name starting with @ reads the list from th
 come from PATH and JAVA_HOME (Java 26).
 """
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -184,7 +188,8 @@ def java():
 
 
 def maven(arguments, online):
-    command = ['mvn.cmd' if os.name == 'nt' else 'mvn', '-B', '-ntp', '-q'] + ([] if online else ['-o']) + arguments
+    # online, Maven's warnings stay visible: they name the status of a download that fails, such as 429
+    command = ['mvn.cmd' if os.name == 'nt' else 'mvn', '-B', '-ntp'] + ([] if online else ['-q', '-o']) + arguments
     print('+', ' '.join(command), flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
 
@@ -325,6 +330,78 @@ def report(result):
         print(f'    log: {result["log"]}')
 
 
+def plain(text, length=200):
+    """Returns a text the fuzzer may have written as one line of printable ASCII without a Markdown or HTML mark."""
+    text = re.sub(r'[^ -~]+', ' ', text)
+    text = re.sub(r'[`|<>]', "'", text).replace('##[', '#[').strip()
+    return text if len(text) <= length else text[:length - 3] + '...'
+
+
+def failure(finding):
+    """Returns what a finding threw and where, from the log ClusterFuzzLite or budget kept next to it."""
+    kind = finding.name.split('-')[0]
+    log = finding.with_name(finding.name + '.summary')
+    if not log.is_file():
+        log = finding.parent.parent / 'fuzz.log'
+    if not log.is_file():
+        return kind, ''
+    lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
+    for index, line in enumerate(lines):
+        thrown = re.match(r'== Java Exception: (.*)', line)
+        if thrown:
+            frames = [match.group(1) for match in (re.match(r'\s+at (com\.github\.auties00\.smalt\.\S+)', frame)
+                                                   for frame in lines[index + 1:index + 60]) if match]
+            own = [frame for frame in frames if '.testkit.' not in frame and 'FuzzTest.' not in frame]
+            return thrown.group(1), (own or frames or [''])[0].replace('com.github.auties00.smalt.', '')
+    for line in lines:
+        error = re.search(r'ERROR: libFuzzer: (.*)', line)
+        if error:
+            return f'{kind}: {error.group(1)}', ''
+    return kind, ''
+
+
+def saved_inputs():
+    return {hashlib.sha1(path.read_bytes()).hexdigest()
+            for path in ROOT.glob('*/src/test/resources/fuzz-regressions/*/*/*') if path.is_file()}
+
+
+def collect(directories, saved=frozenset()):
+    """Returns the findings under directories whose input is not a saved one, as (target name, what it threw, where,
+    input file name)."""
+    found = []
+    for directory in directories:
+        for path in sorted(Path(directory).rglob('*')):
+            if not path.is_file() or not path.name.startswith(FINDING_PREFIXES) or path.suffix == '.summary':
+                continue
+            if saved and hashlib.sha1(path.read_bytes()).hexdigest() in saved:
+                continue
+            slug = next((match for match in (re.fullmatch(r'(?:crashes-)?smalt_(\w+?)_(\w+?)_(\w+)', part)
+                                             for part in reversed(path.parts)) if match), None)
+            name = f'{slug.group(1)}:{slug.group(2)}.{slug.group(3)}' if slug else 'unknown target'
+            thrown, where = failure(path)
+            found.append((name, plain(thrown), plain(where), plain(path.name)))
+    return found
+
+
+def summarize(directories, level, title, saved=frozenset()):
+    found = collect(directories, saved)
+    if not found:
+        print('no findings')
+        return
+    lines = [f'### {title}: {len(found)}', '', '| Target | Threw | At | Input |', '|---|---|---|---|']
+    lines += ['| ' + ' | '.join(f'`{cell}`' if cell else '' for cell in row) + ' |' for row in found]
+    lines += ['', 'The inputs are in the artifacts of the run; `python tools/fuzz/fuzz.py reproduce TARGET INPUT` runs one'
+              ' (tools/fuzz/README.md, Reproducing and saving a finding).', '']
+    print('\n'.join(lines))
+    page = os.environ.get('GITHUB_STEP_SUMMARY')
+    if page:
+        with open(page, 'a', encoding='utf-8') as out:
+            out.write('\n'.join(lines) + '\n')
+        for name, thrown, where, _ in found:
+            message = f'{name}: {thrown}' + (f' at {where}' if where else '')
+            print(f'::{level} title=Fuzzing finding::' + message.replace('%', '%25'))
+
+
 def by_name(targets, name):
     matches = [t for t in targets if t.name == name or t.slug == name]
     if not matches:
@@ -417,12 +494,20 @@ def main():
     p.add_argument('target')
     p.add_argument('file')
     p.add_argument('--name')
+    p = commands.add_parser('summary')
+    p.add_argument('directories', nargs='+')
+    p.add_argument('--level', choices=['error', 'warning'], default='error')
+    p.add_argument('--title', default='Fuzzing findings')
+    p.add_argument('--unsaved', action='store_true')
     p = commands.add_parser('package')
     p.add_argument('--out', required=True)
     p.add_argument('--select')
     p.add_argument('--no-build', action='store_true')
     p.add_argument('--online', action='store_true')
     args = parser.parse_args()
+    if args.command == 'summary':
+        summarize(args.directories, args.level, plain(args.title), saved_inputs() if args.unsaved else frozenset())
+        return
 
     targets = discover()
     if args.command == 'list':

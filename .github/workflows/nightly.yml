@@ -378,6 +378,11 @@ jobs:
           shard=$(( 10#$(date -u +%j) % 4 ))
           python tools/fuzz/fuzz.py budget --online --no-seeds --time 45 --memory 256 --select "shard=$shard/4"
 
+      - name: Name the findings on the page of the run
+        if: failure()
+        shell: bash
+        run: if [ -d target/fuzz ]; then python tools/fuzz/fuzz.py summary target/fuzz; fi
+
       - name: Upload the findings
         if: failure()
         uses: actions/upload-artifact@v4
