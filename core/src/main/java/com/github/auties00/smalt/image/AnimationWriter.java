@@ -24,9 +24,9 @@ import java.io.IOException;
  * }
  *
  * <p>An interrupt that ends a call with {@link InterruptedException} while a frame or the file is coded leaves the
- * writer as it was: the frame is not taken, the file is not finished, and the same call can be made again. One that ends
- * the wait for the sink leaves an incomplete file behind, as a failed write does: every later call but {@link #close()}
- * then throws {@link IllegalStateException}.
+ * writer as it was: the frame is not taken, the file is not finished, and the same call can be made again. One that
+ * ends the wait for the sink leaves an incomplete file behind, as a failed write does: every later call but
+ * {@link #close()} then throws {@link IllegalStateException}.
  *
  * <p>An instance is single-use and not thread-safe.
  *

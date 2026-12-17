@@ -30,8 +30,8 @@ import java.util.Objects;
  * describes while later frames are added, and {@link #finish()} waits for them; the file does not
  * depend on the thread count. Instances are not thread-safe.
  *
- * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
- * was: the frame is not taken, the file is not finished, and the same call can be made again.
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
  */
 public final class WebpAnimationEncoder {
     /**

@@ -162,7 +162,7 @@ public final class Av1PicturePool {
     /**
      * Copies the samples of a free picture that is taken.
      *
-     * @param picture the picture
+     * @param picture the picture whose samples are kept
      */
     private void keep(Av1Picture picture) {
         for (var entry : taken) {
@@ -188,7 +188,7 @@ public final class Av1PicturePool {
     /**
      * A free picture that was taken.
      *
-     * @param picture the picture
+     * @param picture the picture, in use since
      * @param samples the samples it held, by plane
      */
     private record Taken(Av1Picture picture, short[][] samples) {

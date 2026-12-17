@@ -90,9 +90,9 @@ import java.util.Optional;
  * link, so a sink that cannot seek works and memory use does not grow with the page count. Strips and tiles
  * are compressed in parallel on the shared pool; the output does not depend on the thread count.
  *
- * <p>An interrupt that ends {@link #addPage(Picture)} while the page is compressed leaves the encoder as it was, and the
- * page can be added again. One that ends the wait for the sink leaves an incomplete file, as a failed write does: every
- * later call then throws {@link IllegalStateException}.
+ * <p>An interrupt that ends {@link #addPage(Picture)} while the page is compressed leaves the encoder as it was, and
+ * the page can be added again. One that ends the wait for the sink leaves an incomplete file, as a failed write does:
+ * every later call then throws {@link IllegalStateException}.
  *
  * <p>An encoder is not thread-safe. The static methods are thread-safe.
  *
@@ -816,7 +816,6 @@ public final class TiffEncoder {
          * @param options the encoder settings
          * @param little whether multi-byte samples are little-endian
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         static Samples of(Picture picture, TiffEncoderOptions options, boolean little)
                 throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -1064,7 +1063,6 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param dithering how luma becomes black or white
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples bilevel(Picture picture, Dithering dithering) throws MediaException.Unsupported,
                 MediaException.CapacityExceeded, InterruptedException {
@@ -1161,7 +1159,6 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param settings the palette settings
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples palette(Picture picture, QuantizeOptions settings) throws MediaException.Unsupported,
                 MediaException.CapacityExceeded, InterruptedException {
@@ -1212,7 +1209,6 @@ public final class TiffEncoder {
          * @param format the chroma layout
          * @param planar whether the planes are written separately
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples ycbcr(Picture picture, ChromaFormat format, boolean planar)
                 throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -1277,7 +1273,6 @@ public final class TiffEncoder {
          * @param picture the pixels
          * @param options the encoder settings
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples jpeg(Picture picture, TiffEncoderOptions options) throws MediaException.Unsupported,
                 MediaException.CapacityExceeded, InterruptedException {
@@ -1457,7 +1452,6 @@ public final class TiffEncoder {
          * @param little whether 16-bit samples are little-endian
          * @param planar whether each sample is written as its own plane
          * @return the samples
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples lab(Picture picture, boolean wide, boolean little, boolean planar)
                 throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -1566,7 +1560,6 @@ public final class TiffEncoder {
          * @param options the encoder settings
          * @param little whether 16-bit samples are little-endian
          * @return the samples, of 16 bits for 12-bit streams
-     * @throws InterruptedException if the thread is interrupted
          */
         private static Samples generalJpeg(Picture picture, TiffEncoderOptions options, boolean little)
                 throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

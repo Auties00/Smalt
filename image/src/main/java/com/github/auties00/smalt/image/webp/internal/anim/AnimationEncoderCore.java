@@ -1067,7 +1067,7 @@ public final class AnimationEncoderCore {
         /**
          * Records a cached frame.
          *
-         * @param frame the frame
+         * @param frame the slot
          */
         SlotState(EncodedFrame frame) {
             this(frame.subFrame, frame.keyFrame, frame.isKeyFrame, Timing.of(frame.subFrame),
@@ -1077,7 +1077,7 @@ public final class AnimationEncoderCore {
         /**
          * Puts the contents back.
          *
-         * @param frame the frame
+         * @param frame the slot
          */
         void restore(EncodedFrame frame) {
             frame.subFrame = subFrame;

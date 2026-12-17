@@ -1763,6 +1763,7 @@ public final class EncoderEngine {
      * @param w the substream worker
      * @param unit the substream
      * @throws Aborted if another substream failed
+     * @throws InterruptedException if the thread is interrupted, or the work around it stops
      */
     private void analyzeRow(RowWorker w, int unit) throws Aborted, InterruptedException {
         var d = current;

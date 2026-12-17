@@ -238,7 +238,6 @@ public final class PngEncoder {
      * @param scan the order of the scanlines
      * @param options the encoder options
      * @param out the datastream being written
-     * @throws InterruptedException if the thread is interrupted
      */
     private static void writeImageData(PngLayout layout, Scan scan, PngEncoderOptions options, PngChunkWriter out)
             throws MediaException.CapacityExceeded, InterruptedException {

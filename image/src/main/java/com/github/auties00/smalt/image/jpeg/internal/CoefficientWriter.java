@@ -721,7 +721,6 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
-     * @throws InterruptedException if the thread is interrupted
      */
     private void gatherPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         gather = true;
@@ -780,7 +779,6 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
-     * @throws InterruptedException if the thread is interrupted
      */
     private void outputPass(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         if (arithmetic) {
@@ -829,7 +827,6 @@ final class CoefficientWriter {
      *
      * @param scan the scan being written
      * @param progressive whether the file is progressive
-     * @throws InterruptedException if the thread is interrupted
      */
     private void encodeScan(Scan scan, boolean progressive) throws MediaException.Malformed, InterruptedException {
         Arrays.fill(lastDc, 0);

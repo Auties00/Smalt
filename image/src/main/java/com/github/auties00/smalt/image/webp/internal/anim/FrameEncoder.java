@@ -162,7 +162,6 @@ public final class FrameEncoder {
      * @param exact whether transparent pixels keep their color
      * @param limits the resource bounds
      * @return the picture, with an alpha plane when some pixel is not opaque
-     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
                                           boolean exact, MediaLimits limits)
@@ -186,7 +185,6 @@ public final class FrameEncoder {
      * conversion
      * @param limits the resource bounds
      * @return the picture, with an alpha plane when some pixel is not opaque
-     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
                                           boolean exact, boolean sharpYuv, float dithering, MediaLimits limits)

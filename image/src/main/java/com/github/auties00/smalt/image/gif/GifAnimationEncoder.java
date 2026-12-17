@@ -37,8 +37,8 @@ import java.util.Objects;
  * canvas-sized buffers and the datastream written so far; nothing reaches a sink before
  * {@link #finish(MediaSink)}. Instances are not thread-safe.
  *
- * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder as it
- * was: the frame is not taken, the file is not finished, and the same call can be made again.
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
  *
  * @apiNote Browsers display frames whose delay is 0 or 1 hundredth of a second for about 10
  * hundredths; the encoder stores the delays as given.

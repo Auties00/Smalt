@@ -129,7 +129,6 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param lossless whether the color is coded losslessly
      * @param premultiplied whether color is premultiplied
      * @return the image
-     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromRgba(String codec, int width, int height, byte[] rgba8, short[] rgba16,
                                         int stride, boolean hasAlpha, ChromaFormat format, int depth,
@@ -398,7 +397,6 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param format the requested chroma format, or {@code null}
      * @param depth the coded bit depth
      * @return the image
-     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromYuv(YuvPicture yuv, ChromaFormat format, int depth)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
@@ -467,7 +465,6 @@ public record EncodeImage(int width, int height, ChromaFormat format, int bitDep
      * @param format the requested chroma format, or {@code null}
      * @param depth the coded bit depth
      * @return the image
-     * @throws InterruptedException if the thread is interrupted
      */
     private static EncodeImage fromYuv16(Yuv16Picture yuv, ChromaFormat format, int depth)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {

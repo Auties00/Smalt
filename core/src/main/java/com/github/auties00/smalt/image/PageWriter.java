@@ -20,10 +20,10 @@ import java.io.IOException;
  * }
  * }
  *
- * <p>An interrupt that ends a call with {@link InterruptedException} while a page or the file is coded leaves the writer
- * as it was: the page is not taken, the file is not finished, and the same call can be made again. One that ends the
- * wait for the sink leaves an incomplete file behind, as a failed write does: every later call but {@link #close()} then
- * throws {@link IllegalStateException}.
+ * <p>An interrupt that ends a call with {@link InterruptedException} while a page or the file is coded leaves the
+ * writer as it was: the page is not taken, the file is not finished, and the same call can be made again. One that
+ * ends the wait for the sink leaves an incomplete file behind, as a failed write does: every later call but
+ * {@link #close()} then throws {@link IllegalStateException}.
  *
  * <p>Implementations must reject a write or a finish after {@link #finish()} with
  * {@link IllegalStateException}, a page the format cannot hold with {@link IllegalArgumentException}
