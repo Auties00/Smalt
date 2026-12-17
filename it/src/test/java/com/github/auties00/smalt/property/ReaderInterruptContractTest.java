@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -176,7 +175,7 @@ class ReaderInterruptContractTest {
     }
 
     @Test
-    @DisplayName("an interrupted demuxer, audio reader and video reader is unusable")
+    @DisplayName("a demuxer goes on after an interrupt, and an interrupted audio reader or video reader is unusable")
     void streams() throws Exception {
         var video = Catalog.stream(OutputContainer.MP4, Codec.H264);
         var sink = MediaSink.memory();
@@ -189,10 +188,9 @@ class ReaderInterruptContractTest {
         }
         var movie = sink.toByteArray();
         var source = source(movie);
-        try (var demuxer = Containers.openDemuxer(source)) {
-            assertTrue(InterruptedReaders.check("demuxer", source::interruptNextRead, demuxer::read, demuxer::read,
-                    () -> demuxer.seek(0)));
-            assertFalse(demuxer.tracks().isEmpty());
+        try (var plain = Containers.openDemuxer(MediaSource.of(movie)); var demuxer = Containers.openDemuxer(source)) {
+            InterruptedReaders.assertRetries(plain, demuxer, InterruptedReaders.reads(source), 5);
+            assertEquals(plain.tracks(), demuxer.tracks());
         }
         for (var bySource : new boolean[]{true, false}) {
             var frames = source(movie);
