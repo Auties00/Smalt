@@ -16,7 +16,7 @@ section; README.md thanks all of them under Acknowledgments. When unsure, keep t
   Smalt packages derived from it under `Derived Smalt packages:`. Only the prose in the script is authored;
   license texts are concatenated verbatim.
 - `split-notices.py` writes each artifact's `src/main/resources/META-INF/THIRD-PARTY-NOTICES` with the sections
-  whose packages it contains, plus the sections those refer to. It maps packages to artifacts from the source
+  whose packages it contains, plus the sections those refer to, and a copy of the repository's `LICENSE` next to it. It maps packages to artifacts from the source
   tree, writes that map to `packages.tsv` (generated, for reference), and fails when a `Derived Smalt packages:`
   list names a package that does not exist.
 

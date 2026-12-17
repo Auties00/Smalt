@@ -382,8 +382,8 @@ jobs:
 
       - name: Check they match the committed files
         run: |
-          git status --porcelain -- tools/notices '*/src/main/resources/META-INF/THIRD-PARTY-NOTICES'
-          git diff --exit-code -- tools/notices '*/src/main/resources/META-INF/THIRD-PARTY-NOTICES'
+          git status --porcelain -- tools/notices '*/src/main/resources/META-INF/THIRD-PARTY-NOTICES' '*/src/main/resources/META-INF/LICENSE'
+          git diff --exit-code -- tools/notices '*/src/main/resources/META-INF/THIRD-PARTY-NOTICES' '*/src/main/resources/META-INF/LICENSE'
           test -z "$(git status --porcelain --untracked-files=all -- '*/src/main/resources/META-INF/')"
 
   # Inactive until the repository variable SMALT_API_BASELINE names a released version (from 1.0 on).
