@@ -253,8 +253,7 @@ class MjpegEncoderTest {
         @ParameterizedTest(name = "{0}")
         @MethodSource("pictureKinds")
         @DisplayName("code the fields of pictures of every representation as the files of those fields")
-        void representations(String name, Picture picture)
-                throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void representations(String name, Picture picture) throws Exception {
             for (var order : new FieldOrder[]{FieldOrder.TOP_FIRST, FieldOrder.BOTTOM_FIRST}) {
                 var options = MjpegEncoderOptions.builder().fieldOrder(order).quality(85).build();
                 var encoder = new MjpegEncoder(picture.width(), picture.height(), options);

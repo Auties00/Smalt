@@ -247,9 +247,13 @@ public final class TiffEncoder {
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, TiffEncoderOptions.defaults());
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            return encode(picture, TiffEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -261,13 +265,15 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, TiffEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         return encode(List.of(Objects.requireNonNull(picture, "picture")), options);
     }
 
@@ -281,13 +287,15 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if a strip is wider or taller than 65535 pixels under
      * {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, TiffEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         var encoder = new TiffEncoder(options, sink);
         encoder.addPage(picture);
@@ -308,7 +316,11 @@ public final class TiffEncoder {
      */
     public static byte[] encode(List<? extends Picture> pictures)
             throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
-        return encode(pictures, TiffEncoderOptions.defaults());
+        try {
+            return encode(pictures, TiffEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -320,13 +332,15 @@ public final class TiffEncoder {
      * @throws NullPointerException if an argument or a picture is {@code null}
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(List<? extends Picture> pictures, TiffEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");
@@ -351,13 +365,15 @@ public final class TiffEncoder {
      * @throws IllegalArgumentException if {@code pictures} is empty, or a strip is wider or taller than 65535
      * pixels under {@link TiffCompression#JPEG}
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(List<? extends Picture> pictures, TiffEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         if (pictures.isEmpty()) {
             throw new IllegalArgumentException("a TIFF file needs at least one page");
@@ -380,13 +396,15 @@ public final class TiffEncoder {
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public void addPage(Picture picture) throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void addPage(Picture picture)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         addPage(picture, options);
     }
 
@@ -406,13 +424,15 @@ public final class TiffEncoder {
      * @throws IllegalStateException if {@link #finish()} already ran, or the file is cloud-optimized and has its
      * page
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
-    public void addPage(Picture picture, TiffEncoderOptions pageOptions) throws IOException,
-            MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public void addPage(Picture picture, TiffEncoderOptions pageOptions)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         addPage(picture, pageOptions, Output.of(sink));
     }
 

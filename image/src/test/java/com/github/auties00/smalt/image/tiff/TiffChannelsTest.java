@@ -462,8 +462,7 @@ class TiffChannelsTest {
 
         @Test
         @DisplayName("ffmpeg reads the encoder's floating-point RGB and gray pages to the same floats")
-        void ffmpeg() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void ffmpeg() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var random = new SplittableRandom(6);
             // ffmpeg reads floating-point TIFF only as RGB and RGBA
@@ -489,8 +488,7 @@ class TiffChannelsTest {
 
     @Test
     @DisplayName("mutated and truncated channel pages decode or raise MediaException, quickly")
-    void robustness() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void robustness() throws Exception {
         var random = new SplittableRandom(7);
         var seeds = List.of(
                 TiffEncoder.encode(random(random, 8, 23, 17, PixelLayout.CMYKA), TiffEncoderOptions.defaults()),

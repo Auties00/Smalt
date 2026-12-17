@@ -101,7 +101,7 @@ class JpegEncoderTest {
         @ParameterizedTest
         @EnumSource(ChromaFormat.class)
         @DisplayName("has JFIF 1.01 first and only DQT, SOF0, DHT, DRI, SOS and EOI after it")
-        void markerLayout(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void markerLayout(ChromaFormat format) throws Exception {
             for (var restart : new int[]{0, 2}) {
                 for (var optimize : new boolean[]{false, true}) {
                     var jpeg = JpegEncoder.encode(smooth(50, 33, 1), JpegEncoderOptions.builder().quality(80)
@@ -140,7 +140,7 @@ class JpegEncoderTest {
 
         @Test
         @DisplayName("ignores alpha and honors strides")
-        void alphaAndStride() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void alphaAndStride() throws Exception {
             var picture = smooth(40, 30, 2);
             var opaque = RgbaPicture.allocate(40, 30, false);
             var padded = new byte[30 * 200];

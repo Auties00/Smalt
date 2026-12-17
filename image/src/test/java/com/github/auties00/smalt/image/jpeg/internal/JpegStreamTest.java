@@ -454,7 +454,7 @@ class JpegStreamTest {
         @Test
         @DisplayName("names a hierarchical image and the JPG extension marker as unsupported, rejects a 3-byte restart"
                 + " interval and non-JPEG input")
-        void markers() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void markers() throws Exception {
             var jpeg = JpegEncoder.encode(RgbaPicture.allocate(8, 8, false), JpegEncoderOptions.ofQuality(90));
             var dhp = insertBefore(jpeg, 0xDB, new byte[]{(byte) 0xFF, (byte) 0xDE, 0, 2});
             assertEquals("jpeg hierarchical", assertThrows(MediaException.Unsupported.Feature.class, () -> decode(dhp)).feature());

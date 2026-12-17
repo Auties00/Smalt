@@ -43,8 +43,7 @@ class ApngColorProfileTest {
         return frames;
     }
 
-    private static byte[] encode(List<RgbaPicture> frames, ApngEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] encode(List<RgbaPicture> frames, ApngEncoderOptions options) throws Exception {
         var encoder = new ApngEncoder(48, 32, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 10);
@@ -66,7 +65,7 @@ class ApngColorProfileTest {
 
     @Test
     @DisplayName("writes a Display P3 iCCP before acTL in truecolor and indexed animations")
-    void iccProfile() throws IOException, MediaException, InterruptedException {
+    void iccProfile() throws Exception {
         for (var palette : new boolean[]{false, true}) {
             var frames = frames(4, palette);
             var options = ApngEncoderOptions.builder().colorProfile(ColorProfile.displayP3()).build();
@@ -99,7 +98,7 @@ class ApngColorProfileTest {
 
     @Test
     @DisplayName("keeps the profile when a single frame is written as a plain PNG")
-    void singleFrame() throws IOException, MediaException, InterruptedException {
+    void singleFrame() throws Exception {
         var frames = frames(1, false);
         var png = encode(frames, ApngEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).build());
         assertFalse(types(png).contains("acTL"));

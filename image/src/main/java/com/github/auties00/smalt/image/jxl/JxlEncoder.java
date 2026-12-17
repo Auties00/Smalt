@@ -85,11 +85,11 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, JxlEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try {
             return encode(picture, JxlEncoderOptions.defaults());
-        } catch (MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             throw new AssertionError("the default options carry no color profile", exception);
         }
     }
@@ -104,6 +104,7 @@ public final class JxlEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalArgumentException if the color profile does not describe the picture's channels
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
      * link
@@ -113,8 +114,8 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, JxlEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -129,6 +130,7 @@ public final class JxlEncoder {
      * picture has no CMYK profile, the options have splines and the coding is lossless or the splines exceed
      * what the format allows for the image, the options set a bit depth for floating-point samples, or the
      * preview's channels do not match the picture's
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
      * link
@@ -137,8 +139,9 @@ public final class JxlEncoder {
      * @throws MediaException.CapacityExceeded if a side exceeds 2^30 pixels
      * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encode(Picture picture, JxlEncoderOptions options) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    public static byte[] encode(Picture picture, JxlEncoderOptions options)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         checkSize(picture.width(), picture.height());
@@ -162,11 +165,11 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GainMap, JxlEncoderOptions, JxlEncoderOptions)
      */
-    public static byte[] encode(Picture picture, GainMap gainMap) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public static byte[] encode(Picture picture, GainMap gainMap)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         try {
             return encode(picture, gainMap, JxlEncoderOptions.defaults(), JxlEncoderOptions.defaults());
-        } catch (MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
             throw new AssertionError("the default options carry no color profile", exception);
         }
     }
@@ -189,6 +192,7 @@ public final class JxlEncoder {
      * @return the JPEG XL file
      * @throws IllegalArgumentException as {@link #encode(Picture, JxlEncoderOptions)} describes for either image,
      * or if the binary metadata exceeds 65535 bytes
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture holds ink separations, which the encoder cannot convert to the
      * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
      * link
@@ -198,9 +202,9 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GainMap gainMap, JxlEncoderOptions options,
-                                JxlEncoderOptions gainMapOptions) throws MediaException.Unsupported,
-                                        MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+                                JxlEncoderOptions gainMapOptions)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -234,6 +238,7 @@ public final class JxlEncoder {
      * @throws IllegalArgumentException if the canvas size is invalid, there is no layer, the layers' channels
      * differ, a layer uses a blend mode that needs alpha in an image without it, or the options have splines or
      * a preview
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a layer holds ink separations, which the encoder cannot convert to the
      * samples it codes, or the color profile of the options cannot take the role of a source profile, such as a device
      * link
@@ -243,8 +248,8 @@ public final class JxlEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeLayers(int width, int height, List<JxlLayer> layers, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(layers, "layers");
         Objects.requireNonNull(options, "options");
         if (width <= 0 || height <= 0) {
@@ -488,10 +493,11 @@ public final class JxlEncoder {
      * @param picture the picture to encode
      * @param options the settings
      * @return the codestream
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");
@@ -660,9 +666,11 @@ public final class JxlEncoder {
      * @param options the settings
      * @param lossless whether the color channels are coded losslessly
      * @return the samples to code
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    InterruptedException {
         if (lossless || source.icc() == null) {
             return source;
         }

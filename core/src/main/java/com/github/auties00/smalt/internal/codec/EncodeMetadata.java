@@ -311,24 +311,18 @@ public final class EncodeMetadata {
     /**
      * Creates the transform an encoder converts pixels with, from or to the color profile of its options.
      *
-     * <p>The profile is an argument of the encoding; one whose data is damaged makes the options unusable, which a
-     * caller can find out beforehand with {@link ColorTransform#create(ColorProfile, ColorProfile)}.
-     *
      * @param source the profile of the pixels
      * @param target the profile to convert to
      * @return the transform
-     * @throws IllegalArgumentException if a profile lacks a tag its role needs or a tag is damaged, with the
-     * {@link MediaException.Malformed} as cause
+     * @throws MediaException.Malformed if a profile lacks a tag its role needs or a tag is damaged
      * @throws MediaException.Unsupported if a profile cannot take its role
      * @throws MediaException.LimitExceeded if a tag of a profile exceeds the limits it was parsed under
      */
     public static ColorTransform encoderTransform(ColorProfile source, ColorProfile target)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded {
         try {
             return ColorTransform.create(source, target);
-        } catch (MediaException.Malformed exception) {
-            throw new IllegalArgumentException("the color profile of the options is damaged", exception);
-        } catch (MediaException.Unsupported | MediaException.LimitExceeded exception) {
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.LimitExceeded exception) {
             throw exception;
         } catch (MediaException exception) {
             throw new AssertionError("creating a transform reads profile data only", exception);

@@ -354,8 +354,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("compresses runs and alternating pairs below the uncompressed size and chooses 4 or 8 bits")
-        void compresses() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void compresses() throws Exception {
             var picture = structured(400, 40, 12, 7);
             var plain = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.PALETTE_8).build());
             var rle = BmpEncoder.encode(picture, BmpEncoderOptions.builder().runLength(true).build());
@@ -375,8 +374,7 @@ class BmpEncoderTest {
     class Headers {
         @Test
         @DisplayName("chooses the smallest lossless layout automatically")
-        void automatic() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void automatic() throws Exception {
             assertEquals(1, bits(BmpEncoder.encode(picture(8, 8, 2, 1, false))));
             assertEquals(4, bits(BmpEncoder.encode(picture(8, 8, 16, 1, false))));
             assertEquals(8, bits(BmpEncoder.encode(picture(30, 30, 256, 1, false))));
@@ -396,8 +394,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("writes the 5-6-5 masks after a BITMAPINFOHEADER and inside a V4 header")
-        void masks() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-                InterruptedException {
+        void masks() throws Exception {
             var picture = picture(3, 2, 0, 3, false);
             var info = BmpEncoder.encode(picture, BmpEncoderOptions.builder().pixelFormat(PixelFormat.RGB_565).build());
             assertEquals(3, ByteArrays.i32le(info, 30));
@@ -511,8 +508,7 @@ class BmpEncoderTest {
                 "3abfef2f767d0ec3304e807407a774c1b5271d1124d6ec65bb0d17869eb6113c");
     }
 
-    static Map<String, byte[]> goldenFiles() throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    static Map<String, byte[]> goldenFiles() throws Exception {
         var files = new LinkedHashMap<String, byte[]>();
         for (var format : PixelFormat.values()) {
             var picture = picture(29, 11, colorsOf(format), 77, format == PixelFormat.ARGB_8888);
@@ -532,8 +528,7 @@ class BmpEncoderTest {
 
     @Test
     @DisplayName("writes the pinned bytes for every layout")
-    void golden() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            NoSuchAlgorithmException, InterruptedException {
+    void golden() throws Exception {
         var actual = new LinkedHashMap<String, String>();
         for (var entry : goldenFiles().entrySet()) {
             actual.put(entry.getKey(), HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(entry.getValue())));
@@ -544,8 +539,7 @@ class BmpEncoderTest {
     @Nested
     @DisplayName("independent readers")
     class Readers {
-        private static List<byte[]> files() throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded, InterruptedException {
+        private static List<byte[]> files() throws Exception {
             var files = new ArrayList<byte[]>();
             for (var format : PixelFormat.values()) {
                 for (var version : new HeaderVersion[]{HeaderVersion.INFO, HeaderVersion.V5}) {
@@ -607,7 +601,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("the JDK's ImageIO reader reads every layout to the pixels BmpDecoder reads")
-        void imageIo() throws IOException, MediaException, InterruptedException {
+        void imageIo() throws Exception {
             Skip.unless(BmpOracles.hasImageIo(), "env:java-launcher", "no JDK launcher to run ImageIoBmpDump");
             var files = files();
             compare("ImageIO", files, BmpOracles.imageIo(files));
@@ -615,7 +609,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("Pillow reads every layout to the pixels BmpDecoder reads")
-        void pillow() throws IOException, MediaException, InterruptedException {
+        void pillow() throws Exception {
             var files = files();
             var decoded = BmpOracles.pillow(files);
             Skip.unless(decoded != null, "oracle:pillow", "Pillow is not installed");
@@ -624,7 +618,7 @@ class BmpEncoderTest {
 
         @Test
         @DisplayName("ffmpeg reads every layout to the pixels BmpDecoder reads")
-        void ffmpeg() throws IOException, MediaException, InterruptedException {
+        void ffmpeg() throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var files = files();
             var decoded = new ArrayList<byte[]>();

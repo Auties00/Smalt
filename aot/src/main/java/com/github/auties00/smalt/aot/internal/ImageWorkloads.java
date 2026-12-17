@@ -245,9 +245,9 @@ final class ImageWorkloads {
      *
      * @param count the photos per round
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload jpegDecodeReduced(int count) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload jpegDecodeReduced(int count) throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(2560, 1440, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(92));
         var hint = ImageDecoderOptions.builder().minSize(1200, 1200 * 1440 / 2560).build();
@@ -267,9 +267,9 @@ final class ImageWorkloads {
      *
      * @param count the photos per round
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload jpegDecodeFull(int count) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload jpegDecodeFull(int count) throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(90));
         var output = JpegEncoderOptions.ofQuality(80);
@@ -360,9 +360,9 @@ final class ImageWorkloads {
      * JPEG-compressed TIFF converted to RGB.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload jpegDecode12()
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload jpegDecode12() throws MediaException, InterruptedException {
         var source = JpegEncoder.encode(SyntheticVideo.natural(640, 360, 1).getFirst(), JpegEncoderOptions.ofQuality(90));
         var sequential = SyntheticImages.twelveBitJpeg(source);
         var tiff = SyntheticImages.jpegTiff(sequential, 640, 360);
@@ -515,9 +515,9 @@ final class ImageWorkloads {
      * wipe and a drop) and decodes the progressive result.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload jpegTransform()
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload jpegTransform() throws MediaException, InterruptedException {
         var photo = JpegEncoder.encode(SyntheticVideo.natural(1280, 720, 1).getFirst(),
                 JpegEncoderOptions.ofQuality(90));
         var stamp = JpegEncoder.encode(SyntheticVideo.natural(256, 128, 1).getFirst(),
@@ -543,9 +543,9 @@ final class ImageWorkloads {
      * and a lossless 4:2:0 frame.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload mjpegDecode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload mjpegDecode() throws MediaException, InterruptedException {
         var pictures = SyntheticVideo.natural(WIDTH, HEIGHT, 8);
         var frames = new ArrayList<byte[]>();
         for (var picture : pictures) {
@@ -627,9 +627,9 @@ final class ImageWorkloads {
      *
      * @param count the decodes of the three files per round
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload pngDecode(int count) throws MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload pngDecode(int count) throws MediaException, InterruptedException {
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), false);
         var files = List.of(SyntheticImages.cycledFilterPng(opaque),
                 SyntheticImages.cycledFilterPng(SyntheticImages.rgba(SyntheticVideo.natural(512, 512, 1).getFirst(), true)),
@@ -782,9 +782,9 @@ final class ImageWorkloads {
      * recompressed losslessly.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload jxlEncode()
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload jxlEncode() throws MediaException, InterruptedException {
         var frames = SyntheticImages.alphaFrames(256, 2);
         var modes = List.of(
                 JxlEncoderOptions.lossless().toBuilder().effort(1).build(),
@@ -843,9 +843,9 @@ final class ImageWorkloads {
      * alpha, and every frame of an animated WebP.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload webpDecode()
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload webpDecode() throws MediaException, InterruptedException {
         var images = new ArrayList<byte[]>();
         var frames = SyntheticImages.alphaFrames(256, 2);
         for (var frame : frames) {
@@ -982,9 +982,9 @@ final class ImageWorkloads {
      * rectangle under a size hint.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload regionDecode() throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload regionDecode() throws IOException, MediaException, InterruptedException {
         var picture = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), true);
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(1024, 768, 1).getFirst(), false);
         var files = List.of(
@@ -1031,9 +1031,9 @@ final class ImageWorkloads {
      * pixels to RGBA and as a CMYK picture.
      *
      * @return the workload
+     * @throws MediaException if the encoder fails
      */
-    private static TrainingWorkload bmp() throws IOException, MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static TrainingWorkload bmp() throws IOException, MediaException, InterruptedException {
         var opaque = SyntheticImages.rgba(SyntheticVideo.natural(320, 180, 1).getFirst(), false);
         var alpha = SyntheticImages.rgba(SyntheticVideo.natural(320, 180, 1).getFirst(), true);
         var wide = SyntheticImages.bmp64(alpha);

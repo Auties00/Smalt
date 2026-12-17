@@ -79,8 +79,8 @@ public final class IcoCodecProvider implements ImageCodecProvider {
 
     @Override
     public void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         var prepared = prepare(picture, options);
         IcoEncoder.encode(prepared, settings(prepared), sink);
@@ -88,8 +88,8 @@ public final class IcoCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var prepared = prepare(picture, options);
         return IcoEncoder.encode(prepared, settings(prepared));
     }

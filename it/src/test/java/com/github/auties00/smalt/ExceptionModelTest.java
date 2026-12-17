@@ -346,7 +346,7 @@ class ExceptionModelTest {
     /**
      * Returns whether a method name is that of a call that codes: {@code decode}, {@code encode}, {@code poll},
      * {@code finish}, {@code conceal} and {@code recover} and their forms ({@code pollIntegers},
-     * {@code decodeTolerant}, {@code encodeFrame}, {@code finishTolerant}), but not the accessors that merely
+     * {@code decodeIncomplete}, {@code encodeFrame}), but not the accessors that merely
      * start like them ({@code encodes}, {@code decodesRegions}).
      */
     private static boolean codecCall(String name) {

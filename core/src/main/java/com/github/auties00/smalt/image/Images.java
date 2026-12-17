@@ -498,8 +498,12 @@ public final class Images {
      */
     public static byte[] encode(Picture picture, ImageFormat format)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
-        return encode(picture, format, ImageEncoderOptions.defaults());
+            InterruptedException {
+        try {
+            return encode(picture, format, ImageEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -515,6 +519,7 @@ public final class Images {
      * @throws NullPointerException       if an argument is {@code null}
      * @throws IllegalArgumentException   if the color profile does not describe the picture, or the
      *                                    EXIF block exceeds what the format stores
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format is not encodable, or cannot honor the
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
@@ -524,8 +529,8 @@ public final class Images {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
@@ -557,6 +562,7 @@ public final class Images {
      *                                    EXIF block exceeds what the format stores (65527 bytes in
      *                                    JPEG)
      * @throws IOException          if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format is not encodable, or cannot honor the
      *                                    options (a lossless picture with more bits per sample than
      *                                    the format holds, unless its samples are exactly those of an
@@ -566,8 +572,8 @@ public final class Images {
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
@@ -597,7 +603,11 @@ public final class Images {
      */
     public static AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, MediaSink sink)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
-        return openAnimationWriter(format, width, height, ImageEncoderOptions.defaults(), sink);
+        try {
+            return openAnimationWriter(format, width, height, ImageEncoderOptions.defaults(), sink);
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -625,6 +635,7 @@ public final class Images {
      * @throws IllegalArgumentException     if a dimension is not positive, the loop count
      *                                      exceeds what the format stores or the color profile is
      *                                      neither RGB nor gray
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported   if animations of the format are not encodable, or the
      *                                      format cannot honor the options (an orientation a GIF or
      *                                      ANI animation cannot record)
@@ -633,7 +644,8 @@ public final class Images {
      */
     public static AnimationWriter openAnimationWriter(ImageFormat format, int width, int height,
                                                       ImageEncoderOptions options, MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded {
         Objects.requireNonNull(format, "format");
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");

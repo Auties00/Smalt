@@ -221,6 +221,7 @@ final class ImageTranscode {
      * @param metadata the metadata the output records
      * @return the encoded image
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
@@ -228,8 +229,8 @@ final class ImageTranscode {
      * @throws InterruptedException if the thread is interrupted
      */
     private Encoded encodeWithinBudget(Picture picture, ImageFormat format, TranscodeMetadata metadata)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, MediaException.TargetUnreachable, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, MediaException.TargetUnreachable, InterruptedException {
         var encoderOptions = options.encoderOptions();
         var budget = options.maxBytes().orElse(Long.MAX_VALUE);
         var lossy = honorsQuality(format) && !encoderOptions.isLossless();
@@ -278,10 +279,11 @@ final class ImageTranscode {
      * @param format the output format
      * @param options the encoder settings
      * @return the encoded image
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      */
-    private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options) throws IOException,
-            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+    private static byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         try {
             return Images.encode(picture, format, options);
         } catch (MediaException.Unsupported unsupported) {

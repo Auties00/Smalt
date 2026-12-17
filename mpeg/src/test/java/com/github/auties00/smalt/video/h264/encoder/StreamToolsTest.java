@@ -132,7 +132,7 @@ class StreamToolsTest {
     /** Decodes packets with Smalt, returning every output frame as planar 4:2:0 bytes. */
     static List<byte[]> decodeSmalt(List<Packet> packets, H264DecoderOptions options) throws Exception {
         var frames = new ArrayList<byte[]>();
-        try (var decoder = new H264Decoder(TRACK, options)) {
+        try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(options))) {
             for (var packet : packets) {
                 TolerantDecoding.decode(decoder, packet.withTrackId(1),
                         (frame, damaged) -> frames.add(i420(frame.picture())));
@@ -684,7 +684,7 @@ class StreamToolsTest {
                 assertEquals(i % 3 == 0 ? 1 : 0, seiCount, "HDR SEI in every IDR access unit, packet " + i);
             }
             var frames = new ArrayList<VideoFrame>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 for (var packet : run.packets()) {
                     TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
                 }
@@ -746,7 +746,7 @@ class StreamToolsTest {
             var info = H264StreamInfo.probe(run.packets().getFirst().data());
             assertEquals(matrix, info.color().matrix());
             var frames = new ArrayList<VideoFrame>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 for (var packet : run.packets()) {
                     TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> frames.add(frame));
                 }

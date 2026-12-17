@@ -225,8 +225,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Still.class, names = {"JPEG", "PNG", "WEBP_LOSSY", "GIF", "TIFF"})
         @DisplayName("exiftool reads the recorded EXIF, XMP and ICC metadata")
-        void exiftool(Still still) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void exiftool(Still still) throws Exception {
             var options = still.options().colorProfile(P3).exif(ExifBlockBuilder.camera(true, 1).build()).xmp(xmp())
                     .build();
             var file = Images.encode(SyntheticProfiles.wideGradient(32, 24), still.format, options);
@@ -389,9 +388,7 @@ class EncodedMetadataTest {
     @Nested
     @DisplayName("animations")
     class Animations {
-        static byte[] animate(ImageFormat format, ImageEncoderOptions options, RgbaPicture frame) throws IOException,
-                MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                InterruptedException {
+        static byte[] animate(ImageFormat format, ImageEncoderOptions options, RgbaPicture frame) throws Exception {
             var sink = MediaSink.memory();
             try (var writer = Images.openAnimationWriter(format, frame.width(), frame.height(), options, sink)) {
                 writer.write(frame, 100_000);
@@ -404,7 +401,7 @@ class EncodedMetadataTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = ImageFormat.class, names = {"PNG", "WEBP", "GIF"})
         @DisplayName("records an RGB profile and the XMP packet of an animation")
-        void recorded(ImageFormat format) throws IOException, MediaException, InterruptedException {
+        void recorded(ImageFormat format) throws Exception {
             var frame = SyntheticProfiles.wideGradient(20, 16);
             var options = ImageEncoderOptions.builder().colorProfile(ColorProfile.adobeRgb()).xmp(xmp()).build();
             var decoded = decode(animate(format, options, frame), false);
@@ -414,7 +411,7 @@ class EncodedMetadataTest {
 
         @Test
         @DisplayName("converts gray-profiled frames for an APNG, which records only RGB profiles")
-        void grayApng() throws IOException, MediaException, InterruptedException {
+        void grayApng() throws Exception {
             var frame = SyntheticProfiles.wideGradient(12, 12);
             var gray = ColorProfile.grayGamma22();
             var file = animate(ImageFormat.PNG, ImageEncoderOptions.builder().colorProfile(gray).build(), frame);

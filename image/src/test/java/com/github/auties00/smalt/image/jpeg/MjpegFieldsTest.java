@@ -49,8 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MjpegFieldsTest {
     private static final JpegEncoderOptions OPTIONS = JpegEncoderOptions.ofQuality(90);
 
-    private static byte[] field(int width, int height, ChromaFormat format, int frame)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] field(int width, int height, ChromaFormat format, int frame) throws Exception {
         return JpegEncoder.encode(MotionJpegTesting.yuvPattern(width, height, format, frame),
                 OPTIONS.toBuilder().chromaFormat(format).build());
     }
@@ -119,7 +118,7 @@ class MjpegFieldsTest {
 
     @Test
     @DisplayName("find the second field through the AVI1 field size across padding that is not fill bytes")
-    void fieldSize() throws IOException, MediaException, InterruptedException {
+    void fieldSize() throws Exception {
         var a = field(32, 8, ChromaFormat.YUV420, 1);
         var b = field(32, 8, ChromaFormat.YUV420, 2);
         var padding = new byte[]{1, 2, 3, 4, 5};
@@ -305,7 +304,7 @@ class MjpegFieldsTest {
     class Damaged {
         @Test
         @DisplayName("raise nothing but MediaException")
-        void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void fuzz() throws Exception {
             var a = field(32, 16, ChromaFormat.YUV420, 1);
             var b = field(32, 16, ChromaFormat.YUV420, 2);
             var frames = List.of(MotionJpegTesting.concat(MotionJpegTesting.withAvi1(a, 1, a.length),

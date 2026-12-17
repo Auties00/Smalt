@@ -59,18 +59,17 @@ public class StillImageBenchmark {
     }
 
     @Benchmark
-    public byte[] webpLossy() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] webpLossy() throws Exception {
         return WebpEncoder.encode(picture, LOSSY);
     }
 
     @Benchmark
-    public byte[] webpLossless() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] webpLossless() throws Exception {
         return WebpEncoder.encode(picture, LOSSLESS);
     }
 
     @Benchmark
-    public byte[] pngEncode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    public byte[] pngEncode() throws Exception {
         return PngEncoder.encode(picture, pngOptions);
     }
 

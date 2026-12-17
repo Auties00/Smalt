@@ -94,9 +94,13 @@ public final class BmpEncoder {
      * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, BmpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, BmpEncoderOptions.defaults());
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            return encode(picture, BmpEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -105,12 +109,14 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the layout, compression, header, color profile and quantization settings
      * @return the complete file
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB or the largest Java array
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         var sink = MediaSink.memory();
         writer(picture, options).write(com.github.auties00.smalt.internal.io.Output.of(sink), true);
         return sink.toByteArray();
@@ -126,12 +132,14 @@ public final class BmpEncoder {
      * @param options the layout, compression, header, color profile and quantization settings
      * @param sink the output, written from its position; not closed
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture holds ink separations
      * @throws MediaException.CapacityExceeded if the file would exceed 4 GiB
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, BmpEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(sink, "sink");
         writer(picture, options).write(com.github.auties00.smalt.internal.io.Output.of(sink), false);
     }

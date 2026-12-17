@@ -75,8 +75,7 @@ class HeifDispatchTest {
     }
 
     /** An AVIF file of Smalt's AV1 encoder. */
-    private static byte[] avif(int seed) throws MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] avif(int seed) throws Exception {
         return AvifEncoder.encode(pattern(48, 32, seed), AvifEncoderOptions.lossy(70));
     }
 
@@ -149,7 +148,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "{0}")
         @ValueSource(strings = {"mif1", "miaf", "heic"})
         @DisplayName("decode in every entry point exactly as under the avif brand, and report AVIF")
-        void same(String brand) throws IOException, MediaException, InterruptedException {
+        void same(String brand) throws Exception {
             var avif = avif(1);
             var other = rebrand(avif, brand);
             assertEquals(ImageFormat.AVIF, Images.detect(MediaSource.of(other)).orElseThrow());
@@ -205,8 +204,7 @@ class HeifDispatchTest {
     @Nested
     @DisplayName("derived images mixing AV1 and JPEG inputs")
     class Derivations {
-        private static DecodedImage alone(boolean av1, int seed) throws IOException, MediaException,
-                InterruptedException {
+        private static DecodedImage alone(boolean av1, int seed) throws Exception {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             if (av1) {
                 return Av1Item.of(avif(seed)).alone();
@@ -225,7 +223,7 @@ class HeifDispatchTest {
         @ParameterizedTest(name = "AV1 input first: {0}")
         @ValueSource(booleans = {false, true})
         @DisplayName("an overlay reconstructs each input with the artifact of its coding, whichever decoder opens it")
-        void overlay(boolean av1First) throws IOException, MediaException, InterruptedException {
+        void overlay(boolean av1First) throws Exception {
             var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
             var av1 = Av1Item.of(avif(6));
             int first;
@@ -353,9 +351,7 @@ class HeifDispatchTest {
     @DisplayName("collections mixing AV1 and JPEG images")
     class Collections {
         private record Mixed(byte[] data, byte[] av1, int jpegSeed1, int jpegSeed2) {
-            static Mixed of(boolean av1Primary) throws IOException, MediaException.Malformed,
-                    MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            static Mixed of(boolean av1Primary) throws Exception {
                 var av1 = avif(3);
                 var builder = new HeifBuilder().brands("mif1", "mif1", "miaf");
                 int first;
@@ -416,7 +412,7 @@ class HeifDispatchTest {
 
         @Test
         @DisplayName("decode the AV1 view of a stereo pair through the HEIC decoder")
-        void stereoView() throws IOException, MediaException, InterruptedException {
+        void stereoView() throws Exception {
             var mixed = Mixed.of(false);
             assertSame(Av1Item.of(mixed.av1()).alone(),
                     HeicDecoder.decodeStereoView(MediaSource.of(mixed.data()), 0).orElseThrow());

@@ -76,8 +76,7 @@ class PngEncoderOptionsTest {
 
     @Test
     @DisplayName("encode without options and encode to a sink write the bytes of the defaults")
-    void entryPoints() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    void entryPoints() throws Exception {
         var picture = gradient();
         var expected = PngEncoder.encode(picture, PngEncoderOptions.defaults());
         assertArrayEquals(expected, PngEncoder.encode(picture));

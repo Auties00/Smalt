@@ -63,8 +63,7 @@ class ImageIoMetadataWriteTest {
         return image;
     }
 
-    static byte[] source() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    static byte[] source() throws Exception {
         var options = ImageEncoderOptions.lossless().toBuilder().colorProfile(ColorProfile.displayP3()).exif(exif(6))
                 .xmp(XMP).build();
         return Images.encode(BufferedImages.toPicture(pattern(40, 30)), ImageFormat.WEBP, options);
@@ -97,7 +96,7 @@ class ImageIoMetadataWriteTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"webp, true", "avif, true", "jxl, true", "smalt-tiff, false", "apng, false"})
     @DisplayName("a file read through ImageIO is written again with its ICC profile, EXIF block and XMP packet")
-    void readAndWrite(String format, boolean exif) throws IOException, MediaException, InterruptedException {
+    void readAndWrite(String format, boolean exif) throws Exception {
         var source = source();
         var expected = decode(source);
         var written = decode(write(format, readImage(source)));
@@ -202,7 +201,7 @@ class ImageIoMetadataWriteTest {
 
     @Test
     @DisplayName("writer metadata is filled through its native and standard trees and reset")
-    void filled() throws IOException, MediaException, InterruptedException {
+    void filled() throws Exception {
         var writer = ImageIO.getImageWritersByFormatName("webp").next();
         try {
             var image = pattern(16, 16);

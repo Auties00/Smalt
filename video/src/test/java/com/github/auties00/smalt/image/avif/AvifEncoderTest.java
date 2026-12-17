@@ -428,8 +428,7 @@ class AvifEncoderTest {
 
         @Test
         @DisplayName("a failure of the sink reaches the caller unchanged")
-        void sinkFailure() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void sinkFailure() throws Exception {
             var sink = MediaSink.of(new OutputStream() {
                 @Override
                 public void write(int b) {

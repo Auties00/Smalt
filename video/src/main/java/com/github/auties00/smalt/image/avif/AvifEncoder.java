@@ -74,8 +74,12 @@ public final class AvifEncoder {
      */
     public static byte[] encode(Picture picture)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, AvifEncoderOptions.defaults());
+                    InterruptedException {
+        try {
+            return encode(picture, AvifEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -88,6 +92,7 @@ public final class AvifEncoder {
      * @param picture the image to encode
      * @param options the encoder settings
      * @return the AVIF file
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
@@ -95,8 +100,8 @@ public final class AvifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, AvifEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -114,6 +119,7 @@ public final class AvifEncoder {
      * @param options the encoder settings
      * @param sink the output; not closed
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
@@ -121,8 +127,8 @@ public final class AvifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, AvifEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -138,6 +144,7 @@ public final class AvifEncoder {
      * @param auxiliaryImages the auxiliary images, in item order
      * @param options the encoder settings, of the auxiliary images too
      * @return the AVIF file
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
@@ -146,8 +153,8 @@ public final class AvifEncoder {
      */
     public static byte[] encode(Picture picture, List<AvifAuxiliaryPicture> auxiliaryImages,
                                 AvifEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(auxiliaryImages, "auxiliaryImages");
         Objects.requireNonNull(options, "options");
@@ -175,6 +182,7 @@ public final class AvifEncoder {
      * @param options the encoder settings of every picture
      * @return the AVIF file
      * @throws IllegalArgumentException if {@code pictures} is empty
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
@@ -182,8 +190,8 @@ public final class AvifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(List<? extends Picture> pictures, AvifEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(pictures, "pictures");
         Objects.requireNonNull(options, "options");
         if (pictures.isEmpty()) {
@@ -207,6 +215,7 @@ public final class AvifEncoder {
      * @param sink the output; not closed
      * @throws IllegalArgumentException if {@code pictures} is empty
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if a picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
@@ -214,8 +223,8 @@ public final class AvifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(List<? extends Picture> pictures, AvifEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(pictures, options));
     }
@@ -254,8 +263,12 @@ public final class AvifEncoder {
      */
     public static byte[] encode(Picture picture, GainMap gainMap)
             throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, gainMap, AvifEncoderOptions.defaults(), AvifEncoderOptions.defaults());
+                    InterruptedException {
+        try {
+            return encode(picture, gainMap, AvifEncoderOptions.defaults(), AvifEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -281,6 +294,7 @@ public final class AvifEncoder {
      * threads
      * @return the AVIF file
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
@@ -289,8 +303,8 @@ public final class AvifEncoder {
      */
     public static byte[] encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
                                 AvifEncoderOptions gainMapOptions)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -315,6 +329,7 @@ public final class AvifEncoder {
      * @param sink the output; not closed
      * @throws IllegalArgumentException if a metadata value is too large for a 32-bit fraction
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the picture's color description cannot be coded
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side, or the file
@@ -323,8 +338,8 @@ public final class AvifEncoder {
      */
     public static void encode(Picture picture, GainMap gainMap, AvifEncoderOptions options,
                               AvifEncoderOptions gainMapOptions, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, gainMap, options, gainMapOptions));
     }
@@ -344,11 +359,13 @@ public final class AvifEncoder {
      * @param sink the output, written from its position when the writer finishes; not closed
      * @return the writer, which the caller finishes and closes
      * @throws IllegalArgumentException if a dimension is not positive
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.LimitExceeded if the canvas exceeds the options' limits; the writer's {@code finish}
      * throws {@link MediaException.CapacityExceeded} when the file would exceed 2 GiB
      */
     public static AnimationWriter openAnimationWriter(int width, int height, AvifEncoderOptions options,
-                                                      MediaSink sink) throws MediaException.LimitExceeded {
+                                                      MediaSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         if (width < 1 || height < 1) {

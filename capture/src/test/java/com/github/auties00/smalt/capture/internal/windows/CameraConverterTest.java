@@ -341,7 +341,7 @@ class CameraConverterTest {
 
     @Test
     @DisplayName("raises only media exceptions for mutated and truncated Motion-JPEG frames")
-    void jpegMutations() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void jpegMutations() throws Exception {
         var rgba = random(6, 4 * 48 * 32);
         var jpeg = JpegEncoder.encode(RgbaPicture.of(48, 32, 4 * 48, rgba, false), JpegEncoderOptions.builder().quality(80).chromaFormat(ChromaFormat.YUV422).optimizeHuffman(false).build());
         var converter = new CameraConverter(type(CameraFormat.MJPG, 48, 32, ColorInfo.JPEG));

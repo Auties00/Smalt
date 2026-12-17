@@ -280,7 +280,7 @@ class WebpDifferentialTest {
 
     @Test
     @DisplayName("webpinfo finds no error in this module's still and animated output")
-    void webpinfo() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void webpinfo() throws Exception {
         var rgba = new byte[W * H * 4];
         new java.util.Random(1).nextBytes(rgba);
         var still = WebpEncoder.encode(RgbaPicture.of(W, H, W * 4, rgba, true), WebpEncoderOptions.lossless()

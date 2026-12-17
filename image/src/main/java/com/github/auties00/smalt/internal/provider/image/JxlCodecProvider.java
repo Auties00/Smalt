@@ -80,8 +80,8 @@ public final class JxlCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-                    InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         var prepared = EncodeMetadata.color(picture, options,
                 (profile, p) -> EncodeMetadata.describes(profile, EncodeMetadata.codedModel(p)));
         var builder = settings(options).toBuilder();
@@ -101,8 +101,9 @@ public final class JxlCodecProvider implements ImageCodecProvider {
 
     @Override
     public AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
-                                               MediaSink sink) throws MediaException.Unsupported.Feature,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded {
+                                               MediaSink sink)
+            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    MediaException.Unsupported.Feature {
         var color = EncodeMetadata.animationColor(options, true);
         var builder = settings(options).toBuilder().loopCount(options.loopCount())
                 .orientation(EncodeMetadata.displayOrientation(options));

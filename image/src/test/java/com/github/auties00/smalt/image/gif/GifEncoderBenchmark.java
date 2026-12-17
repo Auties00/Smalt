@@ -82,12 +82,12 @@ public class GifEncoderBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeStill() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encodeStill() throws Exception {
         return GifEncoder.encode(frames.getFirst(), options);
     }
 
     @Benchmark
-    public byte[] encodeAnimation() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encodeAnimation() throws Exception {
         var encoder = new GifAnimationEncoder(WIDTH, HEIGHT, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 7);
@@ -96,7 +96,7 @@ public class GifEncoderBenchmark {
     }
 
     @Benchmark
-    public byte[] encodeApng() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] encodeApng() throws Exception {
         var encoder = new ApngEncoder(WIDTH, HEIGHT);
         for (var frame : frames) {
             encoder.addFrame(frame, 1, 15);

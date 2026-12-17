@@ -99,7 +99,7 @@ class H264AuxiliaryAlphaTest {
 
     static List<Decoded> decode(List<byte[]> packets, H264DecoderOptions options, boolean checked) throws Exception {
         var frames = new ArrayList<Decoded>();
-        try (var decoder = new H264Decoder(H264ConformanceTest.track(), options)) {
+        try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(options))) {
             TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
             for (var payload : packets) {
                 var packet = new Packet(1, payload, Packet.NO_TIMESTAMP, Packet.NO_TIMESTAMP, 0, false);
@@ -359,7 +359,7 @@ class H264AuxiliaryAlphaTest {
             }
             var frames = new ArrayList<Decoded>();
             var beforeFlush = 0;
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.defaults())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(copy(frame, damaged));
                 for (var payload : packets) {
                     try {

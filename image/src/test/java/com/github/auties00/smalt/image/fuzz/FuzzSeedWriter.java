@@ -118,8 +118,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the BMP variants: small BMP Suite files and files built with BmpEncoder")
-    void bmpVariants() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void bmpVariants() throws Exception {
         // the public-domain BMP Suite images of a few kilobytes, none of which embeds an ICC profile
         var suite = new LinkedHashMap<String, byte[]>();
         try (var input = new ZipInputStream(Files.newInputStream(Conformance.vector("bmpsuite-2.8.zip")))) {
@@ -383,7 +382,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the JPEG XL, HEIF sequence and extended EXIF metadata layouts")
-    void extendedMetadata() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void extendedMetadata() throws Exception {
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-big-endian.tiff",
                 MetadataSeeds.extendedExif(ByteOrder.BIG_ENDIAN));
         write(ImageMetadataFuzzTest.class, "exif", "valid-extended-little-endian.tiff",
@@ -512,7 +511,7 @@ class FuzzSeedWriter {
 
     @Test
     @DisplayName("writes the seeds of the PNG ancillary chunks, 16-bit APNG frames and GIF plain text and aspect ratio")
-    void ancillaryChunks() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    void ancillaryChunks() throws Exception {
         var png = new ByteArrayOutputStream();
         png.writeBytes(new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
         pngChunk(png, "IHDR", new byte[]{0, 0, 0, 4, 0, 0, 0, 4, 8, 3, 0, 0, 0});

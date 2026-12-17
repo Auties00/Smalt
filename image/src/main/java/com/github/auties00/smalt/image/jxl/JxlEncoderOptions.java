@@ -204,7 +204,8 @@ public final class JxlEncoderOptions {
      *
      * <p>An RGB sRGB profile, and a high-dynamic-range PQ or HLG profile with BT.709, BT.2020 or Display P3
      * primaries, are written as enumerated JPEG XL color encodings; any other profile is embedded as an ICC
-     * profile.
+     * profile. Lossy coding converts the colors through an embedded profile, so it reports one whose data is
+     * damaged as {@link com.github.auties00.smalt.exception.MediaException.Malformed}.
      */
     public Optional<ColorProfile> colorProfile() {
         return Optional.ofNullable(colorProfile);

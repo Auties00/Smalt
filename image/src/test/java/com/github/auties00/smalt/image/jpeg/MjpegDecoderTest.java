@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @DisplayName("MjpegDecoder")
 class MjpegDecoderTest {
-    private static byte[] jpeg(ChromaFormat format) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] jpeg(ChromaFormat format) throws Exception {
         var picture = RgbaPicture.allocate(48, 32, false);
         var pixels = picture.pixels();
         for (var i = 0; i < pixels.length; i += 4) {
@@ -92,7 +92,7 @@ class MjpegDecoderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(ChromaFormat.class)
     @DisplayName("decodes a frame to the planes of the still decoder, also at an offset")
-    void sameAsStill(ChromaFormat format) throws IOException, MediaException, InterruptedException {
+    void sameAsStill(ChromaFormat format) throws Exception {
         var jpeg = jpeg(format);
         var still = (YuvPicture) JpegDecoder.decode(MediaSource.of(jpeg)).picture();
         var decoder = new MjpegDecoder();
@@ -266,8 +266,7 @@ class MjpegDecoderTest {
     }
 
     /** {@return a frame coded in a color space by Smalt's encoder} */
-    private static byte[] coded(JpegEncoderOptions.ColorSpace colorSpace, long seed) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    private static byte[] coded(JpegEncoderOptions.ColorSpace colorSpace, long seed) throws Exception {
         var picture = RgbaPicture.allocate(48, 32, false);
         var random = new java.util.Random(seed);
         var pixels = picture.pixels();
@@ -286,8 +285,7 @@ class MjpegDecoderTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = JpegEncoderOptions.ColorSpace.class, names = {"RGB", "CMYK", "YCCK"})
     @DisplayName("decodes RGB, CMYK and YCCK frames to the RGBA the still decoder gives")
-    void colorSpaces(JpegEncoderOptions.ColorSpace colorSpace) throws IOException, MediaException,
-            InterruptedException {
+    void colorSpaces(JpegEncoderOptions.ColorSpace colorSpace) throws Exception {
         var jpeg = coded(colorSpace, colorSpace.ordinal());
         var still = assertInstanceOf(RgbaPicture.class, JpegDecoder.decode(MediaSource.of(jpeg)).picture());
         var frame = assertInstanceOf(RgbaPicture.class, new MjpegDecoder().decodeFrame(jpeg, 0, jpeg.length));
@@ -356,7 +354,7 @@ class MjpegDecoderTest {
 
     @Test
     @DisplayName("rejects other codecs, corrupt frames and frames over the limits")
-    void rejects() throws MediaException, InterruptedException {
+    void rejects() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> new MjpegDecoder(track(Codec.VP8)));
         var jpeg = jpeg(ChromaFormat.YUV420);
         var decoder = new MjpegDecoder();

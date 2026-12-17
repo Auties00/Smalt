@@ -137,7 +137,7 @@ class RealtimeEncoderTest {
                 assertArrayEquals(reconstructions.get(i), Arrays.copyOfRange(decoded, i * size, (i + 1) * size),
                         "ffmpeg frame " + i);
             }
-            try (var decoder = new H264Decoder(ANNEX_B, H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(ANNEX_B, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var i = 0; i < units.size(); i++) {
                     var index = i;
                     var out = new int[1];

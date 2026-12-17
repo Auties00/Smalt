@@ -126,8 +126,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("an explicit quality maps to the same bytes as the registry's quality")
-        void quality() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded, InterruptedException {
+        void quality() throws Exception {
             var image = image(false);
             var data = write(image, param -> {
                 param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -139,8 +138,7 @@ class ImageIoRoundTripTest {
 
         @Test
         @DisplayName("ImageIO.write uses the encoder's defaults")
-        void defaults(@TempDir Path directory) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void defaults(@TempDir Path directory) throws Exception {
             var image = image(true);
             var file = directory.resolve("out.webp");
             assertTrue(ImageIO.write(image, "webp", file.toFile()));
@@ -184,8 +182,7 @@ class ImageIoRoundTripTest {
     class JxlWriter {
         @Test
         @DisplayName("ImageIO.write writes lossless and lossy files that read back")
-        void roundTrip(@TempDir Path directory) throws IOException, MediaException.Unsupported,
-                MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        void roundTrip(@TempDir Path directory) throws Exception {
             var image = image(true);
             var writer = ImageIO.getImageWritersByFormatName("jxl").next();
             var param = writer.getDefaultWriteParam();

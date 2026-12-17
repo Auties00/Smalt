@@ -49,9 +49,13 @@ public final class GifEncoder {
      * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GifEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, GifEncoderOptions.defaults());
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            return encode(picture, GifEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -63,6 +67,7 @@ public final class GifEncoder {
      * @param options the palette, dithering, transparency and lossless settings
      * @param sink the output, written from its position; not closed
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if lossless coding is requested and the picture cannot be
      * coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
@@ -70,7 +75,8 @@ public final class GifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, GifEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -87,6 +93,7 @@ public final class GifEncoder {
      * @param picture the pixels to encode
      * @param options the palette, dithering, transparency and lossless settings
      * @return the complete GIF datastream
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if lossless coding is requested and the picture has
      * translucent pixels or too many colors
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the picture has more than
@@ -94,7 +101,8 @@ public final class GifEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GifEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         var rgba = picture instanceof RgbaPicture direct ? direct : ImageOps.toRgba(picture);

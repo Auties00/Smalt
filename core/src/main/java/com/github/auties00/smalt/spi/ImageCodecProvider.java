@@ -281,6 +281,7 @@ public interface ImageCodecProvider {
      * @return the complete image
      * @throws IllegalArgumentException if the color profile does not describe the picture, or the EXIF
      * block exceeds what the format stores
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format or an array
@@ -288,8 +289,8 @@ public interface ImageCodecProvider {
      * @throws InterruptedException if the thread is interrupted
      */
     default byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
-            InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no format");
     }
 
@@ -309,14 +310,15 @@ public interface ImageCodecProvider {
      * @throws IllegalArgumentException if the color profile does not describe the picture, or the EXIF
      * block exceeds what the format stores
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format cannot honor the options (lossless JPEG)
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits of the format's encoder
      * @throws MediaException.CapacityExceeded if the picture or the file exceeds what the format stores
      * @throws InterruptedException if the thread is interrupted
      */
     default void encode(Picture picture, ImageFormat format, ImageEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         var bytes = encode(picture, format, options);
         sink.write(bytes, 0, bytes.length);
@@ -355,6 +357,7 @@ public interface ImageCodecProvider {
      * @return the writer, which the caller finishes and closes
      * @throws IllegalArgumentException if a dimension is not positive, the loop count
      * exceeds what the format stores or the EXIF block exceeds what the format stores
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the format cannot honor the options, an orientation
      * it cannot record included
      * @throws MediaException.LimitExceeded if the canvas exceeds the default limits of the format's encoder
@@ -362,7 +365,8 @@ public interface ImageCodecProvider {
      */
     default AnimationWriter openAnimationWriter(ImageFormat format, int width, int height, ImageEncoderOptions options,
                                                 MediaSink sink)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded {
         throw new UnsupportedOperationException(getClass().getName() + " encodes no animation format");
     }
 

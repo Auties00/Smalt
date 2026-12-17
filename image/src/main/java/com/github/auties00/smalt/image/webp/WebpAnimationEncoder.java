@@ -104,10 +104,12 @@ public final class WebpAnimationEncoder {
      * @param sink the output; not closed
      * @return the writer
      * @throws IllegalArgumentException if a dimension is not positive
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.CapacityExceeded if a dimension exceeds 16383
      */
     public static AnimationWriter openAnimationWriter(int width, int height, WebpAnimationEncoderOptions options,
-                                                      MediaSink sink) throws MediaException.CapacityExceeded {
+                                                      MediaSink sink)
+            throws MediaException.Malformed, MediaException.CapacityExceeded {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(sink, "sink");
         return new WebpAnimationWriter(new WebpAnimationEncoder(width, height, options), width, height, sink);
@@ -161,12 +163,14 @@ public final class WebpAnimationEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size or the
      * duration is out of range
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a coded frame exceeds the partition sizes the VP8 bitstream addresses
      * @throws InterruptedException if the thread is interrupted
      */
-    public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded, InterruptedException {
+    public void addFrame(RgbaPicture frame, int durationMillis)
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -198,13 +202,15 @@ public final class WebpAnimationEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size, the
      * duration is negative, or the delay exceeds 16777215 milliseconds
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the frame holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array, or a coded
      * frame exceeds the partition sizes the VP8 bitstream addresses
      * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -222,10 +228,12 @@ public final class WebpAnimationEncoder {
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      * @throws InterruptedException if the thread is interrupted
      */
-    public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
+    public void finish(MediaSink sink)
+            throws IOException, MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(complete());
         finished = true;
@@ -239,10 +247,11 @@ public final class WebpAnimationEncoder {
      *
      * @return the WebP file
      * @throws IllegalStateException if no frame was added or the encoder is already finished
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
      * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.CapacityExceeded, InterruptedException {
+    public byte[] finish() throws MediaException.Malformed, MediaException.CapacityExceeded, InterruptedException {
         var file = complete();
         finished = true;
         return file;

@@ -87,9 +87,13 @@ public final class WebpEncoder {
      * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, WebpEncoderOptions)
      */
-    public static byte[] encode(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
-        return encode(picture, WebpEncoderOptions.defaults());
+    public static byte[] encode(Picture picture)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        try {
+            return encode(picture, WebpEncoderOptions.defaults());
+        } catch (MediaException.Malformed exception) {
+            throw new AssertionError("the default options carry no color profile", exception);
+        }
     }
 
     /**
@@ -101,13 +105,15 @@ public final class WebpEncoder {
      * @param options the encoder settings
      * @param sink the output, written from its position and not closed
      * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, WebpEncoderOptions options, MediaSink sink)
-            throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(sink, "sink");
         sink.write(encode(picture, options));
     }
@@ -128,13 +134,15 @@ public final class WebpEncoder {
      * @param picture the picture, at most 16383 pixels per side
      * @param options the encoder settings
      * @return the WebP file
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      * @throws MediaException.Unsupported if the image is lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a side exceeds 16383 pixels or the file would exceed the RIFF size
      * limit
      * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, WebpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
+                    InterruptedException {
         try (var _ = ParallelBands.operation()) {
             Objects.requireNonNull(picture, "picture");
             Objects.requireNonNull(options, "options");

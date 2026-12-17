@@ -39,18 +39,18 @@ public class JpegEncodeBenchmark {
     }
 
     @Benchmark
-    public byte[] rgbaOptimized() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] rgbaOptimized() throws Exception {
         return JpegEncoder.encode(rgba, JpegEncoderOptions.ofQuality(92));
     }
 
     @Benchmark
-    public byte[] rgbaStandard() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] rgbaStandard() throws Exception {
         return JpegEncoder.encode(rgba, JpegEncoderOptions.builder().quality(92).chromaFormat(ChromaFormat.YUV420)
                 .optimizeHuffman(false).build());
     }
 
     @Benchmark
-    public byte[] yuvOptimized() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    public byte[] yuvOptimized() throws Exception {
         return JpegEncoder.encode(yuv, JpegEncoderOptions.ofQuality(92));
     }
 }

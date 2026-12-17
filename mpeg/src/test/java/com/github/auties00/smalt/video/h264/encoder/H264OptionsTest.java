@@ -236,7 +236,7 @@ class H264OptionsTest {
             var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).width(32)
                     .height(32).build();
             try (var encoder = new H264Encoder(32, 32, H264EncoderOptions.forRealtime());
-                 var decoder = new H264Decoder(track, H264DecoderOptions.forRealtime())) {
+                 var decoder = new H264Decoder(track, TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 assertEquals(H264DecoderOptions.forRealtime(), decoder.options());
                 var frames = new int[1];
                 for (var i = 0; i < 3; i++) {

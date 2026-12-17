@@ -43,7 +43,7 @@ class ParallelScanTest {
         return picture;
     }
 
-    static Stream<Arguments> streams() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    static Stream<Arguments> streams() throws Exception {
         var cases = Stream.<Arguments>builder();
         var formats = new ChromaFormat[]{ChromaFormat.YUV420, ChromaFormat.YUV422, ChromaFormat.YUV444, ChromaFormat.MONOCHROME};
         for (var f = 0; f < formats.length; f++) {

@@ -48,8 +48,7 @@ class WebpEncoderThreadingTest {
 
     @Test
     @DisplayName("writes cwebp's bytes for the soak picture")
-    void cwebp() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
+    void cwebp() throws Exception {
         var picture = picture();
         WebpEncoderModesTest.assertSameAsCwebp("soak", WebpEncoderModesTest.png("threading-soak", picture), picture,
                 "-q 75", OPTIONS);

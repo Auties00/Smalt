@@ -275,7 +275,7 @@ class HeicEncoderExtensionsTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(HeicCodec.class)
         @DisplayName("a 12-bit 4:2:2 animation plays every frame as ffmpeg decodes its track")
-        void animation(HeicCodec codec) throws IOException, MediaException, InterruptedException {
+        void animation(HeicCodec codec) throws Exception {
             Oracle.assume(Oracle.Tool.FFMPEG);
             var options = fast().codec(codec).bitDepth(12).chromaFormat(ChromaFormat.YUV422).build();
             var bytes = HeicSequenceEncoderTest.animation(48, 32, options, HeicSequenceEncoderTest.constant(6, 40_000),
@@ -324,7 +324,7 @@ class HeicEncoderExtensionsTest {
 
         @Test
         @DisplayName("an AVC animation with alpha plays back, its avc1 tracks announced by the avcs brand")
-        void animation() throws IOException, MediaException, InterruptedException {
+        void animation() throws Exception {
             var options = fast().codec(HeicCodec.AVC).build();
             var bytes = HeicSequenceEncoderTest.animation(40, 30, options, HeicSequenceEncoderTest.constant(5, 50_000),
                     2);

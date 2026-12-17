@@ -362,7 +362,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("an animation of one distinct frame is a still image")
-        void collapses() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void collapses() throws Exception {
             var frame = picture(3, 3, palettePattern(3, 3, 2, false, 5), false);
             var encoder = new GifAnimationEncoder(3, 3);
             encoder.addFrame(frame, 10);
@@ -432,7 +432,7 @@ class GifEncoderTest {
 
         @Test
         @DisplayName("misuse is rejected")
-        void misuse() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        void misuse() throws Exception {
             var encoder = new GifAnimationEncoder(2, 2);
             assertThrows(IllegalStateException.class, encoder::finish);
             assertThrows(IllegalArgumentException.class, () -> encoder.addFrame(RgbaPicture.allocate(3, 2, false), 1));

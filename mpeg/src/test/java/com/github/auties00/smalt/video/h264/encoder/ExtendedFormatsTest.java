@@ -129,7 +129,7 @@ class ExtendedFormatsTest {
     /** Decodes packets with Smalt at their own depth, returning each frame's planes. */
     static List<short[][]> decodeSmalt(List<Packet> packets) throws Exception {
         var frames = new ArrayList<short[][]>();
-        try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true).build())) {
+        try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.builder().highBitDepth(true).build()))) {
             for (var packet : packets) {
                 TolerantDecoding.decode(decoder, packet.withTrackId(1),
                         (frame, damaged) -> frames.add(planes(frame.picture())));
@@ -397,7 +397,7 @@ class ExtendedFormatsTest {
                 Codecs.encode(encoder, new VideoFrame(rgba, 0, 3000, false), packets::add);
             }
             var frames = new ArrayList<VideoFrame>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.defaults())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.defaults()))) {
                 TolerantDecoding.decode(decoder, packets.getFirst().withTrackId(1),
                         (frame, damaged) -> frames.add(frame));
                 TolerantDecoding.finish(decoder, (frame, damaged) -> frames.add(frame));
@@ -943,7 +943,7 @@ class ExtendedFormatsTest {
             // the decoder reuses its pictures' buffers, so each frame is copied before the next decode
             var planes = new ArrayList<short[][]>();
             var sizes = new ArrayList<int[]>();
-            try (var decoder = new H264Decoder(TRACK, H264DecoderOptions.builder().highBitDepth(true).build())) {
+            try (var decoder = new H264Decoder(TRACK, TolerantDecoding.tolerant(H264DecoderOptions.builder().highBitDepth(true).build()))) {
                 for (var packet : run.packets()) {
                     TolerantDecoding.decode(decoder, packet.withTrackId(1), (frame, damaged) -> {
                         planes.add(planes(frame.picture()));
@@ -1011,7 +1011,7 @@ class ExtendedFormatsTest {
                     sink.toByteArray());
             Oracle.assertDecodesCleanly(file);
             var smalt = new ArrayList<short[][]>();
-            try (var decoder = new H264Decoder(track, H264DecoderOptions.builder().highBitDepth(true).build())) {
+            try (var decoder = new H264Decoder(track, TolerantDecoding.tolerant(H264DecoderOptions.builder().highBitDepth(true).build()))) {
                 for (var packet : packets) {
                     TolerantDecoding.decode(decoder, packet.withTrackId(1),
                             (frame, damaged) -> smalt.add(planes(frame.picture())));

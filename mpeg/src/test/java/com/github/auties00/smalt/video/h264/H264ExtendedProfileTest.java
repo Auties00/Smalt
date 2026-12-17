@@ -146,7 +146,7 @@ class H264ExtendedProfileTest {
         var result = new ArrayList<Reported>();
         TolerantDecoding.Sink sink = (frame, damaged) -> result.add(
                 new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
-        try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
+        try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(1).build()))) {
             for (var packet : packets) {
                 TolerantDecoding.decode(decoder, packet, sink);
             }
@@ -246,7 +246,7 @@ class H264ExtendedProfileTest {
             var frames = new ArrayList<Reported>();
             TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                     new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.forRealtime())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.forRealtime()))) {
                 for (var unit : units(name)) {
                     TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(unit)), sink);
                 }
@@ -332,7 +332,7 @@ class H264ExtendedProfileTest {
             TolerantDecoding.Sink sink = (frame, damaged) -> frames.add(
                     new Reported(md5(H264TestStreams.serialize((YuvPicture) frame.picture())), damaged));
             try (var decoder = new H264Decoder(H264ConformanceTest.track(),
-                    H264DecoderOptions.builder().threads(threads).build())) {
+                    TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))) {
                 for (var packet : annexBUnits(repeated)) {
                     TolerantDecoding.decode(decoder, packet, sink);
                 }
@@ -603,7 +603,7 @@ class H264ExtendedProfileTest {
                 frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                 damage.add(damaged);
             };
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(1).build()))) {
                 TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(List.of(sps(), pps(), idr()))), sink);
                 TolerantDecoding.decode(decoder, packet(H264TestStreams.annexB(pUnit)), sink);
                 TolerantDecoding.finish(decoder, sink);
@@ -658,7 +658,7 @@ class H264ExtendedProfileTest {
             var frames = new ArrayList<byte[]>();
             var damage = new ArrayList<Boolean>();
             boolean keyframeNeeded;
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(threads).build())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(threads).build()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> {
                     frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                     damage.add(damaged);
@@ -692,7 +692,7 @@ class H264ExtendedProfileTest {
             var frames = new ArrayList<byte[]>();
             var damage = new ArrayList<Boolean>();
             boolean keyframeNeeded;
-            try (var decoder = new H264Decoder(H264ConformanceTest.track(), H264DecoderOptions.builder().threads(1).build())) {
+            try (var decoder = new H264Decoder(H264ConformanceTest.track(), TolerantDecoding.tolerant(H264DecoderOptions.builder().threads(1).build()))) {
                 TolerantDecoding.Sink sink = (frame, damaged) -> {
                     frames.add(H264TestStreams.serialize((YuvPicture) frame.picture()));
                     damage.add(damaged);

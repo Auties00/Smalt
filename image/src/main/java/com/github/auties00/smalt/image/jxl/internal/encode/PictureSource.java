@@ -362,9 +362,11 @@ public final class PictureSource {
      * @param s the source, with an ICC profile
      * @param profile the embedded color profile of the source
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
+     * @throws MediaException.Malformed if the color profile of the options is damaged
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
+            throws MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                    InterruptedException {
         var target = ColorProfile.rgb(new com.github.auties00.smalt.image.Chromaticity(0.708, 0.292),
                 new com.github.auties00.smalt.image.Chromaticity(0.170, 0.797),
                 new com.github.auties00.smalt.image.Chromaticity(0.131, 0.046),

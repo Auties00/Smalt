@@ -68,8 +68,7 @@ class SmaltImageMetadataTest {
 
     @Test
     @DisplayName("the reader reports the density a TIFF page records")
-    void readerDensity() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
-            InterruptedException {
+    void readerDensity() throws Exception {
         var tiff = TiffEncoder.encode(RgbaPicture.allocate(8, 4, false), TiffEncoderOptions.builder()
                 .density(PixelDensity.ofDotsPerInch(254, 127)).build());
         var reader = ImageIO.getImageReadersByFormatName(SmaltImageIo.TIFF).next();

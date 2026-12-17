@@ -787,7 +787,7 @@ class JpegGainMapTest {
     }
 
     /** A gray JPEG file whose samples rise from 0 to 255 left to right. */
-    static byte[] grayJpeg(int width, int height) throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+    static byte[] grayJpeg(int width, int height) throws Exception {
         var luma = new byte[width * height];
         for (var i = 0; i < luma.length; i++) {
             luma[i] = (byte) (i % width * 255 / (width - 1));
@@ -848,7 +848,7 @@ class JpegGainMapTest {
     class MultiPicture {
         @Test
         @DisplayName("lists thumbnails, stereo views, panorama frames and others by their type code")
-        void types() throws IOException, MediaException, InterruptedException {
+        void types() throws Exception {
             var file = mpo(new byte[][]{JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(32, 24)),
                     JpegEncoder.encode(sdr(64, 48)), JpegEncoder.encode(sdr(40, 30)), grayJpeg(16, 8)},
                     // a representative primary image, a dependent thumbnail, then stereo, panorama and undefined
@@ -879,7 +879,7 @@ class JpegGainMapTest {
 
         @Test
         @DisplayName("converts an Apple gain map with the headroom of the primary image's maker note")
-        void apple() throws IOException, MediaException, InterruptedException {
+        void apple() throws Exception {
             var gainMapXmp = ("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF"
                     + " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\""
                     + " xmlns:HDRGainMap=\"http://ns.apple.com/HDRGainMap/1.0/\" HDRGainMap:HDRGainMapVersion=\"65536\"/>"

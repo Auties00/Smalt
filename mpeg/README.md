@@ -187,7 +187,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - Frame side data from SEI: frame packing, display orientation, captions, ambient viewing environment, content colour
   volume, sample aspect ratio and 360-degree (omnidirectional) video messages, HDR10+ (SMPTE ST 2094-40), active
   format description and bar data, pan-scan rectangles, and the time codes of picture timing messages.
-- `VideoFrame.damaged()` marks damaged frames, `decodeTolerant` reports corrupt data in no other way, and `keyframeNeeded()` tells you when to ask for a key frame.
+- `VideoFrame.damaged()` marks damaged frames, a decoder with `H264DecoderOptions.tolerant()` reports corrupt data in no other way, `decodeIncomplete` takes what arrived of a packet with lost parts, and `keyframeNeeded()` tells you when to ask for a key frame.
 - `forRealtime()` outputs each frame before the decode call returns.
 - `H264StreamInfo.probe` reads profile, level, size, depth and color from `avcC` or Annex B bytes.
 
