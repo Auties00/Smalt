@@ -158,7 +158,7 @@ class OpusOptionsTest {
 
         @Test
         @DisplayName("the SILK-only application rejects packets shorter than 10 ms, at build and per frame")
-        void restrictedSilkFrames() {
+        void restrictedSilkFrames() throws InterruptedException {
             var silk = OpusEncoderOptions.builder().format(16_000, 1).application(OpusApplication.RESTRICTED_SILK);
             assertThrows(IllegalArgumentException.class, () -> silk.frameDurationMicros(5_000).build());
             var options = silk.frameDurationMicros(10_000).build();

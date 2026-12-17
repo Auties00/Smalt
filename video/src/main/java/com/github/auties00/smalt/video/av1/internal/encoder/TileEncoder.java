@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.av1.internal.Av1Block;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
 import com.github.auties00.smalt.video.av1.internal.Cdf;
@@ -347,7 +348,7 @@ final class TileEncoder {
      * @param tileCol the tile column
      * @return the number of coded bytes, left in {@link RangeEncoder#buffer()}
      */
-    int encode(int tileRow, int tileCol) {
+    int encode(int tileRow, int tileCol) throws InterruptedException {
         bind(tileRow, tileCol, true);
         resetCounts();
         var f = frame.f;
@@ -427,7 +428,8 @@ final class TileEncoder {
      * @param above the wavefront index of the row above in the same tile, or {@code -1} when
      * this row is the tile's first
      */
-    void encodeRow(int sby, SbRowWavefront wavefront, int unit, int above) throws SbRowWavefront.Aborted {
+    void encodeRow(int sby, SbRowWavefront wavefront, int unit, int above)
+            throws SbRowWavefront.Aborted, InterruptedException {
         var f = frame.f;
         var hdr = f.frameHdr;
         var colSbStart = hdr.colStartSb[tileCol];
@@ -444,6 +446,7 @@ final class TileEncoder {
         t.lfMaskIdx = sb128y * f.sb128w + colSb128Start;
         var sbIndex = 0;
         for (t.bx = ts.colStart; t.bx < ts.colEnd; t.bx += f.sbStep, sbIndex++) {
+            ParallelBands.checkStop();
             if (wavefront != null && above >= 0) {
                 wavefront.await(above, Math.min(sbIndex + 2, sbCount));
             }

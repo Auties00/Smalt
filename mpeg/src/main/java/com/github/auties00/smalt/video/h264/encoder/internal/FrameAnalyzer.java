@@ -76,6 +76,11 @@ final class FrameAnalyzer {
     private boolean hasPrevious;
 
     /**
+     * What {@link #hasPrevious} was before the last {@link #start}.
+     */
+    private boolean hadPrevious;
+
+    /**
      * Whether the analysis in progress runs the inter search.
      */
     private boolean doInter;
@@ -100,7 +105,12 @@ final class FrameAnalyzer {
      * The half-resolution vector of each macroblock, packed as by
      * {@link MotionPredictor#pack(int, int)} in half-resolution full samples.
      */
-    final int[] vectors;
+    int[] vectors;
+
+    /**
+     * The vectors of the previous picture, the starting points of the search.
+     */
+    private int[] previousVectors;
 
     /**
      * The luma activity of each macroblock: the AC energy of its four 8x8 blocks (the sum of
@@ -157,6 +167,7 @@ final class FrameAnalyzer {
         this.intraCost = new int[count];
         this.interCost = new int[count];
         this.vectors = new int[count];
+        this.previousVectors = new int[count];
         this.activity = new int[count];
         this.brightness = new int[count];
     }
@@ -179,9 +190,8 @@ final class FrameAnalyzer {
      * quantization reads
      */
     void start(boolean searchInter, boolean measureActivity) {
-        var swap = previous;
-        previous = current;
-        current = swap;
+        swap();
+        hadPrevious = hasPrevious;
         doInter = searchInter && hasPrevious;
         doActivity = measureActivity;
     }
@@ -265,6 +275,24 @@ final class FrameAnalyzer {
     }
 
     /**
+     * Takes back the last {@link #start}, whether {@link #finish} followed it or not: the next picture is compared with
+     * the one before it again.
+     */
+    void undo() {
+        swap();
+        hasPrevious = hadPrevious;
+    }
+
+    private void swap() {
+        var picture = previous;
+        previous = current;
+        current = picture;
+        var motion = previousVectors;
+        previousVectors = vectors;
+        vectors = motion;
+    }
+
+    /**
      * Returns the intra cost of one half-resolution block.
      *
      * @param offset the index of the block's top-left sample
@@ -327,7 +355,7 @@ final class FrameAnalyzer {
                 bestY = MotionPredictor.y(v);
             }
         }
-        var previousVector = vectors[index];
+        var previousVector = previousVectors[index];
         var sadPrevious = sadAt(offset, mbX, mbY, MotionPredictor.x(previousVector), MotionPredictor.y(previousVector));
         if (sadPrevious < bestSad) {
             bestSad = sadPrevious;

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.av1.internal.encoder;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.av1.internal.Cdf;
 import com.github.auties00.smalt.video.av1.internal.EncoderBridge;
 import com.github.auties00.smalt.video.av1.internal.FrameContext;
@@ -384,7 +385,7 @@ final class RestorationSearch {
      * Searches the restoration of every plane, records it in the frame header and context and
      * restores the reconstruction.
      */
-    void pick() {
+    void pick() throws InterruptedException {
         // TODO: search the restoration units of a plane in parallel; units only depend on their
         // references, which can be costed in coding order afterwards.
         var hdr = f.frameHdr;
@@ -448,6 +449,7 @@ final class RestorationSearch {
             var task = new TaskContext();
             task.f = f;
             for (var sby = 0; sby < f.sbh; sby++) {
+                ParallelBands.checkStop();
                 EncoderBridge.lrSbrow(task, f, sby);
             }
         }
@@ -485,7 +487,7 @@ final class RestorationSearch {
      * @param size the unit size in the plane's samples
      * @return the frame-level type, the unit parameters and the cost
      */
-    private PlaneResult searchPlane(int p, int size) {
+    private PlaneResult searchPlane(int p, int size) throws InterruptedException {
         var ss = subsampling(p);
         var w = planeWidth(p);
         var hgt = planeHeight(p);
@@ -544,6 +546,7 @@ final class RestorationSearch {
                             continue;
                         }
                         var u = units[(yPlane / size) * cols + xPlane / size];
+                        ParallelBands.checkStop();
                         searchUnit(p, u, totalSse, totalBits, refWiener, refSgr, refSwitch, bitsWiener, bitsSgr,
                                 bitsSwitch);
                     }

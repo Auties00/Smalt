@@ -9,6 +9,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -234,9 +235,11 @@ public final class AmrDecoder implements AudioDecoder {
      * {@link #finish()}.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         checkOpen();
         output.requireDrained();
@@ -256,9 +259,11 @@ public final class AmrDecoder implements AudioDecoder {
      * @throws IllegalStateException if the decoder is closed
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         checkOpen();
         if (!output.take()) {
             return null;
@@ -342,9 +347,11 @@ public final class AmrDecoder implements AudioDecoder {
      *
      * @throws IllegalArgumentException if {@code samples} is not positive
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         checkOpen();
         output.requireDrained();
@@ -374,9 +381,11 @@ public final class AmrDecoder implements AudioDecoder {
      * <p>No block is ever held back, so this makes none due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         checkOpen();
         output.requireDrained();
         output.open();

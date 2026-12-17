@@ -127,23 +127,26 @@ final class DolbyVisionComposer {
      * @param cb receives the first chroma plane, one row of the chroma width after another
      * @param cr receives the second chroma plane
      * @param threads the decoder's thread count, 1 keeping the work on the calling thread
+     * @throws InterruptedException if the thread is interrupted; each row is a unit of work
      */
-    void compose(Yuv16Picture base, short[] y, short[] cb, short[] cr, int threads) {
+    void compose(Yuv16Picture base, short[] y, short[] cb, short[] cr, int threads) throws InterruptedException {
         var width = base.width();
         var height = base.height();
         var lumaBands = threads == 1 ? 1 : ParallelBands.bands(height, (long) width * height);
-        ParallelBands.run(lumaBands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(lumaBands, band -> {
             var end = ParallelBands.start(band + 1, lumaBands, height);
             for (var row = ParallelBands.start(band, lumaBands, height); row < end; row++) {
+                ParallelBands.checkStop();
                 lumaRow(base, row, y);
             }
         });
         var chromaHeight = base.chromaHeight();
         var work = (long) base.chromaWidth() * chromaHeight * (anyRegression ? 2 * MMR_WORK : 2);
         var chromaBands = threads == 1 ? 1 : ParallelBands.bands(chromaHeight, work);
-        ParallelBands.run(chromaBands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(chromaBands, band -> {
             var end = ParallelBands.start(band + 1, chromaBands, chromaHeight);
             for (var row = ParallelBands.start(band, chromaBands, chromaHeight); row < end; row++) {
+                ParallelBands.checkStop();
                 chromaRow(base, row, cb, cr);
             }
         });

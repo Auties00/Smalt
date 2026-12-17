@@ -39,8 +39,8 @@ import java.util.function.Function;
  * Fuzz targets of the subtitle readers: the cues of any file ({@link Subtitles#read}: SubRip, WebVTT, SSA, ASS,
  * TTML, SAMI, LRC, MicroDVD and the subtitle tracks of MP4 and Matroska files), the packets of every text subtitle
  * codec and of TTML ({@link SubtitleDecoder}, in its own markup and converted to each other), the markup
- * converters ({@link Subtitles#convertText}), the bitmap subtitle packets ({@link BitmapSubtitleDecoder}) and files
- * ({@link Subtitles#readBitmaps}), the caption packets of teletext, CEA-608 and CEA-708 ({@link SubtitleDecoder}
+ * converters ({@link Subtitles#convertText}), the TTML image documents ({@link BitmapSubtitleDecoder}) and the files
+ * holding them ({@link Subtitles#readBitmaps}), the caption packets of teletext, CEA-608 and CEA-708 ({@link SubtitleDecoder}
  * with a service chosen by the options byte), the closed captions of video packets ({@link CaptionExtractor}), the
  * ancillary data and vertical interval elements of MXF files ({@link AncillaryData}, SMPTE ST 436-1) and their
  * captions, and TTML documents, with or without the images that follow them, muxed into MP4 and fragmented MP4 files
@@ -51,7 +51,7 @@ class SubtitleFuzzTest {
     private static final Codec[] CODECS = {Codec.SUBRIP, Codec.WEBVTT, Codec.MOV_TEXT, Codec.ASS, Codec.TTML};
 
     /** The codecs of the bitmap target, chosen by the options byte modulo their count. */
-    private static final Codec[] BITMAPS = {Codec.SCTE27_SUBTITLE};
+    private static final Codec[] BITMAPS = {Codec.TTML};
 
     /** The codecs of the caption target, chosen by the options byte modulo their count. */
     private static final Codec[] CAPTIONS = {Codec.CEA_608, Codec.CEA_708};

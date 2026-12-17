@@ -53,7 +53,7 @@ public final class FirstPassAnalyzer {
      * @param out receives {@link #VALUES} values from {@code offset}
      * @param offset the index of the first value
      */
-    public void analyze(Picture picture, int threads, double[] out, int offset) {
+    public void analyze(Picture picture, int threads, double[] out, int offset) throws InterruptedException {
         var luma = FirstPass.luma(picture);
         write(FirstPass.measure(luma, last, second, width, height, threads), out, offset);
         second = last;

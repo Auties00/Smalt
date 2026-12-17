@@ -81,8 +81,10 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads) throws MediaException {
+    CodedFrame decodeItem(List<byte[]> configurations, List<byte[]> payloads)
+            throws MediaException, InterruptedException {
         CodedFrame last = null;
         decodingItem = true;
         open();
@@ -141,8 +143,9 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * parameter sets
      * @throws MediaException.Malformed if the record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    abstract void configure(byte[] record) throws MediaException ;
+    abstract void configure(byte[] record) throws MediaException, InterruptedException ;
 
     /**
      * Decodes one payload of length-prefixed NAL units as one access unit.
@@ -153,13 +156,14 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @throws MediaException.Malformed if a length prefix runs past the payload or a NAL unit is
      * corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    abstract void feed(byte[] data, long pts, long duration) throws MediaException ;
+    abstract void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException ;
 
     /**
      * Makes every picture still waiting in the engine due.
      */
-    abstract void flush() throws MediaException ;
+    abstract void flush() throws MediaException, InterruptedException ;
 
     /**
      * Discards the decoding state, waiting for the pictures in flight.
@@ -173,8 +177,10 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
      * @param consumer receives each NAL unit as an array, an offset and a length
      * @throws MediaException.Malformed if a length prefix runs past the payload
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted while a unit is decoded
      */
-    final void forEachNal(byte[] data, NalUnits.Sink consumer) throws MediaException {
+    final void forEachNal(byte[] data, NalUnits.Sink<InterruptedException> consumer)
+            throws MediaException, InterruptedException {
         var broken = NalUnits.forEachLengthPrefixed(data, lengthSize, consumer);
         if (broken < data.length) {
             if (broken + lengthSize > data.length) {

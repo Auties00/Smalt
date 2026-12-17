@@ -23,6 +23,11 @@ import java.util.concurrent.locks.LockSupport;
  * <p>Each row is reconstructed by one thread, and waits only for the row above it, through a
  * {@link RowProgress}, and for the parsing of its own superblocks.
  *
+ * <p>The waits never stop halfway: the tasks of {@link FrameScheduler} run outside any interruptible work, so
+ * {@link ParallelBands#stopRequested()} is {@code false} in them and an interrupt stays in the status, and the
+ * scheduler stops between tasks. A wait is always for a task that is running, which ends its row, so stopping the
+ * worker loops at their task boundaries ends every wait.
+ *
  * @implNote This implementation wakes a row waiting for parsed superblocks as soon as they are
  * published; the timed park only bounds a missed wake-up.
  */
@@ -204,8 +209,9 @@ final class ReconWavefront {
      * @param x the superblock column
      */
     void awaitAbove(int row, int x) {
-        if (row != 0) {
-            progress.await(row - 1, Math.min(x + 1 + lag, width));
+        if (row != 0 && !progress.await(row - 1, Math.min(x + 1 + lag, width))) {
+            // nothing fails this progress, and a task never runs where a stop is visible
+            throw new AssertionError("a reconstruction wait ended before the row above progressed");
         }
     }
 

@@ -17,7 +17,7 @@ final class DjpegEmulator {
         throw new AssertionError();
     }
 
-    static byte[] decode(byte[] jpeg, int scaleShift) throws MediaException {
+    static byte[] decode(byte[] jpeg, int scaleShift) throws MediaException, InterruptedException {
         var reader = new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT);
         var coefficients = reader.decodeCoefficients();
         if (coefficients.frame().precision() == 12) {
@@ -90,7 +90,8 @@ final class DjpegEmulator {
     }
 
     // djpeg writes a 12-bit image as a PNM of maxval 4095 with two big-endian bytes per sample
-    private static byte[] decode12(JpegReader reader, JpegCoefficients coefficients, int scaleShift) {
+    private static byte[] decode12(JpegReader reader, JpegCoefficients coefficients, int scaleShift)
+            throws InterruptedException {
         var colorSpace = reader.colorSpace();
         var frame = coefficients.frame();
         var components = frame.components;

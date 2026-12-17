@@ -325,7 +325,7 @@ class Mp4AudioEditGapTest {
     }
 
     static float[] drain(AudioTrack track, AudioStreamDecoderOptions options, AudioStreamDecoder.Timing timing,
-                         long micros, List<Packet> packets) throws MediaException {
+                         long micros, List<Packet> packets) throws MediaException, InterruptedException {
         try (var decoder = AudioStreamDecoder.create(track, options)) {
             if (timing != null) {
                 decoder.startAt(micros, timing);

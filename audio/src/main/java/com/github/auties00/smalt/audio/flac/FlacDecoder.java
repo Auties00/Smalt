@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.header.Crc16;
 import com.github.auties00.smalt.internal.header.FlacFrameHeader;
 import com.github.auties00.smalt.internal.header.FlacStreamInfo;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -396,9 +397,12 @@ public final class FlacDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>Every packet yields one block, and packets may follow {@link #finish()}.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -440,9 +444,11 @@ public final class FlacDecoder implements AudioDecoder {
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the block needs more than the decoder's limits allow
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
@@ -481,9 +487,11 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @return {@code samples}, the span being produced exactly
      * @throws IllegalArgumentException if {@code samples} is not positive
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         var silent = concealer == null;
@@ -540,9 +548,11 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @throws MediaException.Malformed if the stream fails the integrity check that
      * {@link AudioDecoderOptions#verifyIntegrity()} requested
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         checkSignature();
         output.open();
@@ -582,9 +592,11 @@ public final class FlacDecoder implements AudioDecoder {
      *
      * @throws MediaException.Malformed if the packet is corrupt
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public IntegerAudioBuffer pollIntegers() throws MediaException {
+    public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!takeExact()) {
             return null;
         }
@@ -615,9 +627,11 @@ public final class FlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public DoubleAudioBuffer pollDoubles() throws MediaException {
+    public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!takeExact()) {
             return null;
         }

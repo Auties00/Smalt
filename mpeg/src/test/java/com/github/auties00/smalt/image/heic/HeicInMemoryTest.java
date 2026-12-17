@@ -92,64 +92,64 @@ class HeicInMemoryTest {
         return Images.detect(data);
     }
 
-    private static ImageInfo probeInMemory(byte[] data) throws MediaException {
+    private static ImageInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.probe(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.decode(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException, InterruptedException {
         return Images.decode(data, options);
     }
 
-    private static ImageInfo probeWithDecoder(MemoryMediaSource source) throws MediaException {
+    private static ImageInfo probeWithDecoder(MemoryMediaSource source) throws MediaException, InterruptedException {
         return HeicDecoder.probe(source);
     }
 
-    private static DecodedImage decodeWithDecoder(MemoryMediaSource source) throws MediaException {
+    private static DecodedImage decodeWithDecoder(MemoryMediaSource source) throws MediaException, InterruptedException {
         return HeicDecoder.decode(source);
     }
 
     private static DecodedImage decodeWithDecoder(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return HeicDecoder.decode(source, options);
     }
 
-    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException {
+    private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
         return HeicDecoder.decodeGainMap(source);
     }
 
     private static Optional<GainMap> gainMapInMemory(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return HeicDecoder.decodeGainMap(source, options);
     }
 
-    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException {
+    private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source) throws MediaException, InterruptedException {
         return HeicDecoder.auxiliaryImages(source);
     }
 
     private static List<AuxiliaryImage> auxiliariesInMemory(MemoryMediaSource source, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return HeicDecoder.auxiliaryImages(source, limits);
     }
 
-    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException {
+    private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index) throws MediaException, InterruptedException {
         return HeicDecoder.decodeAuxiliaryImage(source, index);
     }
 
     private static DecodedImage auxiliaryInMemory(MemoryMediaSource source, int index, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return HeicDecoder.decodeAuxiliaryImage(source, index, options);
     }
 
-    private static Optional<DecodedImage> stereoInMemory(MemoryMediaSource source, int view) throws MediaException {
+    private static Optional<DecodedImage> stereoInMemory(MemoryMediaSource source, int view) throws MediaException, InterruptedException {
         return HeicDecoder.decodeStereoView(source, view);
     }
 
     private static Optional<DecodedImage> stereoInMemory(MemoryMediaSource source, int view,
-                                                         ImageDecoderOptions options) throws MediaException {
+                                                         ImageDecoderOptions options) throws MediaException, InterruptedException {
         return HeicDecoder.decodeStereoView(source, view, options);
     }
 

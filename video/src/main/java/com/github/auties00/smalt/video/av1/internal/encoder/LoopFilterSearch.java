@@ -41,7 +41,7 @@ final class LoopFilterSearch {
      * @param fe the frame, reconstructed
      * @param search whether the levels are searched instead of taken from the header
      */
-    static void pick(FilterTarget fe, boolean search) {
+    static void pick(FilterTarget fe, boolean search) throws InterruptedException {
         var hdr = fe.header();
         var y0 = hdr.loopfilterLevelY[0];
         var y1 = hdr.loopfilterLevelY[1];
@@ -160,7 +160,7 @@ final class LoopFilterSearch {
          * @param u the U level while searching V
          * @return the best level
          */
-        int level(int plane, int dir, int start, int y0, int y1, int u) {
+        int level(int plane, int dir, int start, int y0, int y1, int u) throws InterruptedException {
             Arrays.fill(errors, -1);
             var mid = Math.clamp(start, 0, 63);
             var step = mid < 16 ? 4 : mid / 4;
@@ -214,7 +214,7 @@ final class LoopFilterSearch {
          * @param u the U level while trying V
          * @return the squared error of the plane
          */
-        private long error(int plane, int dir, int level, int y0, int y1, int u) {
+        private long error(int plane, int dir, int level, int y0, int y1, int u) throws InterruptedException {
             int ly0;
             int ly1;
             int lu = 0;
@@ -244,6 +244,7 @@ final class LoopFilterSearch {
             }
             var f = fe.context();
             for (var sby = 0; sby < f.sbh; sby++) {
+                ParallelBands.checkStop();
                 EncoderBridge.deblockSbrow(f, sby);
             }
             var err = sse(plane);

@@ -121,6 +121,10 @@ public final class Vp8Encoder implements VideoEncoder {
      */
     private long hiddenBytes;
 
+    private int savedPackets;
+
+    private long savedHiddenBytes;
+
     /**
      * The timestamps, key frame requests and counters of the stream.
      */
@@ -193,9 +197,12 @@ public final class Vp8Encoder implements VideoEncoder {
             this.encoder = new RtEncoder(width, height, options);
             encoder.configure(options);
         }
-        this.alpha = options.alpha()
-                ? new AlphaStreamEncoder(new Vp8Encoder(width, height, alphaOptions(options)), ColorInfo.BT601_LIMITED)
-                : null;
+        if (options.alpha()) {
+            var engine = new Vp8Encoder(width, height, alphaOptions(options));
+            this.alpha = new AlphaStreamEncoder(engine, engine.clock::withdrawKeyframe, ColorInfo.BT601_LIMITED);
+        } else {
+            this.alpha = null;
+        }
     }
 
     /**
@@ -297,14 +304,16 @@ public final class Vp8Encoder implements VideoEncoder {
      * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         if (good == null) {
             encodeFrame(frame).ifPresent(packets::add);
             return;
         }
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             if (closed) {
                 throw new IllegalStateException("encoder is closed");
@@ -317,22 +326,69 @@ public final class Vp8Encoder implements VideoEncoder {
             var frames = clock.clock();
             var timing = frames.resolve(frame);
             var ticks = frames.endTicks(timing, TICKS) - frames.startTicks(timing, TICKS);
-            var key = clock.takeKeyframe(false);
-            if (alpha != null) {
-                alpha.push(picture, timing.pts(), timing.duration());
-            }
+            save();
+            var completed = false;
             try {
+                var key = clock.takeKeyframe(false);
+                if (alpha != null) {
+                    alpha.push(picture, timing.pts(), timing.duration());
+                }
                 good.encode(toYuv420(picture), timing.pts(), timing.duration(), ticks, key, this::complete);
+                completed = true;
             } catch (MediaException.CapacityExceeded exception) {
+                // the uncodable picture, which an earlier call gave, stays dropped
+                completed = true;
                 throw EncoderInput.uncodable(exception);
+            } finally {
+                if (!completed) {
+                    restore();
+                }
             }
             frames.commit(timing.pts());
         }
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
+    }
+
+    /**
+     * Keeps the state before a call codes a frame, or a hidden frame and the shown one after it, for
+     * {@link #restore()}.
+     */
+    private void save() {
+        clock.save();
+        if (alpha != null) {
+            alpha.save();
+        }
+        if (good != null) {
+            good.save();
+        } else {
+            encoder.save();
+        }
+        savedPackets = packets.size();
+        savedHiddenBytes = hiddenBytes;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted, so that it had no effect.
+     */
+    private void restore() {
+        clock.restore();
+        if (alpha != null) {
+            alpha.restore();
+        }
+        if (good != null) {
+            good.restore();
+        } else {
+            encoder.restore();
+        }
+        while (packets.size() > savedPackets) {
+            packets.removeLast();
+        }
+        hiddenBytes = savedHiddenBytes;
     }
 
     /**
@@ -340,7 +396,7 @@ public final class Vp8Encoder implements VideoEncoder {
      *
      * @param packet the loop's packet
      */
-    private void complete(GoodEncoder.Packet packet) {
+    private void complete(GoodEncoder.Packet packet) throws InterruptedException {
         if (packet.hidden()) {
             hiddenBytes += packet.data().length;
             packets.add(new Packet(0, packet.data(), packet.pts(), packet.pts(), 0, HIDDEN, PacketSideData.NONE));
@@ -367,9 +423,11 @@ public final class Vp8Encoder implements VideoEncoder {
      * exceeds the 512 KiB first partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose lookahead holds pictures back; use {@link #encode(VideoFrame)} and {@link #poll()} there
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) {
+    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             if (closed) {
                 throw new IllegalStateException("encoder is closed");
@@ -385,22 +443,32 @@ public final class Vp8Encoder implements VideoEncoder {
             }
             var frames = clock.clock();
             var timing = frames.resolve(frame);
-            if (alpha != null) {
-                alpha.push(picture, timing.pts(), timing.duration());
-            }
-            byte[] data;
+            save();
+            var completed = false;
             try {
-                data = encoder.encode(toYuv420(picture), frames.startTicks(timing, TICKS),
+                if (alpha != null) {
+                    alpha.push(picture, timing.pts(), timing.duration());
+                }
+                var data = encoder.encode(toYuv420(picture), frames.startTicks(timing, TICKS),
                         frames.endTicks(timing, TICKS), clock.takeKeyframe(false));
+                Packet packet = null;
+                if (data == null) {
+                    clock.dropped(timing);
+                } else {
+                    packet = clock.coded(data, timing, encoder.lastKeyFrame());
+                    if (alpha != null) {
+                        packet = alpha.attach(packet);
+                    }
+                }
+                completed = true;
+                return Optional.ofNullable(packet);
             } catch (MediaException.CapacityExceeded exception) {
                 throw EncoderInput.uncodable(exception);
+            } finally {
+                if (!completed) {
+                    restore();
+                }
             }
-            if (data == null) {
-                clock.dropped(timing);
-                return Optional.empty();
-            }
-            var coded = clock.coded(data, timing, encoder.lastKeyFrame());
-            return Optional.of(alpha != null ? alpha.attach(coded) : coded);
         }
     }
 
@@ -446,20 +514,35 @@ public final class Vp8Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the coded frame of a held picture exceeds the 512 KiB first
      * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
+        ParallelBands.checkStop();
         if (good == null) {
             return;
         }
         try (var _ = ParallelBands.operation(operation)) {
-            try {
-                good.finish(this::complete);
-            } catch (MediaException.CapacityExceeded exception) {
-                throw EncoderInput.uncodable(exception);
+            var more = true;
+            while (more) {
+                // each frame is a unit of its own: those before an interrupt stay complete
+                save();
+                var completed = false;
+                try {
+                    more = good.finishNext(this::complete);
+                    completed = true;
+                } catch (MediaException.CapacityExceeded exception) {
+                    // the uncodable picture stays dropped
+                    completed = true;
+                    throw EncoderInput.uncodable(exception);
+                } finally {
+                    if (!completed) {
+                        restore();
+                    }
+                }
             }
         }
     }

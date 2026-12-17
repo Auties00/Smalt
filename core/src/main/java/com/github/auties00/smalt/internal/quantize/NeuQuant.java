@@ -2,6 +2,8 @@
  * reproduced in THIRD-PARTY-NOTICES. Modified for Smalt. */
 package com.github.auties00.smalt.internal.quantize;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Reduces a list of colors to a palette with the NeuQuant neural-net quantization algorithm.
  *
@@ -132,8 +134,9 @@ public final class NeuQuant {
      * @param size the number of palette entries wanted, from 1 to 256
      * @param sampleFactor the sampling factor, from 1 (every color) to 30
      * @return the palette entries, packed RGB, {@code size} of them; entries may repeat
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static int[] quantize(int[] colors, int count, int size, int sampleFactor) {
+    public static int[] quantize(int[] colors, int count, int size, int sampleFactor) throws InterruptedException {
         var network = new int[size * 3];
         var bias = new int[size];
         var freq = new int[size];
@@ -165,9 +168,10 @@ public final class NeuQuant {
      * @param network the neurons, three biased channels each
      * @param bias the bias of each neuron
      * @param freq the frequency of each neuron
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void learn(int[] colors, int count, int size, int sampleFactor, int[] network, int[] bias,
-                              int[] freq) {
+                              int[] freq) throws InterruptedException {
         var alphaDecrease = 30 + (sampleFactor - 1) / 3;
         var samples = count / sampleFactor;
         var delta = Math.max(1, samples / CYCLES);
@@ -193,6 +197,9 @@ public final class NeuQuant {
         }
         var position = 0;
         for (var i = 1; i <= samples; i++) {
+            if ((i & 0xFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var color = colors[position];
             var red = (color & 0xFF) << NET_BIAS_SHIFT;
             var green = ((color >>> 8) & 0xFF) << NET_BIAS_SHIFT;

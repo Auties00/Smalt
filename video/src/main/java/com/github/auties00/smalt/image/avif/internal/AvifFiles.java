@@ -222,9 +222,10 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> ImageInfo probe(Input<X, Y, ?> source, MediaLimits limits)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var file = parse(source, limits);
         var foreign = foreign(source, file, limits);
         if (foreign != null) {
@@ -313,10 +314,11 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source,
             HeifFile file, HeifItem item, MediaLimits limits, boolean highBitDepth, int depth)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         return Reconstruction.reconstructInput(source, file, item, limits, highBitDepth, depth);
     }
 
@@ -383,9 +385,10 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
-            ImageDecoderOptions options) throws X, MediaException, Y {
+            ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var region = options.region().orElse(null);
@@ -431,9 +434,11 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeItem(Input<X, Y, ?> source,
-            HeifFile file, HeifItem item, ImageDecoderOptions options) throws X, MediaException, Y {
+            HeifFile file, HeifItem item, ImageDecoderOptions options)
+                    throws X, MediaException, Y, InterruptedException {
         return decodeStill(source, file, item, options);
     }
 
@@ -456,9 +461,11 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decodeStill(Input<X, Y, ?> source,
-            HeifFile file, HeifItem primary, ImageDecoderOptions options) throws X, MediaException, Y {
+            HeifFile file, HeifItem primary, ImageDecoderOptions options)
+                    throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var highBitDepth = options.highBitDepth();
         var region = options.region().orElse(null);
@@ -562,7 +569,7 @@ public final class AvifFiles {
      */
     private static <X extends Exception, Y extends Exception> HeifStill decodeShown(Input<X, Y, ?> source,
             HeifFile file, HeifItem primary, HeifItem shown, MediaLimits limits, boolean highBitDepth, Region region)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         if (shown != primary) {
             try {
                 return Reconstruction.decode(source, file, shown, limits, highBitDepth, region);
@@ -688,9 +695,10 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> Optional<GainMap> decodeGainMap(Input<X, Y, ?> source,
-            ImageDecoderOptions options) throws X, MediaException, Y {
+            ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var file = parse(source, limits, options.dataReferences());
         var foreign = foreign(source, file, limits);
@@ -744,9 +752,10 @@ public final class AvifFiles {
      * @throws X if reading the input fails
      * @throws MediaException if the content cannot be handled
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> DecodedImage decodeAuxiliaryImage(Input<X, Y, ?> source,
-            int index, ImageDecoderOptions options) throws X, MediaException, Y {
+            int index, ImageDecoderOptions options) throws X, MediaException, Y, InterruptedException {
         var limits = options.limits();
         var file = parse(source, limits, options.dataReferences());
         var foreign = foreign(source, file, limits);

@@ -188,7 +188,8 @@ final class FirstPass {
      * @param threads the most threads to use
      * @return the statistics
      */
-    static Stats measure(short[] cur, short[] last, short[] second, int width, int height, int threads) {
+    static Stats measure(short[] cur, short[] last, short[] second, int width, int height, int threads)
+            throws InterruptedException {
         var cols = width >> 4;
         var rows = height >> 4;
         var stats = new Stats();
@@ -200,13 +201,14 @@ final class FirstPass {
         }
         var bands = Math.max(1, Math.min(threads, rows));
         var partial = new long[bands][];
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var acc = new long[14];
             var dsp = EncDsp.select();
             var lastMv = new int[2];
             var first = ParallelBands.start(band, bands, rows);
             var end = ParallelBands.start(band + 1, bands, rows);
             for (var r = first; r < end; r++) {
+                ParallelBands.checkStop();
                 lastMv[0] = 0;
                 lastMv[1] = 0;
                 for (var c = 0; c < cols; c++) {

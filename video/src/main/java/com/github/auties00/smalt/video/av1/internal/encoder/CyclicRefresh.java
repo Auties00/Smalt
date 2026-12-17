@@ -22,7 +22,7 @@ import java.util.Arrays;
  * camera content, without the noise estimate, active maps or the boosted segments'
  * Lagrangian multiplier.
  */
-final class CyclicRefresh {
+final class CyclicRefresh implements Cloneable {
     /**
      * The segment of the blocks coded at the frame's quantizer.
      */
@@ -147,7 +147,7 @@ final class CyclicRefresh {
     /**
      * The quantizer index delta of each segment.
      */
-    final int[] qindexDelta = new int[3];
+    int[] qindexDelta = new int[3];
 
     /**
      * Whether the cycle skips every other 4x4 row when updating the map.
@@ -165,6 +165,41 @@ final class CyclicRefresh {
         this.miRows = miRows;
         this.map = new byte[miCols * miRows];
         this.segmentMap = new byte[miCols * miRows];
+    }
+
+    /**
+     * {@return a copy of the state but the maps, which both share, to go back to when a frame is given up;
+     * {@link #copyMaps} keeps the maps}
+     */
+    @Override
+    protected CyclicRefresh clone() {
+        try {
+            var copy = (CyclicRefresh) super.clone();
+            copy.qindexDelta = qindexDelta.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    /**
+     * Copies the maps to or from an array, which holds both.
+     *
+     * @param kept the array, or {@code null} or one of another size to make one
+     * @param restore whether to copy from the array
+     * @return the array
+     */
+    byte[] copyMaps(byte[] kept, boolean restore) {
+        var size = map.length;
+        if (restore) {
+            System.arraycopy(kept, 0, map, 0, size);
+            System.arraycopy(kept, size, segmentMap, 0, size);
+            return kept;
+        }
+        var target = kept != null && kept.length == 2 * size ? kept : new byte[2 * size];
+        System.arraycopy(map, 0, target, 0, size);
+        System.arraycopy(segmentMap, 0, target, size, size);
+        return target;
     }
 
     /**

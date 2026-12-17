@@ -115,7 +115,7 @@ class JpegLargeEncodeTest {
 
     @Test
     @DisplayName("repeated encodes of a large planar picture are identical whatever the thread schedule")
-    void deterministic() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void deterministic() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var planar = ImageOps.toYuv(photoLike(2016, 1512), ChromaFormat.YUV420, ColorInfo.JPEG);
         var first = JpegEncoder.encode(planar, JpegEncoderOptions.ofQuality(92));
         for (var i = 0; i < 5; i++) {

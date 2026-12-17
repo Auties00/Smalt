@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.amr.internal.AmrFrameEncoder;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
@@ -267,9 +268,10 @@ public final class AmrEncoder implements AudioEncoder {
      *
      * @throws IllegalArgumentException if the input is not mono at the codec's rate
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(AudioBuffer input) {
+    public void encode(AudioBuffer input) throws InterruptedException {
         Objects.requireNonNull(input, "input");
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
@@ -278,6 +280,7 @@ public final class AmrEncoder implements AudioEncoder {
             throw new IllegalArgumentException("input " + input.sampleRate() + " Hz " + input.layout().speakers()
                     + " does not match the encoder's " + sampleRate() + " Hz mono");
         }
+        ParallelBands.checkStop();
         var samples = input.plane(0);
         var count = input.frames();
         received += count;
@@ -304,8 +307,9 @@ public final class AmrEncoder implements AudioEncoder {
      * when discontinuous transmission is on
      * @throws IllegalStateException if buffered input is waiting for a complete frame, or the encoder was finished
      * @throws IndexOutOfBoundsException if an array is too short
+     * @throws InterruptedException if the thread is interrupted
      */
-    public int encodeFrame(short[] samples, int offset, byte[] out, int outOffset) {
+    public int encodeFrame(short[] samples, int offset, byte[] out, int outOffset) throws InterruptedException {
         if (finished) {
             throw new IllegalStateException("the encoder was finished");
         }
@@ -314,13 +318,15 @@ public final class AmrEncoder implements AudioEncoder {
         }
         Objects.checkFromIndexSize(offset, frameSamples, samples.length);
         Objects.checkFromIndexSize(outOffset, mode.frameBytes(), out.length);
+        ParallelBands.checkStop();
         received += frameSamples;
         frames++;
         return code(samples, offset, out, outOffset);
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -328,9 +334,12 @@ public final class AmrEncoder implements AudioEncoder {
      * {@inheritDoc}
      *
      * <p>The encoder accepts no further input.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (finished) {
             return;
         }

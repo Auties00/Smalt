@@ -50,7 +50,7 @@ class ReducedSizeTest {
         return picture;
     }
 
-    static Stream<Arguments> inputs() throws IOException, MediaException {
+    static Stream<Arguments> inputs() throws IOException, MediaException, InterruptedException {
         var cases = new ArrayList<Arguments>();
         for (var size : new int[][]{{640, 480}, {227, 149}, {97, 31}}) {
             var picture = rgba(size[0], size[1], source(size[0], size[1]));

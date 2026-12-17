@@ -22,8 +22,8 @@ import java.util.Objects;
  * decoded; the demuxer reads the container headers, as opening it for playback does, and the
  * codec configuration records are parsed in core, so a probe needs no codec artifact.
  *
- * <p>{@link #probe(byte[])} describes a file in memory without declaring the {@link IOException} and
- * {@link InterruptedException} of reading a source.
+ * <p>{@link #probe(byte[])} describes a file in memory without declaring the {@link IOException} of
+ * reading a source.
  *
  * <p>The class is stateless and thread-safe.
  *
@@ -51,7 +51,7 @@ public final class Media {
      *                                      recognized container
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return probe(source, ProbeOptions.defaults());
@@ -71,7 +71,7 @@ public final class Media {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of
      *                                      {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaInfo probe(MediaSource source, ProbeOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -88,9 +88,10 @@ public final class Media {
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #probe(byte[], ProbeOptions)
      */
-    public static MediaInfo probe(byte[] data) throws MediaException {
+    public static MediaInfo probe(byte[] data) throws MediaException, InterruptedException {
         return probe(data, ProbeOptions.defaults());
     }
 
@@ -108,8 +109,9 @@ public final class Media {
      * is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException {
+    public static MediaInfo probe(byte[] data, ProbeOptions options) throws MediaException, InterruptedException {
         return ProbeAccess.probe(data, options);
     }
 
@@ -125,7 +127,7 @@ public final class Media {
      *     container
      * @throws MediaException.LimitExceeded if a declared size exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaInfo probe(Path file) throws IOException, MediaException, InterruptedException {
         return probe(file, ProbeOptions.defaults());
@@ -143,7 +145,7 @@ public final class Media {
      *     container
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static MediaInfo probe(Path file, ProbeOptions options) throws IOException, MediaException,
             InterruptedException {

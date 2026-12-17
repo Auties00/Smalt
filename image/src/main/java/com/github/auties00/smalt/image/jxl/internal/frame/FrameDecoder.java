@@ -42,9 +42,11 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
-                                      int lfWidth, int lfHeight, MediaLimits limits) throws MediaException {
+                                      int lfWidth, int lfHeight, MediaLimits limits) throws MediaException,
+            InterruptedException {
         return decode(sections, image, frame, lfFrame, lfWidth, lfHeight, limits, false);
     }
 
@@ -67,10 +69,11 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         return decode(sections, image, frame, lfFrame, lfWidth, lfHeight, limits, coefficientsOnly, frame.numPasses);
     }
 
@@ -95,10 +98,11 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is invalid
      * @throws MediaException.LimitExceeded if it exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedFrame decode(Sections sections, ImageHeader image, FrameHeader frame, float[][] lfFrame,
                                       int lfWidth, int lfHeight, MediaLimits limits, boolean coefficientsOnly,
-                                      int maxPasses) throws MediaException {
+                                      int maxPasses) throws MediaException, InterruptedException {
         var lfGlobal = LfGlobal.read(sections.lfGlobal(), image, frame, limits);
         var tree = lfGlobal.globalTree();
         var bitDepth = image.bitDepth().bitsPerSample();
@@ -161,21 +165,27 @@ public final class FrameDecoder {
     }
 
     /**
-     * Runs a task for every index, concurrently unless the frame has a single section.
+     * Runs a task for every index, concurrently unless the frame has a single section, checking for a stop before
+     * each.
      *
      * @param single whether the frame has a single section
      * @param count the number of indices
      * @param task the work for one index
      * @throws MediaException if a section is corrupt or exceeds the limits
+     * @throws InterruptedException if the decoding was stopped
      */
-    private static void run(boolean single, int count, ParallelBands.Band<MediaException> task) throws MediaException
-            {
+    private static void run(boolean single, int count, ParallelBands.InterruptibleBand<MediaException> task)
+            throws MediaException, InterruptedException {
         if (single || count <= 1) {
             for (var i = 0; i < count; i++) {
+                ParallelBands.checkStop();
                 task.run(i);
             }
             return;
         }
-        ParallelBands.run(count, task);
+        ParallelBands.runInterruptibly(count, index -> {
+            ParallelBands.checkStop();
+            task.run(index);
+        });
     }
 }

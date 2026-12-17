@@ -14,7 +14,6 @@ import com.github.auties00.smalt.video.VideoLayer;
 import com.github.auties00.smalt.video.h264.internal.H264BitReader;
 import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
 import com.github.auties00.smalt.video.hevc.internal.HevcFrame;
-import com.github.auties00.smalt.video.hevc.internal.HevcNal;
 import com.github.auties00.smalt.video.hevc.internal.HevcVps;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -42,10 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * Decodes the JCT-VC multi-layer conformance suites (ITU-T H.265.1): the SHVC bitstreams (spatial,
- * quality, bit depth and color gamut scalability, auxiliary alpha and depth layers, POC resets, output
- * layer sets, representation formats, reference layer offsets and phases) and the MV-HEVC bitstreams
- * (two and three views, with and without inter-view prediction, texture and depth). Each SHVC output
+ * Decodes the JCT-VC multi-layer conformance suites (ITU-T H.265.1) this decoder implements: the MV-HEVC bitstreams
+ * (two and three views, with and without inter-view prediction, texture and depth) and, of the SHVC suite, the
+ * auxiliary alpha layer of ALPHA_A (the scalable enhancement layers are refused). Each logged output
  * layer set's output must match the reference decoder's output picture log: the layer and the MD5 of
  * every plane of every output picture, in output order (8-bit samples for 8-bit pictures, 16-bit
  * little-endian samples otherwise, a monochrome picture's chroma planes mid-gray 4:2:0 planes). The
@@ -54,81 +52,13 @@ import static org.junit.jupiter.api.Assertions.fail;
  * message is verified on the way. Each archive is read from the hosted test data by
  * {@link Conformance#vector}.
  */
-@DisplayName("HEVC multi-layer conformance bitstreams (ITU-T H.265.1, SHVC and MV-HEVC)")
+@DisplayName("HEVC multi-layer conformance bitstreams (ITU-T H.265.1, MV-HEVC and auxiliary layers)")
 class HevcMultilayerConformanceTest {
     /**
      * Name | directory | archive | bitstream entry.
      */
     private static final String MANIFEST = """
-            8LAYERS_QUALCOMM_1|SHVC|8LAYERS_QUALCOMM_1.zip|8LAYERS_QUALCOMM_1.bit
-            ADAPTRES_A_ERICSSON_1|SHVC|ADAPTRES_A_ERICSSON_1.zip|ADAPTRES_A_ERICSSON_1.bit
             ALPHA_A_BBC_1|SHVC|ALPHA_A_BBC_1.zip|ALPHA_A_BBC_1.bit
-            CGS_A_TECHNICOLOR_1|SHVC|CGS_A_TECHNICOLOR_1.zip|CGS_A_TECHNICOLOR_1.bit
-            CGS_B_TECHNICOLOR_1|SHVC|CGS_B_TECHNICOLOR_1.zip|CGS_B_TECHNICOLOR_1.bit
-            CGS_C_TECHNICOLOR_1|SHVC|CGS_C_TECHNICOLOR_1.zip|CGS_C_TECHNICOLOR_1.bit
-            CGS_D_TECHNICOLOR_1|SHVC|CGS_D_TECHNICOLOR_1.zip|CGS_D_TECHNICOLOR_1.bit
-            CGS_E_TECHNICOLOR_1|SHVC|CGS_E_TECHNICOLOR_1.zip|CGS_E_TECHNICOLOR_1.bit
-            CGS_F_TECHNICOLOR_1|SHVC|CGS_F_TECHNICOLOR_1.zip|CGS_F_TECHNICOLOR_1.bit
-            CGS_G_TECHNICOLOR_1|SHVC|CGS_G_TECHNICOLOR_1.zip|CGS_G_TECHNICOLOR_1.bit
-            CGS_H_TECHNICOLOR_1|SHVC|CGS_H_TECHNICOLOR_1.zip|CGS_H_TECHNICOLOR_1.bit
-            CGS_I_TECHNICOLOR_1|SHVC|CGS_I_TECHNICOLOR_1.zip|CGS_I_TECHNICOLOR_1.bit
-            CONFCROP_A_VIDYO_2|SHVC|CONFCROP_A_VIDYO_2.zip|CONFCROP_A_VIDYO_2.bit
-            CONFCROP_B_VIDYO_2|SHVC|CONFCROP_B_VIDYO_2.zip|CONFCROP_B_VIDYO_2.bit
-            CONFCROP_C_VIDYO_3|SHVC|CONFCROP_C_VIDYO_3.zip|CONFCROP_C_VIDYO_3.bit
-            DEPTH_A_NOKIA_1|SHVC|DEPTH_A_NOKIA_1.zip|DEPTH_A_NOKIA_1.bit
-            DISFLAG_A_QUALCOMM_1|SHVC|DISFLAG_A_QUALCOMM_1.zip|DISFLAG_A_QUALCOMM_1.bit
-            DPB_A_VIDYO_2|SHVC|DPB_A_VIDYO_2.zip|DPB_A_VIDYO_2.bit
-            DPB_B_VIDYO_2|SHVC|DPB_B_VIDYO_2.zip|DPB_B_VIDYO_2.bit
-            INACTIVE_A_QCOM_1|SHVC|INACTIVE_A_QCOM_1.zip|INACTIVE_A_QCOM_1.bin
-            INBLD_A_NOKIA_2|SHVC|INBLD_A_NOKIA_2.zip|INBLD_A_NOKIA_2.bit
-            LAYERID63_A_HHI_1|SHVC|LAYERID63_A_HHI_1.zip|LAYERID63_A_HHI_1/LAYERID63_A_HHI_1.bin
-            LAYERID_A_NOKIA_2|SHVC|LAYERID_A_NOKIA_2.zip|LAYERID_A_NOKIA_2.bit
-            MAXTID_A_ETRI_2|SHVC|MAXTID_A_ETRI_2.zip|MAXTID_A_ETRI_2.bit
-            MAXTID_B_ETRI_2|SHVC|MAXTID_B_ETRI_2.zip|MAXTID_B_ETRI_2.bit
-            MAXTID_C_ETRI_2|SHVC|MAXTID_C_ETRI_2.zip|MAXTID_C_ETRI_2.bit
-            MVD_A_IDCC_1|SHVC|MVD_A_IDCC_1.zip|MVD_A_IDCC_1/MVD_A_IDCC_1.bit
-            MVD_A_NOKIA_1|SHVC|MVD_A_NOKIA_1.zip|MVD_A_NOKIA_1.bit
-            NONVUI_A_QUALCOMM_1|SHVC|NONVUI_A_QUALCOMM_1.zip|NONVUI_A_QUALCOMM_1.bit
-            NONVUI_B_QUALCOMM_1|SHVC|NONVUI_B_QUALCOMM_1.zip|NONVUI_B_QUALCOMM_1.bit
-            NONVUI_C_QUALCOMM_1|SHVC|NONVUI_C_QUALCOMM_1.zip|NONVUI_C_QUALCOMM_1.bit
-            OLS_A_NOKIA_1|SHVC|OLS_A_NOKIA_1.zip|OLS_A_NOKIA_1.bit
-            OLS_B_NOKIA_1|SHVC|OLS_B_NOKIA_1.zip|OLS_B_NOKIA_1.bit
-            OLS_C_NOKIA_1|SHVC|OLS_C_NOKIA_1.zip|OLS_C_NOKIA_1.bit
-            POC_A_Ericsson_1|SHVC|POC_A_Ericsson_1.zip|POC_A_Ericsson_1.bit
-            POC_B_Ericsson_1|SHVC|POC_B_Ericsson_1.zip|POC_B_Ericsson_1.bit
-            PPSSLIST_A_Sony_2|SHVC|PPSSLIST_A_Sony_2.zip|PPSSLIST_A_Sony_2/PPSSLIST_A_Sony_2.bit
-            PSEXT_A_VIDYO_2|SHVC|PSEXT_A_VIDYO_2.zip|PSEXT_A_VIDYO_2.bit
-            REFLAYER_A_VIDYO_2|SHVC|REFLAYER_A_VIDYO_2.zip|REFLAYER_A_VIDYO_2.bit
-            REFLAYER_B_VIDYO_2|SHVC|REFLAYER_B_VIDYO_2.zip|REFLAYER_B_VIDYO_2.bit
-            REFLAYER_C_VIDYO_2|SHVC|REFLAYER_C_VIDYO_2.zip|REFLAYER_C_VIDYO_2.bit
-            REFLAYER_D_VIDYO_2|SHVC|REFLAYER_D_VIDYO_2.zip|REFLAYER_D_VIDYO_2.bit
-            REFREGOFF_A_SHARP_1|SHVC|REFREGOFF_A_SHARP_1.zip|REFREGOFF_A_SHARP_1.bit
-            REPFMT_A_VIDYO_2|SHVC|REPFMT_A_VIDYO_2.zip|REPFMT_A_VIDYO_2.bit
-            REPFMT_B_VIDYO_2|SHVC|REPFMT_B_VIDYO_2.zip|REPFMT_B_VIDYO_2.bit
-            REPFMT_C_VIDYO_2|SHVC|REPFMT_C_VIDYO_2.zip|REPFMT_C_VIDYO_2.bit
-            RESCHANGE_A_VIDYO_1|SHVC|RESCHANGE_A_VIDYO_1.zip|RESCHANGE_A_VIDYO_1.bit
-            RESPHASE_A_SAMSUNG_2|SHVC|RESPHASE_A_SAMSUNG_2.zip|RESPHASE_A_SAMSUNG_2.bit
-            SCREFOFF_A_QCOM_1|SHVC|SCREFOFF_A_QCOM_1.zip|SCREFOFF_A_QCOM_1.bit
-            SIM_A_IDCC_1|SHVC|SIM_A_IDCC_1.zip|SIM_A_IDCC_1/SIM_A_IDCC_1.bit
-            SIM_B_IDCC_1|SHVC|SIM_B_IDCC_1.zip|SIM_B_IDCC_1/SIM_B_IDCC_1.bit
-            SLLEV_A_VIDYO_1|SHVC|SLLEV_A_VIDYO_1.zip|SLLEV_A_VIDYO_1.bit
-            SNR_A_IDCC_1|SHVC|SNR_A_IDCC_1.zip|SNR_A_IDCC_1/SNR_A_IDCC_1.bit
-            SNR_B_IDCC_1|SHVC|SNR_B_IDCC_1.zip|SNR_B_IDCC_1/SNR_B_IDCC_1.bit
-            SNR_C_IDCC_1|SHVC|SNR_C_IDCC_1.zip|SNR_C_IDCC_1/SNR_C_IDCC_1.bit
-            SPLITFLAG_A_HHI_1|SHVC|SPLITFLAG_A_HHI_1.zip|SPLITFLAG_A_HHI_1.bit
-            SPSREPFMT_A_Sony_2|SHVC|SPSREPFMT_A_Sony_2.zip|SPSREPFMT_A_Sony_2/SPSREPFMT_A_Sony_2.bit
-            SPSSLIST_A_Sony_2|SHVC|SPSSLIST_A_Sony_2.zip|SPSSLIST_A_Sony_2/SPSSLIST_A_Sony_2.bit
-            SRATIOS_A_SAMSUNG_3|SHVC|SRATIOS_A_SAMSUNG_3.zip|SRATIOS_A_SAMSUNG_3/SRATIOS_A_SAMSUNG_3.bit
-            SRATIOS_B_SAMSUNG_2|SHVC|SRATIOS_B_SAMSUNG_2.zip|SRATIOS_B_SAMSUNG_2/SRATIOS_B_SAMSUNG_2.bit
-            SREXT_A_FUJITSU_1|SHVC|SREXT_A_FUJITSU_1.zip|SREXT_A_FUJITSU_1.bit
-            SREXT_B_FUJITSU_1|SHVC|SREXT_B_FUJITSU_1.zip|SREXT_B_FUJITSU_1.bit
-            SREXT_C_FUJITSU_1|SHVC|SREXT_C_FUJITSU_1.zip|SREXT_C_FUJITSU_1.bit
-            SREXT_D_FUJITSU_1|SHVC|SREXT_D_FUJITSU_1.zip|SREXT_D_FUJITSU_1.bit
-            SREXT_E_FUJITSU_1|SHVC|SREXT_E_FUJITSU_1.zip|SREXT_E_FUJITSU_1.bit
-            SREXT_F_FUJITSU_1|SHVC|SREXT_F_FUJITSU_1.zip|SREXT_F_FUJITSU_1.bit
-            VUI_A_QUALCOMM_1|SHVC|VUI_A_QUALCOMM_1.zip|VUI_A_QUALCOMM_1.bit
-            VUI_B_QUALCOMM_1|SHVC|VUI_B_QUALCOMM_1.zip|VUI_B_QUALCOMM_1.bit
-            VUI_C_QUALCOMM_1|SHVC|VUI_C_QUALCOMM_1.zip|VUI_C_QUALCOMM_1.bit
             MVHEVCS_A_Qualcomm_3|MV-HEVC|MVHEVCS_A_Qualcomm_3.zip|MVHEVCS_A_Qualcomm_3/MVHEVCS_A.bit
             MVHEVCS_B_Sharp_3|MV-HEVC|MVHEVCS_B_Sharp_3.zip|MVHEVCS_B_Sharp_3/MVHEVCS_B.bit
             MVHEVCS_C_Sony_3|MV-HEVC|MVHEVCS_C_Sony_3.zip|MVHEVCS_C/MVHEVCS_C.bit
@@ -546,9 +476,7 @@ class HevcMultilayerConformanceTest {
     }
 
     static Stream<OutputLayerSet> threadedSets() throws IOException {
-        return logged().filter(set -> set.vector().name().matches("SNR_B_IDCC_1|SIM_A_IDCC_1|CGS_E_TECHNICOLOR_1"
-                + "|POC_B_Ericsson_1|MVD_A_NOKIA_1|ADAPTRES_A_ERICSSON_1|REFLAYER_D_VIDYO_2"))
-                .filter(set -> set.index() > 0);
+        return logged().filter(set -> set.index() > 0);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -617,7 +545,7 @@ class HevcMultilayerConformanceTest {
         var vps = vps(stream);
         var actual = new LinkedHashMap<Integer, String>();
         for (var index : expected.keySet()) {
-            // the MV-HEVC files number their views by layer index, the SHVC files by layer identifier
+            // the MV-HEVC files number their views by layer index, the SHVC ones by layer identifier
             var layerId = vector.multiview() && index < vps.maxLayers ? vps.layerIdInNuh[index] : index;
             var ols = firstOutputting(vps, layerId);
             var whole = new LinkedHashMap<Integer, MessageDigest>();
@@ -655,47 +583,6 @@ class HevcMultilayerConformanceTest {
             System.arraycopy(picture.y(), row * picture.yStride(), copy.y(), row * copy.yStride(), picture.width());
         }
         return copy;
-    }
-
-    @Nested
-    @DisplayName("external base layer")
-    class Hybrid {
-        private static final Vector HYBRID = new Vector("HYBRID_A_QUALCOMM_1", "SHVC", "HYBRID_A_QUALCOMM_1.zip",
-                "HYBRID_A_QUALCOMM_1.bit");
-
-        @ParameterizedTest(name = "on {0} threads")
-        @org.junit.jupiter.params.provider.ValueSource(ints = {1, 4})
-        @DisplayName("HYBRID_A decodes its enhancement layer over the base layer pictures the archive supplies")
-        void hybrid(int threads) throws IOException, Exception {
-            byte[] stream;
-            byte[] base;
-            String log;
-            try (var zip = archive(HYBRID)) {
-                stream = entry(zip, HYBRID.bitstream());
-                base = entry(zip, "BaseLayerSequence.yuv");
-                log = new String(entry(zip, "HYBRID_A_QUALCOMM_1-OLS1.opl"), StandardCharsets.UTF_8);
-            }
-            var result = new ArrayList<Logged>();
-            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false);
-            var supplied = new int[1];
-            // the archive keeps the base layer pictures in output order, as the reference decoder reads them
-            engine.externalBaseLayer((format, pocLsb) -> {
-                var luma = format.width() * format.height();
-                var chroma = luma / 4;
-                var start = (long) pocLsb * (luma + 2 * chroma);
-                if (start + luma + 2L * chroma > base.length) {
-                    return null;
-                }
-                var frame = new HevcFrame(format.width(), format.height(), format.chromaFormatIdc(), true);
-                System.arraycopy(base, (int) start, frame.y8, 0, luma);
-                System.arraycopy(base, (int) start + luma, frame.cb8, 0, chroma);
-                System.arraycopy(base, (int) start + luma + chroma, frame.cr8, 0, chroma);
-                var irap = supplied[0]++ == 0;
-                return new HevcDecoderEngine.ExternalBaseLayer.Picture(frame, irap, HevcNal.IDR_W_RADL);
-            });
-            HevcTestStreams.run(engine, stream, frame -> result.add(log(frame)));
-            assertLogged(HYBRID + " OLS 1", parseLog(log), result);
-        }
     }
 
     @Nested

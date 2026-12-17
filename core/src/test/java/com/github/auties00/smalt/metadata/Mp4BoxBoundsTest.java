@@ -42,7 +42,7 @@ class Mp4BoxBoundsTest {
         return out.toByteArray();
     }
 
-    private static void assertEditable(byte[] file) throws MediaException {
+    private static void assertEditable(byte[] file) throws MediaException, InterruptedException {
         TagEditor.read(file);
         var written = TagEditor.write(file, MediaTags.builder().set(StandardTag.TITLE, "Title").build(),
                 TagWriteOptions.defaults());
@@ -51,14 +51,14 @@ class Mp4BoxBoundsTest {
 
     @Test
     @DisplayName("a movie header without a payload")
-    void emptyMovieHeader() throws MediaException {
+    void emptyMovieHeader() throws MediaException, InterruptedException {
         assertEditable(file(box("mvhd", false)));
     }
 
     @ParameterizedTest(name = "{0} of {1} payload bytes")
     @CsvSource({"mvhd, 0", "mvhd, 16", "mvhd, 23", "mvhd, 28"})
     @DisplayName("a movie header with a 16-byte header")
-    void wideMovieHeader(String type, int size) throws MediaException {
+    void wideMovieHeader(String type, int size) throws MediaException, InterruptedException {
         var payload = new byte[size];
         if (size > 0) {
             payload[0] = 1;
@@ -69,7 +69,7 @@ class Mp4BoxBoundsTest {
     @ParameterizedTest(name = "{0} bytes")
     @CsvSource({"0", "3", "8", "15"})
     @DisplayName("a track header and a handler with 16-byte headers")
-    void wideTrackBoxes(int size) throws MediaException {
+    void wideTrackBoxes(int size) throws MediaException, InterruptedException {
         assertEditable(file(box("trak", false, box("tkhd", true, new byte[size]))));
         assertEditable(file(box("trak", false, box("mdia", false, box("hdlr", true, new byte[Math.min(size, 11)])))));
     }
@@ -77,14 +77,14 @@ class Mp4BoxBoundsTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({"covr", "gnre", "trkn", "tmpo", "\u00a9nam"})
     @DisplayName("an item whose data atom is all header")
-    void wideItemData(String item) throws MediaException {
+    void wideItemData(String item) throws MediaException, InterruptedException {
         var ilst = box("ilst", false, box(item, false, box("data", true)));
         assertEditable(file(box("udta", false, box("meta", false, new byte[4], ilst))));
     }
 
     @Test
     @DisplayName("a metadata handler and a QuickTime text atom with 16-byte headers")
-    void wideUserData() throws MediaException {
+    void wideUserData() throws MediaException, InterruptedException {
         assertEditable(file(box("udta", false, box("meta", false, new byte[4], box("hdlr", true, new byte[4])))));
         assertEditable(file(box("udta", false, box("\u00a9nam", true))));
     }

@@ -145,9 +145,10 @@ public final class IcoPageWriter implements PageWriter {
         if (entries.isEmpty()) {
             throw new IllegalStateException("an icon file needs at least one entry");
         }
+        var file = IcoEncoder.encode(entries, icon);
         finished = true;
-        IcoEncoder.encode(entries, icon, sink);
         entries.clear();
+        sink.write(file);
     }
 
     @Override

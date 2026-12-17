@@ -7,8 +7,8 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.function.CheckedConsumer;
-import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.function.CheckedSupplier;
+import com.github.auties00.smalt.internal.function.InterruptibleFunction;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -113,7 +113,7 @@ final class VideoStreams {
      * @param pictures the pictures, in presentation order
      * @return the packets, in decoding order
      */
-    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) {
+    static List<Packet> encodeAll(VideoEncoder encoder, List<? extends Picture> pictures) throws InterruptedException {
         var packets = new ArrayList<Packet>();
         var pts = 0L;
         for (var picture : pictures) {
@@ -188,7 +188,7 @@ final class VideoStreams {
      * @return the workload
      */
     static TrainingWorkload session(String name, Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders,
-                                    CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders)
+                                    InterruptibleFunction<VideoTrack, VideoDecoder, MediaException> decoders)
             throws MediaException {
         var clips = new ArrayList<List<YuvPicture>>(SyntheticVideo.CONTENT_CLASSES);
         for (var kind = 0; kind < SyntheticVideo.CONTENT_CLASSES; kind++) {
@@ -263,7 +263,7 @@ final class VideoStreams {
         /**
          * Creates the decoder once the encoder's configuration is known.
          */
-        private final CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders;
+        private final InterruptibleFunction<VideoTrack, VideoDecoder, MediaException> decoders;
 
         /**
          * The packets of the frame being coded.
@@ -287,7 +287,8 @@ final class VideoStreams {
          * @param encoders creates the encoder
          * @param decoders creates the decoder of a track
          */
-        Session(Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders, CheckedFunction<VideoTrack, VideoDecoder, MediaException> decoders)
+        Session(Codec codec, CheckedSupplier<VideoEncoder, MediaException> encoders,
+                InterruptibleFunction<VideoTrack, VideoDecoder, MediaException> decoders)
                 throws MediaException {
             this.codec = codec;
             this.encoder = encoders.get();
@@ -299,7 +300,7 @@ final class VideoStreams {
          *
          * @param pictures the pictures of one round, in presentation order
          */
-        void code(List<YuvPicture> pictures) throws MediaException {
+        void code(List<YuvPicture> pictures) throws MediaException, InterruptedException {
             for (var picture : pictures) {
                 packets.clear();
                 Codecs.encode(encoder, new VideoFrame(picture, pts++, 1, false), packets::add);

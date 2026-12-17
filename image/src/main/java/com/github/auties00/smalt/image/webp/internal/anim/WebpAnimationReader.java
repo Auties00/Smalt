@@ -264,11 +264,12 @@ public final class WebpAnimationReader implements AnimationReader {
      * @throws MediaException.LimitExceeded if the canvas exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> RgbaPicture firstFrame(SourceReader<X, Y> in,
                                                                                    WebpParser.Layout layout,
                                                                                    MediaLimits limits)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         var width = layout.canvasWidth;
         var height = layout.canvasHeight;
         LimitChecks.checkPicture(limits, width, height);

@@ -26,26 +26,26 @@ class ZlibTest {
     @ParameterizedTest(name = "{0} bytes")
     @ValueSource(ints = {0, 1, 1000, 1024, 4096, 5000, 200_000})
     @DisplayName("a deflated payload inflates back, bounded or of known size")
-    void roundTrip(int size) {
+    void roundTrip(int size) throws Exception {
         var data = data(size);
         for (var level : new int[]{Deflater.BEST_SPEED, Deflater.BEST_COMPRESSION}) {
             var stream = Zlib.deflate(data, level);
             assertArrayEquals(data, Zlib.inflate(stream, 0, stream.length, size + 1));
             assertArrayEquals(data, Zlib.inflate(stream, 0, stream.length, size));
             if (size > 0) {
-                assertArrayEquals(data, Zlib.inflate(stream, size));
+                assertArrayEquals(data, Zlib.inflateInterruptibly(stream, size));
             }
         }
     }
 
     @Test
     @DisplayName("an output past the bound, a wrong known size, and damaged streams give null")
-    void rejects() {
+    void rejects() throws Exception {
         var data = data(5000);
         var stream = Zlib.deflate(data, Deflater.BEST_SPEED);
         assertNull(Zlib.inflate(stream, 0, stream.length, 4999));
-        assertNull(Zlib.inflate(stream, 4999));
-        assertNull(Zlib.inflate(stream, 5001));
+        assertNull(Zlib.inflateInterruptibly(stream, 4999));
+        assertNull(Zlib.inflateInterruptibly(stream, 5001));
         assertNull(Zlib.inflate(stream, 0, stream.length - 9, 10_000));
         var corrupt = stream.clone();
         corrupt[0] = 0;

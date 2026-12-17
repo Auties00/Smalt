@@ -13,7 +13,7 @@
  * {@link com.github.auties00.smalt.subtitle.Subtitles} converts markup and writes every text subtitle
  * file. The transcode package copies or converts subtitle tracks when it changes containers.
  *
- * <p>SCTE 27 subtitle tracks and the images of TTML documents of the IMSC image profile decode with
+ * <p>The images of TTML documents of the IMSC image profile decode with
  * {@link com.github.auties00.smalt.subtitle.BitmapSubtitleDecoder} into
  * {@link com.github.auties00.smalt.subtitle.BitmapCue}s, pictures placed on a canvas, which
  * {@link com.github.auties00.smalt.subtitle.Subtitles#readBitmaps} reads from any file. Closed caption tracks

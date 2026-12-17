@@ -3,6 +3,7 @@
 package com.github.auties00.smalt.video.vp9.internal;
 
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -319,6 +320,20 @@ final class Vp9FirstPassAnalyzer {
      */
     private byte[] lastSource;
 
+    private byte[] spareSource;
+
+    private byte[] savedSource;
+
+    private byte[] savedSpareSource;
+
+    private Vp9EncPicture savedLastRecon;
+
+    private Vp9EncPicture savedGoldenRecon;
+
+    private int savedUpdateLag;
+
+    private int savedFrames;
+
     /**
      * The reconstructions of the first pass: the one being coded and the two references.
      */
@@ -367,7 +382,13 @@ final class Vp9FirstPassAnalyzer {
     /**
      * The helper participants of the picture being measured.
      */
-    private ParallelBands.Pending<Void, Vp9Wavefront.Aborted>[] helpers = ParallelBands.Pending.array(0);
+    private ParallelBands.InterruptiblePending<Void, Vp9Wavefront.Aborted>[] helpers =
+            ParallelBands.InterruptiblePending.array(0);
+
+    /**
+     * Aborts the wavefront of the rows, when one of its participants fails or stops.
+     */
+    private final Runnable abortProgress = this::abortProgress;
 
     /**
      * Holds the scratch memory of one participant.
@@ -497,6 +518,30 @@ final class Vp9FirstPassAnalyzer {
     }
 
     /**
+     * Keeps the state before the analysis of one picture, for {@link #restore()}.
+     */
+    void save() {
+        savedSource = lastSource;
+        savedSpareSource = spareSource;
+        savedLastRecon = lastRecon;
+        savedGoldenRecon = goldenRecon;
+        savedUpdateLag = srUpdateLag;
+        savedFrames = frames;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept: the analysis wrote only into buffers the state does not use.
+     */
+    void restore() {
+        lastSource = savedSource;
+        spareSource = savedSpareSource;
+        lastRecon = savedLastRecon;
+        goldenRecon = savedGoldenRecon;
+        srUpdateLag = savedUpdateLag;
+        frames = savedFrames;
+    }
+
+    /**
      * Measures a picture against the pictures before it and writes its record.
      *
      * @param picture the picture, of the analyzer's size, with extended borders
@@ -506,7 +551,8 @@ final class Vp9FirstPassAnalyzer {
      * @param off the index of the record's first value
      * @param threads the most threads to use
      */
-    void analyze(Vp9EncPicture picture, long duration, boolean key, double[] out, int off, int threads) {
+    void analyze(Vp9EncPicture picture, long duration, boolean key, double[] out, int off, int threads)
+            throws InterruptedException {
         if (picture.strides[0] != recons[0].strides[0] || picture.origins[0] != recons[0].origins[0]) {
             throw new IllegalArgumentException("the picture's luma layout differs from the analyzer's");
         }
@@ -599,6 +645,10 @@ final class Vp9FirstPassAnalyzer {
         if (frames == 0 || key) {
             goldenRecon = lastRecon;
         }
+        // the source of the picture before stays whole, for restore()
+        var swap = lastSource;
+        lastSource = spareSource;
+        spareSource = swap;
         if (lastSource == null || lastSource.length != picture.planes[0].length) {
             lastSource = new byte[picture.planes[0].length];
         }
@@ -629,9 +679,10 @@ final class Vp9FirstPassAnalyzer {
      * @param lastSourcePlane the previous source picture, or {@code null}
      * @param goldenPlane the reconstruction of the second reference, or {@code null}
      * @param threads the most threads to use
+     * @throws InterruptedException if the analysis was stopped
      */
     private void runRows(Vp9EncPicture picture, byte[] lastPlane, byte[] lastSourcePlane, byte[] goldenPlane,
-                         int threads) {
+                         int threads) throws InterruptedException {
         var count = 0;
         if (threads > 1 && mbRows > 1 && ParallelBands.enabled()) {
             count = Math.min(Math.min(threads, mbRows) - 1, ParallelBands.available());
@@ -639,6 +690,7 @@ final class Vp9FirstPassAnalyzer {
         if (count <= 0) {
             try {
                 for (var r = 0; r < mbRows; r++) {
+                    ParallelBands.checkStop();
                     row(picture, lastPlane, lastSourcePlane, goldenPlane, r, scratch[0], false);
                 }
             } catch (Vp9Wavefront.Aborted impossible) {
@@ -655,53 +707,20 @@ final class Vp9FirstPassAnalyzer {
             scratch = grown;
         }
         if (helpers.length < count) {
-            helpers = ParallelBands.Pending.array(count);
+            helpers = ParallelBands.InterruptiblePending.array(count);
         }
         progress.reset(mbRows);
         nextRow.set(0);
-        Throwable failure = null;
-        try {
-            for (var i = 0; i < count; i++) {
-                var sc = scratch[i + 1];
-                helpers[i] = ParallelBands.start(() -> participate(picture, lastPlane, lastSourcePlane, goldenPlane,
-                        sc));
-            }
-            participate(picture, lastPlane, lastSourcePlane, goldenPlane, scratch[0]);
-        } catch (Vp9Wavefront.Aborted | RuntimeException | Error exception) {
-            progress.abort();
-            failure = exception;
-        }
-        for (var i = 0; i < count; i++) {
-            if (helpers[i] != null && helpers[i].tryCancel()) {
-                helpers[i] = null;
-            }
-        }
-        for (var i = 0; i < count; i++) {
-            var helper = helpers[i];
-            if (helper == null) {
-                continue;
-            }
-            helpers[i] = null;
-            try {
-                helper.join();
-            } catch (Vp9Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Vp9Wavefront.Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        switch (failure) {
-            case null -> {
-            }
-            case RuntimeException runtime -> throw runtime;
-            case Error error -> throw error;
-            // only a participant's own failure aborts the wavefront, and it is reported in preference to the aborts
-            default -> throw new AssertionError("a vp9 first-pass wavefront aborted without a failure", failure);
-        }
+        Wavefronts.Participant<Vp9Wavefront.Aborted> participant = index -> participate(picture, lastPlane,
+                lastSourcePlane, goldenPlane, scratch[index]);
+        Wavefronts.run(count, participant, participant, abortProgress, Vp9Wavefront.Aborted.class, helpers);
+    }
+
+    /**
+     * Aborts the wavefront of the rows.
+     */
+    private void abortProgress() {
+        progress.abort();
     }
 
     /**
@@ -714,9 +733,10 @@ final class Vp9FirstPassAnalyzer {
      * @param sc the participant's scratch
      */
     private void participate(Vp9EncPicture picture, byte[] lastPlane, byte[] lastSourcePlane, byte[] goldenPlane,
-                             Scratch sc) throws Vp9Wavefront.Aborted {
+                             Scratch sc) throws Vp9Wavefront.Aborted, InterruptedException {
         try {
             for (var r = nextRow.getAndIncrement(); r < mbRows; r = nextRow.getAndIncrement()) {
+                ParallelBands.checkStop();
                 row(picture, lastPlane, lastSourcePlane, goldenPlane, r, sc, true);
             }
         } catch (Throwable exception) {

@@ -161,7 +161,7 @@ final class MpegStreamWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload h264SeparatePlanes() throws MediaException {
+    private static TrainingWorkload h264SeparatePlanes() throws MediaException, InterruptedException {
         var rounds = new ArrayList<TrainingRound>();
         for (var name : H264_SEPARATE_PLANE_STREAMS) {
             var stream = TrainingStreams.h264("h264/" + name + ".264");

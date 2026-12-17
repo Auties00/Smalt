@@ -83,7 +83,7 @@ class HeicEncoderDifferentialTest {
         }
 
         byte[] encode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var options = fast().bitDepth(depth);
             if (tile > 0) {
                 options.gridTileSize(tile);
@@ -93,7 +93,7 @@ class HeicEncoderDifferentialTest {
         }
 
         Path save() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             return HeicEncoderDifferentialTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }
@@ -180,7 +180,7 @@ class HeicEncoderDifferentialTest {
         @EnumSource(value = Sample.class, names = "ODD", mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("demuxes and decodes the whole file without an error, and the container validators accept it")
         void cleanly(Sample sample) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             Oracle.assume(Oracle.Tool.FFMPEG);
             Oracle.assertDecodesCleanly(sample.save());
         }

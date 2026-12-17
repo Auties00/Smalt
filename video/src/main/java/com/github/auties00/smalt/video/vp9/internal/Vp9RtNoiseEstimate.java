@@ -14,7 +14,7 @@ package com.github.auties00.smalt.video.vp9.internal;
  * @implNote This implementation ports libvpx's {@code vp9/encoder/vp9_noise_estimate.c},
  *           BSD-3, without the denoiser and spatial layers.
  */
-final class Vp9RtNoiseEstimate {
+final class Vp9RtNoiseEstimate implements Cloneable {
     /**
      * The lowest noise level ({@code kLowLow}).
      */
@@ -88,7 +88,7 @@ final class Vp9RtNoiseEstimate {
     /**
      * The variance histogram.
      */
-    private final int[] hist = new int[BINS];
+    private int[] hist = new int[BINS];
 
     /**
      * Creates an estimator for a frame size ({@code vp9_noise_estimate_init}).
@@ -110,6 +110,20 @@ final class Vp9RtNoiseEstimate {
         numFramesEstimate = 15;
         adaptThresh = (3 * thresh) >> 1;
     }
+    /**
+     * {@return an independent copy of the state, to go back to when a frame is given up}
+     */
+    @Override
+    protected Vp9RtNoiseEstimate clone() {
+        try {
+            var copy = (Vp9RtNoiseEstimate) super.clone();
+            copy.hist = hist.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
 
     /**
      * Returns the noise level of the current value ({@code vp9_noise_estimate_extract_level}).

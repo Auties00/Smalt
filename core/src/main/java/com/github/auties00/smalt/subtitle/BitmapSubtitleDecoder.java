@@ -2,9 +2,7 @@ package com.github.auties00.smalt.subtitle;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.internal.subtitle.bitmap.BitmapStream;
-import com.github.auties00.smalt.internal.subtitle.bitmap.Scte27Stream;
 import com.github.auties00.smalt.internal.subtitle.bitmap.TtmlImageStream;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Codec;
@@ -20,13 +18,7 @@ import java.util.Objects;
 /**
  * Turns the packets of a bitmap subtitle track into {@link BitmapCue}s.
  *
- * <p>The decoder reads the packets of a {@link Codec#SCTE27_SUBTITLE} track, in presentation order. A cue is complete
- * once its end is known, so {@link #decode(Packet)} returns the cues that end at or before the packet: the screen a
- * later message replaces or clears, a screen whose own display duration or the packet's duration, when the container
- * gives one, has passed. {@link #flush()} returns the cue still shown after the last packet. Consecutive screens with
- * the same pictures are one cue, and a screen replaced at the instant it appears yields no cue.
- *
- * <p>The decoder also reads the images of a {@link Codec#TTML} track whose documents follow the IMSC image profile
+ * <p>The decoder reads the images of a {@link Codec#TTML} track whose documents follow the IMSC image profile
  * (IMSC 1.0.1 {@code smpte:backgroundImage} and IMSC 1.1 {@code image} elements, and SMPTE-TT images): each packet is a
  * whole document, its images shown in their regions of the root container, whose {@code tts:extent} in pixels is the
  * canvas. An image is embedded in the document ({@code smpte:image}, a TTML2 resource or a {@code data:} URI), follows
@@ -36,14 +28,19 @@ import java.util.Objects;
  * an image whose size is not that of its region is stretched over it. {@code itts:forcedDisplay} marks a cue forced
  * when every image on it has it. The text of a TTML document is not drawn: {@link SubtitleDecoder} reads it.
  *
+ * <p>The packets are read in presentation order. A cue is complete once its end is known, so
+ * {@link #decode(Packet)} returns the cues that end at or before the packet: the screen a later document replaces
+ * or clears, a screen whose end, as its document times it or as the packet's duration gives it when the container
+ * gives one, has passed. {@link #flush()} returns the cue still shown after the last packet. Consecutive screens
+ * with the same pictures are one cue, and a screen replaced at the instant it appears yields no cue.
+ *
+ * <p>The bitmap subtitle codecs that kept containers carry ({@link Codec#isBitmapSubtitle()}, such as SCTE 27,
+ * PGS and DVB subtitles) are demuxed and copied but not decoded: the constructors refuse them with
+ * {@link MediaException.Unsupported}.
+ *
  * <p>An instance is not thread-safe.
  */
 public final class BitmapSubtitleDecoder {
-    /**
-     * The length of one step of a fade, in microseconds.
-     */
-    static final long FADE_STEP_MICROS = 20_000;
-
     private final Track track;
     private final BitmapStream stream;
 
@@ -60,9 +57,9 @@ public final class BitmapSubtitleDecoder {
     /**
      * Constructs a decoder for a track with the default limits.
      *
-     * @param track the track; its codec must be {@link Codec#SCTE27_SUBTITLE} or {@link Codec#TTML}
+     * @param track the track; its codec must be {@link Codec#TTML}
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
-     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
+     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec
      */
     public BitmapSubtitleDecoder(Track track) throws MediaException.Unsupported {
         this(track, MediaLimits.defaults());
@@ -71,10 +68,10 @@ public final class BitmapSubtitleDecoder {
     /**
      * Constructs a decoder for a track.
      *
-     * @param track the track; its codec must be {@link Codec#SCTE27_SUBTITLE} or {@link Codec#TTML}
+     * @param track the track; its codec must be {@link Codec#TTML}
      * @param limits the bounds of the canvas and the pictures
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
-     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
+     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec
      */
     public BitmapSubtitleDecoder(Track track, MediaLimits limits) throws MediaException.Unsupported {
         this(track, limits, DataReferenceResolver.none());
@@ -84,12 +81,12 @@ public final class BitmapSubtitleDecoder {
      * Constructs a decoder for a track whose pictures may be stored in other files, as those of TTML documents of
      * the image profile may be.
      *
-     * @param track the track; its codec must be {@link Codec#SCTE27_SUBTITLE} or {@link Codec#TTML}
+     * @param track the track; its codec must be {@link Codec#TTML}
      * @param limits the bounds of the canvas and the pictures
      * @param images supplies the images a TTML document references but neither embeds nor is followed by in its
      * packet; the other codecs do not use it
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
-     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
+     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec
      */
     public BitmapSubtitleDecoder(Track track, MediaLimits limits, DataReferenceResolver images)
             throws MediaException.Unsupported {
@@ -102,17 +99,16 @@ public final class BitmapSubtitleDecoder {
     /**
      * Constructs a decoder for a track with options.
      *
-     * @param track the track; its codec must be {@link Codec#SCTE27_SUBTITLE} or {@link Codec#TTML}
+     * @param track the track; its codec must be {@link Codec#TTML}
      * @param options the limits, the resolver of referenced images and the drawing choices of the decoder
      * @throws IllegalArgumentException if the track's codec is neither a bitmap subtitle codec nor TTML
-     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec other than SCTE 27
+     * @throws MediaException.Unsupported if the track's codec is a bitmap subtitle codec
      */
     public BitmapSubtitleDecoder(Track track, BitmapSubtitleDecoderOptions options) throws MediaException.Unsupported {
         this.track = Objects.requireNonNull(track, "track");
         Objects.requireNonNull(options, "options");
         var limits = options.limits();
         this.stream = switch (track.codec()) {
-            case SCTE27_SUBTITLE -> new Scte27Stream(limits);
             case TTML -> new TtmlImageStream(limits, options.images());
             default -> {
                 if (track.codec().isBitmapSubtitle()) {
@@ -142,7 +138,7 @@ public final class BitmapSubtitleDecoder {
      * @throws MediaException.Malformed if the packet is corrupt beyond what the decoder skips
      * @throws MediaException.LimitExceeded if a canvas or picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public List<BitmapCue> decode(Packet packet) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
@@ -242,69 +238,15 @@ public final class BitmapSubtitleDecoder {
     }
 
     /**
-     * Adds the cue of a screen that ends at a time, unless it would be empty, split into the steps of its fades
-     * when it has any.
+     * Adds the cue of a screen that ends at a time, unless it would be empty.
      */
     private static void emit(Pending shown, long end, List<BitmapCue> result) {
         if (end <= shown.start) {
             return;
         }
         var screen = shown.screen;
-        var fadeIn = screen.fadeInMicros();
-        var fadeOut = screen.fadeOutMicros();
-        if (fadeIn <= 0 && fadeOut <= 0) {
-            result.add(new BitmapCue(shown.start, end, screen.width(), screen.height(), screen.regions(),
-                    screen.forced()));
-            return;
-        }
-        var length = end - shown.start;
-        if (fadeIn + fadeOut > length) {
-            var shared = (long) ((double) length * fadeIn / (fadeIn + fadeOut));
-            fadeIn = shared;
-            fadeOut = length - shared;
-        }
-        var opaqueStart = shown.start + fadeIn;
-        var opaqueEnd = end - fadeOut;
-        for (var from = shown.start; from < opaqueStart; from += FADE_STEP_MICROS) {
-            var to = Math.min(from + FADE_STEP_MICROS, opaqueStart);
-            faded(screen, from, to, ((from + to) / 2.0 - shown.start) / fadeIn, result);
-        }
-        if (opaqueEnd > opaqueStart) {
-            result.add(new BitmapCue(opaqueStart, opaqueEnd, screen.width(), screen.height(), screen.regions(),
-                    screen.forced()));
-        }
-        for (var from = opaqueEnd; from < end; from += FADE_STEP_MICROS) {
-            var to = Math.min(from + FADE_STEP_MICROS, end);
-            faded(screen, from, to, (end - (from + to) / 2.0) / fadeOut, result);
-        }
-    }
-
-    /**
-     * Adds the cue of one step of a fade: the pictures of a screen with their opacity scaled.
-     *
-     * @param screen the screen whose pictures are scaled
-     * @param from the start of the step, in microseconds
-     * @param to the end of the step, in microseconds
-     * @param opacity the scale of the opacity, 0 to 1
-     * @param result receives the cue
-     */
-    private static void faded(BitmapStream.Screen screen, long from, long to, double opacity,
-                              List<BitmapCue> result) {
-        var regions = new ArrayList<BitmapRegion>(screen.regions().size());
-        for (var region : screen.regions()) {
-            var source = region.picture();
-            var picture = RgbaPicture.allocate(source.width(), source.height(), true);
-            var out = picture.pixels();
-            var row = source.width() * 4;
-            for (var y = 0; y < source.height(); y++) {
-                System.arraycopy(source.pixels(), y * source.stride(), out, y * row, row);
-            }
-            for (var at = 3; at < out.length; at += 4) {
-                out[at] = (byte) Math.round((out[at] & 0xFF) * opacity);
-            }
-            regions.add(new BitmapRegion(region.x(), region.y(), picture));
-        }
-        result.add(new BitmapCue(from, to, screen.width(), screen.height(), regions, screen.forced()));
+        result.add(new BitmapCue(shown.start, end, screen.width(), screen.height(), screen.regions(),
+                screen.forced()));
     }
 
     private static long saturatingAdd(long a, long b) {

@@ -123,7 +123,7 @@ public final class JpegDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is not a JPEG stream with a valid frame header
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
@@ -142,8 +142,9 @@ public final class JpegDecoder {
      * its frame header
      * @throws MediaException.Unsupported if the input is a hierarchical or JPEG-LS image
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         try (var _ = ParallelBands.operation()) {
             return JpegProbe.probe(Input.of(source));
@@ -160,7 +161,7 @@ public final class JpegDecoder {
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -269,7 +270,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -290,9 +291,10 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -307,8 +309,10 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the stream uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the image or the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -327,7 +331,7 @@ public final class JpegDecoder {
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MediaSource, ImageDecoderOptions)
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source) throws IOException, MediaException,
@@ -359,7 +363,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -379,9 +383,11 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeGainMap(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException {
+    public static Optional<GainMap> decodeGainMap(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return decodeGainMap(source, ImageDecoderOptions.defaults());
     }
 
@@ -397,9 +403,10 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the gain map image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the gain map image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<GainMap> decodeGainMap(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -414,7 +421,8 @@ public final class JpegDecoder {
      * @param options the decoding settings of the gain map image
      * @return the gain map, or empty when the file has none
      */
-    private static Optional<GainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<GainMap> gainMap(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var secondaries = UltraHdr.secondaries(data, options.limits());
         for (var secondary : secondaries) {
             if (secondary.metadata() == null) {
@@ -452,7 +460,7 @@ public final class JpegDecoder {
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeHdr(MediaSource, ImageDecoderOptions)
      */
     public static Optional<DecodedImage> decodeHdr(MediaSource source) throws IOException, MediaException,
@@ -499,7 +507,7 @@ public final class JpegDecoder {
      * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<DecodedImage> decodeHdr(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -520,9 +528,11 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the extension uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeHdr(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source) throws MediaException {
+    public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return decodeHdr(source, ImageDecoderOptions.defaults());
     }
 
@@ -539,9 +549,10 @@ public final class JpegDecoder {
      * that is not an 8-bit DCT image of gray, Y'CbCr or (but for a JPEG-HDR residual) RGB samples
      * @throws MediaException.LimitExceeded if the input or a layer exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static Optional<DecodedImage> decodeHdr(MemoryMediaSource source, ImageDecoderOptions options)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -556,7 +567,8 @@ public final class JpegDecoder {
      * @param options the decoding settings
      * @return the image, or empty when the file has no high dynamic range extension
      */
-    private static Optional<DecodedImage> hdr(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static Optional<DecodedImage> hdr(byte[] data, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var hdr = JpegXt.decode(data, options.limits());
         if (hdr == null) {
             return Optional.empty();
@@ -579,7 +591,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -604,7 +616,7 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MediaSource source, MediaLimits limits) throws IOException,
             MediaException, InterruptedException {
@@ -624,8 +636,10 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException {
+    public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source) throws MediaException,
+            InterruptedException {
         return auxiliaryImages(source, MediaLimits.DEFAULT);
     }
 
@@ -639,9 +653,10 @@ public final class JpegDecoder {
      * @throws MediaException.Malformed if the input is not a JPEG stream
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<AuxiliaryImage> auxiliaryImages(MemoryMediaSource source, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(limits, "limits");
         try (var _ = ParallelBands.operation()) {
@@ -673,7 +688,7 @@ public final class JpegDecoder {
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MediaSource, int, ImageDecoderOptions)
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index) throws IOException, MediaException,
@@ -696,7 +711,7 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MediaSource source, int index, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -719,9 +734,11 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decodeAuxiliaryImage(MemoryMediaSource, int, ImageDecoderOptions)
      */
-    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException {
+    public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index) throws MediaException,
+            InterruptedException {
         return decodeAuxiliaryImage(source, index, ImageDecoderOptions.defaults());
     }
 
@@ -739,9 +756,11 @@ public final class JpegDecoder {
      * @throws MediaException.Unsupported if the image uses a coding feature listed on the class
      * @throws MediaException.LimitExceeded if the input or the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decodeAuxiliaryImage(MemoryMediaSource source, int index,
-                                                    ImageDecoderOptions options) throws MediaException {
+                                                    ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -757,7 +776,8 @@ public final class JpegDecoder {
      * @param options the decoding settings
      * @return the decoded image
      */
-    private static DecodedImage auxiliary(byte[] data, int index, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage auxiliary(byte[] data, int index, ImageDecoderOptions options) throws MediaException,
+            InterruptedException {
         var listed = listed(data, options.limits());
         Objects.checkIndex(index, listed.size());
         var image = listed.get(index).image();

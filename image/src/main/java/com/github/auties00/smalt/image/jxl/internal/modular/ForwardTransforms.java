@@ -3,6 +3,9 @@
    PrepareStreamParams). Copyright the JPEG XL Project Authors; BSD 3-Clause License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.modular;
 
+import com.github.auties00.smalt.internal.function.CheckedSupplier;
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -30,8 +33,9 @@ public final class ForwardTransforms {
      * @param stream the stream holding the channels
      * @param beginC the first of the three channels
      * @param type the RCT type, from 0 to 41; 0 records nothing
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static void rct(ModularEncoder.Stream stream, int beginC, int type) {
+    public static void rct(ModularEncoder.Stream stream, int beginC, int type) throws InterruptedException {
         if (type == 0) {
             return;
         }
@@ -52,6 +56,9 @@ public final class ForwardTransforms {
         var second = custom >> 1;
         var third = custom & 1;
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var r = in0[i];
             var g = in1[i];
             var b = in2[i];
@@ -98,8 +105,9 @@ public final class ForwardTransforms {
      * @param stream the stream, whose non-meta channels all have samples
      * @param groupShift the base-2 logarithm of the group size of the frame
      * @return for each channel of the squeezed stream, the index of the channel it comes from
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static int[] squeeze(ModularEncoder.Stream stream, int groupShift) {
+    public static int[] squeeze(ModularEncoder.Stream stream, int groupShift) throws InterruptedException {
         var channels = stream.channels;
         var nbMeta = stream.nbMeta;
         var origin = new ArrayList<Integer>();
@@ -184,7 +192,7 @@ public final class ForwardTransforms {
         return steps;
     }
 
-    private static ModularChannel[] squeezeHorizontal(ModularChannel c) {
+    private static ModularChannel[] squeezeHorizontal(ModularChannel c) throws InterruptedException {
         var width = c.width;
         var height = c.height;
         var avgWidth = (width + 1) / 2;
@@ -196,6 +204,7 @@ public final class ForwardTransforms {
         res.data = new int[resWidth * height];
         var in = c.data;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             var avgRow = y * avgWidth;
             for (var x = 0; x < resWidth; x++) {
@@ -216,7 +225,7 @@ public final class ForwardTransforms {
         return new ModularChannel[]{avg, res};
     }
 
-    private static ModularChannel[] squeezeVertical(ModularChannel c) {
+    private static ModularChannel[] squeezeVertical(ModularChannel c) throws InterruptedException {
         var width = c.width;
         var height = c.height;
         var avgHeight = (height + 1) / 2;
@@ -228,6 +237,7 @@ public final class ForwardTransforms {
         res.data = new int[width * resHeight];
         var in = c.data;
         for (var y = 0; y < resHeight; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < width; x++) {
                 var a = in[2 * y * width + x];
                 avg.data[y * width + x] = a - (a - in[(2 * y + 1) * width + x]) / 2;
@@ -237,6 +247,7 @@ public final class ForwardTransforms {
             System.arraycopy(in, (height - 1) * width, avg.data, (avgHeight - 1) * width, width);
         }
         for (var y = 0; y < resHeight; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < width; x++) {
                 var current = avg.data[y * width + x];
                 var next = y + 1 < avgHeight ? avg.data[(y + 1) * width + x] : current;
@@ -260,8 +271,9 @@ public final class ForwardTransforms {
      * @param stream the stream holding the channels
      * @param beginC the first of the three color channels
      * @param tries how many types to try, at most 19
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static void searchRct(ModularEncoder.Stream stream, int beginC, int tries) {
+    public static void searchRct(ModularEncoder.Stream stream, int beginC, int tries) throws InterruptedException {
         if (tries <= 0) {
             return;
         }
@@ -269,6 +281,7 @@ public final class ForwardTransforms {
         var best = 0;
         var bestCost = Double.MAX_VALUE;
         for (var k = 0; k < Math.min(tries, RCT_ORDER.length); k++) {
+            ParallelBands.checkStop();
             var type = RCT_ORDER[k];
             rct(stream, beginC, type);
             var cost = estimateCost(stream);
@@ -295,8 +308,9 @@ public final class ForwardTransforms {
      *
      * @param stream the stream to estimate
      * @return the estimate
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static double estimateCost(ModularEncoder.Stream stream) {
+    public static double estimateCost(ModularEncoder.Stream stream) throws InterruptedException {
         long extra = 0;
         var cost = 0.0;
         var nc = COST_CUTOFFS.length + 1;
@@ -309,6 +323,7 @@ public final class ForwardTransforms {
                 continue;
             }
             for (var y = 0; y < ch.height; y++) {
+                ParallelBands.checkStop();
                 var row = y * width;
                 for (var x = 0; x < width; x++) {
                     var idx = row + x;
@@ -370,8 +385,10 @@ public final class ForwardTransforms {
      * @param numC the number of channels, all the same size
      * @param maxColors the largest palette worth making
      * @return whether the transform was applied
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static boolean palette(ModularEncoder.Stream stream, int beginC, int numC, int maxColors) {
+    public static boolean palette(ModularEncoder.Stream stream, int beginC, int numC, int maxColors)
+            throws InterruptedException {
         if (maxColors < 2 || numC < 1) {
             return false;
         }
@@ -389,6 +406,9 @@ public final class ForwardTransforms {
         var order = new ArrayList<ColorKey>();
         var probe = new ColorKey(new int[numC]);
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             for (var c = 0; c < numC; c++) {
                 probe.values[c] = data[c][i];
             }
@@ -430,6 +450,9 @@ public final class ForwardTransforms {
         }
         var indices = new int[n];
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             for (var c = 0; c < numC; c++) {
                 probe.values[c] = data[c][i];
             }
@@ -460,8 +483,10 @@ public final class ForwardTransforms {
      * @param c the channel
      * @param maxColors the largest number of distinct values worth compacting
      * @return whether the transform was applied
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static boolean channelPalette(ModularEncoder.Stream stream, int c, int maxColors) {
+    public static boolean channelPalette(ModularEncoder.Stream stream, int c, int maxColors)
+            throws InterruptedException {
         if (maxColors <= 0) {
             return false;
         }
@@ -474,6 +499,9 @@ public final class ForwardTransforms {
         var min = Integer.MAX_VALUE;
         var max = Integer.MIN_VALUE;
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             min = Math.min(min, data[i]);
             max = Math.max(max, data[i]);
         }
@@ -521,10 +549,16 @@ public final class ForwardTransforms {
                 table[palette[k] - min] = k;
             }
             for (var i = 0; i < n; i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 indices[i] = table[data[i] - min];
             }
         } else {
             for (var i = 0; i < n; i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 indices[i] = lookup.get(data[i]);
             }
         }
@@ -547,9 +581,10 @@ public final class ForwardTransforms {
      * @param channelPercent the percentage of a channel's value range that may be used for compaction to be
      * tried, 0 to compact none
      * @param costCheck whether to undo a transform that does not lower the estimated cost
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void tryPalettes(ModularEncoder.Stream stream, int bitDepth, int paletteColors,
-                                   double channelPercent, boolean costCheck) {
+                                   double channelPercent, boolean costCheck) throws InterruptedException {
         var channels = stream.channels;
         var nbChans = channels.size() - stream.nbMeta;
         if (nbChans <= 0) {
@@ -608,11 +643,12 @@ public final class ForwardTransforms {
     }
 
     private static boolean tryTransform(ModularEncoder.Stream stream, boolean costCheck, double costBefore,
-                                        java.util.function.BooleanSupplier transform) {
+                                        CheckedSupplier<Boolean, InterruptedException> transform)
+            throws InterruptedException {
         var saved = new ArrayList<>(stream.channels);
         var savedMeta = stream.nbMeta;
         var savedTransforms = stream.transforms.size();
-        if (!transform.getAsBoolean()) {
+        if (!transform.get()) {
             return false;
         }
         if (costCheck && estimateCost(stream) > costBefore) {

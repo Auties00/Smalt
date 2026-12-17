@@ -81,7 +81,7 @@ class HeicEncoderInteropTest {
         }
 
         byte[] encode() throws MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             var options = options().bitDepth(depth);
             if (tile > 0) {
                 options.gridTileSize(tile);
@@ -91,7 +91,7 @@ class HeicEncoderInteropTest {
         }
 
         Path save() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             return HeicEncoderInteropTest.save(name().toLowerCase(Locale.ROOT) + ".heic", encode());
         }
     }

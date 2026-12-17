@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.color.ProfileColorSpace;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -140,8 +141,9 @@ final class PngLayout {
      * @param profile the ICC profile to embed, which restricts the color types, or {@code null}
      * @return the layout
      * @throws IllegalArgumentException if the profile is a gray profile and the picture is not gray
+     * @throws InterruptedException if the thread is interrupted
      */
-    static PngLayout of(RgbaPicture picture, ColorProfile profile) {
+    static PngLayout of(RgbaPicture picture, ColorProfile profile) throws InterruptedException {
         var width = picture.width();
         var height = picture.height();
         var pixels = picture.pixels();
@@ -154,6 +156,7 @@ final class PngLayout {
         var conflict = false;
         var keyColor = 0;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * stride;
             for (var x = 0; x < width; x++) {
                 var color = ByteArrays.i32le(pixels, row + x * 4) | force;
@@ -230,8 +233,9 @@ final class PngLayout {
      * @param profile the ICC profile to embed, which restricts the color types, or {@code null}
      * @return the layout
      * @throws IllegalArgumentException if the profile is a gray profile and the picture is not gray
+     * @throws InterruptedException if the thread is interrupted
      */
-    static PngLayout of(Rgba16Picture picture, ColorProfile profile) {
+    static PngLayout of(Rgba16Picture picture, ColorProfile profile) throws InterruptedException {
         var width = picture.width();
         var height = picture.height();
         var pixels = picture.pixels();
@@ -243,6 +247,7 @@ final class PngLayout {
         var conflict = false;
         var keyColor = 0L;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * stride;
             for (var x = 0; x < width; x++) {
                 var i = row + x * 4;
@@ -289,10 +294,12 @@ final class PngLayout {
      * @param picture the picture, whose alpha is binary
      * @param rgb the packed red, green and blue samples
      * @return {@code true} if some pixel of alpha 255 has that color
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static boolean opaqueHas(RgbaPicture picture, int rgb) {
+    private static boolean opaqueHas(RgbaPicture picture, int rgb) throws InterruptedException {
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var row = y * picture.stride();
             for (var x = 0; x < picture.width(); x++) {
                 var color = ByteArrays.i32le(pixels, row + x * 4);
@@ -310,10 +317,12 @@ final class PngLayout {
      * @param picture the picture, whose alpha is binary
      * @param rgb the red, green and blue samples packed in 48 bits
      * @return {@code true} if some pixel of alpha 65535 has that color
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static boolean opaqueHas(Rgba16Picture picture, long rgb) {
+    private static boolean opaqueHas(Rgba16Picture picture, long rgb) throws InterruptedException {
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var row = y * picture.stride();
             for (var x = 0; x < picture.width(); x++) {
                 var i = row + x * 4;

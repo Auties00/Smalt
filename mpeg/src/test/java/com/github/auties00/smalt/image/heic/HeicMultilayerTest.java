@@ -3,9 +3,11 @@ package com.github.auties00.smalt.image.heic;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.heic.internal.StillDecoder;
+import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
@@ -44,32 +46,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * SHM reference decoder of the scalable and multiview extensions gave
  * ({@code tools/testdata/hevc-multilayer/make-references.py}), and files built around the first access unit of the
  * multi-layer streams kept with the HEVC tests ({@code video/hevc/multilayer}), whose expected pictures are SHM's
- * decode of those streams. The built files cover an SNR or spatial enhancement preferred by an alternatives group, the
- * views of a multiview item chosen by a layer selector, an enhancement over an AVC-coded base item ({@code exbl}) and
- * the fallback to the primary item when the layered item cannot be reconstructed.
+ * decode of those streams. The built files cover the views of a multiview item chosen by a layer selector and the
+ * fallback to the primary item when the layered item cannot be reconstructed: a spatial enhancement or an
+ * enhancement over an AVC-coded base item ({@code exbl}), which this decoder refuses, or a damaged item.
  */
 class HeicMultilayerTest {
     private static final String VECTORS = "/com/github/auties00/smalt/video/hevc/multilayer/";
+
+    /**
+     * The MD5 of the first picture of {@code shvc-avcbase-2x-ld.264}, the AVC base layer SHM coded the enhancement
+     * from, as ffmpeg decodes it.
+     */
+    private static final String AVC_BASE_MD5 = "907381db5e64ddb320e27c3c876fb884";
 
     @Nested
     @DisplayName("Nokia's multilayer conformance files")
     class Nokia {
         @ParameterizedTest(name = "{0}")
         @CsvSource({
-                "multilayer001.heic, 1024, 512, d088afd5231e03ba2ca19ed296196f40",
-                "multilayer004.heic, 1024, 512, 85173ebd9fb422ca0be9f53faa8f845f"
+                "multilayer001.heic, hevc scalable layers",
+                "multilayer004.heic, hevc external base layer"
         })
-        @DisplayName("show the layered enhancement their alternatives group prefers, like SHM decodes it")
-        void preferred(String name, int width, int height, String md5) throws IOException, MediaException,
-                InterruptedException {
+        @DisplayName("a scalable enhancement their alternatives group prefers is refused, and the primary item shows")
+        void preferred(String name, String feature) throws IOException, MediaException, InterruptedException {
             var source = MediaSource.of(HeicVectors.read(HeicVectors.nokia(name)));
-            var picture = HeicDecoder.decode(source).picture();
-            assertEquals(width, picture.width());
-            assertEquals(height, picture.height());
-            assertEquals(md5, md5(raw(picture)), name);
-            var info = HeicDecoder.probe(source);
-            assertEquals(width, info.width());
-            assertEquals(height, info.height());
+            var file = HeifFile.parse(source, MediaLimits.DEFAULT);
+            var layered = file.items().stream().filter(item -> item.type().equals("lhv1")).findFirst().orElseThrow();
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> StillDecoder.decode(Input.of(source), file, layered, MediaLimits.DEFAULT, false));
+            assertEquals(feature, failure.feature());
+            var primary = StillDecoder.decode(Input.of(source), file, file.primaryItem(),
+                    MediaLimits.DEFAULT, false).picture();
+            assertEquals(md5(raw(primary)), md5(raw(HeicDecoder.decode(source).picture())), name);
         }
 
         @Test
@@ -140,7 +148,7 @@ class HeicMultilayerTest {
     @DisplayName("files built around the SHM streams")
     class Built {
         @Test
-        @DisplayName("a spatial enhancement preferred by the alternatives group shows at its own size")
+        @DisplayName("a spatial enhancement preferred by the alternatives group is refused, and the base item shows")
         void spatial() throws IOException, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
             var builder = heic();
@@ -148,12 +156,17 @@ class HeicMultilayerTest {
             var layered = layeredItem(builder, unit, unit.slices(any()), 128, 96, 1);
             alternatives(builder, layered, base).primary(base);
             var source = MediaSource.of(builder.build());
-            var picture = HeicDecoder.decode(source).picture();
-            assertEquals(expectedMd5("shvc-2x-ld", 1), md5(raw(picture)));
-            assertEquals(128, HeicDecoder.probe(source).width());
+            assertEquals(expectedMd5("shvc-2x-ld", 0), md5(raw(HeicDecoder.decode(source).picture())));
+            // the file is summarized, and a region of it planned, as it decodes
+            var info = HeicDecoder.probe(source);
+            assertEquals("64x48", info.width() + "x" + info.height());
+            var region = HeicDecoder.decode(source, ImageDecoderOptions.builder().region(new Region(16, 16, 32, 24))
+                    .build()).picture();
+            assertEquals("32x24", region.width() + "x" + region.height());
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false).picture();
-            assertEquals(expectedMd5("shvc-2x-ld", 0), md5(raw(basePicture)));
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, false));
+            assertEquals("hevc scalable layers", failure.feature());
         }
 
         @Test
@@ -181,21 +194,6 @@ class HeicMultilayerTest {
                     .orElseThrow().picture())));
         }
 
-        @Test
-        @DisplayName("an enhancement of another bit depth keeps it when a deep decode is asked for")
-        void bitDepth() throws IOException, MediaException, InterruptedException {
-            var unit = HevcAccessUnit.first(stream("shvc-snr-8-10.hevc"));
-            var builder = heic();
-            var base = baseItem(builder, unit, 128, 96);
-            var layered = layeredItem(builder, unit, unit.slices(any()), 128, 96, 1);
-            alternatives(builder, layered, base).primary(base);
-            var source = MediaSource.of(builder.build());
-            var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var picture = StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, true).picture();
-            assertEquals(10, picture.bitDepth());
-            assertEquals(expectedMd5("shvc-snr-8-10", 1), md5(raw(picture)));
-        }
-
         @ParameterizedTest(name = "layer selector {0}")
         @CsvSource({"0, 0", "1, 1", "-1, 1"})
         @DisplayName("the layer selector of a multiview item picks its view, the highest output layer without one")
@@ -214,7 +212,7 @@ class HeicMultilayerTest {
         }
 
         @Test
-        @DisplayName("an enhancement over an AVC-coded base item takes that item's picture as its base layer")
+        @DisplayName("an enhancement over an AVC-coded base item (exbl) is refused, and the base item shows")
         void avcBase() throws IOException, MediaException, InterruptedException {
             var unit = HevcAccessUnit.first(stream("shvc-avcbase-2x-ld.hevc"));
             var avc = AvcUnit.first(stream("shvc-avcbase-2x-ld.264"));
@@ -224,10 +222,14 @@ class HeicMultilayerTest {
             builder.reference("exbl", layered, base);
             alternatives(builder, layered, base).primary(base);
             var source = MediaSource.of(builder.build());
-            assertEquals(expectedMd5("shvc-avcbase-2x-ld", 1), md5(raw(HeicDecoder.decode(source).picture())));
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
-            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false).picture();
-            assertEquals(expectedMd5("shvc-avcbase-2x-ld", 0), md5(raw(basePicture)));
+            var failure = assertThrows(MediaException.Unsupported.Feature.class,
+                    () -> StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, false));
+            assertEquals("hevc external base layer", failure.feature());
+            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false)
+                    .picture();
+            assertEquals(AVC_BASE_MD5, md5(raw(basePicture)));
+            assertEquals(AVC_BASE_MD5, md5(raw(HeicDecoder.decode(source).picture())));
         }
 
         @Test
@@ -243,23 +245,26 @@ class HeicMultilayerTest {
             var file = HeifFile.parse(source, MediaLimits.DEFAULT);
             assertThrows(MediaException.Unsupported.class,
                     () -> StillDecoder.decode(Input.of(source), file, file.item(layered), MediaLimits.DEFAULT, false));
-            assertEquals(expectedMd5("shvc-avcbase-2x-ld", 0), md5(raw(HeicDecoder.decode(source).picture())));
+            var basePicture = StillDecoder.decode(Input.of(source), file, file.item(base), MediaLimits.DEFAULT, false)
+                    .picture();
+            assertEquals(AVC_BASE_MD5, md5(raw(basePicture)));
+            assertEquals(AVC_BASE_MD5, md5(raw(HeicDecoder.decode(source).picture())));
         }
 
         @Test
         @DisplayName("a layered item that cannot be reconstructed leaves the primary item shown")
         void fallback() throws IOException, MediaException, InterruptedException {
-            var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
+            var unit = HevcAccessUnit.first(stream("mvhevc-ld.hevc"));
             var cases = new ArrayList<byte[]>();
-            // the item's data lacks the base layer its enhancement predicts from
+            // the item's data lacks the base view its second view predicts from
             var builder = heic();
-            var base = baseItem(builder, unit, 64, 48);
+            var base = baseItem(builder, unit, 128, 96);
             var layered = layeredItem(builder, unit, unit.slices(layer -> layer == 1), 128, 96, 1);
             alternatives(builder, layered, base).primary(base);
             cases.add(builder.build());
             // the item has no target output layer set
             builder = heic();
-            base = baseItem(builder, unit, 64, 48);
+            base = baseItem(builder, unit, 128, 96);
             var payload = lengthPrefixed(unit.slices(any()));
             layered = builder.item("lhv1", payload, plain(HeifBuilder.ispe(128, 96)),
                     essential(HeifBuilder.box("lhvC", unit.lhvC())));
@@ -267,21 +272,21 @@ class HeicMultilayerTest {
             cases.add(builder.build());
             // the item's configuration record is cut short
             builder = heic();
-            base = baseItem(builder, unit, 64, 48);
+            base = baseItem(builder, unit, 128, 96);
             layered = builder.item("lhv1", payload, plain(HeifBuilder.ispe(128, 96)),
                     essential(HeifBuilder.box("lhvC", Arrays.copyOf(unit.lhvC(), 9))), tols(1));
             alternatives(builder, layered, base).primary(base);
             cases.add(builder.build());
             // the layer selector names a layer the output layer set does not output
             builder = heic();
-            base = baseItem(builder, unit, 64, 48);
+            base = baseItem(builder, unit, 128, 96);
             layered = layeredItem(builder, unit, unit.slices(any()), 128, 96, 1,
                     essential(HeifBuilder.box("lsel", new byte[]{0, 5})));
             alternatives(builder, layered, base).primary(base);
             cases.add(builder.build());
-            // the external base layer is not AVC-coded
+            // the item names another item as its base layer
             builder = heic();
-            base = baseItem(builder, unit, 64, 48);
+            base = baseItem(builder, unit, 128, 96);
             layered = layeredItem(builder, unit, unit.slices(any()), 128, 96, 1);
             builder.reference("exbl", layered, base);
             alternatives(builder, layered, base).primary(base);
@@ -293,7 +298,7 @@ class HeicMultilayerTest {
                 var index = i;
                 assertThrows(MediaException.class,
                         () -> StillDecoder.decode(Input.of(source), file, item, MediaLimits.DEFAULT, false), "case " + index);
-                assertEquals(expectedMd5("shvc-2x-ld", 0), md5(raw(HeicDecoder.decode(source).picture())),
+                assertEquals(expectedMd5("mvhevc-ld", 0), md5(raw(HeicDecoder.decode(source).picture())),
                         "case " + i + " shows the primary item");
             }
         }
@@ -301,9 +306,9 @@ class HeicMultilayerTest {
         @Test
         @DisplayName("damaged files built around layered items fail only with media exceptions")
         void damaged() throws IOException {
-            var unit = HevcAccessUnit.first(stream("shvc-2x-ld.hevc"));
+            var unit = HevcAccessUnit.first(stream("mvhevc-ld.hevc"));
             var builder = heic();
-            var base = baseItem(builder, unit, 64, 48);
+            var base = baseItem(builder, unit, 128, 96);
             var layered = layeredItem(builder, unit, unit.slices(any()), 128, 96, 1);
             alternatives(builder, layered, base).primary(base);
             var seed = builder.build();

@@ -202,11 +202,13 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * @throws IllegalArgumentException if the picture size differs from the encoder's
      * @throws IllegalStateException if the encoder is closed or {@link #MAX_ANCHOR_FRAMES} anchor
      * frames are coded
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeAnchor(Picture picture) {
+    public Packet encodeAnchor(Picture picture) throws InterruptedException {
         Objects.requireNonNull(picture, "picture");
         checkOpen();
         checkSize(picture);
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             EncodeImage image;
             try {
@@ -240,10 +242,12 @@ public final class Av1LargeScaleTileEncoder implements AutoCloseable {
      * encoder's
      * @throws IllegalStateException if the encoder is closed, no anchor frame was coded, or a coded
      * tile exceeds the 65536 bytes a tile list entry holds
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) {
+    public Packet encodeTileList(int widthInTiles, int heightInTiles, List<Tile> tiles) throws InterruptedException {
         Objects.requireNonNull(tiles, "tiles");
         checkOpen();
+        ParallelBands.checkStop();
         if (engine.anchorCount() == 0) {
             throw new IllegalStateException("a tile list needs anchor frames");
         }

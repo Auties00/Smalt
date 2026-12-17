@@ -11,7 +11,7 @@
 - **You rarely add it yourself.** Every other Smalt artifact depends on core; add core alone only for probing, tags, remuxing or PCM.
 - **Every container lives here.** Demuxing, muxing, remuxing, probing and tag editing need no codec artifact.
 - **Codecs plug in.** Add a codec artifact and the registries (`Images`, `AudioDecoders`, ...) find it. Core itself codes only PCM and raw video.
-- **Failures are checked, one type per cause.** `MediaException` for the content, sealed into `Malformed`, `Unsupported`, `MissingKey`, `LimitExceeded`, `CapacityExceeded` and `TargetUnreachable`; the source's or sink's own `IOException`; and `InterruptedException` when a wait for a source or sink is interrupted. None is wrapped in another, and no runtime exception reports bad input.
+- **Failures are checked, one type per cause.** `MediaException` for the content, sealed into `Malformed`, `Unsupported`, `MissingKey`, `LimitExceeded`, `CapacityExceeded` and `TargetUnreachable`; the source's or sink's own `IOException`; and `InterruptedException` when the thread is interrupted, while a call waits for a source or sink or while a codec computes. None is wrapped in another, and no runtime exception reports bad input.
 - **A missing codec, image format or container provider throws `MediaException.Unsupported.MissingProvider`.** Its `format()` names what is missing and its `artifact()` the artifact to add, when Smalt has one.
 - **Encoders declare what they code.** `VideoEncoderOptions` asks any codec for a chroma format, a constant quality (0 to 100), a profile (ffmpeg's `-profile:v` names) and alpha; `VideoEncoders.chromaFormats`, `encodesQuality`, `profiles`, `encodesAlpha` and `encodesAlphaInBand` list what each codec honors, and a request it cannot honor throws `MediaException.Unsupported` instead of being ignored.
 - **Also inside:** [transcoding](#api-map), [HLS and DASH](#streaming), [subtitles](#subtitles-and-captions), [tags](#tag-editing), subtitle burn-in, thumbnails, and picture, color and audio processing.
@@ -46,7 +46,7 @@ info.audio().ifPresent(audio -> System.out.println(
 
 ### Work on bytes in memory
 
-Bytes already in memory need no source to open and close, and the `byte[]` methods declare neither `IOException` nor `InterruptedException`: only `MediaException`, for what the bytes hold.
+Bytes already in memory need no source to open and close, and the `byte[]` methods never declare `IOException`: only `MediaException`, for what the bytes hold, and `InterruptedException`, since decoding them is work an interrupt stops.
 
 ```java
 byte[] file = Files.readAllBytes(Path.of("song.m4a")); // or bytes from a message, a database, a cache
@@ -193,7 +193,6 @@ Every other audio and video codec comes from [smalt-audio](../audio/README.md#fo
 | TTML, DFXP, IMSC | ✅ | ✅ | IMSC 1.0.1/1.1 text styles incl. opacity, outline, shadow, `tts:position` and speakers; image profile images decoded to `BitmapCue`s by `Subtitles.readBitmaps`; written as IMSC 1.0.1, IMSC 1.1, EBU-TT-D (EN 303 560) or SMPTE-TT (`Subtitles.writeTtml`); media, `smpte` and `clock` time bases (`ttp:clockMode` local, GPS or UTC) |
 | 3GPP timed text (`tx3g`) | ✅ | ✅ | In MP4 and MOV; styles, highlight, karaoke, text boxes; links shown as underlined blue text; decoded to ASS, the `twrp` wrap mode as `\q` and marquee scrolling with its `dlay` delay as `\move` clipped to the text box; blinking (`blnk`) not shown, which TS 26.245 allows |
 | Plain text (`stxt`, `sbtt`) | ✅ | ✅ | ISO/IEC 14496-12/-30 entries in MP4 as `Codec.DATA` tracks (content encoding, MIME type, `txtC`); `text/plain` samples decoded to cues and written by `SubtitleEncoder.plainTextTrack` |
-| SCTE 27 subtitles (ANSI/SCTE 27, in MPEG-TS) | ✅ | ❌ | `Codec.SCTE27_SUBTITLE` (stream type `0x82` outside Blu-ray programs): messages with their segments joined, stamped with their in-cue time (across the 32-bit wrap) and display duration, checked with a CRC; `BitmapSubtitleDecoder` draws the bitmaps (cumulative display, frames, outlines, drop shadows, 5-bit Y'CbCr colors, the four display standards); not written |
 | CEA-608, CEA-708 | ✅ | ✅ | From H.264, HEVC and VVC SEI, AV1 metadata, MPEG-2 user data (ATSC, SCTE 20) or QuickTime tracks; CEA-708 window and pen styles, placement and delays; CEA-608 text channels T1 to T4 and extended data services (`XdsDecoder`: program name, ratings, time of day). `CaptionEncoder` writes pop-on, roll-up and paint-on captions to CC1 to CC4, T1 to T4 and CEA-708 services, and XDS packets, as per-frame `cc_data` for `c608`/`c708` tracks or video side data |
 
 ### Streaming
@@ -465,7 +464,8 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - A source read from an `InputStream` keeps 16 MiB in memory, then spills to an encrypted temporary file.
 - With `StreamSourceOptions.memoryOnly()`, a read past the memory budget fails with a `MemoryBudgetExceededException`, an `IOException`.
 - A read that runs past the end of a source fails with an `EOFException` from the source, or, in memory (the `byte[]` methods), with `MediaException.Malformed`.
-- Codec work waiting for its own helper threads is not interrupted: an interrupt is kept in the thread's interrupt status for the next wait on a source, a sink or a device.
+- Codec work stops when its thread is interrupted. A codec call, a `byte[]` method and a method that reads a source or writes a sink check the interrupt status when they start and at every unit of work (a row or tile of a picture, a band, a picture of a group, a block of samples); the helper threads stop at their next unit, the call waits for them and throws `InterruptedException` with the status clear, so nothing Smalt started still runs. An interrupted codec call has no effect, so it can be made again and gives the same output; an interrupted encoder `finish()` keeps the packets it completed and goes on with the rest when called again. An interrupt that arrives after the last check leaves the call complete and the status set. Pure processing (`ImageOps`, `ColorTransform.transform`, resampling, loudness over decoded samples) does not declare `InterruptedException` and runs to its end.
+- `TranscodeJob.cancel()`, from any thread, stops a running job within such a unit too, and `run()` returns `TranscodeOutcome.Canceled`. It does not interrupt the thread, so a wait for a source or sink ends first; interrupt the thread to end that wait as well, with `InterruptedException`.
 - An HTTP server without range support gives a forward-only source.
 - Image work uses a shared pool of helper threads; `-Dsmalt.threads=N` caps it, and `1` runs on the calling thread.
 - On Windows the SIMD kernels are opt-in with `-Dsmalt.simd=true` ([JDK-8365196](https://bugs.openjdk.org/browse/JDK-8365196)).

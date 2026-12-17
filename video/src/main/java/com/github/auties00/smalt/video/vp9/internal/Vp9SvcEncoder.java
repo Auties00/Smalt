@@ -63,6 +63,10 @@ public final class Vp9SvcEncoder {
      */
     private long coded;
 
+    private long savedSinceKey;
+
+    private long savedCoded;
+
     /**
      * Creates the encoder of a picture size.
      *
@@ -128,6 +132,28 @@ public final class Vp9SvcEncoder {
     }
 
     /**
+     * Keeps the state before a call that codes one picture, for {@link #restore()}.
+     */
+    public void save() {
+        for (var layer : layers) {
+            layer.save();
+        }
+        savedSinceKey = sinceKey;
+        savedCoded = coded;
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted.
+     */
+    public void restore() {
+        for (var layer : layers) {
+            layer.restore();
+        }
+        sinceKey = savedSinceKey;
+        coded = savedCoded;
+    }
+
+    /**
      * Codes a picture as a superframe.
      *
      * @param picture the top layer's 8-bit 4:2:0 picture
@@ -136,7 +162,7 @@ public final class Vp9SvcEncoder {
      * @param forceKey whether to start with a key frame
      * @return the superframe, or {@code null} if it was dropped
      */
-    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) {
+    public byte[] encode(YuvPicture picture, long start, long end, boolean forceKey) throws InterruptedException {
         var top = layers.length - 1;
         for (var k = top - 1; k >= 0; k--) {
             downscale(k == top - 1 ? picture : scaled[k + 1], scaled[k]);

@@ -78,7 +78,7 @@ class Vp9GoodComparisonTest {
     }
 
     /** Returns the bitrate in kbit/s and the mean luma PSNR of a stream decoded with the module's decoder. */
-    static double[] measure(List<byte[]> packets, List<YuvPicture> source) throws MediaException {
+    static double[] measure(List<byte[]> packets, List<YuvPicture> source) throws MediaException, InterruptedException {
         var decoder = new Vp9FrameDecoder(MediaLimits.DEFAULT, false);
         long bytes = 0;
         double psnr = 0;

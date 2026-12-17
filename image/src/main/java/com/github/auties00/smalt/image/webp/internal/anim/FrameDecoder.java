@@ -77,9 +77,10 @@ public final class FrameDecoder {
      *                                  decoded size differs from the declared size
      *
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var parallel = alph != null && ParallelBands.enabled() && (long) width * height >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel);
     }
@@ -99,9 +100,10 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossyStill(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                              boolean loopFilter) throws MediaException {
+                                              boolean loopFilter) throws MediaException, InterruptedException {
         var parallel = alph != null && ParallelBands.enabled() && (long) width * height >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel, height, loopFilter);
     }
@@ -121,9 +123,10 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the
      *                                  decoded size differs from the declared size
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossyRows(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                             int rows) throws MediaException {
+                                             int rows) throws MediaException, InterruptedException {
         var shown = Math.min(rows, height);
         var parallel = alph != null && ParallelBands.enabled() && (long) width * shown >= STILL_PARALLEL_PIXELS;
         return decodeLossy(vp8, alph, width, height, limits, parallel, rows);
@@ -148,9 +151,10 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the
      *                                  decoded size differs from the declared size
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel) throws MediaException {
+                                         boolean parallel) throws MediaException, InterruptedException {
         return decodeLossy(vp8, alph, width, height, limits, parallel, height);
     }
 
@@ -173,9 +177,10 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel, int rows) throws MediaException {
+                                         boolean parallel, int rows) throws MediaException, InterruptedException {
         return decodeLossy(vp8, alph, width, height, limits, parallel, rows, true);
     }
 
@@ -197,9 +202,11 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the bitstream or the alpha data is corrupt, or the decoded size differs
      * from the declared size
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture decodeLossy(byte[] vp8, byte[] alph, int width, int height, MediaLimits limits,
-                                         boolean parallel, int rows, boolean loopFilter) throws MediaException {
+                                         boolean parallel, int rows, boolean loopFilter) throws MediaException,
+            InterruptedException {
         var shown = Math.min(rows, height);
         var colorRows = rows >= height ? Integer.MAX_VALUE : rows;
         if (alph == null) {
@@ -208,7 +215,8 @@ public final class FrameDecoder {
         YuvPicture picture;
         byte[] alpha;
         if (parallel && (long) width * shown >= PARALLEL_PIXELS && ParallelBands.available() > 0) {
-            var parts = ParallelBands.<Object, MediaException>invokeAll(List.<ParallelBands.Task<Object, MediaException>>of(
+            var parts = ParallelBands.<Object, MediaException>invokeAllInterruptibly(
+                    List.<ParallelBands.InterruptibleTask<Object, MediaException>>of(
                     () -> decodeColor(vp8, limits, true, colorRows, loopFilter),
                     () -> AlphaDecoder.decode(alph, 0, alph.length, width, height, limits, shown)));
             picture = checkSize((YuvPicture) parts.get(0), width, shown);
@@ -237,7 +245,8 @@ public final class FrameDecoder {
      */
     private static YuvPicture decodeColor(byte[] vp8, MediaLimits limits, boolean parallel, int rows,
             boolean loopFilter)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded,
+            InterruptedException {
         if (!loopFilter) {
             return Vp8FrameDecoder.decodeKeyFrame(vp8, 0, vp8.length, limits, parallel, rows, false);
         }
@@ -282,10 +291,11 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is corrupt
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,
             WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha, int width, int height,
-            MediaLimits limits, byte[] dst, int offset, int stride) throws X, MediaException, Y {
+            MediaLimits limits, byte[] dst, int offset, int stride) throws X, MediaException, Y, InterruptedException {
         decodeInto(in, image, lossless, alpha, width, height, limits, dst, offset, stride, false);
     }
 
@@ -309,10 +319,12 @@ public final class FrameDecoder {
      * @throws MediaException.Malformed if the frame is corrupt
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     public static <X extends Exception, Y extends Exception> void decodeInto(SourceReader<X, Y> in,
             WebpParser.ChunkRef image, boolean lossless, WebpParser.ChunkRef alpha, int width, int height,
-            MediaLimits limits, byte[] dst, int offset, int stride, boolean parallel) throws X, MediaException, Y {
+            MediaLimits limits, byte[] dst, int offset, int stride, boolean parallel) throws X, MediaException, Y,
+            InterruptedException {
         var payload = read(in, image, limits);
         if (lossless) {
             var header = Vp8lDecoder.decodeRgbaInto(payload, 0, payload.length, limits, dst, offset, stride);

@@ -317,7 +317,7 @@ final class DashManifest {
      * @throws MediaException.Unsupported.Feature if a live manifest addresses segments by duration without a publish
      * time
      * @throws MediaException.LimitExceeded if a representation lists too many segments
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static Manifest parse(String text) throws MediaException.Malformed, MediaException.Unsupported.Feature,
             MediaException.LimitExceeded, InterruptedException {
@@ -335,7 +335,7 @@ final class DashManifest {
      * list them at
      * @throws MediaException.LimitExceeded if a representation lists too many segments, the manifest too many remote
      * elements, or a document nests too deeply or holds too many elements
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static Manifest parse(String text, Context context) throws MediaException.Malformed,
             MediaException.Unsupported.Feature,
@@ -367,7 +367,7 @@ final class DashManifest {
      * @return the elements that take its place
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the manifest resolves too many links
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<XmlReader.Element> link(XmlReader.Element element, DashManifest.Context context, int depth,
                                                 int[] count) throws MediaException.Malformed,
@@ -419,7 +419,7 @@ final class DashManifest {
      * @return the elements, empty when the link cannot be resolved or its entity is not well formed
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the entity exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<XmlReader.Element> remote(String uri, String name, DashManifest.Context context)
             throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {

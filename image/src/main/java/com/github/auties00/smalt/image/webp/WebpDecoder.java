@@ -84,7 +84,7 @@ public final class WebpDecoder {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static ImageInfo probe(MediaSource source) throws IOException, MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
@@ -97,8 +97,9 @@ public final class WebpDecoder {
      * @return the summary
      * @throws MediaException.Malformed if the structure is invalid or truncated
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public static ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return probe(Input.of(Objects.requireNonNull(source, "source")));
     }
 
@@ -134,7 +135,7 @@ public final class WebpDecoder {
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MediaSource, ImageDecoderOptions)
      */
     public static DecodedImage decode(MediaSource source) throws IOException, MediaException, InterruptedException {
@@ -172,7 +173,7 @@ public final class WebpDecoder {
      * @throws MediaException.Unsupported if the image is lossy and no VP8 decoder is available
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static DecodedImage decode(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -190,9 +191,10 @@ public final class WebpDecoder {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #decode(MemoryMediaSource, ImageDecoderOptions)
      */
-    public static DecodedImage decode(MemoryMediaSource source) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source) throws MediaException, InterruptedException {
         return decode(source, ImageDecoderOptions.defaults());
     }
 
@@ -207,8 +209,10 @@ public final class WebpDecoder {
      * @throws MediaException.Unsupported if the image uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the image exceeds the limits of {@code options}
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public static DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         return decode(Input.of(source), options);
@@ -225,7 +229,7 @@ public final class WebpDecoder {
      */
     private static <X extends Exception, Y extends Exception> DecodedImage decode(Input<X, Y, ?> source,
                                                                                 ImageDecoderOptions options)
-            throws X, MediaException, Y {
+            throws X, MediaException, Y, InterruptedException {
         if (options.region().isPresent() && ImageRegions.hinted(options)) {
             return ImageRegions.<X, Y>decodeInput(options, () -> probe(source), whole -> decode(source, whole));
         }
@@ -281,7 +285,7 @@ public final class WebpDecoder {
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      * @see #openAnimation(MediaSource, ImageDecoderOptions)
      */
     public static AnimationReader openAnimation(MediaSource source)
@@ -302,7 +306,7 @@ public final class WebpDecoder {
      * @throws MediaException.Malformed if the file structure is invalid or truncated
      * @throws MediaException.LimitExceeded if the canvas or the frame count exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static AnimationReader openAnimation(MediaSource source, ImageDecoderOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -356,7 +360,8 @@ public final class WebpDecoder {
      * when its header hints it or an output pixel is not opaque
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeScaled(SourceReader<X, Y> in,
-            WebpParser.Layout layout, MediaLimits limits, int width, int height) throws X, MediaException, Y {
+            WebpParser.Layout layout, MediaLimits limits, int width, int height) throws X, MediaException, Y,
+            InterruptedException {
         if (layout.lossless) {
             var payload = FrameDecoder.read(in, layout.image, limits);
             var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, Integer.MAX_VALUE);
@@ -382,7 +387,7 @@ public final class WebpDecoder {
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeLossless(SourceReader<X, Y> in,
             WebpParser.Layout layout, MediaLimits limits)
-                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         return decodeLossless(in, layout, limits, Integer.MAX_VALUE);
     }
 
@@ -398,7 +403,7 @@ public final class WebpDecoder {
      */
     private static <X extends Exception, Y extends Exception> RgbaPicture decodeLossless(SourceReader<X, Y> in,
             WebpParser.Layout layout, MediaLimits limits, int rows)
-                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y {
+                    throws X, MediaException.Malformed, MediaException.LimitExceeded, Y, InterruptedException {
         var payload = FrameDecoder.read(in, layout.image, limits);
         var result = Vp8lDecoder.decodeRgba(payload, 0, payload.length, limits, rows);
         var hasAlpha = result.alphaHint() || YuvConverter.hasTransparency(result.rgba(), result.width() * 4,

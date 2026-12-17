@@ -2,6 +2,8 @@
    MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.render;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Synthesizes the photon noise of a frame (ISO/IEC 18181-1 section K.3): a per-group stream of
  * XorShift128+ random numbers, high-pass filtered by a 5x5 convolution, scaled by the noise
@@ -38,14 +40,17 @@ public final class Noise {
      * @param lut the eight noise strengths
      * @param corrX the X from Y correlation
      * @param corrB the B from Y correlation
+     * @throws InterruptedException if the call was interrupted, checked at every row of groups and of samples; the
+     * planes are then partly noised
      */
     public static void apply(float[] x, float[] y, float[] b, int width, int height, int groupDim, long visibleFrames,
-                             long invisibleFrames, float[] lut, float corrX, float corrB) {
+                             long invisibleFrames, float[] lut, float corrX, float corrB) throws InterruptedException {
         var seed0 = (visibleFrames << 32) + invisibleFrames;
         var raw = new float[3][width * height];
         var groupsPerRow = (width + groupDim - 1) / groupDim;
         var groupRows = (height + groupDim - 1) / groupDim;
         for (var gy = 0; gy < groupRows; gy++) {
+            ParallelBands.checkStop();
             for (var gx = 0; gx < groupsPerRow; gx++) {
                 var x0 = gx * groupDim;
                 var y0 = gy * groupDim;
@@ -61,24 +66,28 @@ public final class Noise {
         var table = new float[9];
         System.arraycopy(lut, 0, table, 0, 8);
         table[8] = lut[7];
-        for (var i = 0; i < width * height; i++) {
-            var gx = x[i];
-            var gyv = y[i];
-            var inX = gx + gyv;
-            var inY = gyv - gx;
-            var scaledX = Math.max(0.0f, inX * 3.0f);
-            var scaledY = Math.max(0.0f, inY * 3.0f);
-            var intX = Math.min((int) scaledX, 7);
-            var fracX = scaledX - intX;
-            var intY = Math.min((int) scaledY, 7);
-            var fracY = scaledY - intY;
-            var sx = (table[intX + 1] - table[intX]) * fracX + table[intX];
-            var sy = (table[intY + 1] - table[intY]) * fracY + table[intY];
-            var nx = 0.22f * sx * (0.0078125f * noise[0][i] + 0.9921875f * noise[2][i]);
-            var ny = 0.22f * sy * (0.0078125f * noise[1][i] + 0.9921875f * noise[2][i]);
-            x[i] += corrX * (nx + ny) + nx - ny;
-            y[i] += nx + ny;
-            b[i] += corrB * (nx + ny);
+        for (var row = 0; row < height; row++) {
+            ParallelBands.checkStop();
+            var rowEnd = (row + 1) * width;
+            for (var i = row * width; i < rowEnd; i++) {
+                var gx = x[i];
+                var gyv = y[i];
+                var inX = gx + gyv;
+                var inY = gyv - gx;
+                var scaledX = Math.max(0.0f, inX * 3.0f);
+                var scaledY = Math.max(0.0f, inY * 3.0f);
+                var intX = Math.min((int) scaledX, 7);
+                var fracX = scaledX - intX;
+                var intY = Math.min((int) scaledY, 7);
+                var fracY = scaledY - intY;
+                var sx = (table[intX + 1] - table[intX]) * fracX + table[intX];
+                var sy = (table[intY + 1] - table[intY]) * fracY + table[intY];
+                var nx = 0.22f * sx * (0.0078125f * noise[0][i] + 0.9921875f * noise[2][i]);
+                var ny = 0.22f * sy * (0.0078125f * noise[1][i] + 0.9921875f * noise[2][i]);
+                x[i] += corrX * (nx + ny) + nx - ny;
+                y[i] += nx + ny;
+                b[i] += corrB * (nx + ny);
+            }
         }
     }
 
@@ -148,8 +157,9 @@ public final class Noise {
      * @param width the plane width in samples
      * @param height the plane height in samples
      * @return the filtered samples
+     * @throws InterruptedException if the call was interrupted, checked at every row
      */
-    private static float[] convolve(float[] plane, int width, int height) {
+    private static float[] convolve(float[] plane, int width, int height) throws InterruptedException {
         var out = new float[width * height];
         var rows = new int[5];
         var cols = new int[width + 4];
@@ -157,6 +167,7 @@ public final class Noise {
             cols[x] = RestorationFilters.mirror(x - 2, width);
         }
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             for (var i = 0; i < 5; i++) {
                 rows[i] = RestorationFilters.mirror(y + i - 2, height) * width;
             }

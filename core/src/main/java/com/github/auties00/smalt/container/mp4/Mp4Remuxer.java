@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.LocalSource;
 import com.github.auties00.smalt.internal.tags.TagCarry;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -124,6 +125,7 @@ public final class Mp4Remuxer {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(output, "output");
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         var format = detect(input);
         var start = output.position();
         try (var demuxer = open(input, format, options)) {
@@ -266,10 +268,11 @@ public final class Mp4Remuxer {
      * @param input the input; not closed
      * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
      * @throws IOException if reading the input fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static boolean isFastStart(MediaSource input) throws IOException, InterruptedException {
         Objects.requireNonNull(input, "input");
+        ParallelBands.checkStop();
         try {
             if (detect(input) != ContainerFormat.MP4) {
                 return false;
@@ -286,15 +289,16 @@ public final class Mp4Remuxer {
      *
      * @param data the file; not copied, and not modified
      * @return {@code true} for a fast-start ISO base media file, {@code false} for any other file
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static boolean isFastStart(byte[] data) {
+    public static boolean isFastStart(byte[] data) throws InterruptedException {
         Objects.requireNonNull(data, "data");
         try {
             return isFastStart(MediaSource.of(data));
-        } catch (IOException | InterruptedException exception) {
-            // the one boundary of this entry point: a source in memory neither fails nor waits, and an exact read past
-            // its end is a file that is not fast start, as over any source
-            throw new AssertionError("a source in memory neither fails nor waits", exception);
+        } catch (IOException exception) {
+            // the one boundary of this entry point: a source in memory does not fail, and an exact read past its end is
+            // a file that is not fast start, as over any source
+            throw new AssertionError("a source in memory does not fail", exception);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -613,10 +614,11 @@ final class TransformEncoder {
      * @param usedSubtractGreen whether subtract-green was applied before
      * @param bestBits the destination of the chosen tile size in bits
      * @return the modes of the chosen size, one pixel per tile
+     * @throws InterruptedException if the thread is interrupted
      */
     private static int[] bestPredictorsAndSubSampling(int width, int height, int minBits, int maxBits, int[] argb,
                                                        int maxQuantization, boolean exact, boolean usedSubtractGreen,
-                                                       int[] bestBits) {
+                                                       int[] bestBits) throws InterruptedException {
         var tilesPerRow = Vp8lDecoder.subSampleSize(width, minBits);
         var tilesPerCol = Vp8lDecoder.subSampleSize(height, minBits);
         var maxSubsamplingIndex = maxBits - minBits;
@@ -639,6 +641,7 @@ final class TransformEncoder {
         var tileX = 0;
         var tileY = 0;
         while (tileY < tilesPerCol) {
+            ParallelBands.checkStop();
             computeResidualsForTile(width, height, tileX, tileY, minBits, updateUpTo, allArgb, rows, argb, maxDiffs,
                     maxQuantization, exact, usedSubtractGreen, residuals);
             var level = 0;
@@ -791,9 +794,11 @@ final class TransformEncoder {
      * @param exact     whether transparent pixels keep their color
      * @param usedSubtractGreen whether subtract-green was applied before
      * @return the chosen tile size in bits
+     * @throws InterruptedException if the thread is interrupted
      */
     static int residualImage(int width, int height, int minBits, int maxBits, boolean lowEffort, int[] argb,
-                             int[] image, int nearLossless, boolean exact, boolean usedSubtractGreen) {
+                             int[] image, int nearLossless, boolean exact, boolean usedSubtractGreen)
+            throws InterruptedException {
         var maxQuantization = 1 << NearLossless.bits(nearLossless);
         int bits;
         if (lowEffort) {
@@ -987,8 +992,10 @@ final class TransformEncoder {
      * @param argb     the image, transformed in place
      * @param image    the destination of the multiplier image, one pixel per tile
      * @return the tile size in bits after {@link #optimizeSampling}
+     * @throws InterruptedException if the thread is interrupted
      */
-    static int colorSpaceTransform(int width, int height, int bits, int quality, int[] argb, int[] image) {
+    static int colorSpaceTransform(int width, int height, int bits, int quality, int[] argb, int[] image)
+            throws InterruptedException {
         var maxTileSize = 1 << bits;
         var tileXSize = Vp8lDecoder.subSampleSize(width, bits);
         var tileYSize = Vp8lDecoder.subSampleSize(height, bits);
@@ -1005,6 +1012,7 @@ final class TransformEncoder {
         var prevY = 0;
         var dsp = LosslessDsp.INSTANCE;
         for (var tileY = 0; tileY < tileYSize; tileY++) {
+            ParallelBands.checkStop();
             for (var tileX = 0; tileX < tileXSize; tileX++) {
                 var tileXOffset = tileX * maxTileSize;
                 var tileYOffset = tileY * maxTileSize;

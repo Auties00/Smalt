@@ -135,9 +135,10 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
-            HeifItem item, MediaLimits limits, boolean highBitDepth) throws X, MediaException, Y {
+            HeifItem item, MediaLimits limits, boolean highBitDepth) throws X, MediaException, Y, InterruptedException {
         return decode(source, file, item, limits, highBitDepth, null);
     }
 
@@ -163,9 +164,11 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> HeifStill decode(Input<X, Y, ?> source, HeifFile file,
-            HeifItem item, MediaLimits limits, boolean highBitDepth, Region region) throws X, MediaException, Y {
+            HeifItem item, MediaLimits limits, boolean highBitDepth, Region region)
+                    throws X, MediaException, Y, InterruptedException {
         if (StillPlan.isCoded(file, item)) {
             var plan = StillPlan.of(source, file, item, limits);
             if (plan.hasAlpha() || !takesForeignAlpha(source, file, item, limits)) {
@@ -203,9 +206,11 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> Picture reconstructInput(Input<X, Y, ?> source, HeifFile file,
-            HeifItem item, MediaLimits limits, boolean highBitDepth, int depth) throws X, MediaException, Y {
+            HeifItem item, MediaLimits limits, boolean highBitDepth, int depth)
+                    throws X, MediaException, Y, InterruptedException {
         return new Reconstruction<>(source, file, limits).reconstruct(item, highBitDepth, depth);
     }
 
@@ -414,7 +419,8 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @return the picture: planar, or packed RGBA for an overlay, a premultiplied image and a
      * grid of such images
      */
-    private Picture reconstruct(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture reconstruct(HeifItem item, boolean wide, int depth)
+            throws X, MediaException, Y, InterruptedException {
         LimitChecks.checkDepth(limits, depth, "derived AVIF images");
         if (!inProgress.add(item.id())) {
             throw new MediaException.Malformed("avif: item " + item.id() + " is derived from itself");
@@ -452,7 +458,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture output(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture output(HeifItem item, boolean wide, int depth) throws X, MediaException, Y, InterruptedException {
         var picture = reconstruct(item, wide, depth);
         var geometry = HeifGeometry.resolve(item.properties(), picture.width(), picture.height());
         if (geometry.crops(picture.width(), picture.height())) {
@@ -501,7 +507,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture coded(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture coded(HeifItem item, boolean wide, int depth) throws X, MediaException, Y, InterruptedException {
         var plan = StillPlan.of(source, file, item, limits);
         var picture = StillDecoder.reconstruct(source, file, plan, limits, wide);
         charge((long) picture.width() * picture.height() * (plan.hasAlpha() ? 2 : 1));
@@ -636,7 +642,8 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @param alpha the alpha item
      * @param depth the nesting depth of the item the alpha belongs to
      */
-    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth) throws X, MediaException, Y {
+    private void attachAlpha(HeifCanvas canvas, HeifItem alpha, int depth)
+            throws X, MediaException, Y, InterruptedException {
         var picture = output(alpha, true, depth + 1);
         var limited = !HeifPictures.isPacked(picture) && HeifPictures.colorOf(picture).range() == ColorRange.LIMITED;
         canvas.writeAlpha(HeifPictures.resampleAlpha(picture, canvas.width(), canvas.height()), limited);
@@ -650,7 +657,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @param depth the nesting depth of the item
      * @return the picture
      */
-    private Picture grid(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture grid(HeifItem item, boolean wide, int depth) throws X, MediaException, Y, InterruptedException {
         var grid = HeifStills.readGrid(FORMAT, source, file, item, limits);
         var ids = item.references("dimg");
         if (ids.length != grid.tiles()) {
@@ -736,8 +743,9 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.Malformed if the item does not have exactly one input
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Picture identity(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture identity(HeifItem item, boolean wide, int depth) throws X, MediaException, Y, InterruptedException {
         var ids = item.references("dimg");
         if (ids.length != 1) {
             throw new MediaException.Malformed("avif: identity item " + item.id() + " has " + ids.length + " inputs");
@@ -753,7 +761,7 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @param depth the nesting depth of the item
      * @return the composed RGBA picture: 16-bit when {@code wide} and an input has more than 8 bits
      */
-    private Picture overlay(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture overlay(HeifItem item, boolean wide, int depth) throws X, MediaException, Y, InterruptedException {
         var ids = item.references("dimg");
         if (ids.length == 0) {
             throw new MediaException.Malformed("avif: overlay item " + item.id() + " has no input");
@@ -848,8 +856,10 @@ final class Reconstruction<X extends Exception, Y extends Exception> {
      * @throws MediaException.Unsupported if an input is packed or the inputs differ in alpha
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Picture sampleTransform(HeifItem item, boolean wide, int depth) throws X, MediaException, Y {
+    private Picture sampleTransform(HeifItem item, boolean wide, int depth)
+            throws X, MediaException, Y, InterruptedException {
         var transform = sampleTransformOf(source, file, item, limits);
         var bits = sampleTransformDepth(item);
         var ids = item.references("dimg");

@@ -56,17 +56,11 @@ import java.util.function.Consumer;
 /**
  * Fuzz targets of the video and audio decoders of this module, fed streams in the
  * {@link com.github.auties00.smalt.testkit.fuzz.FuzzPackets} format (see {@link FuzzMedia#video} and
- * {@link FuzzMedia#audio}), among them the HEVC decoder decoding the layers of an output layer set, of the HEIC
- * image decoder (see {@link FuzzMedia#image}), of the MPEG-4 Part 2 and H.263 elementary stream reader, of the
- * MPEG-4 Part 2 decoder decoding the two layers of a scalable object (see {@link #mpeg4Layers}), of the H.264
- * parameter set parser, of the H.264 decoder decoding every layer of a stream (see {@link #h264Layers}) and of the
- * AAC decoder decoding the layers of a scalable object from several elementary streams (see {@link #aacScalable})
- * or over a CELP core (see {@link #aacCelpCore}) or a downmix with a separate MPEG Surround elementary stream (see
- * {@link #aacSurround}), of the CELP decoder
- * decoding the layers and categories of an object from several elementary streams (see {@link #celpLayers}), of the
- * TwinVQ decoder likewise (see {@link #twinVqLayers}) and under scalable AAC layers (see {@link #aacTwinVqCore}), of the
- * HVXC decoder likewise, with its delay, speed and pitch options (see {@link #hvxcLayers}), and of
- * the H.264 first pass statistics (see {@link #h264FirstPassStats}).
+ * {@link FuzzMedia#audio}), among them the H.264 decoder with the alpha of auxiliary pictures (see
+ * {@link #h264Layers}), the HEVC decoder decoding the layers of an output layer set (see {@link #hevcLayers}) and the
+ * E-AC-3 decoder with its dependent substreams and objects, of the HEIC image decoder (see {@link FuzzMedia#image})
+ * and its gain maps, of the AAC metadata reader, of the H.264 parameter set parser (see {@link #h264Info}) and of the
+ * H.264 first pass statistics (see {@link #h264FirstPassStats}).
  */
 class MpegFuzzTest {
     /** The packets of an elementary stream that are decoded after it is split. */
@@ -78,10 +72,10 @@ class MpegFuzzTest {
     }
 
     /**
-     * Decodes an H.264 stream in the {@link FuzzPackets} format at its highest scalable layer, with every view and
-     * the alpha of auxiliary pictures; options bit 0 asks for low-delay decoding, bit 1 for the depth views and bit 2
-     * for the enhanced resolution of frame-compatible stereo. A packet the decoder rejects is skipped and decoding
-     * goes on with the next one.
+     * Decodes an H.264 stream in the {@link FuzzPackets} format with the alpha of its auxiliary pictures; options bit
+     * 0 asks for low-delay decoding. The NAL units of the layers and views above the base layer or base view of a
+     * scalable, multiview or 3D-AVC stream are skipped. A packet the decoder rejects is skipped and decoding goes on
+     * with the next one.
      */
     @FuzzTest
     void h264Layers(byte[] data) throws Exception {
@@ -90,10 +84,6 @@ class MpegFuzzTest {
         var options = H264DecoderOptions.builder()
                 .limits(Fuzz.LIMITS)
                 .realtime((input.header().options() & 1) != 0)
-                .highestLayer()
-                .allViews()
-                .depth((input.header().options() & 2) != 0)
-                .enhancedResolution((input.header().options() & 4) != 0)
                 .build();
         var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).build();
         var decoder = run.value("open", () -> new H264Decoder(track, options));

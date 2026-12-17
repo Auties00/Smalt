@@ -15,6 +15,7 @@ import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -433,7 +434,8 @@ public final class AlacDecoder implements AudioDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
         coded = packet;
@@ -471,9 +473,11 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public AudioBuffer poll() throws MediaException {
+    public AudioBuffer poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (concealing > 0 && output.take()) {
             var frames = Math.min(concealing, buffer.capacity());
             concealer.synthesize(buffer.planes(), 0, frames);
@@ -515,9 +519,11 @@ public final class AlacDecoder implements AudioDecoder {
      *
      * @return {@code samples}, the span being produced exactly
      * @throws IllegalArgumentException if {@code samples} is not positive
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public int conceal(int samples) {
+    public int conceal(int samples) throws InterruptedException {
+        ParallelBands.checkStop();
         Checks.positive("samples", samples);
         output.requireDrained();
         concealing = samples;
@@ -529,9 +535,12 @@ public final class AlacDecoder implements AudioDecoder {
      * {@inheritDoc}
      *
      * <p>No block is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         output.requireDrained();
         output.open();
     }
@@ -560,9 +569,11 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public IntegerAudioBuffer pollIntegers() throws MediaException {
+    public IntegerAudioBuffer pollIntegers() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         requireCoded();
         if (!takeBlock()) {
             return null;
@@ -585,9 +596,11 @@ public final class AlacDecoder implements AudioDecoder {
      * @throws MediaException.Malformed if the packet is corrupt from this block on, or the stream fails the integrity
      * check that {@link AudioDecoderOptions#verifyIntegrity()} requested
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public DoubleAudioBuffer pollDoubles() throws MediaException {
+    public DoubleAudioBuffer pollDoubles() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         requireCoded();
         if (!takeBlock()) {
             return null;

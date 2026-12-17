@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.video.hevc;
 
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.io.MediaSink;
@@ -20,15 +19,12 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.VideoLayer;
-import com.github.auties00.smalt.video.h264.H264Decoder;
-import com.github.auties00.smalt.video.hevc.internal.HevcDecoderEngine;
-import com.github.auties00.smalt.video.hevc.internal.HevcFrame;
-import com.github.auties00.smalt.video.hevc.internal.HevcNal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -49,6 +45,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,9 +53,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Decodes the multi-layer streams the SHM reference encoder made, kept with the test
  * ({@code multilayer/multilayer.tsv}, written by {@code tools/testdata/hevc-multilayer/make-vectors.py}), and compares
- * every output picture of every layer with SHM's decode: spatial scalability at 2x and 1.5x, quality and bit depth
- * scalability, two MV-HEVC views and an alpha auxiliary layer. It also checks the layer side data, the attached alpha
- * planes and the decoder's robustness to truncated, damaged and incomplete multi-layer streams.
+ * every output picture of every layer with SHM's decode: two MV-HEVC views and an alpha auxiliary layer. A spatially
+ * scalable stream, one over an external AVC base layer and a 3D-HEVC stream (texture views and their depth views, made
+ * by the HTM reference encoder) check the refusal of the layers this decoder does not implement, their base layer
+ * decoding like the reference decoder. It also checks the layer side data, the attached alpha planes and the
+ * decoder's robustness to truncated, damaged and incomplete multi-layer streams.
  */
 class HevcMultilayerVectorTest {
     record Layer(String name, int layer, int width, int height, int frames, String streamSha256, List<String> md5s) {
@@ -85,9 +84,7 @@ class HevcMultilayerVectorTest {
     }
 
     static Stream<Arguments> layersOnThreads() throws IOException {
-        // the external AVC base layer of the hybrid stream is not HEVC; AvcBase decodes that stream
-        return layers().stream().filter(layer -> !layer.name().contains("avcbase"))
-                .flatMap(layer -> Stream.of(Arguments.of(layer, 1), Arguments.of(layer, 4)));
+        return layers().stream().flatMap(layer -> Stream.of(Arguments.of(layer, 1), Arguments.of(layer, 4)));
     }
 
     static Layer layer(String name, int layer) throws IOException {
@@ -181,7 +178,7 @@ class HevcMultilayerVectorTest {
 
     @ParameterizedTest(name = "{0} on {1} threads")
     @MethodSource("layersOnThreads")
-    @DisplayName("decodes each layer like the SHM reference decoder, with the output layer set that outputs it")
+    @DisplayName("decodes each layer like the reference decoder, with the output layer set that outputs it")
     void shm(Layer vector, int threads) throws Exception {
         var stream = stream(vector.name());
         assertEquals(vector.streamSha256(), sha256(stream), vector + " stream");
@@ -197,7 +194,7 @@ class HevcMultilayerVectorTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"shvc-2x-ld", "shvc-1.5x-ra", "shvc-snr-8-10", "mvhevc-ld", "alpha-ld"})
+    @ValueSource(strings = {"mvhevc-ld", "alpha-ld"})
     @DisplayName("the last output layer set is the second of a two-layer stream; the default decodes the base layer")
     void outputLayerSets(String name) throws Exception {
         var stream = stream(name);
@@ -221,84 +218,70 @@ class HevcMultilayerVectorTest {
     }
 
     @Nested
-    @DisplayName("external AVC base layer")
-    class AvcBase {
-        private static final String NAME = "shvc-avcbase-2x-ld";
-
-        static List<byte[]> avcPictures() throws Exception {
-            var base = layer(NAME, 0);
-            byte[] avc;
-            try (var input = HevcMultilayerVectorTest.class.getResourceAsStream("multilayer/" + NAME + ".264")) {
-                avc = input.readAllBytes();
-            }
-            assertEquals(base.streamSha256(), sha256(avc), "AVC stream");
-            var pictures = new ArrayList<byte[]>();
-            var track = VideoTrack.builder().id(1).codec(Codec.H264).timeBase(new Rational(1, 90_000)).build();
-            try (var decoder = new H264Decoder(track)) {
-                Throwing.Consumer<VideoFrame> sink = frame -> pictures.add(HevcTestStreams.raw(frame.picture()));
-                for (var nal : HevcTestStreams.splitAnnexB(avc)) {
-                    Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
+    @DisplayName("refused layers")
+    class Refused {
+        /**
+         * Decodes a stream fed one NAL unit per packet as a player does, going on after a failure, and returns the
+         * frames with the failures in order.
+         */
+        static List<Object> decodeGoingOn(byte[] stream, HevcDecoderOptions options) throws Exception {
+            var events = new ArrayList<Object>();
+            try (var decoder = new HevcDecoder(HevcTestStreams.track(), options)) {
+                Throwing.Consumer<VideoFrame> sink = frame -> events.add(new VideoFrame(snapshot(frame.picture()),
+                        frame.pts(), frame.duration(), frame.keyframe(), frame.sideData()));
+                for (var nal : HevcTestStreams.splitAnnexB(stream)) {
+                    try {
+                        Codecs.decode(decoder, HevcTestStreams.packet(nal), sink);
+                    } catch (MediaException exception) {
+                        events.add(exception);
+                    }
                 }
-                Codecs.finish(decoder, sink);
+                try {
+                    Codecs.finish(decoder, sink);
+                } catch (MediaException exception) {
+                    events.add(exception);
+                }
             }
-            assertEquals(base.frames(), pictures.size(), "AVC pictures");
-            for (var i = 0; i < pictures.size(); i++) {
-                assertEquals(base.md5s().get(i), md5(pictures.get(i)), "AVC picture " + i + " against ffmpeg");
-            }
-            return pictures;
+            return events;
         }
 
-        @ParameterizedTest(name = "on {0} threads")
-        @ValueSource(ints = {1, 4})
-        @DisplayName("decodes the enhancement layer over the pictures of an AVC stream like SHM")
-        void enhancement(int threads) throws Exception {
-            var pictures = avcPictures();
-            var expected = layer(NAME, 1);
-            var stream = stream(NAME);
-            assertEquals(expected.streamSha256(), sha256(stream), "HEVC stream");
-            var outputs = new ArrayList<byte[]>();
-            var engine = new HevcDecoderEngine(MediaLimits.DEFAULT, true, threads, 1, false);
-            var next = new int[1];
-            engine.externalBaseLayer((format, pocLsb) -> {
-                if (next[0] >= pictures.size()) {
-                    return null;
+        @ParameterizedTest(name = "{0} on {1} threads")
+        @CsvSource({"shvc-2x-ld, 1, hevc scalable layers", "shvc-2x-ld, 4, hevc scalable layers",
+                "3dhevc-ivmc-arp, 1, hevc 3D layers", "3dhevc-ivmc-arp, 4, hevc 3D layers"})
+        @DisplayName("an output layer set of scalable or 3D layers is refused once and the base layer decodes")
+        void refusedOnce(String name, int threads, String feature) throws Exception {
+            var stream = stream(name);
+            var expected = layer(name, 0);
+            assertEquals(expected.streamSha256(), sha256(stream), name + " stream");
+            for (var options : List.of(options(threads).lastOutputLayerSet().alpha(false).build(),
+                    options(threads).outputLayerSet(1).build())) {
+                var events = decodeGoingOn(stream, options);
+                var failures = events.stream().filter(MediaException.class::isInstance).toList();
+                assertEquals(1, failures.size(), name + ": one refusal, " + failures);
+                var refusal = assertInstanceOf(MediaException.Unsupported.Feature.class, failures.getFirst());
+                assertEquals(feature, refusal.feature());
+                var frames = events.stream().filter(VideoFrame.class::isInstance).map(VideoFrame.class::cast).toList();
+                assertEquals(expected.frames(), frames.size(), name + " base frames");
+                for (var i = 0; i < frames.size(); i++) {
+                    assertTrue(frames.get(i).sideData().layer().isEmpty(), "the base layer alone names no layer");
+                    assertEquals(expected.md5s().get(i), md5(HevcTestStreams.raw(frames.get(i).picture())),
+                            name + " frame " + i);
                 }
-                var index = next[0]++;
-                var frame = new HevcFrame(format.width(), format.height(), format.chromaFormatIdc(), true);
-                var picture = pictures.get(index);
-                var luma = format.width() * format.height();
-                var chroma = luma / 4;
-                System.arraycopy(picture, 0, frame.y8, 0, luma);
-                System.arraycopy(picture, luma, frame.cb8, 0, chroma);
-                System.arraycopy(picture, luma + chroma, frame.cr8, 0, chroma);
-                return new HevcDecoderEngine.ExternalBaseLayer.Picture(frame, index == 0, HevcNal.IDR_W_RADL);
-            });
-            HevcTestStreams.run(engine, stream, frame -> {
-                if (frame.layerId == 1) {
-                    outputs.add(planes(frame));
-                }
-            });
-            assertEquals(expected.frames(), outputs.size(), "enhancement pictures");
-            for (var i = 0; i < outputs.size(); i++) {
-                assertEquals(expected.md5s().get(i), md5(outputs.get(i)), "enhancement picture " + i);
             }
+            // the base layer alone, the default, is no refusal
+            var base = decodeGoingOn(stream, options(threads).build());
+            assertFalse(base.stream().anyMatch(MediaException.class::isInstance), name + " base layer");
+            assertEquals(expected.frames(), base.size(), name + " base frames");
         }
 
         @Test
-        @DisplayName("the public decoder reports a stream whose base layer is coded outside it as unsupported")
-        void unsupported() throws IOException {
-            var stream = stream(NAME);
-            assertThrows(MediaException.Unsupported.class, () -> decode(stream, options(1).outputLayerSet(1).build()));
-        }
-
-        private static byte[] planes(HevcFrame frame) {
-            var luma = frame.width * frame.height;
-            var chroma = frame.chromaWidth * frame.chromaHeight;
-            var out = new byte[luma + 2 * chroma];
-            System.arraycopy(frame.y8, 0, out, 0, luma);
-            System.arraycopy(frame.cb8, 0, out, luma, chroma);
-            System.arraycopy(frame.cr8, 0, out, luma + chroma, chroma);
-            return out;
+        @DisplayName("a stream whose base layer is coded outside it, with AVC, is refused as unsupported")
+        void externalBaseLayer() throws IOException {
+            var stream = stream("shvc-avcbase-2x-ld");
+            for (var options : List.of(options(1).build(), options(1).outputLayerSet(1).build())) {
+                var failure = assertThrows(MediaException.Unsupported.Feature.class, () -> decode(stream, options));
+                assertEquals("hevc external base layer", failure.feature());
+            }
         }
     }
 
@@ -690,7 +673,7 @@ class HevcMultilayerVectorTest {
     @DisplayName("robustness")
     class Robustness {
         static Stream<String> names() {
-            return Stream.of("shvc-2x-ld", "shvc-1.5x-ra", "shvc-snr-8-10", "mvhevc-ld", "alpha-ld");
+            return Stream.of("shvc-2x-ld", "3dhevc-ivmc-arp", "mvhevc-ld", "alpha-ld");
         }
 
         @ParameterizedTest(name = "{0}")

@@ -16,7 +16,9 @@ import java.util.List;
  *
  * <p>A layered item decodes the layers of its target output layer set; its picture is the last one
  * output of the selected layer, or of any layer when none is selected, which is the highest output
- * layer of the item's access unit.
+ * layer of the item's access unit. An item whose output layer set needs layers the engine refuses (depth, 3D or
+ * scalable enhancement layers), or whose base layer is coded outside it, raises
+ * {@link MediaException.Unsupported}: the item cannot be reconstructed.
  */
 final class HevcItemDecoder extends ItemDecoder {
     /**
@@ -42,11 +44,6 @@ final class HevcItemDecoder extends ItemDecoder {
     private int selectedLayer = -1;
 
     /**
-     * The external base layer of the layered item being decoded, or {@code null}.
-     */
-    private HevcDecoderEngine.ExternalBaseLayer externalBase;
-
-    /**
      * Constructs a decoder.
      *
      * @param limits the bounds checked against every picture
@@ -65,26 +62,24 @@ final class HevcItemDecoder extends ItemDecoder {
      * @param outputLayerSet the target output layer set ({@code tols})
      * @param layer the {@code nuh_layer_id} of the layer to show ({@code lsel}), or -1 for the
      * highest output layer
-     * @param base the base layer coded outside the item ({@code exbl}), or {@code null}
      * @return the decoded picture, valid until the next call on this decoder
      * @throws MediaException.Malformed if a payload is corrupt or the layer shows no intact
      * picture
-     * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks, or
-     * codes its base layer outside it and {@code base} is {@code null}
+     * @throws MediaException.Unsupported if the item uses a coding tool the engine lacks, needs layers it refuses
+     * or codes its base layer outside it
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    CodedFrame decodeLayered(List<byte[]> configurations, List<byte[]> payloads, int outputLayerSet, int layer,
-                             HevcDecoderEngine.ExternalBaseLayer base) throws MediaException {
+    CodedFrame decodeLayered(List<byte[]> configurations, List<byte[]> payloads, int outputLayerSet, int layer)
+            throws MediaException, InterruptedException {
         this.outputLayerSet = outputLayerSet;
         this.selectedLayer = layer;
-        this.externalBase = base;
         try {
             return decodeItem(configurations, payloads);
         } finally {
             this.outputLayerSet = -1;
             this.selectedLayer = -1;
-            this.externalBase = null;
         }
     }
 
@@ -95,7 +90,6 @@ final class HevcItemDecoder extends ItemDecoder {
             engine = new HevcDecoderEngine(limits, false, threads);
         } else {
             engine = new HevcDecoderEngine(limits, false, threads, outputLayerSet, false);
-            engine.externalBaseLayer(externalBase);
         }
         engine.startAnywhere(decodingItem);
         configuration = null;
@@ -113,7 +107,7 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void configure(byte[] record) throws MediaException {
+    void configure(byte[] record) throws MediaException, InterruptedException {
         if (record == null || Arrays.equals(record, configuration)) {
             return;
         }
@@ -126,10 +120,7 @@ final class HevcItemDecoder extends ItemDecoder {
             parsed = NalRecords.parseHevcStrict(record);
             units = parsed.parameterSets();
         } else {
-            if (record.length == 0 || record[0] != 1) {
-                throw new MediaException.Malformed("heic: the lhvC property is not a configuration record");
-            }
-            parsed = NalRecords.parseLayeredHevcStrict(record);
+            parsed = parseLayered(record);
             // the record lists its arrays in any order, while the sequence parameter sets of the
             // layers above the base layer are parsed against the video parameter set
             units = parsed.parameterSets().stream().sorted(Comparator.comparingInt(HevcItemDecoder::feedOrder))
@@ -139,8 +130,45 @@ final class HevcItemDecoder extends ItemDecoder {
         for (var unit : units) {
             engine.decodeNal(unit, 0, unit.length);
         }
+        throwRefusal();
         configuration = record;
         lengthSize = parsed.lengthSize();
+    }
+
+    /**
+     * Parses the configuration record of a layered item.
+     *
+     * @param record the {@code lhvC} record
+     * @return the parsed record
+     * @throws MediaException.Malformed if the record is not a valid one
+     */
+    private static NalRecords.Parsed parseLayered(byte[] record) throws MediaException.Malformed {
+        if (record.length == 0 || record[0] != 1) {
+            throw new MediaException.Malformed("heic: the lhvC property is not a configuration record");
+        }
+        return NalRecords.parseLayeredHevcStrict(record);
+    }
+
+    /**
+     * Returns the refusal that decoding a layered item would end in, as far as the video parameter sets of its
+     * configuration record show it.
+     *
+     * @param record the {@code lhvC} record
+     * @param outputLayerSet the target output layer set ({@code tols})
+     * @return the refusal, or {@code null} when the record shows none
+     * @throws MediaException.Malformed if the record or a video parameter set is corrupt
+     */
+    static MediaException.Unsupported.Feature layerRefusal(byte[] record, int outputLayerSet)
+            throws MediaException.Malformed {
+        for (var unit : parseLayered(record).parameterSets()) {
+            if (feedOrder(unit) == 0) {
+                var refusal = HevcDecoderEngine.layerRefusal(unit, outputLayerSet);
+                if (refusal != null) {
+                    return refusal;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -162,14 +190,31 @@ final class HevcItemDecoder extends ItemDecoder {
     }
 
     @Override
-    void feed(byte[] data, long pts, long duration) throws MediaException {
+    void feed(byte[] data, long pts, long duration) throws MediaException, InterruptedException {
         engine.beginPacket(pts, duration);
         forEachNal(data, engine::decodeNal);
         engine.endAccessUnit();
+        throwRefusal();
+    }
+
+    /**
+     * Raises the refusal of the layers of the item's output layer set the engine recorded, if any: the item cannot be
+     * reconstructed without them, though the engine would go on with fewer layers.
+     *
+     * @throws MediaException.Unsupported.Feature if the engine refused layers
+     */
+    private void throwRefusal() throws MediaException.Unsupported.Feature {
+        var refusal = engine.takeLayerRefusal();
+        if (refusal != null) {
+            throw refusal;
+        }
     }
 
     @Override
-    void flush() throws MediaException {
+    void flush() throws MediaException, InterruptedException {
+        engine.finishStream();
+        // the pictures in flight are decoded or waited for here, a row of coding tree blocks a unit
+        engine.settleAll();
         engine.flush();
     }
 

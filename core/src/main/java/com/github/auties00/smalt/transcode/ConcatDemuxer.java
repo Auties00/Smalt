@@ -130,7 +130,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * @throws IllegalArgumentException if a file's tracks do not match the first file's
      * @throws IOException if reading the source fails
      * @throws MediaException if the content cannot be handled
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     ConcatDemuxer(List<Demuxer> files) throws IOException, MediaException, InterruptedException {
         this.files = List.copyOf(files);
@@ -302,6 +302,8 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      *
      * <p>The chapters of every file, each file's moved by the durations the earlier files declared when this demuxer
      * was built; the chapters of the files after one without a declared duration are left out.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public List<Chapter> chapters() throws IOException, InterruptedException {
@@ -353,6 +355,8 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * {@inheritDoc}
      *
      * <p>The sum of the files' durations, or {@code -1} when a file declares none.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {

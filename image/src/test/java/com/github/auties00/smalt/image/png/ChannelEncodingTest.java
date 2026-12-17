@@ -65,7 +65,7 @@ class ChannelEncodingTest {
 
     @Test
     @DisplayName("JPEG, WebP and GIF code the 8-bit RGBA conversion")
-    void eightBitFormats() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void eightBitFormats() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         for (var picture : pictures()) {
             var rgba = ImageOps.toRgba(picture);
             assertArrayEquals(JpegEncoder.encode(rgba), JpegEncoder.encode(picture));

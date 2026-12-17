@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the SCTE 27 subtitle transport stream that smalt-core's Scte27Test reads, and its reference cues.
+"""Writes the SCTE 27 subtitle transport stream that smalt-core's TsScte27Test demuxes.
 
 Everything is synthetic and written from ANSI/SCTE 27 2016 (R2021) and ISO/IEC 13818-1 alone; nothing is read or
 downloaded. The transport stream holds one program with two streams: a private data PES stream (stream_type 0x06,
 PID 0x100, which carries the PCR) whose PES packets, one every 500 ms, only give the program a timeline, and an SCTE 27
 subtitle stream (stream_type 0x82, PID 0x101, with an ISO 639 language descriptor "eng") whose subtitle_message()s
-cover what a decoder must handle:
+cover what a demuxer must handle:
 
   * a plain bitmap, then a cumulative one on other lines with a framed background (half transparent frame color) and
     a 2-pixel outline, which stays after the first one's out-cue time;
@@ -14,24 +14,14 @@ cover what a decoder must handle:
     its display_in_PTS is smaller than the earlier ones;
   * an immediate message (720x576, shown when it arrives, after a PES packet of the private stream);
   * a 1920x1080 message cumulative with nothing;
-  * a message of a reserved display standard and a message whose CRC_32 is wrong, which a decoder skips.
+  * a message of a reserved display standard, which a demuxer passes on, and a message whose CRC_32 is wrong,
+    which it drops.
 
-The reference is what a decoder shows, as the specification describes it and as smalt-core documents its choices
-where the specification leaves them open (the colors: the 5-bit components are the high bits of limited-range 8-bit
-Y'CbCr, BT.601 for standard definition and BT.709 for high definition; the outline: every pixel within the thickness
-of a set pixel in Euclidean distance; a cumulative message erases the earlier pictures on its lines). It is a TSV, one
-line per picture of each cue: cue number, start and end in microseconds from the first PES timestamp of the program,
-canvas width and height, picture column, row, width and height, and the RGBA pixels, zlib-compressed and in base64.
-
-    python -I tools/testdata/scte27/make-scte27.py <output.ts> <output.tsv>
+    python -I tools/testdata/scte27/make-scte27.py <output.ts>
     python -I tools/testdata/testdata.py add containers <output.ts> "generated: tools/testdata/scte27/make-scte27.py"
-    python -I tools/testdata/testdata.py add containers <output.tsv> "generated: tools/testdata/scte27/make-scte27.py"
 """
-import base64
-import math
 import random
 import sys
-import zlib
 
 PACKET = 188
 PRIVATE_PID = 0x100
@@ -248,85 +238,6 @@ def messages(body, segmented=False, table_extension=0):
     return result
 
 
-# ---------------------------------------------------------------- the reference decoder (from the specification)
-
-def ycbcr_to_rgb(y, cb, cr, high_definition):
-    kr, kb = (0.2126, 0.0722) if high_definition else (0.299, 0.114)
-    luma = (y - 16) / 219
-    u = (cb - 128) / 224
-    v = (cr - 128) / 224
-    r = luma + 2 * (1 - kr) * v
-    b = luma + 2 * (1 - kb) * u
-    g = (luma - kr * r - kb * b) / (1 - kr - kb)
-    return tuple(int(math.floor(min(1.0, max(0.0, c)) * 255 + 0.5)) for c in (r, g, b))
-
-
-def rgba(value, high_definition):
-    if value == 0:
-        return (0, 0, 0, 0)
-    y = value >> 11 & 31
-    opaque = value >> 10 & 1
-    cr = value >> 5 & 31
-    cb = value & 31
-    return ycbcr_to_rgb(y << 3, cb << 3, cr << 3, high_definition) + (255 if opaque else 128,)
-
-
-class Picture:
-    def __init__(self, x, y, width, height, pixels, top, bottom, out):
-        self.x, self.y, self.width, self.height, self.pixels = x, y, width, height, pixels
-        self.top, self.bottom, self.out = top, bottom, out
-
-
-def draw(spec, canvas, high_definition, out):
-    left, top, lines, character, frame, outline, shadow = spec
-    width, height = len(lines[0]), len(lines)
-    right, bottom = left + width - 1, top + height - 1
-    thickness = outline[0] if outline else 0
-    shadow_right, shadow_bottom = (shadow[0], shadow[1]) if shadow else (0, 0)
-    box = [left - thickness, top - thickness, right + max(thickness, shadow_right), bottom + max(thickness,
-                                                                                               shadow_bottom)]
-    if frame:
-        f = frame[0]
-        box = [min(box[0], f[0]), min(box[1], f[1]), max(box[2], f[2]), max(box[3], f[3])]
-    box = [max(box[0], 0), max(box[1], 0), min(box[2], canvas[0] - 1), min(box[3], canvas[1] - 1)]
-    box_width, box_height = box[2] - box[0] + 1, box[3] - box[1] + 1
-    layer = [[0] * box_width for _ in range(box_height)]
-
-    def put(x, y, value):
-        if box[0] <= x <= box[2] and box[1] <= y <= box[3]:
-            layer[y - box[1]][x - box[0]] = value
-
-    if frame and frame[1] != 0:
-        for y in range(frame[0][1], frame[0][3] + 1):
-            for x in range(frame[0][0], frame[0][2] + 1):
-                put(x, y, 1)
-    edge = outline[1] if outline else shadow[2] if shadow else 0
-    if edge != 0:
-        for row in range(height):
-            for column in range(width):
-                if not lines[row][column]:
-                    continue
-                if thickness > 0:
-                    for dy in range(-thickness, thickness + 1):
-                        for dx in range(-thickness, thickness + 1):
-                            if dx * dx + dy * dy <= thickness * thickness:
-                                put(left + column + dx, top + row + dy, 2)
-                elif shadow:
-                    put(left + column + shadow_right, top + row + shadow_bottom, 2)
-    if character != 0:
-        for row in range(height):
-            for column in range(width):
-                if lines[row][column]:
-                    put(left + column, top + row, 3)
-    palette = [(0, 0, 0, 0), rgba(frame[1] if frame else 0, high_definition), rgba(edge, high_definition),
-               rgba(character, high_definition)]
-    pixels = bytearray()
-    for row in layer:
-        for value in row:
-            pixels += bytes(palette[value])
-    return Picture(box[0], box[1], box_width, box_height, bytes(pixels), box[1], box[3], out)
-
-
 def text_lines(width, height, seed, density):
     generator = random.Random(seed)
     lines = []
@@ -341,7 +252,7 @@ def text_lines(width, height, seed, density):
 
 
 def main():
-    ts_path, tsv_path = sys.argv[1], sys.argv[2]
+    ts_path = sys.argv[1]
     writer = Writer()
     # (time in ticks from START, standard, frames, bitmap spec, flags)
     plain = (100, 380, text_lines(200, 24, 1, 0.4), color(28, 16, 16, True), None, None, None)
@@ -362,7 +273,6 @@ def main():
     ]
     writer.sections(0, pat())
     writer.sections(PMT_PID, pmt())
-    reference = []
     sent = {}
     for half in range(0, 25):
         time = half * SECOND // 2
@@ -398,59 +308,8 @@ def main():
                 assert len(messages(body)[0]) > 1024 and len(sections) > 2, 'the message must need three segments'
             for section in sections:
                 writer.sections(SUBTITLE_PID, section)
-            reference.append((at, args))
     with open(ts_path, 'wb') as file:
         file.write(writer.out)
-    write_reference(reference, tsv_path)
-
-
-def write_reference(messages_sent, path):
-    """Plays the messages as a decoder shows them and writes the cues."""
-    canvases = {0: (720, 480), 1: (720, 576), 2: (1280, 720), 3: (1920, 1080)}
-    states = []  # (time in microseconds, canvas, pictures)
-    shown = []
-    canvas = (720, 480)
-
-    def publish(time):
-        states.append((time, canvas, list(shown)))
-
-    def expire(limit):
-        while shown:
-            first = min(picture.out for picture in shown)
-            if first > limit:
-                return
-            shown[:] = [picture for picture in shown if picture.out > first]
-            publish(first)
-
-    for at, args in messages_sent:
-        micros = at * 100 // 9
-        expire(micros)
-        standard = args['standard']
-        canvas = canvases[standard]
-        frames = args['frames']
-        duration = frames * 1001000000 // 30000 if standard == 0 else frames * 40000 if standard == 1 \
-            else frames * 1001000000 // 60000
-        picture = draw(args['spec'], canvas, standard >= 2, micros + duration)
-        if args.get('pre_clear'):
-            shown.clear()
-        shown[:] = [other for other in shown if not (other.top <= picture.bottom and picture.top <= other.bottom)]
-        shown.append(picture)
-        publish(micros)
-    expire(1 << 62)
-    cues = []
-    for index, (time, screen_canvas, pictures) in enumerate(states):
-        if not pictures:
-            continue
-        end = states[index + 1][0] if index + 1 < len(states) else None
-        assert end is not None and end > time
-        cues.append((time, end, screen_canvas, pictures))
-    with open(path, 'w', newline='\n') as file:
-        file.write('# cue\tstart\tend\tcanvas_width\tcanvas_height\tx\ty\twidth\theight\trgba_zlib_base64\n')
-        for number, (start, end, screen_canvas, pictures) in enumerate(cues):
-            for picture in pictures:
-                data = base64.b64encode(zlib.compress(picture.pixels, 9)).decode('ascii')
-                file.write(f'{number}\t{start}\t{end}\t{screen_canvas[0]}\t{screen_canvas[1]}\t{picture.x}\t'
-                           f'{picture.y}\t{picture.width}\t{picture.height}\t{data}\n')
 
 
 if __name__ == '__main__':

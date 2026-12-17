@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.MeasuredSource;
 import com.github.auties00.smalt.internal.io.SegmentBacked;
@@ -206,6 +207,8 @@ public final class OggDemuxer implements Demuxer {
      */
     private static final long MAX_SETTLED_TAIL_BYTES = 15L * TAIL_CHUNK;
 
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The resource bounds.
      */
@@ -375,7 +378,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public OggDemuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -391,7 +394,7 @@ public final class OggDemuxer implements Demuxer {
      * @throws MediaException.Unsupported if a stream uses an unsupported header version
      * @throws MediaException.LimitExceeded if a stream exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public OggDemuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1130,10 +1133,14 @@ public final class OggDemuxer implements Demuxer {
      *
      * @throws IOException {@inheritDoc}
      * @throws MediaException.Malformed {@inheritDoc}
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
             if (filter != null) {
                 var packet = filter.poll();
@@ -1234,10 +1241,14 @@ public final class OggDemuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Unsupported if the source reads its input once and the target precedes the end of the
      * packets read or a packet of a link with a Theora or VP8 stream was read
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         if (!hasTimestamps()) {
             throw new UnsupportedOperationException("this Ogg file cannot seek: no stream is timestamped");
         }

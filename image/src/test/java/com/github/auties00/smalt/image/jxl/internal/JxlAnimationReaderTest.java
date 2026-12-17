@@ -45,7 +45,7 @@ class JxlAnimationReaderTest {
 
     @Test
     @DisplayName("a seek to an indexed frame returns it and goes on from there")
-    void seek() throws IOException, MediaException {
+    void seek() throws IOException, MediaException, InterruptedException {
         try (var linear = open("indexed.jxl"); var seeking = open("indexed.jxl")) {
             var frames = new java.util.ArrayList<byte[]>();
             for (var frame = linear.read(); frame != null; frame = linear.read()) {

@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -76,6 +77,8 @@ class DemuxerAssertsTest {
         LOOPS_ON_SHORT_READ,
         /** Lands on the packet at the target, key frame or not. */
         SEEKS_TO_NON_KEY,
+        /** Goes on after an interrupted read. */
+        GOES_ON_AFTER_INTERRUPT,
         /**
          * Reads through a buffer refilled on demand and turns a read failure into the end of the stream, so
          * only a fault that lands after the first whole read reveals it.
@@ -109,6 +112,7 @@ class DemuxerAssertsTest {
         private final MediaSource source;
         private final Bug bug;
         private final List<long[]> index = new ArrayList<>();
+        private final InterruptGuard guard = new InterruptGuard();
         private int next;
 
         ToyDemuxer(MediaSource source, Bug bug) throws IOException, MediaException.Malformed, InterruptedException {
@@ -177,7 +181,11 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
+        public Packet read() throws IOException, MediaException, InterruptedException {
+            return bug == Bug.GOES_ON_AFTER_INTERRUPT ? next() : guard.call(this::next);
+        }
+
+        private Packet next() throws IOException, MediaException.Malformed, InterruptedException {
             if (next >= index.size()) {
                 return null;
             }
@@ -206,7 +214,11 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
+        public void seek(long micros) throws IOException, MediaException, InterruptedException {
+            guard.run(() -> seekTo(micros));
+        }
+
+        private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (bug == Bug.MOVES_ON_FAILED_SEEK) {
                 next = 0;
@@ -246,6 +258,7 @@ class DemuxerAssertsTest {
         private final int count;
         private byte[] cache = new byte[0];
         private int cached;
+        private final InterruptGuard guard = new InterruptGuard();
         private long position = 8;
         private int next;
 
@@ -296,7 +309,11 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public Packet read() throws IOException, MediaException.Malformed, InterruptedException {
+        public Packet read() throws IOException, MediaException, InterruptedException {
+            return guard.call(this::next);
+        }
+
+        private Packet next() throws IOException, MediaException.Malformed, InterruptedException {
             if (next >= count) {
                 return null;
             }
@@ -322,7 +339,11 @@ class DemuxerAssertsTest {
         }
 
         @Override
-        public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
+        public void seek(long micros) throws IOException, MediaException, InterruptedException {
+            guard.run(() -> seekTo(micros));
+        }
+
+        private void seekTo(long micros) throws IOException, MediaException.Malformed, InterruptedException {
             var ticks = Math.floorDiv(micros, 10_000);
             if (ticks >= PACKETS * 10L) {
                 bytes(0, 8);
@@ -388,6 +409,7 @@ class DemuxerAssertsTest {
             case SHARED_STATE -> "second open";
             case LOOPS_ON_SHORT_READ -> "no result within";
             case SEEKS_TO_NON_KEY -> "not a sync point";
+            case GOES_ON_AFTER_INTERRUPT -> "after the interrupted one went on";
             case BUFFERS_AND_SWALLOWS_IO -> "(random chunks): the fault was swallowed";
         };
         assertTrue(text.contains(expected), () -> bug + ": expected a failure mentioning <" + expected + "> in\n" + text);
@@ -399,7 +421,7 @@ class DemuxerAssertsTest {
         var data = toy();
         Throwing.Function<MediaSource, Demuxer> early = source -> new ToyDemuxer(source, null) {
             @Override
-            public void seek(long micros) throws IOException, MediaException.Malformed, InterruptedException {
+            public void seek(long micros) throws IOException, MediaException, InterruptedException {
                 super.seek(micros);
                 var landed = read();
                 super.seek(landed == null ? micros : Math.max(-1, landed.pts() * 10_000 - 30_000));
@@ -441,7 +463,7 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("deliver random chunk sizes that depend on position and length only")
-        void deterministicChunks() throws InjectedFault {
+        void deterministicChunks() throws InjectedFault, InterruptedException {
             var data = toy();
             var first = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, 9);
             var second = SimulatedSource.of(data, true, SimulatedSource.Chunking.RANDOM, 9);
@@ -459,7 +481,7 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("fail once at the chosen read with the injected fault, an IOException")
-        void transientFault() throws InjectedFault {
+        void transientFault() throws InjectedFault, InterruptedException {
             var source = SimulatedSource.failing(toy(), 2, false);
             source.read(0, new byte[4], 0, 4);
             source.read(4, new byte[4], 0, 4);
@@ -474,7 +496,7 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("fail every read from the chosen one when permanent")
-        void permanentFault() throws InjectedFault {
+        void permanentFault() throws InjectedFault, InterruptedException {
             var source = SimulatedSource.failing(toy(), 1, true);
             source.read(0, new byte[4], 0, 4);
             for (var i = 0; i < 3; i++) {
@@ -485,7 +507,7 @@ class DemuxerAssertsTest {
 
         @Test
         @DisplayName("count closes and reads after close")
-        void closes() throws InjectedFault {
+        void closes() throws InjectedFault, InterruptedException {
             var source = SimulatedSource.of(toy());
             source.close();
             source.read(0, new byte[1], 0, 1);

@@ -157,7 +157,7 @@ class HlsDiscontinuityDecodeTest {
     }
 
     /** Decodes an audio track's packets, in the layout of the track. */
-    private static float[][] samples(AudioTrack track, List<Packet> packets) throws MediaException {
+    private static float[][] samples(AudioTrack track, List<Packet> packets) throws MediaException, InterruptedException {
         try (var decoder = AudioStreamDecoder.create(track)) {
             var channels = decoder.layout().channels();
             var planes = new float[channels][0];

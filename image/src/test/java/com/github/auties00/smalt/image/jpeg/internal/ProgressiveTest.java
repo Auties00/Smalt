@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ProgressiveTest {
     private static byte[] ppmToJpeg(byte[] ppm, ChromaFormat format) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var parts = new String(ppm, 0, 20, java.nio.charset.StandardCharsets.US_ASCII).split("\\s+");
         var width = Integer.parseInt(parts[1]);
         var height = Integer.parseInt(parts[2]);
@@ -60,7 +60,7 @@ class ProgressiveTest {
         return vector("ljt-testorig.ppm");
     }
 
-    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodeCoefficients();
     }
 
@@ -157,7 +157,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("reproduces IJG's testimgp.jpg (cjpeg -dct int -progressive -optimize) byte for byte")
-    void testimgp() throws IOException, MediaException {
+    void testimgp() throws IOException, MediaException, InterruptedException {
         var ppm = vector("ijg6b-testimg.ppm");
         var expected = vector("ijg6b-testimgp.jpg");
         var writer = TestJpegWriter.of(coefficients(ppmToJpeg(ppm, ChromaFormat.YUV420)));
@@ -168,7 +168,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("decodes a progressive stream cut after each scan to the coefficients of its first scans")
-    void incompleteScans() throws IOException, MediaException {
+    void incompleteScans() throws IOException, MediaException, InterruptedException {
         var original = coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420));
         var script = TestJpegWriter.simpleProgression(3, true);
         var full = TestJpegWriter.of(original).progressive(script);
@@ -190,7 +190,7 @@ class ProgressiveTest {
 
     @Test
     @DisplayName("decodes progressive streams truncated at any byte without failing once data is present")
-    void truncatedAnywhere() throws IOException, MediaException {
+    void truncatedAnywhere() throws IOException, MediaException, InterruptedException {
         var full = TestJpegWriter.of(coefficients(ppmToJpeg(testorigPpm(), ChromaFormat.YUV420)))
                 .progressive(TestJpegWriter.simpleProgression(3, true));
         var firstData = scanEnd(full, 2) + 16;

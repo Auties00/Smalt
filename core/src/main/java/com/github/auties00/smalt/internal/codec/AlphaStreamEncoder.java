@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.video.VideoEncoder;
@@ -44,6 +45,8 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     private static final int MAX_PENDING = 64;
 
     private final VideoEncoder engine;
+
+    private final Runnable withdrawKeyframe;
     private final int width;
     private final int height;
     private final ColorInfo color;
@@ -63,20 +66,48 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      */
     private final ArrayDeque<Pending> free = new ArrayDeque<>();
 
+    private final ArrayDeque<Pending> savedPending = new ArrayDeque<>();
+
+    private final ArrayDeque<Pending> savedFree = new ArrayDeque<>();
+
     /**
      * Constructs an alpha stream over an engine, which it owns.
      *
      * @param engine the encoder of the alpha pictures, of the stream's size, codec and time base, which forces
      * keyframes on request
+     * @param withdrawKeyframe takes back the last keyframe request, when an interrupt ended the encode that was to take
+     * it
      * @param color the color description the engine codes without conversion, limited-range 4:2:0
      */
-    public AlphaStreamEncoder(VideoEncoder engine, ColorInfo color) {
+    public AlphaStreamEncoder(VideoEncoder engine, Runnable withdrawKeyframe, ColorInfo color) {
         this.engine = Objects.requireNonNull(engine, "engine");
+        this.withdrawKeyframe = withdrawKeyframe;
         this.color = Objects.requireNonNull(color, "color");
         this.width = engine.width();
         this.height = engine.height();
         this.neutral = new byte[ChromaFormat.YUV420.chromaWidth(width) * ChromaFormat.YUV420.chromaHeight(height)];
         Arrays.fill(neutral, (byte) 128);
+    }
+
+    /**
+     * Keeps the planes that wait for their picture before a call of the color encoder, for {@link #restore()}.
+     */
+    public void save() {
+        savedPending.clear();
+        savedPending.addAll(pending);
+        savedFree.clear();
+        savedFree.addAll(free);
+    }
+
+    /**
+     * Goes back to the planes {@link #save()} kept, when the call fails or is interrupted. The alpha picture is the
+     * last one a call codes, and an interrupted encode of it has no effect, so the engine needs nothing of its own.
+     */
+    public void restore() {
+        pending.clear();
+        pending.addAll(savedPending);
+        free.clear();
+        free.addAll(savedFree);
     }
 
     /**
@@ -110,7 +141,7 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * @return the packet with its alpha frame, or {@code packet} itself when it is hidden, its picture
      * was not pushed or the engine produced no frame
      */
-    public Packet attach(Packet packet) {
+    public Packet attach(Packet packet) throws InterruptedException {
         if (packet.flags().contains(PacketFlag.DISCARD)) {
             return packet;
         }
@@ -129,13 +160,17 @@ public final class AlphaStreamEncoder implements AutoCloseable {
                     throw new AssertionError("the engine forces keyframes, as the constructor requires", exception);
                 }
             }
-            engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false));
-            byte[] alpha = null;
-            for (var coded = engine.poll(); coded != null; coded = engine.poll()) {
-                if (!coded.flags().contains(PacketFlag.DISCARD) && coded.pts() == entry.pts) {
-                    alpha = coded.data();
+            encode(entry);
+            // the alpha picture is coded now, so nothing may stop the call before it is attached
+            var alpha = Uninterruptible.call(() -> {
+                byte[] data = null;
+                for (var coded = engine.poll(); coded != null; coded = engine.poll()) {
+                    if (!coded.flags().contains(PacketFlag.DISCARD) && coded.pts() == entry.pts) {
+                        data = coded.data();
+                    }
                 }
-            }
+                return data;
+            });
             if (alpha == null) {
                 return packet;
             }
@@ -151,6 +186,18 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     @Override
     public void close() {
         engine.close();
+    }
+
+    private void encode(Pending entry) throws InterruptedException {
+        var taken = false;
+        try {
+            engine.encode(new VideoFrame(entry.picture(this), entry.pts, entry.duration, false));
+            taken = true;
+        } finally {
+            if (!taken) {
+                withdrawKeyframe.run();
+            }
+        }
     }
 
     /**

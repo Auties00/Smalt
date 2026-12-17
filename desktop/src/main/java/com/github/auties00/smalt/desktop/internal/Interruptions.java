@@ -20,7 +20,7 @@ public final class Interruptions {
      */
     public static InterruptedIOException restore(InterruptedException interrupted) {
         Thread.currentThread().interrupt();
-        var failure = new InterruptedIOException("interrupted while it waited for the media");
+        var failure = new InterruptedIOException("interrupted while it read, wrote or coded the media");
         failure.initCause(interrupted);
         return failure;
     }

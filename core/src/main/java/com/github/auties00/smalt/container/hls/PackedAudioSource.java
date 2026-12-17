@@ -147,7 +147,7 @@ final class PackedAudioSource implements MediaSource {
      * @throws MediaException.Unsupported.Feature if an encrypted segment is MP3 or another codec {@code SAMPLE-AES}
      * does not define
      * @throws MediaException.LimitExceeded if an encrypted segment, which is read whole, exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     PackedAudioSource(SegmentSource joined, List<String> uris, List<SampleAesKey> keys, MediaLimits limits)
             throws IOException, MediaException.Malformed, MediaException.Unsupported.Feature,
@@ -247,7 +247,7 @@ final class PackedAudioSource implements MediaSource {
      * @return the size of the tag, its header and footer included, or zero when the segment opens with none
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the tag runs past the segment
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private long tagSize(long start, long end) throws IOException, MediaException.Malformed, InterruptedException {
         if (end - start < 10) {
@@ -370,7 +370,7 @@ final class PackedAudioSource implements MediaSource {
      * @param index the index of the segment
      * @return the payload
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] decrypt(int index) throws IOException, InterruptedException {
         if (decryptedSegment == index) {
@@ -404,7 +404,7 @@ final class PackedAudioSource implements MediaSource {
      * its end or a damaged syncframe
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the syncframe fails its CRC check
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean verify(int index, SampleAesKey key) throws IOException, MediaException.Malformed,
             InterruptedException {
@@ -453,7 +453,7 @@ final class PackedAudioSource implements MediaSource {
      * frames', or the segment starts with no frame
      * @throws MediaException.Unsupported.Feature if the segment is MP3 or another codec {@code SAMPLE-AES} does not
      * define
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private Framing framing(int index, byte[] data) throws IOException, MediaException.Malformed,
             MediaException.Unsupported.Feature, InterruptedException {

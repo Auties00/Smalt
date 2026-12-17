@@ -35,8 +35,12 @@ abstract sealed class YccRows permits YccRows.FromRgba, YccRows.FromYuv, YccRows
      *
      * @param picture the picture to read
      * @return the rows
+     * @throws MediaException.Unsupported if the encoder cannot store the picture
+     * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
+     * @throws InterruptedException if the call was interrupted while it upsamples the chroma
      */
-    static YccRows of(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    static YccRows of(Picture picture) throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         return switch (picture) {
             case RgbaPicture rgba -> new FromRgba(rgba, ColorKernel.INSTANCE);
             case YuvPicture yuv when isJpegYcc(yuv) -> new FromYuv(yuv);
@@ -150,8 +154,9 @@ abstract sealed class YccRows permits YccRows.FromRgba, YccRows.FromYuv, YccRows
          * Constructs the rows of a planar picture.
          *
          * @param picture the picture, full range with a BT.601 matrix
+         * @throws InterruptedException if the call was interrupted while it upsamples the chroma
          */
-        FromYuv(YuvPicture picture) {
+        FromYuv(YuvPicture picture) throws InterruptedException {
             this.picture = picture;
             var format = picture.chromaFormat();
             if (!format.hasChroma()) {

@@ -117,8 +117,9 @@ final class JpegTestSupport {
     /**
      * Converts a decoded picture to packed RGB exactly as djpeg does by default: triangle-filter
      * chroma upsampling and libjpeg's fixed-point YCbCr to RGB tables.
+     * @throws InterruptedException if the call was interrupted
      */
-    static byte[] toRgb(Picture picture, boolean fancy) {
+    static byte[] toRgb(Picture picture, boolean fancy) throws InterruptedException {
         if (picture instanceof RgbaPicture rgba) {
             var result = new byte[rgba.width() * rgba.height() * 3];
             for (var y = 0; y < rgba.height(); y++) {

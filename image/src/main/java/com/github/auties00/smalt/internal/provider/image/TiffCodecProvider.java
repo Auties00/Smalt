@@ -54,12 +54,13 @@ public final class TiffCodecProvider implements ImageCodecProvider {
     }
 
     @Override
-    public ImageInfo probe(MemoryMediaSource source) throws MediaException {
+    public ImageInfo probe(MemoryMediaSource source) throws MediaException, InterruptedException {
         return TiffDecoder.probe(source);
     }
 
     @Override
-    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options) throws MediaException {
+    public DecodedImage decode(MemoryMediaSource source, ImageDecoderOptions options)
+            throws MediaException, InterruptedException {
         return TiffDecoder.decode(source, options);
     }
 
@@ -91,7 +92,8 @@ public final class TiffCodecProvider implements ImageCodecProvider {
 
     @Override
     public byte[] encode(Picture picture, ImageFormat format, ImageEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         var prepared = EncodeMetadata.color(picture, options, EncoderMetadata::recordsCoded);
         return TiffEncoder.encode(prepared.picture(),
                 EncoderMetadata.tiff(TiffEncoderOptions.defaults(), options, prepared));

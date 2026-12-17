@@ -37,6 +37,9 @@ import java.util.Objects;
  * canvas-sized buffers and the datastream written so far; nothing reaches a sink before
  * {@link #finish(MediaSink)}. Instances are not thread-safe.
  *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
+ *
  * @apiNote Browsers display frames whose delay is 0 or 1 hundredth of a second for about 10
  * hundredths; the encoder stores the delays as given.
  */
@@ -150,9 +153,10 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot
      * be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(RgbaPicture frame, int delayCentiseconds) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -186,9 +190,10 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot be coded exactly
      * @throws MediaException.CapacityExceeded if a dimension exceeds 65535 or the canvas has more than
      * {@link Integer#MAX_VALUE} pixels
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -200,7 +205,8 @@ public final class GifAnimationEncoder {
     /**
      * Finishes the animation and writes the datastream to a sink, from its position.
      *
-     * <p>The bytes written are those {@link #finish()} returns.
+     * <p>The bytes written are those {@link #finish()} returns. A call that fails, or that an interrupt ends, leaves
+     * the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position; not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
@@ -208,12 +214,13 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        finished = true;
     }
 
     /**
@@ -224,8 +231,24 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the last frame
      * cannot be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        var file = complete();
+        finished = true;
+        return file;
+    }
+
+    /**
+     * Codes the datastream of the frames added so far, which the encoder keeps.
+     *
+     * @return the datastream
+     * @throws MediaException.Unsupported if lossless coding is requested and the last frame cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");
@@ -233,7 +256,6 @@ public final class GifAnimationEncoder {
             if (!hasFrames) {
                 throw new IllegalStateException("no frame was added");
             }
-            finished = true;
             return core.finish();
         }
     }

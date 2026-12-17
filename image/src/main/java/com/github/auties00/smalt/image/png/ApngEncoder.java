@@ -63,6 +63,9 @@ import java.util.zip.Deflater;
  * is known only after the last frame, so the changed rectangles are kept in memory until then;
  * nothing reaches a sink before {@link #finish(MediaSink)}. Instances are not thread-safe.
  *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
+ *
  * @implNote This implementation keeps the changed rectangles compressed at the platform zlib's
  * fastest level. The blend operations, and truecolor against truecolor with alpha (on up to eight
  * evenly spaced frames), are compared by their size at level 1; only the chosen form of each frame
@@ -134,7 +137,7 @@ public final class ApngEncoder {
     /**
      * The distinct colors of every coded pixel, while there are at most 256 of them.
      */
-    private final PngPalette colors = new PngPalette();
+    private PngPalette colors = new PngPalette();
 
     /**
      * The fallback image, or {@code null}.
@@ -246,8 +249,9 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the picture size differs from the canvas size
      * @throws IllegalStateException if a frame or a fallback image was already added, or
      * the encoder is finished
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void setFallbackImage(RgbaPicture picture) {
+    public void setFallbackImage(RgbaPicture picture) throws InterruptedException {
         setFallback(picture);
     }
 
@@ -261,8 +265,9 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the picture size differs from the canvas size
      * @throws IllegalStateException if a frame or a fallback image was already added, or
      * the encoder is finished
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void setFallbackImage(Rgba16Picture picture) {
+    public void setFallbackImage(Rgba16Picture picture) throws InterruptedException {
         setFallback(picture);
     }
 
@@ -270,8 +275,9 @@ public final class ApngEncoder {
      * Sets the fallback image.
      *
      * @param picture an {@link RgbaPicture} or {@link Rgba16Picture} of the canvas size
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void setFallback(Picture picture) {
+    private void setFallback(Picture picture) throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(picture, "picture");
             checkOpen();
@@ -297,8 +303,9 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size or a
      * delay term is out of range
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void addFrame(RgbaPicture frame, int delayNumerator, int delayDenominator) {
+    public void addFrame(RgbaPicture frame, int delayNumerator, int delayDenominator) throws InterruptedException {
         addPicture(frame, delayNumerator, delayDenominator);
     }
 
@@ -314,8 +321,9 @@ public final class ApngEncoder {
      * @throws IllegalArgumentException if the frame size differs from the canvas size or a
      * delay term is out of range
      * @throws IllegalStateException if {@link #finish()} was called
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void addFrame(Rgba16Picture frame, int delayNumerator, int delayDenominator) {
+    public void addFrame(Rgba16Picture frame, int delayNumerator, int delayDenominator) throws InterruptedException {
         addPicture(frame, delayNumerator, delayDenominator);
     }
 
@@ -325,8 +333,9 @@ public final class ApngEncoder {
      * @param frame an {@link RgbaPicture} or {@link Rgba16Picture}
      * @param delayNumerator the numerator of the delay
      * @param delayDenominator the denominator of the delay
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void addPicture(Picture frame, int delayNumerator, int delayDenominator) {
+    private void addPicture(Picture frame, int delayNumerator, int delayDenominator) throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             checkOpen();
@@ -358,9 +367,10 @@ public final class ApngEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if the frame holds ink separations, which the encoder cannot convert
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -372,19 +382,21 @@ public final class ApngEncoder {
     /**
      * Finishes the animation and writes the datastream to a sink.
      *
-     * <p>The bytes written are those {@link #finish()} returns.
+     * <p>The bytes written are those {@link #finish()} returns. A call that fails, or that an interrupt ends, leaves
+     * the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        release();
     }
 
     /**
@@ -396,21 +408,40 @@ public final class ApngEncoder {
      * finished
      * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
      * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        var file = complete();
+        release();
+        return file;
+    }
+
+    /**
+     * Codes the datastream of the frames added so far, which the encoder keeps.
+     *
+     * @return the datastream
+     * @throws MediaException.Unsupported if the color profile of the options cannot be recorded for the coded frames
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (frames.isEmpty()) {
                 throw new IllegalStateException("no frame was added");
             }
-            finished = true;
-            try {
-                return write();
-            } finally {
-                frames.clear();
-                fallback = null;
-            }
+            return write();
         }
+    }
+
+    /**
+     * Ends the encoder once the datastream was handed over.
+     */
+    private void release() {
+        finished = true;
+        frames.clear();
+        fallback = null;
     }
 
     /**
@@ -443,14 +474,16 @@ public final class ApngEncoder {
      *
      * @param picture an {@link RgbaPicture} or {@link Rgba16Picture}
      * @param target the canvas
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void read(Picture picture, long[] target) {
+    private void read(Picture picture, long[] target) throws InterruptedException {
         switch (picture) {
             case RgbaPicture narrow -> {
                 var pixels = narrow.pixels();
                 var stride = narrow.stride();
                 var force = narrow.hasAlpha() ? 0 : 0xFF00_0000;
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     var source = y * stride;
                     var row = y * width;
                     for (var x = 0; x < width; x++) {
@@ -464,6 +497,7 @@ public final class ApngEncoder {
                 var stride = wide.stride();
                 var force = wide.hasAlpha() ? 0 : 0xFFFFL << 48;
                 for (var y = 0; y < height; y++) {
+                    ParallelBands.checkStop();
                     var source = y * stride;
                     var row = y * width;
                     for (var x = 0; x < width; x++, source += 4) {
@@ -533,14 +567,17 @@ public final class ApngEncoder {
      * @param picture the frame
      * @param numerator the delay numerator
      * @param denominator the delay denominator
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void add(Picture picture, int numerator, int denominator) {
+    private void add(Picture picture, int numerator, int denominator) throws InterruptedException {
         if (current == null) {
-            current = new long[width * height];
+            var first = new long[width * height];
+            var blank = new long[width * height];
+            read(picture, first);
+            frames.add(store(first, blank, 0, 0, width, height, numerator, denominator, false));
+            current = first;
+            scratch = blank;
             incoming = new long[width * height];
-            scratch = new long[width * height];
-            read(picture, current);
-            frames.add(store(current, scratch, 0, 0, width, height, numerator, denominator, false));
             return;
         }
         read(picture, incoming);
@@ -566,6 +603,7 @@ public final class ApngEncoder {
         var backBottom = 0;
         var backCount = 0L;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             var insideRows = y >= last.y && y < last.y + last.height;
             for (var x = 0; x < width; x++) {
@@ -590,7 +628,6 @@ public final class ApngEncoder {
         }
         var background = cost(backLeft, backTop, backRight, backBottom, backCount)
                 < cost(noneLeft, noneTop, noneRight, noneBottom, noneCount);
-        last.dispose = background ? ApngFrameControl.DISPOSE_BACKGROUND : ApngFrameControl.DISPOSE_NONE;
         long[] under;
         if (background) {
             System.arraycopy(current, 0, scratch, 0, current.length);
@@ -612,6 +649,7 @@ public final class ApngEncoder {
             y1 = 1;
         }
         frames.add(store(incoming, under, x0, y0, x1 - x0, y1 - y0, numerator, denominator, true));
+        last.dispose = background ? ApngFrameControl.DISPOSE_BACKGROUND : ApngFrameControl.DISPOSE_NONE;
         var recycled = current;
         current = incoming;
         incoming = recycled;
@@ -651,7 +689,7 @@ public final class ApngEncoder {
 
     /**
      * Stores the rectangle of a frame: its pixels and which of them the canvas already shows,
-     * compressed with zlib's fastest level, and records its colors.
+     * compressed with zlib's fastest level, and records its colors once nothing can end the call.
      *
      * @param frame the frame's canvas
      * @param under the canvas a decoder shows before the frame
@@ -663,14 +701,19 @@ public final class ApngEncoder {
      * @param denominator the delay denominator
      * @param overAllowed whether the frame may be blended over the canvas
      * @return the stored frame
+     * @throws InterruptedException if the thread is interrupted
      */
     private Frame store(long[] frame, long[] under, int x, int y, int w, int h, int numerator, int denominator,
-                        boolean overAllowed) {
+                        boolean overAllowed) throws InterruptedException {
         var area = w * h;
         var raw = new byte[area * 9];
         var over = overAllowed;
         var unchanged = false;
+        var seen = new PngPalette(colors);
+        var deep = wide;
+        var transparency = translucent;
         for (var row = 0; row < h; row++) {
+            ParallelBands.checkStop();
             var source = (y + row) * width + x;
             for (var column = 0; column < w; column++) {
                 var i = row * w + column;
@@ -684,18 +727,22 @@ public final class ApngEncoder {
                     over = false;
                 }
                 if (narrowable(color)) {
-                    colors.add(narrow(color));
+                    seen.add(narrow(color));
                 } else {
-                    wide = true;
+                    deep = true;
                 }
-                translucent |= color >>> 48 != 0xFFFF;
+                transparency |= color >>> 48 != 0xFFFF;
             }
         }
         over &= unchanged;
         if (over) {
-            colors.add(0);
+            seen.add(0);
         }
-        return new Frame(x, y, w, h, numerator, denominator, over, Zlib.deflate(raw, Deflater.BEST_SPEED));
+        var stored = Zlib.deflateInterruptibly(raw, Deflater.BEST_SPEED);
+        colors = seen;
+        wide = deep;
+        translucent = transparency;
+        return new Frame(x, y, w, h, numerator, denominator, over, stored);
     }
 
     /**
@@ -703,7 +750,7 @@ public final class ApngEncoder {
      *
      * @return the datastream
      */
-    private byte[] write() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    private byte[] write() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (frames.size() == 1 && fallback == null) {
             var still = PngEncoderOptions.builder().compressionLevel(options.compressionLevel())
                     .filter(options.filter()).colorProfile(options.colorProfile().orElse(null));
@@ -784,8 +831,9 @@ public final class ApngEncoder {
      * @param type the color type, indexed or with alpha
      * @param total receives, in its first element, the sum of the measured sizes
      * @return the {@code blend_op} of each frame
+     * @throws InterruptedException if the thread is interrupted
      */
-    private int[] plan(int type, long[] total) {
+    private int[] plan(int type, long[] total) throws InterruptedException {
         var blends = new int[frames.size()];
         var sum = 0L;
         for (var i = 0; i < blends.length; i++) {
@@ -813,8 +861,9 @@ public final class ApngEncoder {
      * @param over whether the unchanged pixels are made transparent for
      * {@code APNG_BLEND_OP_OVER}
      * @return the compressed size in bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    private long trial(Frame frame, int type, boolean over) {
+    private long trial(Frame frame, int type, boolean over) throws InterruptedException {
         return compress(TRIAL_LEVEL, pixels(frame, over), frame.width, frame.height, type).length;
     }
 
@@ -826,8 +875,9 @@ public final class ApngEncoder {
      * @param over whether the unchanged pixels are made transparent for
      * {@code APNG_BLEND_OP_OVER}
      * @return the zlib stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    private byte[] code(Frame frame, int type, boolean over) {
+    private byte[] code(Frame frame, int type, boolean over) throws InterruptedException {
         return compress(options.compressionLevel(), pixels(frame, over), frame.width, frame.height, type);
     }
 
@@ -837,10 +887,11 @@ public final class ApngEncoder {
      * @param frame the stored frame
      * @param over whether the pixels the canvas already shows are made transparent
      * @return the packed colors of the rectangle, row-major
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static long[] pixels(Frame frame, boolean over) {
+    private static long[] pixels(Frame frame, boolean over) throws InterruptedException {
         var area = frame.width * frame.height;
-        var raw = Zlib.inflate(frame.stored, area * 9);
+        var raw = Zlib.inflateInterruptibly(frame.stored, area * 9);
         if (raw == null) {
             throw new IllegalStateException("stored APNG frame is corrupt");
         }
@@ -860,8 +911,9 @@ public final class ApngEncoder {
      * @param h the rectangle height
      * @param type the color type, at 16 bits when {@link #wide} is set
      * @return the zlib stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    private byte[] compress(int level, long[] pixels, int w, int h, int type) {
+    private byte[] compress(int level, long[] pixels, int w, int h, int type) throws InterruptedException {
         var channels = type == INDEXED ? 1 : type == TRUECOLOR ? 3 : 4;
         var pixelBytes = wide ? channels * 2 : channels;
         var rowBytes = w * pixelBytes;
@@ -878,6 +930,7 @@ public final class ApngEncoder {
         var lastColor = 0;
         var lastIndex = -1;
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             var row = y * w;
             for (var x = 0; x < w; x++) {
                 if (wide) {

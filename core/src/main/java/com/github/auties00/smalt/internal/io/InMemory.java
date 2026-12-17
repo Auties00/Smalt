@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.io;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -10,12 +11,14 @@ import java.io.IOException;
 /**
  * The boundary of the in-memory entry points over components typed on {@link com.github.auties00.smalt.io.MediaSource}
  * and {@link com.github.auties00.smalt.io.MediaSink} (demuxers and the tag editors built on them), whose
- * {@link IOException} and {@link InterruptedException} a source or sink in memory cannot raise.
+ * {@link IOException} a source or sink in memory cannot raise.
  *
  * <p>Every in-memory entry point that reads through such a component runs it here, once: an exact read past the end
  * of the memory ({@link EOFException}) is {@link MediaException.Malformed}, as an exact read of the memory input
- * past its end is, and any other {@link IOException}, or an {@link InterruptedException}, is an
- * {@link AssertionError}. The operation must do no I/O but reads of sources in memory and writes to sinks in memory.
+ * past its end is, and any other {@link IOException} is an {@link AssertionError}. An {@link InterruptedException}
+ * passes through: reads of memory never wait, but the operation may compute (decode a picture, scan the samples),
+ * and a computation stops when its thread is interrupted. The operation must do no I/O but reads of sources in
+ * memory and writes to sinks in memory.
  */
 public final class InMemory {
     /**
@@ -41,20 +44,22 @@ public final class InMemory {
     }
 
     /**
-     * Runs an operation over sources and sinks in memory.
+     * Runs an operation over sources and sinks in memory, unless the calling thread is interrupted already.
      *
      * @param <T> the result type
      * @param operation reads sources and writes sinks in memory only
      * @return the result of the operation
      * @throws MediaException if the operation fails with one, or reads past the end of the memory
+     * @throws InterruptedException if the thread was interrupted before the operation or while it computed
      */
-    public static <T> T run(IoSupplier<T, MediaException> operation) throws MediaException {
+    public static <T> T run(IoSupplier<T, MediaException> operation) throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         try {
             return operation.get();
         } catch (EOFException exception) {
             throw new MediaException.Malformed("the data ends inside a structure that needs more bytes", exception);
-        } catch (IOException | InterruptedException exception) {
-            throw new AssertionError("a source or sink in memory neither fails nor waits", exception);
+        } catch (IOException exception) {
+            throw new AssertionError("a source or sink in memory never fails", exception);
         }
     }
 }

@@ -256,14 +256,20 @@ class ExceptionModelTest {
     }
 
     @Test
-    @DisplayName("in-memory entry points declare neither IOException nor InterruptedException")
+    @DisplayName("in-memory entry points declare InterruptedException and never IOException")
     void inMemory() {
         var memory = ClassDesc.of("com.github.auties00.smalt.io.MemoryMediaSource");
         var bytes = ClassDesc.ofDescriptor("[B");
         var transport = Set.of("com.github.auties00.smalt.io.MediaSource", "com.github.auties00.smalt.io.MediaSink",
                 "java.nio.file.Path", "java.net.URI", "java.io.InputStream", "java.io.OutputStream",
                 "java.nio.channels.SeekableByteChannel");
-        var wrong = new TreeSet<String>();
+        // sniffers read a bounded prefix and never compute, so they cannot run long enough to be interrupted, and the
+        // factories of the sources in memory read nothing
+        var sniffers = Set.of("com/github/auties00/smalt/container/Containers.detect",
+                "com/github/auties00/smalt/container/Containers.detectName",
+                "com/github/auties00/smalt/image/Images.detect", "com/github/auties00/smalt/io/MediaSource.of");
+        var io = new TreeSet<String>();
+        var uninterruptible = new TreeSet<String>();
         for (var method : exportedMethods()) {
             var parameters = method.methodTypeSymbol().parameterList();
             var static_ = method.flags().has(AccessFlag.STATIC);
@@ -273,13 +279,69 @@ class ExceptionModelTest {
                     || !static_ && receiverDoesTransport(method)) {
                 continue;
             }
-            for (var thrown : thrown(method)) {
-                if (thrown.equals("java/io/IOException") || thrown.equals("java/lang/InterruptedException")) {
-                    wrong.add(key(method) + method.methodTypeSymbol().displayDescriptor() + " throws " + thrown);
-                }
+            var thrown = thrown(method);
+            var signature = key(method) + method.methodTypeSymbol().displayDescriptor();
+            if (thrown.contains("java/io/IOException")) {
+                io.add(signature);
+            }
+            // an in-memory entry point is the memory form of an operation that also takes a transport
+            if (hasTransportForm(method, transport) && !sniffers.contains(key(method))
+                    && !thrown.contains("java/lang/InterruptedException")) {
+                uninterruptible.add(signature);
             }
         }
-        assertEquals(Set.of(), wrong, "in-memory entry points declaring a transport exception");
+        assertEquals(Set.of(), io, "in-memory entry points declaring IOException");
+        assertEquals(Set.of(), uninterruptible, "in-memory entry points not declaring InterruptedException");
+    }
+
+    @Test
+    @DisplayName("codec calls declare InterruptedException")
+    void interruptibleCodecs() {
+        var codecs = Set.of("com/github/auties00/smalt/audio/AudioDecoder", "com/github/auties00/smalt/audio/AudioEncoder",
+                "com/github/auties00/smalt/video/VideoDecoder", "com/github/auties00/smalt/video/VideoEncoder");
+        var wrong = new TreeSet<String>();
+        for (var method : exportedMethods()) {
+            if (method.flags().has(AccessFlag.STATIC)) {
+                continue;
+            }
+            var owner = method.parent().orElseThrow().thisClass().asInternalName();
+            if (codecs.stream().noneMatch(codec -> implementsType(owner, codec))) {
+                continue;
+            }
+            var name = method.methodName().stringValue();
+            if (codecCall(name) && !thrown(method).contains("java/lang/InterruptedException")) {
+                wrong.add(key(method) + method.methodTypeSymbol().displayDescriptor());
+            }
+        }
+        assertEquals(Set.of(), wrong, "codec calls not declaring InterruptedException");
+    }
+
+    /**
+     * Returns whether a method name is that of a call that codes: {@code decode}, {@code encode}, {@code poll},
+     * {@code finish}, {@code conceal} and {@code recover} and their forms ({@code pollIntegers},
+     * {@code decodeTolerant}, {@code encodeFrame}, {@code finishTolerant}), but not the accessors that merely
+     * start like them ({@code encodes}, {@code decodesRegions}).
+     */
+    private static boolean codecCall(String name) {
+        for (var verb : List.of("decode", "encode", "poll", "finish", "conceal", "recover")) {
+            if (name.equals(verb) || name.startsWith(verb) && Character.isUpperCase(name.charAt(verb.length()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Returns whether the class of a method has a method of the same name that takes a transport parameter. */
+    private static boolean hasTransportForm(MethodModel method, Set<String> transport) {
+        var owner = method.parent().orElseThrow();
+        for (var other : owner.methods()) {
+            if (other != method && other.methodName().equals(method.methodName())
+                    && other.methodTypeSymbol().parameterList().stream()
+                    .anyMatch(parameter -> transport.contains(name(parameter)))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns whether an instance method belongs to a source, sink, reader or writer that does I/O itself. */

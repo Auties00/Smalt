@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * bits; then the drop switch against {@code jpegtran} and the option rules.
  */
 class JpegTransformEditsTest {
-    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException {
+    private static JpegCoefficients coefficients(byte[] jpeg) throws MediaException, InterruptedException {
         return new JpegReader(jpeg, 0, jpeg.length, MediaLimits.DEFAULT).decodeCoefficients();
     }
 
@@ -333,7 +333,7 @@ class JpegTransformEditsTest {
 
         @Test
         @DisplayName("a wipe region outside the image is rejected")
-        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+        void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
             var source = JpegTransformsTest.encode(32, 32, ChromaFormat.YUV420, 0);
             assertThrows(IllegalArgumentException.class, () -> JpegTransforms.wipe(MediaSource.of(source),
                     new Region(30, 0, 8, 8)));
@@ -641,7 +641,7 @@ class JpegTransformEditsTest {
     @DisplayName("arithmetic output")
     class Arithmetic {
         static Stream<Arguments> sources() throws IOException, MediaException.Unsupported,
-                MediaException.CapacityExceeded {
+                MediaException.CapacityExceeded, InterruptedException {
             return Stream.of(
                     Arguments.of("420", JpegTransformsTest.encode(61, 47, ChromaFormat.YUV420, 0)),
                     Arguments.of("gray", JpegTransformsTest.encode(53, 37, ChromaFormat.MONOCHROME, 3)),

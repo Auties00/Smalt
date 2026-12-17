@@ -11,9 +11,9 @@ import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
-import com.github.auties00.smalt.internal.function.CheckedFunction;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.nal.DolbyVisionRpu;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoDecoder;
@@ -59,7 +59,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     /**
      * Creates the base layer decoders.
      */
-    private final CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory;
+    private final DecoderFactory factory;
 
     /**
      * The options the caller gave.
@@ -112,6 +112,17 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     private Work active;
 
     /**
+     * The base layer frame whose reconstruction an interrupt stopped, which the next poll reconstructs before it asks
+     * the decoder for another, or {@code null}.
+     */
+    private VideoFrame held;
+
+    /**
+     * What reconstructs {@link #held}.
+     */
+    private Work heldWork;
+
+    /**
      * The decoder of the base layer pictures, or of the plain video while not reconstructing.
      */
     private VideoDecoder decoder;
@@ -157,6 +168,17 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * Whether the stream ended, so that the mappings left once the output is drained belong to no frame.
      */
     private boolean finishing;
+
+    /**
+     * The packet the decoder is still to take, or {@code null}: a packet or the end of the stream is passed on at
+     * the first poll after it, so that an interrupt of the decoder's work leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether the end of the stream, or of the decoder being replaced, is still to be passed on to the decoder.
+     */
+    private boolean endDue;
 
     /**
      * The reconstructed luma plane.
@@ -214,14 +236,14 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @param factory creates a base layer decoder for options
      */
     public DolbyVisionVideoDecoder(Codec codec, byte[] config, boolean declared, VideoDecoderOptions options,
-                                   CheckedFunction<VideoDecoderOptions, VideoDecoder, MediaException> factory)
-            throws MediaException {
+                                   DecoderFactory factory)
+            throws MediaException, InterruptedException {
         this.options = options;
         this.factory = factory;
         this.reader = new DolbyVisionRpuReader(codec, config);
         this.reconstructing = declared;
         this.checking = !declared;
-        this.decoder = factory.apply(declared ? baseLayerOptions() : options.toBuilder().dolbyVisionBaseLayer(true).build());
+        this.decoder = factory.create(declared ? baseLayerOptions() : options.toBuilder().dolbyVisionBaseLayer(true).build());
     }
 
     /**
@@ -232,8 +254,9 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         finishing = false;
         failure = null;
         deferred = null;
@@ -251,25 +274,27 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         }
         if (replacing) {
             deferred = packet;
-            try {
-                decoder.finish();
-            } catch (MediaException exception) {
-                fail(exception);
-            }
+            endDue = true;
         } else {
-            decoder.decode(packet);
+            submitted = packet;
         }
         output.open();
     }
 
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
         }
         VideoFrame result = null;
+        var interrupted = false;
         try {
+            feed();
             result = replacing ? pollReplaced() : null;
+            if (result == null) {
+                feed();
+            }
             if (result == null) {
                 result = pollDecoder();
             }
@@ -279,8 +304,13 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
                 throw failure;
             }
             return result;
+        } catch (InterruptedException exception) {
+            // what is not passed on yet stays due, and the decoder is as it was before its call
+            interrupted = true;
+            output.open();
+            throw exception;
         } finally {
-            if (result == null && finishing) {
+            if (result == null && finishing && !interrupted) {
                 Arrays.fill(pendingWork, 0, pendingCount, null);
                 pendingCount = 0;
             }
@@ -293,7 +323,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      *
      * @return the frame, or {@code null} when the decoder was replaced or the stream ends with it
      */
-    private VideoFrame pollReplaced() throws MediaException {
+    private VideoFrame pollReplaced() throws MediaException, InterruptedException {
         try {
             var frame = decoder.poll();
             if (frame != null) {
@@ -303,23 +333,59 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             fail(exception);
         }
         if (deferred != null) {
-            var replacement = factory.apply(baseLayerOptions());
+            var replacement = factory.create(baseLayerOptions());
             decoder.close();
             decoder = replacement;
             replacing = false;
-            var packet = deferred;
+            submitted = deferred;
             deferred = null;
-            decoder.decode(packet);
         }
         return null;
+    }
+
+    /**
+     * Passes the end of the stream and the packet that are due on to the decoder; the end of a decoder being replaced
+     * fails only the packet in progress.
+     *
+     * @throws MediaException if the decoder rejects the packet or the end of the stream
+     * @throws InterruptedException if the thread is interrupted; what is not passed on stays due
+     */
+    private void feed() throws MediaException, InterruptedException {
+        if (endDue) {
+            try {
+                decoder.finish();
+            } catch (MediaException exception) {
+                endDue = false;
+                if (!replacing) {
+                    throw exception;
+                }
+                fail(exception);
+            }
+            endDue = false;
+        }
+        if (submitted != null) {
+            var packet = submitted;
+            try {
+                decoder.decode(packet);
+            } catch (MediaException exception) {
+                submitted = null;
+                throw exception;
+            }
+            submitted = null;
+        }
     }
 
     /**
      * {@return the next frame of the decoder, reconstructed when it is a base layer picture, or {@code null} when none
      * is due}
      */
-    private VideoFrame pollDecoder() throws MediaException {
-        for (var frame = decoder.poll(); frame != null; frame = decoder.poll()) {
+    private VideoFrame pollDecoder() throws MediaException, InterruptedException {
+        var frame = held;
+        if (frame != null) {
+            // the frame whose reconstruction an interrupt stopped, still valid: the decoder was not called since
+            return compose(frame, heldWork);
+        }
+        for (frame = decoder.poll(); frame != null; frame = decoder.poll()) {
             var result = reconstructing && !replacing ? reconstruct(frame) : frame;
             if (result != null) {
                 return result;
@@ -341,12 +407,13 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         finishing = true;
         failure = null;
         deferred = null;
-        decoder.finish();
+        endDue = true;
         output.open();
     }
 
@@ -462,7 +529,7 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
      * @return the reconstructed frame, or {@code null} for a frame before the first valid RPU
      */
     private VideoFrame reconstruct(VideoFrame frame) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (!(frame.picture() instanceof Yuv16Picture base) || base.bitDepth() != DolbyVisionComposer.BASE_DEPTH
                 || base.chromaFormat() != ChromaFormat.YUV420) {
             throw new MediaException.Unsupported.Feature("dolby vision reconstruction",
@@ -472,6 +539,23 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
         if (work == null) {
             return null;
         }
+        return compose(frame, work);
+    }
+
+    /**
+     * Reconstructs one frame with what its RPU maps it with; an interrupt keeps both for the next poll, which
+     * reconstructs the frame again from the start, since the reconstruction reads only the base layer and the RPU.
+     *
+     * @param frame the base layer frame, a 10-bit 4:2:0 picture
+     * @param work what the RPU of the frame maps it with
+     * @return the reconstructed frame
+     * @throws MediaException.Malformed if the mapping is invalid for the frame
+     * @throws MediaException.LimitExceeded if the reconstructed planes exceed the limits
+     * @throws InterruptedException if the thread is interrupted; the frame stays held for the next poll
+     */
+    private VideoFrame compose(VideoFrame frame, Work work) throws MediaException.Malformed,
+            MediaException.LimitExceeded, InterruptedException {
+        var base = (Yuv16Picture) frame.picture();
         var width = base.width();
         var height = base.height();
         var chromaSize = base.chromaWidth() * base.chromaHeight();
@@ -483,9 +567,13 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
             cr = new short[chromaSize];
         }
         composer.prepare(work.mapping(), work.depth());
-        composer.compose(base, y, cb, cr, options.threads());
         var target = target(base, work.depth());
+        held = frame;
+        heldWork = work;
+        composer.compose(base, y, cb, cr, options.threads());
         color.convert(y, cb, cr, work.depth(), work.matrices(), target, options.threads());
+        held = null;
+        heldWork = null;
         return new VideoFrame(target, frame.pts(), frame.duration(), frame.keyframe(), frame.sideData(),
                 frame.damaged());
     }
@@ -559,5 +647,21 @@ public final class DolbyVisionVideoDecoder implements VideoDecoder {
                 ? Yuv16Picture.allocate(base.width(), base.height(), ChromaFormat.YUV444, outputDepth, false, description)
                 : YuvPicture.allocate(base.width(), base.height(), ChromaFormat.YUV444, false, description);
         return picture;
+    }
+
+    /**
+     * Creates a base layer decoder for options.
+     */
+    @FunctionalInterface
+    public interface DecoderFactory {
+        /**
+         * Creates the decoder.
+         *
+         * @param options the options of the base layer decoder
+         * @return the decoder
+         * @throws MediaException if the track cannot be decoded
+         * @throws InterruptedException if the thread is interrupted while the decoder decodes its configuration
+         */
+        VideoDecoder create(VideoDecoderOptions options) throws MediaException, InterruptedException;
     }
 }

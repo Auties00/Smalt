@@ -80,7 +80,7 @@ class AvifCicpMatrixTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("colors")
     @DisplayName("prepares the samples the core conversion gives at the coded depth")
-    void samples(ColorInfo color) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void samples(ColorInfo color) throws Exception {
         var source = source();
         for (var format : new ChromaFormat[]{ChromaFormat.YUV444, ChromaFormat.YUV420}) {
             var image = EncodeImage.of("avif", source, format, 10, color, false, false);
@@ -185,7 +185,7 @@ class AvifCicpMatrixTest {
 
     @Test
     @DisplayName("limited-range YCgCo scales its color differences like luma, as the core conversion does")
-    void ycgcoLimited() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void ycgcoLimited() throws Exception {
         var source = source();
         var color = new ColorInfo(MatrixCoefficients.YCGCO, ColorRange.LIMITED, ColorPrimaries.BT709,
                 TransferCharacteristics.SRGB);

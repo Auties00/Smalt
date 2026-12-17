@@ -63,7 +63,8 @@ final class AudioStreams {
      * @param rate the sample rate of the samples
      * @return the packets
      */
-    static List<Packet> encodeAll(AudioEncoder encoder, float[][] planes, ChannelLayout layout, int rate) {
+    static List<Packet> encodeAll(AudioEncoder encoder, float[][] planes, ChannelLayout layout, int rate)
+            throws InterruptedException {
         var packets = new ArrayList<Packet>();
         var block = new AudioBuffer(layout, rate, BLOCK_FRAMES);
         SyntheticAudio.feed(planes, block, buffer -> Codecs.encode(encoder, buffer, packets::add));

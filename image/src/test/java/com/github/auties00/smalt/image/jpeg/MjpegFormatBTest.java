@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("MjpegDecoder format B")
 class MjpegFormatBTest {
     private static byte[] jpeg(ChromaFormat format, boolean optimize, int frame) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return JpegEncoder.encode(MotionJpegTesting.pattern(52, 36, frame), JpegEncoderOptions.builder()
                 .quality(80).chromaFormat(format).optimizeHuffman(optimize).build());
     }
@@ -112,7 +112,7 @@ class MjpegFormatBTest {
 
     @Test
     @DisplayName("reject headers that point outside their field, and frames without quantization tables")
-    void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void rejects() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var jpeg = jpeg(ChromaFormat.YUV420, true, 2);
         var frame = MotionJpegTesting.toFormatB(true, jpeg);
         var decoder = new MjpegDecoder();
@@ -142,7 +142,7 @@ class MjpegFormatBTest {
 
     @Test
     @DisplayName("raise nothing but MediaException on random damage")
-    void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    void fuzz() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var frames = new byte[][]{MotionJpegTesting.toFormatB(true, jpeg(ChromaFormat.YUV420, true, 3)),
                 MotionJpegTesting.toFormatB(false, jpeg(ChromaFormat.YUV422, false, 4), jpeg(ChromaFormat.YUV422, false, 5))};
         var random = new Random(3);

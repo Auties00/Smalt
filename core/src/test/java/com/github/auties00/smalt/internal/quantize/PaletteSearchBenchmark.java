@@ -34,7 +34,7 @@ public class PaletteSearchBenchmark {
     private PaletteSearchKernel kernel;
 
     @Setup(Level.Trial)
-    public void setup() {
+    public void setup() throws Exception {
         var width = 640;
         var height = 480;
         var pixels = new int[width * height];

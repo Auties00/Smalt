@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.internal.EncoderConfig;
@@ -72,23 +73,28 @@ public final class H264FirstPass {
      * @throws IllegalArgumentException if the picture size differs from the pass's or the timestamp does not
      * increase
      * @throws IllegalStateException if {@link #finish()} ended the pass
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void add(VideoFrame frame) {
+    public void add(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
         if (stats != null) {
             throw new IllegalStateException("the first pass is finished");
         }
+        ParallelBands.checkStop();
         engine.encode(frame.picture(), frame.pts(), Math.max(0, frame.duration()), FrameSideData.NONE);
     }
 
     /**
      * Ends the pass and returns the statistics of the pictures it was given.
      *
-     * <p>The pictures still held for look-ahead are coded first. Later calls return the same statistics.
+     * <p>The pictures still held for look-ahead are coded first; when the thread is interrupted, a later call goes on
+     * with those left. Later calls return the same statistics.
      *
      * @return the statistics
+     * @throws InterruptedException if the thread is interrupted
      */
-    public H264FirstPassStats finish() {
+    public H264FirstPassStats finish() throws InterruptedException {
+        ParallelBands.checkStop();
         if (stats == null) {
             while (engine.flush() != null) {
                 // the packets of a first pass are discarded

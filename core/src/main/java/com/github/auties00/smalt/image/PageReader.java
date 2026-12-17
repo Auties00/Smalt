@@ -14,12 +14,17 @@ import java.util.List;
  * {@link #pageCount()} is known when the reader opens, and {@link #read(int)} decodes any page,
  * any number of times, in any order. An image whose format holds a single image has one page.
  *
+ * <p>An interrupt ends a reader, as it ends every other Smalt reader: after a call that throws
+ * {@link InterruptedException}, every later {@link #probe(int)} and {@link #read(int)} throws
+ * {@link IllegalStateException}, and the caller closes the reader and opens the source again.
+ *
  * <p>A reader is not thread-safe.
  *
  * @implSpec
  * Implementations must check every page against their limits before allocating it, must count
  * pages against the frame limit when opening, and must raise {@link MediaException.Malformed} for
- * a corrupt page.
+ * a corrupt page. Once a call ended with {@link InterruptedException}, they must reject every later
+ * {@link #probe(int)} and {@link #read(int)} with {@link IllegalStateException}.
  */
 public interface PageReader extends AutoCloseable {
     /**
@@ -39,7 +44,7 @@ public interface PageReader extends AutoCloseable {
      * @throws MediaException.Malformed   if the page headers are corrupt
      * @throws MediaException.Unsupported if the page uses a feature the decoder lacks
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     ImageInfo probe(int index) throws IOException, MediaException, InterruptedException;
 
@@ -54,7 +59,7 @@ public interface PageReader extends AutoCloseable {
      * @throws MediaException.Unsupported   if the page uses a feature the decoder lacks
      * @throws MediaException.LimitExceeded if the page exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     DecodedImage read(int index) throws IOException, MediaException, InterruptedException;
 

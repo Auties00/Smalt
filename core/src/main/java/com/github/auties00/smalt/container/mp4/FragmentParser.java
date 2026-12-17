@@ -116,7 +116,7 @@ final class FragmentParser {
      * @throws MediaException.Malformed if a box is corrupt
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a track exceeds the sample limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static void parse(BoxCursor moof, long moofStart, long segmentStart, List<Mp4Track> tracks,
                       CencSamples.AuxSource aux) throws IOException, MediaException.Malformed,

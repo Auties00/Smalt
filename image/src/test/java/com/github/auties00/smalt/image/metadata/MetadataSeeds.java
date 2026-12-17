@@ -185,7 +185,7 @@ public final class MetadataSeeds {
 
     /** A JPEG file whose EXIF segment holds the uncompressed RGB thumbnail of {@link #extendedExif}. */
     public static byte[] uncompressedThumbnailJpeg() throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var picture = RgbaPicture.allocate(24, 16, false);
         new Random(10).nextBytes(picture.pixels());
         var image = JpegEncoder.encode(picture, JpegEncoderOptions.ofQuality(75));

@@ -199,9 +199,10 @@ public final class MjpegDecoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
+        ParallelBands.checkStop();
         var config = packet.sideData().newCodecConfig();
         if (config.isPresent()) {
             defaultTables = MotionJpegFields.defaultTables(config.get());
@@ -219,16 +220,26 @@ public final class MjpegDecoder implements VideoDecoder {
      * @throws MediaException.Unsupported if the frame uses a coding feature {@link JpegDecoder}
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take() || coded == null) {
             return null;
         }
         var packet = coded;
         coded = null;
         var data = packet.data();
-        var picture = decodeFrame(data, 0, data.length);
+        Picture picture;
+        try {
+            picture = decodeFrame(data, 0, data.length);
+        } catch (InterruptedException exception) {
+            // each field decodes into pictures of its own: the packet stays due for the next poll
+            coded = packet;
+            output.open();
+            throw exception;
+        }
         output.open();
         return new VideoFrame(picture, packet.pts(),
                 packet.duration() > 0 ? packet.duration() : Track.UNKNOWN_DURATION, true);
@@ -250,8 +261,9 @@ public final class MjpegDecoder implements VideoDecoder {
      * lacks, or has two or more than four components ({@code "jpeg with N components"})
      * @throws MediaException.LimitExceeded if the frame exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException {
+    public Picture decodeFrame(byte[] data, int offset, int length) throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.checkFromIndexSize(offset, length, data.length);
         try (var _ = ParallelBands.operation(operation)) {
@@ -375,7 +387,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @param end the index after the image
      * @return the picture, or {@code null}
      */
-    private Picture decodeSecondField(byte[] data, int start, int end) throws MediaException {
+    private Picture decodeSecondField(byte[] data, int start, int end) throws MediaException, InterruptedException {
         try {
             return decodeField(data, start, end);
         } catch (MediaException.Malformed | MediaException.Unsupported ignored) {
@@ -392,7 +404,7 @@ public final class MjpegDecoder implements VideoDecoder {
      * @return the picture
      */
     private Picture decodeField(byte[] data, int start, int end)
-            throws MediaException {
+            throws MediaException, InterruptedException {
         var limits = options.limits();
         var complete = defaultTables == null ? null
                 : MotionJpegFields.withDefaultTables(data, start, end, defaultTables, limits);
@@ -434,10 +446,13 @@ public final class MjpegDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this makes none due; packets may follow.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         output.open();
     }
 }

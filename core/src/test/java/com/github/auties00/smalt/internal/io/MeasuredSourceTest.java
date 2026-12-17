@@ -118,7 +118,7 @@ class MeasuredSourceTest {
         }
 
         @Override
-        public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault {
+        public int read(long position, byte[] buffer, int offset, int length) throws InjectedFault, InterruptedException {
             return source.read(position, buffer, offset, length);
         }
 

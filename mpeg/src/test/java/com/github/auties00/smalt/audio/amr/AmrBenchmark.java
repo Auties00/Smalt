@@ -69,7 +69,7 @@ public class AmrBenchmark {
     }
 
     @Benchmark
-    public void encode60s(Media media, Blackhole blackhole) {
+    public void encode60s(Media media, Blackhole blackhole) throws InterruptedException {
         var samples = AmrTestSupport.frameSamples(media.mode.codec());
         var frame = new byte[61];
         try (var encoder = new AmrEncoder(AmrEncoderOptions.of(media.mode))) {

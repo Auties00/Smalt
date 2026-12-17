@@ -299,7 +299,7 @@ class FuzzSeedWriter {
     @Test
     @DisplayName("writes the seeds of the HEIC target for the encoder's formats, AVC, thumbnails, depth and gain maps")
     void heicEncoderExtensions() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var options = HeicEncoderOptions.ofQuality(30).toBuilder().speed(HevcEncoderSpeed.FASTEST).threads(1);
         write(MpegFuzzTest.class, "heic", "valid-encoder-avc-thumbnail.heic", HeicEncoder.encode(
                 gradient(40, 24, 0, true), options.codec(HeicCodec.AVC).thumbnails(16).build()));
@@ -656,28 +656,11 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the seeds of the layered H.264 target from the scalable, alpha and 3D-AVC test streams")
+    @DisplayName("writes the seeds of the layered H.264 target from the alpha test streams")
     void h264Layers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "h264");
-        for (var name : List.of("svc-cgs-temporal", "svc-mgs-keys", "svc-spatial")) {
-            write(MpegFuzzTest.class, "h264Layers", "valid-" + name + ".bin", FuzzPackets.video(0, 0, 0, null,
-                    nalUnitParts(Fixtures.read(vectors.resolve("svc").resolve(name + ".264")))));
-        }
         write(MpegFuzzTest.class, "h264Layers", "valid-aux9-cabac-slices.bin", FuzzPackets.video(0, 0, 0, null,
                 nalUnitParts(Fixtures.read(vectors.resolve("auxiliary").resolve("aux9-cabac-slices.264")))));
-        // 3D-AVC streams of the 3DV-ATM encoder, whole in one packet, decoded with their depth views (options bit 1)
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-tools.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d")
-                        .resolve("atm-tools-texture-first.264")), true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-depth-range-weights.bin", FuzzPackets.video(2, 128, 96,
-                null, List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d").resolve("atm-drwp-b.264")),
-                        true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-cavlc-tools.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d")
-                        .resolve("atm-cavlc-tools-texture-first.264")), true))));
-        write(MpegFuzzTest.class, "h264Layers", "valid-3davc-monochrome.bin", FuzzPackets.video(2, 128, 96, null,
-                List.of(new FuzzPackets.Part(Fixtures.read(vectors.resolve("avc3d").resolve("atm-tools-monochrome.264")),
-                        true))));
     }
 
     /**
@@ -695,45 +678,29 @@ class FuzzSeedWriter {
     }
 
     @Test
-    @DisplayName("writes the HEVC seeds of screen content coding and of separate color planes")
-    void hevcSccAndPlanes() throws IOException {
+    @DisplayName("writes the HEVC seeds of separate color planes")
+    void hevcPlanes() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc");
-        write(MpegFuzzTest.class, "hevc", "valid-scc-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-444-8.hevc")), 6)));
-        write(MpegFuzzTest.class, "hevc", "valid-scc-lossless-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-444-8-lossless.hevc")), 3)));
-        write(MpegFuzzTest.class, "hevc", "valid-scc-422-annexb.bin", FuzzPackets.video(0, 192, 128, null,
-                accessUnits(Fixtures.read(vectors.resolve("scc").resolve("scc-ld-422-10.hevc")), 3)));
         // the first slice segment of every plane starts a part, so 18 parts hold six pictures
         write(MpegFuzzTest.class, "hevc", "valid-separate-planes-annexb.bin", FuzzPackets.video(1, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("planes").resolve("planes-ra-10.bit")), 18)));
     }
 
     @Test
-    @DisplayName("writes the seeds of the multi-layer HEVC target (scalable, multiview, alpha and 3D) and a layered HEIC image")
+    @DisplayName("writes the seeds of the multi-layer HEVC target (multiview, alpha, and a scalable stream whose layers are refused) and a layered HEIC image")
     void hevcLayers() throws IOException {
         var vectors = Path.of("src", "test", "resources", "com", "github", "auties00", "smalt", "video", "hevc",
                 "multilayer");
-        // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-2x.bin", FuzzPackets.video(2, 128, 96, null,
+        // the options select an output layer set in bits 1 to 3 (7 for the last one); bit 0 asks for high bit depth;
+        // output layer set 1 of the spatially scalable stream is refused, its base layer decoded instead
+        write(MpegFuzzTest.class, "hevcLayers", "refused-shvc-2x.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("shvc-2x-ld.hevc")), 8)));
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-1.5x-ra.bin", FuzzPackets.video(14, 96, 72, null,
-                accessUnits(Fixtures.read(vectors.resolve("shvc-1.5x-ra.hevc")), 10)));
-        write(MpegFuzzTest.class, "hevcLayers", "valid-shvc-snr-8-10.bin", FuzzPackets.video(3, 128, 96, null,
-                accessUnits(Fixtures.read(vectors.resolve("shvc-snr-8-10.hevc")), 6)));
         write(MpegFuzzTest.class, "hevcLayers", "valid-mvhevc.bin", FuzzPackets.video(2, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("mvhevc-ld.hevc")), 6)));
         // output layer set 0 with the alpha layer attached to the primary pictures
         write(MpegFuzzTest.class, "hevcLayers", "valid-alpha.bin", FuzzPackets.video(0, 128, 96, null,
                 accessUnits(Fixtures.read(vectors.resolve("alpha-ld.hevc")), 6)));
-        // the last output layer set: two texture views with inter-view motion and residual prediction and
-        // illumination compensation, and their depth views; each picture of each layer is one part
-        write(MpegFuzzTest.class, "hevcLayers", "valid-3dhevc.bin", FuzzPackets.video(14, 128, 128, null,
-                accessUnits(Fixtures.read(vectors.resolveSibling("threeD").resolve("tex-all.hevc")), 12)));
-        // the same views with every texture and depth tool: depth intra modes, DC coding, the texture merging
-        // candidate, view synthesis prediction and depth-based block partitioning
-        write(MpegFuzzTest.class, "hevcLayers", "valid-3dhevc-depth.bin", FuzzPackets.video(14, 128, 128, null,
-                accessUnits(Fixtures.read(vectors.resolveSibling("threeD").resolve("depth-all.hevc")), 16)));
+        // a layered item of a scalable enhancement the decoder refuses, so that the file shows its primary item
         var unit = HevcAccessUnit.first(Fixtures.read(vectors.resolve("shvc-2x-ld.hevc")));
         var builder = new HeifBuilder().brands("heic", "heic", "mif1");
         var base = builder.item("hvc1", HevcAccessUnit.lengthPrefixed(unit.slices(layer -> layer == 0)),

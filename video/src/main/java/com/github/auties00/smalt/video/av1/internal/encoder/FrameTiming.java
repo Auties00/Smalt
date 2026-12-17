@@ -24,7 +24,7 @@ import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
  *
  * <p>An instance belongs to one encoder and is used by one thread at a time.
  */
-final class FrameTiming {
+final class FrameTiming implements Cloneable {
     /**
      * The relative margin a removal time keeps above its bounds, which absorbs the rounding of the
      * model's floating-point times.
@@ -113,6 +113,19 @@ final class FrameTiming {
      * Creates the times of a stream.
      */
     FrameTiming() {
+    }
+
+    /**
+     * {@return a copy of the state, to go back to when a frame is given up; good until the next {@link #advance}
+     * or {@link #showExisting}, since both share the decoder models}
+     */
+    @Override
+    protected FrameTiming clone() {
+        try {
+            return (FrameTiming) super.clone();
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**

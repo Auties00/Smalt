@@ -1340,7 +1340,7 @@ public enum Codec implements MediaFormat {
      * presentation composition segment, then the window, palette and object definition segments it uses, then an
      * end segment) comes in one packet or spread over consecutive packets; the presentation timestamp of the packet
      * holding the presentation composition segment is the time the display set is shown. The track has no
-     * configuration. {@link com.github.auties00.smalt.subtitle.BitmapSubtitleDecoder} decodes the pictures.
+     * configuration. The pictures are carried, not decoded.
      */
     PGS(TrackKind.DATA, "hdmv_pgs_subtitle"),
 
@@ -1356,7 +1356,7 @@ public enum Codec implements MediaFormat {
      * {@snippet :
      * ISO_639_language_code (3 bytes), subtitling_type (1), composition_page_id (2), ancillary_page_id (2)
      * }
-     * The first service is the one decoded; a track without a configuration decodes the first page it meets.
+     * The pictures are carried, not decoded.
      */
     DVB_SUBTITLE(TrackKind.DATA, "dvb_subtitle"),
 
@@ -1437,8 +1437,8 @@ public enum Codec implements MediaFormat {
      * a line ending on a byte boundary. Color index 0 of a {@code DXSB} stream is transparent and the others opaque.
      * The packet's presentation timestamp and duration are the times its display time gives. The configuration, when
      * the track has one, is the stream's FourCC in ASCII, {@code DXSB} or {@code DXSA}, without which the packets are
-     * read as {@code DXSB}; the track's size is that of the video the pictures are placed on.
-     * {@link com.github.auties00.smalt.subtitle.BitmapSubtitleDecoder} decodes the pictures.
+     * read as {@code DXSB}; the track's size is that of the video the pictures are placed on. The pictures are
+     * carried, not decoded.
      */
     XSUB(TrackKind.DATA, "xsub"),
 
@@ -1453,7 +1453,7 @@ public enum Codec implements MediaFormat {
      * monochrome run-length coded bitmap with its position, its character color, an optional frame and an optional
      * outline or drop shadow. The packet's presentation timestamp is the in-cue time ({@code display_in_PTS}, or the
      * time the message arrives for one marked {@code immediate}) and its duration the display duration. The track has
-     * no configuration. {@link com.github.auties00.smalt.subtitle.BitmapSubtitleDecoder} decodes the pictures.
+     * no configuration. The pictures are carried, not decoded.
      */
     SCTE27_SUBTITLE(TrackKind.DATA, "scte_27"),
 

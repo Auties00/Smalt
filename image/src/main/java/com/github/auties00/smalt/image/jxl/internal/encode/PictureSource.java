@@ -18,6 +18,7 @@ import com.github.auties00.smalt.image.jxl.internal.header.ColorEncoding;
 import com.github.auties00.smalt.image.jxl.internal.header.ExtraChannelInfo;
 import com.github.auties00.smalt.image.ops.ImageOps;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,10 +48,11 @@ public final class PictureSource {
      * for color samples, a CMYK profile for a picture that is not CMYK, or another color space
      * @throws MediaException.Unsupported if the picture is YUV of more than 16 bits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
                                             boolean lossless) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         return of(picture, profile, orientation, lossless, true);
     }
 
@@ -66,7 +68,7 @@ public final class PictureSource {
      */
     public static JxlImageEncoder.Source of(Picture picture, ColorProfile profile, int orientation,
                                             boolean lossless, boolean allowGray) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var p = switch (picture) {
             case RgbaPicture r -> r;
             case Rgba16Picture r -> r;
@@ -82,13 +84,14 @@ public final class PictureSource {
     }
 
     private static JxlImageEncoder.Source fromRgba(RgbaPicture r, ColorProfile profile, int orientation,
-                                                   boolean allowGray) {
+                                                   boolean allowGray) throws InterruptedException {
         var w = r.width();
         var h = r.height();
         var px = r.pixels();
         var stride = r.stride();
         var gray = allowGray && (profile == null || profile.colorSpace() == ProfileColorSpace.GRAY);
         for (var y = 0; y < h && gray; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < w; x++) {
                 var o = y * stride + x * 4;
                 if (px[o] != px[o + 1] || px[o] != px[o + 2]) {
@@ -102,6 +105,7 @@ public final class PictureSource {
         for (var c = 0; c < colors; c++) {
             var plane = new int[w * h];
             for (var y = 0; y < h; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < w; x++) {
                     plane[y * w + x] = px[y * stride + x * 4 + c] & 0xFF;
                 }
@@ -113,6 +117,7 @@ public final class PictureSource {
         if (r.hasAlpha()) {
             var plane = new int[w * h];
             for (var y = 0; y < h; y++) {
+                ParallelBands.checkStop();
                 for (var x = 0; x < w; x++) {
                     plane[y * w + x] = px[y * stride + x * 4 + 3] & 0xFF;
                 }
@@ -124,7 +129,7 @@ public final class PictureSource {
     }
 
     private static JxlImageEncoder.Source fromRgba16(Rgba16Picture r, ColorProfile profile, int orientation,
-                                                     boolean allowGray) {
+                                                     boolean allowGray) throws InterruptedException {
         var w = r.width();
         var h = r.height();
         var px = r.pixels();
@@ -132,6 +137,7 @@ public final class PictureSource {
         var bits = 16;
         var gray = allowGray && profile != null && profile.colorSpace() == ProfileColorSpace.GRAY;
         for (var y = 0; y < h && gray; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < w; x++) {
                 var o = y * stride + x * 4;
                 if (px[o] != px[o + 1] || px[o] != px[o + 2]) {
@@ -154,10 +160,12 @@ public final class PictureSource {
         return source(w, h, planes, depth, extra, info, profile, gray, orientation);
     }
 
-    private static int[] plane16(short[] px, int stride, int w, int h, int channels, int c, int bits) {
+    private static int[] plane16(short[] px, int stride, int w, int h, int channels, int c, int bits)
+            throws InterruptedException {
         var plane = new int[w * h];
         var max = (1 << bits) - 1;
         for (var y = 0; y < h; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < w; x++) {
                 var v = px[y * stride + x * channels + c] & 0xFFFF;
                 plane[y * w + x] = bits == 16 ? v : (int) Math.round(v * (double) max / 65535);
@@ -166,7 +174,8 @@ public final class PictureSource {
         return plane;
     }
 
-    private static JxlImageEncoder.Source fromChannels(ChannelPicture p, ColorProfile profile, int orientation) {
+    private static JxlImageEncoder.Source fromChannels(ChannelPicture p, ColorProfile profile, int orientation)
+            throws InterruptedException {
         var layout = p.layout();
         var w = p.width();
         var h = p.height();
@@ -303,8 +312,9 @@ public final class PictureSource {
      * @param bits the bit depth, from 1 to 16
      * @return the source at that depth
      * @throws IllegalArgumentException if the source has floating-point samples
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static JxlImageEncoder.Source withBitDepth(JxlImageEncoder.Source s, int bits) {
+    public static JxlImageEncoder.Source withBitDepth(JxlImageEncoder.Source s, int bits) throws InterruptedException {
         if (s.depth().floatSample() || s.extraInfo().stream().anyMatch(e -> e.bitDepth().floatSample())) {
             throw new IllegalArgumentException("floating-point samples cannot be coded at " + bits + " bits");
         }
@@ -325,7 +335,7 @@ public final class PictureSource {
                 s.icc(), s.orientation());
     }
 
-    private static int[] rescale(int[] plane, int from, int to) {
+    private static int[] rescale(int[] plane, int from, int to) throws InterruptedException {
         if (from == to) {
             return plane;
         }
@@ -333,6 +343,9 @@ public final class PictureSource {
         var toMax = (1L << to) - 1;
         var out = new int[plane.length];
         for (var i = 0; i < out.length; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             out[i] = (int) ((plane[i] * toMax * 2 + fromMax) / (2 * fromMax));
         }
         return out;
@@ -351,7 +364,7 @@ public final class PictureSource {
      * @return a source of 16-bit linear BT.2020 planes described by an enumerated encoding
      */
     public static JxlImageEncoder.Source linearized(JxlImageEncoder.Source s, ColorProfile profile)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         var target = ColorProfile.rgb(new com.github.auties00.smalt.image.Chromaticity(0.708, 0.292),
                 new com.github.auties00.smalt.image.Chromaticity(0.170, 0.797),
                 new com.github.auties00.smalt.image.Chromaticity(0.131, 0.046),
@@ -362,6 +375,9 @@ public final class PictureSource {
         var src = new short[n * in];
         var bits = s.depth().bitsPerSample();
         for (var i = 0; i < n; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             for (var c = 0; c < in; c++) {
                 int v;
                 if (s.depth().floatSample()) {
@@ -378,6 +394,9 @@ public final class PictureSource {
         for (var c = 0; c < 3; c++) {
             var plane = new int[n];
             for (var i = 0; i < n; i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 plane[i] = dst[i * 3 + c] & 0xFFFF;
             }
             planes.add(plane);

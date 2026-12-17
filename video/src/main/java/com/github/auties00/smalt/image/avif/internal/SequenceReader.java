@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Rgba16Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.internal.heif.HeifMovie;
 import com.github.auties00.smalt.internal.heif.HeifPictures;
@@ -53,6 +54,8 @@ import java.io.IOException;
  * 2-clause) do.
  */
 public final class SequenceReader implements AnimationReader {
+    private final InterruptGuard guard = new InterruptGuard();
+
     /**
      * The demuxer of the file.
      */
@@ -280,6 +283,10 @@ public final class SequenceReader implements AnimationReader {
 
     @Override
     public AnimationFrame read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::nextFrame);
+    }
+
+    private AnimationFrame nextFrame() throws IOException, MediaException, InterruptedException {
         if (pending != null) {
             var frame = pending;
             pending = null;
@@ -312,7 +319,7 @@ public final class SequenceReader implements AnimationReader {
      * @param alpha the alpha sample, or {@code null} without an alpha track
      * @return the frame
      */
-    private AnimationFrame frame(Packet color, Packet alpha) throws MediaException {
+    private AnimationFrame frame(Packet color, Packet alpha) throws MediaException, InterruptedException {
         var picture = decode(color, alpha, highBitDepth);
         var start = relative(color.pts());
         var end = relative(color.pts() + Math.max(0, color.duration()));
@@ -374,6 +381,10 @@ public final class SequenceReader implements AnimationReader {
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         seekFrom(Math.max(0, micros));
     }
 
@@ -510,7 +521,8 @@ public final class SequenceReader implements AnimationReader {
      * @param track the track the sample belongs to
      * @param sample the sample decoded and dropped
      */
-    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) throws MediaException {
+    private static void skip(ItemDecoder decoder, VideoTrack track, Packet sample) throws MediaException,
+            InterruptedException {
         var picture = decoder.decodeSample(track.codecConfig().orElse(null), sample.data());
         if (picture != null) {
             picture.release();
@@ -553,7 +565,7 @@ public final class SequenceReader implements AnimationReader {
      * regardless (see {@link Colors#reducesToRgb})
      * @return the picture
      */
-    private Picture decode(Packet color, Packet alpha, boolean wide) throws MediaException {
+    private Picture decode(Packet color, Packet alpha, boolean wide) throws MediaException, InterruptedException {
         var colorFrame = colorDecoder.decodeSample(colorTrack.codecConfig().orElse(null), color.data());
         if (colorFrame == null) {
             throw new MediaException.Malformed("avif: a color sample shows no frame");

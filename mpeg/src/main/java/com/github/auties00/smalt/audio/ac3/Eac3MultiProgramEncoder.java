@@ -125,8 +125,9 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
      * @throws IllegalArgumentException if the number of inputs is not the number of programs, an input's rate or
      * layout differs from its program's, or the inputs differ in length
      * @throws IllegalStateException if the encoder was finished
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void encode(List<AudioBuffer> inputs) {
+    public void encode(List<AudioBuffer> inputs) throws InterruptedException {
         Objects.requireNonNull(inputs, "inputs");
         if (inputs.size() != sessions.length) {
             throw new IllegalArgumentException("expected " + sessions.length + " inputs, got " + inputs.size());
@@ -146,8 +147,9 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
      * Returns the next access unit every program has coded.
      *
      * @return the packet, which the caller owns, or {@code null} when the encoder needs more input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
         for (var session : sessions) {
             if (!session.ready()) {
                 return null;
@@ -166,8 +168,10 @@ public final class Eac3MultiProgramEncoder implements AutoCloseable {
      * Ends the stream: pads every program with silence until its frames cover every input sample plus the
      * {@link #delay()}, and completes every access unit still held, which {@link #poll()} then returns; a second call
      * does nothing.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finish() {
+    public void finish() throws InterruptedException {
         for (var session : sessions) {
             session.finish();
         }

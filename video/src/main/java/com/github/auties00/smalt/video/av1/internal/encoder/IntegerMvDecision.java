@@ -22,7 +22,7 @@ import com.github.auties00.smalt.image.Picture;
  * libaom requires the uncounted blocks to number below zero, which never holds and leaves only
  * pictures that repeat the previous one entirely with whole-sample motion.
  */
-final class IntegerMvDecision {
+final class IntegerMvDecision implements Cloneable {
     /**
      * The side of the compared blocks ({@code FORCE_INT_MV_DECISION_BLOCK_SIZE}).
      */
@@ -66,7 +66,7 @@ final class IntegerMvDecision {
     /**
      * The counted share of the recent pictures, a ring.
      */
-    private final double[] shares = new double[HISTORY];
+    private double[] shares = new double[HISTORY];
 
     /**
      * The position in {@link #shares} of the next share.
@@ -87,6 +87,21 @@ final class IntegerMvDecision {
     IntegerMvDecision(int width, int height) {
         this.width = width;
         this.height = height;
+    }
+
+    /**
+     * {@return a copy to go back to when a picture is given up: the planes, which both share, hold the previous picture
+     * until the copy advances}
+     */
+    @Override
+    protected IntegerMvDecision clone() {
+        try {
+            var copy = (IntegerMvDecision) super.clone();
+            copy.shares = shares.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**

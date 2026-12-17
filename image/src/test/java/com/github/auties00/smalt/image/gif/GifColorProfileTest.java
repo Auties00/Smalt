@@ -452,7 +452,7 @@ class GifColorProfileTest {
 
         @Test
         @DisplayName("ImageMagick extracts the profile Smalt's encoder embeds")
-        void imageMagickReads() throws IOException, MediaException {
+        void imageMagickReads() throws IOException, MediaException, InterruptedException {
             var magick = imageMagick();
             var profile = ColorProfile.parse(displayP3());
             var gif = Files.write(directory.resolve("smalt.gif"),

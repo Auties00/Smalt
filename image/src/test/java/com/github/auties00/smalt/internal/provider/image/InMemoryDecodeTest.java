@@ -39,8 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Covers the in-memory entry points of the image formats of this artifact: the {@code byte[]} methods of
  * {@link Images} and the {@link MemoryMediaSource} overloads of the decoders. Each call goes through a helper whose
- * {@code throws} clause names only {@link MediaException} (or nothing), which proves at compile time that the
- * in-memory path declares neither {@link java.io.IOException} nor {@link InterruptedException}; each result is
+ * {@code throws} clause names only {@link MediaException} and {@link InterruptedException}, which proves at compile
+ * time that the in-memory path does not declare {@link java.io.IOException}; each result is
  * compared with the one of the {@link MediaSource} path, and an input cut short is {@link MediaException.Malformed}.
  */
 class InMemoryDecodeTest {
@@ -76,19 +76,19 @@ class InMemoryDecodeTest {
         return Images.detect(data);
     }
 
-    private static ImageInfo probeInMemory(byte[] data) throws MediaException {
+    private static ImageInfo probeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.probe(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data) throws MediaException, InterruptedException {
         return Images.decode(data);
     }
 
-    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException {
+    private static DecodedImage decodeInMemory(byte[] data, ImageDecoderOptions options) throws MediaException, InterruptedException {
         return Images.decode(data, options);
     }
 
-    private static ImageInfo probeWithDecoder(Format format, MemoryMediaSource source) throws MediaException {
+    private static ImageInfo probeWithDecoder(Format format, MemoryMediaSource source) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.probe(source);
             case PNG -> PngDecoder.probe(source);
@@ -101,7 +101,7 @@ class InMemoryDecodeTest {
         };
     }
 
-    private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source) throws MediaException {
+    private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.decode(source);
             case PNG -> PngDecoder.decode(source);
@@ -115,7 +115,7 @@ class InMemoryDecodeTest {
     }
 
     private static DecodedImage decodeWithDecoder(Format format, MemoryMediaSource source,
-                                                  ImageDecoderOptions options) throws MediaException {
+                                                  ImageDecoderOptions options) throws MediaException, InterruptedException {
         return switch (format) {
             case JPEG -> JpegDecoder.decode(source, options);
             case PNG -> PngDecoder.decode(source, options);

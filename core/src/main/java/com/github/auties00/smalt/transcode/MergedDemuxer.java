@@ -285,6 +285,8 @@ final class MergedDemuxer implements SegmentedDemuxer {
      * {@inheritDoc}
      *
      * <p>The longest duration of the inputs, or {@code -1} when none declares one.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {

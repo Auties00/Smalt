@@ -73,9 +73,11 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
      * @param frame the frame to write
      * @throws IllegalArgumentException if the frame size differs from the canvas size or the
      * duration cannot be stored
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void write(AnimationFrame frame) throws MediaException.Unsupported, MediaException.CapacityExceeded {
+    public void write(AnimationFrame frame)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         writePicture(frame.picture(), frame.durationMicros());
     }
@@ -90,16 +92,17 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
      * duration is negative or cannot be stored
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void writePacked(Picture picture, long durationMicros) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         writePicture(picture instanceof Rgba16Picture ? picture : ImageOps.toRgba(picture), durationMicros);
     }
 
     @Override
     void writeFrame(Picture picture, long durationMicros, long startMicros, long endMicros)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         if (durationMicros > MAX_TERM * MICROS) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " exceeds what APNG stores");
         }
@@ -127,7 +130,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     @Override
     public void finish() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
-        encoder.finish(sink);
+        sink.write(encoder.finish());
     }
 
     /**

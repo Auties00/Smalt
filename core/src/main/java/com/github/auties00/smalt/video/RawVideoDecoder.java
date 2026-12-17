@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -137,11 +138,13 @@ public final class RawVideoDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * @throws MediaException.Malformed if the packet is shorter than one frame
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
+        ParallelBands.checkStop();
         var length = packet.data().length;
         if (length < frameSize) {
             throw new MediaException.Malformed("a raw video packet of " + length + " bytes is shorter than its "
@@ -152,7 +155,8 @@ public final class RawVideoDecoder implements VideoDecoder {
     }
 
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take() || coded == null) {
             return null;
         }
@@ -176,10 +180,13 @@ public final class RawVideoDecoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         output.open();
     }
 

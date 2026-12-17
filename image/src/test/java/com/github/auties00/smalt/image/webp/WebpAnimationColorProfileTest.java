@@ -48,7 +48,7 @@ class WebpAnimationColorProfileTest {
     }
 
     private static byte[] encode(List<RgbaPicture> frames, WebpAnimationEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var encoder = new WebpAnimationEncoder(64, 48, options);
         for (var frame : frames) {
             encoder.addFrame(frame, 100);

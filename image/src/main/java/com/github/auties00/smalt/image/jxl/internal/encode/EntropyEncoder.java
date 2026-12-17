@@ -4,6 +4,8 @@
    Modified for Smalt. */
 package com.github.auties00.smalt.image.jxl.internal.encode;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
@@ -190,8 +192,9 @@ public final class EntropyEncoder {
      * @param numContexts the number of contexts, at least 1
      * @param params the search parameters
      * @return the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static EntropyEncoder build(Tokens tokens, int numContexts, Params params) {
+    public static EntropyEncoder build(Tokens tokens, int numContexts, Params params) throws InterruptedException {
         return build(List.of(tokens), numContexts, params);
     }
 
@@ -202,8 +205,10 @@ public final class EntropyEncoder {
      * @param numContexts the number of contexts, at least 1
      * @param params the search parameters
      * @return the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static EntropyEncoder build(List<Tokens> streams, int numContexts, Params params) {
+    public static EntropyEncoder build(List<Tokens> streams, int numContexts, Params params)
+            throws InterruptedException {
         if (numContexts < 1) {
             throw new IllegalArgumentException("no contexts");
         }
@@ -268,6 +273,9 @@ public final class EntropyEncoder {
         var logAlpha = 4;
         for (var stream : streams) {
             for (var i = 0; i < stream.size(); i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 var cluster = contextMap[stream.context(i)];
                 var t = symbol(stream, i, configs[cluster]);
                 clustered.get(cluster).add(t);
@@ -328,13 +336,17 @@ public final class EntropyEncoder {
                 usePrefix, configs, freq, start, reverse, depth, codes, header, cost, rewritten);
     }
 
-    private static Histogram[] histograms(List<Tokens> streams, int numContexts, int[] config) {
+    private static Histogram[] histograms(List<Tokens> streams, int numContexts, int[] config)
+            throws InterruptedException {
         var histograms = new Histogram[numContexts];
         for (var i = 0; i < numContexts; i++) {
             histograms[i] = new Histogram();
         }
         for (var stream : streams) {
             for (var i = 0; i < stream.size(); i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 histograms[stream.context(i)].add(symbol(stream, i, config));
             }
         }
@@ -353,9 +365,10 @@ public final class EntropyEncoder {
      * the distribution has a single symbol
      * @return the rewritten streams, the copy distances in context {@code numContexts}, or {@code null} when
      * copies save too few bits to be worth coding
+     * @throws InterruptedException if the thread is interrupted
      */
     private static List<Tokens> runs(List<Tokens> streams, int numContexts, Histogram[] histograms, int[] config,
-                                     boolean prefix) {
+                                     boolean prefix) throws InterruptedException {
         var bits = new float[numContexts][];
         for (var c = 0; c < numContexts; c++) {
             var h = histograms[c];
@@ -383,6 +396,9 @@ public final class EntropyEncoder {
             }
             var out = new Tokens(n);
             for (var i = 0; i < n; i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 var run = 0;
                 if (i > 0) {
                     var previous = in.value(i - 1);
@@ -454,14 +470,18 @@ public final class EntropyEncoder {
      *
      * @param tokens the stream
      * @param writer the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writeTokens(Tokens tokens, JxlBitWriter writer) {
+    public void writeTokens(Tokens tokens, JxlBitWriter writer) throws InterruptedException {
         if (rewritten != null) {
             tokens = rewritten.getOrDefault(tokens, tokens);
         }
         var n = tokens.size();
         if (prefix) {
             for (var i = 0; i < n; i++) {
+                if ((i & 0xFFFF) == 0) {
+                    ParallelBands.checkStop();
+                }
                 var cluster = contextMap[tokens.context(i)];
                 var config = tokens.isLength(i) ? LZ77_LENGTH_CONFIG : configs[cluster];
                 var value = tokens.value(i);
@@ -587,9 +607,11 @@ public final class EntropyEncoder {
      * @param usePrefix whether the distributions are prefix codes
      * @param lz77 whether the streams hold LZ77 copies
      * @return the configuration of each cluster
+     * @throws InterruptedException if the thread is interrupted
      */
     private static int[][] chooseConfigs(Params params, List<Tokens> streams, int[] contextMap,
-                                         List<Histogram> clustered, boolean usePrefix, boolean lz77) {
+                                         List<Histogram> clustered, boolean usePrefix, boolean lz77)
+            throws InterruptedException {
         var n = clustered.size();
         var result = new int[n][];
         var fallback = switch (params.uintMethod()) {
@@ -612,6 +634,7 @@ public final class EntropyEncoder {
         var valid = new boolean[n];
         var maxAlpha = lz77 ? LZ77_MIN_SYMBOL : usePrefix ? PREFIX_MAX_ALPHABET : ANS_MAX_ALPHABET;
         for (var config : candidates) {
+            ParallelBands.checkStop();
             Arrays.fill(valid, true);
             Arrays.fill(extra, 0);
             for (var h : clustered) {
@@ -619,6 +642,9 @@ public final class EntropyEncoder {
             }
             for (var stream : streams) {
                 for (var i = 0; i < stream.size(); i++) {
+                    if ((i & 0xFFFF) == 0) {
+                        ParallelBands.checkStop();
+                    }
                     var cluster = contextMap[stream.context(i)];
                     var value = stream.value(i);
                     if (stream.isLength(i)) {
@@ -667,7 +693,7 @@ public final class EntropyEncoder {
         return cost[0];
     }
 
-    private static List<Histogram> cluster(Params params, Histogram[] in, int[] symbols) {
+    private static List<Histogram> cluster(Params params, Histogram[] in, int[] symbols) throws InterruptedException {
         var max = Math.min(Math.min(CLUSTERS_LIMIT, params.maxHistograms()), in.length);
         if (params.clustering() == 0) {
             max = Math.min(max, 4);
@@ -681,7 +707,8 @@ public final class EntropyEncoder {
         return out;
     }
 
-    private static void fastCluster(Histogram[] in, int max, List<Histogram> out, int[] symbols) {
+    private static void fastCluster(Histogram[] in, int max, List<Histogram> out, int[] symbols)
+            throws InterruptedException {
         Arrays.fill(symbols, max);
         var dists = new double[in.length];
         Arrays.fill(dists, Double.MAX_VALUE);
@@ -698,6 +725,7 @@ public final class EntropyEncoder {
             }
         }
         while (out.size() < max) {
+            ParallelBands.checkStop();
             symbols[largest] = out.size();
             out.add(new Histogram(in[largest]));
             dists[largest] = 0;
@@ -716,6 +744,7 @@ public final class EntropyEncoder {
             }
         }
         for (var i = 0; i < in.length; i++) {
+            ParallelBands.checkStop();
             if (symbols[i] != max) {
                 continue;
             }
@@ -750,7 +779,7 @@ public final class EntropyEncoder {
         }
     }
 
-    private static void mergeByCost(List<Histogram> out, int[] symbols) {
+    private static void mergeByCost(List<Histogram> out, int[] symbols) throws InterruptedException {
         var n = out.size();
         var costOf = new double[n];
         for (var i = 0; i < n; i++) {
@@ -762,6 +791,7 @@ public final class EntropyEncoder {
         Arrays.fill(version, 1);
         var renumbering = new int[n];
         for (var i = 0; i < n; i++) {
+            ParallelBands.checkStop();
             renumbering[i] = i;
         }
         var queue = new PriorityQueue<Pair>();
@@ -776,6 +806,7 @@ public final class EntropyEncoder {
             }
         }
         while (!queue.isEmpty()) {
+            ParallelBands.checkStop();
             var top = queue.poll();
             var first = top.first();
             var second = top.second();
@@ -845,8 +876,10 @@ public final class EntropyEncoder {
      * @param contextMap the cluster of each context
      * @param numClusters the number of clusters
      * @param writer the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static void writeContextMap(int[] contextMap, int numClusters, JxlBitWriter writer) {
+    public static void writeContextMap(int[] contextMap, int numClusters, JxlBitWriter writer)
+            throws InterruptedException {
         if (numClusters == 1) {
             writer.write(1, 1);
             writer.write(2, 0);
@@ -881,7 +914,7 @@ public final class EntropyEncoder {
         code.writeTokens(useMtf ? moved : plain, writer);
     }
 
-    private static long tokenBits(EntropyEncoder code, Tokens tokens) {
+    private static long tokenBits(EntropyEncoder code, Tokens tokens) throws InterruptedException {
         var probe = new JxlBitWriter(64);
         code.writeTokens(tokens, probe);
         return probe.bitsWritten();

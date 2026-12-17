@@ -813,8 +813,9 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decode(boolean highBitDepth) throws X, MediaException, Y {
+    public Picture decode(boolean highBitDepth) throws X, MediaException, Y, InterruptedException {
         return decode(highBitDepth, 0, 0, width, height);
     }
 
@@ -836,8 +837,10 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the rectangle exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom) throws X, MediaException, Y {
+    public Picture decode(boolean highBitDepth, int left, int top, int right, int bottom)
+            throws X, MediaException, Y, InterruptedException {
         LimitChecks.checkPicture(limits, right - left, bottom - top);
         var window = window(left, top, right, bottom);
         var picture = channelLayout != null ? decodeChannels(highBitDepth, window) : decodeRgba(highBitDepth, window);
@@ -881,7 +884,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param window the strips or tiles to decode
      * @return the picture of the window
      */
-    private Picture decodeRgba(boolean highBitDepth, Window window) throws X, MediaException, Y {
+    private Picture decodeRgba(boolean highBitDepth, Window window) throws X, MediaException, Y, InterruptedException {
         var sixteen = highBitDepth && converter.wideOutput();
         var pixels = (long) window.width() * window.height();
         LimitChecks.checkAllocation(limits, pixels * (sixteen ? 8 : 4));
@@ -963,7 +966,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param target the destination
      * @param work the number of samples of the window
      */
-    private void decodeChunks(Target target, long work) throws X, MediaException, Y {
+    private void decodeChunks(Target target, long work) throws X, MediaException, Y, InterruptedException {
         var window = target.window;
         var columns = window.lastColumn() - window.firstColumn();
         var rows = window.lastRow() - window.firstRow();
@@ -976,6 +979,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
                 var first = ParallelBands.start(band, bands, count);
                 var last = ParallelBands.start(band + 1, bands, count);
                 for (var k = first; k < last; k++) {
+                    ParallelBands.checkStop();
                     var plane = k / perPlane;
                     var within = k % perPlane;
                     var row = window.firstRow() + within / columns;
@@ -998,8 +1002,10 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @throws MediaException.LimitExceeded if the image exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
-    private ChannelPicture decodeChannels(boolean highBitDepth, Window window) throws X, MediaException, Y {
+    private ChannelPicture decodeChannels(boolean highBitDepth, Window window)
+            throws X, MediaException, Y, InterruptedException {
         var floating = converter.floating();
         var wide = !floating && bits > 8;
         var count = (long) window.width() * window.height() * samples;
@@ -1273,7 +1279,8 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param context the band's buffers
      * @param target the destination
      */
-    private void decodeChunk(int index, Context context, Target target) throws X, MediaException, Y {
+    private void decodeChunk(int index, Context context, Target target) throws X, MediaException, Y,
+            InterruptedException {
         var perPlane = across * down;
         var plane = index / perPlane;
         var within = index % perPlane;
@@ -1493,7 +1500,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @param y0 the top edge of the strip or tile
      */
     private void decodeJpegChunk(byte[] raw, int length, byte[] chunk, int rowBytes, int rows, int plane,
-            Context context, Target target, int x0, int y0) throws X, MediaException, Y {
+            Context context, Target target, int x0, int y0) throws X, MediaException, Y, InterruptedException {
         byte[] stream;
         if (compression == OLD_JPEG) {
             stream = rebuildOldJpeg(raw, length, rows);
@@ -1601,7 +1608,7 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      * @return whether the stream decoded; {@code false} when it is absent, incomplete or does not
      * match the image, so that the strips or tiles are decoded instead
      */
-    private boolean decodeOldJpegStream(Target target) throws X, MediaException, Y {
+    private boolean decodeOldJpegStream(Target target) throws X, MediaException, Y, InterruptedException {
         var start = directory.longValue(TiffTags.JPEG_INTERCHANGE_FORMAT, -1);
         if (start <= 0) {
             return false;
@@ -1728,14 +1735,15 @@ public final class TiffPageDecoder<X extends Exception, Y extends Exception> {
      *
      * @param target the destination
      */
-    private void convertPlanar(Target target) {
+    private void convertPlanar(Target target) throws InterruptedException {
         var rows = target.window.height();
         var columns = target.window.width();
         var bands = ParallelBands.bands(rows, (long) columns * rows * samples);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.<RuntimeException>runInterruptibly(bands, band -> {
             var first = ParallelBands.start(band, bands, rows);
             var last = ParallelBands.start(band + 1, bands, rows);
             for (var y = first; y < last; y++) {
+                ParallelBands.checkStop();
                 var workOffset = y * columns * samples;
                 if (target.work16 != null) {
                     converter.toRgba16(target.work16, workOffset, columns, target.out8, target.out16, y * columns * 4);

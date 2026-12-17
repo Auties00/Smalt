@@ -69,7 +69,7 @@ class DjpegConformanceTest {
     @MethodSource("cases")
     @DisplayName("matches djpeg -dct int bit for bit")
     void matchesDjpeg(String file, String layout, String mode, int restart, int scaleShift, String md5)
-            throws IOException, MediaException {
+            throws IOException, MediaException, InterruptedException {
         assertEquals(md5, md5(DjpegEmulator.decode(resource(file), scaleShift)));
     }
 

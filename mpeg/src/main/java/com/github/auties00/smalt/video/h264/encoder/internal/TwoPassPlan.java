@@ -32,7 +32,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
  * <p>The quantizers are those of H.264 and HEVC alike, whose quantizer step doubles every six steps; the HEVC
  * encoder plans its second pass with this class too. Instances are not thread-safe.
  */
-public final class TwoPassPlan {
+public final class TwoPassPlan implements Cloneable {
     /**
      * The exponent of the quantizer step in the complexity of a group and, before the second pass has measured
      * it, in the size model.
@@ -144,7 +144,7 @@ public final class TwoPassPlan {
      */
     private final double[] logStep;
 
-    private final boolean[] coded;
+    private boolean[] coded;
 
     /**
      * The invariant part of each frame's size, in bits.
@@ -162,17 +162,17 @@ public final class TwoPassPlan {
      * grid that {@link #summed} marks. A sum is made the first time its exponent is used and kept up to date as
      * frames are coded, so the cost stays linear in the number of frames however the fitted exponent moves.
      */
-    private final double[] remainingWeight = new double[EXPONENTS * PassRecords.TYPES];
+    private double[] remainingWeight = new double[EXPONENTS * PassRecords.TYPES];
 
     /**
      * Whether {@link #remainingWeight} holds the sums of each exponent of the grid.
      */
-    private final boolean[] summed = new boolean[EXPONENTS];
+    private boolean[] summed = new boolean[EXPONENTS];
 
     /**
      * The exponents of the grid {@link #summed} marks, the first {@link #summedCount}.
      */
-    private final int[] summedExponents = new int[EXPONENTS];
+    private int[] summedExponents = new int[EXPONENTS];
 
     private int summedCount;
 
@@ -215,9 +215,9 @@ public final class TwoPassPlan {
     /**
      * The forgetting sums of the residuals of the fit and their weights, by picture type.
      */
-    private final double[] residualSum = new double[PassRecords.TYPES];
+    private double[] residualSum = new double[PassRecords.TYPES];
 
-    private final double[] residualWeight = new double[PassRecords.TYPES];
+    private double[] residualWeight = new double[PassRecords.TYPES];
 
     /**
      * Plans an encode.
@@ -316,6 +316,25 @@ public final class TwoPassPlan {
         }
         this.remainingSeconds = seconds;
         this.target = bitrate * seconds;
+    }
+
+    /**
+     * {@return an independent copy of the plan's state, to go back to when the picture it plans is given up}
+     */
+    @Override
+    public TwoPassPlan clone() {
+        try {
+            var copy = (TwoPassPlan) super.clone();
+            copy.coded = coded.clone();
+            copy.remainingWeight = remainingWeight.clone();
+            copy.summed = summed.clone();
+            copy.summedExponents = summedExponents.clone();
+            copy.residualSum = residualSum.clone();
+            copy.residualWeight = residualWeight.clone();
+            return copy;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     /**

@@ -9,6 +9,7 @@ import com.github.auties00.smalt.internal.io.InMemory;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.TtmlWriter;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -155,7 +156,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no
      * subtitle track
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<SubtitleCue> read(MediaSource source) throws IOException, MediaException, InterruptedException {
         return read(source, SubtitleReaderOptions.defaults());
@@ -172,13 +173,15 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the
      * selected subtitle track
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<SubtitleCue> read(MediaSource source, SubtitleReaderOptions options) throws IOException,
             MediaException, InterruptedException {
+        ParallelBands.checkStop();
         var cues = new ArrayList<SubtitleCue>();
         try (var reader = SubtitleReader.open(source, options)) {
             for (var cue = reader.read(); cue != null; cue = reader.read()) {
+                ParallelBands.checkStop();
                 cues.add(cue);
             }
         }
@@ -195,9 +198,10 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or has no subtitle track, or is
      * an HLS playlist or a DASH manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #read(MediaSource)
      */
-    public static List<SubtitleCue> read(byte[] data) throws MediaException {
+    public static List<SubtitleCue> read(byte[] data) throws MediaException, InterruptedException {
         return read(data, SubtitleReaderOptions.defaults());
     }
 
@@ -213,8 +217,10 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the input is not a recognized container or lacks the selected subtitle
      * track, or is an HLS playlist or a DASH manifest
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options) throws MediaException {
+    public static List<SubtitleCue> read(byte[] data, SubtitleReaderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();
@@ -225,16 +231,15 @@ public final class Subtitles {
     /**
      * Reads every cue of the first bitmap subtitle track of a file.
      *
-     * @param source the input: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4
-     * file with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
-     * samples
+     * @param source the input: a TTML file or an MP4 file with a TTML track of the IMSC image profile whose images
+     * are embedded or follow the documents in their samples
      * @return the cues in start order
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<BitmapCue> readBitmaps(MediaSource source) throws IOException, MediaException,
             InterruptedException {
@@ -244,8 +249,8 @@ public final class Subtitles {
     /**
      * Reads every cue of a bitmap subtitle track of a file.
      *
-     * <p>Of the options, the track identifier selects the track (the first SCTE 27 subtitle track by default, else
-     * the first TTML track, whose documents of the IMSC image profile give the cues as
+     * <p>Of the options, the track identifier selects the track (the first TTML track by default), whose documents
+     * of the IMSC image profile give the cues as
      * {@link BitmapSubtitleDecoder} describes), the limits bound the demuxer and the pictures, and the data
      * reference resolver supplies the files the input references, such as the images of a TTML document stored
      * beside it ({@link com.github.auties00.smalt.io.DataReferenceResolver#directory(java.nio.file.Path)} over the
@@ -260,30 +265,24 @@ public final class Subtitles {
      * subtitle track, or a TTML image is neither in the input nor supplied by the resolver, or is not a PNG image
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public static List<BitmapCue> readBitmaps(MediaSource source, SubtitleReaderOptions options) throws IOException,
             MediaException, InterruptedException {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
+        ParallelBands.checkStop();
         try (var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits())
                 .dataReferences(options.dataReferences()).build())) {
             Track selected = null;
-            Track ttml = null;
             for (var track : demuxer.tracks()) {
                 if (options.trackId().isPresent() && options.trackId().getAsInt() != track.id()) {
                     continue;
                 }
-                if (track.codec() == Codec.SCTE27_SUBTITLE) {
+                if (track.codec() == Codec.TTML) {
                     selected = track;
                     break;
                 }
-                if (track.codec() == Codec.TTML && ttml == null) {
-                    ttml = track;
-                }
-            }
-            if (selected == null) {
-                selected = ttml;
             }
             if (selected == null) {
                 throw new MediaException.Unsupported.Feature("subtitles", options.trackId().isPresent()
@@ -305,18 +304,18 @@ public final class Subtitles {
     /**
      * Reads every cue of the first bitmap subtitle track of a file in memory.
      *
-     * @param data the file: an MPEG transport stream file with an SCTE 27 subtitle track, or a TTML file or MP4 file
-     * with a TTML track of the IMSC image profile whose images are embedded or follow the documents in their
-     * samples; not copied, and not modified
+     * @param data the file: a TTML file or an MP4 file with a TTML track of the IMSC image profile whose images are
+     * embedded or follow the documents in their samples; not copied, and not modified
      * @return the cues in start order
      * @throws MediaException.Malformed if the input is corrupt or ends early
      * @throws MediaException.Unsupported if the input is not a recognized container or has no bitmap subtitle track,
      * a TTML image is not in the input, or the input is an HLS playlist or a DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      * @see #readBitmaps(MediaSource)
      */
-    public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException {
+    public static List<BitmapCue> readBitmaps(byte[] data) throws MediaException, InterruptedException {
         return readBitmaps(data, SubtitleReaderOptions.defaults());
     }
 
@@ -334,8 +333,10 @@ public final class Subtitles {
      * DASH manifest
      * @throws MediaException.LimitExceeded if a picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options) throws MediaException {
+    public static List<BitmapCue> readBitmaps(byte[] data, SubtitleReaderOptions options)
+            throws MediaException, InterruptedException {
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(options, "options");
         var local = options.toBuilder().dataReferences(DataReferenceResolver.none()).build();
@@ -368,7 +369,7 @@ public final class Subtitles {
      * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
      * exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, ContainerFormat format, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -409,7 +410,7 @@ public final class Subtitles {
      * @throws MediaException.LimitExceeded if the muxer parses what it writes, as the TTML muxer does, and the cues
      * exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void write(List<SubtitleCue> cues, SubtitleMarkup markup, String container, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -441,7 +442,7 @@ public final class Subtitles {
      * @param sink the output, written from its position; not closed
      * @throws NullPointerException if a cue is {@code null}
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void writeTtml(List<SubtitleCue> cues, SubtitleMarkup markup, TtmlProfile profile, MediaSink sink)
             throws IOException, InterruptedException {
@@ -485,7 +486,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the muxer cannot carry the track
      * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void write(List<SubtitleCue> cues, SubtitleMarkup markup, Codec codec,
                               IoSupplier<Muxer, MediaException.Unsupported> muxer, MediaSink sink)
@@ -518,7 +519,7 @@ public final class Subtitles {
      * @throws MediaException.Unsupported if the muxer cannot carry the track
      * @throws MediaException.LimitExceeded if the muxer parses what it writes and the cues exceed its default limits
      * @throws MediaException.CapacityExceeded if the file would exceed what the container can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void mux(List<SubtitleCue> sorted, SubtitleMarkup markup, Codec codec,
                             IoSupplier<Muxer, MediaException.Unsupported> muxer)

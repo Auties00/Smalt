@@ -144,9 +144,10 @@ public final class Vp8Decoder implements VideoDecoder {
     }
 
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         Objects.requireNonNull(packet, "packet");
         output.requireDrained();
+        ParallelBands.checkStop();
         coded = packet;
         output.open();
     }
@@ -159,9 +160,11 @@ public final class Vp8Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if the frame is corrupt, or is an inter frame without valid
      * references
      * @throws MediaException.LimitExceeded if a key frame exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
+        ParallelBands.checkStop();
         if (!output.take() || coded == null) {
             return null;
         }
@@ -170,7 +173,14 @@ public final class Vp8Decoder implements VideoDecoder {
         try (var _ = ParallelBands.operation(operation)) {
             var data = packet.data();
             decoder.setOutput(picture);
-            decoder.decode(data, 0, data.length);
+            try {
+                decoder.decode(data, 0, data.length);
+            } catch (InterruptedException exception) {
+                // the frame decoder is as it was before the frame: the packet stays due for the next poll
+                coded = packet;
+                output.open();
+                throw exception;
+            }
             if (!decoder.showFrame()) {
                 return null;
             }
@@ -201,10 +211,13 @@ public final class Vp8Decoder implements VideoDecoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this makes none due.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         output.requireDrained();
+        ParallelBands.checkStop();
         output.open();
     }
 

@@ -73,8 +73,9 @@ import java.util.Optional;
  * <p><b>Good quality</b> ({@link Av1EncoderUsage#GOOD_QUALITY}, {@link Av1EncoderOptions#ofQuality(int)},
  * {@link Av1EncoderOptions#ofBitrate(long)}, {@link Av1EncoderOptions#forArchive()}). Pictures
  * are copied into a lookahead of {@link Av1EncoderOptions#lookahead()} frames and coded a frame
- * group at a time: {@link #encode} completes no packet until the lookahead fills, then the packets
- * of a whole group, and {@link #finish()} the rest. Each group of up to 16 frames is coded as a
+ * group at a time, once the lookahead is full: every {@link #encode} then codes about one picture while it
+ * takes the next frame, so that the encoder holds at most a group of frames more than the lookahead, and
+ * {@link #finish()} and the polls after it code the rest. Each group of up to 16 frames is coded as a
  * pyramid: its last frame first, temporally filtered and hidden, then the frames before it,
  * predicting from up to seven earlier and later frames and from averages of a past and a future
  * one; every packet still holds exactly one shown frame, in display order, with the hidden frames
@@ -149,6 +150,18 @@ public final class Av1Encoder implements VideoEncoder {
     private final ArrayDeque<Packet> packets = new ArrayDeque<>();
 
     /**
+     * Whether {@link #finish()} ran and the pictures a good-quality encoder still holds are coded as the packets are
+     * polled.
+     */
+    private boolean finishing;
+
+    private int savedGrainSeed;
+
+    private boolean savedEstimator;
+
+    private byte[] savedCaptions;
+
+    /**
      * The coding engine of the usage: the real-time loop, the good-quality loop or the intra-only
      * frame encoder.
      */
@@ -219,8 +232,9 @@ public final class Av1Encoder implements VideoEncoder {
      * @param converter the converter of an 8-bit conversion, or {@code null} to allocate
      * @param pts the frame's timestamp, for the film grain table
      * @return the picture to code
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Picture prepare(Picture picture, YuvConverter converter, long pts) {
+    private Picture prepare(Picture picture, YuvConverter converter, long pts) throws InterruptedException {
         var coded = toCoded(picture, converter);
         if (options.denoiseLevel().isEmpty()) {
             preparedGrain = tableGrain(pts);
@@ -496,12 +510,16 @@ public final class Av1Encoder implements VideoEncoder {
     /**
      * {@inheritDoc}
      *
+     * <p>A good-quality encoder codes one picture per call once its lookahead is full, two when it would otherwise fall
+     * behind its input. The packets do not depend on which call codes a picture.
+     *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
         if (engine instanceof Av1GoodEncoder good) {
             encodeGood(good, frame);
             return;
@@ -510,28 +528,101 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     @Override
-    public Packet poll() {
-        return packets.poll();
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
+        var packet = packets.poll();
+        while (packet == null && finishing && !closed) {
+            // a hidden picture completes no packet
+            finishNext();
+            packet = packets.poll();
+        }
+        return packet;
+    }
+
+    private void finishNext() throws InterruptedException {
+        try (var _ = ParallelBands.operation(operation)) {
+            finishing = ((Av1GoodEncoder) engine).finishNext(this::complete);
+        }
     }
 
     /**
-     * Adds a picture to the good-quality lookahead, queuing the packets of every frame group it
-     * completes.
+     * Keeps the state before a call takes a frame, for {@link #restore()}.
+     */
+    private void save() {
+        clock.save();
+        savedGrainSeed = intraGrainSeed;
+        savedEstimator = estimator != null;
+        if (savedEstimator) {
+            estimator.save();
+        }
+        savedCaptions = pendingCaptions.size() > 0 ? pendingCaptions.toByteArray() : null;
+        switch (engine) {
+            case Av1RtEncoder realtime -> realtime.save();
+            case Av1SvcEncoder svc -> svc.save();
+            default -> {
+                // a good-quality encoder goes back by itself, and an intra one keeps nothing between frames
+            }
+        }
+    }
+
+    /**
+     * Goes back to the state {@link #save()} kept, when the call fails or is interrupted, so that it had no effect.
+     */
+    private void restore() {
+        clock.restore();
+        intraGrainSeed = savedGrainSeed;
+        if (savedEstimator) {
+            estimator.restore();
+        } else {
+            estimator = null;
+        }
+        pendingCaptions.reset();
+        if (savedCaptions != null) {
+            pendingCaptions.writeBytes(savedCaptions);
+        }
+        switch (engine) {
+            case Av1RtEncoder realtime -> realtime.restore();
+            case Av1SvcEncoder svc -> svc.restore();
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * Adds a picture to the good-quality lookahead and codes the next one due, queuing the packets it completes.
      *
      * @param good the good-quality loop
      * @param frame the picture and its timestamp
      */
-    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) {
+    private void encodeGood(Av1GoodEncoder good, VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             checkSize(frame);
+            while (finishing) {
+                // a frame after finish() continues the stream once the pictures held are coded
+                finishing = good.finishNext(this::complete);
+            }
             var timing = clock.clock().resolve(frame);
-            var forced = clock.takeKeyframe(false);
-            clock.clock().commit(timing.pts());
-            var coded = prepare(frame.picture(), null, timing.pts());
-            frame.sideData().closedCaptions().ifPresent(cc -> lookaheadCaptions.add(new Captions(timing.pts(), cc)));
-            good.encode(coded, timing.pts(), timing.duration(), forced, preparedGrain, this::complete);
+            save();
+            var captions = frame.sideData().closedCaptions();
+            var completed = false;
+            try {
+                var forced = clock.takeKeyframe(false);
+                clock.clock().commit(timing.pts());
+                var coded = prepare(frame.picture(), null, timing.pts());
+                captions.ifPresent(cc -> lookaheadCaptions.add(new Captions(timing.pts(), cc)));
+                good.encode(coded, timing.pts(), timing.duration(), forced, preparedGrain, this::complete);
+                completed = true;
+            } finally {
+                if (!completed) {
+                    restore();
+                    if (!lookaheadCaptions.isEmpty() && lookaheadCaptions.peekLast().pts() == timing.pts()) {
+                        lookaheadCaptions.removeLast();
+                    }
+                }
+            }
         }
     }
 
@@ -616,9 +707,11 @@ public final class Av1Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed or codes in the good-quality usage,
      * whose packets {@link #poll()} returns after {@link #encode}
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Optional<Packet> encodeFrame(VideoFrame frame) {
+    public Optional<Packet> encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             checkOpen();
             if (engine instanceof Av1GoodEncoder) {
@@ -627,29 +720,45 @@ public final class Av1Encoder implements VideoEncoder {
             }
             checkSize(frame);
             var timing = clock.clock().resolve(frame);
-            var forced = clock.takeKeyframe(false);
-            var picture = frame.picture();
-            frame.sideData().closedCaptions().ifPresent(pendingCaptions::writeBytes);
-            var predicted = !(engine instanceof StillFrameEncoder);
-            var coded = prepare(picture, predicted ? converter : null, timing.pts());
-            var data = switch (engine) {
-                case Av1RtEncoder realtime -> realtime.encode(coded, forced, preparedGrain, timing.pts());
-                case Av1SvcEncoder svc -> svc.encode(coded, forced, preparedGrain, timing.pts());
-                default -> encodeIntra((StillFrameEncoder) engine, coded, preparedGrain);
-            };
-            if (data == null) {
-                clock.dropped(timing);
-                return Optional.empty();
+            save();
+            var completed = false;
+            try {
+                var packet = encodeFrame(frame, timing);
+                completed = true;
+                return packet;
+            } finally {
+                if (!completed) {
+                    restore();
+                } else if (engine instanceof Av1SvcEncoder svc) {
+                    svc.release();
+                }
             }
-            var key = switch (engine) {
-                case Av1RtEncoder realtime -> realtime.lastKeyFrame();
-                case Av1SvcEncoder svc -> svc.lastKeyFrame();
-                default -> true;
-            };
-            data = packetData(withMetadata(data, key, pendingCaptions.toByteArray()));
-            pendingCaptions.reset();
-            return Optional.of(clock.coded(data, timing, key));
         }
+    }
+
+    private Optional<Packet> encodeFrame(VideoFrame frame, FrameClock.Timing timing) throws InterruptedException {
+        var forced = clock.takeKeyframe(false);
+        var picture = frame.picture();
+        frame.sideData().closedCaptions().ifPresent(pendingCaptions::writeBytes);
+        var predicted = !(engine instanceof StillFrameEncoder);
+        var coded = prepare(picture, predicted ? converter : null, timing.pts());
+        var data = switch (engine) {
+            case Av1RtEncoder realtime -> realtime.encode(coded, forced, preparedGrain, timing.pts());
+            case Av1SvcEncoder svc -> svc.encode(coded, forced, preparedGrain, timing.pts());
+            default -> encodeIntra((StillFrameEncoder) engine, coded, preparedGrain);
+        };
+        if (data == null) {
+            clock.dropped(timing);
+            return Optional.empty();
+        }
+        var key = switch (engine) {
+            case Av1RtEncoder realtime -> realtime.lastKeyFrame();
+            case Av1SvcEncoder svc -> svc.lastKeyFrame();
+            default -> true;
+        };
+        data = packetData(withMetadata(data, key, pendingCaptions.toByteArray()));
+        pendingCaptions.reset();
+        return Optional.of(clock.coded(data, timing, key));
     }
 
     /**
@@ -660,7 +769,8 @@ public final class Av1Encoder implements VideoEncoder {
      * @param grain the frame's film grain, or {@code null} for none
      * @return the temporal unit: a temporal delimiter, the sequence header and the frame
      */
-    private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain) {
+    private byte[] encodeIntra(StillFrameEncoder still, Picture picture, Av1FilmGrain grain)
+            throws InterruptedException {
         var seq = still.sequenceHeader();
         if (seq.filmGrainPresent) {
             var seed = intraGrainSeed >= 0 ? intraGrainSeed : grain != null ? grain.randomSeed() : 0;
@@ -736,20 +846,19 @@ public final class Av1Encoder implements VideoEncoder {
     }
 
     /**
-     * Codes the pictures a good-quality encoder holds back, completing their packets; the
-     * other usages hold no pictures back. The encoder stays usable: later pictures continue the
-     * stream in new frame groups, predicting from the frames already coded.
+     * Ends the stream of a good-quality encoder, which codes the pictures it holds back one by one, the next ones
+     * as their packets are polled; the other usages hold no pictures back. The encoder stays usable: later
+     * pictures continue the stream in new frame groups, predicting from the frames already coded.
      *
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
         checkOpen();
-        if (!(engine instanceof Av1GoodEncoder good)) {
-            return;
-        }
-        try (var _ = ParallelBands.operation(operation)) {
-            good.finish(this::complete);
+        ParallelBands.checkStop();
+        if (engine instanceof Av1GoodEncoder) {
+            finishNext();
         }
     }
 

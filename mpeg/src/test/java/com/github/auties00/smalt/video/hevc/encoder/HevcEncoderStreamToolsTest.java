@@ -629,7 +629,7 @@ class HevcEncoderStreamToolsTest {
         }
 
         static HevcFirstPassStats firstPass(HevcEncoderOptions options, List<Picture> pictures)
-                throws MediaException.LimitExceeded {
+                throws MediaException.LimitExceeded, InterruptedException {
             var pass = new HevcFirstPass(WIDTH, HEIGHT, options);
             for (var i = 0; i < pictures.size(); i++) {
                 pass.add(new VideoFrame(pictures.get(i), i * 3000L, 3000, false));
@@ -674,7 +674,7 @@ class HevcEncoderStreamToolsTest {
 
         @Test
         @DisplayName("the statistics serialize, reject corrupt input and must fit the encoder")
-        void statistics() throws MediaException {
+        void statistics() throws MediaException, InterruptedException {
             var pictures = varied().subList(0, 20);
             var stats = firstPass(options(200_000).build(), pictures);
             var bytes = stats.toByteArray();

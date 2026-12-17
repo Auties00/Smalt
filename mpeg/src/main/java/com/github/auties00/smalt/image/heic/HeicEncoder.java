@@ -65,10 +65,12 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the default limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, HeicEncoderOptions)
      */
     public static byte[] encode(Picture picture)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         return encode(picture, HeicEncoderOptions.defaults());
     }
 
@@ -87,9 +89,11 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, HeicEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         try (var _ = ParallelBands.operation()) {
@@ -111,7 +115,7 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if the picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, HeicEncoderOptions options, MediaSink sink)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -135,10 +139,12 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the options' limits
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, the file
      * would hold more than 65535 items, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, List<HeicAuxiliaryPicture> auxiliaryImages,
                                 HeicEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(auxiliaryImages, "auxiliaryImages");
         Objects.requireNonNull(options, "options");
@@ -164,10 +170,12 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the default limits
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      * @see #encode(Picture, GainMap, HeicEncoderOptions, HeicEncoderOptions)
      */
     public static byte[] encode(Picture picture, GainMap gainMap)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         return encode(picture, gainMap, HeicEncoderOptions.defaults(), HeicEncoderOptions.defaults());
     }
 
@@ -199,10 +207,12 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if a picture needs a grid of more than 256 images per side, or the file
      * would exceed 2 GiB
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
                                 HeicEncoderOptions gainMapOptions)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                    InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(gainMap, "gainMap");
         Objects.requireNonNull(options, "options");
@@ -231,7 +241,7 @@ public final class HeicEncoder {
      * @throws MediaException.LimitExceeded if a picture exceeds the limits of its options
      * @throws MediaException.CapacityExceeded if the picture needs a grid of more than 256 images per side or more
      * images than the file's 65535 items hold, or the file would exceed 2 GiB
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public static void encode(Picture picture, GainMap gainMap, HeicEncoderOptions options,
                               HeicEncoderOptions gainMapOptions, MediaSink sink)

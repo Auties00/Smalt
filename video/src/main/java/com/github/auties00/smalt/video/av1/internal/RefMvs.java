@@ -373,6 +373,28 @@ public final class RefMvs {
         }
 
         /**
+         * Copies the motion vector rows another frame state holds between two pictures. The search of an encoder reads
+         * rows before it writes them, so giving a picture up needs them as they were.
+         *
+         * @param from the other state
+         */
+        public void copyRows(Frame from) {
+            nBlocks = from.nBlocks;
+            if (from.r == null) {
+                r = null;
+                rpProj = null;
+                return;
+            }
+            if (r == null || r.length != from.r.length) {
+                r = new int[from.r.length];
+                rpProj = new Temporal(from.rpProj.mv.length);
+            }
+            System.arraycopy(from.r, 0, r, 0, r.length);
+            System.arraycopy(from.rpProj.mv, 0, rpProj.mv, 0, rpProj.mv.length);
+            System.arraycopy(from.rpProj.ref, 0, rpProj.ref, 0, rpProj.ref.length);
+        }
+
+        /**
          * Prepares the state for a frame ({@code dav1d_refmvs_init_frame}).
          *
          * @param seq          the sequence header

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.video.FrameSideData;
 import com.github.auties00.smalt.internal.plane.Planes;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Wavefronts;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -59,7 +60,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * macroblock decisions need both. With a single worker it runs right after the picture is coded.
  *
  * @implNote This implementation starts no threads of its own. Each wavefront starts, with
- * {@link ParallelBands#start(ParallelBands.Action)}, at most as many participants as the configured workers
+ * {@link Wavefronts#run}, at most as many participants as the configured workers
  * allow and {@link ParallelBands#available()} reports free, so concurrent encoders share the
  * pool's processors instead of each starting its own threads; the calling thread takes part, and
  * before returning it cancels the participants no helper has claimed and waits for the others.
@@ -345,7 +346,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * The started participants of the running wavefront, in start order.
      */
-    private final ParallelBands.Pending<Void, Wavefront.Aborted>[] participants;
+    private final ParallelBands.InterruptiblePending<Void, Wavefront.Aborted>[] participants;
 
     /**
      * The number of helper participants to start per wavefront, or {@code -1} to ask the pool.
@@ -406,6 +407,22 @@ public final class EncoderCore implements EncoderEngine {
     private Frame pending;
 
     /**
+     * The number of macroblock rows of {@link #pending} a stopped preparation finished: the next one goes on from
+     * there, since the rows are filtered in place.
+     */
+    private int pendingRows;
+
+    /**
+     * The number of rows of the reconstruction finished once the last preparation wavefront ended.
+     */
+    private int finishedRows;
+
+    /**
+     * What the frame being encoded changes before it is complete.
+     */
+    private final Checkpoint checkpoint = new Checkpoint();
+
+    /**
      * The picture analyzer.
      */
     private final FrameAnalyzer analyzer;
@@ -413,7 +430,7 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * The rate controller.
      */
-    private final RateController rateControl;
+    private RateController rateControl;
 
     /**
      * The access unit assembler.
@@ -573,7 +590,7 @@ public final class EncoderCore implements EncoderEngine {
      * The coded picture buffer of the hypothetical reference decoder the stream signals, or {@code null}
      * when it signals none.
      */
-    private final HrdModel hrd;
+    private HrdModel hrd;
 
     /**
      * The number of macroblock columns each picture of an intra refresh cycle refreshes, or 0
@@ -679,7 +696,7 @@ public final class EncoderCore implements EncoderEngine {
             analyzers[i] = new MacroblockAnalyzer(settings, pixels, transform, interpolation);
         }
         this.writer = new SliceWriter(settings, pixels);
-        this.participants = ParallelBands.Pending.array(threads);
+        this.participants = ParallelBands.InterruptiblePending.array(threads);
         if (parallel) {
             this.ring = new Macroblock[2 * workers + 2][settings.mbWidth()];
             for (var row : ring) {
@@ -935,17 +952,16 @@ public final class EncoderCore implements EncoderEngine {
      * anchor picture, or an unreferenced picture after {@link #setReconstructUnreferenced}.
      *
      * @return the reconstruction, or an empty array before the first frame
+     * @throws InterruptedException if a wavefront of the picture was stopped
      */
-    public byte[] lastReconstructionI420() {
+    public byte[] lastReconstructionI420() throws InterruptedException {
         if (lastReconstruction == null) {
             return new byte[0];
         }
         if (pending != null) {
             try (var _ = ParallelBands.operation(operation)) {
                 var stageStart = System.nanoTime();
-                var finishing = pending;
-                pending = null;
-                runPreparation(finishing, false);
+                finishPending(false);
                 stageNanos[3] += System.nanoTime() - stageStart;
             }
         }
@@ -979,10 +995,21 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or
      * the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) {
+    public Packet encode(Picture picture, long pts, long duration, FrameSideData side) throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
-            return encodeFrame(picture, pts, duration, side);
+            checkpoint.save();
+            var completed = false;
+            try {
+                var packet = encodeFrame(picture, pts, duration, side);
+                completed = true;
+                return packet;
+            } finally {
+                if (!completed) {
+                    checkpoint.restore();
+                }
+            }
         }
     }
 
@@ -998,8 +1025,10 @@ public final class EncoderCore implements EncoderEngine {
      * @throws IllegalArgumentException if the picture size differs from the configured size or,
      * outside real-time mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side) {
+    private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
+            throws InterruptedException {
         if (closed) {
             throw new IllegalStateException("encoder is closed");
         }
@@ -1041,6 +1070,7 @@ public final class EncoderCore implements EncoderEngine {
                 && submitFramesSinceIdr >= config.keyframeInterval());
         stageStart = System.nanoTime();
         analysisSource = entry.source;
+        checkpoint.analyzed = true;
         prepare(lookahead > 0 || !forced);
         entry.store(analyzer);
         stageNanos[1] += System.nanoTime() - stageStart;
@@ -1072,8 +1102,9 @@ public final class EncoderCore implements EncoderEngine {
      * @return the packet of the next queued frame in coding order, or {@code null} when none is
      * left
      * @throws IllegalStateException if the encoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet flush() {
+    public Packet flush() throws InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (closed) {
                 throw new IllegalStateException("encoder is closed");
@@ -1084,12 +1115,20 @@ public final class EncoderCore implements EncoderEngine {
             selectKernels();
             if (pending != null) {
                 var stageStart = System.nanoTime();
-                var finishing = pending;
-                pending = null;
-                runPreparation(finishing, false);
+                finishPending(false);
                 stageNanos[3] += System.nanoTime() - stageStart;
             }
-            return encodeNext();
+            checkpoint.save();
+            var completed = false;
+            try {
+                var packet = encodeNext();
+                completed = true;
+                return packet;
+            } finally {
+                if (!completed) {
+                    checkpoint.restore();
+                }
+            }
         }
     }
 
@@ -1139,7 +1178,7 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @return the packet of the picture
      */
-    private Packet encodeNext() {
+    private Packet encodeNext() throws InterruptedException {
         if (plan.isEmpty()) {
             buildPlan();
         }
@@ -1163,8 +1202,10 @@ public final class EncoderCore implements EncoderEngine {
         long complexity;
         Frame reconstruction;
         long bits;
+        var bidirectional = type == LookaheadFrame.BIDIRECTIONAL || type == LookaheadFrame.B_REFERENCED;
+        var grouped = false;
         var stageStart = System.nanoTime();
-        if (type == LookaheadFrame.BIDIRECTIONAL || type == LookaheadFrame.B_REFERENCED) {
+        if (bidirectional) {
             complexity = head.interSum;
             var offset = type == LookaheadFrame.B_REFERENCED ? B_REFERENCED_OFFSET
                     : settings.pyramid() ? PYRAMID_B_OFFSET : B_QUANTIZER_OFFSET;
@@ -1178,21 +1219,8 @@ public final class EncoderCore implements EncoderEngine {
                 qp = rateControl.retryQp(qp, bits);
                 bits = encodePicture(reconstruction, false, qp);
             }
-            groupBits += bits;
-            if (plan.isEmpty()) {
-                rateControl.update(false, groupQp, groupBits, groupComplexity, groupSeconds);
-            }
-            if (type == LookaheadFrame.B_REFERENCED) {
-                finishReference(reconstruction, false);
-            } else {
-                if (reconstructUnreferenced) {
-                    runPreparation(reconstruction, false);
-                    lastReconstruction = reconstruction;
-                }
-                pool.add(reconstruction);
-            }
         } else {
-            var grouped = !idr && head.bCount > 0;
+            grouped = !idr && head.bCount > 0;
             complexity = idr ? head.intraSum : head.groupInter;
             rateControl.setAnchorSpacing(head.bCount + 1);
             qp = rateControl.frameQp(idr, complexity, grouped ? head.groupSeconds : seconds, head.displayIndex);
@@ -1230,6 +1258,21 @@ public final class EncoderCore implements EncoderEngine {
                 qp = rateControl.retryQp(qp, bits);
                 bits = encodePicture(reconstruction, idr, qp);
             }
+        }
+        stageNanos[2] += System.nanoTime() - stageStart;
+        var referenced = type != LookaheadFrame.BIDIRECTIONAL && !unreferencedP;
+        if (referenced && !parallel || !referenced && reconstructUnreferenced) {
+            stageStart = System.nanoTime();
+            runPreparation(reconstruction, 0, false);
+            stageNanos[3] += System.nanoTime() - stageStart;
+        }
+        // nothing stops the picture from here on, so what follows needs no checkpoint
+        if (bidirectional) {
+            groupBits += bits;
+            if (plan.isEmpty()) {
+                rateControl.update(false, groupQp, groupBits, groupComplexity, groupSeconds);
+            }
+        } else {
             if (grouped) {
                 groupBits = bits;
                 groupQp = qp;
@@ -1239,26 +1282,22 @@ public final class EncoderCore implements EncoderEngine {
                 rateControl.update(idr, treeActive ? meanQuantizer() : qp, bits, complexity, seconds);
             }
             anchorQp = qp;
-        }
-        recordPass(type, qp - 2 * temporalLayer, bits, seconds);
-        lastQp = qp;
-        lastComplexity = complexity;
-        stageNanos[2] += System.nanoTime() - stageStart;
-        if (type == LookaheadFrame.INTRA || type == LookaheadFrame.PREDICTED) {
             codedSinceIdr = idr ? 0 : codedSinceIdr + 1;
             lastTemporalLayer = temporalLayer;
             if (refreshBand > 0) {
                 refreshColumn = idr || picture.refreshEnd >= settings.mbWidth() ? 0 : picture.refreshEnd;
             }
-            if (unreferencedP) {
-                if (reconstructUnreferenced) {
-                    runPreparation(reconstruction, false);
-                    lastReconstruction = reconstruction;
-                }
-                pool.add(reconstruction);
-            } else {
-                finishReference(reconstruction, idr);
+        }
+        recordPass(type, qp - 2 * temporalLayer, bits, seconds);
+        lastQp = qp;
+        lastComplexity = complexity;
+        if (referenced) {
+            storeReference(reconstruction, idr);
+        } else {
+            if (reconstructUnreferenced) {
+                lastReconstruction = reconstruction;
             }
+            pool.add(reconstruction);
         }
         if (hrd != null) {
             hrd.end(hrd.appendFiller(nal, 0, 2));
@@ -1392,6 +1431,7 @@ public final class EncoderCore implements EncoderEngine {
         if (requested <= 0) {
             return;
         }
+        checkpoint.takenBitrate = requested;
         var factor = (long) Levels.bitrateFactor(config.profile());
         var bitrate = (int) Math.min(requested, settings.level().maxBr() * factor);
         rateControl.setBitrate(bitrate);
@@ -1412,56 +1452,107 @@ public final class EncoderCore implements EncoderEngine {
      * number of participants or the scheduling.
      *
      * @param searchInter whether the analysis runs the inter search
+     * @throws InterruptedException if a wavefront of the picture was stopped
      */
-    private void prepare(boolean searchInter) {
-        var finishing = pending;
-        pending = null;
+    private void prepare(boolean searchInter) throws InterruptedException {
         analyzer.start(searchInter, aqStrength > 0);
-        runPreparation(finishing, true);
+        finishPending(true);
         analyzer.finish();
+    }
+
+    /**
+     * Finishes the pending reconstruction, if any, from the row a stopped call left it at, with the analysis of the
+     * current source picture when asked.
+     *
+     * @param analyze whether to analyze the current source picture, after {@link FrameAnalyzer#start}
+     * @throws InterruptedException if the wavefront was stopped; the rows it finished stay finished
+     */
+    private void finishPending(boolean analyze) throws InterruptedException {
+        try {
+            runPreparation(pending, pendingRows, analyze);
+        } finally {
+            pendingRows = finishedRows;
+        }
+        pending = null;
+        pendingRows = 0;
     }
 
     /**
      * Runs the preparation wavefront on the calling thread and the helper participants the pool
      * can spare: finishes a reconstruction, analyzes the current source picture, or both.
      *
+     * <p>A stop ends it between two rows, with every row a participant started complete, and {@link #finishedRows}
+     * then tells from where to go on.
+     *
      * @param finishing the reconstruction to deblock, pad and interpolate, or {@code null}
+     * @param firstRow the first macroblock row of it that is not finished yet
      * @param analyze whether to analyze the current source picture, after
      * {@link FrameAnalyzer#start}
+     * @throws InterruptedException if the wavefront was stopped
      */
-    private void runPreparation(Frame finishing, boolean analyze) {
+    private void runPreparation(Frame finishing, int firstRow, boolean analyze) throws InterruptedException {
+        var mbHeight = settings.mbHeight();
         if (finishing != null) {
             finishing.allocateHalfPlanes();
         }
         preparation.reset();
+        for (var row = 0; row < firstRow; row++) {
+            preparation.publish(row, settings.mbWidth());
+            preparation.publish(mbHeight + row, 1);
+        }
         tickets.set(0);
         var info = picture.info;
-        parallel(helpers(workers - 1), worker -> prepareRows(worker, finishing, info, analyze), preparation);
+        var finish = finishing == null ? 0 : mbHeight - firstRow;
+        var count = finish + (analyze ? mbHeight : 0);
+        try {
+            // a participant aborts the wavefront itself, when a row fails, so that a stop lets the started rows end
+            Wavefronts.run(helpers(workers - 1),
+                    worker -> prepareRows(worker, finishing, firstRow, info, finish, count),
+                    worker -> prepareRows(worker, finishing, firstRow, info, finish, count), () -> {
+                    }, Wavefront.Aborted.class, participants);
+        } finally {
+            var taken = Math.min(tickets.get(), count);
+            finishedRows = firstRow + Math.min(finish, count > finish ? (taken + 1) / 2 : taken);
+        }
     }
 
     /**
      * Takes row tasks of the preparation wavefront until none is left: with both jobs, even
-     * tasks finish a row of the reconstruction and odd ones analyze a row of the source picture.
+     * tasks finish a row of the reconstruction and odd ones analyze a row of the source picture, as long as both have
+     * rows left.
      *
      * <p>Tasks are handed out in order and each waits only for tasks handed out before it, which
      * their participants are running, so any number of participants completes the wavefront.
      *
      * @param worker the participant index
      * @param finishing the reconstruction to finish, or {@code null}
+     * @param firstRow the first macroblock row of it to finish
      * @param info the coded parameters of the reconstruction
-     * @param analyze whether to analyze the current source picture
+     * @param finish the number of rows to finish
+     * @param count the number of tasks: the rows to finish, and every row of the source picture if it is analyzed
      */
-    private void prepareRows(int worker, Frame finishing, PictureInfo info, boolean analyze) throws Wavefront.Aborted {
-        var mbHeight = settings.mbHeight();
-        var finish = finishing != null;
-        var both = finish && analyze;
-        var count = (finish ? mbHeight : 0) + (analyze ? mbHeight : 0);
-        for (var ticket = tickets.getAndIncrement(); ticket < count; ticket = tickets.getAndIncrement()) {
-            var row = both ? ticket >> 1 : ticket;
-            if (finish && (!both || (ticket & 1) == 0)) {
-                finishRow(worker, finishing, info, row);
-            } else {
-                analyzer.analyzeRow(analysisSource, row, preparation, 2 * mbHeight);
+    private void prepareRows(int worker, Frame finishing, int firstRow, PictureInfo info, int finish, int count)
+            throws Wavefront.Aborted, InterruptedException {
+        var both = count > finish ? 2 * finish : 0;
+        while (tickets.get() < count) {
+            ParallelBands.checkStop();
+            var ticket = tickets.getAndIncrement();
+            if (ticket >= count) {
+                return;
+            }
+            var completed = false;
+            try {
+                if (ticket < both ? (ticket & 1) == 0 : ticket < finish) {
+                    finishRow(worker, finishing, info, firstRow + (ticket < both ? ticket >> 1 : ticket));
+                } else {
+                    analyzer.analyzeRow(analysisSource, ticket < both ? ticket >> 1 : ticket - finish, preparation,
+                            2 * settings.mbHeight());
+                }
+                completed = true;
+            } finally {
+                if (!completed) {
+                    preparation.abort();
+                }
             }
         }
     }
@@ -1530,7 +1621,7 @@ public final class EncoderCore implements EncoderEngine {
      * @param qp the frame quantizer
      * @return the access unit size in bits
      */
-    private long encodePicture(Frame reconstruction, boolean idr, int qp) {
+    private long encodePicture(Frame reconstruction, boolean idr, int qp) throws InterruptedException {
         nal.clear();
         if (hrd != null) {
             hrd.appendDelimiter(nal);
@@ -1791,7 +1882,7 @@ public final class EncoderCore implements EncoderEngine {
      * macroblock is decided again as the first of a new slice. The words are appended once the
      * last slice is closed.
      */
-    private void codeSlice() {
+    private void codeSlice() throws InterruptedException {
         var context = picture;
         writer.startPicture();
         sliceStart = 0;
@@ -1810,6 +1901,7 @@ public final class EncoderCore implements EncoderEngine {
             var mbHeight = settings.mbHeight();
             var syncColumn = Math.min(1, mbWidth - 1);
             for (var mbY = 0; mbY < mbHeight; mbY++) {
+                ParallelBands.checkStop();
                 analyzer.startRow(rowStartsSlice(mbY) ? null : rowSync[mbY - 1]);
                 for (var mbX = 0; mbX < mbWidth; mbX++) {
                     var address = mbY * mbWidth + mbX;
@@ -1928,20 +2020,14 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @param helpers the number of helper participants to start, at least 1
      */
-    private void codeSliceParallel(int helpers) {
+    private void codeSliceParallel(int helpers) throws InterruptedException {
         decided.reset();
         written.reset();
         nextRow.set(0);
-        Throwable failure = null;
-        try {
-            startParticipants(helpers, this::decideRows, decided, written);
-            writeRows(helpers);
-        } catch (Wavefront.Aborted | RuntimeException | Error exception) {
+        Wavefronts.run(helpers, index -> writeRows(helpers), this::decideRows, () -> {
             decided.abort();
             written.abort();
-            failure = exception;
-        }
-        rethrow(finishParticipants(helpers, failure));
+        }, Wavefront.Aborted.class, participants);
     }
 
     /**
@@ -1950,10 +2036,11 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @param index the participant index, from 1, which selects its analyzer
      */
-    private void decideRows(int index) throws Wavefront.Aborted {
+    private void decideRows(int index) throws Wavefront.Aborted, InterruptedException {
         var analyzer = analyzers[index];
         var mbHeight = settings.mbHeight();
         for (var mbY = nextRow.getAndIncrement(); mbY < mbHeight; mbY = nextRow.getAndIncrement()) {
+            ParallelBands.checkStop();
             if (mbY >= ring.length) {
                 written.await(0, mbY - ring.length + 1);
             }
@@ -2015,11 +2102,12 @@ public final class EncoderCore implements EncoderEngine {
      *
      * @param helpers the number of helper participants started
      */
-    private void writeRows(int helpers) throws Wavefront.Aborted {
+    private void writeRows(int helpers) throws Wavefront.Aborted, InterruptedException {
         var mbWidth = settings.mbWidth();
         var mbHeight = settings.mbHeight();
         var running = 0;
         for (var mbY = 0; mbY < mbHeight; mbY++) {
+            ParallelBands.checkStop();
             if (nextRow.get() == mbY && nextRow.compareAndSet(mbY, mbY + 1)) {
                 decideRow(analyzers[0], mbY, null);
             } else {
@@ -2115,125 +2203,6 @@ public final class EncoderCore implements EncoderEngine {
     }
 
     /**
-     * Runs a wavefront task on the calling thread, as participant {@code 0}, and on helper
-     * participants, and waits until every participant has finished.
-     *
-     * <p>A failing participant aborts the wavefront, so the others stop waiting; the first
-     * failure is rethrown on the calling thread once every participant has finished or been
-     * canceled, so no participant is still running when this method returns, normally or not.
-     *
-     * @param helpers the number of helper participants to start
-     * @param task the task, receiving the participant index
-     * @param wavefront the wavefront the participants synchronize on
-     */
-    private void parallel(int helpers, Participant task, Wavefront wavefront) {
-        Throwable failure = null;
-        try {
-            startParticipants(helpers, task, wavefront, null);
-            task.run(0);
-        } catch (Wavefront.Aborted | RuntimeException | Error exception) {
-            wavefront.abort();
-            failure = exception;
-        }
-        rethrow(finishParticipants(helpers, failure));
-    }
-
-    /**
-     * Starts helper participants, numbered from 1, as computations of the module's shared pool,
-     * recording them in {@link #participants}.
-     *
-     * @param helpers the number of participants to start
-     * @param task the task, receiving the participant index
-     * @param first the wavefront a failing participant aborts
-     * @param second another wavefront it aborts, or {@code null}
-     */
-    private void startParticipants(int helpers, Participant task, Wavefront first, Wavefront second) {
-        for (var i = 0; i < helpers; i++) {
-            var index = i + 1;
-            participants[i] = ParallelBands.start(() -> {
-                try {
-                    task.run(index);
-                } catch (Throwable exception) {
-                    first.abort();
-                    if (second != null) {
-                        second.abort();
-                    }
-                    throw exception;
-                }
-            });
-        }
-    }
-
-    /**
-     * Cancels the started participants no helper has claimed, then waits for the others, and
-     * returns the failure to report.
-     *
-     * <p>An abort caused by another participant's failure is only returned when nothing else
-     * failed.
-     *
-     * @param helpers the number of participants that may have been started
-     * @param failure the failure of the calling thread's own part, or {@code null}
-     * @return the failure to report, or {@code null}
-     */
-    private Throwable finishParticipants(int helpers, Throwable failure) {
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant != null && participant.tryCancel()) {
-                participants[i] = null;
-            }
-        }
-        for (var i = 0; i < helpers; i++) {
-            var participant = participants[i];
-            if (participant == null) {
-                continue;
-            }
-            participants[i] = null;
-            try {
-                participant.join();
-            } catch (Wavefront.Aborted aborted) {
-                if (failure == null) {
-                    failure = aborted;
-                }
-            } catch (RuntimeException | Error exception) {
-                if (failure == null || failure instanceof Wavefront.Aborted) {
-                    failure = exception;
-                }
-            }
-        }
-        return failure;
-    }
-
-    /**
-     * Rethrows the failure of a wavefront's participants.
-     *
-     * @param failure the failure, or {@code null} for none
-     */
-    private static void rethrow(Throwable failure) {
-        switch (failure) {
-            case null -> {
-            }
-            case RuntimeException runtime -> throw runtime;
-            case Error error -> throw error;
-            // only a participant's own failure aborts a wavefront, and it is reported in preference to the aborts
-            default -> throw new AssertionError("an encoder wavefront aborted without a failure", failure);
-        }
-    }
-
-    /**
-     * The work of one participant of a wavefront.
-     */
-    @FunctionalInterface
-    private interface Participant {
-        /**
-         * Runs the participant's part.
-         *
-         * @param index the participant index, 0 for the calling thread
-         * @throws Wavefront.Aborted if another participant failed while this one waited
-         */
-        void run(int index) throws Wavefront.Aborted;
-    }
-
-    /**
      * Fills the per-macroblock quantizers from the frame quantizer and the adaptive offsets.
      *
      * <p>A macroblock's offset is its {@link AdaptiveQuantizer} offset, from its AC energy
@@ -2276,18 +2245,14 @@ public final class EncoderCore implements EncoderEngine {
 
     /**
      * Makes a reconstruction the most recent reference picture. When the encoder runs on the
-     * calling thread only it is deblocked, padded and interpolated here; otherwise that work is
+     * calling thread only it was deblocked, padded and interpolated already; otherwise that work is
      * left pending until the next frame is prepared or the reconstruction is requested.
      *
      * @param reconstruction the reconstructed picture that becomes a reference
      * @param idr whether it is an IDR picture
      */
-    private void finishReference(Frame reconstruction, boolean idr) {
-        if (!parallel) {
-            var stageStart = System.nanoTime();
-            runPreparation(reconstruction, false);
-            stageNanos[3] += System.nanoTime() - stageStart;
-        } else {
+    private void storeReference(Frame reconstruction, boolean idr) {
+        if (parallel) {
             pending = reconstruction;
         }
         storeMotion(reconstruction);
@@ -2374,5 +2339,106 @@ public final class EncoderCore implements EncoderEngine {
      */
     public void close() {
         closed = true;
+    }
+
+    /**
+     * The state a call changes before the picture it codes is complete: what {@link #encode} and {@link #flush} go
+     * back to when they end without one, so that the call had no effect.
+     *
+     * <p>The references, the counters and the rest of what a coded picture changes are written once nothing can stop
+     * it, and so are not here. Neither is the {@linkplain #pending pending} reconstruction, whose finished rows stay
+     * finished.
+     */
+    private final class Checkpoint {
+        private final List<LookaheadFrame> queue = new ArrayList<>();
+
+        private final List<LookaheadFrame> spare = new ArrayList<>();
+
+        private final List<LookaheadFrame> plan = new ArrayList<>();
+
+        private final List<Frame> pool = new ArrayList<>();
+
+        private RateController rateControl;
+
+        private HrdModel hrd;
+
+        private int appliedBitrate;
+
+        /**
+         * The target bitrate the call took from {@link #pendingBitrate}, or 0.
+         */
+        private int takenBitrate;
+
+        private long keyframeRequestsQueued;
+
+        private long lastSubmittedPts;
+
+        private long submitted;
+
+        private long submitFramesSinceIdr;
+
+        private double recentInterSum;
+
+        private double treeAverage;
+
+        private boolean treeAverageKnown;
+
+        private long gopBase;
+
+        /**
+         * Whether the call started the analysis of its frame.
+         */
+        private boolean analyzed;
+
+        private void save() {
+            copy(EncoderCore.this.queue, queue);
+            copy(EncoderCore.this.spare, spare);
+            copy(EncoderCore.this.plan, plan);
+            copy(EncoderCore.this.pool, pool);
+            rateControl = EncoderCore.this.rateControl.clone();
+            hrd = EncoderCore.this.hrd == null ? null : EncoderCore.this.hrd.clone();
+            appliedBitrate = EncoderCore.this.appliedBitrate;
+            takenBitrate = 0;
+            keyframeRequestsQueued = EncoderCore.this.keyframeRequestsQueued;
+            lastSubmittedPts = EncoderCore.this.lastSubmittedPts;
+            submitted = EncoderCore.this.submitted;
+            submitFramesSinceIdr = EncoderCore.this.submitFramesSinceIdr;
+            recentInterSum = EncoderCore.this.recentInterSum;
+            treeAverage = EncoderCore.this.treeAverage;
+            treeAverageKnown = EncoderCore.this.treeAverageKnown;
+            gopBase = EncoderCore.this.gopBase;
+            analyzed = false;
+        }
+
+        private void restore() {
+            copy(queue, EncoderCore.this.queue);
+            copy(spare, EncoderCore.this.spare);
+            copy(plan, EncoderCore.this.plan);
+            copy(pool, EncoderCore.this.pool);
+            head = null;
+            EncoderCore.this.rateControl = rateControl;
+            EncoderCore.this.hrd = hrd;
+            EncoderCore.this.appliedBitrate = appliedBitrate;
+            if (takenBitrate > 0) {
+                // a target set since then replaces it
+                pendingBitrate.compareAndSet(0, takenBitrate);
+            }
+            EncoderCore.this.keyframeRequestsQueued = keyframeRequestsQueued;
+            EncoderCore.this.lastSubmittedPts = lastSubmittedPts;
+            EncoderCore.this.submitted = submitted;
+            EncoderCore.this.submitFramesSinceIdr = submitFramesSinceIdr;
+            EncoderCore.this.recentInterSum = recentInterSum;
+            EncoderCore.this.treeAverage = treeAverage;
+            EncoderCore.this.treeAverageKnown = treeAverageKnown;
+            EncoderCore.this.gopBase = gopBase;
+            if (analyzed) {
+                analyzer.undo();
+            }
+        }
+
+        private static <T> void copy(List<T> from, List<T> to) {
+            to.clear();
+            to.addAll(from);
+        }
     }
 }

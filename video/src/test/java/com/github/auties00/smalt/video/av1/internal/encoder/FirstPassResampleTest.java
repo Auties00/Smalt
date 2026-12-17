@@ -43,7 +43,7 @@ class FirstPassResampleTest {
 
     @Test
     @DisplayName("measures a scaled copy of a picture as well predicted from the resampled previous one")
-    void statistics() {
+    void statistics() throws Exception {
         var w = 128;
         var h = 96;
         var big = new short[w * h];

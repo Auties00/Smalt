@@ -60,7 +60,7 @@ class PullContractTest {
     class Audio {
         @Test
         @DisplayName("returns null before the first packet and after the last block, as often as it is polled")
-        void drained() throws MediaException {
+        void drained() throws MediaException, InterruptedException {
             var decoder = pcm();
             assertNull(decoder.poll());
             decoder.decode(packet(0, (byte) 0, (byte) 64));
@@ -73,7 +73,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("rejects the next call until a poll returned null, and stays usable")
-        void undrained() throws MediaException {
+        void undrained() throws MediaException, InterruptedException {
             var decoder = pcm();
             decoder.decode(packet(0, (byte) 0, (byte) 64));
             assertThrows(IllegalStateException.class, () -> decoder.decode(packet(1, (byte) 0, (byte) 32)));
@@ -91,7 +91,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("holds a packet without a block to the same rule")
-        void emptyPacket() throws MediaException {
+        void emptyPacket() throws MediaException, InterruptedException {
             var decoder = pcm();
             decoder.decode(packet(0, (byte) 1));
             assertThrows(IllegalStateException.class, () -> decoder.decode(packet(1, (byte) 0, (byte) 32)));
@@ -102,7 +102,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("produces a concealed span block by block, as floats only")
-        void concealment() throws MediaException {
+        void concealment() throws MediaException, InterruptedException {
             var decoder = pcm();
             assertEquals(400, decoder.conceal(400));
             assertThrows(IllegalStateException.class, decoder::pollIntegers);
@@ -141,7 +141,7 @@ class PullContractTest {
             assertTrue(bytes < 10_000, bytes + " bytes for 10000 packets");
         }
 
-        private static void decodeOnce(PcmDecoder decoder, Packet packet, AudioBuffer expected) throws MediaException {
+        private static void decodeOnce(PcmDecoder decoder, Packet packet, AudioBuffer expected) throws MediaException, InterruptedException {
             decoder.decode(packet);
             if (decoder.poll() != expected || decoder.poll() != null) {
                 throw new AssertionError("expected one recycled block");
@@ -159,7 +159,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("recycles one picture, rejects a packet before the last one is drained and skips a corrupt one")
-        void rawVideo() throws MediaException {
+        void rawVideo() throws MediaException, InterruptedException {
             var decoder = raw();
             assertNull(decoder.poll());
             assertThrows(MediaException.Malformed.class, () -> decoder.decode(packet(0, (byte) 1)));
@@ -210,7 +210,7 @@ class PullContractTest {
     class Encoders {
         @Test
         @DisplayName("queues the packets not polled yet, in order, and leaves them to the caller")
-        void audioQueue() {
+        void audioQueue() throws InterruptedException {
             var encoder = new PcmEncoder(PcmEncoderOptions.of(Codec.PCM_S16LE, RATE, ChannelLayout.MONO).toBuilder()
                     .framesPerPacket(2).build());
             assertNull(encoder.poll());
@@ -232,7 +232,7 @@ class PullContractTest {
 
         @Test
         @DisplayName("of raw video codes one packet per frame, whenever it is polled")
-        void videoQueue() {
+        void videoQueue() throws InterruptedException {
             var encoder = new RawVideoEncoder(RawVideoFormat.of(RawPixelFormat.GRAY), 2, 2, new Rational(25, 1), null);
             for (var index = 0; index < 3; index++) {
                 var picture = YuvPicture.allocate(2, 2, ChromaFormat.MONOCHROME, false, ColorInfo.JPEG);

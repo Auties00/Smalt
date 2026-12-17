@@ -29,6 +29,9 @@ import java.util.Objects;
  * run in parallel on the shared threads {@link com.github.auties00.smalt.MediaRuntime MediaRuntime}
  * describes while later frames are added, and {@link #finish()} waits for them; the file does not
  * depend on the thread count. Instances are not thread-safe.
+ *
+ * <p>An interrupt that ends {@code addFrame} or {@code finish} with {@link InterruptedException} leaves the encoder
+ * as it was: the frame is not taken, the file is not finished, and the same call can be made again.
  */
 public final class WebpAnimationEncoder {
     /**
@@ -160,9 +163,10 @@ public final class WebpAnimationEncoder {
      * @throws IllegalStateException if {@link #finish()} was called
      * @throws MediaException.Unsupported if frames are lossy and no VP8 encoder is available
      * @throws MediaException.CapacityExceeded if a coded frame exceeds the partition sizes the VP8 bitstream addresses
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(RgbaPicture frame, int durationMillis) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -197,9 +201,10 @@ public final class WebpAnimationEncoder {
      * @throws MediaException.Unsupported if the frame holds ink separations
      * @throws MediaException.CapacityExceeded if the RGBA form of the frame does not fit one Java array, or a coded
      * frame exceeds the partition sizes the VP8 bitstream addresses
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(Picture frame, Duration duration)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(frame, "frame");
         Objects.requireNonNull(duration, "duration");
         if (durationWriter == null) {
@@ -211,17 +216,19 @@ public final class WebpAnimationEncoder {
     /**
      * Finishes the animation and writes the file to a sink.
      *
-     * <p>The bytes written are those {@link #finish()} returns.
+     * <p>The bytes written are those {@link #finish()} returns. A call that fails, or that an interrupt ends, leaves
+     * the encoder as it was, so it can finish into another sink.
      *
      * @param sink the output, written from its position and not closed
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws IOException if writing the sink fails
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted
      */
     public void finish(MediaSink sink) throws IOException, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        finished = true;
     }
 
     /**
@@ -233,8 +240,22 @@ public final class WebpAnimationEncoder {
      * @return the WebP file
      * @throws IllegalStateException if no frame was added or the encoder is already finished
      * @throws MediaException.CapacityExceeded if the file would exceed the RIFF size limit
+     * @throws InterruptedException if the thread is interrupted
      */
-    public byte[] finish() throws MediaException.CapacityExceeded {
+    public byte[] finish() throws MediaException.CapacityExceeded, InterruptedException {
+        var file = complete();
+        finished = true;
+        return file;
+    }
+
+    /**
+     * Codes the datastream of the frames added so far, which the encoder keeps.
+     *
+     * @return the datastream
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");
@@ -242,7 +263,6 @@ public final class WebpAnimationEncoder {
             if (!hasFrames) {
                 throw new IllegalStateException("no frame was added");
             }
-            finished = true;
             var file = core.finish(lastDuration);
             if (iccProfile == null && exif == null && xmp == null) {
                 return file;

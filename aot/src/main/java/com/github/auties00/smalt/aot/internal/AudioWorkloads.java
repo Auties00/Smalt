@@ -133,7 +133,8 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload lossyDecode(String name, Codec codec, double seconds) throws MediaException {
+    private static TrainingWorkload lossyDecode(String name, Codec codec, double seconds)
+            throws MediaException, InterruptedException {
         var encoder = switch (codec) {
             case MP3 -> new Mp3Encoder();
             case VORBIS -> new VorbisEncoder(VorbisEncoderOptions.of(44100, ChannelLayout.STEREO));
@@ -224,7 +225,7 @@ final class AudioWorkloads {
      * @param seconds the content decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload opusSurroundDecode(double seconds) throws MediaException {
+    private static TrainingWorkload opusSurroundDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, ChannelLayout.SURROUND_5_1)
                 .bitrate(256000).build());
         var packets = AudioStreams.encodeAll(encoder, surround(seconds), ChannelLayout.SURROUND_5_1, 48000);
@@ -292,7 +293,7 @@ final class AudioWorkloads {
      * @param seconds the content decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload opusProjectionDecode(double seconds) throws MediaException {
+    private static TrainingWorkload opusProjectionDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, AMBISONIC_11)
                 .channelMapping(OpusChannelMapping.AMBISONIC_PROJECTION).application(OpusApplication.VOIP)
                 .bitrate(192000).inbandFec(true).packetLossPercent(10).build());
@@ -331,7 +332,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload opusDecode(double seconds) throws MediaException {
+    private static TrainingWorkload opusDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new OpusEncoder(OpusEncoderOptions.builder().format(48000, 2).build());
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(48000, seconds), ChannelLayout.STEREO, 48000);
         var track = AudioStreams.track(Codec.OPUS, 48000, ChannelLayout.STEREO, encoder.codecConfig().orElseThrow());
@@ -498,7 +499,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload vorbisDecode(double seconds) throws MediaException {
+    private static TrainingWorkload vorbisDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new VorbisEncoder(VorbisEncoderOptions.of(44100, ChannelLayout.STEREO));
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(44100, seconds), ChannelLayout.STEREO, 44100);
         var track = AudioStreams.track(Codec.VORBIS, 44100, ChannelLayout.STEREO, encoder.codecConfig().orElseThrow());
@@ -527,7 +528,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload flacDecode(double seconds) throws MediaException {
+    private static TrainingWorkload flacDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new FlacEncoder(FlacEncoderOptions.defaults());
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(44100, seconds), ChannelLayout.STEREO, 44100);
         var track = AudioStreams.track(Codec.FLAC, 44100, ChannelLayout.STEREO, encoder.codecConfig().orElseThrow());
@@ -568,7 +569,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload alacDecode(double seconds) throws MediaException {
+    private static TrainingWorkload alacDecode(double seconds) throws MediaException, InterruptedException {
         var encoder = new AlacEncoder();
         var packets = AudioStreams.encodeAll(encoder, SyntheticAudio.music(44100, seconds), ChannelLayout.STEREO, 44100);
         var track = AudioStreams.track(Codec.ALAC, 44100, ChannelLayout.STEREO, encoder.codecConfig().orElseThrow());
@@ -584,7 +585,7 @@ final class AudioWorkloads {
      * @param seconds the music decoded per round, in seconds
      * @return the workload
      */
-    private static TrainingWorkload flacDecodeIntegers(double seconds) {
+    private static TrainingWorkload flacDecodeIntegers(double seconds) throws InterruptedException {
         var options = FlacEncoderOptions.defaults().toBuilder().format(48000, ChannelLayout.STEREO).bitsPerSample(32)
                 .build();
         var music = SyntheticAudio.music(48000, seconds);
@@ -633,7 +634,7 @@ final class AudioWorkloads {
      *
      * @return the workload
      */
-    private static TrainingWorkload mp3Decode() {
+    private static TrainingWorkload mp3Decode() throws InterruptedException {
         var music = SyntheticAudio.music(44100, 6);
         var files = new ArrayList<byte[]>();
         for (var options : List.of(Mp3EncoderOptions.defaults(), Mp3EncoderOptions.ofVariableBitrate(4))) {

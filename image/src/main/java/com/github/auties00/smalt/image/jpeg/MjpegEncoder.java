@@ -202,14 +202,17 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void encode(VideoFrame frame) {
+    public void encode(VideoFrame frame) throws InterruptedException {
+        ParallelBands.checkStop();
         packets.add(encodeFrame(frame));
     }
 
     @Override
-    public Packet poll() {
+    public Packet poll() throws InterruptedException {
+        ParallelBands.checkStop();
         return packets.poll();
     }
 
@@ -221,9 +224,11 @@ public final class MjpegEncoder implements VideoEncoder {
      * timestamp
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
+     * @throws InterruptedException if the thread is interrupted
      */
-    public Packet encodeFrame(VideoFrame frame) {
+    public Packet encodeFrame(VideoFrame frame) throws InterruptedException {
         Objects.requireNonNull(frame, "frame");
+        ParallelBands.checkStop();
         try (var _ = ParallelBands.operation(operation)) {
             var picture = frame.picture();
             if (picture.width() != width || picture.height() != height) {
@@ -275,9 +280,12 @@ public final class MjpegEncoder implements VideoEncoder {
      * {@inheritDoc}
      *
      * <p>No frame is ever held back, so this completes no packet.
+     *
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() {
+    public void finish() throws InterruptedException {
+        ParallelBands.checkStop();
     }
 
     /**
@@ -287,8 +295,9 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param quality the quality, from 0 to 100
      * @param app0 the {@code APP0} payload, or {@code null} for the JFIF one
      * @return the image
+     * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeImage(Picture picture, int quality, byte[] app0) {
+    private byte[] encodeImage(Picture picture, int quality, byte[] app0) throws InterruptedException {
         try {
             return JpegWriter.encodeMotion(picture, quality, options.chromaFormat(), options.optimizeHuffman(),
                     options.restartInterval(), app0, options.huffmanTables(), options.threads());
@@ -306,8 +315,9 @@ public final class MjpegEncoder implements VideoEncoder {
      * @param picture the frame to split into fields
      * @param quality the quality, from 0 to 100
      * @return the two images, concatenated
+     * @throws InterruptedException if the call was interrupted
      */
-    private byte[] encodeFields(Picture picture, int quality) {
+    private byte[] encodeFields(Picture picture, int quality) throws InterruptedException {
         Picture source;
         try {
             source = picture instanceof ChannelPicture channels ? ImageOps.toRgba(channels) : picture;

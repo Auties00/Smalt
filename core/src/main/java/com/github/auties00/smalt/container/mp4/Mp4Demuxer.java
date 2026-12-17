@@ -17,6 +17,7 @@ import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
+import com.github.auties00.smalt.internal.check.InterruptGuard;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.heif.BoxCursor;
 import com.github.auties00.smalt.internal.heif.DataReferences;
@@ -306,6 +307,8 @@ public final class Mp4Demuxer implements Demuxer {
      * The flags of a sync sample decoded only so that later samples decode.
      */
     private static final Set<PacketFlag> KEY_DISCARD_FLAGS = Set.of(PacketFlag.KEY, PacketFlag.DISCARD);
+
+    private final InterruptGuard guard = new InterruptGuard();
 
     /**
      * The source being demuxed.
@@ -604,7 +607,7 @@ public final class Mp4Demuxer implements Demuxer {
      * give
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public Mp4Demuxer(MediaSource source) throws IOException, MediaException, InterruptedException {
         this(source, DemuxerOptions.defaults());
@@ -623,7 +626,7 @@ public final class Mp4Demuxer implements Demuxer {
      * key
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public Mp4Demuxer(MediaSource source, DemuxerOptions options) throws IOException, MediaException,
             InterruptedException {
@@ -1148,7 +1151,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if they lie outside the file
      * @throws MediaException.LimitExceeded if they exceed the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] readAuxiliary(long offset, int length) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -1218,7 +1221,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] readExternal(MediaSource from, long offset, int size) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -1377,9 +1380,13 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the sample count, or {@code -1} for an unknown track
      * @throws IOException if reading the source fails
      * @throws MediaException if a movie fragment read to count the samples is damaged, unsupported or above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public long sampleCount(int trackId) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> countSamples(trackId));
+    }
+
+    private long countSamples(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1397,9 +1404,13 @@ public final class Mp4Demuxer implements Demuxer {
      * @return the size in bytes, or {@code -1} for an unknown track
      * @throws IOException if reading the source fails
      * @throws MediaException if a movie fragment read to sum the samples is damaged, unsupported or above the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     public long sampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
+        return guard.call(() -> sumSampleBytes(trackId));
+    }
+
+    private long sumSampleBytes(int trackId) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         for (var track : allTracks) {
             if (track.id == trackId) {
@@ -1434,7 +1445,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the box is damaged or is not a gzip stream
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void addCompressedIndex(long[] box) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -1461,7 +1472,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.Malformed if the box is corrupt or a compressed one is not a gzip stream
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void parseFragment(long[] box, byte[] payload, List<Mp4Track> tracks) throws IOException,
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
@@ -1565,7 +1576,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if an {@code emsg}, {@code prft} or {@code ssix} box exceeds the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void readEvent(long position, int headerSize, long size, int type) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
@@ -1613,7 +1624,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the box exceeds the byte limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void readIndexBox(long position, int headerSize, long size, int type) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
@@ -2029,10 +2040,14 @@ public final class Mp4Demuxer implements Demuxer {
      * the samples of every movie fragment as well, so the fragment indexes {@code tfra} and
      * {@code sidx} are never needed.
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {
+        guard.run(() -> seekTo(micros));
+    }
+
+    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {
         loadAllFragments();
         var starts = new int[active.length];
         for (var index = 0; index < active.length; index++) {
@@ -2116,6 +2131,10 @@ public final class Mp4Demuxer implements Demuxer {
 
     @Override
     public Packet read() throws IOException, MediaException, InterruptedException {
+        return guard.call(this::readNextPacket);
+    }
+
+    private Packet readNextPacket() throws IOException, MediaException, InterruptedException {
         while (true) {
             var pending = pendingCues.pollFirst();
             if (pending != null) {
@@ -2729,7 +2748,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.Malformed if a sample lies outside the file
      * @throws MediaException.LimitExceeded if a sample exceeds the allocation limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     boolean readSample(SampleInfo info) throws IOException, MediaException, InterruptedException {
         if (keepsEncryption) {
@@ -2794,7 +2813,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void locateExternal(MediaSource from, long offset, int size, SampleInfo info) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
@@ -2817,7 +2836,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the sample lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void locateSample(long offset, int size, SampleInfo info) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -2913,7 +2932,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.Malformed if a {@code moof} is corrupt
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void indexFragments(long from, List<Mp4Track> tracks) throws IOException, MediaException.Malformed,
             MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
@@ -2966,7 +2985,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws MediaException.Malformed if the {@code moof} is corrupt, or a compressed box is not a gzip stream
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void loadFragment() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, InterruptedException {
@@ -3027,7 +3046,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if a sample that is not empty lies outside the file
      * @throws MediaException.LimitExceeded if the sample exceeds the allocation limit
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private byte[] readSample(long offset, int size) throws IOException, MediaException.Malformed,
             MediaException.LimitExceeded, InterruptedException {
@@ -3078,7 +3097,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param target the destination, at least {@code size} bytes long
      * @param size the sample size in bytes
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void readDirect(long offset, byte[] target, int size) throws IOException, InterruptedException {
         var held = 0;
@@ -3139,7 +3158,7 @@ public final class Mp4Demuxer implements Demuxer {
      * @param needed the number of bytes that must be buffered
      * @throws IOException if reading the source fails
      * @throws MediaException.Malformed if the source ends first
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private void fillWindow(long offset, int needed) throws IOException, MediaException.Malformed,
             InterruptedException {

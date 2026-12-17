@@ -24,7 +24,6 @@ import com.github.auties00.smalt.video.h264.internal.AuxiliaryAlpha;
 import com.github.auties00.smalt.video.h264.internal.H264DecoderEngine;
 import com.github.auties00.smalt.video.h264.internal.H264Sps;
 import com.github.auties00.smalt.video.h264.internal.H264SpsExtension;
-import com.github.auties00.smalt.video.h264.internal.MfcProcessing;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -48,32 +47,13 @@ import java.util.Objects;
  * together or separately ({@code separate_colour_plane_flag}). Output is bit-exact with the
  * normative decoding process.
  *
- * <p>Streams with more than one layer decode as follows. The alpha auxiliary coded pictures of a
- * stream whose sequence parameter set extension declares alpha become the alpha plane of their
- * frames (see {@link H264DecoderOptions#alpha()}). A multiview stream (the Multiview High and Stereo
- * High profiles of Annex G: inter-view prediction, prefix NAL units, subset sequence parameter sets
- * and the inter-view reference list modifications) outputs its base view by default and any set of
- * its views on request (see {@link H264DecoderOptions#allViews()} and
- * {@link H264DecoderOptions#outputViews()}); a frame-compatible stereo stream (MFC High) also
- * reconstructs its views at full resolution (see {@link H264DecoderOptions#enhancedResolution()}),
- * and a multiview stream with depth (Multiview Depth High and MFC Depth High of Annex H) also
- * outputs its depth views (see {@link H264DecoderOptions#depth()}). A 3D-AVC stream (Enhanced Multiview Depth
- * High of Annex I: 3D-AVC subset sequence parameter sets, depth parameter sets, slice header prediction, depth
- * views at a reduced resolution and the non-linear depth representation, which output depth samples are
- * converted from) decodes like a multiview stream with depth, its texture views with the 3D-AVC texture coding
- * tools (depth-based motion vector prediction, view synthesis prediction, adaptive luminance compensation,
- * run-length skip coding and the neighboring block disparity derivation) and its depth views with
- * depth-range-based weighted prediction; the depth views the texture tools sample are decoded whether or not
- * they are output. A scalable stream (the Scalable
- * Baseline, Scalable High and Scalable High Intra profiles of Annex F: coarse-grain and medium-grain
- * quality layers, dyadic and extended spatial layers with cropping and chroma phase shifts,
- * inter-layer intra, motion and residual prediction, key pictures with reference base pictures,
- * progressive and interlaced layers with field pictures and macroblock-adaptive frames, CAVLC and
- * CABAC) outputs its base layer by default and any of its layers on request (see
- * {@link H264DecoderOptions#targetLayer()}); its 4:2:0 8-bit layers are decoded bit-exactly, on the
- * calling thread. Both kinds of stream can drop their higher temporal layers (see
- * {@link H264DecoderOptions#maxTemporalId()}). Multiview and scalable tracks of MP4 files decode
- * through their {@code mvcC} and {@code svcC} configurations and aggregator NAL units.
+ * <p>The alpha auxiliary coded pictures of a stream whose sequence parameter set extension declares alpha become
+ * the alpha plane of their frames (see {@link H264DecoderOptions#alpha()}). Of a scalable (SVC, Annex F),
+ * multiview (MVC and MFC, Annex G), multiview with depth (Annex H) or 3D-AVC (Annex I) stream, the decoder decodes
+ * and outputs the base layer or base view, which every such stream codes as a stream of the profiles above: the
+ * prefix NAL units, subset sequence parameter sets, depth parameter sets and coded slice extensions of the other
+ * layers and views are skipped, as ITU-T H.264 7.4.1 has an Annex A decoder do. The base layer or base view of such
+ * a track of an MP4 file decodes the same way, also when its samples hold aggregator NAL units (ISO/IEC 14496-15).
  *
  * <p>Interlaced content is output as frames: the two fields of a frame, coded as one frame
  * picture or as two field pictures, are woven into one frame, which carries the timestamp of the
@@ -127,14 +107,7 @@ import java.util.Objects;
  *
  * <p>Streams this decoder does not handle raise {@link MediaException.Unsupported} naming the
  * feature: {@code "h264 cabac data partitioning"} for slice data partitions of a CABAC picture
- * parameter set, which no profile allows; {@code "h264 3d-avc"} for the texture views of a 3D-AVC
- * stream whose slices use the 3D-AVC texture coding tools on field pictures or MBAFF frames, above 8 bits or
- * outside 4:2:0, or view synthesis prediction or adaptive luminance compensation with CAVLC, which no reference
- * decoder implements; such views are not decoded from their first such slice on;
- * {@code "h264 mvcd"} for the non-base view components of a multiview stream that refer to a
- * sequence parameter set the decoder cannot use for them; and {@code "h264 svc format"} for
- * scalable layers with samples other than 4:2:0 at 8 bits. Each of the last three is raised once,
- * and the base view or base layer keeps decoding. When a slice data partition B or C is
+ * parameter set, which no profile allows. When a slice data partition B or C is
  * lost, the macroblocks whose residual or I_PCM samples it held are reconstructed without them
  * (I_PCM macroblocks as mid-gray) and the picture is damaged; a partition B or C whose partition
  * A is missing damages the picture as a lost slice does. The slice data of a slice coded as
@@ -184,7 +157,8 @@ import java.util.Objects;
  */
 public final class H264Decoder implements VideoDecoder {
     /**
-     * The NAL unit type of the aggregators of scalable and multiview tracks of MP4 files (ISO/IEC 14496-15).
+     * The NAL unit type of the aggregators of scalable and multiview tracks of MP4 files (ISO/IEC 14496-15), which
+     * may hold the NAL units of the base layer or base view.
      */
     private static final int AGGREGATOR = 30;
 
@@ -213,9 +187,62 @@ public final class H264Decoder implements VideoDecoder {
     private final ArrayDeque<VideoFrame> ready = new ArrayDeque<>();
 
     /**
+     * The packet the engine is still to take, or {@code null}: a packet is fed to the engine at the first poll after
+     * it, so that an interrupt between two of its NAL units leaves it due for the next poll.
+     */
+    private Packet submitted;
+
+    /**
+     * Whether {@link #submitted} reports corrupt data only as damage.
+     */
+    private boolean submittedTolerant;
+
+    /**
+     * Whether the transport lost part of {@link #submitted}.
+     */
+    private boolean submittedIncomplete;
+
+    /**
+     * Whether the engine began {@link #submitted}.
+     */
+    private boolean begun;
+
+    /**
+     * The number of NAL units of {@link #submitted} the engine has taken.
+     */
+    private int fed;
+
+    /**
+     * The number of NAL units of the packet being fed reached so far.
+     */
+    private int reached;
+
+    /**
+     * Whether {@link #reportLoss()} was called after {@link #submitted} was taken, so that the engine notes the loss
+     * once it decoded the packet.
+     */
+    private boolean lossReported;
+
+    /**
      * The failure of the last call, raised once the frames it made due are polled, or {@code null}.
      */
     private MediaException failure;
+
+    /**
+     * Whether the stream ended and the engine is still to complete it: the end is processed at the first poll after
+     * {@link #finish()}, so that an interrupt while it waits for the pictures in flight leaves it due.
+     */
+    private boolean endDue;
+
+    /**
+     * Whether {@link #endDue} reports corrupt data only as damage.
+     */
+    private boolean endTolerant;
+
+    /**
+     * Whether the engine finished the picture the end of the stream completes.
+     */
+    private boolean endBegun;
 
     /**
      * Whether the stream ended and the frames waiting for another are due after the engine's.
@@ -232,56 +259,6 @@ public final class H264Decoder implements VideoDecoder {
      * {@link H264DecoderOptions#highBitDepth()}.
      */
     private Yuv16Picture widePicture;
-
-    /**
-     * The reusable output picture of depth frames.
-     */
-    private YuvPicture depthPicture;
-
-    /**
-     * The reusable output picture of depth frames deeper than 8 bits with
-     * {@link H264DecoderOptions#highBitDepth()}.
-     */
-    private Yuv16Picture wideDepthPicture;
-
-    /**
-     * The base view frame of a frame-compatible stereo stream waiting for the enhancement view frame of
-     * its access unit, with {@link H264DecoderOptions#enhancedResolution()}, or {@code null}.
-     */
-    private HeldBase heldBase;
-
-    /**
-     * The picture {@link #heldBase} holds, reused.
-     */
-    private YuvPicture heldBasePicture;
-
-    /**
-     * The picture of the base view frame released last without its enhancement view frame, which may still be lent.
-     */
-    private YuvPicture releasedBasePicture;
-
-    /**
-     * The reusable pictures of the left and right views reconstructed at enhanced resolution.
-     */
-    private YuvPicture leftPicture;
-
-    private YuvPicture rightPicture;
-
-    /**
-     * The buffers of the enhanced resolution reconstruction.
-     */
-    private final MfcProcessing.Workspace mfcWorkspace = new MfcProcessing.Workspace();
-
-    /**
-     * A base view frame of a frame-compatible stereo stream held until the enhancement view frame of its
-     * access unit arrives.
-     *
-     * @param key the pairing key of the access unit
-     * @param frame the frame, whose picture is {@link #heldBasePicture}
-     * @param damaged whether the frame may differ from the encoder's reconstruction
-     */
-    private record HeldBase(long key, VideoFrame frame, boolean damaged) {
-    }
 
     /**
      * The timestamp of the last frame output, or {@link Packet#NO_TIMESTAMP}.
@@ -399,8 +376,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track) throws MediaException {
+    public H264Decoder(VideoTrack track) throws MediaException, InterruptedException {
         this(track, H264DecoderOptions.defaults());
     }
 
@@ -413,8 +391,9 @@ public final class H264Decoder implements VideoDecoder {
      * @throws IllegalArgumentException if the track is not an H.264 track
      * @throws MediaException.Malformed if the track's configuration record is corrupt
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException {
+    public H264Decoder(VideoTrack track, H264DecoderOptions options) throws MediaException, InterruptedException {
         Objects.requireNonNull(track, "track");
         this.options = Objects.requireNonNull(options, "options");
         if (track.codec() != Codec.H264) {
@@ -425,14 +404,6 @@ public final class H264Decoder implements VideoDecoder {
             engine.decodeAuxiliary();
         }
         engine.setLowDelay(options.realtime());
-        var viewIds = options.outputViews().stream().mapToInt(Integer::intValue).toArray();
-        engine.setEnhancedResolution(options.enhancedResolution());
-        engine.setViews(options.allViews(), viewIds);
-        if (options.depth()) {
-            engine.decodeDepth(options.allViews(), viewIds);
-        }
-        engine.setMaxTemporalId(options.maxTemporalId().orElse(7));
-        engine.setTargetLayer(options.targetLayer().orElse(127));
         this.timeBase = track.timeBase();
         this.trackFrameDuration = track.frameRate()
                 .map(rate -> Math.max(0, rate.invert().rescale(1, timeBase)))
@@ -470,9 +441,10 @@ public final class H264Decoder implements VideoDecoder {
      * {@link VideoFrame#damaged()} set. A receiver that conceals losses uses {@link #decodeTolerant(Packet)} instead.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void decode(Packet packet) throws MediaException {
+    public void decode(Packet packet) throws MediaException, InterruptedException {
         submit(packet, false, false);
     }
 
@@ -490,8 +462,9 @@ public final class H264Decoder implements VideoDecoder {
      * @param packet the packet, whose data must stay unchanged until its output is drained; in low-delay mode one whole
      * access unit
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeTolerant(Packet packet) {
+    public void decodeTolerant(Packet packet) throws InterruptedException {
         submit(packet, true, false);
     }
 
@@ -506,26 +479,56 @@ public final class H264Decoder implements VideoDecoder {
      *
      * @param packet the data that arrived of the packet, which must stay unchanged until its output is drained
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void decodeIncomplete(Packet packet) {
+    public void decodeIncomplete(Packet packet) throws InterruptedException {
         submit(packet, true, true);
     }
 
     /**
-     * Decodes one packet, keeping the failure for the poll after the frames it makes due.
+     * Takes one packet, which the next poll decodes.
      *
      * @param packet the packet, or what arrived of it
      * @param tolerant whether corrupt data is reported only as damage
      * @param incomplete whether the transport lost part of the packet's data
      */
-    private void submit(Packet packet, boolean tolerant, boolean incomplete) {
+    private void submit(Packet packet, boolean tolerant, boolean incomplete) throws InterruptedException {
         Objects.requireNonNull(packet, "packet");
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        submitted = packet;
+        submittedTolerant = tolerant;
+        submittedIncomplete = incomplete;
+        begun = false;
+        fed = 0;
+        output.open();
+    }
+
+    /**
+     * Decodes the packet that is due, keeping the failure for the poll after the frames it makes due.
+     *
+     * <p>Each NAL unit is a unit of work, and so is each macroblock row of a slice and each picture in flight waited
+     * for: the interrupt status is checked before each NAL unit and before the end of the packet, and at the rows of
+     * the slices the calling thread decodes. An interrupt leaves the units not taken due, with the engine as it was
+     * after the last unit it took; a slice paused at a row continues at the next poll ({@link
+     * H264DecoderEngine#settle()}), so that the frames come out as an uninterrupted decode makes them.
+     *
+     * @throws InterruptedException if the thread is interrupted; the rest of the packet stays due
+     */
+    private void decodeSubmitted() throws InterruptedException {
+        var packet = submitted;
+        var tolerant = submittedTolerant;
         var taken = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
-            engine.beginPacket(packet.pts(), packet.duration(), incomplete);
+            if (!begun) {
+                engine.beginPacket(packet.pts(), packet.duration(), submittedIncomplete);
+                begun = true;
+            }
             feed(packet.data());
+            engine.settle();
+            ParallelBands.checkStop();
             engine.endPacket();
             taken = true;
         } catch (MediaException exception) {
@@ -539,12 +542,25 @@ public final class H264Decoder implements VideoDecoder {
                 // a failure that is not a MediaException only damages the stream
                 failure = exception instanceof MediaException media ? media : null;
             }
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!taken) {
+            if (!taken && !interrupted) {
+                // an unchecked exception or an error ends the packet
                 discardDue();
+                submitted = null;
+                begun = false;
+                fed = 0;
             }
         }
-        output.open();
+        submitted = null;
+        begun = false;
+        fed = 0;
+        if (lossReported) {
+            lossReported = false;
+            engine.noteLoss();
+        }
     }
 
     /**
@@ -567,12 +583,26 @@ public final class H264Decoder implements VideoDecoder {
      * {@link #decodeTolerant(Packet)} or {@link #decodeIncomplete(Packet)}
      * @throws MediaException.Unsupported if the packet uses a coding tool this decoder lacks
      * @throws MediaException.LimitExceeded if the coded picture exceeds the decoder's limits
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public VideoFrame poll() throws MediaException {
+    public VideoFrame poll() throws MediaException, InterruptedException {
         ensureOpen();
+        ParallelBands.checkStop();
         if (!output.take()) {
             return null;
+        }
+        if (submitted != null || endDue) {
+            try {
+                if (submitted != null) {
+                    decodeSubmitted();
+                } else {
+                    endStream();
+                }
+            } catch (InterruptedException exception) {
+                output.open();
+                throw exception;
+            }
         }
         while (ready.isEmpty()) {
             try (var _ = ParallelBands.operation(operation)) {
@@ -604,8 +634,7 @@ public final class H264Decoder implements VideoDecoder {
         var entry = engine.next();
         if (entry != null) {
             switch (entry.kind()) {
-                case PRIMARY -> convert(entry.frame(), false);
-                case DEPTH -> convert(entry.frame(), true);
+                case PRIMARY -> convert(entry.frame());
                 case ALPHA -> attachAlpha(entry.frame());
                 case NO_ALPHA -> noAlpha(entry.key());
             }
@@ -629,7 +658,7 @@ public final class H264Decoder implements VideoDecoder {
      * @return whether a key frame is needed
      */
     public boolean keyframeNeeded() {
-        return engine.keyframeNeeded();
+        return lossReported || engine.keyframeNeeded();
     }
 
     /**
@@ -648,6 +677,11 @@ public final class H264Decoder implements VideoDecoder {
      */
     public void reportLoss() {
         ensureOpen();
+        if (submitted != null) {
+            // the packet taken last is decoded at the next poll: the loss follows it
+            lossReported = true;
+            return;
+        }
         engine.noteLoss();
     }
 
@@ -657,9 +691,10 @@ public final class H264Decoder implements VideoDecoder {
      * <p>Packets may follow.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
-    public void finish() throws MediaException {
+    public void finish() throws MediaException, InterruptedException {
         finish(false);
     }
 
@@ -670,33 +705,61 @@ public final class H264Decoder implements VideoDecoder {
      * <p>A low-delay decoder holds no frames, so this makes none due.
      *
      * @throws IllegalStateException if the output of the previous call is not drained, or the decoder is closed
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void finishTolerant() {
+    public void finishTolerant() throws InterruptedException {
         finish(true);
     }
 
-    private void finish(boolean tolerant) {
+    private void finish(boolean tolerant) throws InterruptedException {
         ensureOpen();
         output.requireDrained();
+        ParallelBands.checkStop();
+        endDue = true;
+        endTolerant = tolerant;
+        endBegun = false;
+        output.open();
+    }
+
+    /**
+     * Completes the end of the stream that is due: finishes the last picture, waits for every picture in flight and
+     * outputs the frames still buffered, keeping the failure for the poll after the frames it makes due.
+     *
+     * @throws InterruptedException if the thread is interrupted while it waits for the pictures in flight or decodes
+     * one of them; the end stays due and the next poll continues it
+     */
+    private void endStream() throws InterruptedException {
         var flushed = false;
+        var interrupted = false;
         try (var _ = ParallelBands.operation(operation)) {
+            engine.settle();
+            if (!endBegun) {
+                engine.finishStream();
+                endBegun = true;
+            }
+            engine.settleAll();
             engine.flush();
             flushed = true;
         } catch (MediaException exception) {
             flushed = true;
-            var media = exception;
-            if (tolerant && media instanceof MediaException.Malformed) {
+            if (endTolerant && exception instanceof MediaException.Malformed) {
                 engine.noteDamage();
             } else {
-                failure = media;
+                failure = exception;
             }
+        } catch (InterruptedException exception) {
+            interrupted = true;
+            throw exception;
         } finally {
-            if (!flushed) {
-                discardDue();
+            if (!interrupted) {
+                if (!flushed) {
+                    // an unchecked exception or an error ends the stream
+                    discardDue();
+                }
+                endDue = false;
             }
         }
         finishing = true;
-        output.open();
     }
 
     @Override
@@ -707,7 +770,6 @@ public final class H264Decoder implements VideoDecoder {
             ready.clear();
             pendingFrames.clear();
             pendingAlphas.clear();
-            heldBase = null;
         }
     }
 
@@ -730,10 +792,12 @@ public final class H264Decoder implements VideoDecoder {
      * @throws MediaException.Malformed if a length prefix is cut off or its unit runs past the end
      * of the packet
      * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void feed(byte[] data) throws MediaException {
+    private void feed(byte[] data) throws MediaException, InterruptedException {
+        reached = 0;
         if (lengthSize == 0 || (NalUnits.looksLikeAnnexB(data) && !NalUnits.isLengthPrefixed(data, lengthSize))) {
-            NalUnits.forEachAnnexB(data, engine::decodeNal);
+            NalUnits.forEachAnnexB(data, this::feedNal);
             return;
         }
         var end = NalUnits.forEachLengthPrefixed(data, lengthSize, this::feedUnit);
@@ -756,7 +820,7 @@ public final class H264Decoder implements VideoDecoder {
      * @param length the unit length in bytes
      */
     private void feedUnit(byte[] data, int offset, int length) throws MediaException.Malformed,
-            MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         if (length > 4 && (data[offset] & 0x1F) == AGGREGATOR) {
             var position = offset + 4;
             var end = offset + length;
@@ -767,12 +831,36 @@ public final class H264Decoder implements VideoDecoder {
                     throw new MediaException.Malformed("NAL unit length " + size + " exceeds its aggregator");
                 }
                 if (size > 0 && (data[position] & 0x1F) != AGGREGATOR) {
-                    engine.decodeNal(data, position, (int) size);
+                    feedNal(data, position, (int) size);
                 }
                 position += (int) size;
             }
             return;
         }
+        feedNal(data, offset, length);
+    }
+
+    /**
+     * Feeds one NAL unit of the packet being decoded to the engine, unless the engine took it before an interrupt.
+     *
+     * @param data the packet payload
+     * @param offset the index of the unit's header byte
+     * @param length the unit length in bytes
+     * @throws MediaException.Malformed if the unit is corrupt
+     * @throws MediaException.Unsupported.Feature if the unit uses a coding tool this decoder lacks
+     * @throws MediaException.LimitExceeded if the unit declares pictures over the limits
+     * @throws InterruptedException if the thread is interrupted before the unit, which stays due, or inside it, when
+     * the engine took it and completes it at its next {@link H264DecoderEngine#settle()}
+     */
+    private void feedNal(byte[] data, int offset, int length) throws MediaException.Malformed,
+            MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
+        if (reached++ < fed) {
+            return;
+        }
+        engine.settle();
+        ParallelBands.checkStop();
+        // the engine takes the unit; the next settle() completes what an interrupt inside it leaves
+        fed = reached;
         engine.decodeNal(data, offset, length);
     }
 
@@ -781,9 +869,8 @@ public final class H264Decoder implements VideoDecoder {
      * what completes it arrives.
      *
      * @param frame the engine's frame, not read once this method returns
-     * @param depthView whether the frame is a depth view component
      */
-    private void convert(H264DecoderEngine.OutputFrame frame, boolean depthView) {
+    private void convert(H264DecoderEngine.OutputFrame frame) {
         if (frame.filmGrain() != null && options.filmGrain()) {
             frame = withFilmGrain(frame);
         }
@@ -805,16 +892,11 @@ public final class H264Decoder implements VideoDecoder {
         Picture result;
         if (frame.wide() && options.highBitDepth()) {
             var depth = monochrome ? frame.bitDepthLuma() : Math.max(frame.bitDepthLuma(), frame.bitDepthChroma());
-            var target = held ? heldWidePicture(width, height, format, depth, color)
-                    : depthView ? wideDepthPicture : widePicture;
+            var target = held ? heldWidePicture(width, height, format, depth, color) : widePicture;
             if (target == null || target.width() != width || target.height() != height
                     || target.chromaFormat() != format || target.bitDepth() != depth || !target.color().equals(color)) {
                 target = Yuv16Picture.allocate(width, height, format, depth, false, color);
-                if (depthView) {
-                    wideDepthPicture = target;
-                } else {
-                    widePicture = target;
-                }
+                widePicture = target;
             }
             copyShifted(frame.luma16(), luma, frame.lumaStride(), target.y(), target.yStride(), width, height,
                     depth - frame.bitDepthLuma());
@@ -827,15 +909,11 @@ public final class H264Decoder implements VideoDecoder {
             }
             result = target;
         } else {
-            var target = held ? heldPicture(width, height, format, color) : depthView ? depthPicture : picture;
+            var target = held ? heldPicture(width, height, format, color) : picture;
             if (target == null || target.width() != width || target.height() != height
                     || target.chromaFormat() != format || !target.color().equals(color)) {
                 target = YuvPicture.allocate(width, height, format, false, color);
-                if (depthView) {
-                    depthPicture = target;
-                } else {
-                    picture = target;
-                }
+                picture = target;
             }
             if (frame.wide()) {
                 var narrow = Narrow.select();
@@ -858,16 +936,6 @@ public final class H264Decoder implements VideoDecoder {
                 }
             }
             result = target;
-        }
-        if (depthView && frame.depthLut() != null && result instanceof YuvPicture depthMap) {
-            var lut = frame.depthLut();
-            var samples = depthMap.y();
-            for (var y = 0; y < height; y++) {
-                var row = y * depthMap.yStride();
-                for (var x = 0; x < width; x++) {
-                    samples[row + x] = (byte) lut[samples[row + x] & 0xFF];
-                }
-            }
         }
         var nominal = frame.duration() > 0 ? frame.duration() : frameDuration(sps);
         var pts = frame.pts();
@@ -892,11 +960,6 @@ public final class H264Decoder implements VideoDecoder {
         }
         var decoded = new VideoFrame(result, pts, duration > 0 ? duration : Track.UNKNOWN_DURATION, frame.keyframe(),
                 frame.sideData());
-        if (!held && frame.frameCompatible() != null && options.enhancedResolution()
-                && result instanceof YuvPicture yuv && format == ChromaFormat.YUV420) {
-            convertFrameCompatible(frame, decoded, yuv);
-            return;
-        }
         if (!held) {
             deliver(decoded, frame.damaged());
             return;
@@ -924,80 +987,6 @@ public final class H264Decoder implements VideoDecoder {
             }
         }
         drainPending();
-    }
-
-    /**
-     * Handles a frame of a frame-compatible stereo stream output at enhanced resolution: holds a copy of
-     * the base view frame until the enhancement view frame of its access unit arrives, then makes the
-     * left and right views reconstructed from the two ready. A base view frame that no
-     * enhancement view frame follows is output as decoded.
-     *
-     * @param frame the engine's frame
-     * @param decoded the converted frame
-     * @param picture the converted frame's picture, reused by the next frame
-     */
-    private void convertFrameCompatible(H264DecoderEngine.OutputFrame frame, VideoFrame decoded, YuvPicture picture) {
-        if (frame.voIdx() == 0) {
-            releaseHeldBase();
-            var copy = heldBasePicture;
-            if (copy == null || copy.width() != picture.width() || copy.height() != picture.height()
-                    || !copy.color().equals(picture.color())) {
-                copy = YuvPicture.allocate(picture.width(), picture.height(), ChromaFormat.YUV420, false,
-                        picture.color());
-                heldBasePicture = copy;
-            }
-            Planes.copy(picture.y(), 0, picture.yStride(), copy.y(), 0, copy.yStride(), picture.width(),
-                    picture.height());
-            Planes.copy(picture.u(), 0, picture.uvStride(), copy.u(), 0, copy.uvStride(), picture.chromaWidth(),
-                    picture.chromaHeight());
-            Planes.copy(picture.v(), 0, picture.uvStride(), copy.v(), 0, copy.uvStride(), picture.chromaWidth(),
-                    picture.chromaHeight());
-            heldBase = new HeldBase(frame.pairKey(), new VideoFrame(copy, decoded.pts(), decoded.duration(),
-                    decoded.keyframe(), decoded.sideData()), frame.damaged());
-            return;
-        }
-        var base = heldBase;
-        if (base == null || base.key() != frame.pairKey() || frame.voIdx() != 1
-                || picture.width() != base.frame().picture().width()
-                || picture.height() != base.frame().picture().height()) {
-            releaseHeldBase();
-            deliver(decoded, frame.damaged());
-            return;
-        }
-        heldBase = null;
-        var basePicture = (YuvPicture) base.frame().picture();
-        var left = leftPicture;
-        if (left == null || left.width() != picture.width() || left.height() != picture.height()
-                || !left.color().equals(basePicture.color())) {
-            left = YuvPicture.allocate(picture.width(), picture.height(), ChromaFormat.YUV420, false,
-                    basePicture.color());
-            leftPicture = left;
-            rightPicture = YuvPicture.allocate(picture.width(), picture.height(), ChromaFormat.YUV420, false,
-                    basePicture.color());
-        }
-        var right = rightPicture;
-        MfcProcessing.reconstruct(basePicture, picture, left, right, frame.frameCompatible(), mfcWorkspace);
-        var damaged = base.damaged() || frame.damaged();
-        var baseFrame = base.frame();
-        deliver(new VideoFrame(left, baseFrame.pts(), baseFrame.duration(), baseFrame.keyframe(),
-                baseFrame.sideData().toBuilder().noFramePacking().build()), damaged);
-        deliver(new VideoFrame(right, baseFrame.pts(), baseFrame.duration(), baseFrame.keyframe(),
-                decoded.sideData().toBuilder().noFramePacking().build()), damaged);
-    }
-
-    /**
-     * Makes the held base view frame of a frame-compatible stereo stream ready as decoded, when
-     * one is held; the next base view frame takes another picture.
-     */
-    private void releaseHeldBase() {
-        var base = heldBase;
-        if (base != null) {
-            heldBase = null;
-            var released = heldBasePicture;
-            heldBasePicture = releasedBasePicture;
-            releasedBasePicture = released;
-            deliver(base.frame(), base.damaged());
-        }
     }
 
     /**
@@ -1036,7 +1025,6 @@ public final class H264Decoder implements VideoDecoder {
         }
         pendingAlphas.clear();
         drainPending();
-        releaseHeldBase();
     }
 
     /**
@@ -1101,8 +1089,7 @@ public final class H264Decoder implements VideoDecoder {
                 frame.luma16() != null ? frame.luma16().clone() : null, null, null, frame.bitDepthLuma(),
                 frame.bitDepthChroma(), frame.lumaStride(), frame.chromaStride(), frame.lumaOrigin(),
                 frame.chromaOrigin(), frame.sps(), frame.color(), frame.pts(), frame.duration(), frame.keyframe(),
-                frame.poc(), frame.damaged(), null, 0, frame.sideData(), frame.picStruct(), frame.pairKey(), null,
-                frame.voIdx(), null, null);
+                frame.poc(), frame.damaged(), null, 0, frame.sideData(), frame.picStruct(), frame.pairKey(), null);
     }
 
     /**
@@ -1230,7 +1217,7 @@ public final class H264Decoder implements VideoDecoder {
                 planes16 != null && chroma ? planes16[2] : null, frame.bitDepthLuma(), frame.bitDepthChroma(), width,
                 chromaWidth, 0, 0, sps, frame.color(), frame.pts(), frame.duration(), frame.keyframe(), frame.poc(),
                 frame.damaged(), params, offset, frame.sideData(), frame.picStruct(), frame.pairKey(),
-                frame.auxiliary(), frame.voIdx(), frame.frameCompatible(), frame.depthLut());
+                frame.auxiliary());
     }
 
     /**

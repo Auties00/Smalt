@@ -567,7 +567,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     private boolean reload(boolean partsUsable) throws IOException, MediaException.Malformed,
             MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
@@ -740,7 +740,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
      *
      * @throws UnsupportedOperationException always: a followed live playlist cannot seek
      * @throws IOException if reading the source fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the source
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public void seek(long micros) throws IOException, MediaException, InterruptedException {

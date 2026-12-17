@@ -60,9 +60,10 @@ final class PictureItems {
      * @throws MediaException.LimitExceeded if the picture exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws Y if the thread is interrupted while it waits for the input
+     * @throws InterruptedException if the thread is interrupted
      */
     static <X extends Exception, Y extends Exception> CodedFrame decode(Input<X, Y, ?> source, HeifFile file,
-            HeifItem item, MediaLimits limits) throws X, MediaException, Y {
+            HeifItem item, MediaLimits limits) throws X, MediaException, Y, InterruptedException {
         if (!item.isLocated()) {
             throw new MediaException.Malformed(FORMAT + ": item " + item.id() + " has no data");
         }
@@ -111,7 +112,8 @@ final class PictureItems {
      * @param limits the bounds of the picture
      * @return the decoded picture
      */
-    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits) throws MediaException {
+    private static PictureTile jpeg(byte[] data, HeifItem item, MediaLimits limits)
+            throws MediaException, InterruptedException {
         var configuration = item.property(HeifProperty.JpegConfiguration.class);
         if (configuration != null && configuration.prefix().length > 0) {
             var prefix = configuration.prefix();

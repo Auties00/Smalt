@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.av1.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 import java.util.Arrays;
 
@@ -11,8 +12,8 @@ import java.util.Arrays;
  *
  * <p>The decoder sets the job up on its own thread, submits it to the scheduler and retires it
  * once it is done, releasing what it holds on its own thread. A frame that is not decoded in two
- * passes is decoded at once by {@link #decodeSinglePass()}. The scheduling fields are guarded by
- * the scheduler's lock.
+ * passes never reaches the scheduler: the decoder's thread decodes it with {@link #decodeSinglePass()}
+ * when it retires it. The scheduling fields are guarded by the scheduler's lock.
  */
 final class FrameJob {
     /**
@@ -45,6 +46,12 @@ final class FrameJob {
      * The first failure of the frame, or {@code null}; read once the job is done.
      */
     MediaException error;
+
+    /**
+     * The unchecked failure of a task of the frame, a bug, rethrown by the thread that waits for the frame, or
+     * {@code null}; guarded by the scheduler's lock.
+     */
+    Throwable bug;
 
     /**
      * The tile whose CDFs the frame stores, or {@code -1}, known once the parsing starts.
@@ -203,6 +210,12 @@ final class FrameJob {
     boolean done;
 
     /**
+     * The next superblock row of single-pass decoding, or -1 before the tiles are prepared; used by
+     * the decoding thread only.
+     */
+    private int singlePassRow;
+
+    /**
      * Creates an idle job.
      */
     FrameJob() {
@@ -241,6 +254,7 @@ final class FrameJob {
             Arrays.fill(postDone, 0, rows, false);
         }
         error = null;
+        bug = null;
         updateTile = -1;
         parseQueued = false;
         parseEnded = false;
@@ -336,26 +350,73 @@ final class FrameJob {
     }
 
     /**
-     * Decodes a frame that is not decoded in two passes, on the calling thread, and marks its
-     * picture as decoded; never throws: the failure is kept in {@link #error}.
+     * Starts the decoding of a frame that is not decoded in two passes, which
+     * {@link #decodeSinglePass()} does.
      */
-    void decodeSinglePass() {
-        var progress = f.srCur.progress;
+    void beginSinglePass() {
         error = null;
+        bug = null;
+        done = false;
+        singlePassRow = -1;
+    }
+
+    /**
+     * Decodes a frame that is not decoded in two passes, on the calling thread, and marks its
+     * picture as decoded; a failure of the content is kept in {@link #error}. A call after one that
+     * was interrupted goes on with the superblock row that one did not start.
+     *
+     * @throws InterruptedException if the decoding was stopped before a superblock row
+     */
+    void decodeSinglePass() throws InterruptedException {
+        if (done) {
+            return;
+        }
+        var stopped = false;
         try {
-            initTiles();
-            if (!FrameDecoder.decodeMain(f, t)) {
-                throw new MediaException.Malformed("av1: corrupt tile data");
+            if (singlePassRow < 0) {
+                initTiles();
+                FrameDecoder.beginSinglePass(f, t);
+                singlePassRow = 0;
+            }
+            while (singlePassRow < f.sbh) {
+                ParallelBands.checkStop();
+                if (!FrameDecoder.decodeRow(f, t, singlePassRow)) {
+                    throw new MediaException.Malformed("av1: corrupt tile data");
+                }
+                singlePassRow++;
             }
             storeCdfs();
         } catch (MediaException exception) {
             error = exception;
+        } catch (InterruptedException interrupted) {
+            stopped = true;
+            throw interrupted;
         } finally {
-            if (error != null) {
-                progress.fail();
+            if (!stopped) {
+                endSinglePass(error != null);
             }
-            progress.finish();
-            done = true;
         }
+    }
+
+    /**
+     * Gives up a frame that is not decoded in two passes, unless it is decoded already.
+     */
+    void abandonSinglePass() {
+        if (!done) {
+            endSinglePass(true);
+        }
+    }
+
+    /**
+     * Marks the picture of a frame that is not decoded in two passes as complete.
+     *
+     * @param failed whether it is corrupt
+     */
+    private void endSinglePass(boolean failed) {
+        if (failed) {
+            f.srCur.progress.fail();
+        }
+        f.srCur.progress.finish();
+        done = true;
     }
 }

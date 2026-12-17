@@ -211,9 +211,10 @@ final class WienerDenoiser {
      * @param lumaH the luma height
      * @param out receives the denoised plane, of the same stride
      * @param threads the most threads to use
+     * @throws InterruptedException if the thread is interrupted
      */
     void denoise(short[] data, int w, int h, int stride, int subX, int subY, int lumaW, int lumaH, short[] out,
-                 int threads) {
+                 int threads) throws InterruptedException {
         var bw = blockSize >> subX;
         var bh = blockSize >> subY;
         var blocksW = (lumaW + blockSize - 1) / blockSize;
@@ -241,7 +242,7 @@ final class WienerDenoiser {
                 scratch[band] = new Band(bw, bh, bitDepth);
             }
         }
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var s = scratch[band];
             var finder = s.finder;
             var fft = s.fft;
@@ -255,6 +256,7 @@ final class WienerDenoiser {
                 var offX = (k & 1) * (bw / 2);
                 var result = sums[k];
                 for (var by = -1; by < blocksH; by++) {
+                    ParallelBands.checkStop();
                     for (var bx = -1; bx < blocksW; bx++) {
                         finder.extractBlock(data, w, h, stride, bx * bw + offX, by * bh + offY, planeD, blockD);
                         for (var j = 0; j < bw * bh; j++) {
