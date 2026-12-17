@@ -7,7 +7,8 @@
 #
 # Usage: fill-maven-cache.sh [<maven arguments>], from the root of the repository.
 set -euo pipefail
-run() { echo "::group::mvn $*"; mvn -B -ntp "${common[@]}" "$@"; echo "::endgroup::"; }
+# The ${common[@]+...} form: the bash 3.2 of macOS takes an empty array for an unset variable.
+run() { echo "::group::mvn $*"; mvn -B -ntp ${common[@]+"${common[@]}"} "$@"; echo "::endgroup::"; }
 common=("$@")
 # The builds and their tests, surefire's JUnit provider included, which Maven resolves only when a test runs; with the
 # agent and the reports of the coverage profile, which adds to the plain build and changes nothing of it.
