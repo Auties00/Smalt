@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.subtitle;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.subtitle.CueMerger;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -12,7 +13,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
@@ -34,12 +34,12 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     /**
      * The output.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The joiner of split cues.
      */
-    private final CueMerger<RuntimeException> merger;
+    private final CueMerger<RuntimeException, RuntimeException> merger;
 
     /**
      * The declared track, or {@code null}.
@@ -62,6 +62,11 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     private boolean finished;
 
     /**
+     * The number of cues written.
+     */
+    private long cues;
+
+    /**
      * Constructs a muxer.
      *
      * @param codec the codec of the track
@@ -69,7 +74,7 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
      */
     CueFileMuxer(Codec codec, MediaSink output) {
         this.codec = codec;
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.merger = new CueMerger<>(this::writeCue);
     }
 
@@ -98,6 +103,15 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     @Override
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -121,8 +135,24 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     }
 
     @Override
-    public void finish()
-            throws IOException, InterruptedException {
+    public void finish() throws IOException, InterruptedException {
+        output.finish(this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        var cues = this.cues;
+        var merged = merger.undo();
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+            this.cues = cues;
+            merged.run();
+        };
+    }
+
+    private void complete() throws IOException {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -134,12 +164,13 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
      * Writes the file header once.
      */
-    private void start() throws IOException, InterruptedException {
+    private void start() throws IOException {
         if (started) {
             return;
         }
@@ -155,8 +186,8 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
      *
      * @param cue the cue, its overlapping cues already joined
      */
-    private void writeCue(SubtitleCue cue) throws IOException, InterruptedException {
-        write(format(cue));
+    private void writeCue(SubtitleCue cue) throws IOException {
+        write(format(++cues, cue));
     }
 
     /**
@@ -164,10 +195,9 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
      *
      * @param text the text to write
      * @throws IOException if writing fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private void write(String text) throws IOException, InterruptedException {
-        output.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
+    private void write(String text) throws IOException {
+        output.write(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -181,8 +211,9 @@ abstract sealed class CueFileMuxer implements Muxer permits SubRipMuxer, WebVttM
     /**
      * Formats one cue.
      *
+     * @param number the number of the cue in the file, from 1
      * @param cue the cue, its text in the file's markup
      * @return the cue block with its trailing blank line
      */
-    abstract String format(SubtitleCue cue);
+    abstract String format(long number, SubtitleCue cue);
 }

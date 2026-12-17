@@ -3,6 +3,7 @@ package com.github.auties00.smalt.internal.subtitle;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
 
 import java.util.ArrayDeque;
+import java.util.List;
 import java.io.IOException;
 
 /**
@@ -20,24 +21,26 @@ import java.io.IOException;
  * <p>Instances are not thread-safe.
  *
  * @param <X> the media exception the receiver of the joined cues throws
+ * @param <Y> the exception of an interrupted wait, or {@link RuntimeException} for a receiver that never waits
  */
-public final class CueMerger<X extends Exception> {
+public final class CueMerger<X extends Exception, Y extends Exception> {
     /**
      * Receives the merged cues.
      *
      * @param <X> the media exception the receiver throws
+     * @param <Y> the exception of an interrupted wait, or {@link RuntimeException} for a receiver that never waits
      */
     @FunctionalInterface
-    public interface Output<X extends Exception> {
+    public interface Output<X extends Exception, Y extends Exception> {
         /**
          * Receives a cue.
          *
          * @param cue the merged cue, in presentation order
          * @throws IOException if writing the cue fails
          * @throws X if the receiver rejects the cue
-         * @throws InterruptedException if the thread is interrupted while it waits for the output
+         * @throws Y if the thread is interrupted while it waits for the output
          */
-        void accept(SubtitleCue cue) throws IOException, X, InterruptedException;
+        void accept(SubtitleCue cue) throws IOException, X, Y;
     }
 
     /**
@@ -48,7 +51,7 @@ public final class CueMerger<X extends Exception> {
     /**
      * The receiver of the joined cues.
      */
-    private final Output<X> output;
+    private final Output<X, Y> output;
 
     /**
      * Whether a cue may join a cue that is not the one just before it.
@@ -65,7 +68,7 @@ public final class CueMerger<X extends Exception> {
      *
      * @param output the receiver of the joined cues
      */
-    public CueMerger(Output<X> output) {
+    public CueMerger(Output<X, Y> output) {
         this(output, false);
     }
 
@@ -75,7 +78,7 @@ public final class CueMerger<X extends Exception> {
      * @param output the receiver of the joined cues
      * @param several whether a cue may join a held-back cue other than the one just before it
      */
-    public CueMerger(Output<X> output, boolean several) {
+    public CueMerger(Output<X, Y> output, boolean several) {
         this.output = output;
         this.several = several;
     }
@@ -86,9 +89,9 @@ public final class CueMerger<X extends Exception> {
      * @param cue the cue, in start order
      * @throws IOException if the receiver fails to write a cue
      * @throws X if the receiver throws it
-     * @throws InterruptedException if the thread is interrupted while the receiver waits
+     * @throws Y if the thread is interrupted while the receiver waits
      */
-    public void offer(SubtitleCue cue) throws IOException, X, InterruptedException {
+    public void offer(SubtitleCue cue) throws IOException, X, Y {
         offer(cue, false);
     }
 
@@ -99,9 +102,9 @@ public final class CueMerger<X extends Exception> {
      * @param open whether the cue's duration is unknown, so that it ends where the next cue starts
      * @throws IOException if the receiver fails to write a cue
      * @throws X if the receiver throws it
-     * @throws InterruptedException if the thread is interrupted while the receiver waits
+     * @throws Y if the thread is interrupted while the receiver waits
      */
-    public void offer(SubtitleCue cue, boolean open) throws IOException, X, InterruptedException {
+    public void offer(SubtitleCue cue, boolean open) throws IOException, X, Y {
         var next = new Held(cue, open && cue.durationMicros() == 0);
         if (pending.isEmpty()) {
             pending.addLast(next);
@@ -155,12 +158,25 @@ public final class CueMerger<X extends Exception> {
      *
      * @throws IOException if the receiver fails to write a cue
      * @throws X if the receiver throws it
-     * @throws InterruptedException if the thread is interrupted while the receiver waits
+     * @throws Y if the thread is interrupted while the receiver waits
      */
-    public void finish() throws IOException, X, InterruptedException {
+    public void finish() throws IOException, X, Y {
         while (!pending.isEmpty()) {
             output.accept(pending.pollFirst().cue());
         }
+    }
+
+    /**
+     * Returns what takes a later {@link #finish()} back.
+     *
+     * @return holds the cues back again that are held back now
+     */
+    public Runnable undo() {
+        var held = List.copyOf(pending);
+        return () -> {
+            pending.clear();
+            pending.addAll(held);
+        };
     }
 
     /**

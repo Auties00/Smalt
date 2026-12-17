@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -16,7 +17,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.Objects;
 
 /**
@@ -134,7 +134,7 @@ public final class WavMuxer implements Muxer {
     /**
      * The output sink.
      */
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The configuration.
@@ -258,14 +258,14 @@ public final class WavMuxer implements Muxer {
      * @param riffLimit the largest RIFF size written without RF64
      */
     WavMuxer(MediaSink output, WavMuxerOptions options, long riffLimit) throws IOException {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
         this.options = Objects.requireNonNull(options, "options");
         if (options.rf64Policy() == WavMuxerOptions.Rf64.ALWAYS && !output.isSeekable()) {
             throw new IllegalArgumentException("an RF64 header is patched after the samples are written, so it needs a"
                     + " seekable sink");
         }
         this.riffLimit = riffLimit;
-        this.base = output.position();
+        this.base = this.output.start();
     }
 
     /**
@@ -435,6 +435,16 @@ public final class WavMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -492,11 +502,11 @@ public final class WavMuxer implements Muxer {
      *
      * @param packet the packet, of whole frames
      */
-    private void writePcm(Packet packet) throws IOException, InterruptedException {
+    private void writePcm(Packet packet) throws IOException {
         var data = packet.data();
         var codec = track.codec();
         if (codec == storedCodec || opaqueFormat != null) {
-            output.write(ByteBuffer.wrap(data));
+            output.write(data);
             return;
         }
         if (converted.length < data.length) {
@@ -514,7 +524,7 @@ public final class WavMuxer implements Muxer {
                 }
             }
         }
-        output.write(ByteBuffer.wrap(converted, 0, data.length));
+        output.write(converted, 0, data.length);
     }
 
     /**
@@ -533,6 +543,38 @@ public final class WavMuxer implements Muxer {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    private Runnable undoFinish() {
+        var started = this.started;
+        var finished = this.finished;
+        var headerSize = this.headerSize;
+        var formatOffset = this.formatOffset;
+        var factOffset = this.factOffset;
+        var reservedOffset = this.reservedOffset;
+        var blockAlign = this.blockAlign;
+        var dataSize = this.dataSize;
+        var bursts = this.bursts != null ? this.bursts.undoFlush() : null;
+        return () -> {
+            this.started = started;
+            this.finished = finished;
+            this.headerSize = headerSize;
+            this.formatOffset = formatOffset;
+            this.factOffset = factOffset;
+            this.reservedOffset = reservedOffset;
+            this.blockAlign = blockAlign;
+            this.dataSize = dataSize;
+            if (bursts != null) {
+                bursts.run();
+            }
+        };
+    }
+
+    private void complete()
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
@@ -598,6 +640,7 @@ public final class WavMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 
     /**
@@ -607,8 +650,7 @@ public final class WavMuxer implements Muxer {
      * @param first the first packet, or {@code null} for a file without packets
      * @param stored the stored size of {@code first}
      */
-    private void writeHeader(Packet first, int stored) throws IOException, MediaException.CapacityExceeded,
-            InterruptedException {
+    private void writeHeader(Packet first, int stored) throws IOException, MediaException.CapacityExceeded {
         started = true;
         var seekable = output.isSeekable();
         var policy = options.rf64Policy();
@@ -668,7 +710,7 @@ public final class WavMuxer implements Muxer {
         if (coded != null) {
             var prefix = coded.prefix();
             if (prefix.length > 0) {
-                output.write(ByteBuffer.wrap(prefix));
+                output.write(prefix);
                 dataSize += prefix.length;
             }
         }
@@ -705,7 +747,7 @@ public final class WavMuxer implements Muxer {
      * @param offset the field offset relative to the start of the file
      * @param value the field value, an unsigned 32-bit integer
      */
-    private void patch32(int offset, long value) throws IOException, InterruptedException {
+    private void patch32(int offset, long value) throws IOException {
         var field = new ByteWriter(4);
         field.u32le(value);
         writeAt(offset, field);
@@ -717,7 +759,7 @@ public final class WavMuxer implements Muxer {
      * @param offset the offset relative to the start of the file
      * @param bytes the bytes to write, from their first
      */
-    private void writeAt(long offset, ByteWriter bytes) throws IOException, InterruptedException {
+    private void writeAt(long offset, ByteWriter bytes) throws IOException {
         output.position(base + offset);
         bytes.writeTo(output);
     }
@@ -728,8 +770,8 @@ public final class WavMuxer implements Muxer {
      * @param offset the offset relative to the start of the file
      * @param bytes the bytes to write
      */
-    private void writeAt(long offset, byte[] bytes) throws IOException, InterruptedException {
+    private void writeAt(long offset, byte[] bytes) throws IOException {
         output.position(base + offset);
-        output.write(ByteBuffer.wrap(bytes));
+        output.write(bytes);
     }
 }

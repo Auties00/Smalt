@@ -374,10 +374,8 @@ public final class VorbisComment {
      * @param inlinePictures whether pictures are written as fields
      * @return the block
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    public static byte[] encode(String vendor, MediaTags tags, boolean inlinePictures) throws IOException,
-            InterruptedException {
+    public static byte[] encode(String vendor, MediaTags tags, boolean inlinePictures) throws IOException {
         var fields = new ArrayList<String>();
         var hasTrackTotal = tags.contains("TRACKTOTAL") || tags.contains("TOTALTRACKS");
         var hasDiscTotal = tags.contains("DISCTOTAL") || tags.contains("TOTALDISCS");

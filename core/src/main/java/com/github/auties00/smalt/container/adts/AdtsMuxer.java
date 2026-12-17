@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.tags.MuxerTags;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -13,7 +14,6 @@ import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.Objects;
 
 /**
@@ -40,7 +40,7 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class AdtsMuxer implements Muxer {
-    private final MediaSink output;
+    private final CallOutput output;
 
     /**
      * The declared track, or {@code null}.
@@ -75,7 +75,7 @@ public final class AdtsMuxer implements Muxer {
      * @param output the sink, not closed by this muxer
      */
     public AdtsMuxer(MediaSink output) {
-        this.output = Objects.requireNonNull(output, "output");
+        this.output = new CallOutput(output);
     }
 
     /**
@@ -153,6 +153,16 @@ public final class AdtsMuxer implements Muxer {
     public void writePacket(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                    InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -174,13 +184,13 @@ public final class AdtsMuxer implements Muxer {
                     + " bytes does not fit an ADTS frame");
         }
         if (!started && id3.length > 0) {
-            output.write(ByteBuffer.wrap(id3));
+            output.write(id3);
         }
         started = true;
         var bytes = new byte[AdtsHeader.SIZE];
         header.write(bytes, 0, length);
-        output.write(ByteBuffer.wrap(bytes));
-        output.write(ByteBuffer.wrap(packet.data()));
+        output.write(bytes);
+        output.write(packet.data());
     }
 
     /**
@@ -192,15 +202,19 @@ public final class AdtsMuxer implements Muxer {
      */
     @Override
     public void finish()
-            throws MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded {
-        if (finished) {
-            throw new IllegalStateException("the muxer is already finished");
-        }
-        finished = true;
+            throws IOException, MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+                   InterruptedException {
+        output.finish(() -> {
+            if (finished) {
+                throw new IllegalStateException("the muxer is already finished");
+            }
+            finished = true;
+        }, () -> finished = false);
     }
 
     @Override
     public void close() {
         finished = true;
+        output.close();
     }
 }

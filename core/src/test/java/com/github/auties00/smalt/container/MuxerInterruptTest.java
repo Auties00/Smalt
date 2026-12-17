@@ -1,0 +1,197 @@
+package com.github.auties00.smalt.container;
+
+import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.container.adts.AdtsMuxer;
+import com.github.auties00.smalt.container.aiff.AiffMuxer;
+import com.github.auties00.smalt.container.caf.CafMuxer;
+import com.github.auties00.smalt.container.raw.RawMuxer;
+import com.github.auties00.smalt.container.subtitle.AssMuxer;
+import com.github.auties00.smalt.container.subtitle.AssScriptType;
+import com.github.auties00.smalt.container.subtitle.SubRipMuxer;
+import com.github.auties00.smalt.container.subtitle.TtmlMuxer;
+import com.github.auties00.smalt.container.subtitle.WebVttMuxer;
+import com.github.auties00.smalt.container.wav.WavMuxer;
+import com.github.auties00.smalt.container.wav.WavMuxerOptions;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.metadata.MediaTags;
+import com.github.auties00.smalt.metadata.StandardTag;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.InterruptedWriters;
+import com.github.auties00.smalt.testkit.io.ReaderStates;
+import com.github.auties00.smalt.track.AudioTrack;
+import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.Rational;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/**
+ * Interrupts every muxer at each call of its sink: an interrupted {@code addTrack}, {@code writePacket} or
+ * {@code finish} had no effect, so the call made again completes the file of an uninterrupted run, and another call
+ * completes the file of a run without it.
+ */
+class MuxerInterruptTest {
+    private static final Path SAMPLES = Path.of("src", "test", "resources", "samples");
+
+    /**
+     * E-AC-3 frames of one block each, of which IEC 61937 groups six.
+     */
+    private static final String EAC3_BLOCKS = "E-AC-3 frames of one block";
+
+    /**
+     * The packets a sample gives a muxer, besides the one written late.
+     */
+    private static final int PACKETS = 12;
+
+    /**
+     * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
+     */
+    private static final Set<String> PENDING = Set.of("FragmentedMp4Muxer", "MatroskaMuxer", "Mp4Muxer", "OggMuxer",
+            "PackedAudioMuxer", "TsMuxer", "WebmSegmentMuxer");
+
+    /**
+     * Muxers that only pass calls on.
+     */
+    private static final Set<String> PASSING = Set.of("FormatMuxer");
+
+    /**
+     * A muxer and what it writes.
+     *
+     * @param sample the file whose tracks and packets are written
+     * @param opener opens the muxer
+     * @param seekable whether the muxer takes a seekable sink
+     * @param stream whether the muxer takes a sink that cannot seek
+     * @param tags whether tags are written
+     * @param bulk whether {@code finish} copies media data to the sink
+     * @param caches the fields whose content no caller sees, as {@code Type.field}
+     */
+    private record Sample(String sample, InterruptedWriters.Opener<Muxer> opener, boolean seekable, boolean stream,
+                          boolean tags, boolean bulk, Set<String> caches) {
+        private Sample(String sample, InterruptedWriters.Opener<Muxer> opener) {
+            this(sample, opener, true, true, true, false, Set.of());
+        }
+
+        private Sample(String sample, InterruptedWriters.Opener<Muxer> opener, Set<String> caches) {
+            this(sample, opener, true, true, true, false, caches);
+        }
+
+        private Sample seekableOnly() {
+            return new Sample(sample, opener, true, false, tags, bulk, caches);
+        }
+
+        @Override
+        public String toString() {
+            return sample + (tags ? " with tags" : "");
+        }
+    }
+
+    static Stream<Sample> samples() {
+        var iec = WavMuxerOptions.builder().encapsulation(WavMuxerOptions.Encapsulation.IEC61937_PCM).build();
+        var rf64 = WavMuxerOptions.builder().rf64Policy(WavMuxerOptions.Rf64.ALWAYS).build();
+        return Stream.of(
+                new Sample("wav/s16.wav", WavMuxer::new),
+                new Sample("adts/aac.aac", WavMuxer::new, Set.of("WavCodedWriter.scratch")),
+                new Sample("ogg/opus.opus", WavMuxer::new, Set.of("WavCodedWriter.scratch")),
+                new Sample("mp3/vbr-xing.mp3", WavMuxer::new),
+                new Sample("wav/s16.wav", sink -> new WavMuxer(sink, rf64)).seekableOnly(),
+                new Sample("mp3/vbr-xing.mp3", sink -> new WavMuxer(sink, iec), Set.of("Iec61937Writer.out")),
+                new Sample(EAC3_BLOCKS, sink -> new WavMuxer(sink, iec), Set.of("Iec61937Writer.out")),
+                new Sample("aiff/s24.aiff", AiffMuxer::new),
+                new Sample("aiff/s24.aiff", CafMuxer::new),
+                new Sample("adts/aac.aac", CafMuxer::new).seekableOnly(),
+                new Sample("adts/aac.aac", AdtsMuxer::new),
+                new Sample("mp3/vbr-xing.mp3", RawMuxer::new),
+                new Sample("flac/flac.flac", RawMuxer::new),
+                new Sample("amr/nb.amr", RawMuxer::new),
+                new Sample("subtitle/cues.srt", SubRipMuxer::new),
+                new Sample("subtitle/cues.vtt", WebVttMuxer::new),
+                new Sample("subtitle/cues.ass", AssMuxer::new),
+                new Sample("subtitle/cues.ass", sink -> new AssMuxer(sink, AssScriptType.V4)),
+                new Sample("subtitle/cues.ttml", TtmlMuxer::new));
+    }
+
+    @ParameterizedTest(name = "{index} {0}")
+    @MethodSource("samples")
+    @DisplayName("an interrupted call has no effect: repeated, or with another one in its place")
+    void atomic(Sample sample) throws Exception {
+        var scenario = scenario(sample);
+        if (sample.seekable) {
+            InterruptedWriters.assertAtomic(sample.toString(), scenario, true);
+        }
+        if (sample.stream) {
+            InterruptedWriters.assertAtomic(sample.toString(), scenario, false);
+        }
+    }
+
+    private static InterruptedWriters.Scenario<Muxer> scenario(Sample sample) throws Exception {
+        var setup = new ArrayList<Throwing.Consumer<Muxer>>();
+        var packets = new ArrayList<Packet>();
+        if (sample.sample.equals(EAC3_BLOCKS)) {
+            var track = AudioTrack.builder().id(1).codec(Codec.EAC3).timeBase(Rational.timeBaseOf(48_000)).sampleRate(48_000)
+                    .layout(ChannelLayout.STEREO).build();
+            setup.add(muxer -> muxer.addTrack(track));
+            for (var index = 0; index < 10; index++) {
+                var frame = new byte[64];
+                frame[0] = 0x0B;
+                frame[1] = 0x77;
+                frame[3] = 31;
+                frame[4] = 2 << 1;
+                frame[5] = (byte) (16 << 3);
+                frame[6] = (byte) index;
+                packets.add(new Packet(1, frame, 256L * index, 256L * index, 256, true));
+            }
+        } else try (var source = MediaSource.of(SAMPLES.resolve(sample.sample)); var demuxer = Containers.openDemuxer(source)) {
+            for (var track : demuxer.tracks()) {
+                setup.add(muxer -> muxer.addTrack(track));
+            }
+            for (var packet = demuxer.read(); packet != null && packets.size() <= PACKETS;
+                    packet = demuxer.read()) {
+                packets.add(packet);
+            }
+        }
+        if (sample.tags) {
+            var tags = MediaTags.builder().set(StandardTag.TITLE, "title").build();
+            setup.add(muxer -> {
+                if (muxer.supportsTags()) {
+                    muxer.setTags(tags);
+                }
+            });
+        }
+        var calls = new ArrayList<Throwing.Consumer<Muxer>>();
+        for (var packet : packets) {
+            calls.add(muxer -> muxer.writePacket(packet));
+        }
+        var late = calls.removeLast();
+        return new InterruptedWriters.Scenario<>(sample.opener, setup, List.copyOf(calls), late, Muxer::finish, sample.bulk,
+                sample.caches);
+    }
+
+    @Test
+    @DisplayName("every muxer of the module is written with interrupts")
+    void complete() throws Exception {
+        var tested = new TreeSet<>(PENDING);
+        tested.addAll(PASSING);
+        for (var sample : samples().toList()) {
+            try (var muxer = sample.opener.open(MediaSink.memory())) {
+                tested.add(muxer.getClass().getSimpleName());
+            }
+        }
+        var muxers = new TreeSet<String>();
+        for (var type : ReaderStates.implementations(Muxer.class, Muxer.class)) {
+            muxers.add(type.getSimpleName());
+        }
+        assertEquals(muxers, tested, "add a sample for a new muxer, and take a muxer that was moved out of PENDING");
+    }
+}

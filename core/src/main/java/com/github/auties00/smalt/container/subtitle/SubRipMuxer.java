@@ -18,11 +18,6 @@ import com.github.auties00.smalt.track.Track;
  */
 public final class SubRipMuxer extends CueFileMuxer {
     /**
-     * The number of the next cue.
-     */
-    private long counter = 1;
-
-    /**
      * Constructs a muxer writing to a sink from its current position.
      *
      * @param output the sink; not closed by the muxer
@@ -47,7 +42,7 @@ public final class SubRipMuxer extends CueFileMuxer {
     }
 
     @Override
-    String format(SubtitleCue cue) {
-        return SubRipText.format(counter++, cue);
+    String format(long number, SubtitleCue cue) {
+        return SubRipText.format(number, cue);
     }
 }

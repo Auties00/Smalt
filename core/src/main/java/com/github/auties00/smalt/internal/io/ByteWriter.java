@@ -93,6 +93,16 @@ public final class ByteWriter {
     }
 
     /**
+     * Writes the bytes written so far to the output of a writer at its position.
+     *
+     * @param output the destination, written at its position
+     * @throws IOException if writing the sink fails
+     */
+    public void writeTo(CallOutput output) throws IOException {
+        output.write(buffer, 0, size);
+    }
+
+    /**
      * Grows the buffer to hold {@code extra} more bytes.
      *
      * @param extra the number of bytes about to be written
