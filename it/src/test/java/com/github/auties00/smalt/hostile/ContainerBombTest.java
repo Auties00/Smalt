@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
-import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -39,7 +38,6 @@ import static com.github.auties00.smalt.hostile.Hostile.be32;
 import static com.github.auties00.smalt.hostile.Hostile.indexOf;
 import static com.github.auties00.smalt.hostile.Hostile.le16;
 import static com.github.auties00.smalt.hostile.Hostile.le32;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Container and audio bombs: a stream header declaring more channels than the limit, a sample index declaring more
@@ -295,26 +293,18 @@ class ContainerBombTest {
      * for a size it only declares is not.
      */
     static void assertBounded(String what, long inputLength, Hostile.Step step) {
-        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        var before = threads.getTotalThreadAllocatedBytes();
-        var failure = new Throwable[1];
-        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
-            try {
-                step.run();
-            } catch (Throwable thrown) {
-                failure[0] = thrown;
-            }
-        }, what + " did not finish");
-        var allocated = threads.getTotalThreadAllocatedBytes() - before;
-        if (failure[0] != null && !(failure[0] instanceof MediaException)) {
-            throw new AssertionError(what + " threw " + failure[0], failure[0]);
+        var bound = MAX_ALLOCATION + 3 * inputLength;
+        var metered = Hostile.meter(what, bound, step);
+        var failure = metered.thrown();
+        if (failure != null && !(failure instanceof MediaException)) {
+            throw new AssertionError(what + " threw " + failure, failure);
         }
-        if (failure[0] instanceof MediaException media) {
+        if (failure instanceof MediaException media) {
             Hostile.assertNoHiddenFailure(what, media);
         }
-        if (allocated > MAX_ALLOCATION + 3 * inputLength) {
-            throw new AssertionError(what + " allocated " + (allocated >> 20) + " MiB"
-                    + (failure[0] != null ? " before throwing " + failure[0] : ""));
+        if (metered.allocated() > bound) {
+            throw new AssertionError(what + " allocated " + (metered.allocated() >> 20) + " MiB"
+                    + (failure != null ? " before throwing " + failure : ""));
         }
     }
 
