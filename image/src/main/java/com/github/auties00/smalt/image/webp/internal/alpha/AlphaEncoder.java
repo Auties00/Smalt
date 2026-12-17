@@ -56,8 +56,10 @@ public final class AlphaEncoder {
      * @param filterMode  {@link #FILTER_NONE}, {@link #FILTER_FAST} or {@link #FILTER_BEST}
      * @param effortLevel the encoder method, from 0 to 6
      * @return the {@code ALPH} payload
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encode(byte[] alpha, int width, int height, int quality, int filterMode, int effortLevel) {
+    public static byte[] encode(byte[] alpha, int width, int height, int quality, int filterMode, int effortLevel)
+            throws InterruptedException {
         var data = alpha.clone();
         var reduceLevels = quality < 100;
         if (reduceLevels) {
@@ -65,7 +67,7 @@ public final class AlphaEncoder {
             quantizeLevels(data, width, height, levels);
         }
         var tryMap = filterMap(data, width, height, filterMode, effortLevel);
-        var trials = new ArrayList<ParallelBands.Task<byte[], RuntimeException>>(4);
+        var trials = new ArrayList<ParallelBands.InterruptibleTask<byte[], RuntimeException>>(4);
         for (var filter = AlphaFilters.NONE; tryMap != 0; filter++, tryMap >>= 1) {
             if ((tryMap & 1) != 0) {
                 var trialFilter = filter;
@@ -73,7 +75,7 @@ public final class AlphaEncoder {
             }
         }
         byte[] best = null;
-        for (var trial : ParallelBands.invokeAll(trials)) {
+        for (var trial : ParallelBands.invokeAllInterruptibly(trials)) {
             if (best == null || trial.length < best.length) {
                 best = trial;
             }
@@ -140,8 +142,10 @@ public final class AlphaEncoder {
      * @param reduceLevels whether the plane was quantized
      * @param effortLevel  the encoder method
      * @return the {@code ALPH} payload
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static byte[] encodeWithFilter(byte[] data, int width, int height, int filter, boolean reduceLevels, int effortLevel) {
+    private static byte[] encodeWithFilter(byte[] data, int width, int height, int filter, boolean reduceLevels, int effortLevel)
+            throws InterruptedException {
         var dataSize = width * height;
         var source = data;
         if (filter != AlphaFilters.NONE) {

@@ -2,6 +2,8 @@
    zlib License; Copyright 2016 Eric Biggers, MIT License. Modified for Smalt. */
 package com.github.auties00.smalt.image.internal.zlib;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
@@ -38,6 +40,11 @@ public final class ZlibDeflater {
      * The room the input array must have after the data and the output keeps after its fill.
      */
     private static final int SLACK = 16;
+
+    /**
+     * The bytes compressed between two checks for an interrupt.
+     */
+    private static final int CHECK_INTERVAL = 1 << 16;
 
     /**
      * The number of positions the hash chains remember.
@@ -440,8 +447,9 @@ public final class ZlibDeflater {
      * @param length the number of bytes
      * @param level the level from 0 (stored) to 9 (smallest)
      * @return the stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] zlib(byte[] data, int offset, int length, int level) {
+    public static byte[] zlib(byte[] data, int offset, int length, int level) throws InterruptedException {
         return zlib(data, offset, length, level, false);
     }
 
@@ -455,8 +463,10 @@ public final class ZlibDeflater {
      * @param level the level from 0 (stored) to 9 (smallest)
      * @param filtered {@code true} to discard matches of five bytes or fewer, as zlib does for filtered data
      * @return the stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] zlib(byte[] data, int offset, int length, int level, boolean filtered) {
+    public static byte[] zlib(byte[] data, int offset, int length, int level, boolean filtered)
+            throws InterruptedException {
         var buffer = new byte[length + SLACK];
         System.arraycopy(data, offset, buffer, 0, length);
         var effective = level < 0 ? 6 : level;
@@ -494,8 +504,10 @@ public final class ZlibDeflater {
      * @param last {@code true} when this segment ends the stream
      * @return the segment
      * @throws IllegalArgumentException if the buffer lacks the spare bytes
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] segment(byte[] buffer, int dictionary, int length, int level, boolean filtered, boolean last) {
+    public static byte[] segment(byte[] buffer, int dictionary, int length, int level, boolean filtered, boolean last)
+            throws InterruptedException {
         if (buffer.length < dictionary + length + SLACK) {
             throw new IllegalArgumentException("buffer lacks spare bytes");
         }
@@ -513,8 +525,10 @@ public final class ZlibDeflater {
      * @param last whether the data ends the stream
      * @param capacity the initial output capacity
      * @return the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    private byte[] run(byte[] buffer, int start, int length, int level, boolean filtered, boolean last, int capacity) {
+    private byte[] run(byte[] buffer, int start, int length, int level, boolean filtered, boolean last, int capacity)
+            throws InterruptedException {
         in = buffer;
         out = new byte[Math.max(capacity, 256) + SLACK];
         op = 0;
@@ -626,15 +640,21 @@ public final class ZlibDeflater {
      * @param end the end of the data
      * @param level the compression level, from 1 to 3
      * @param last whether the data ends the stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void greedy(int start, int end, int level, boolean last) {
+    private void greedy(int start, int end, int level, boolean last) throws InterruptedException {
         var nice = NICE[level];
         var chainLimit = CHAIN[level];
         var maxInsert = LAZY[level];
         var blockStart = start;
         var segmentStart = start;
         var pos = start;
+        var check = start;
         while (pos < end) {
+            if (pos >= check) {
+                ParallelBands.checkStop();
+                check = pos + CHECK_INTERVAL;
+            }
             var cand = insert(pos);
             var length = 0;
             if (cand >= 0 && pos - cand <= MAX_DIST) {
@@ -674,8 +694,9 @@ public final class ZlibDeflater {
      * @param level the compression level, from 4 to 9
      * @param filtered the filtered strategy
      * @param last whether the data ends the stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void lazy(int start, int end, int level, boolean filtered, boolean last) {
+    private void lazy(int start, int end, int level, boolean filtered, boolean last) throws InterruptedException {
         var nice = NICE[level];
         var chainLimit = CHAIN[level];
         var good = GOOD[level];
@@ -686,7 +707,12 @@ public final class ZlibDeflater {
         var covered = start;
         var matchLen = 2;
         var available = false;
+        var check = start;
         while (pos < end) {
+            if (pos >= check) {
+                ParallelBands.checkStop();
+                check = pos + CHECK_INTERVAL;
+            }
             var cand = insert(pos);
             var prevLen = matchLen;
             var prevPos = matchPos;

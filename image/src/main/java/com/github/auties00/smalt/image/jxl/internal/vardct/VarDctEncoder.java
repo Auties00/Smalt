@@ -246,9 +246,10 @@ public final class VarDctEncoder {
      * @param gaborish whether the frame enables the Gaborish filter, in which case the planes are sharpened by its
      * approximate inverse first
      * @return the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VarDctEncoder fromXyb(float[][] xyb, int width, int height, float distance, int effort,
-                                        boolean gaborish) {
+                                        boolean gaborish) throws InterruptedException {
         var e = new VarDctEncoder(width, height, new int[3]);
         e.matrices = defaultMatrices();
         e.xQmScale = 3;
@@ -316,9 +317,10 @@ public final class VarDctEncoder {
      * {@code null}
      * @param effort the effort, from 1 to 10
      * @return the encoder
+     * @throws InterruptedException if the thread is interrupted
      */
     public static VarDctEncoder fromJpeg(int width, int height, int[] jpegUpsampling, boolean ycbcr,
-                                         JpegChannel[] channels, int effort) {
+                                         JpegChannel[] channels, int effort) throws InterruptedException {
         var e = new VarDctEncoder(width, height, jpegUpsampling);
         e.skipLfSmoothing = true;
         e.globalScale = 65536;
@@ -443,8 +445,9 @@ public final class VarDctEncoder {
      *
      * @param xyb the X, Y and B planes, after the Gaborish inverse
      * @param fast whether the multipliers come from the least-squares solution rather than Newton iterations
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void computeCfl(float[][] xyb, boolean fast) {
+    private void computeCfl(float[][] xyb, boolean fast) throws InterruptedException {
         var stride = bw * 8;
         var scratch = new float[2048];
         var block = new float[3][4096];
@@ -454,6 +457,7 @@ public final class VarDctEncoder {
         var b = new float[4096];
         var scale = globalScale / 65536.0f * 128.0f;
         for (var ty = 0; ty < cflHeight; ty++) {
+            ParallelBands.checkStop();
             for (var tx = 0; tx < cflWidth; tx++) {
                 var y0 = ty * 8;
                 var x0 = tx * 8;
@@ -558,7 +562,7 @@ public final class VarDctEncoder {
         return v < 0 ? -d : d;
     }
 
-    private void chooseJpegCfl(JpegChannel[] channels) {
+    private void chooseJpegCfl(JpegChannel[] channels) throws InterruptedException {
         var luma = channels[1];
         var scale = 84.0f;
         var offsetZero = 127;
@@ -572,6 +576,7 @@ public final class VarDctEncoder {
             }
             var counts = new int[257];
             for (var ty = 0; ty < cflHeight; ty++) {
+                ParallelBands.checkStop();
                 for (var tx = 0; tx < cflWidth; tx++) {
                     Arrays.fill(counts, 0);
                     var y0 = ty * 8;
@@ -722,7 +727,7 @@ public final class VarDctEncoder {
         return matrices;
     }
 
-    private static void gaborishInverse(float[] plane, int w, int h) {
+    private static void gaborishInverse(float[] plane, int w, int h) throws InterruptedException {
         var sum = 1.0 + 4 * (GABORISH[0] + GABORISH[1] + GABORISH[2] + GABORISH[4] + 2 * GABORISH[3]);
         var normalize = (float) (1.0 / Math.max(sum, 1e-5));
         var r = normalize * GABORISH[0];
@@ -732,8 +737,9 @@ public final class VarDctEncoder {
         var l = normalize * GABORISH[3];
         var src = plane.clone();
         var bands = ParallelBands.bands(h, (long) w * h * 25);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             for (var y = ParallelBands.start(band, bands, h); y < ParallelBands.start(band + 1, bands, h); y++) {
+                ParallelBands.checkStop();
                 var ym2 = mirror(y - 2, h) * w;
                 var ym1 = mirror(y - 1, h) * w;
                 var y0 = y * w;
@@ -980,14 +986,14 @@ public final class VarDctEncoder {
         Dct.dct2d(lf, 0, bwb, bwb, bhb, scratch, true);
     }
 
-    private void quantize(float[][] xyb, int effort) {
+    private void quantize(float[][] xyb, int effort) throws InterruptedException {
         var lf = new float[3][bw * bh];
         var hare = effort >= 5;
         var xMul = (float) StrictMath.pow(1.25, xQmScale - 2);
         var bMul = (float) StrictMath.pow(1.25, bQmScale - 2);
         // Varblocks never overlap, so the bands of block rows write disjoint coefficients.
         var bands = ParallelBands.bands(bh, (long) bw * bh * 64 * 3 * 16);
-        ParallelBands.run(bands, band -> quantizeRows(xyb, lf, ParallelBands.start(band, bands, bh),
+        ParallelBands.runInterruptibly(bands, band -> quantizeRows(xyb, lf, ParallelBands.start(band, bands, bh),
                 ParallelBands.start(band + 1, bands, bh), hare, xMul, bMul, new QuantScratch()));
         quantizeLf(lf);
     }
@@ -1016,7 +1022,7 @@ public final class VarDctEncoder {
     }
 
     private void quantizeRows(float[][] xyb, float[][] lf, int rowStart, int rowEnd, boolean hare, float xMul,
-                              float bMul, QuantScratch q) {
+                              float bMul, QuantScratch q) throws InterruptedException {
         var stride = bw * 8;
         var scratch = q.scratch;
         var coef = q.coef;
@@ -1026,6 +1032,7 @@ public final class VarDctEncoder {
         var thres = q.thres;
         var qv = q.qv;
         for (var by = rowStart; by < rowEnd; by++) {
+            ParallelBands.checkStop();
             for (var bx = 0; bx < bw; bx++) {
                 var type = strategy[by * bw + bx];
                 if (type < 0) {
@@ -1429,8 +1436,9 @@ public final class VarDctEncoder {
      * Tokenizes the HF coefficients of every group in one pass and builds their distributions.
      *
      * @param params the entropy coding parameters
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void tokenizeHf(EntropyEncoder.Params params) {
+    public void tokenizeHf(EntropyEncoder.Params params) throws InterruptedException {
         tokenizeHf(params, new int[]{8});
     }
 
@@ -1447,8 +1455,9 @@ public final class VarDctEncoder {
      *
      * @param params the entropy coding parameters
      * @param regions the corner size of each pass, in coefficients per block, increasing up to 8
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void tokenizeHf(EntropyEncoder.Params params, int[] regions) {
+    public void tokenizeHf(EntropyEncoder.Params params, int[] regions) throws InterruptedException {
         hfCode = new EntropyEncoder[regions.length];
         for (var p = 0; p < regions.length; p++) {
             var low = p == 0 ? 0 : regions[p - 1];
@@ -1466,7 +1475,8 @@ public final class VarDctEncoder {
                 }
             }
             var tokens = new Tokens[numGroups];
-            ParallelBands.run(numGroups, g -> {
+            ParallelBands.runInterruptibly(numGroups, g -> {
+                ParallelBands.checkStop();
                 var group = new Tokens(4096);
                 tokenizeGroup(g, group, low, high, positions);
                 tokens[g] = group;
@@ -1669,7 +1679,7 @@ public final class VarDctEncoder {
      * Writes the used orders of a pass and, when there are some, their permutations as Lehmer codes (libjxl's
      * {@code EncodeCoeffOrders} and {@code TokenizePermutation}).
      */
-    private static void writeOrders(int[][][] orders, JxlBitWriter w) {
+    private static void writeOrders(int[][][] orders, JxlBitWriter w) throws InterruptedException {
         var used = 0;
         for (var orderId = 0; orderId < 13; orderId++) {
             if (orders[orderId] != null) {
@@ -1739,8 +1749,9 @@ public final class VarDctEncoder {
      * by the caller; this writes the quantizer, the block context map and the color correlation.
      *
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writeLfGlobalVarDct(JxlBitWriter w) {
+    public void writeLfGlobalVarDct(JxlBitWriter w) throws InterruptedException {
         w.writeU32(globalScale, 1, 11, 2049, 11, 4097, 12, 8193, 16);
         w.writeU32(quantLf, 16, 0, 1, 5, 1, 8, 1, 16);
         var defaultMap = qfThresholds.length == 0 && lfThresholds[0].length == 0 && lfThresholds[1].length == 0
@@ -1798,7 +1809,9 @@ public final class VarDctEncoder {
      * @param w the output
      * @param beforeMeta writes the modular LF group data between the two parts
      */
-    public void writeLfGroup(int lfg, ModularEncoder modular, JxlBitWriter w, Runnable beforeMeta) {
+    public void writeLfGroup(int lfg, ModularEncoder modular, JxlBitWriter w,
+                             ParallelBands.InterruptibleAction<RuntimeException> beforeMeta)
+            throws InterruptedException {
         w.write(2, 0);
         modular.writeStream(lfStreams.get(lfg), w);
         beforeMeta.run();
@@ -1829,8 +1842,9 @@ public final class VarDctEncoder {
      *
      * @param modular the encoder of the frame's modular streams, for a raw quantization table
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writeHfGlobal(ModularEncoder modular, JxlBitWriter w) {
+    public void writeHfGlobal(ModularEncoder modular, JxlBitWriter w) throws InterruptedException {
         if (rawQuantTable == null) {
             w.writeBool(true);
         } else {
@@ -1855,8 +1869,9 @@ public final class VarDctEncoder {
      *
      * @param group the index of the group in the frame
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writePassGroup(int group, JxlBitWriter w) {
+    public void writePassGroup(int group, JxlBitWriter w) throws InterruptedException {
         writePassGroup(0, group, w);
     }
 
@@ -1866,8 +1881,9 @@ public final class VarDctEncoder {
      * @param pass the pass index
      * @param group the index of the group in the frame
      * @param w the output
+     * @throws InterruptedException if the thread is interrupted
      */
-    public void writePassGroup(int pass, int group, JxlBitWriter w) {
+    public void writePassGroup(int pass, int group, JxlBitWriter w) throws InterruptedException {
         hfCode[pass].writeTokens(hfTokens.get(pass).get(group), w);
     }
 

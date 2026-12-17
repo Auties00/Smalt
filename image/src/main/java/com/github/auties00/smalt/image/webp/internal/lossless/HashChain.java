@@ -169,8 +169,9 @@ final class HashChain {
      * @param xsize     the image width
      * @param ysize     the image height
      * @param lowEffort whether to skip the above/left heuristics
+     * @throws InterruptedException if the thread is interrupted
      */
-    void fill(int quality, int[] argb, int xsize, int ysize, boolean lowEffort) {
+    void fill(int quality, int[] argb, int xsize, int ysize, boolean lowEffort) throws InterruptedException {
         fill(quality, argb, xsize, ysize, lowEffort, true);
     }
 
@@ -185,8 +186,10 @@ final class HashChain {
      * @param ysize     the image height
      * @param lowEffort whether to skip the above/left heuristics
      * @param threads   whether the search may use several threads
+     * @throws InterruptedException if the thread is interrupted
      */
-    void fill(int quality, int[] argb, int xsize, int ysize, boolean lowEffort, boolean threads) {
+    void fill(int quality, int[] argb, int xsize, int ysize, boolean lowEffort, boolean threads)
+            throws InterruptedException {
         var size = xsize * ysize;
         var iterMax = maxItersForQuality(quality);
         var windowSize = windowSizeForHashChain(quality, xsize);
@@ -234,7 +237,11 @@ final class HashChain {
         var specLow = size - 1;
         var specTop = size - 1;
         var used = 0;
+        var visited = 0;
         for (var basePosition = size - 2; basePosition > 0; ) {
+            if (++visited % 4096 == 0) {
+                ParallelBands.checkStop();
+            }
             int found;
             if (parallel) {
                 if (basePosition < specLow) {
@@ -249,9 +256,12 @@ final class HashChain {
                         var count = specTop - specLow + 1;
                         var bands = ParallelBands.bands(count, (long) count * 64);
                         var table = speculative;
-                        ParallelBands.run(bands, band -> {
+                        ParallelBands.runInterruptibly(bands, band -> {
                             var end = from + ParallelBands.start(band + 1, bands, count);
                             for (var position = from + ParallelBands.start(band, bands, count); position < end; position++) {
+                                if ((position & 1023) == 0) {
+                                    ParallelBands.checkStop();
+                                }
                                 table[position] = search(argb, chain, position, size, xsize, iterMax, windowSize, lowEffort);
                             }
                         });

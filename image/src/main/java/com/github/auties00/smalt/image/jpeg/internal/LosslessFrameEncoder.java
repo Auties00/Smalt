@@ -72,9 +72,10 @@ final class LosslessFrameEncoder {
      * @param planes the planes in the frame's subsampling, or {@code null}
      * @param restartInterval the restart interval in MCUs, or 0
      * @param arithmetic whether the scans are arithmetic coded
+     * @throws InterruptedException if the thread is interrupted
      */
     LosslessFrameEncoder(FrameLayout layout, SampleRows rows, ComponentBands.Planes planes, int restartInterval,
-                         boolean arithmetic) {
+                         boolean arithmetic) throws InterruptedException {
         this.layout = layout;
         this.restartInterval = restartInterval;
         this.arithmetic = arithmetic;
@@ -96,11 +97,12 @@ final class LosslessFrameEncoder {
             minimumStride[c] = layout.bandWidth(c);
         }
         var bandCount = ParallelBands.bands(layout.imcuRows, total * SAMPLE_WORK);
-        ParallelBands.run(bandCount, band -> {
+        ParallelBands.runInterruptibly(bandCount, band -> {
             var bands = new ComponentBands(layout, rows, planes, minimumStride);
             var first = ParallelBands.start(band, bandCount, layout.imcuRows);
             var last = ParallelBands.start(band + 1, bandCount, layout.imcuRows);
             for (var imcu = first; imcu < last; imcu++) {
+                ParallelBands.checkStop();
                 bands.fill(imcu);
                 for (var c = 0; c < count; c++) {
                     var source = bands.bands[c];

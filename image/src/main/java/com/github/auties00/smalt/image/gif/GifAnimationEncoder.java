@@ -150,9 +150,10 @@ public final class GifAnimationEncoder {
      * @throws MediaException.Unsupported if lossless coding is requested and the frame cannot
      * be coded exactly
      * @throws MediaException.CapacityExceeded if the file would exceed what GIF can represent
+     * @throws InterruptedException if the thread is interrupted
      */
     public void addFrame(RgbaPicture frame, int delayCentiseconds) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             Objects.requireNonNull(frame, "frame");
             if (finished) {
@@ -214,7 +215,8 @@ public final class GifAnimationEncoder {
     public void finish(MediaSink sink) throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded,
             InterruptedException {
         Objects.requireNonNull(sink, "sink");
-        sink.write(finish());
+        sink.write(complete());
+        finished = true;
     }
 
     /**
@@ -228,6 +230,21 @@ public final class GifAnimationEncoder {
      * @throws InterruptedException if the thread is interrupted
      */
     public byte[] finish() throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
+        var file = complete();
+        finished = true;
+        return file;
+    }
+
+    /**
+     * Codes the datastream of the frames added so far, which the encoder keeps.
+     *
+     * @return the datastream
+     * @throws MediaException.Unsupported if lossless coding is requested and the last frame cannot be coded exactly
+     * @throws MediaException.CapacityExceeded if the datastream would exceed the largest Java array
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private byte[] complete() throws MediaException.Unsupported, MediaException.CapacityExceeded,
+            InterruptedException {
         try (var _ = ParallelBands.operation(operation)) {
             if (finished) {
                 throw new IllegalStateException("the animation is finished");
@@ -235,7 +252,6 @@ public final class GifAnimationEncoder {
             if (!hasFrames) {
                 throw new IllegalStateException("no frame was added");
             }
-            finished = true;
             return core.finish();
         }
     }

@@ -488,9 +488,10 @@ public final class JxlEncoder {
      * @param picture the picture to encode
      * @param options the settings
      * @return the codestream
+     * @throws InterruptedException if the thread is interrupted
      */
     static byte[] codestream(Picture picture, JxlEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var lossless = isLossless(picture, options);
         if (lossless && !options.splines().isEmpty()) {
             throw new IllegalArgumentException("splines need lossy coding");
@@ -521,7 +522,7 @@ public final class JxlEncoder {
      */
     private static JxlImageEncoder.Source previewSource(Picture preview, JxlEncoderOptions options, boolean lossless,
                                                         JxlImageEncoder.Source image)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var source = source(preview, options, lossless, image.color().size() == 1);
         if (!source.depth().floatSample() && !image.depth().floatSample()) {
             source = PictureSource.withBitDepth(source, image.depth().bitsPerSample());
@@ -553,8 +554,10 @@ public final class JxlEncoder {
      * @param options the settings
      * @return the source at the coded depth
      * @throws IllegalArgumentException if the options set a depth for floating-point samples
+     * @throws InterruptedException if the thread is interrupted
      */
-    static JxlImageEncoder.Source depth(JxlImageEncoder.Source source, JxlEncoderOptions options) {
+    static JxlImageEncoder.Source depth(JxlImageEncoder.Source source, JxlEncoderOptions options)
+            throws InterruptedException {
         return options.bitDepth() == 0 ? source : PictureSource.withBitDepth(source, options.bitDepth());
     }
 
@@ -638,10 +641,11 @@ public final class JxlEncoder {
      * @param lossless whether the color channels are coded losslessly
      * @param allowGray whether an RGBA picture of gray samples may be coded as gray
      * @return the source
+     * @throws InterruptedException if the thread is interrupted
      */
     static JxlImageEncoder.Source source(Picture picture, JxlEncoderOptions options, boolean lossless,
                                          boolean allowGray) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
+            MediaException.CapacityExceeded, InterruptedException {
         var profile = options.colorProfile().orElse(null);
         var hdr = profile != null ? hdrEncoding(profile) : null;
         var source = PictureSource.of(picture, hdr != null ? null : profile, options.orientation().exifCode(),
@@ -657,9 +661,10 @@ public final class JxlEncoder {
      * @param options the settings
      * @param lossless whether the color channels are coded losslessly
      * @return the samples to code
+     * @throws InterruptedException if the thread is interrupted
      */
     static JxlImageEncoder.Source coded(JxlImageEncoder.Source source, JxlEncoderOptions options, boolean lossless)
-            throws MediaException.Unsupported, MediaException.LimitExceeded {
+            throws MediaException.Unsupported, MediaException.LimitExceeded, InterruptedException {
         if (lossless || source.icc() == null) {
             return source;
         }

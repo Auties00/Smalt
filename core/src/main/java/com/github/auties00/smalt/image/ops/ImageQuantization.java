@@ -12,6 +12,7 @@ import com.github.auties00.smalt.internal.quantize.NeuQuant;
 import com.github.auties00.smalt.internal.quantize.Palette;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import java.util.Objects;
 
 /**
@@ -67,7 +68,7 @@ public final class ImageQuantization {
             Objects.requireNonNull(options, "options");
             var rgba = picture instanceof Yuv16Picture yuv && YcgcoR.applies(yuv.color().matrix())
                     ? ImageOps.toRgba(yuv) : ImageOps.toRgba(ImageOps.toEightBit(picture));
-            return quantize(rgba, options);
+            return Uninterruptible.call(() -> quantize(rgba, options));
         }
     }
 
@@ -77,9 +78,11 @@ public final class ImageQuantization {
      * @param rgba the picture to quantize, 8-bit
      * @param options the palette size, algorithm and dithering
      * @return the quantized image
+     * @throws MediaException.CapacityExceeded if the image does not fit one Java array
+     * @throws InterruptedException if the thread is interrupted
      */
     private static QuantizedImage quantize(RgbaPicture rgba, QuantizeOptions options)
-            throws MediaException.CapacityExceeded {
+            throws MediaException.CapacityExceeded, InterruptedException {
         var width = rgba.width();
         var height = rgba.height();
         var count = (long) width * height;

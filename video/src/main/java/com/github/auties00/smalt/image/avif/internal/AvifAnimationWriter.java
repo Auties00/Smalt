@@ -13,6 +13,7 @@ import com.github.auties00.smalt.internal.heif.HeifTrackWriter;
 import com.github.auties00.smalt.internal.heif.HeifWriter;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.video.VideoFrame;
@@ -165,27 +166,47 @@ public final class AvifAnimationWriter implements AnimationWriter {
         }
         var image = EncodeImage.of("avif", picture, options.chromaFormat().orElse(null), options.bitDepth().orElse(0),
                 options.color(), options.isLossless(), options.premultipliedAlpha());
-        if (first == null) {
-            first = image;
-            if (options.interFrames() && !options.isLossless() && image.format() == ChromaFormat.YUV420
-                    && image.bitDepth() == 8) {
-                video = new Av1Encoder(width, height, videoOptions(image, durationMicros));
-            }
-        }
-        if (video != null) {
-            video.encode(new VideoFrame(yuv(image), pts, durationMicros, false));
-            colorPackets();
-            pts += durationMicros;
+        // the color sequence takes the frame last, since it cannot give it back once it did
+        var codedAlpha = image.alpha() == null ? null
+                : AvifStillEncoder.code(image.alphaImage(), options.alphaQuality(), options, true);
+        if (first == null ? options.interFrames() && !options.isLossless() && image.format() == ChromaFormat.YUV420
+                && image.bitDepth() == 8 : video != null) {
+            encodeVideo(image, durationMicros);
         } else {
             color.add(AvifStillEncoder.code(image, options.quality(), options, true));
         }
-        if (image.alpha() != null) {
-            transparent = true;
-            alpha.add(AvifStillEncoder.code(image.alphaImage(), options.alphaQuality(), options, true));
-        } else {
-            alpha.add(null);
+        if (first == null) {
+            first = image;
         }
+        transparent |= codedAlpha != null;
+        alpha.add(codedAlpha);
         durations.add(durationMicros);
+    }
+
+    /**
+     * Codes a frame of the color sequence; a call that fails leaves the sequence as it was.
+     *
+     * @param image the frame
+     * @param durationMicros the display time in microseconds
+     * @throws MediaException.LimitExceeded if the frame exceeds the limits of the options
+     * @throws MediaException.CapacityExceeded if the coded frame exceeds what AV1 can represent
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void encodeVideo(EncodeImage image, long durationMicros) throws MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        var encoder = video != null ? video : new Av1Encoder(width, height, videoOptions(image, durationMicros));
+        var taken = false;
+        try {
+            encoder.encode(new VideoFrame(yuv(image), pts, durationMicros, false));
+            taken = true;
+        } finally {
+            if (!taken && video == null) {
+                encoder.close();
+            }
+        }
+        video = encoder;
+        pts += durationMicros;
+        Uninterruptible.attempt(this::colorPackets);
     }
 
     /**
@@ -265,9 +286,8 @@ public final class AvifAnimationWriter implements AnimationWriter {
     public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         if (done) {
-            return;
+            throw new IllegalStateException("the writer is finished");
         }
-        done = true;
         if (video != null) {
             video.finish();
             colorPackets();
@@ -275,12 +295,13 @@ public final class AvifAnimationWriter implements AnimationWriter {
             var profile = (config[1] & 0xFF) >> 5;
             var level = config[1] & 0x1F;
             color.replaceAll(c -> new AvifStillEncoder.Coded(c.data(), config, profile, level));
-            video.close();
         }
         if (color.isEmpty()) {
             throw new IllegalStateException("an animation needs at least one frame");
         }
-        sink.write(build());
+        var file = build();
+        close();
+        sink.write(file);
     }
 
     /**

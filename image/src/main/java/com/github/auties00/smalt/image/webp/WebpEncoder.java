@@ -150,9 +150,10 @@ public final class WebpEncoder {
      * @param picture the picture to encode
      * @param options the settings
      * @return the file
+     * @throws InterruptedException if the thread is interrupted
      */
     private static byte[] encodeLossless(Picture picture, WebpEncoderOptions options, byte[] icc)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         var width = picture.width();
         var height = picture.height();
         int[] argb;
@@ -347,8 +348,10 @@ public final class WebpEncoder {
      * @param options the settings
      * @param limits the bounds of the conversion's allocations
      * @return the prepared picture
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits) {
+    private static YuvPicture prepareLossyRgba(RgbaPicture rgba, WebpEncoderOptions options, MediaLimits limits)
+            throws InterruptedException {
         try {
             return FrameEncoder.prepareLossy(rgba.pixels(), rgba.stride(), rgba.width(), rgba.height(),
                     rgba.hasAlpha(), options.exact(), options.sharpYuv(), ditheringAmplitude(options), limits);

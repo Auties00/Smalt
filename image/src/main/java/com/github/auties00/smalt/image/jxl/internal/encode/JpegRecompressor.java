@@ -57,9 +57,10 @@ public final class JpegRecompressor {
      * @throws MediaException.Malformed if the JPEG file is invalid
      * @throws MediaException.Unsupported.Feature if the JPEG file uses a process JPEG XL cannot hold
      * @throws MediaException.LimitExceeded if the image exceeds the limits
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] recompress(byte[] jpeg, int effort, com.github.auties00.smalt.MediaLimits limits)
-            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+            throws MediaException.Malformed, MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var reader = JpegReader.read(jpeg, limits);
         checkQuantTables(reader);
         var jbrd = new JbrdWriter(reader);

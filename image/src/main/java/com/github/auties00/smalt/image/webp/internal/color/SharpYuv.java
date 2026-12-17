@@ -116,9 +116,10 @@ public final class SharpYuv {
      * @param considerAlpha whether the alpha channel is meaningful
      * @param limits the resource bounds
      * @return the picture, tagged {@link ColorInfo#BT601_LIMITED}
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture fromRgba(byte[] rgba, int stride, int width, int height, boolean considerAlpha,
-                                      MediaLimits limits) throws MediaException.LimitExceeded {
+                                      MediaLimits limits) throws MediaException.LimitExceeded, InterruptedException {
         if (width < MIN_DIMENSION || height < MIN_DIMENSION) {
             return YuvConverter.fromRgba(rgba, stride, width, height, considerAlpha, limits);
         }
@@ -135,11 +136,12 @@ public final class SharpYuv {
         var targetUv = new short[3 * uvW * uvH];
         var pairs = uvH;
         var bands = ParallelBands.bands(pairs, (long) w * h * 16);
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var src1 = new short[3 * w];
             var src2 = new short[3 * w];
             for (var pair = ParallelBands.start(band, bands, pairs); pair < ParallelBands.start(band + 1, bands,
                     pairs); pair++) {
+                ParallelBands.checkStop();
                 var j = 2 * pair;
                 importRow(rgba, j * stride, width, w, src1);
                 if (j + 1 < height) {
@@ -160,9 +162,10 @@ public final class SharpYuv {
         var u = new byte[uvW * uvH];
         var v = new byte[uvW * uvH];
         var rows = ParallelBands.bands(height, (long) width * height * 4);
-        ParallelBands.run(rows, band -> {
+        ParallelBands.runInterruptibly(rows, band -> {
             for (var j = ParallelBands.start(band, rows, height); j < ParallelBands.start(band + 1, rows, height);
                  j++) {
+                ParallelBands.checkStop();
                 var yRow = j * w;
                 var uvRow = 3 * uvW * (j >> 1);
                 for (var i = 0; i < width; i++) {

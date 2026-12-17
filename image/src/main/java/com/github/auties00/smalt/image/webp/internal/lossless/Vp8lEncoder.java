@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.image.webp.internal.lossless;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -163,8 +165,10 @@ public final class Vp8lEncoder {
      * @param method   the method, from 0 to 6
      * @param exact    whether transparent pixels keep their color
      * @return the payload
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encodeImage(int[] argb, int width, int height, int quality, int method, boolean exact) {
+    public static byte[] encodeImage(int[] argb, int width, int height, int quality, int method, boolean exact)
+            throws InterruptedException {
         return encodeImage(argb, width, height, quality, method, exact, 100);
     }
 
@@ -179,9 +183,10 @@ public final class Vp8lEncoder {
      * @param exact whether transparent pixels keep their color
      * @param nearLossless the near-lossless level, from 0 to 100, where 100 is lossless
      * @return the payload
+     * @throws InterruptedException if the thread is interrupted
      */
     public static byte[] encodeImage(int[] argb, int width, int height, int quality, int method, boolean exact,
-                                     int nearLossless) {
+                                     int nearLossless) throws InterruptedException {
         var bw = new Vp8lBitWriter(width * height / 2 + 64);
         bw.putBits(width - 1, 14);
         bw.putBits(height - 1, 14);
@@ -212,8 +217,10 @@ public final class Vp8lEncoder {
      * @param method   the method, from 0 to 6
      * @param exact    whether transparent pixels keep their color
      * @return the stream
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encodeStream(int[] argb, int width, int height, int quality, int method, boolean exact) {
+    public static byte[] encodeStream(int[] argb, int width, int height, int quality, int method, boolean exact)
+            throws InterruptedException {
         var bw = new Vp8lBitWriter(width * height / 4 + 64);
         new Vp8lEncoder(quality, method, exact, 100).encodeStream(argb, width, height, bw);
         return bw.toByteArray();
@@ -238,8 +245,9 @@ public final class Vp8lEncoder {
      * @param width   the image width in pixels
      * @param height  the image height in pixels
      * @param bw      the writer, receiving the stream after its current content
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void encodeStream(int[] picture, int width, int height, Vp8lBitWriter bw) {
+    private void encodeStream(int[] picture, int width, int height, Vp8lBitWriter bw) throws InterruptedException {
         var paletteSorted = new int[Palette.MAX_PALETTE_SIZE];
         var paletteSize = Palette.colorPalette(picture, width, height, paletteSorted);
         var usePalette = paletteSize <= Palette.MAX_PALETTE_SIZE;
@@ -261,6 +269,7 @@ public final class Vp8lEncoder {
         var palette = new int[Palette.MAX_PALETTE_SIZE];
         int[] nearLosslessImage = null;
         for (var config : configs) {
+            ParallelBands.checkStop();
             var entropyIdx = config.entropyIdx();
             var useThisPalette = entropyIdx == PALETTE || entropyIdx == PALETTE_AND_SPATIAL;
             var useSubtractGreen = entropyIdx == SUB_GREEN || entropyIdx == SPATIAL_SUB_GREEN;
@@ -374,9 +383,10 @@ public final class Vp8lEncoder {
      * @param redAndBlueAlwaysZero the destination of whether the chosen mode's red and blue
      *                             residuals are all zero
      * @return the configurations
+     * @throws InterruptedException if the thread is interrupted
      */
     private List<CrunchConfig> analyze(int[] argb, int width, int height, boolean usePalette, int paletteSize,
-                                       int transformBits, boolean[] redAndBlueAlwaysZero) {
+                                       int transformBits, boolean[] redAndBlueAlwaysZero) throws InterruptedException {
         var configs = new ArrayList<CrunchConfig>();
         int nLz77s;
         var doNoCache = false;
@@ -441,9 +451,10 @@ public final class Vp8lEncoder {
      * @param redAndBlueAlwaysZero the destination of whether the best mode's red and blue values
      *                             are all zero
      * @return the best entropy mode
+     * @throws InterruptedException if the thread is interrupted
      */
     private static int analyzeEntropy(int[] argb, int width, int height, boolean usePalette, int paletteSize,
-                                      int transformBits, boolean[] redAndBlueAlwaysZero) {
+                                      int transformBits, boolean[] redAndBlueAlwaysZero) throws InterruptedException {
         if (usePalette && paletteSize <= 16) {
             redAndBlueAlwaysZero[0] = true;
             return PALETTE;
@@ -451,6 +462,7 @@ public final class Vp8lEncoder {
         var histo = new int[13 * 256];
         var pixPrev = argb[0];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             for (var x = 0; x < width; x++) {
                 var pix = argb[row + x];
@@ -522,8 +534,9 @@ public final class Vp8lEncoder {
      * @param bw          the writer
      * @param palette     the ordered palette
      * @param paletteSize the palette size
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void encodePalette(Vp8lBitWriter bw, int[] palette, int paletteSize) {
+    private void encodePalette(Vp8lBitWriter bw, int[] palette, int paletteSize) throws InterruptedException {
         var encodedSize = palette[paletteSize - 1] == 0 && paletteSize > 17 ? paletteSize - 1 : paletteSize;
         bw.putBits(1, 1);
         bw.putBits(3, 2);
@@ -547,9 +560,10 @@ public final class Vp8lEncoder {
      * @param width   the sub-image width
      * @param height  the sub-image height
      * @param quality the quality, from 0 to 100, which sets the hash chain search effort
+     * @throws InterruptedException if the thread is interrupted
      */
     private void encodeImageNoHuffman(Vp8lBitWriter bw, int[] argb, HashChain chain, BackwardRefs[] refs,
-                                      int width, int height, int quality) {
+                                      int width, int height, int quality) throws InterruptedException {
         chain.fill(quality, argb, width, height, lowEffort);
         BackwardReferences.getBackwardReferences(width, height, argb, quality, false,
                 BackwardReferences.LZ77_STANDARD | BackwardReferences.LZ77_RLE, 0, false, chain, refs, stats);
@@ -575,9 +589,10 @@ public final class Vp8lEncoder {
      * @param config        the configuration
      * @param cacheBits     the color cache bound set by the palette, or {@code 0}
      * @param histogramBits the entropy-image tile size in bits
+     * @throws InterruptedException if the thread is interrupted
      */
     private void encodeImageInternal(Vp8lBitWriter bw, int[] argb, int width, int height, CrunchConfig config,
-                                     int cacheBits, int histogramBits) {
+                                     int cacheBits, int histogramBits) throws InterruptedException {
         var xysize = Vp8lDecoder.subSampleSize(width, histogramBits) * Vp8lDecoder.subSampleSize(height, histogramBits);
         var histogramArgb = new int[xysize];
         var chainHistogram = new HashChain(xysize);
@@ -593,6 +608,7 @@ public final class Vp8lEncoder {
             var cacheBitsBest = BackwardReferences.getBackwardReferences(width, height, argb, quality, lowEffort, lz77,
                     cacheBitsInit, config.doNoCache(), hashChain, refs, stats);
             for (var iCache = 0; iCache < (config.doNoCache() ? 2 : 1); iCache++) {
+                ParallelBands.checkStop();
                 var cacheBitsTmp = iCache == 0 ? cacheBitsBest : 0;
                 if (iCache == 1 && cacheBitsBest == 0) {
                     break;
@@ -802,9 +818,11 @@ public final class Vp8lEncoder {
      * @param refs          the symbols
      * @param symbols       the entropy image (group index in bits 8-23)
      * @param codes         the prefix codes, five per group
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void storeImageToBitMask(Vp8lBitWriter bw, int width, int histoBits, BackwardRefs refs, int[] symbols,
-                                            HuffmanEncoder.Code[] codes) {
+                                            HuffmanEncoder.Code[] codes)
+            throws InterruptedException {
         var histoXSize = histoBits != 0 ? Vp8lDecoder.subSampleSize(width, histoBits) : 1;
         var tileMask = histoBits == 0 ? 0 : -(1 << histoBits);
         var x = 0;
@@ -814,6 +832,9 @@ public final class Vp8lEncoder {
         var group = 5 * ((symbols[0] >>> 8) & 0xFFFF);
         var data = refs.data;
         for (var r = 0; r < refs.size; r++) {
+            if ((r & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var v = data[r];
             if (tileX != (x & tileMask) || tileY != (y & tileMask)) {
                 tileX = x & tileMask;

@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.ImageQuantization;
 import com.github.auties00.smalt.image.ops.QuantizeOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -140,15 +141,16 @@ public final class BmpEncoder {
      * @param picture the pixels to encode
      * @param options the encoding settings
      * @return the writer
+     * @throws InterruptedException if the thread is interrupted
      */
     private static Writer writer(Picture picture, BmpEncoderOptions options)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(options, "options");
         var rgba = ImageOps.toRgba(picture);
         var requested = options.headerVersion().orElse(null);
-        var format = options.pixelFormat().orElseGet(() -> choose(rgba, options.isRunLength(),
-                requested != HeaderVersion.INFO));
+        var format = options.pixelFormat().isPresent() ? options.pixelFormat().get()
+                : choose(rgba, options.isRunLength(), requested != HeaderVersion.INFO);
         var version = requested != null ? requested : format == PixelFormat.ARGB_8888
                 || options.colorProfile().isPresent() ? HeaderVersion.V5 : HeaderVersion.INFO;
         return new Writer(rgba, format, version, options);
@@ -161,8 +163,10 @@ public final class BmpEncoder {
      * @param runLength whether the indices are run-length encoded
      * @param alpha whether the header can hold an alpha mask
      * @return the smallest lossless layout
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static PixelFormat choose(RgbaPicture picture, boolean runLength, boolean alpha) {
+    private static PixelFormat choose(RgbaPicture picture, boolean runLength, boolean alpha)
+            throws InterruptedException {
         if (!runLength && alpha && hasTranslucency(picture)) {
             return PixelFormat.ARGB_8888;
         }
@@ -183,13 +187,15 @@ public final class BmpEncoder {
      * {@return whether a picture has alpha and some pixel is not opaque}
      *
      * @param picture the 8-bit picture to inspect
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static boolean hasTranslucency(RgbaPicture picture) {
+    private static boolean hasTranslucency(RgbaPicture picture) throws InterruptedException {
         if (!picture.hasAlpha()) {
             return false;
         }
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var at = y * picture.stride() + 3;
             for (var x = 0; x < picture.width(); x++, at += 4) {
                 if (pixels[at] != (byte) 0xFF) {
@@ -206,13 +212,15 @@ public final class BmpEncoder {
      * @param picture the 8-bit picture to inspect
      * @param bound the count at which counting stops
      * @return the number of colors, at most {@code bound}
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static int countColors(RgbaPicture picture, int bound) {
+    private static int countColors(RgbaPicture picture, int bound) throws InterruptedException {
         var table = new int[1024];
         Arrays.fill(table, -1);
         var count = 0;
         var pixels = picture.pixels();
         for (var y = 0; y < picture.height(); y++) {
+            ParallelBands.checkStop();
             var at = y * picture.stride();
             for (var x = 0; x < picture.width(); x++, at += 4) {
                 var color = (pixels[at] & 0xFF) << 16 | (pixels[at + 1] & 0xFF) << 8 | (pixels[at + 2] & 0xFF);

@@ -118,7 +118,7 @@ class YuvConverterTest {
 
     @Test
     @DisplayName("treats RGBA without meaningful alpha as opaque")
-    void ignoresAlpha() throws MediaException.LimitExceeded {
+    void ignoresAlpha() throws MediaException.LimitExceeded, InterruptedException {
         var rgba = harnessInput(20, 10, 9);
         var picture = YuvConverter.fromRgba(rgba, 80, 20, 10, false, MediaLimits.DEFAULT);
         assertNull(picture.alpha());

@@ -45,8 +45,10 @@ final class QuantizedTrees {
      * @param streams the non-empty streams of the range
      * @param settings the settings of the range
      * @return the tree
+     * @throws InterruptedException if the thread is interrupted
      */
-    static ModularEncoder.Tree build(List<ModularEncoder.Stream> streams, ModularEncoder.TreeSettings settings) {
+    static ModularEncoder.Tree build(List<ModularEncoder.Stream> streams, ModularEncoder.TreeSettings settings)
+            throws InterruptedException {
         var items = new ArrayList<Item>();
         for (var stream : streams) {
             for (var i = 0; i < stream.codedCount(); i++) {
@@ -59,7 +61,8 @@ final class QuantizedTrees {
         return split(items, settings);
     }
 
-    private static ModularEncoder.Tree split(List<Item> items, ModularEncoder.TreeSettings settings) {
+    private static ModularEncoder.Tree split(List<Item> items, ModularEncoder.TreeSettings settings)
+            throws InterruptedException {
         var first = items.getFirst().multiplier();
         var uniform = true;
         for (var item : items) {
@@ -127,7 +130,8 @@ final class QuantizedTrees {
     /**
      * Learns the subtree of channels sharing one step.
      */
-    private static ModularEncoder.Tree learn(List<Item> items, int multiplier, ModularEncoder.TreeSettings settings) {
+    private static ModularEncoder.Tree learn(List<Item> items, int multiplier, ModularEncoder.TreeSettings settings)
+            throws InterruptedException {
         var predictors = settings.predictors();
         var properties = new ArrayList<Integer>();
         for (var p : settings.properties()) {

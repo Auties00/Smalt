@@ -13,12 +13,14 @@ import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifTrackWriter;
 import com.github.auties00.smalt.internal.heif.HeifWriter;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -116,6 +118,11 @@ public final class HeicAnimationWriter implements AnimationWriter {
     private Yuv16Picture opaque;
 
     /**
+     * The alpha planes whose frames the color sequence took and the alpha sequence did not yet.
+     */
+    private final ArrayDeque<VideoFrame> alphaFrames = new ArrayDeque<>();
+
+    /**
      * The color description of the frames.
      */
     private ColorInfo frameColor;
@@ -185,27 +192,55 @@ public final class HeicAnimationWriter implements AnimationWriter {
                     + " us, the longest the 32-bit durations of its tracks store");
         }
         var image = HeicStillEncoder.prepare(picture, frameOptions);
-        if (frameColor == null) {
-            frameColor = image.color();
-        }
-        color.encode(new VideoFrame(HeicStillEncoder.picture(image, false), pts, durationMicros, false));
-        takePackets(color, colorPackets);
+        encodeAlpha();
+        var sequence = alpha;
         if (image.alpha() != null && alpha == null) {
-            alpha = HeicCoding.sequence(width, height, depth, format, options.alphaQuality(),
+            sequence = HeicCoding.sequence(width, height, depth, format, options.alphaQuality(),
                     HeicStillEncoder.alphaColor(), options);
+        }
+        var taken = false;
+        try {
+            color.encode(new VideoFrame(HeicStillEncoder.picture(image, false), pts, durationMicros, false));
+            taken = true;
+        } finally {
+            if (!taken && alpha == null && sequence != null) {
+                sequence.close();
+            }
+        }
+        if (alpha == null && sequence != null) {
+            alpha = sequence;
             for (var i = 0; i < times.size(); i++) {
-                alpha.encode(new VideoFrame(opaque(), times.get(i), durations.get(i), false));
-                takePackets(alpha, alphaPackets);
+                alphaFrames.add(new VideoFrame(opaque(), times.get(i), durations.get(i), false));
             }
         }
         if (alpha != null) {
             var plane = image.alpha() != null ? HeicStillEncoder.picture(image, true) : opaque();
-            alpha.encode(new VideoFrame(plane, pts, durationMicros, false));
-            takePackets(alpha, alphaPackets);
+            alphaFrames.add(new VideoFrame(plane, pts, durationMicros, false));
+        }
+        if (frameColor == null) {
+            frameColor = image.color();
         }
         times.add(pts);
         durations.add(durationMicros);
         pts += durationMicros;
+        // the color sequence took the frame, so an interrupt from here on leaves the rest to the next call
+        Uninterruptible.attempt(() -> {
+            takePackets(color, colorPackets);
+            encodeAlpha();
+        });
+    }
+
+    /**
+     * Codes the alpha planes that wait; an interrupt leaves the ones not coded for the next call.
+     *
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private void encodeAlpha() throws InterruptedException {
+        while (!alphaFrames.isEmpty()) {
+            alpha.encode(alphaFrames.getFirst());
+            alphaFrames.removeFirst();
+            takePackets(alpha, alphaPackets);
+        }
     }
 
     /**
@@ -242,21 +277,19 @@ public final class HeicAnimationWriter implements AnimationWriter {
         if (times.isEmpty()) {
             throw new IllegalStateException("an animation needs at least one frame");
         }
-        done = true;
+        encodeAlpha();
         color.finish();
         takePackets(color, colorPackets);
         var colorConfig = color.codecConfig().orElseThrow();
-        color.close();
-        color = null;
         byte[] alphaConfig = null;
         if (alpha != null) {
             alpha.finish();
             takePackets(alpha, alphaPackets);
             alphaConfig = alpha.codecConfig().orElseThrow();
-            alpha.close();
-            alpha = null;
         }
-        sink.write(build(colorConfig, alphaConfig));
+        var file = build(colorConfig, alphaConfig);
+        close();
+        sink.write(file);
     }
 
     /**
@@ -411,6 +444,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
     @Override
     public void close() {
         done = true;
+        alphaFrames.clear();
         if (color != null) {
             color.close();
             color = null;

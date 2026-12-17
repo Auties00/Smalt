@@ -5,6 +5,7 @@ package com.github.auties00.smalt.image.jxl.internal.encode;
 
 import com.github.auties00.smalt.image.jxl.internal.modular.ModularChannel;
 import com.github.auties00.smalt.image.jxl.internal.modular.ModularEncoder;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 
 /**
  * Quantizes the squeezed channels of a lossy modular image, and converts XYB planes to the integer channels a
@@ -50,13 +51,15 @@ final class SqueezeQuantizer {
      * @param width the frame width
      * @param height the frame height
      * @return the Y, X and B minus Y samples, scaled by the inverse of {@link #XYB_DEQUANT} over 128
+     * @throws InterruptedException if the thread is interrupted
      */
-    static int[][] xybChannels(float[][] xyb, int stride, int width, int height) {
+    static int[][] xybChannels(float[][] xyb, int stride, int width, int height) throws InterruptedException {
         var out = new int[3][width * height];
         var fx = 128.0f / XYB_DEQUANT[0];
         var fy = 128.0f / XYB_DEQUANT[1];
         var fb = 128.0f / XYB_DEQUANT[2];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             for (var x = 0; x < width; x++) {
                 var i = y * stride + x;
                 var o = y * width + x;
@@ -82,9 +85,10 @@ final class SqueezeQuantizer {
      * 3
      * @param distance the distance of each source channel, 0 for a lossless one
      * @param maxValue the largest sample value of each source channel that is not XYB
+     * @throws InterruptedException if the thread is interrupted
      */
     static void quantize(ModularEncoder.Stream stream, int[] origin, int xybChannels, float[] distance,
-                         int[] maxValue) {
+                         int[] maxValue) throws InterruptedException {
         var channels = stream.channels();
         for (var i = stream.nbMeta(); i < channels.size(); i++) {
             var source = origin[i];
@@ -111,9 +115,12 @@ final class SqueezeQuantizer {
         }
     }
 
-    private static void quantize(ModularChannel channel, int q) {
+    private static void quantize(ModularChannel channel, int q) throws InterruptedException {
         var data = channel.data;
         for (var i = 0; i < data.length; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var v = data[i];
             data[i] = v < 0 ? -((-v + q / 2) / q) * q : ((v + q / 2) / q) * q;
         }

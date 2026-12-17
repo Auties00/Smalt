@@ -43,7 +43,7 @@ class HashChainTest {
     @ParameterizedTest(name = "kind {0}")
     @ValueSource(ints = {0, 1, 2, 3})
     @DisplayName("sequential and speculative searches agree")
-    void sameTable(int kind) {
+    void sameTable(int kind) throws Exception {
         try (var _ = ParallelBands.operation()) {
             var width = 700;
             var height = 400;

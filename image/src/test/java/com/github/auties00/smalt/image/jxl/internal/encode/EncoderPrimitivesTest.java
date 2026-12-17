@@ -110,7 +110,7 @@ class EncoderPrimitivesTest {
     @MethodSource("streams")
     @DisplayName("the entropy coder writes streams the entropy decoder reads back")
     void entropy(int contexts, int count, int range, boolean prefix, EntropyEncoder.Params params)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         var random = new Random(contexts * 31L + count);
         var first = new Tokens();
         var second = new Tokens();
@@ -130,7 +130,7 @@ class EncoderPrimitivesTest {
      * modular channel of that width does; returns the size of the coded streams in bytes.
      */
     static int roundTrip(List<Tokens> streams, int contexts, EntropyEncoder.Params params)
-            throws MediaException.Malformed {
+            throws MediaException.Malformed, InterruptedException {
         var code = EntropyEncoder.build(streams, contexts, params);
         var w = new JxlBitWriter();
         code.writeHeader(w);
@@ -155,7 +155,7 @@ class EncoderPrimitivesTest {
     @ParameterizedTest(name = "prefix {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("the entropy coder codes runs as LZ77 copies the entropy decoder expands")
-    void runs(boolean prefix) throws MediaException.Malformed {
+    void runs(boolean prefix) throws MediaException.Malformed, InterruptedException {
         var random = new Random(9);
         var streams = new ArrayList<Tokens>();
         for (var s = 0; s < 3; s++) {
@@ -266,7 +266,7 @@ class EncoderPrimitivesTest {
 
     @Test
     @DisplayName("the ICC writer writes profiles the ICC reader reads back")
-    void icc() throws MediaException.Malformed, MediaException.LimitExceeded {
+    void icc() throws MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
         for (var profile : List.of(com.github.auties00.smalt.image.color.ColorProfile.displayP3().toByteArray(),
                 com.github.auties00.smalt.image.color.ColorProfile.adobeRgb().toByteArray(), new byte[100])) {
             var w = new JxlBitWriter();

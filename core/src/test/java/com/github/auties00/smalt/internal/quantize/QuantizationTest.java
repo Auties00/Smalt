@@ -135,7 +135,7 @@ class QuantizationTest {
     class Palettes {
         @Test
         @DisplayName("exact colors are collected in first-seen order up to the limit")
-        void exact() {
+        void exact() throws Exception {
             var collector = new ExactColors();
             var pixels = new int[]{0xFF00_0001, 0xFF00_0001, 0x7F00_0002, 0xFF00_0001, 0xFF00_0003};
             assertTrue(collector.collect(pixels, pixels.length, 3));
@@ -149,7 +149,7 @@ class QuantizationTest {
         @ParameterizedTest(name = "{0} colors")
         @ValueSource(ints = {1, 2, 16, 64, 255, 256})
         @DisplayName("NeuQuant and median cut are deterministic, sized and accurate")
-        void quantizers(int size) {
+        void quantizers(int size) throws Exception {
             var pixels = gradient(200, 150, size);
             var neuquant = NeuQuant.quantize(pixels, pixels.length, size, 10);
             var mediancut = MedianCut.quantize(pixels, pixels.length, size);
@@ -168,7 +168,7 @@ class QuantizationTest {
 
         @Test
         @DisplayName("quantizers handle single-color and tiny inputs")
-        void degenerate() {
+        void degenerate() throws Exception {
             var flat = new int[1000];
             Arrays.fill(flat, 0x00FF_8040);
             assertEquals(0x00FF_8040, MedianCut.quantize(flat, flat.length, 16)[0]);
@@ -184,7 +184,7 @@ class QuantizationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(Dithering.class)
         @DisplayName("transparent pixels take the transparent index and exact colors their own")
-        void transparency(Dithering method) {
+        void transparency(Dithering method) throws Exception {
             var palette = new Palette(new int[]{0x0000FF, 0x00FF00, 0xFF0000});
             var pixels = new int[]{0xFF00_00FF, 0, 0xFF00_FF00, 0x00FF_FFFF, 0xFFFF_0000, 0};
             var out = new byte[6];
@@ -195,7 +195,7 @@ class QuantizationTest {
         @ParameterizedTest(name = "{0}")
         @EnumSource(value = Dithering.class, names = {"ORDERED", "FLOYD_STEINBERG", "SIERRA"})
         @DisplayName("dithering a flat color between two entries mixes them in proportion")
-        void mixes(Dithering method) {
+        void mixes(Dithering method) throws Exception {
             var palette = new Palette(new int[]{0x000000, 0xFFFFFF});
             var pixels = new int[64 * 64];
             Arrays.fill(pixels, 0xFF40_4040);

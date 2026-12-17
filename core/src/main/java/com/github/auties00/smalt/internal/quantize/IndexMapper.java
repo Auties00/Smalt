@@ -2,6 +2,7 @@ package com.github.auties00.smalt.internal.quantize;
 
 import com.github.auties00.smalt.image.ops.Dithering;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.Arrays;
 
 /**
@@ -69,9 +70,10 @@ public final class IndexMapper {
      * not 255
      * @param dithering how the quantization error is spread
      * @param out the indices, row-major, {@code width * height} of them
+     * @throws InterruptedException if the thread is interrupted
      */
     public void map(int[] pixels, int width, int height, Palette palette, int transparent, Dithering dithering,
-                    byte[] out) {
+                    byte[] out) throws InterruptedException {
         switch (dithering) {
             case NONE -> nearest(pixels, width * height, palette, transparent, out);
             case ORDERED -> ordered(pixels, width, height, palette, transparent, out);
@@ -88,11 +90,16 @@ public final class IndexMapper {
      * @param palette     the palette the indices refer to
      * @param transparent the transparent index
      * @param out         the indices
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void nearest(int[] pixels, int count, Palette palette, int transparent, byte[] out) {
+    private static void nearest(int[] pixels, int count, Palette palette, int transparent, byte[] out)
+            throws InterruptedException {
         var last = 0;
         var lastIndex = transparent;
         for (var i = 0; i < count; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var pixel = pixels[i];
             if (pixel != last) {
                 last = pixel;
@@ -111,14 +118,17 @@ public final class IndexMapper {
      * @param palette     the palette the indices refer to
      * @param transparent the transparent index
      * @param out         the indices
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void ordered(int[] pixels, int width, int height, Palette palette, int transparent, byte[] out) {
+    private static void ordered(int[] pixels, int width, int height, Palette palette, int transparent, byte[] out)
+            throws InterruptedException {
         var spread = palette.spacing() / Math.sqrt(3);
         var offsets = new int[BAYER.length];
         for (var i = 0; i < offsets.length; i++) {
             offsets[i] = (int) Math.round(((BAYER[i] + 0.5) / 64 - 0.5) * spread);
         }
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var row = y * width;
             var matrixRow = (y & 7) << 3;
             for (var x = 0; x < width; x++) {
@@ -146,9 +156,10 @@ public final class IndexMapper {
      * @param transparent the transparent index
      * @param sierra      {@code true} for the Sierra kernel, {@code false} for Floyd-Steinberg
      * @param out         the indices
+     * @throws InterruptedException if the thread is interrupted
      */
     private void diffuse(int[] pixels, int width, int height, Palette palette, int transparent, boolean sierra,
-                         byte[] out) {
+                         byte[] out) throws InterruptedException {
         var rowLength = (width + 2 * PAD) * 3;
         if (errors.length < rowLength * 3) {
             errors = new int[rowLength * 3];
@@ -159,6 +170,7 @@ public final class IndexMapper {
         var below = rowLength;
         var further = rowLength * 2;
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var forward = (y & 1) == 0;
             var step = forward ? 1 : -1;
             var row = y * width;

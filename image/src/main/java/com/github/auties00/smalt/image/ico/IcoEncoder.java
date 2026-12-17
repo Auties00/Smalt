@@ -13,6 +13,7 @@ import com.github.auties00.smalt.image.png.PngEncoderOptions;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.internal.provider.image.IcoPageWriter;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -353,6 +354,7 @@ public final class IcoEncoder {
         var images = new ArrayList<byte[]>(entries.size());
         var depths = new int[entries.size()];
         for (var index = 0; index < entries.size(); index++) {
+            ParallelBands.checkStop();
             var entry = entries.get(index);
             var picture = entry.picture();
             if (picture.width() > 256 || picture.height() > 256) {

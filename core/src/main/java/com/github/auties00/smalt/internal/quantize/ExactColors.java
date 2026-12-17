@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.quantize;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 import java.util.Arrays;
 
 /**
@@ -46,12 +48,16 @@ public final class ExactColors {
      * @param limit  the largest set size wanted, from 1 to 256
      * @return {@code true} when the pixels have at most {@code limit} distinct colors, which
      *         {@link #size()} and {@link #colors()} then return
+     * @throws InterruptedException if the thread is interrupted
      */
-    public boolean collect(int[] pixels, int count, int limit) {
+    public boolean collect(int[] pixels, int count, int limit) throws InterruptedException {
         Arrays.fill(slots, 0);
         size = 0;
         var last = -1;
         for (var i = 0; i < count; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var color = pixels[i] & 0xFF_FFFF;
             if (color == last) {
                 continue;

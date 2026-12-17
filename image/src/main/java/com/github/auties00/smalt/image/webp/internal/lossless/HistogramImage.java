@@ -111,10 +111,11 @@ final class HistogramImage {
      * @param tmpHisto      a scratch histogram
      * @param symbols       the destination of the cluster index of every tile
      * @param stats         scratch statistics
+     * @throws InterruptedException if the thread is interrupted
      */
     static void getSymbols(int xsize, int ysize, BackwardRefs refs, int quality, boolean lowEffort,
                            int histogramBits, int cacheBits, HistogramSet imageHisto, Histogram tmpHisto,
-                           int[] symbols, EntropyMath.Stats stats) {
+                           int[] symbols, EntropyMath.Stats stats) throws InterruptedException {
         var histoXSize = Vp8lDecoder.subSampleSize(xsize, histogramBits);
         var histoYSize = Vp8lDecoder.subSampleSize(ysize, histogramBits);
         var rawSize = histoXSize * histoYSize;
@@ -270,15 +271,17 @@ final class HistogramImage {
      * @param combineCostFactor the tolerated cost increase, in percent of the merged histogram
      * @param lowEffort         whether to merge unconditionally
      * @param stats             scratch statistics
+     * @throws InterruptedException if the thread is interrupted
      */
     private static void combineEntropyBin(HistogramSet set, Histogram curCombo, int numBins, int combineCostFactor,
-                                          boolean lowEffort, EntropyMath.Stats stats) {
+                                          boolean lowEffort, EntropyMath.Stats stats) throws InterruptedException {
         var histograms = set.histograms;
         var first = new int[numBins];
         var failures = new int[numBins];
         java.util.Arrays.fill(first, -1);
         var costs = new long[5];
         for (var idx = 0; idx < set.size; ) {
+            ParallelBands.checkStop();
             var binId = histograms[idx].binId;
             var firstIdx = first[binId];
             if (firstIdx == -1) {
@@ -527,8 +530,10 @@ final class HistogramImage {
      * @param minClusterSize the cluster count at which to stop
      * @param stats          scratch statistics
      * @return whether the greedy merge should follow
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static boolean combineStochastic(HistogramSet set, int minClusterSize, EntropyMath.Stats stats) {
+    private static boolean combineStochastic(HistogramSet set, int minClusterSize, EntropyMath.Stats stats)
+            throws InterruptedException {
         if (set.size < minClusterSize) {
             return true;
         }
@@ -539,6 +544,7 @@ final class HistogramImage {
         var histograms = set.histograms;
         var queue = new Queue(9);
         for (var iter = 0; iter < outerIters && set.size >= minClusterSize && ++triesWithNoSuccess < numTriesNoSuccess; iter++) {
+            ParallelBands.checkStop();
             var bestCost = queue.size == 0 ? 0 : queue.queue[0].costDiff;
             var randRange = (long) (set.size - 1) * set.size;
             var numTries = set.size / 2;
@@ -594,17 +600,20 @@ final class HistogramImage {
      *
      * @param set   the working set
      * @param stats scratch statistics
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void combineGreedy(HistogramSet set, EntropyMath.Stats stats) {
+    private static void combineGreedy(HistogramSet set, EntropyMath.Stats stats) throws InterruptedException {
         var imageHistoSize = set.size;
         var histograms = set.histograms;
         var queue = new Queue(imageHistoSize * imageHistoSize);
         for (var i = 0; i < imageHistoSize; i++) {
+            ParallelBands.checkStop();
             for (var j = i + 1; j < imageHistoSize; j++) {
                 queue.push(histograms, i, j, 0, stats);
             }
         }
         while (queue.size > 0) {
+            ParallelBands.checkStop();
             var idx1 = queue.queue[0].idx1;
             var idx2 = queue.queue[0].idx2;
             merge(set, queue.queue[0]);
@@ -674,32 +683,37 @@ final class HistogramImage {
      * @param out     the clusters
      * @param symbols the destination of the cluster index of every tile
      * @param stats   scratch statistics
+     * @throws InterruptedException if the thread is interrupted
      */
-    private static void remap(HistogramSet in, HistogramSet out, int[] symbols, EntropyMath.Stats stats) {
+    private static void remap(HistogramSet in, HistogramSet out, int[] symbols, EntropyMath.Stats stats)
+            throws InterruptedException {
         var inHisto = in.histograms;
         var inSize = in.slots.length;
         var outSize = out.size;
         if (outSize > 1) {
             var bands = ParallelBands.bands(inSize, (long) inSize * outSize * REMAP_WORK_PER_PAIR);
             if (bands > 1) {
-                ParallelBands.run(bands, band -> nearest(inHisto, out, symbols, ParallelBands.start(band, bands, inSize),
+                ParallelBands.runInterruptibly(bands, band -> nearest(inHisto, out, symbols, ParallelBands.start(band, bands, inSize),
                         ParallelBands.start(band + 1, bands, inSize), new long[5], new EntropyMath.Stats()));
             } else {
                 nearest(inHisto, out, symbols, 0, inSize, new long[5], stats);
             }
             for (var i = 0; i < inSize; i++) {
+                ParallelBands.checkStop();
                 if (inHisto[i] == null) {
                     symbols[i] = symbols[i - 1];
                 }
             }
         } else {
             for (var i = 0; i < inSize; i++) {
+                ParallelBands.checkStop();
                 symbols[i] = 0;
             }
         }
         out.clear();
         out.size = outSize;
         for (var i = 0; i < inSize; i++) {
+            ParallelBands.checkStop();
             if (inHisto[i] == null) {
                 continue;
             }

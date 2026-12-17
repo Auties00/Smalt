@@ -809,7 +809,7 @@ public final class Vp8KeyFrameEncoder {
      * Collects the susceptibility of every macroblock and assigns segments, like libwebp's
      * {@code VP8EncAnalyze}.
      */
-    private void analyze() {
+    private void analyze() throws InterruptedException {
         var doSegments = numSegments > 1 || method <= 1;
         if (!doSegments) {
             Arrays.fill(mbType, (byte) 1);
@@ -828,7 +828,7 @@ public final class Vp8KeyFrameEncoder {
         var bands = Math.min(threadLimit, ParallelBands.bands(mbH, (long) total * 384));
         var bandAlphas = new int[bands][];
         var bandSums = new long[bands][2];
-        ParallelBands.run(bands, band -> {
+        ParallelBands.runInterruptibly(bands, band -> {
             var worker = bands == 1 ? this : new Vp8KeyFrameEncoder(this);
             var histogram = new int[MAX_ALPHA + 1];
             bandAlphas[band] = histogram;
@@ -856,12 +856,14 @@ public final class Vp8KeyFrameEncoder {
      * @param endRow   the row after the last
      * @param alphas   the susceptibility histogram to add to
      * @param sums     the sums of the luma and chroma susceptibilities to add to
+     * @throws InterruptedException if the thread is interrupted
      */
-    private void analyzeRows(int firstRow, int endRow, int[] alphas, long[] sums) {
+    private void analyzeRows(int firstRow, int endRow, int[] alphas, long[] sums) throws InterruptedException {
         var tmp32 = new byte[32];
         long alphaSum = 0;
         long uvAlphaSum = 0;
         for (var row = firstRow; row < endRow; row++) {
+            ParallelBands.checkStop();
             it.seek(row, 0);
             for (var col = 0; col < mbW; col++) {
                 it.importSamples(tmp32);
@@ -1616,7 +1618,7 @@ public final class Vp8KeyFrameEncoder {
      * the skip flag is not coded. With a PSNR target the passes move the quantizer towards it and
      * the coding pass keeps the parameters of the last of them.
      */
-    private void statLoop() {
+    private void statLoop() throws InterruptedException {
         var fastProbe = (method == 0 || method == 3) && !doSearch;
         var rdOpt = method >= 3 || doSearch ? RD_OPT_BASIC : RD_OPT_NONE;
         var nbMbs = mbW * mbH;
@@ -1666,14 +1668,18 @@ public final class Vp8KeyFrameEncoder {
      * @param nbMbs the number of macroblocks to visit
      * @param stats the search state, whose quality the pass codes at
      * @return the first partition cost, in 1/256 bit
+     * @throws InterruptedException if the thread is interrupted
      */
-    private long oneStatPass(int rdOpt, int nbMbs, PassStats stats) {
+    private long oneStatPass(int rdOpt, int nbMbs, PassStats stats) throws InterruptedException {
         long sizeP0 = 0;
         long distortion = 0;
         var pixelCount = (long) nbMbs * 384;
         it.init();
         setLoopParams(stats.q);
         do {
+            if (it.x == 0) {
+                ParallelBands.checkStop();
+            }
             it.importSamples(null);
             if (decimate(info, rdOpt)) {
                 proba.nbSkip++;
@@ -1701,7 +1707,7 @@ public final class Vp8KeyFrameEncoder {
     /**
      * Codes every macroblock directly (methods 0 to 2), like libwebp's {@code VP8EncLoop}.
      */
-    private void encLoop() {
+    private void encLoop() throws InterruptedException {
         statLoop();
         LoopFilterSearch search = null;
         if (autoFilter) {
@@ -1711,6 +1717,9 @@ public final class Vp8KeyFrameEncoder {
         }
         it.init();
         do {
+            if (it.x == 0) {
+                ParallelBands.checkStop();
+            }
             it.importSamples(null);
             var dontUseSkip = !proba.useSkipProba;
             if (!decimate(info, rdOptLevel) || dontUseSkip) {

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.webp.internal.color.YuvConverter;
 import com.github.auties00.smalt.image.webp.internal.lossless.Vp8lEncoder;
 import com.github.auties00.smalt.image.webp.internal.riff.FourCc;
 import com.github.auties00.smalt.image.webp.internal.riff.WebpWriter;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.vp8.internal.Vp8;
 import com.github.auties00.smalt.video.vp8.internal.Vp8KeyFrameSettings;
 
@@ -94,10 +95,13 @@ public final class FrameEncoder {
      * @param exact whether fully transparent pixels keep their color; when {@code false}
      * they become transparent black
      * @return the ARGB pixels
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static int[] toArgb(byte[] rgba, int offset, int stride, int width, int height, boolean useAlpha, boolean exact) {
+    public static int[] toArgb(byte[] rgba, int offset, int stride, int width, int height, boolean useAlpha, boolean exact)
+            throws InterruptedException {
         var argb = new int[width * height];
         for (var y = 0; y < height; y++) {
+            ParallelBands.checkStop();
             var p = offset + y * stride;
             var d = y * width;
             for (var x = 0; x < width; x++, p += 4) {
@@ -119,8 +123,10 @@ public final class FrameEncoder {
      * @param method the method, from 0 to 6
      * @param exact whether transparent pixels keep their color
      * @return the encoded image
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static EncodedImage encodeLossless(int[] argb, int width, int height, int quality, int method, boolean exact) {
+    public static EncodedImage encodeLossless(int[] argb, int width, int height, int quality, int method, boolean exact)
+            throws InterruptedException {
         return encodeLossless(argb, width, height, quality, method, exact, 100);
     }
 
@@ -135,9 +141,10 @@ public final class FrameEncoder {
      * @param exact whether transparent pixels keep their color
      * @param nearLossless the near-lossless level, from 0 to 100, where 100 is lossless
      * @return the encoded image
+     * @throws InterruptedException if the thread is interrupted
      */
     public static EncodedImage encodeLossless(int[] argb, int width, int height, int quality, int method, boolean exact,
-                                              int nearLossless) {
+                                              int nearLossless) throws InterruptedException {
         var payload = Vp8lEncoder.encodeImage(argb, width, height, quality, method, exact, nearLossless);
         var hasAlpha = ((payload[4] & 0xFF) >>> 4 & 1) != 0;
         return new EncodedImage(payload, true, null, hasAlpha);
@@ -155,9 +162,11 @@ public final class FrameEncoder {
      * @param exact whether transparent pixels keep their color
      * @param limits the resource bounds
      * @return the picture, with an alpha plane when some pixel is not opaque
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
-                                          boolean exact, MediaLimits limits) throws MediaException.LimitExceeded {
+                                          boolean exact, MediaLimits limits)
+            throws MediaException.LimitExceeded, InterruptedException {
         return prepareLossy(rgba, stride, width, height, useAlpha, exact, false, 0, limits);
     }
 
@@ -177,10 +186,11 @@ public final class FrameEncoder {
      * conversion
      * @param limits the resource bounds
      * @return the picture, with an alpha plane when some pixel is not opaque
+     * @throws InterruptedException if the thread is interrupted
      */
     public static YuvPicture prepareLossy(byte[] rgba, int stride, int width, int height, boolean useAlpha,
                                           boolean exact, boolean sharpYuv, float dithering, MediaLimits limits)
-            throws MediaException.LimitExceeded {
+            throws MediaException.LimitExceeded, InterruptedException {
         var yuv = sharpYuv ? SharpYuv.fromRgba(rgba, stride, width, height, useAlpha, limits)
                 : YuvConverter.fromRgbaDithered(rgba, stride, width, height, useAlpha, dithering, limits);
         if (!exact) {
@@ -210,8 +220,10 @@ public final class FrameEncoder {
      * @param alphaFilter the alpha filter mode, from 0 to 2
      * @param method the encoder method
      * @return the {@code ALPH} payload, or {@code null} without an alpha plane
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static byte[] encodeAlpha(YuvPicture picture, int alphaQuality, int alphaFilter, int method) {
+    public static byte[] encodeAlpha(YuvPicture picture, int alphaQuality, int alphaFilter, int method)
+            throws InterruptedException {
         var alpha = picture.alpha();
         if (alpha == null) {
             return null;

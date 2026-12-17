@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.internal.quantize;
 
+import com.github.auties00.smalt.internal.task.ParallelBands;
+
 /**
  * Reduces a list of colors to a palette by recursive box splitting of their histogram, refined
  * with k-means.
@@ -43,11 +45,15 @@ public final class MedianCut {
      * @param count  the number of colors, positive
      * @param size   the largest number of palette entries, from 1 to 256
      * @return the palette entries, packed RGB, at most {@code size} of them
+     * @throws InterruptedException if the thread is interrupted
      */
-    public static int[] quantize(int[] colors, int count, int size) {
+    public static int[] quantize(int[] colors, int count, int size) throws InterruptedException {
         var counts = new int[LEVELS * LEVELS * LEVELS];
         var sums = new long[counts.length * 3];
         for (var i = 0; i < count; i++) {
+            if ((i & 0xFFFF) == 0) {
+                ParallelBands.checkStop();
+            }
             var color = colors[i];
             var red = color & 0xFF;
             var green = (color >>> 8) & 0xFF;
@@ -92,6 +98,7 @@ public final class MedianCut {
         var boxes = 1;
         var scratch = new int[binCount];
         while (boxes < size) {
+            ParallelBands.checkStop();
             var target = -1;
             var largest = 0.0;
             for (var box = 0; box < boxes; box++) {
@@ -116,6 +123,7 @@ public final class MedianCut {
             palette[box] = mean(order, starts[box], ends[box], weights, means);
         }
         for (var iteration = 0; iteration < REFINEMENTS && boxes > 1; iteration++) {
+            ParallelBands.checkStop();
             refine(palette, weights, means, binCount);
         }
         return palette;

@@ -7,6 +7,8 @@ import com.github.auties00.smalt.image.jxl.internal.modular.ForwardTransforms;
 import com.github.auties00.smalt.image.jxl.internal.modular.ModularChannel;
 import com.github.auties00.smalt.image.jxl.internal.modular.ModularEncoder;
 
+import com.github.auties00.smalt.internal.function.CheckedConsumer;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,9 +34,11 @@ final class ModularFrameEncoder {
      * @param lfGlobalPrefix writes the fields of the LF global section before its global modular data: the
      * patches, splines and noise the frame flags announce, then the LF dequantization weights
      * @return the sections: LF global, one per LF group, HF global, one per group
+     * @throws InterruptedException if the thread is interrupted
      */
     static List<JxlBitWriter> encode(List<ModularChannel> channels, int colorChannels, int bitDepth, int effort,
-                                     int groupSizeShift, java.util.function.Consumer<JxlBitWriter> lfGlobalPrefix) {
+                                     int groupSizeShift, CheckedConsumer<JxlBitWriter, InterruptedException> lfGlobalPrefix)
+            throws InterruptedException {
         var width = channels.getFirst().width;
         var height = channels.getFirst().height;
         var groupDim = 128 << groupSizeShift;
@@ -90,8 +94,9 @@ final class ModularFrameEncoder {
          * @param encoder the encoder built from these streams
          * @param group the index of the group in the frame
          * @param w the output
+     * @throws InterruptedException if the thread is interrupted
          */
-        void writeGroup(ModularEncoder encoder, int group, JxlBitWriter w) {
+        void writeGroup(ModularEncoder encoder, int group, JxlBitWriter w) throws InterruptedException {
             if (groups[group] != null) {
                 encoder.writeStream(groups[group], w);
             }
@@ -109,9 +114,10 @@ final class ModularFrameEncoder {
      * @param groupDim the group size in samples
      * @param numLf the number of LF groups
      * @return the streams
+     * @throws InterruptedException if the thread is interrupted
      */
     static Prepared prepare(List<ModularChannel> channels, int colorChannels, int bitDepth, int effort,
-                            int groupDim, int numLf) {
+                            int groupDim, int numLf) throws InterruptedException {
         var width = channels.getFirst().width;
         var height = channels.getFirst().height;
         var groupsX = ceilDiv(width, groupDim);
@@ -145,6 +151,7 @@ final class ModularFrameEncoder {
         }
         global.codeOnly(start);
         for (var g = 0; g < numGroups; g++) {
+            ParallelBands.checkStop();
             var gx = g % groupsX;
             var gy = g / groupsX;
             var sub = new ArrayList<ModularChannel>();
