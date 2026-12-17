@@ -1,9 +1,9 @@
 # Pulls the project's hosted test data into SMALT_TESTDATA (when unset: ~/.smalt/testdata, or a directory next
 # to the workspace when that filesystem has more free space, exported for the later steps): the OCI artifacts that
 # tools/testdata/artifacts.tsv pins by digest on GHCR, one per area. The tests read nothing else, so a run
-# never downloads from the sources the manifests name. Each artifact is a set of tar shards, streamed into the
-# data directory one at a time, so the runner's disk holds the data once. A shard that cannot be pulled
-# fails the step, and a file the pull leaves out fails its test.
+# never downloads from the sources the manifests name. Each artifact is a set of tar shards, streamed to the disk of the
+# data directory one at a time, so the runner's disk holds the data once. A pull that breaks off is tried again from
+# the area's first shard; an area that cannot be pulled fails the step, and a file the pull leaves out fails its test.
 name: Test data
 description: Pulls the pinned test-data artifacts from GHCR
 inputs:
@@ -15,14 +15,62 @@ runs:
   steps:
     - uses: oras-project/setup-oras@v1
 
-    - name: Log in to GHCR
-      shell: bash
-      run: echo '${{ github.token }}' | oras login ghcr.io -u '${{ github.actor }}' --password-stdin
-
     - name: Pull the test data
       shell: bash
+      env:
+        GHCR_USER: ${{ github.actor }}
+        GHCR_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
+        # GHCR drops a connection now and then ("stream error: ... PROTOCOL_ERROR"), in several jobs at once, so every
+        # request is tried four times, after pauses of 20, 40 and 60 s: retry <what> <command> [argument]...
+        # Bash ignores "set -e" inside the command, which therefore returns its failures itself.
+        retry() {
+          local what="$1" attempt
+          shift
+          for attempt in 1 2 3 4; do
+            if "$@"; then
+              return 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              echo "::warning::$what: attempt $attempt of 4 failed, trying again in $(( 20 * attempt )) s"
+              sleep $(( 20 * attempt ))
+            fi
+          done
+          echo "::error::$what: failed 4 times"
+          return 1
+        }
+        login() {
+          printf '%s' "$GHCR_TOKEN" | oras login ghcr.io -u "$GHCR_USER" --password-stdin
+        }
+        fetch_manifest() {
+          oras manifest fetch "$1" > "$2"
+        }
+        # Extracts every shard of an area into an empty directory .pull inside the data directory, so that an attempt that
+        # breaks off leaves no file where the tests look, then moves the files to their places on the same filesystem.
+        pull_area() {
+          local repository="$1" json="$2" staging="$unpack/.pull" layers layer
+          rm -rf "$staging" && mkdir -p "$staging" || return 1
+          layers="$(python3 -c 'import json,sys; print(" ".join(l["digest"] for l in json.load(sys.stdin)["layers"]))' < "$json")" || return 1
+          for layer in $layers; do
+            # macOS's bsdtar stops reading at the end-of-archive marker: what follows it must still be read, or oras,
+            # writing into a closed pipe, dies of SIGPIPE and fails the step.
+            oras blob fetch --output - "$repository@$layer" | { tar -x -C "$staging" && cat > /dev/null; } || return 1
+          done
+          # relative paths, since the Python of a Windows runner does not know the POSIX form of $unpack
+          (cd "$unpack" && python3 -c '
+        import os
+        def fail(error):
+            raise error
+        for directory, _, names in os.walk(".pull", onerror=fail):
+            place = os.path.relpath(directory, ".pull")
+            os.makedirs(place, exist_ok=True)
+            for name in names:
+                os.replace(os.path.join(directory, name), os.path.join(place, name))
+        ') || return 1
+          rm -rf "$staging"
+        }
+        retry "logging in to GHCR" login
         wanted='${{ inputs.areas }}'
         manifests="$(mktemp -d)"
         need=0
@@ -33,8 +81,8 @@ runs:
           # A failed fetch inside the loop's word list would not stop the step: fetch first. "not found" for a
           # pinned digest the package holds means this repository's token may not read the package: make it
           # public, link it to the repository, or grant the repository read access in its Actions access settings.
-          if ! oras manifest fetch "$reference" > "$manifests/$area.json"; then
-            echo "::error::cannot fetch the $area test data ($reference)"
+          if ! retry "fetching the manifest of the $area test data ($reference)" \
+              fetch_manifest "$reference" "$manifests/$area.json"; then
             exit 1
           fi
           need=$(( need + $(python3 -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))' < "$manifests/$area.json") ))
@@ -71,11 +119,7 @@ runs:
         for json in "$manifests"/*.json; do
           area="$(basename "$json" .json)"
           repository="$(grep -v '^#' tools/testdata/artifacts.tsv | tr -d '\r' | awk -F'\t' -v a="$area" '$1 == a { sub(/@.*/, "", $2); print $2 }')"
-          for layer in $(python3 -c 'import json,sys; print(" ".join(l["digest"] for l in json.load(sys.stdin)["layers"]))' < "$json"); do
-            # macOS's bsdtar stops reading at the end-of-archive marker: what follows it must still be read, or oras,
-            # writing into a closed pipe, dies of SIGPIPE and fails the step.
-            oras blob fetch --output - "$repository@$layer" | { tar -x -C "$unpack" && cat > /dev/null; }
-          done
+          retry "pulling the $area test data" pull_area "$repository" "$json"
           echo "$area: pulled"
         done
         du -sh "$unpack"
