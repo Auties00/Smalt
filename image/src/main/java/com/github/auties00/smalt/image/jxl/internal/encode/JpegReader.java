@@ -629,11 +629,14 @@ final class JpegReader {
         if (pos != start + len) {
             throw malformed("SOS length mismatch");
         }
+        // a sequential scan codes the full band whatever spectral selection its header states
+        var ss = progressive ? scan.ss : 0;
+        var se = progressive ? scan.se : 63;
         for (var i = 0; i < count; i++) {
-            if (scan.ss == 0 && dcLut[scan.dcTable[i]] == null) {
+            if (ss == 0 && dcLut[scan.dcTable[i]] == null) {
                 throw malformed("missing DC Huffman table");
             }
-            if (scan.se > 0 && acLut[scan.acTable[i]] == null) {
+            if (se > 0 && acLut[scan.acTable[i]] == null) {
                 throw malformed("missing AC Huffman table");
             }
         }
@@ -660,8 +663,6 @@ final class JpegReader {
         var blockScanIndex = 0;
         var al = progressive ? scan.al : 0;
         var ah = progressive ? scan.ah : 0;
-        var ss = progressive ? scan.ss : 0;
-        var se = progressive ? scan.se : 63;
         var scanMask = ah == 0 ? (0xFFFF << al) & 0xFFFF : 1 << al;
         var refineMask = (1 << al) - 1;
         for (var i = 0; i < count; i++) {
