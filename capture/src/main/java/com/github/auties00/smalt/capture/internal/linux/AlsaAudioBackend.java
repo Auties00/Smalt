@@ -81,8 +81,8 @@ public final class AlsaAudioBackend implements AudioBackend {
     /**
      * {@inheritDoc}
      *
-     * @implNote This implementation lists the ALSA capture devices when {@code libasound.so.2} is
-     * present, then the sound server's sources when one answers.
+     * @implNote This implementation lists the sound server's default source, if a server answers and has one,
+     * then the ALSA capture devices, when {@code libasound.so.2} is present, and the server's other sources.
      */
     @Override
     public List<AudioDevice.Input> inputs() {
@@ -95,8 +95,8 @@ public final class AlsaAudioBackend implements AudioBackend {
     /**
      * {@inheritDoc}
      *
-     * @implNote This implementation lists the ALSA playback devices when {@code libasound.so.2} is
-     * present, then the sound server's sinks when one answers.
+     * @implNote This implementation lists the sound server's default sink, if a server answers and has one,
+     * then the ALSA playback devices, when {@code libasound.so.2} is present, and the server's other sinks.
      */
     @Override
     public List<AudioDevice.Output> outputs() {

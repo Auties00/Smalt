@@ -71,9 +71,9 @@ and the ffmpeg builds in Actions cache entries of the default branch, which
 `.github/workflows/warm-caches.yml` fills (when these files change there, and daily) and every other branch
 restores; the `pkg/*` snapshot branches never save copies of their own, except of an entry whose inputs they
 changed (`.github/scripts/cache-policy.sh`). The test data itself is never cached: every job pulls the pinned
-artifacts. The local Maven repository of the test jobs is an entry of the same kind, filled by one job per runner that
-takes a test through the whole reactor (the `maven` job of `.github/workflows/oracle-tools.yml`) and only restored by
-the others (`.github/actions/maven-cache`).
+artifacts. The local Maven repository is an entry of the same kind, filled by one job per runner that resolves what
+every workflow and profile needs (the `maven` job of `.github/workflows/oracle-tools.yml`, which runs
+`.github/scripts/fill-maven-cache.sh`) and only restored by the others (`.github/actions/maven-cache`).
 
 ## Changing the data
 
@@ -175,8 +175,8 @@ with a reason of the checked families passed in no other job: CI's `skip-cover` 
 `platform` skips of a run, and the `device` and `opt-in` ones against the outcomes of the latest full nightly and of
 every nightly and capture run of the same commit (`--evidence`, downloaded by `.github/scripts/skip-evidence.sh`); the
 nightly's checks its `device`, `opt-in` and `data` skips against its own jobs (the capture
-and opt-in jobs) and its `simd` and `platform` ones against the latest CI run of the branch (of
-`master` when the branch has none). `impossible-skips.tsv` lists the skips
+and opt-in jobs) and its `simd` and `platform` ones against the CI run of the same commit, even while some of its jobs
+still run, and the latest completed CI run of the branch (of `master` when the branch has none). `impossible-skips.tsv` lists the skips
 no hosted runner can run (reason id, job glob, test class glob, reason), which `cover --impossible` accepts and
 lists.
 

@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
 import com.github.auties00.smalt.internal.codec.MpegVideoHeaders;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
+import com.github.auties00.smalt.internal.codec.VvcSyntax;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
@@ -2209,12 +2210,37 @@ public final class TsMuxer implements Muxer {
      * @param codec the codec of the track
      * @param config the {@code avcC}, {@code hvcC} or {@code vvcC} record, or {@code null}
      * @return the length prefix size and parameter sets, or {@code null} when the record is missing or truncated
+     * @throws MediaException.Malformed if the record is corrupt or holds a slice, which would join every key frame,
+     * in the clear where the stream is encrypted
      */
     private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) throws MediaException.Malformed {
-        return switch (codec) {
+        var parsed = switch (codec) {
             case HEVC -> NalConfigs.parseHevc(config);
             case VVC -> NalConfigs.parseVvc(config);
             default -> NalConfigs.parseAvc(config);
+        };
+        if (parsed != null) {
+            for (var unit : parsed.parameterSets()) {
+                if (unit.length > 0 && isSlice(NalUnits.type(unit, 0, unit.length, codec), codec)) {
+                    throw new MediaException.Malformed("the " + codec.displayName()
+                            + " configuration holds a slice among its parameter sets");
+                }
+            }
+        }
+        return parsed;
+    }
+
+    /**
+     * {@return whether a NAL unit type is a slice of a codec, reserved VCL types of HEVC and VVC included}
+     *
+     * @param type the NAL unit type, or -1 for a unit without a whole header
+     * @param codec the codec: {@link Codec#H264}, {@link Codec#HEVC} or {@link Codec#VVC}
+     */
+    private static boolean isSlice(int type, Codec codec) {
+        return switch (codec) {
+            case HEVC -> type >= 0 && type <= 31;
+            case VVC -> type >= 0 && VvcSyntax.isSlice(type);
+            default -> type >= 1 && type <= 5;
         };
     }
 

@@ -98,7 +98,7 @@ class PulseDevicesTest {
     }
 
     @Test
-    @DisplayName("the ALSA default loses its flag only when the server has a default")
+    @DisplayName("the server's default comes first, and the ALSA default keeps its place and flag only without one")
     void merge() {
         var alsa = List.of(new AudioDevice.Output("default", "Default", true, List.of()),
                 new AudioDevice.Output("hw:CARD=PCH,DEV=0", "PCH", false, List.of()));
@@ -106,10 +106,14 @@ class PulseDevicesTest {
                 device -> new AudioDevice.Output(device.id(), device.name(), false, device.formats());
         var merged = PulseDevices.merge(alsa, PulseDevices.outputs(SNAPSHOT), unflag);
         assertEquals(6, merged.size());
+        assertEquals(List.of("pulse:smalt", "default", "hw:CARD=PCH,DEV=0"),
+                merged.stream().limit(3).map(AudioDevice::id).toList());
+        assertEquals(6, merged.stream().map(AudioDevice::id).distinct().count());
         assertEquals(List.of("pulse:smalt"), merged.stream().filter(AudioDevice::defaultDevice).map(AudioDevice::id).toList());
         var noDefault = new PulseServer.Snapshot("pulseaudio", List.of(ANALOG), List.of(), null, null);
         var kept = PulseDevices.merge(alsa, PulseDevices.outputs(noDefault), unflag);
         assertEquals(List.of("default"), kept.stream().filter(AudioDevice::defaultDevice).map(AudioDevice::id).toList());
+        assertEquals("default", kept.getFirst().id());
     }
 
     @Test

@@ -72,7 +72,9 @@ runs:
           area="$(basename "$json" .json)"
           repository="$(grep -v '^#' tools/testdata/artifacts.tsv | tr -d '\r' | awk -F'\t' -v a="$area" '$1 == a { sub(/@.*/, "", $2); print $2 }')"
           for layer in $(python3 -c 'import json,sys; print(" ".join(l["digest"] for l in json.load(sys.stdin)["layers"]))' < "$json"); do
-            oras blob fetch --output - "$repository@$layer" | tar -x -C "$unpack"
+            # macOS's bsdtar stops reading at the end-of-archive marker: what follows it must still be read, or oras,
+            # writing into a closed pipe, dies of SIGPIPE and fails the step.
+            oras blob fetch --output - "$repository@$layer" | { tar -x -C "$unpack" && cat > /dev/null; }
           done
           echo "$area: pulled"
         done

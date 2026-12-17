@@ -196,15 +196,20 @@ final class PulseDevices {
      * @param server the server's devices
      * @param unflag rebuilds an ALSA device without its default flag
      * @param <D> the device type
-     * @return the ALSA devices followed by the server's
+     * @return the server's default device, if it has one, then the ALSA devices and the server's others
      */
     static <D extends AudioDevice> List<D> merge(List<D> alsa, List<D> server, Function<D, D> unflag) {
         var merged = new ArrayList<D>(alsa.size() + server.size());
-        var serverDefault = server.stream().anyMatch(AudioDevice::defaultDevice);
+        var serverDefault = server.stream().filter(AudioDevice::defaultDevice).findFirst();
+        serverDefault.ifPresent(merged::add);
         for (var device : alsa) {
-            merged.add(serverDefault && device.defaultDevice() ? unflag.apply(device) : device);
+            merged.add(serverDefault.isPresent() && device.defaultDevice() ? unflag.apply(device) : device);
         }
-        merged.addAll(server);
+        for (var device : server) {
+            if (serverDefault.isEmpty() || device != serverDefault.get()) {
+                merged.add(device);
+            }
+        }
         return List.copyOf(merged);
     }
 
