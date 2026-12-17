@@ -4,6 +4,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +18,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -60,19 +60,19 @@ class Vp8DifferentialTest {
             if (Files.isRegularFile(target)) {
                 return target;
             }
-            var log = dir.resolve("vp8-2pass-" + hash).toAbsolutePath().toString();
+            var temporary = Files.createTempFile(dir, "vp8-2pass-", ".ivf");
+            // the log of the first pass has a name of its own too
+            var log = temporary.toAbsolutePath().toString();
             var common = new ArrayList<>(List.of("-v", "error", "-y", "-f", "lavfi", "-i",
                     TESTSRC.formatted(width, height, seconds), "-c:v", "libvpx"));
             common.addAll(options);
             var pass1 = new ArrayList<>(common);
             pass1.addAll(List.of("-pass", "1", "-passlogfile", log, "-f", "null", "-"));
             Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), pass1);
-            var temporary = Files.createTempFile(dir, "vp8-2pass-", ".ivf");
             var pass2 = new ArrayList<>(common);
             pass2.addAll(List.of("-pass", "2", "-passlogfile", log, "-f", "ivf", temporary.toString()));
             Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), pass2);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            return target;
+            return Scratch.place(temporary, target);
         } catch (java.security.NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }
