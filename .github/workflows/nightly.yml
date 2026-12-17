@@ -400,7 +400,8 @@ jobs:
     needs: oracles
     if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all' || inputs.jobs == 'early-access') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    # a job that runs out of time is canceled, which continue-on-error may not forgive as it does a failure
+    timeout-minutes: 240
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
