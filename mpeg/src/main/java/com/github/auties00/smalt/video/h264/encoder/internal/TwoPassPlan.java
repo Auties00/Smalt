@@ -32,7 +32,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
  * <p>The quantizers are those of H.264 and HEVC alike, whose quantizer step doubles every six steps; the HEVC
  * encoder plans its second pass with this class too. Instances are not thread-safe.
  */
-public final class TwoPassPlan implements Cloneable {
+public final class TwoPassPlan {
     /**
      * The exponent of the quantizer step in the complexity of a group and, before the second pass has measured
      * it, in the size model.
@@ -144,7 +144,7 @@ public final class TwoPassPlan implements Cloneable {
      */
     private final double[] logStep;
 
-    private boolean[] coded;
+    private final boolean[] coded;
 
     /**
      * The invariant part of each frame's size, in bits.
@@ -162,17 +162,17 @@ public final class TwoPassPlan implements Cloneable {
      * grid that {@link #summed} marks. A sum is made the first time its exponent is used and kept up to date as
      * frames are coded, so the cost stays linear in the number of frames however the fitted exponent moves.
      */
-    private double[] remainingWeight = new double[EXPONENTS * PassRecords.TYPES];
+    private final double[] remainingWeight = new double[EXPONENTS * PassRecords.TYPES];
 
     /**
      * Whether {@link #remainingWeight} holds the sums of each exponent of the grid.
      */
-    private boolean[] summed = new boolean[EXPONENTS];
+    private final boolean[] summed = new boolean[EXPONENTS];
 
     /**
      * The exponents of the grid {@link #summed} marks, the first {@link #summedCount}.
      */
-    private int[] summedExponents = new int[EXPONENTS];
+    private final int[] summedExponents = new int[EXPONENTS];
 
     private int summedCount;
 
@@ -215,9 +215,9 @@ public final class TwoPassPlan implements Cloneable {
     /**
      * The forgetting sums of the residuals of the fit and their weights, by picture type.
      */
-    private double[] residualSum = new double[PassRecords.TYPES];
+    private final double[] residualSum = new double[PassRecords.TYPES];
 
-    private double[] residualWeight = new double[PassRecords.TYPES];
+    private final double[] residualWeight = new double[PassRecords.TYPES];
 
     /**
      * Plans an encode.
@@ -319,22 +319,31 @@ public final class TwoPassPlan implements Cloneable {
     }
 
     /**
-     * {@return an independent copy of the plan's state, to go back to when the picture it plans is given up}
+     * Copies the state of another plan of the same records into this one, without allocating: the state to go back to
+     * when the picture being planned is given up.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    public TwoPassPlan clone() {
-        try {
-            var copy = (TwoPassPlan) super.clone();
-            copy.coded = coded.clone();
-            copy.remainingWeight = remainingWeight.clone();
-            copy.summed = summed.clone();
-            copy.summedExponents = summedExponents.clone();
-            copy.residualSum = residualSum.clone();
-            copy.residualWeight = residualWeight.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    public void copyFrom(TwoPassPlan other) {
+        bitrate = other.bitrate;
+        System.arraycopy(other.coded, 0, coded, 0, coded.length);
+        remainingInvariant = other.remainingInvariant;
+        System.arraycopy(other.remainingWeight, 0, remainingWeight, 0, remainingWeight.length);
+        System.arraycopy(other.summed, 0, summed, 0, summed.length);
+        System.arraycopy(other.summedExponents, 0, summedExponents, 0, summedExponents.length);
+        summedCount = other.summedCount;
+        target = other.target;
+        remainingSeconds = other.remainingSeconds;
+        spent = other.spent;
+        sumWeight = other.sumWeight;
+        sumX = other.sumX;
+        sumY = other.sumY;
+        sumXX = other.sumXX;
+        sumXY = other.sumXY;
+        intercept = other.intercept;
+        slope = other.slope;
+        System.arraycopy(other.residualSum, 0, residualSum, 0, residualSum.length);
+        System.arraycopy(other.residualWeight, 0, residualWeight, 0, residualWeight.length);
     }
 
     /**

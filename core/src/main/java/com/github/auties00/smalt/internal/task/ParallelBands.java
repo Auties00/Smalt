@@ -1518,17 +1518,42 @@ public final class ParallelBands {
      * and it completed, or {@code null} if it completed
      */
     public static <X extends Exception> Throwable captureInterruptibly(InterruptibleAction<X> body) {
+        Band<Exception> band = _ -> body.run();
+        return captureInterruptibly(band);
+    }
+
+    /**
+     * Runs a band, of index 0, as {@link #captureInterruptibly(InterruptibleAction)} runs a computation; it allocates
+     * only the stop request.
+     *
+     * @param band runs with index 0
+     * @return what the band threw, as described there, or {@code null}
+     */
+    static Throwable captureInterruptibly(Band<?> band) {
         var local = LOCAL.get();
         var outer = local.stop;
         var stop = new Stop(outer);
         local.stop = stop;
         Throwable failure;
         try {
-            failure = runInline(1, index -> body.run(), false);
+            failure = attempt(band, 0);
         } finally {
             local.stop = outer;
         }
         return stopped(failure, stop);
+    }
+
+    /**
+     * Starts a computation as {@link #submitInterruptibly(InterruptibleTask)} does, except that it shares the stop
+     * request of the interruptible work the calling thread runs instead of having one nested in it.
+     *
+     * @param task the computation, which is never asked to stop alone
+     * @param <T> the result type
+     * @return the handle to wait for the computation with
+     */
+    static <T> Pending<T, Exception> startSharing(Task<T, Exception> task) {
+        checkpoint();
+        return post(new Pending<>(task, LOCAL.get().stop));
     }
 
     /**
@@ -1598,16 +1623,31 @@ public final class ParallelBands {
     private static Throwable runInline(int count, Band<?> body, boolean interruptible) {
         Failure failures = null;
         for (var index = 0; index < count; index++) {
-            try {
-                body.run(index);
-            } catch (Throwable throwable) {
-                failures = new Failure(index, throwable, failures);
-                if (interruptible && throwable instanceof InterruptedException) {
+            var failure = attempt(body, index);
+            if (failure != null) {
+                failures = new Failure(index, failure, failures);
+                if (interruptible && failure instanceof InterruptedException) {
                     break;
                 }
             }
         }
         return Failure.first(failures);
+    }
+
+    /**
+     * Runs a band on the calling thread and returns its failure instead of throwing it.
+     *
+     * @param band the computation
+     * @param index its index
+     * @return what the band threw, or {@code null} if it completed
+     */
+    static Throwable attempt(Band<?> band, int index) {
+        try {
+            band.run(index);
+            return null;
+        } catch (Throwable throwable) {
+            return throwable;
+        }
     }
 
     /**
@@ -2476,6 +2516,21 @@ public final class ParallelBands {
             this.stop = interruptible ? new Stop(context) : null;
         }
 
+        /**
+         * Creates the handle of an interruptible computation started by the calling thread that shares the stop request
+         * of the work around it.
+         *
+         * @param task the computation
+         * @param stop the stop request
+         */
+        private Pending(Task<? extends T, ?> task, Stop stop) {
+            this.task = task;
+            this.owner = Thread.currentThread();
+            this.sequence = SEQUENCE.incrementAndGet();
+            this.context = null;
+            this.stop = stop;
+        }
+
         @Override
         public int unclaimed() {
             return 1;
@@ -2553,6 +2608,18 @@ public final class ParallelBands {
                 throw new IllegalStateException("codec task canceled");
             }
             return failure;
+        }
+
+        /**
+         * Waits for an interruptible computation and returns its failure, as
+         * {@link InterruptiblePending#awaitFailure()} does.
+         *
+         * @return what the computation threw, or an {@link InterruptedException} once its stop was requested, or
+         * {@code null}
+         * @throws IllegalStateException if the computation was canceled
+         */
+        Throwable awaitFailure() {
+            return stopped(finish(), stop);
         }
 
         /**

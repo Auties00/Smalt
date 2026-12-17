@@ -66,9 +66,9 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      */
     private final ArrayDeque<Pending> free = new ArrayDeque<>();
 
-    private final ArrayDeque<Pending> savedPending = new ArrayDeque<>();
+    private final SavedElements<Pending> savedPending = new SavedElements<>();
 
-    private final ArrayDeque<Pending> savedFree = new ArrayDeque<>();
+    private final SavedElements<Pending> savedFree = new SavedElements<>();
 
     /**
      * Constructs an alpha stream over an engine, which it owns.
@@ -93,10 +93,8 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * Keeps the planes that wait for their picture before a call of the color encoder, for {@link #restore()}.
      */
     public void save() {
-        savedPending.clear();
-        savedPending.addAll(pending);
-        savedFree.clear();
-        savedFree.addAll(free);
+        savedPending.save(pending);
+        savedFree.save(free);
     }
 
     /**
@@ -104,10 +102,8 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * last one a call codes, and an interrupted encode of it has no effect, so the engine needs nothing of its own.
      */
     public void restore() {
-        pending.clear();
-        pending.addAll(savedPending);
-        free.clear();
-        free.addAll(savedFree);
+        savedPending.restore(pending);
+        savedFree.restore(free);
     }
 
     /**

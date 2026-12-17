@@ -31,7 +31,7 @@ import com.github.auties00.smalt.video.hevc.encoder.HevcRateControl;
  * temporal layer is left out of the model's P picture history and of the records. Instances are not thread-safe
  * except {@link #bitrate()}.
  */
-final class RateController implements Cloneable {
+final class RateController {
     /**
      * The picture types the model distinguishes.
      */
@@ -60,12 +60,12 @@ final class RateController implements Cloneable {
     /**
      * The model coefficients {@code a} of each picture type.
      */
-    private double[] model = {0.25, 0.4, 0.4};
+    private final double[] model = {0.25, 0.4, 0.4};
 
     /**
      * Whether the model of each type has learned from a coded picture.
      */
-    private boolean[] learned = new boolean[3];
+    private final boolean[] learned = new boolean[3];
 
     /**
      * The target bitrate in bits per second.
@@ -111,7 +111,7 @@ final class RateController implements Cloneable {
     /**
      * The plan of the second pass of a two-pass encode, or {@code null} for a single pass.
      */
-    private TwoPassPlan plan;
+    private final TwoPassPlan plan;
 
     /**
      * Constructs a controller.
@@ -131,18 +131,21 @@ final class RateController implements Cloneable {
     }
 
     /**
-     * {@return an independent copy of the controller's state, to go back to when a picture is given up}
+     * Copies the state of another controller of the same settings into this one, without allocating: the state to go
+     * back to when a picture is given up.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    protected RateController clone() {
-        try {
-            var copy = (RateController) super.clone();
-            copy.model = model.clone();
-            copy.learned = learned.clone();
-            copy.plan = plan == null ? null : plan.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
+    void copyFrom(RateController other) {
+        System.arraycopy(other.model, 0, model, 0, model.length);
+        System.arraycopy(other.learned, 0, learned, 0, learned.length);
+        bitrate = other.bitrate;
+        fullness = other.fullness;
+        spent = other.spent;
+        wanted = other.wanted;
+        lastP = other.lastP;
+        if (plan != null) {
+            plan.copyFrom(other.plan);
         }
     }
 

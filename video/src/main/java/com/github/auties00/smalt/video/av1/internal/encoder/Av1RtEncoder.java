@@ -1166,16 +1166,19 @@ public final class Av1RtEncoder implements Av1Engine {
 
         private boolean resizeKey;
 
-        private final RateControl[] layerRc = new RateControl[3];
+        private final RateControl[] layerRc = {new RateControl(), new RateControl(), new RateControl()};
 
         /**
-         * The temporal layer whose rate control {@link #rc} was.
+         * The rate control of the last temporal layer coded.
          */
-        private int layer;
+        private RateControl rc;
 
         private CyclicRefresh refresh;
 
-        private byte[] refreshMaps;
+        /**
+         * The state of {@link #refresh}, when there is one.
+         */
+        private CyclicRefresh refreshState;
 
         private void save() {
             lastTemporalId = Av1RtEncoder.this.lastTemporalId;
@@ -1195,14 +1198,12 @@ public final class Av1RtEncoder implements Av1Engine {
             lastQindex = Av1RtEncoder.this.lastQindex;
             resizeKey = Av1RtEncoder.this.resizeKey;
             for (var i = 0; i < temporalLayers; i++) {
-                layerRc[i] = Av1RtEncoder.this.layerRc[i].clone();
-                if (Av1RtEncoder.this.layerRc[i] == rc) {
-                    layer = i;
-                }
+                layerRc[i].copyFrom(Av1RtEncoder.this.layerRc[i]);
             }
-            refresh = Av1RtEncoder.this.refresh == null ? null : Av1RtEncoder.this.refresh.clone();
+            rc = Av1RtEncoder.this.rc;
+            refresh = Av1RtEncoder.this.refresh;
             if (refresh != null) {
-                refreshMaps = refresh.copyMaps(refreshMaps, false);
+                refreshState = refresh.saveTo(refreshState);
             }
             // the layers of a picture are committed one by one, and given up together
             frame.save(spatialLayers > 1);
@@ -1225,17 +1226,15 @@ public final class Av1RtEncoder implements Av1Engine {
             Av1RtEncoder.this.lastKey = lastKey;
             Av1RtEncoder.this.lastQindex = lastQindex;
             Av1RtEncoder.this.resizeKey = resizeKey;
+            for (var i = 0; i < temporalLayers; i++) {
+                Av1RtEncoder.this.layerRc[i].copyFrom(layerRc[i]);
+            }
+            Av1RtEncoder.this.rc = rc;
             if (refresh != null) {
-                refresh.copyMaps(refreshMaps, true);
+                refresh.copyFrom(refreshState);
             }
             Av1RtEncoder.this.refresh = refresh;
-            for (var i = 0; i < temporalLayers; i++) {
-                layerRc[i].cyclicRefresh = refresh;
-                Av1RtEncoder.this.layerRc[i] = layerRc[i];
-            }
-            rc = layerRc[layer];
             frame.restore();
-            frame.cyclicRefresh = refresh;
         }
     }
 }

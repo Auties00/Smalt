@@ -395,9 +395,9 @@ class InterruptibleWorkTest {
             }
             var aborted = new AtomicBoolean();
             var running = new AtomicInteger();
-            ParallelBands.InterruptiblePending<Void, Aborted>[] slots = ParallelBands.InterruptiblePending.array(3);
+            var team = new Wavefronts.Team<>(() -> aborted.set(true), Aborted.class);
             var caller = Thread.currentThread();
-            assertThrows(InterruptedException.class, () -> Wavefronts.run(3, index -> {
+            assertThrows(InterruptedException.class, () -> team.run(3, index -> {
                 running.incrementAndGet();
                 try {
                     for (var i = 0; i < 50; i++) {
@@ -420,12 +420,15 @@ class InterruptibleWorkTest {
                 } finally {
                     running.decrementAndGet();
                 }
-            }, () -> aborted.set(true), Aborted.class, slots));
+            }));
             assertEquals(0, running.get());
             assertFalse(Thread.currentThread().isInterrupted());
-            for (var slot : slots) {
-                assertEquals(null, slot);
-            }
+            // the next run of the same participants is a whole one
+            var callers = new AtomicInteger();
+            var helpers = new AtomicInteger();
+            team.run(3, _ -> callers.incrementAndGet(), _ -> helpers.incrementAndGet());
+            assertEquals(1, callers.get());
+            assertTrue(helpers.get() <= 3);
         }
 
         @Test
@@ -438,7 +441,7 @@ class InterruptibleWorkTest {
             rows.begin(4);
             var running = new AtomicInteger();
             var waiting = new CountDownLatch(3);
-            ParallelBands.InterruptiblePending<Void, Aborted>[] slots = ParallelBands.InterruptiblePending.array(2);
+            var team = new Wavefronts.Team<>(rows::fail, Aborted.class);
             var interrupter = interruptAfter(Thread.currentThread(), waiting, 20);
             Wavefronts.Participant<Aborted> participant = index -> {
                 running.incrementAndGet();
@@ -453,7 +456,7 @@ class InterruptibleWorkTest {
                 }
             };
             var stopped = assertThrows(InterruptedException.class,
-                    () -> Wavefronts.run(2, participant, participant, rows::fail, Aborted.class, slots));
+                    () -> team.run(2, participant, participant));
             interrupter.join();
             assertEquals(0, running.get());
             assertFalse(Thread.currentThread().isInterrupted());
@@ -485,15 +488,39 @@ class InterruptibleWorkTest {
             }
             var bug = new IllegalStateException("bug");
             var aborted = new AtomicBoolean();
-            ParallelBands.InterruptiblePending<Void, Aborted>[] slots = ParallelBands.InterruptiblePending.array(2);
-            assertSame(bug, assertThrows(IllegalStateException.class, () -> Wavefronts.run(2, index -> {
+            var team = new Wavefronts.Team<>(() -> aborted.set(true), Aborted.class);
+            assertSame(bug, assertThrows(IllegalStateException.class, () -> team.run(2, index -> {
                 while (!aborted.get()) {
                     Thread.onSpinWait();
                 }
                 throw new Aborted();
             }, index -> {
                 throw bug;
-            }, () -> aborted.set(true), Aborted.class, slots)));
+            })));
+        }
+
+        @Test
+        @DisplayName("without helpers, an interrupt ends the calling thread's part at its next check")
+        void alone() throws Exception {
+            var aborts = new AtomicInteger();
+            var team = new Wavefronts.Team<>(aborts::incrementAndGet, Aborted.class);
+            var units = new AtomicInteger();
+            Wavefronts.Participant<Aborted> part = _ -> {
+                for (var i = 0; i < 10; i++) {
+                    ParallelBands.checkStop();
+                    units.incrementAndGet();
+                }
+            };
+            ParallelBands.interruptAt(4);
+            assertThrows(InterruptedException.class, () -> team.run(0, part, part));
+            assertEquals(3, units.get());
+            assertEquals(1, aborts.get());
+            assertFalse(Thread.currentThread().isInterrupted());
+            team.run(0, part, part);
+            assertEquals(13, units.get());
+            assertThrows(AssertionError.class, () -> team.run(0, _ -> {
+                throw new Aborted();
+            }, part));
         }
     }
 

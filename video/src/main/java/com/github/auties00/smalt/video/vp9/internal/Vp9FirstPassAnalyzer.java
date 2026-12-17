@@ -380,15 +380,10 @@ final class Vp9FirstPassAnalyzer {
     private final AtomicInteger nextRow = new AtomicInteger();
 
     /**
-     * The helper participants of the picture being measured.
+     * The participants of the wavefronts of the rows.
      */
-    private ParallelBands.InterruptiblePending<Void, Vp9Wavefront.Aborted>[] helpers =
-            ParallelBands.InterruptiblePending.array(0);
-
-    /**
-     * Aborts the wavefront of the rows, when one of its participants fails or stops.
-     */
-    private final Runnable abortProgress = this::abortProgress;
+    private final Wavefronts.Team<Vp9Wavefront.Aborted> team =
+            new Wavefronts.Team<>(this::abortProgress, Vp9Wavefront.Aborted.class);
 
     /**
      * Holds the scratch memory of one participant.
@@ -706,14 +701,11 @@ final class Vp9FirstPassAnalyzer {
             }
             scratch = grown;
         }
-        if (helpers.length < count) {
-            helpers = ParallelBands.InterruptiblePending.array(count);
-        }
         progress.reset(mbRows);
         nextRow.set(0);
         Wavefronts.Participant<Vp9Wavefront.Aborted> participant = index -> participate(picture, lastPlane,
                 lastSourcePlane, goldenPlane, scratch[index]);
-        Wavefronts.run(count, participant, participant, abortProgress, Vp9Wavefront.Aborted.class, helpers);
+        team.run(count, participant, participant);
     }
 
     /**

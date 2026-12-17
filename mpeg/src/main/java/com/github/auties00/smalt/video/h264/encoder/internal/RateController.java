@@ -81,7 +81,7 @@ import com.github.auties00.smalt.video.h264.encoder.H264RateControl;
  * shared exponent {@link #GAMMA} under-predicts IDR frames at real-time quantizers (30 to 44) by
  * two to three times.
  */
-final class RateController implements Cloneable {
+final class RateController {
     /**
      * The smallest quantizer rate control chooses.
      */
@@ -268,23 +268,23 @@ final class RateController implements Cloneable {
     /**
      * The model offsets {@code a} by frame type (0 intra, 1 inter), natural logarithm.
      */
-    private double[] offset = {StrictMath.log(2.0), StrictMath.log(1.0)};
+    private final double[] offset = {StrictMath.log(2.0), StrictMath.log(1.0)};
 
     /**
      * Whether each model offset learned from a coded frame.
      */
-    private boolean[] learned = new boolean[2];
+    private final boolean[] learned = new boolean[2];
 
     /**
      * The number of coded frames each model offset learned from; the first updates are plain
      * averages, so an atypical first frame of a type does not dominate for long.
      */
-    private long[] updates = new long[2];
+    private final long[] updates = new long[2];
 
     /**
      * The decaying average complexity by frame type, {@code 0} before the first frame of the type.
      */
-    private double[] averageComplexity = new double[2];
+    private final double[] averageComplexity = new double[2];
 
     /**
      * The bits in the buffer before the next frame is removed.
@@ -429,7 +429,7 @@ final class RateController implements Cloneable {
      * first pass measured get their quantizers from it, the later ones from the single-pass model, which
      * learns from every frame.
      */
-    private TwoPassPlan plan;
+    private final TwoPassPlan plan;
 
     /**
      * Whether the quantizer of the frame being coded came from {@link #plan}.
@@ -462,21 +462,41 @@ final class RateController implements Cloneable {
     }
 
     /**
-     * {@return an independent copy of the controller's state, to go back to when the picture it plans is given up}
+     * Copies the state of another controller of the same configuration into this one, without allocating: the state
+     * to go back to when the picture being planned is given up.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    protected RateController clone() {
-        try {
-            var copy = (RateController) super.clone();
-            copy.offset = offset.clone();
-            copy.learned = learned.clone();
-            copy.updates = updates.clone();
-            copy.averageComplexity = averageComplexity.clone();
-            copy.plan = plan == null ? null : plan.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
+    void copyFrom(RateController other) {
+        bitrate = other.bitrate;
+        maxBitrate = other.maxBitrate;
+        bufferSize = other.bufferSize;
+        System.arraycopy(other.offset, 0, offset, 0, offset.length);
+        System.arraycopy(other.learned, 0, learned, 0, learned.length);
+        System.arraycopy(other.updates, 0, updates, 0, updates.length);
+        System.arraycopy(other.averageComplexity, 0, averageComplexity, 0, averageComplexity.length);
+        fill = other.fill;
+        wanted = other.wanted;
+        spent = other.spent;
+        lastPQp = other.lastPQp;
+        averagePQp = other.averagePQp;
+        lastIQp = other.lastIQp;
+        referenceQp = other.referenceQp;
+        referenceInter = other.referenceInter;
+        referenceUp = other.referenceUp;
+        referenceUpSum = other.referenceUpSum;
+        referenceUpWeight = other.referenceUpWeight;
+        referenceDown = other.referenceDown;
+        referenceDownSum = other.referenceDownSum;
+        referenceDownWeight = other.referenceDownWeight;
+        firstTarget = other.firstTarget;
+        anchorSpacing = other.anchorSpacing;
+        plannedBits = other.plannedBits;
+        frameBudget = other.frameBudget;
+        if (plan != null) {
+            plan.copyFrom(other.plan);
         }
+        planned = other.planned;
     }
 
     /**

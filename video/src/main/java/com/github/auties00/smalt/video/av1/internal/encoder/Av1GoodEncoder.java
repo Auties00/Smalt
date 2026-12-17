@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.video.av1.internal.Av1PicturePool;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -340,7 +341,7 @@ public final class Av1GoodEncoder implements Av1Engine {
     /**
      * The rate control.
      */
-    private GoodRateControl rc = new GoodRateControl();
+    private final GoodRateControl rc = new GoodRateControl();
 
     /**
      * The parameters of the frame being coded.
@@ -2123,11 +2124,11 @@ public final class Av1GoodEncoder implements Av1Engine {
 
         private boolean due;
 
-        private final ArrayDeque<Source> queue = new ArrayDeque<>();
+        private final SavedElements<Source> queue = new SavedElements<>();
 
-        private final ArrayDeque<Arrival> arriving = new ArrayDeque<>();
+        private final SavedElements<Arrival> arriving = new SavedElements<>();
 
-        private final ArrayDeque<Source> recent = new ArrayDeque<>();
+        private final SavedElements<Source> recent = new SavedElements<>();
 
         /**
          * The luma planes of {@link #recent}, which a frame that leaves it gives up.
@@ -2138,9 +2139,14 @@ public final class Av1GoodEncoder implements Av1Engine {
 
         private final Picture[] slotPicture = new Picture[FrameEncoder.SLOTS];
 
-        private GoodRateControl rc;
+        private final GoodRateControl rc = new GoodRateControl();
 
         private IntegerMvDecision integerMv;
+
+        /**
+         * The state of {@link #integerMv}, when there is one.
+         */
+        private IntegerMvDecision integerMvState;
 
         /**
          * The frame encoder the part replaced by one of another picture size, or {@code null}.
@@ -2173,17 +2179,20 @@ public final class Av1GoodEncoder implements Av1Engine {
             nextStep = Av1GoodEncoder.this.nextStep;
             groupFrames = Av1GoodEncoder.this.groupFrames;
             due = Av1GoodEncoder.this.due;
-            copy(Av1GoodEncoder.this.queue, queue);
-            copy(Av1GoodEncoder.this.arriving, arriving);
-            copy(Av1GoodEncoder.this.recent, recent);
+            queue.save(Av1GoodEncoder.this.queue);
+            arriving.save(Av1GoodEncoder.this.arriving);
+            recent.save(Av1GoodEncoder.this.recent);
             lumas.clear();
-            for (var source : recent) {
-                lumas.add(source.luma);
+            for (var i = 0; i < recent.size(); i++) {
+                lumas.add(recent.get(i).luma);
             }
             System.arraycopy(Av1GoodEncoder.this.slotDisplay, 0, slotDisplay, 0, slotDisplay.length);
             System.arraycopy(Av1GoodEncoder.this.slotPicture, 0, slotPicture, 0, slotPicture.length);
-            rc = Av1GoodEncoder.this.rc.clone();
-            integerMv = Av1GoodEncoder.this.integerMv == null ? null : Av1GoodEncoder.this.integerMv.clone();
+            rc.copyFrom(Av1GoodEncoder.this.rc);
+            integerMv = Av1GoodEncoder.this.integerMv;
+            if (integerMv != null) {
+                integerMvState = integerMv.saveTo(integerMvState);
+            }
             replaced = null;
             frame.save(false);
             frame.saveSamples();
@@ -2219,16 +2228,18 @@ public final class Av1GoodEncoder implements Av1Engine {
             Av1GoodEncoder.this.nextStep = nextStep;
             Av1GoodEncoder.this.groupFrames = groupFrames;
             Av1GoodEncoder.this.due = due;
-            copy(queue, Av1GoodEncoder.this.queue);
-            copy(arriving, Av1GoodEncoder.this.arriving);
-            copy(recent, Av1GoodEncoder.this.recent);
-            var index = 0;
-            for (var source : recent) {
-                source.luma = lumas.get(index++);
+            queue.restore(Av1GoodEncoder.this.queue);
+            arriving.restore(Av1GoodEncoder.this.arriving);
+            recent.restore(Av1GoodEncoder.this.recent);
+            for (var i = 0; i < recent.size(); i++) {
+                recent.get(i).luma = lumas.get(i);
             }
             System.arraycopy(slotDisplay, 0, Av1GoodEncoder.this.slotDisplay, 0, slotDisplay.length);
             System.arraycopy(slotPicture, 0, Av1GoodEncoder.this.slotPicture, 0, slotPicture.length);
-            Av1GoodEncoder.this.rc = rc;
+            Av1GoodEncoder.this.rc.copyFrom(rc);
+            if (integerMv != null) {
+                integerMv.copyFrom(integerMvState);
+            }
             Av1GoodEncoder.this.integerMv = integerMv;
             filtered = null;
             frame.restore();
@@ -2240,11 +2251,6 @@ public final class Av1GoodEncoder implements Av1Engine {
                 replaced.close();
                 replaced = null;
             }
-        }
-
-        private static <T> void copy(ArrayDeque<T> from, ArrayDeque<T> to) {
-            to.clear();
-            to.addAll(from);
         }
     }
 }

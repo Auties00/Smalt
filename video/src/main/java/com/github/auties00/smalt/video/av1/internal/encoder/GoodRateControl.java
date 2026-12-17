@@ -32,7 +32,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
  * keep the constant-quality pyramid offsets from one leaf quantizer instead of libaom's per-frame
  * bit targets.
  */
-final class GoodRateControl implements Cloneable {
+final class GoodRateControl {
     /**
      * The boost below which alternate references use the high motion quantizer table
      * ({@code gf_low}).
@@ -122,7 +122,7 @@ final class GoodRateControl implements Cloneable {
     /**
      * The size correction factor of each rate control class ({@link FrameUpdateType#rateClass}).
      */
-    private double[] correction = {1.0, 1.0, 1.0, 1.0};
+    private final double[] correction = {1.0, 1.0, 1.0, 1.0};
 
     /**
      * The bits the coded frames were given as targets, summed.
@@ -278,17 +278,41 @@ final class GoodRateControl implements Cloneable {
     }
 
     /**
-     * {@return an independent copy of the rate control's state, to go back to when a picture is given up}
+     * Copies the state of another rate control into this one, without allocating: the state to go back to when a
+     * picture is given up. The two share the arrays of the plan, which are never written once made.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    protected GoodRateControl clone() {
-        try {
-            var copy = (GoodRateControl) super.clone();
-            copy.correction = correction.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    void copyFrom(GoodRateControl other) {
+        groupErrorPerBlock = other.groupErrorPerBlock;
+        previousLeafQindex = other.previousLeafQindex;
+        minQindex = other.minQindex;
+        maxQindex = other.maxQindex;
+        cqQindex = other.cqQindex;
+        bitrate = other.bitrate;
+        frameRate = other.frameRate;
+        System.arraycopy(other.correction, 0, correction, 0, correction.length);
+        targetBits = other.targetBits;
+        actualBits = other.actualBits;
+        errorSum = other.errorSum;
+        errorCount = other.errorCount;
+        groupLeafQindex = other.groupLeafQindex;
+        arfBoostFactor = other.arfBoostFactor;
+        modifiedErrors = other.modifiedErrors;
+        modifiedErrorLeft = other.modifiedErrorLeft;
+        bitsLeft = other.bitsLeft;
+        planTypes = other.planTypes;
+        planDepths = other.planDepths;
+        planIndex = other.planIndex;
+        planBudget = other.planBudget;
+        planSpent = other.planSpent;
+        planGfuBoost = other.planGfuBoost;
+        planKfBoost = other.planKfBoost;
+        planBlocks = other.planBlocks;
+        planPixels = other.planPixels;
+        planLastFrame = other.planLastFrame;
+        keyImportance = other.keyImportance;
+        arfImportance = other.arfImportance;
     }
 
     /**

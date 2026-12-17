@@ -6,6 +6,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.ChromaSiting;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.av1.Av1TimingInfo;
 import com.github.auties00.smalt.video.av1.internal.Av1Picture;
@@ -1510,10 +1511,12 @@ final class FrameEncoder implements FilterTarget {
      * Makes the buffers of the references that earlier frames replaced free for the next frame.
      */
     private void reuseRetired() {
-        freeRefs.addAll(retiredRefs);
-        retiredRefs.clear();
-        freeMvs.addAll(retiredMvs);
-        retiredMvs.clear();
+        while (!retiredRefs.isEmpty()) {
+            freeRefs.add(retiredRefs.poll());
+        }
+        while (!retiredMvs.isEmpty()) {
+            freeMvs.add(retiredMvs.poll());
+        }
     }
 
     private byte[] codeFrame(FrameParams p) throws InterruptedException {
@@ -2537,15 +2540,20 @@ final class FrameEncoder implements FilterTarget {
         private FrameTiming timing;
 
         /**
+         * The state of {@link #timing}, when the stream has one.
+         */
+        private final FrameTiming timingState = new FrameTiming();
+
+        /**
          * The motion vector rows of {@link #f} and of {@link #tileMvs} after the first.
          */
         private RefMvs.Frame[] rows = new RefMvs.Frame[0];
 
         private RefMvs.Frame[] tileMvs = new RefMvs.Frame[0];
 
-        private final ArrayList<RefFrame> freeRefs = new ArrayList<>();
+        private final SavedElements<RefFrame> freeRefs = new SavedElements<>();
 
-        private final ArrayList<RefMvs.Temporal> freeMvs = new ArrayList<>();
+        private final SavedElements<RefMvs.Temporal> freeMvs = new SavedElements<>();
 
         /**
          * Whether the references are kept; the fields after this one hold them.
@@ -2582,7 +2590,10 @@ final class FrameEncoder implements FilterTarget {
             framesSinceGolden = FrameEncoder.this.framesSinceGolden;
             lastThreads = FrameEncoder.this.lastThreads;
             grainSeed = FrameEncoder.this.grainSeed;
-            timing = FrameEncoder.this.timing == null ? null : FrameEncoder.this.timing.clone();
+            timing = FrameEncoder.this.timing;
+            if (timing != null) {
+                timingState.copyFrom(timing);
+            }
             tileMvs = FrameEncoder.this.tileMvs;
             var count = Math.max(1, tileMvs.length);
             if (rows.length != count) {
@@ -2595,10 +2606,8 @@ final class FrameEncoder implements FilterTarget {
                 rows[i].copyRows(i == 0 ? f.rf : tileMvs[i]);
             }
             reuseRetired();
-            freeRefs.clear();
-            freeRefs.addAll(FrameEncoder.this.freeRefs);
-            freeMvs.clear();
-            freeMvs.addAll(FrameEncoder.this.freeMvs);
+            freeRefs.save(FrameEncoder.this.freeRefs);
+            freeMvs.save(FrameEncoder.this.freeMvs);
             release();
             this.references = references;
             for (var i = 0; references && i < SLOTS; i++) {
@@ -2633,6 +2642,9 @@ final class FrameEncoder implements FilterTarget {
             FrameEncoder.this.framesSinceGolden = framesSinceGolden;
             FrameEncoder.this.lastThreads = lastThreads;
             FrameEncoder.this.grainSeed = grainSeed;
+            if (timing != null) {
+                timing.copyFrom(timingState);
+            }
             FrameEncoder.this.timing = timing;
             FrameEncoder.this.tileMvs = tileMvs;
             for (var i = 0; i < rows.length; i++) {
@@ -2640,11 +2652,9 @@ final class FrameEncoder implements FilterTarget {
             }
             // what the frames given up replaced is in use again, here or in the encoder of another spatial layer
             retiredRefs.clear();
-            FrameEncoder.this.freeRefs.clear();
-            FrameEncoder.this.freeRefs.addAll(freeRefs);
+            freeRefs.restore(FrameEncoder.this.freeRefs);
             retiredMvs.clear();
-            FrameEncoder.this.freeMvs.clear();
-            FrameEncoder.this.freeMvs.addAll(freeMvs);
+            freeMvs.restore(FrameEncoder.this.freeMvs);
             if (!references) {
                 return;
             }

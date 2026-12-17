@@ -44,7 +44,7 @@ import static com.github.auties00.smalt.video.vp8.internal.FirstPassAnalyzer.SSI
  * which takes the boosted frames' quantizers from the quality level as the two-pass active best
  * quality does, are Smalt's.
  */
-final class GoodRateControl implements Cloneable {
+final class GoodRateControl {
     /**
      * The variable bitrate mode.
      */
@@ -308,17 +308,17 @@ final class GoodRateControl implements Cloneable {
     /**
      * The sum of every record.
      */
-    private double[] totalStats = new double[FIELDS];
+    private final double[] totalStats = new double[FIELDS];
 
     /**
      * The sum of the records of the frames not yet coded.
      */
-    private double[] totalLeftStats = new double[FIELDS];
+    private final double[] totalLeftStats = new double[FIELDS];
 
     /**
      * A scratch sum of records.
      */
-    private double[] sectionStats = new double[FIELDS];
+    private final double[] sectionStats = new double[FIELDS];
 
     /**
      * The bits left for the rest of the clip.
@@ -488,7 +488,7 @@ final class GoodRateControl implements Cloneable {
     /**
      * The quantizer index of the last key frame and of the last inter frame.
      */
-    private int[] lastQ = new int[2];
+    private final int[] lastQ = new int[2];
 
     /**
      * The rate correction factor of inter frames.
@@ -660,28 +660,111 @@ final class GoodRateControl implements Cloneable {
         this.mbs = mbs;
         this.area = area;
     }
-    /**
-     * {@return a copy of the rate control's state, to go back to when a frame is given up}
-     *
-     * <p>The copy shares the records of the frames, which are only ever added, past the count each of the two holds.
-     */
-    @Override
-    protected GoodRateControl clone() {
-        try {
-            var copy = (GoodRateControl) super.clone();
-            copy.totalStats = totalStats.clone();
-            copy.totalLeftStats = totalLeftStats.clone();
-            copy.sectionStats = sectionStats.clone();
-            copy.lastQ = lastQ.clone();
-            copy.motion = motion.clone();
-            copy.arfBoosts = arfBoosts.clone();
-            copy.recentDecay = recentDecay.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
 
+    /**
+     * Copies the state of another rate control of the same picture size into this one, without allocating: the state
+     * to go back to when a frame is given up.
+     *
+     * <p>The two share the records of the frames, which are only ever added, past the count each of the two holds.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(GoodRateControl other) {
+        mode = other.mode;
+        targetBandwidth = other.targetBandwidth;
+        framerate = other.framerate;
+        bestQuality = other.bestQuality;
+        worstQuality = other.worstQuality;
+        cqLevel = other.cqLevel;
+        cqTargetQuality = other.cqTargetQuality;
+        keyFrameFrequency = other.keyFrameFrequency;
+        playAlternate = other.playAlternate;
+        lagInFrames = other.lagInFrames;
+        speedCorrection = other.speedCorrection;
+        arnrMaxFrames = other.arnrMaxFrames;
+        sectionIntraRating = other.sectionIntraRating;
+        recodeLoop = other.recodeLoop;
+        avPerFrameBandwidth = other.avPerFrameBandwidth;
+        perFrameBandwidth = other.perFrameBandwidth;
+        minFrameBandwidth = other.minFrameBandwidth;
+        maxGfInterval = other.maxGfInterval;
+        staticSceneMaxGfInterval = other.staticSceneMaxGfInterval;
+        stats = other.stats;
+        statsCount = other.statsCount;
+        complete = other.complete;
+        streaming = other.streaming;
+        System.arraycopy(other.totalStats, 0, totalStats, 0, totalStats.length);
+        System.arraycopy(other.totalLeftStats, 0, totalLeftStats, 0, totalLeftStats.length);
+        System.arraycopy(other.sectionStats, 0, sectionStats, 0, sectionStats.length);
+        bitsLeft = other.bitsLeft;
+        modifiedErrorTotal = other.modifiedErrorTotal;
+        modifiedErrorLeft = other.modifiedErrorLeft;
+        kfIntraErrMin = other.kfIntraErrMin;
+        gfIntraErrMin = other.gfIntraErrMin;
+        framesToKey = other.framesToKey;
+        kfGroupBits = other.kfGroupBits;
+        kfGroupErrorLeft = other.kfGroupErrorLeft;
+        gfGroupBits = other.gfGroupBits;
+        gfGroupErrorLeft = other.gfGroupErrorLeft;
+        gfBits = other.gfBits;
+        altExtraBits = other.altExtraBits;
+        sectionMaxQFactor = other.sectionMaxQFactor;
+        estMaxQCorrectionFactor = other.estMaxQCorrectionFactor;
+        maxqMaxLimit = other.maxqMaxLimit;
+        maxqMinLimit = other.maxqMinLimit;
+        nextIIRatio = other.nextIIRatio;
+        framesTillGfUpdateDue = other.framesTillGfUpdateDue;
+        baselineGfInterval = other.baselineGfInterval;
+        sourceAltRefPending = other.sourceAltRefPending;
+        sourceAltRefActive = other.sourceAltRefActive;
+        framesSinceGolden = other.framesSinceGolden;
+        framesSinceKey = other.framesSinceKey;
+        gfuBoost = other.gfuBoost;
+        activeArnrFrames = other.activeArnrFrames;
+        thisKeyFrameForced = other.thisKeyFrameForced;
+        nextKeyFrameForced = other.nextKeyFrameForced;
+        activeWorstQuality = other.activeWorstQuality;
+        activeBestQuality = other.activeBestQuality;
+        avgFrameQindex = other.avgFrameQindex;
+        niFrames = other.niFrames;
+        niTotQi = other.niTotQi;
+        niAvQi = other.niAvQi;
+        System.arraycopy(other.lastQ, 0, lastQ, 0, lastQ.length);
+        rateCorrectionFactor = other.rateCorrectionFactor;
+        keyFrameRateCorrectionFactor = other.keyFrameRateCorrectionFactor;
+        gfRateCorrectionFactor = other.gfRateCorrectionFactor;
+        rollingTargetBits = other.rollingTargetBits;
+        rollingActualBits = other.rollingActualBits;
+        longRollingTargetBits = other.longRollingTargetBits;
+        longRollingActualBits = other.longRollingActualBits;
+        bitsOffTarget = other.bitsOffTarget;
+        plannedTarget = other.plannedTarget;
+        thisFrameTarget = other.thisFrameTarget;
+        interFrameTarget = other.interFrameTarget;
+        currentVideoFrame = other.currentVideoFrame;
+        meanModifiedError = other.meanModifiedError;
+        keyFrame = other.keyFrame;
+        refreshLast = other.refreshLast;
+        refreshGolden = other.refreshGolden;
+        refreshAlt = other.refreshAlt;
+        srcFrameAltRef = other.srcFrameAltRef;
+        altRefSourceIdx = other.altRefSourceIdx;
+        qLow = other.qLow;
+        qHigh = other.qHigh;
+        underShootLimit = other.underShootLimit;
+        overShootLimit = other.overShootLimit;
+        zbinOverQuant = other.zbinOverQuant;
+        zbinOqLow = other.zbinOqLow;
+        zbinOqHigh = other.zbinOqHigh;
+        ambientError = other.ambientError;
+        overshootSeen = other.overshootSeen;
+        undershootSeen = other.undershootSeen;
+        projectedFrameSize = other.projectedFrameSize;
+        lastCodedQ = other.lastCodedQ;
+        System.arraycopy(other.motion, 0, motion, 0, motion.length);
+        System.arraycopy(other.arfBoosts, 0, arfBoosts, 0, arfBoosts.length);
+        System.arraycopy(other.recentDecay, 0, recentDecay, 0, recentDecay.length);
+    }
 
     /**
      * Configures the rate control before the first frame.
@@ -978,7 +1061,7 @@ final class GoodRateControl implements Cloneable {
      * The accumulated motion statistics of a boost scan: the current frame's in-out measure,
      * the signed and absolute in-out sums and the motion ratio sum.
      */
-    private double[] motion = new double[4];
+    private final double[] motion = new double[4];
 
     /**
      * Adds a frame's motion to the scan accumulators {@link #motion}
@@ -1075,12 +1158,12 @@ final class GoodRateControl implements Cloneable {
     /**
      * The forward and backward boosts of the last {@link #arfBoost}.
      */
-    private int[] arfBoosts = new int[2];
+    private final int[] arfBoosts = new int[2];
 
     /**
      * The prediction decay of the last eight frames of the key frame scan.
      */
-    private double[] recentDecay = new double[8];
+    private final double[] recentDecay = new double[8];
 
     /**
      * Plans the golden frame group starting at a frame: its length, boost and alternate

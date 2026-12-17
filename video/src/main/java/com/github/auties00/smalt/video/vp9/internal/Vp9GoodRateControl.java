@@ -48,7 +48,7 @@ import static com.github.auties00.smalt.video.vp9.internal.Vp9FirstPassAnalyzer.
  * Smalt's: it runs the same planning on the lookahead's statistics, searches the lookahead for
  * scene cuts at each new golden frame group, and replaces the clip budget by the average rate.
  */
-final class Vp9GoodRateControl implements Cloneable {
+final class Vp9GoodRateControl {
     /**
      * The update type of a key frame, which refreshes every reference ({@code KF_UPDATE}).
      */
@@ -604,12 +604,12 @@ final class Vp9GoodRateControl implements Cloneable {
     /**
      * The sum of the records of every known frame ({@code total_stats}).
      */
-    private double[] totalStats = new double[FIELDS];
+    private final double[] totalStats = new double[FIELDS];
 
     /**
      * The sum of the records of the frames not yet shown ({@code total_left_stats}).
      */
-    private double[] totalLeftStats = new double[FIELDS];
+    private final double[] totalLeftStats = new double[FIELDS];
 
     /**
      * The mean raw score of the frames, the midpoint of the normalized scores ({@code mean_mod_score}).
@@ -695,7 +695,7 @@ final class Vp9GoodRateControl implements Cloneable {
     /**
      * The quantizer index each alternate reference layer was last coded at ({@code last_qindex_of_arf_layer}).
      */
-    private int[] lastQindexOfArfLayer = new int[MAX_ARF_LAYERS];
+    private final int[] lastQindexOfArfLayer = new int[MAX_ARF_LAYERS];
 
     /**
      * The reference error per macroblock of a key frame's boost, by picture size ({@code kf_err_per_mb}).
@@ -705,27 +705,27 @@ final class Vp9GoodRateControl implements Cloneable {
     /**
      * The update type of each step of the current group.
      */
-    private int[] updateType = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
+    private final int[] updateType = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
 
     /**
      * The rate correction level of each step of the current group.
      */
-    private int[] rfLevel = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
+    private final int[] rfLevel = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
 
     /**
      * The bits of each step of the current group.
      */
-    private int[] bitAllocation = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
+    private final int[] bitAllocation = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
 
     /**
      * The distance from each step's shown frame to its source, nonzero for an alternate reference.
      */
-    private int[] arfSrcOffset = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
+    private final int[] arfSrcOffset = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
 
     /**
      * The layer of each step of the current group.
      */
-    private int[] layerDepth = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
+    private final int[] layerDepth = new int[MAX_STATIC_GF_GROUP_LENGTH + 2];
 
     /**
      * The number of steps of the current group.
@@ -745,12 +745,12 @@ final class Vp9GoodRateControl implements Cloneable {
     /**
      * The average quantizer index of recent key frames and ordinary frames ({@code avg_frame_qindex}).
      */
-    private int[] avgFrameQindex = new int[2];
+    private final int[] avgFrameQindex = new int[2];
 
     /**
      * The quantizer index of the last key frame and ordinary frame ({@code last_q}).
      */
-    private int[] lastQ = new int[2];
+    private final int[] lastQ = new int[2];
 
     /**
      * The quantizer index of the last boosted frame ({@code last_boosted_qindex}).
@@ -766,13 +766,13 @@ final class Vp9GoodRateControl implements Cloneable {
      * The learned correction of the bits per macroblock of each rate correction level ({@code
      * rate_correction_factors}).
      */
-    private double[] rateCorrectionFactors = {1.0, 1.0, 1.0, 1.0, 1.0};
+    private final double[] rateCorrectionFactors = {1.0, 1.0, 1.0, 1.0, 1.0};
 
     /**
      * Whether each level's correction was adjusted once, after which adjustments are damped ({@code
      * damped_adjustment}).
      */
-    private boolean[] dampedAdjustment = new boolean[5];
+    private final boolean[] dampedAdjustment = new boolean[5];
 
     /**
      * The direction of the last size miss ({@code rc_1_frame}).
@@ -1054,34 +1054,123 @@ final class Vp9GoodRateControl implements Cloneable {
         var area = width * height;
         this.kfErrPerMb = area < 1280 * 720 ? 2000.0 : area < 1920 * 1080 ? 500.0 : 250.0;
     }
-    /**
-     * {@return a copy of the rate control's state, to go back to when a frame is given up}
-     *
-     * <p>The copy shares the records of the frames, which are only ever added, past the count each of the two holds.
-     */
-    @Override
-    protected Vp9GoodRateControl clone() {
-        try {
-            var copy = (Vp9GoodRateControl) super.clone();
-            copy.totalStats = totalStats.clone();
-            copy.totalLeftStats = totalLeftStats.clone();
-            copy.lastQindexOfArfLayer = lastQindexOfArfLayer.clone();
-            copy.updateType = updateType.clone();
-            copy.rfLevel = rfLevel.clone();
-            copy.bitAllocation = bitAllocation.clone();
-            copy.arfSrcOffset = arfSrcOffset.clone();
-            copy.layerDepth = layerDepth.clone();
-            copy.avgFrameQindex = avgFrameQindex.clone();
-            copy.lastQ = lastQ.clone();
-            copy.rateCorrectionFactors = rateCorrectionFactors.clone();
-            copy.dampedAdjustment = dampedAdjustment.clone();
-            copy.motion = motion.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
-    }
 
+    /**
+     * Copies the state of another rate control of the same picture size into this one, without allocating: the state
+     * to go back to when a frame is given up.
+     *
+     * <p>The two share the records of the frames, which are only ever added, past the count each of the two holds.
+     *
+     * @param other the instance to copy
+     */
+    void copyFrom(Vp9GoodRateControl other) {
+        rcMode = other.rcMode;
+        targetBandwidth = other.targetBandwidth;
+        framerate = other.framerate;
+        bestQuality = other.bestQuality;
+        worstQuality = other.worstQuality;
+        cqLevel = other.cqLevel;
+        keyFreq = other.keyFreq;
+        lagInFrames = other.lagInFrames;
+        speed = other.speed;
+        enableAltRef = other.enableAltRef;
+        underShootPct = other.underShootPct;
+        overShootPct = other.overShootPct;
+        vbrBias = other.vbrBias;
+        vbrMinSection = other.vbrMinSection;
+        vbrMaxSection = other.vbrMaxSection;
+        stats = other.stats;
+        statsCount = other.statsCount;
+        complete = other.complete;
+        streaming = other.streaming;
+        System.arraycopy(other.totalStats, 0, totalStats, 0, totalStats.length);
+        System.arraycopy(other.totalLeftStats, 0, totalLeftStats, 0, totalLeftStats.length);
+        meanModScore = other.meanModScore;
+        normalizedScoreLeft = other.normalizedScoreLeft;
+        bitsLeft = other.bitsLeft;
+        kfGroupBits = other.kfGroupBits;
+        kfGroupErrorLeft = other.kfGroupErrorLeft;
+        bpmFactor = other.bpmFactor;
+        rollingArfGroupTargetBits = other.rollingArfGroupTargetBits;
+        rollingArfGroupActualBits = other.rollingArfGroupActualBits;
+        kfZeromotionPct = other.kfZeromotionPct;
+        lastKfgroupZeromotionPct = other.lastKfgroupZeromotionPct;
+        extendMinq = other.extendMinq;
+        extendMaxq = other.extendMaxq;
+        extendMinqFast = other.extendMinqFast;
+        activeWorstQuality = other.activeWorstQuality;
+        arnrStrengthAdjustment = other.arnrStrengthAdjustment;
+        mbSmoothPct = other.mbSmoothPct;
+        System.arraycopy(other.lastQindexOfArfLayer, 0, lastQindexOfArfLayer, 0, lastQindexOfArfLayer.length);
+        System.arraycopy(other.updateType, 0, updateType, 0, updateType.length);
+        System.arraycopy(other.rfLevel, 0, rfLevel, 0, rfLevel.length);
+        System.arraycopy(other.bitAllocation, 0, bitAllocation, 0, bitAllocation.length);
+        System.arraycopy(other.arfSrcOffset, 0, arfSrcOffset, 0, arfSrcOffset.length);
+        System.arraycopy(other.layerDepth, 0, layerDepth, 0, layerDepth.length);
+        gfGroupSize = other.gfGroupSize;
+        gfIndex = other.gfIndex;
+        maxLayerDepth = other.maxLayerDepth;
+        System.arraycopy(other.avgFrameQindex, 0, avgFrameQindex, 0, avgFrameQindex.length);
+        System.arraycopy(other.lastQ, 0, lastQ, 0, lastQ.length);
+        lastBoostedQindex = other.lastBoostedQindex;
+        lastKfQindex = other.lastKfQindex;
+        System.arraycopy(other.rateCorrectionFactors, 0, rateCorrectionFactors, 0, rateCorrectionFactors.length);
+        System.arraycopy(other.dampedAdjustment, 0, dampedAdjustment, 0, dampedAdjustment.length);
+        rc1Frame = other.rc1Frame;
+        rc2Frame = other.rc2Frame;
+        avgFrameBandwidth = other.avgFrameBandwidth;
+        minFrameBandwidth = other.minFrameBandwidth;
+        maxFrameBandwidth = other.maxFrameBandwidth;
+        thisFrameTarget = other.thisFrameTarget;
+        baseFrameTarget = other.baseFrameTarget;
+        projectedFrameSize = other.projectedFrameSize;
+        framesToKey = other.framesToKey;
+        framesSinceKey = other.framesSinceKey;
+        framesTillGfUpdateDue = other.framesTillGfUpdateDue;
+        baselineGfInterval = other.baselineGfInterval;
+        minGfInterval = other.minGfInterval;
+        maxGfInterval = other.maxGfInterval;
+        staticSceneMaxGfInterval = other.staticSceneMaxGfInterval;
+        sourceAltRefPending = other.sourceAltRefPending;
+        sourceAltRefActive = other.sourceAltRefActive;
+        srcFrameAltRef = other.srcFrameAltRef;
+        kfBoost = other.kfBoost;
+        gfuBoost = other.gfuBoost;
+        thisKeyFrameForced = other.thisKeyFrameForced;
+        nextKeyFrameForced = other.nextKeyFrameForced;
+        constrainedGfGroup = other.constrainedGfGroup;
+        arfActiveBestQualityAdjustmentFactor = other.arfActiveBestQualityAdjustmentFactor;
+        arfIncreaseActiveBestQuality = other.arfIncreaseActiveBestQuality;
+        vbrBitsOffTarget = other.vbrBitsOffTarget;
+        vbrBitsOffTargetFast = other.vbrBitsOffTargetFast;
+        rateErrorEstimate = other.rateErrorEstimate;
+        rollingTargetBits = other.rollingTargetBits;
+        rollingActualBits = other.rollingActualBits;
+        totalActualBits = other.totalActualBits;
+        totalTargetBits = other.totalTargetBits;
+        framesSinceGolden = other.framesSinceGolden;
+        currentFrame = other.currentFrame;
+        keyFrame = other.keyFrame;
+        refreshLast = other.refreshLast;
+        refreshGolden = other.refreshGolden;
+        refreshAlt = other.refreshAlt;
+        bottomIndex = other.bottomIndex;
+        topIndex = other.topIndex;
+        frameQindex = other.frameQindex;
+        frameQ = other.frameQ;
+        qLow = other.qLow;
+        qHigh = other.qHigh;
+        frameUnderShootLimit = other.frameUnderShootLimit;
+        frameOverShootLimit = other.frameOverShootLimit;
+        overshootSeen = other.overshootSeen;
+        undershootSeen = other.undershootSeen;
+        loopAtThisSize = other.loopAtThisSize;
+        recodeLoop = other.recodeLoop;
+        recodeToleranceLow = other.recodeToleranceLow;
+        recodeToleranceHigh = other.recodeToleranceHigh;
+        System.arraycopy(other.motion, 0, motion, 0, motion.length);
+        ambientError = other.ambientError;
+    }
 
     /**
      * Returns the quantizer index whose step meets a cubic of a maximum step ({@code get_minq_index}).
@@ -1466,7 +1555,7 @@ final class Vp9GoodRateControl implements Cloneable {
      * The motion accumulators of a boost or group length scan: the last frame's in-out balance,
      * its sum, the sum of its magnitude and the motion uniformity.
      */
-    private double[] motion = new double[4];
+    private final double[] motion = new double[4];
 
     /**
      * Adds a frame's motion to the scan accumulators {@link #motion} ({@code accumulate_frame_motion_stats}).

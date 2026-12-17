@@ -20,7 +20,7 @@ package com.github.auties00.smalt.video.av1.internal.encoder;
  * not have, is the overshoot branch of its two-pass recode loop ({@code av1/encoder/rc_utils.h})
  * restricted to key frames: a key frame several times its target starves the frames after it.
  */
-final class RateControl implements Cloneable {
+final class RateControl {
     /**
      * The smallest number of bits a frame is assumed to cost.
      */
@@ -258,7 +258,7 @@ final class RateControl implements Cloneable {
     /**
      * The coded shares of the boosted segments of the last frame.
      */
-    private double[] weights = new double[2];
+    private final double[] weights = new double[2];
 
     /**
      * The number of temporal layers of the stream, which scales the first key frame's target.
@@ -299,17 +299,53 @@ final class RateControl implements Cloneable {
     private int recodeHigh;
 
     /**
-     * {@return a copy of the state, to go back to when a frame is given up; it shares the cyclic refresh}
+     * Copies the state of another rate control into this one, without allocating: the state to go back to when a
+     * frame is given up. The two share the cyclic refresh.
+     *
+     * @param other the instance to copy
      */
-    @Override
-    protected RateControl clone() {
-        try {
-            var copy = (RateControl) super.clone();
-            copy.weights = weights.clone();
-            return copy;
-        } catch (CloneNotSupportedException impossible) {
-            throw new AssertionError(impossible);
-        }
+    void copyFrom(RateControl other) {
+        framerate = other.framerate;
+        bestQuality = other.bestQuality;
+        worstQuality = other.worstQuality;
+        underShootPct = other.underShootPct;
+        overShootPct = other.overShootPct;
+        maxIntraBitratePct = other.maxIntraBitratePct;
+        dropWaterMark = other.dropWaterMark;
+        maxConsecDrop = other.maxConsecDrop;
+        mbs = other.mbs;
+        pixels = other.pixels;
+        avgFrameBandwidth = other.avgFrameBandwidth;
+        prevAvgFrameBandwidth = other.prevAvgFrameBandwidth;
+        maxFrameBandwidth = other.maxFrameBandwidth;
+        startingBufferLevel = other.startingBufferLevel;
+        optimalBufferLevel = other.optimalBufferLevel;
+        maximumBufferSize = other.maximumBufferSize;
+        bufferLevel = other.bufferLevel;
+        avgQindexKey = other.avgQindexKey;
+        avgQindexInter = other.avgQindexInter;
+        rcfKey = other.rcfKey;
+        rcfInter = other.rcfInter;
+        q1Frame = other.q1Frame;
+        q2Frame = other.q2Frame;
+        rc1Frame = other.rc1Frame;
+        rc2Frame = other.rc2Frame;
+        framesSinceKey = other.framesSinceKey;
+        frameNumber = other.frameNumber;
+        thisFrameTarget = other.thisFrameTarget;
+        decimationFactor = other.decimationFactor;
+        decimationCount = other.decimationCount;
+        dropCountConsec = other.dropCountConsec;
+        layerFrameSize = other.layerFrameSize;
+        cyclicRefresh = other.cyclicRefresh;
+        System.arraycopy(other.weights, 0, weights, 0, weights.length);
+        temporalLayers = other.temporalLayers;
+        frameSpatialVariance = other.frameSpatialVariance;
+        lastQindexInter = other.lastQindexInter;
+        sceneChangeMaxQ = other.sceneChangeMaxQ;
+        forceMaxQ = other.forceMaxQ;
+        recodeLow = other.recodeLow;
+        recodeHigh = other.recodeHigh;
     }
 
     /**

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.internal.bits.MsbBitWriter;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.RowProgress;
 import com.github.auties00.smalt.internal.task.Wavefronts;
@@ -28,7 +29,6 @@ import com.github.auties00.smalt.video.hevc.internal.SaoFilter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -112,7 +112,7 @@ public final class EncoderEngine {
     /**
      * The rate controller.
      */
-    private RateController rate;
+    private final RateController rate;
 
     /**
      * The pictures not in use.
@@ -197,11 +197,6 @@ public final class EncoderEngine {
     private final AtomicInteger nextRow = new AtomicInteger();
 
     /**
-     * The helper participants of the running wavefront.
-     */
-    private final ParallelBands.InterruptiblePending<Void, Aborted>[] participants;
-
-    /**
      * The part of every participant of a wavefront that analyzes the rows.
      */
     private final Wavefronts.Participant<Aborted> analyzer = index -> participate(true);
@@ -212,9 +207,9 @@ public final class EncoderEngine {
     private final Wavefronts.Participant<Aborted> writer = index -> participate(false);
 
     /**
-     * Fails the running wavefront.
+     * The participants of the wavefronts.
      */
-    private final Runnable abort = () -> progress.fail();
+    private final Wavefronts.Team<Aborted> team = new Wavefronts.Team<>(() -> progress.fail(), Aborted.class);
 
     /**
      * The operation the calls of this engine form on the module's shared pool.
@@ -292,7 +287,7 @@ public final class EncoderEngine {
     /**
      * The hypothetical reference decoder the stream signals, or {@code null}.
      */
-    private HrdModel hrd;
+    private final HrdModel hrd;
 
     /**
      * The latest picture of each temporal layer that later pictures may reference, with temporal layers.
@@ -589,7 +584,6 @@ public final class EncoderEngine {
         this.fields = s.interlaced ? new FieldSplitter() : null;
         this.rate = new RateController(s);
         this.hrd = s.hrd ? new HrdModel(s) : null;
-        this.participants = ParallelBands.InterruptiblePending.array(Math.max(0, s.options.threads() - 1));
         var count = s.substreams.length;
         this.wppStates = new byte[count * CabacTables.COUNT];
         this.writtenSizes = new int[count];
@@ -1843,9 +1837,9 @@ public final class EncoderEngine {
         progress.begin(rows);
         nextRow.set(0);
         var helpers = rows < 2 || !ParallelBands.enabled() ? 0
-                : Math.min(Math.min(participants.length, rows - 1), ParallelBands.available());
+                : Math.min(Math.min(Math.max(1, s.options.threads()), rows) - 1, ParallelBands.available());
         var part = analysis ? analyzer : writer;
-        Wavefronts.run(helpers, part, part, abort, Aborted.class, participants);
+        team.run(helpers, part, part);
     }
 
     /**
@@ -1999,25 +1993,25 @@ public final class EncoderEngine {
      * join the pool when it ends.
      */
     private final class Checkpoint {
-        private final ArrayList<PictureData> pool = new ArrayList<>();
+        private final SavedElements<PictureData> pool = new SavedElements<>();
 
-        private final ArrayList<PictureData> dpb = new ArrayList<>();
+        private final SavedElements<PictureData> dpb = new SavedElements<>();
 
-        private final ArrayList<PictureData> anchors = new ArrayList<>();
+        private final SavedElements<PictureData> anchors = new SavedElements<>();
 
-        private final ArrayList<Pending> queue = new ArrayList<>();
+        private final SavedElements<Pending> queue = new SavedElements<>();
 
-        private final ArrayList<Group> groups = new ArrayList<>();
+        private final SavedElements<Group> groups = new SavedElements<>();
 
-        private final ArrayList<Long> takenBitrates = new ArrayList<>();
+        private final SavedElements<Long> takenBitrates = new SavedElements<>();
 
         private final PictureData[] layerLatest = new PictureData[s.temporalLayers];
 
         private final long[] layerOrder = new long[s.temporalLayers];
 
-        private RateController rate;
+        private final RateController rate = new RateController(s);
 
-        private HrdModel hrd;
+        private final HrdModel hrd = s.hrd ? new HrdModel(s) : null;
 
         /**
          * The target bitrate the call took last from {@link #pendingBitrate}, or {@link #NO_BITRATE}.
@@ -2063,16 +2057,18 @@ public final class EncoderEngine {
         private int lastQp;
 
         private void save() {
-            copy(EncoderEngine.this.pool, pool);
-            copy(EncoderEngine.this.dpb, dpb);
-            copy(EncoderEngine.this.anchors, anchors);
-            copy(EncoderEngine.this.queue, queue);
-            copy(EncoderEngine.this.groups, groups);
-            copy(EncoderEngine.this.takenBitrates, takenBitrates);
+            pool.save(EncoderEngine.this.pool);
+            dpb.save(EncoderEngine.this.dpb);
+            anchors.save(EncoderEngine.this.anchors);
+            queue.save(EncoderEngine.this.queue);
+            groups.save(EncoderEngine.this.groups);
+            takenBitrates.save(EncoderEngine.this.takenBitrates);
             System.arraycopy(EncoderEngine.this.layerLatest, 0, layerLatest, 0, layerLatest.length);
             System.arraycopy(EncoderEngine.this.layerOrder, 0, layerOrder, 0, layerOrder.length);
-            rate = EncoderEngine.this.rate.clone();
-            hrd = EncoderEngine.this.hrd == null ? null : EncoderEngine.this.hrd.clone();
+            rate.copyFrom(EncoderEngine.this.rate);
+            if (hrd != null) {
+                hrd.copyFrom(EncoderEngine.this.hrd);
+            }
             takenBitrate = NO_BITRATE;
             group = EncoderEngine.this.group;
             plan = EncoderEngine.this.plan;
@@ -2096,16 +2092,18 @@ public final class EncoderEngine {
         }
 
         private void restore() {
-            copy(pool, EncoderEngine.this.pool);
-            copy(dpb, EncoderEngine.this.dpb);
-            copy(anchors, EncoderEngine.this.anchors);
-            copy(queue, EncoderEngine.this.queue);
-            copy(groups, EncoderEngine.this.groups);
-            copy(takenBitrates, EncoderEngine.this.takenBitrates);
+            pool.restore(EncoderEngine.this.pool);
+            dpb.restore(EncoderEngine.this.dpb);
+            anchors.restore(EncoderEngine.this.anchors);
+            queue.restore(EncoderEngine.this.queue);
+            groups.restore(EncoderEngine.this.groups);
+            takenBitrates.restore(EncoderEngine.this.takenBitrates);
             System.arraycopy(layerLatest, 0, EncoderEngine.this.layerLatest, 0, layerLatest.length);
             System.arraycopy(layerOrder, 0, EncoderEngine.this.layerOrder, 0, layerOrder.length);
-            EncoderEngine.this.rate = rate;
-            EncoderEngine.this.hrd = hrd;
+            EncoderEngine.this.rate.copyFrom(rate);
+            if (hrd != null) {
+                EncoderEngine.this.hrd.copyFrom(hrd);
+            }
             if (takenBitrate != NO_BITRATE) {
                 // a target set since then replaces it
                 pendingBitrate.compareAndSet(NO_BITRATE, takenBitrate);
@@ -2149,11 +2147,6 @@ public final class EncoderEngine {
             group = null;
             plan = null;
             window = null;
-        }
-
-        private static <T> void copy(Collection<T> from, Collection<T> to) {
-            to.clear();
-            to.addAll(from);
         }
     }
 }

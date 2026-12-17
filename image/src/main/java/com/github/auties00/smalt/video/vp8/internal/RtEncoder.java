@@ -758,7 +758,7 @@ public final class RtEncoder {
     /**
      * The rate control.
      */
-    RtRateControl rc;
+    final RtRateControl rc;
 
     /**
      * The state of each macroblock row.
@@ -3277,7 +3277,7 @@ public final class RtEncoder {
          */
         private final int[] errorBins = new int[RtStats.ERROR_BINS];
 
-        private RtRateControl rc;
+        private final RtRateControl rc = new RtRateControl(mbs, layers);
 
         private int lastIdx;
 
@@ -3347,7 +3347,7 @@ public final class RtEncoder {
             System.arraycopy(RtEncoder.this.costProbsGolden, 0, costProbsGolden, 0, costProbsGolden.length);
             System.arraycopy(RtEncoder.this.costProbsAlt, 0, costProbsAlt, 0, costProbsAlt.length);
             System.arraycopy(stats.errorBins, 0, errorBins, 0, errorBins.length);
-            rc = RtEncoder.this.rc.clone();
+            rc.copyFrom(RtEncoder.this.rc);
             lastIdx = RtEncoder.this.lastIdx;
             goldenIdx = RtEncoder.this.goldenIdx;
             altIdx = RtEncoder.this.altIdx;
@@ -3395,7 +3395,7 @@ public final class RtEncoder {
             System.arraycopy(costProbsGolden, 0, RtEncoder.this.costProbsGolden, 0, costProbsGolden.length);
             System.arraycopy(costProbsAlt, 0, RtEncoder.this.costProbsAlt, 0, costProbsAlt.length);
             System.arraycopy(errorBins, 0, stats.errorBins, 0, errorBins.length);
-            RtEncoder.this.rc = rc;
+            RtEncoder.this.rc.copyFrom(rc);
             mvCostsDirty = true;
             packedFrame = null;
             RtEncoder.this.lastIdx = lastIdx;

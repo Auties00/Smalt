@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.Uninterruptible;
@@ -253,7 +254,7 @@ public final class WideCore implements EncoderEngine {
 
     private final NalWriter nal;
 
-    private RateController rateControl;
+    private final RateController rateControl;
 
     /**
      * The SEI NAL unit of the side data of the frame being coded, or {@code null} for none.
@@ -285,7 +286,7 @@ public final class WideCore implements EncoderEngine {
      * The coded picture buffer of the hypothetical reference decoder the stream signals, or {@code null}
      * when it signals none.
      */
-    private HrdModel hrd;
+    private final HrdModel hrd;
 
     /**
      * The adaptive quantization mode.
@@ -471,7 +472,7 @@ public final class WideCore implements EncoderEngine {
     /**
      * What the frame being encoded changes before it is complete.
      */
-    private final Checkpoint checkpoint = new Checkpoint();
+    private final Checkpoint checkpoint;
 
     /**
      * Whether the picture being coded can no longer be taken back, because the decoder took a part of it: its second
@@ -636,6 +637,7 @@ public final class WideCore implements EncoderEngine {
         this.configurationRecord = ParameterSets.avcDecoderConfigurationRecord(settings, sps, pps);
         this.staticSei = ParameterSets.staticSei(config.color());
         this.hrd = config.hrd() ? new HrdModel(settings) : null;
+        this.checkpoint = new Checkpoint();
         this.aqMode = config.adaptiveQuantization();
         this.aqStrength = config.realtime() || settings.lossless() || aqMode == H264AdaptiveQuantization.NONE ? 0
                 : config.adaptiveQuantizationStrength();
@@ -2396,15 +2398,15 @@ public final class WideCore implements EncoderEngine {
      * nothing stops the picture, and so are not here.
      */
     private final class Checkpoint {
-        private final List<Entry> queue = new ArrayList<>();
+        private final SavedElements<Entry> queue = new SavedElements<>();
 
-        private final List<Entry> spare = new ArrayList<>();
+        private final SavedElements<Entry> spare = new SavedElements<>();
 
-        private final List<Entry> plan = new ArrayList<>();
+        private final SavedElements<Entry> plan = new SavedElements<>();
 
-        private RateController rateControl;
+        private final RateController rateControl = new RateController(config);
 
-        private HrdModel hrd;
+        private final HrdModel hrd = config.hrd() ? new HrdModel(settings) : null;
 
         private int appliedBitrate;
 
@@ -2440,11 +2442,13 @@ public final class WideCore implements EncoderEngine {
         private boolean analyzed;
 
         private void save() {
-            copy(WideCore.this.queue, queue);
-            copy(WideCore.this.spare, spare);
-            copy(WideCore.this.plan, plan);
-            rateControl = WideCore.this.rateControl.clone();
-            hrd = WideCore.this.hrd == null ? null : WideCore.this.hrd.clone();
+            queue.save(WideCore.this.queue);
+            spare.save(WideCore.this.spare);
+            plan.save(WideCore.this.plan);
+            rateControl.copyFrom(WideCore.this.rateControl);
+            if (hrd != null) {
+                hrd.copyFrom(WideCore.this.hrd);
+            }
             appliedBitrate = WideCore.this.appliedBitrate;
             takenBitrate = 0;
             keyframeRequestsSeen = WideCore.this.keyframeRequestsSeen;
@@ -2460,12 +2464,14 @@ public final class WideCore implements EncoderEngine {
         }
 
         private void restore() {
-            copy(queue, WideCore.this.queue);
-            copy(spare, WideCore.this.spare);
-            copy(plan, WideCore.this.plan);
+            queue.restore(WideCore.this.queue);
+            spare.restore(WideCore.this.spare);
+            plan.restore(WideCore.this.plan);
             head = null;
-            WideCore.this.rateControl = rateControl;
-            WideCore.this.hrd = hrd;
+            WideCore.this.rateControl.copyFrom(rateControl);
+            if (hrd != null) {
+                WideCore.this.hrd.copyFrom(hrd);
+            }
             WideCore.this.appliedBitrate = appliedBitrate;
             if (takenBitrate > 0) {
                 // a target set since then replaces it
@@ -2485,11 +2491,6 @@ public final class WideCore implements EncoderEngine {
             if (analyzed) {
                 analyzer.undo();
             }
-        }
-
-        private static void copy(List<Entry> from, List<Entry> to) {
-            to.clear();
-            to.addAll(from);
         }
     }
 }
