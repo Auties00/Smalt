@@ -2039,8 +2039,8 @@ public final class H264DecoderEngine {
     }
 
     /**
-     * Completes what {@link #settle()} does and waits for every picture this engine and its auxiliary engine started, before the end
-     * of the stream waits for them.
+     * Completes what {@link #settle()} does, then waits for every picture this engine and its auxiliary engine
+     * started, before the end of the stream waits for them.
      *
      * @throws MediaException.Unsupported.Feature as {@link #settle()}
      * @throws MediaException.LimitExceeded as {@link #settle()}

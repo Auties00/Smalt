@@ -73,8 +73,8 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   `Throwable` (but `TrainingRound.run`) or a leaf of `MediaException.Unsupported`, no codec method taking a
   `java.util.function` callback, no in-memory entry point declaring `IOException`, every in-memory form of an operation
   that takes a transport declaring `InterruptedException` (sniffers excepted), and every codec call of an exported codec
-  implementation declaring it while no constructor or factory of a codec does. CI runs the fuzz replays and these tests in a 256 MiB heap
-  (`-Dsmalt.test.jvmArgs=-Xmx256m`). `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly soak test and `-Pjcstress`
+  implementation declaring it while no constructor or factory of a codec does. CI runs the fuzz replays and these tests
+  in a 256 MiB heap (`-Dsmalt.test.jvmArgs=-Xmx256m`). `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly soak test and `-Pjcstress`
   (`it/src/jcstress`) complete it.
 - Tests skip only through the test kit's `Skip`, with a stable reason id (`[family:name] detail`; core's `SkipTest`
   enforces it). CI installs the oracle tools pinned in `tools/testdata/oracles.tsv` (`oracles.py install`), makes a
