@@ -5,11 +5,13 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.amr.internal.AmrFrameEncoder;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -37,6 +39,34 @@ import java.util.Optional;
  * <p>Instances are not thread-safe.
  */
 public final class AmrEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(AmrEncoder.class, encoder -> {
+            // the frame coder holds the speech history, the filter memories, the predictors and the voice activity
+            // and comfort noise state; the encoder adds the input waiting for a frame, the counts, the mode a
+            // retarget replaces and the packets not polled (the frame array is scratch)
+            var amr = (AmrEncoder) encoder;
+            var coder = amr.coder.undo();
+            var pending = amr.pending.clone();
+            var filled = amr.filled;
+            var mode = amr.mode;
+            var received = amr.received;
+            var frames = amr.frames;
+            var finished = amr.finished;
+            var packets = new ArrayList<>(amr.packets);
+            return () -> {
+                coder.run();
+                System.arraycopy(pending, 0, amr.pending, 0, pending.length);
+                amr.filled = filled;
+                amr.mode = mode;
+                amr.received = received;
+                amr.frames = frames;
+                amr.finished = finished;
+                amr.packets.clear();
+                amr.packets.addAll(packets);
+            };
+        });
+    }
+
     /**
      * The scale from the {@code [-1, 1]} range to 16-bit samples.
      */

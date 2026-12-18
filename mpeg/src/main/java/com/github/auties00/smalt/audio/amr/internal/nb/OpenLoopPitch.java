@@ -500,4 +500,40 @@ final class OpenLoopPitch {
         }
         return shl(corMaxValue, negate(shift));
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var oldT0Med = this.oldT0Med;
+        var adaW = this.adaW;
+        var wghtFlg = this.wghtFlg;
+        var corr = this.corr == null ? null : this.corr.clone();
+        var scaledSignal = this.scaledSignal == null ? null : this.scaledSignal.clone();
+        var corMax = this.corMax == null ? null : this.corMax.clone();
+        var gainFlg = this.gainFlg == null ? null : this.gainFlg.clone();
+        var lastRmax = this.lastRmax;
+        var lastR0 = this.lastR0;
+        return () -> {
+            this.oldT0Med = oldT0Med;
+            this.adaW = adaW;
+            this.wghtFlg = wghtFlg;
+            if (corr != null) {
+                System.arraycopy(corr, 0, this.corr, 0, corr.length);
+            }
+            if (scaledSignal != null) {
+                System.arraycopy(scaledSignal, 0, this.scaledSignal, 0, scaledSignal.length);
+            }
+            if (corMax != null) {
+                System.arraycopy(corMax, 0, this.corMax, 0, corMax.length);
+            }
+            if (gainFlg != null) {
+                System.arraycopy(gainFlg, 0, this.gainFlg, 0, gainFlg.length);
+            }
+            this.lastRmax = lastRmax;
+            this.lastR0 = lastR0;
+        };
+    }
 }

@@ -25,4 +25,16 @@ final class Flag {
      */
     Flag() {
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var value = this.value;
+        return () -> {
+            this.value = value;
+        };
+    }
 }

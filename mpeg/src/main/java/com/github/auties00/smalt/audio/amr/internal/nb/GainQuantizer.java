@@ -731,4 +731,90 @@ final class GainQuantizer {
         }
         return result;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var sf0ExpGcode0 = this.sf0ExpGcode0;
+        var sf0FracGcode0 = this.sf0FracGcode0;
+        var sf0ExpTargetEn = this.sf0ExpTargetEn;
+        var sf0FracTargetEn = this.sf0FracTargetEn;
+        var sf0ExpCoeff = this.sf0ExpCoeff == null ? null : this.sf0ExpCoeff.clone();
+        var sf0FracCoeff = this.sf0FracCoeff == null ? null : this.sf0FracCoeff.clone();
+        var gainIndex = this.gainIndex;
+        var gcPred = this.gcPred == null ? null : this.gcPred.undo();
+        var gcPredUnq = this.gcPredUnq == null ? null : this.gcPredUnq.undo();
+        var onset = this.onset;
+        var prevAlpha = this.prevAlpha;
+        var prevGc = this.prevGc;
+        var ltpgMem = this.ltpgMem == null ? null : this.ltpgMem.clone();
+        var pred = this.pred == null ? null : this.pred.clone();
+        var fracCoeff = this.fracCoeff == null ? null : this.fracCoeff.clone();
+        var expCoeff = this.expCoeff == null ? null : this.expCoeff.clone();
+        var codGain = this.codGain == null ? null : this.codGain.clone();
+        var quaEner = this.quaEner == null ? null : this.quaEner.clone();
+        var targetEn = this.targetEn == null ? null : this.targetEn.clone();
+        var scaledY2 = this.scaledY2 == null ? null : this.scaledY2.clone();
+        var coeff = this.coeff == null ? null : this.coeff.clone();
+        var coeffLo = this.coeffLo == null ? null : this.coeffLo.clone();
+        var expMax = this.expMax == null ? null : this.expMax.clone();
+        return () -> {
+            this.sf0ExpGcode0 = sf0ExpGcode0;
+            this.sf0FracGcode0 = sf0FracGcode0;
+            this.sf0ExpTargetEn = sf0ExpTargetEn;
+            this.sf0FracTargetEn = sf0FracTargetEn;
+            if (sf0ExpCoeff != null) {
+                System.arraycopy(sf0ExpCoeff, 0, this.sf0ExpCoeff, 0, sf0ExpCoeff.length);
+            }
+            if (sf0FracCoeff != null) {
+                System.arraycopy(sf0FracCoeff, 0, this.sf0FracCoeff, 0, sf0FracCoeff.length);
+            }
+            this.gainIndex = gainIndex;
+            if (gcPred != null) {
+                gcPred.run();
+            }
+            if (gcPredUnq != null) {
+                gcPredUnq.run();
+            }
+            this.onset = onset;
+            this.prevAlpha = prevAlpha;
+            this.prevGc = prevGc;
+            if (ltpgMem != null) {
+                System.arraycopy(ltpgMem, 0, this.ltpgMem, 0, ltpgMem.length);
+            }
+            if (pred != null) {
+                System.arraycopy(pred, 0, this.pred, 0, pred.length);
+            }
+            if (fracCoeff != null) {
+                System.arraycopy(fracCoeff, 0, this.fracCoeff, 0, fracCoeff.length);
+            }
+            if (expCoeff != null) {
+                System.arraycopy(expCoeff, 0, this.expCoeff, 0, expCoeff.length);
+            }
+            if (codGain != null) {
+                System.arraycopy(codGain, 0, this.codGain, 0, codGain.length);
+            }
+            if (quaEner != null) {
+                System.arraycopy(quaEner, 0, this.quaEner, 0, quaEner.length);
+            }
+            if (targetEn != null) {
+                System.arraycopy(targetEn, 0, this.targetEn, 0, targetEn.length);
+            }
+            if (scaledY2 != null) {
+                System.arraycopy(scaledY2, 0, this.scaledY2, 0, scaledY2.length);
+            }
+            if (coeff != null) {
+                System.arraycopy(coeff, 0, this.coeff, 0, coeff.length);
+            }
+            if (coeffLo != null) {
+                System.arraycopy(coeffLo, 0, this.coeffLo, 0, coeffLo.length);
+            }
+            if (expMax != null) {
+                System.arraycopy(expMax, 0, this.expMax, 0, expMax.length);
+            }
+        };
+    }
 }

@@ -313,4 +313,78 @@ final class QmfSynthesis {
             }
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var window = this.window == null ? null : this.window.clone();
+        var rotationRe = this.rotationRe == null ? null : this.rotationRe.clone();
+        var rotationIm = this.rotationIm == null ? null : this.rotationIm.clone();
+        var preCos = this.preCos == null ? null : this.preCos.clone();
+        var preSin = this.preSin == null ? null : this.preSin.clone();
+        var postCos = this.postCos == null ? null : this.postCos.clone();
+        var postSin = this.postSin == null ? null : this.postSin.clone();
+        var positions = this.positions == null ? null : this.positions.clone();
+        var vector = this.vector == null ? null : this.vector.clone();
+        var bandsRe = this.bandsRe == null ? null : this.bandsRe.clone();
+        var bandsIm = this.bandsIm == null ? null : this.bandsIm.clone();
+        var rotatedRe = this.rotatedRe == null ? null : this.rotatedRe.clone();
+        var rotatedIm = this.rotatedIm == null ? null : this.rotatedIm.clone();
+        var fftRe = this.fftRe == null ? null : this.fftRe.clone();
+        var fftIm = this.fftIm == null ? null : this.fftIm.clone();
+        var rows = this.rows == null ? null : this.rows.clone();
+        return () -> {
+            if (window != null) {
+                System.arraycopy(window, 0, this.window, 0, window.length);
+            }
+            if (rotationRe != null) {
+                System.arraycopy(rotationRe, 0, this.rotationRe, 0, rotationRe.length);
+            }
+            if (rotationIm != null) {
+                System.arraycopy(rotationIm, 0, this.rotationIm, 0, rotationIm.length);
+            }
+            if (preCos != null) {
+                System.arraycopy(preCos, 0, this.preCos, 0, preCos.length);
+            }
+            if (preSin != null) {
+                System.arraycopy(preSin, 0, this.preSin, 0, preSin.length);
+            }
+            if (postCos != null) {
+                System.arraycopy(postCos, 0, this.postCos, 0, postCos.length);
+            }
+            if (postSin != null) {
+                System.arraycopy(postSin, 0, this.postSin, 0, postSin.length);
+            }
+            if (positions != null) {
+                System.arraycopy(positions, 0, this.positions, 0, positions.length);
+            }
+            if (vector != null) {
+                System.arraycopy(vector, 0, this.vector, 0, vector.length);
+            }
+            if (bandsRe != null) {
+                System.arraycopy(bandsRe, 0, this.bandsRe, 0, bandsRe.length);
+            }
+            if (bandsIm != null) {
+                System.arraycopy(bandsIm, 0, this.bandsIm, 0, bandsIm.length);
+            }
+            if (rotatedRe != null) {
+                System.arraycopy(rotatedRe, 0, this.rotatedRe, 0, rotatedRe.length);
+            }
+            if (rotatedIm != null) {
+                System.arraycopy(rotatedIm, 0, this.rotatedIm, 0, rotatedIm.length);
+            }
+            if (fftRe != null) {
+                System.arraycopy(fftRe, 0, this.fftRe, 0, fftRe.length);
+            }
+            if (fftIm != null) {
+                System.arraycopy(fftIm, 0, this.fftIm, 0, fftIm.length);
+            }
+            if (rows != null) {
+                System.arraycopy(rows, 0, this.rows, 0, rows.length);
+            }
+        };
+    }
 }
