@@ -421,8 +421,10 @@ public final class Vp8Encoder implements VideoEncoder {
      * the color encoder finishes.
      *
      * @return the checkpoint, whose restore may run more than once
+     * @throws InterruptedException if the thread is interrupted while the engine of the alpha stream completes work it
+     * deferred
      */
-    private EncoderCheckpoints.Checkpoint checkpoint() {
+    private EncoderCheckpoints.Checkpoint checkpoint() throws InterruptedException {
         var timing = clock.checkpoint();
         var transparency = alpha == null ? null : alpha.checkpoint();
         var coder = good != null ? good.checkpoint() : encoder.checkpoint();

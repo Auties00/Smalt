@@ -186,4 +186,30 @@ final class CabacZeroWords {
         }
         return (int) Math.ceilDiv(Math.ceilDiv(scaled, 1024) - bytes, WORD_BYTES);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var cabac = this.cabac;
+        var limit = this.limit;
+        var rawBits = this.rawBits;
+        var bins = this.bins;
+        var bytes = this.bytes;
+        var room = this.room;
+        var units = this.units == null ? null : this.units.clone();
+        var count = this.count;
+        return () -> {
+            this.cabac = cabac;
+            this.limit = limit;
+            this.rawBits = rawBits;
+            this.bins = bins;
+            this.bytes = bytes;
+            this.room = room;
+            this.units = units == null ? null : units.clone();
+            this.count = count;
+        };
+    }
 }

@@ -42,9 +42,11 @@ public final class EncoderCheckpoints {
          * Records the whole state of an encoder between two of its calls.
          *
          * @param encoder the encoder, of the kind the taker was registered for
-         * @return the checkpoint
+         * @return the checkpoint, or {@code null} if this encoder has none (the writer then finishes in steps)
+         * @throws InterruptedException if the thread is interrupted while the encoder completes work it deferred to
+         * its next call (as a pending reconstruction); the encoder is then as a stopped call leaves it
          */
-        Checkpoint checkpoint(Object encoder);
+        Checkpoint checkpoint(Object encoder) throws InterruptedException;
     }
 
     /**
@@ -74,8 +76,10 @@ public final class EncoderCheckpoints {
      *
      * @param encoder the encoder
      * @return the checkpoint, or {@code null} if the kind of encoder has none (an encoder of another provider)
+     * @throws InterruptedException if the thread is interrupted while the encoder completes work it deferred to its
+     * next call; the encoder is then as a stopped call leaves it
      */
-    public static Checkpoint checkpoint(Object encoder) {
+    public static Checkpoint checkpoint(Object encoder) throws InterruptedException {
         var taker = TAKERS.get(encoder.getClass());
         return taker == null ? null : taker.checkpoint(encoder);
     }

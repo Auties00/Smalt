@@ -301,4 +301,61 @@ final class Frame {
             kernels.halfPelRow(y, row * lumaStride + 3, lumaStride - 6, lumaStride, halfH, halfV, halfC, temp);
         }
     }
+
+    /**
+     * Records the pixels, the half-sample planes and the motion this picture keeps as a reference, for a whole-state
+     * checkpoint of the encoder: once the picture leaves the references its buffers code later pictures.
+     *
+     * @return puts the picture back to this time; it may be run more than once
+     */
+    Runnable undo() {
+        var y = this.y.clone();
+        var u = this.u.clone();
+        var v = this.v.clone();
+        var halfH = this.halfH == null ? null : this.halfH.clone();
+        var halfV = this.halfV == null ? null : this.halfV.clone();
+        var halfC = this.halfC == null ? null : this.halfC.clone();
+        var motion = this.motion.clone();
+        var colRef = this.colRef.clone();
+        var colMvX = this.colMvX.clone();
+        var colMvY = this.colMvY.clone();
+        var colRefPoc = this.colRefPoc.clone();
+        var frameNum = this.frameNum;
+        var poc = this.poc;
+        var motionDistance = this.motionDistance;
+        return () -> {
+            System.arraycopy(y, 0, this.y, 0, y.length);
+            System.arraycopy(u, 0, this.u, 0, u.length);
+            System.arraycopy(v, 0, this.v, 0, v.length);
+            this.halfH = restored(halfH, this.halfH);
+            this.halfV = restored(halfV, this.halfV);
+            this.halfC = restored(halfC, this.halfC);
+            System.arraycopy(motion, 0, this.motion, 0, motion.length);
+            System.arraycopy(colRef, 0, this.colRef, 0, colRef.length);
+            System.arraycopy(colMvX, 0, this.colMvX, 0, colMvX.length);
+            System.arraycopy(colMvY, 0, this.colMvY, 0, colMvY.length);
+            System.arraycopy(colRefPoc, 0, this.colRefPoc, 0, colRefPoc.length);
+            this.frameNum = frameNum;
+            this.poc = poc;
+            this.motionDistance = motionDistance;
+        };
+    }
+
+    /**
+     * Puts saved samples back into a plane, reusing its array when it has one.
+     *
+     * @param saved the saved samples, or {@code null} when the plane was not allocated
+     * @param plane the plane now, or {@code null}
+     * @return the plane holding the saved samples, or {@code null}
+     */
+    private static byte[] restored(byte[] saved, byte[] plane) {
+        if (saved == null) {
+            return null;
+        }
+        if (plane == null) {
+            return saved.clone();
+        }
+        System.arraycopy(saved, 0, plane, 0, saved.length);
+        return plane;
+    }
 }

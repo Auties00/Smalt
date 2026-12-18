@@ -1030,6 +1030,236 @@ public final class EncoderCore implements EncoderEngine {
     }
 
     /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint: the
+     * restore may run more than once. Besides what that slot holds it covers what a coded picture changes once nothing
+     * can stop it: the references with their pixels, the counters, the lookahead entries and the statistics.
+     *
+     * <p>The reconstruction the last picture left pending is finished first, as {@link #lastReconstructionI420()}
+     * does: the result is the same as finishing it with the next call, and the checkpoint then needs no copy of the
+     * picture tables the deblocking reads. A finish takes no key frame request and no target bitrate, so those are
+     * not here.
+     *
+     * @return puts the state back
+     * @throws InterruptedException if the thread is interrupted while the pending reconstruction is finished; the rows
+     * finished stay finished, as for a stopped call
+     */
+    public Runnable checkpoint() throws InterruptedException {
+        if (pending != null) {
+            try (var _ = ParallelBands.operation(operation)) {
+                var stageStart = System.nanoTime();
+                finishPending(false);
+                stageNanos[3] += System.nanoTime() - stageStart;
+            }
+        }
+        var analysisSource = this.analysisSource;
+        var head = this.head;
+        var treeActive = this.treeActive;
+        var treeAverage = this.treeAverage;
+        var treeAverageKnown = this.treeAverageKnown;
+        var submitted = this.submitted;
+        var submitFramesSinceIdr = this.submitFramesSinceIdr;
+        var gopBase = this.gopBase;
+        var pictureType = this.pictureType;
+        var anchorQp = this.anchorQp;
+        var groupBits = this.groupBits;
+        var groupQp = this.groupQp;
+        var groupComplexity = this.groupComplexity;
+        var groupSeconds = this.groupSeconds;
+        var reconstructUnreferenced = this.reconstructUnreferenced;
+        var lastDisplayIndex = this.lastDisplayIndex;
+        var keyframeRequestsQueued = this.keyframeRequestsQueued;
+        var lastSubmittedPts = this.lastSubmittedPts;
+        var referenceCount = this.referenceCount;
+        var pending = this.pending;
+        var pendingRows = this.pendingRows;
+        var finishedRows = this.finishedRows;
+        var aqStrength = this.aqStrength;
+        var keyframeCount = this.keyframeCount;
+        var byteCount = this.byteCount;
+        var appliedBitrate = this.appliedBitrate;
+        var frameCount = this.frameCount;
+        var framesSinceIdr = this.framesSinceIdr;
+        var recentInterSum = this.recentInterSum;
+        var frameNum = this.frameNum;
+        var idrPicId = this.idrPicId;
+        var lastQp = this.lastQp;
+        var lastComplexity = this.lastComplexity;
+        var lastReconstruction = this.lastReconstruction;
+        var refreshColumn = this.refreshColumn;
+        var temporalLayer = this.temporalLayer;
+        var lastTemporalLayer = this.lastTemporalLayer;
+        var unreferencedP = this.unreferencedP;
+        var codedSinceIdr = this.codedSinceIdr;
+        var sliceStart = this.sliceStart;
+        var sliceBase = this.sliceBase;
+        var queue = new ArrayList<>(this.queue);
+        var spare = new ArrayList<>(this.spare);
+        var plan = new ArrayList<>(this.plan);
+        var pool = new ArrayList<>(this.pool);
+        var treeFrames = new ArrayList<>(this.treeFrames);
+        var seedChain = new ArrayList<>(this.seedChain);
+        var bRefs = new ArrayList<>(this.bRefs);
+        var references = this.references.clone();
+        var layerLatest = this.layerLatest.clone();
+        var treeOffsets = this.treeOffsets.clone();
+        var treeCuts = this.treeCuts.clone();
+        var ptsRing = this.ptsRing.clone();
+        var seedVectors = this.seedVectors.clone();
+        var aqOffsets = this.aqOffsets.clone();
+        var stageNanos = this.stageNanos.clone();
+        var rate = new RateController(config);
+        rate.copyFrom(rateControl);
+        var model = hrd == null ? null : new HrdModel(settings);
+        if (model != null) {
+            model.copyFrom(hrd);
+        }
+        // the entries and the pictures a finish may change; those of the spare list and the pool are filled afresh
+        var kept = new ArrayList<Object>();
+        var undos = new ArrayList<Runnable>();
+        for (var entry : this.queue) {
+            keepEntry(entry, kept, undos);
+        }
+        for (var entry : this.plan) {
+            keepEntry(entry, kept, undos);
+        }
+        for (var entry : this.treeFrames) {
+            keepEntry(entry, kept, undos);
+        }
+        for (var entry : this.seedChain) {
+            keepEntry(entry, kept, undos);
+        }
+        keepEntry(this.head, kept, undos);
+        for (var frame : this.references) {
+            keepFrame(frame, kept, undos);
+        }
+        for (var frame : this.layerLatest) {
+            keepFrame(frame, kept, undos);
+        }
+        for (var frame : this.bRefs) {
+            keepFrame(frame, kept, undos);
+        }
+        keepFrame(this.lastReconstruction, kept, undos);
+        undos.add(writer.undo());
+        undos.add(zeroWords.undo());
+        return () -> {
+            this.analysisSource = analysisSource;
+            this.head = head;
+            this.treeActive = treeActive;
+            this.treeAverage = treeAverage;
+            this.treeAverageKnown = treeAverageKnown;
+            this.submitted = submitted;
+            this.submitFramesSinceIdr = submitFramesSinceIdr;
+            this.gopBase = gopBase;
+            this.pictureType = pictureType;
+            this.anchorQp = anchorQp;
+            this.groupBits = groupBits;
+            this.groupQp = groupQp;
+            this.groupComplexity = groupComplexity;
+            this.groupSeconds = groupSeconds;
+            this.reconstructUnreferenced = reconstructUnreferenced;
+            this.lastDisplayIndex = lastDisplayIndex;
+            this.keyframeRequestsQueued = keyframeRequestsQueued;
+            this.lastSubmittedPts = lastSubmittedPts;
+            this.referenceCount = referenceCount;
+            this.pending = pending;
+            this.pendingRows = pendingRows;
+            this.finishedRows = finishedRows;
+            this.aqStrength = aqStrength;
+            this.keyframeCount = keyframeCount;
+            this.byteCount = byteCount;
+            this.appliedBitrate = appliedBitrate;
+            this.frameCount = frameCount;
+            this.framesSinceIdr = framesSinceIdr;
+            this.recentInterSum = recentInterSum;
+            this.frameNum = frameNum;
+            this.idrPicId = idrPicId;
+            this.lastQp = lastQp;
+            this.lastComplexity = lastComplexity;
+            this.lastReconstruction = lastReconstruction;
+            this.refreshColumn = refreshColumn;
+            this.temporalLayer = temporalLayer;
+            this.lastTemporalLayer = lastTemporalLayer;
+            this.unreferencedP = unreferencedP;
+            this.codedSinceIdr = codedSinceIdr;
+            this.sliceStart = sliceStart;
+            this.sliceBase = sliceBase;
+            this.queue.clear();
+            this.queue.addAll(queue);
+            this.spare.clear();
+            this.spare.addAll(spare);
+            this.plan.clear();
+            this.plan.addAll(plan);
+            this.pool.clear();
+            this.pool.addAll(pool);
+            this.treeFrames.clear();
+            this.treeFrames.addAll(treeFrames);
+            this.seedChain.clear();
+            this.seedChain.addAll(seedChain);
+            this.bRefs.clear();
+            this.bRefs.addAll(bRefs);
+            System.arraycopy(references, 0, this.references, 0, references.length);
+            System.arraycopy(layerLatest, 0, this.layerLatest, 0, layerLatest.length);
+            System.arraycopy(treeOffsets, 0, this.treeOffsets, 0, treeOffsets.length);
+            System.arraycopy(treeCuts, 0, this.treeCuts, 0, treeCuts.length);
+            System.arraycopy(ptsRing, 0, this.ptsRing, 0, ptsRing.length);
+            System.arraycopy(seedVectors, 0, this.seedVectors, 0, seedVectors.length);
+            System.arraycopy(aqOffsets, 0, this.aqOffsets, 0, aqOffsets.length);
+            System.arraycopy(stageNanos, 0, this.stageNanos, 0, stageNanos.length);
+            rateControl.copyFrom(rate);
+            if (model != null) {
+                hrd.copyFrom(model);
+            }
+            for (var undo : undos) {
+                undo.run();
+            }
+        };
+    }
+
+    /**
+     * Adds the undo of a lookahead entry to a checkpoint, once.
+     *
+     * @param entry the entry, or {@code null}
+     * @param kept the entries and pictures already added
+     * @param undos the undos of the checkpoint
+     */
+    private static void keepEntry(LookaheadFrame entry, List<Object> kept, List<Runnable> undos) {
+        if (entry != null && !containsSame(kept, entry)) {
+            kept.add(entry);
+            undos.add(entry.undo());
+        }
+    }
+
+    /**
+     * Adds the undo of a reconstructed picture to a checkpoint, once.
+     *
+     * @param frame the picture, or {@code null}
+     * @param kept the entries and pictures already added
+     * @param undos the undos of the checkpoint
+     */
+    private static void keepFrame(Frame frame, List<Object> kept, List<Runnable> undos) {
+        if (frame != null && !containsSame(kept, frame)) {
+            kept.add(frame);
+            undos.add(frame.undo());
+        }
+    }
+
+    /**
+     * Returns whether a list holds an object itself, not one equal to it.
+     *
+     * @param list the list
+     * @param object the object
+     * @return whether it does
+     */
+    private static boolean containsSame(List<Object> list, Object object) {
+        for (var element : list) {
+            if (element == object) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Encodes one frame inside the encoder's operation.
      *
      * @param picture the picture, exactly the configured size

@@ -186,4 +186,55 @@ final class LookaheadFrame {
         intraSum = analyzer.intraSum;
         interSum = analyzer.interSum;
     }
+
+    /**
+     * Records what planning and coding change of this entry, for a whole-state checkpoint of the encoder; the
+     * source picture changes only when the entry is filled again.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var intraCost = this.intraCost.clone();
+        var interCost = this.interCost.clone();
+        var vectors = this.vectors.clone();
+        var activity = this.activity.clone();
+        var brightness = this.brightness.clone();
+        var intraSum = this.intraSum;
+        var interSum = this.interSum;
+        var pts = this.pts;
+        var duration = this.duration;
+        var nominal = this.nominal;
+        var keyframeRequested = this.keyframeRequested;
+        var sei = this.sei;
+        var seconds = this.seconds;
+        var displayIndex = this.displayIndex;
+        var idr = this.idr;
+        var type = this.type;
+        var poc = this.poc;
+        var bCount = this.bCount;
+        var groupInter = this.groupInter;
+        var groupSeconds = this.groupSeconds;
+        return () -> {
+            System.arraycopy(intraCost, 0, this.intraCost, 0, intraCost.length);
+            System.arraycopy(interCost, 0, this.interCost, 0, interCost.length);
+            System.arraycopy(vectors, 0, this.vectors, 0, vectors.length);
+            System.arraycopy(activity, 0, this.activity, 0, activity.length);
+            System.arraycopy(brightness, 0, this.brightness, 0, brightness.length);
+            this.intraSum = intraSum;
+            this.interSum = interSum;
+            this.pts = pts;
+            this.duration = duration;
+            this.nominal = nominal;
+            this.keyframeRequested = keyframeRequested;
+            this.sei = sei;
+            this.seconds = seconds;
+            this.displayIndex = displayIndex;
+            this.idr = idr;
+            this.type = type;
+            this.poc = poc;
+            this.bCount = bCount;
+            this.groupInter = groupInter;
+            this.groupSeconds = groupSeconds;
+        };
+    }
 }
