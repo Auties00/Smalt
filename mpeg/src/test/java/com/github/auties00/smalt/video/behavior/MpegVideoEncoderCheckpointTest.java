@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.video.behavior;
 
+import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -7,6 +8,9 @@ import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
+import com.github.auties00.smalt.video.hevc.encoder.HevcEncoder;
+import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderOptions;
+import com.github.auties00.smalt.video.hevc.encoder.HevcProfile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -33,7 +37,21 @@ final class MpegVideoEncoderCheckpointTest {
                         .lookahead(8).bFrames(3).cavlc(true))),
                 Arguments.of("H.264 HRD, two threads", h264(H264EncoderOptions.builder().threads(2).hrd(true)
                         .lookahead(6).bFrames(2))),
-                Arguments.of("H.264 real-time", h264(H264EncoderOptions.builder().threads(1).realtime(true))));
+                Arguments.of("H.264 real-time", h264(H264EncoderOptions.builder().threads(1).realtime(true))),
+                Arguments.of("HEVC defaults", hevc(HevcEncoderOptions.builder().threads(1))),
+                Arguments.of("HEVC B pictures, HRD, two threads", hevc(HevcEncoderOptions.builder().threads(2)
+                        .bFrames(4).hrd(true))),
+                Arguments.of("HEVC temporal layers", hevc(HevcEncoderOptions.builder().threads(1).bFrames(0)
+                        .temporalLayers(2))),
+                Arguments.of("HEVC intra refresh", hevc(HevcEncoderOptions.builder().threads(1).bFrames(0)
+                        .intraRefresh(4))),
+                Arguments.of("HEVC 10-bit 4:2:2, weighted prediction", hevc(HevcEncoderOptions.builder().threads(1)
+                        .bFrames(2).profile(HevcProfile.MAIN_422_10).bitDepth(10).chromaFormat(ChromaFormat.YUV422)
+                        .weightedPrediction(true))));
+    }
+
+    private static Throwing.Supplier<VideoEncoder> hevc(HevcEncoderOptions.Builder options) {
+        return () -> new HevcEncoder(WIDTH, HEIGHT, options.build());
     }
 
     private static Throwing.Supplier<VideoEncoder> h264(H264EncoderOptions.Builder options) {
