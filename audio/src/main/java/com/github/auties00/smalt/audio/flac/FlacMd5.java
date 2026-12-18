@@ -25,7 +25,7 @@ final class FlacMd5 {
      */
     private static final VarHandle INT_LE = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
-    private final MessageDigest md5;
+    private MessageDigest md5;
 
     /**
      * The bytes of one block laid out for the digest, grown on demand.
@@ -44,6 +44,38 @@ final class FlacMd5 {
             throw new IllegalStateException("MD5 is not available", exception);
         }
         this.buffer = new byte[bytes];
+    }
+
+    /**
+     * Returns a copy of the digest state, for an encoder that takes its calls back.
+     *
+     * @return the copy
+     */
+    MessageDigest save() {
+        return copy(md5);
+    }
+
+    /**
+     * Puts the digest back to a state {@link #save()} returned; the saved state can be restored again.
+     *
+     * @param saved the saved state
+     */
+    void restore(MessageDigest saved) {
+        md5 = copy(saved);
+    }
+
+    /**
+     * Copies a digest.
+     *
+     * @param digest the digest
+     * @return its copy
+     */
+    private static MessageDigest copy(MessageDigest digest) {
+        try {
+            return (MessageDigest) digest.clone();
+        } catch (CloneNotSupportedException exception) {
+            throw new IllegalStateException("MD5 cannot be copied", exception);
+        }
     }
 
     /**

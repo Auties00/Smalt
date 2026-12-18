@@ -481,6 +481,11 @@ public final class CafMuxer implements Muxer {
             this.tags = tags;
             this.sizes = sizes;
             this.durations = durations;
+            // later packets only append past the saved count, which was zero before
+            if (sizes != null) {
+                Arrays.fill(sizes, packets, sizes.length, 0);
+                Arrays.fill(durations, packets, durations.length, 0);
+            }
             this.packets = packets;
             this.totalFrames = totalFrames;
             this.presentedFrames = presentedFrames;

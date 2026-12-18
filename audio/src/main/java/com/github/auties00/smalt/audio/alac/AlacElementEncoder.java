@@ -161,6 +161,45 @@ final class AlacElementEncoder {
     }
 
     /**
+     * Returns what puts the state later frames carry over back to this time: the predictor coefficients of every
+     * channel and the stereo weight each pair chose last.
+     *
+     * @return what restores that state; it may be run more than once
+     */
+    Runnable undo() {
+        var u = deepCopy(coefficientsU);
+        var v = deepCopy(coefficientsV);
+        var mixRes = lastMixRes.clone();
+        return () -> {
+            for (var channel = 0; channel < u.length; channel++) {
+                for (var set = 0; set < u[channel].length; set++) {
+                    coefficientsU[channel][set] = u[channel][set] == null ? null : u[channel][set].clone();
+                    coefficientsV[channel][set] = v[channel][set] == null ? null : v[channel][set].clone();
+                }
+            }
+            System.arraycopy(mixRes, 0, lastMixRes, 0, mixRes.length);
+        };
+    }
+
+    /**
+     * Copies coefficient sets by channel.
+     *
+     * @param coefficients the sets
+     * @return their copy
+     */
+    private static short[][][] deepCopy(short[][][] coefficients) {
+        var copy = new short[coefficients.length][][];
+        for (var channel = 0; channel < coefficients.length; channel++) {
+            copy[channel] = new short[coefficients[channel].length][];
+            for (var set = 0; set < coefficients[channel].length; set++) {
+                var values = coefficients[channel][set];
+                copy[channel][set] = values == null ? null : values.clone();
+            }
+        }
+        return copy;
+    }
+
+    /**
      * Returns the reference's initial predictor coefficients ({@code init_coefs}).
      *
      * @return the coefficients, room for order 8

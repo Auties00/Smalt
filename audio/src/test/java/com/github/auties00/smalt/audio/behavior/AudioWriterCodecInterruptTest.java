@@ -1,0 +1,98 @@
+package com.github.auties00.smalt.audio.behavior;
+
+import com.github.auties00.smalt.audio.AudioBuffer;
+import com.github.auties00.smalt.audio.AudioWriter;
+import com.github.auties00.smalt.audio.AudioWriterOptions;
+import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.container.ogg.OggMuxer;
+import com.github.auties00.smalt.container.ogg.OggMuxerOptions;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.io.InterruptedWriters;
+import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.transcode.OutputContainer;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * Interrupts an audio writer that encodes with the encoders of this module at every call of its sink: each write
+ * and the finish has its whole effect or none, and the finish is taken back whole through the checkpoints of the
+ * encoder and of the muxer.
+ */
+@DisplayName("audio writers with real encoders under interrupts")
+final class AudioWriterCodecInterruptTest {
+    /**
+     * The fields that may differ after a call that was taken back: scratch memory, the saved twin of the
+     * resampler, what earlier calls owed, and the scratch of the encoders.
+     */
+    private static final Set<String> CACHES = Set.of("AudioWriter.converted", "AudioWriter.mixed",
+            "AudioWriter.resampled", "AudioWriter.block", "AudioWriter.resamplerSaved", "AudioWriter.owed",
+            "AudioWriter.polling", "CallOutput.owed", "FlacFrameEncoder.wideSide", "FlacFrameEncoder.windowed",
+            "FlacFrameEncoder.autoc", "FlacFrameEncoder.rootAutoc", "FlacFrameEncoder.lpCoefficients",
+            "FlacFrameEncoder.levinsonScratch", "FlacFrameEncoder.lpcError", "FlacFrameEncoder.quantized",
+            "FlacFrameEncoder.fixedErrors", "FlacFrameEncoder.partitionSums", "FlacFrameEncoder.partitionRawBits",
+            "FlacFrameEncoder.parameterScratch", "FlacFrameEncoder.rawBitsScratch", "FlacFrameEncoder.writer",
+            "FlacFrameEncoder.slots", "FlacFrameEncoder.windows", "FlacMd5.buffer", "AlacEncoder.writer",
+            "AlacElementEncoder.mixU", "AlacElementEncoder.mixV", "AlacElementEncoder.predictorU",
+            "AlacElementEncoder.predictorV", "AlacElementEncoder.shiftUV", "OggCrc.scratch");
+
+    private static final int RATE = 16000;
+
+    private static final int BLOCK = 1500;
+
+    static Stream<Arguments> cases() {
+        return Stream.of(Arguments.of(OutputContainer.FLAC, Codec.FLAC, true),
+                Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true),
+                Arguments.of(OutputContainer.MATROSKA, Codec.FLAC, true),
+                Arguments.of(OutputContainer.CAF, Codec.ALAC, false),
+                Arguments.of(OutputContainer.M4A, Codec.ALAC, true));
+    }
+
+    private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec) {
+        var options = AudioWriterOptions.of(RATE, ChannelLayout.STEREO).toBuilder().codec(codec).build();
+        List<Throwing.Consumer<AudioWriter>> calls = new ArrayList<>();
+        for (var index = 0; index < 5; index++) {
+            var block = block(index);
+            calls.add(writer -> writer.write(block));
+        }
+        var late = block(9);
+        // an Ogg muxer of its own, whose serial numbers are fixed rather than random, so that runs compare
+        InterruptedWriters.Opener<AudioWriter> opener = container.format() == ContainerFormat.OGG
+                ? sink -> AudioWriter.open(new OggMuxer(sink, OggMuxerOptions.builder().serial(0x5EED).build()), options)
+                : sink -> AudioWriter.open(sink, container, options);
+        return new InterruptedWriters.Scenario<>(opener, List.of(),
+                List.copyOf(calls), writer -> writer.write(late), AudioWriter::finish, true, CACHES, false, true);
+    }
+
+    /**
+     * {@return a block of stereo samples that differs with its index}
+     *
+     * @param index the index of the block
+     */
+    private static AudioBuffer block(int index) {
+        var planes = new float[2][BLOCK];
+        for (var frame = 0; frame < BLOCK; frame++) {
+            planes[0][frame] = (float) Math.sin((frame + index * BLOCK) * 0.05) * 0.5f;
+            planes[1][frame] = (float) Math.cos((frame + index * 31) * 0.021) * 0.25f;
+        }
+        return new AudioBuffer(ChannelLayout.STEREO, RATE, planes, BLOCK);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("cases")
+    @DisplayName("each write and the finish is atomic, on a seekable sink and, where the format allows, on a stream")
+    void atomic(OutputContainer container, Codec codec, boolean stream) throws Exception {
+        var scenario = scenario(container, codec);
+        InterruptedWriters.assertAtomic("AudioWriter " + codec + " to " + container, scenario, true);
+        if (stream) {
+            InterruptedWriters.assertAtomic("AudioWriter " + codec + " to " + container, scenario, false);
+        }
+    }
+}

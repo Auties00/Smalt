@@ -252,6 +252,20 @@ final class FlacFrameEncoder {
     private int looseCount;
 
     /**
+     * Returns what puts the mid-side choice that later frames carry over back to this time.
+     *
+     * @return what restores the last assignment and the count of frames that reused it
+     */
+    Runnable undo() {
+        var lastAssignment = this.lastAssignment;
+        var looseCount = this.looseCount;
+        return () -> {
+            this.lastAssignment = lastAssignment;
+            this.looseCount = looseCount;
+        };
+    }
+
+    /**
      * Creates a frame encoder for the format and compression settings of encoder options.
      *
      * @param options the format and compression settings; the frame encoder reads the channel
