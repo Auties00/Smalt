@@ -650,4 +650,50 @@ public final class VorbisAnalyzer {
         var data = blobWriters[choice[0]].toByteArray();
         return data.length == choice[1] ? data : Arrays.copyOf(data, choice[1]);
     }
+
+    /**
+     * Records the whole state the analyzer carries between calls, for an encoder checkpoint: the input it holds,
+     * the block positions and sizes, the end of the stream, the granule, the amplitude tracking, the envelope
+     * detector and the bitrate reservoirs. The floors, residues and psychoacoustic models keep no state from one
+     * block to the next.
+     *
+     * @return puts the analyzer back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var pcm = new float[channels][];
+        for (var c = 0; c < channels; c++) {
+            pcm[c] = this.pcm[c].clone();
+        }
+        var pcmCurrent = this.pcmCurrent;
+        var centerW = this.centerW;
+        var lW = this.lW;
+        var w = this.w;
+        var nW = this.nW;
+        var eofFlag = this.eofFlag;
+        var preExtrapolated = this.preExtrapolated;
+        var granulePosition = this.granulePosition;
+        var globalAmpmax = this.globalAmpmax;
+        var blockAmpmax = this.blockAmpmax;
+        var envelope = this.envelope.undo();
+        var bitrate = bitrateManager == null ? null : bitrateManager.undo();
+        return () -> {
+            for (var c = 0; c < channels; c++) {
+                this.pcm[c] = pcm[c].clone();
+            }
+            this.pcmCurrent = pcmCurrent;
+            this.centerW = centerW;
+            this.lW = lW;
+            this.w = w;
+            this.nW = nW;
+            this.eofFlag = eofFlag;
+            this.preExtrapolated = preExtrapolated;
+            this.granulePosition = granulePosition;
+            this.globalAmpmax = globalAmpmax;
+            this.blockAmpmax = blockAmpmax;
+            envelope.run();
+            if (bitrate != null) {
+                bitrate.run();
+            }
+        };
+    }
 }

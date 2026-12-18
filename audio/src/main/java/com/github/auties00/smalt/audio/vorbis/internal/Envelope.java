@@ -416,4 +416,55 @@ public final class Envelope {
         }
         cursor -= shift;
     }
+
+    /**
+     * Records the state the detector carries from one block to the next, for an encoder checkpoint: the filter
+     * histories and their positions, the stretch, the marks and the cursors.
+     *
+     * @return puts the detector back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var ampBuffer = deepCopy(this.ampBuffer);
+        var ampPointer = this.ampPointer.clone();
+        var nearDc = deepCopy(this.nearDc);
+        var nearDcAcc = this.nearDcAcc.clone();
+        var nearDcPartialAcc = this.nearDcPartialAcc.clone();
+        var nearPointer = this.nearPointer.clone();
+        var stretch = this.stretch;
+        var mark = this.mark.clone();
+        var current = this.current;
+        var curmark = this.curmark;
+        var cursor = this.cursor;
+        return () -> {
+            for (var i = 0; i < ampBuffer.length; i++) {
+                System.arraycopy(ampBuffer[i], 0, this.ampBuffer[i], 0, ampBuffer[i].length);
+            }
+            System.arraycopy(ampPointer, 0, this.ampPointer, 0, ampPointer.length);
+            for (var i = 0; i < nearDc.length; i++) {
+                System.arraycopy(nearDc[i], 0, this.nearDc[i], 0, nearDc[i].length);
+            }
+            System.arraycopy(nearDcAcc, 0, this.nearDcAcc, 0, nearDcAcc.length);
+            System.arraycopy(nearDcPartialAcc, 0, this.nearDcPartialAcc, 0, nearDcPartialAcc.length);
+            System.arraycopy(nearPointer, 0, this.nearPointer, 0, nearPointer.length);
+            this.stretch = stretch;
+            this.mark = mark.clone();
+            this.current = current;
+            this.curmark = curmark;
+            this.cursor = cursor;
+        };
+    }
+
+    /**
+     * Copies every row of a table.
+     *
+     * @param rows the table
+     * @return the copy
+     */
+    private static float[][] deepCopy(float[][] rows) {
+        var copy = new float[rows.length][];
+        for (var i = 0; i < rows.length; i++) {
+            copy[i] = rows[i].clone();
+        }
+        return copy;
+    }
 }
