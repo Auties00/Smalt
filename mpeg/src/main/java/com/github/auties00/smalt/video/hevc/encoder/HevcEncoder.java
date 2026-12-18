@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.hevc.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -11,6 +12,7 @@ import com.github.auties00.smalt.video.hevc.encoder.internal.EncoderEngine;
 import com.github.auties00.smalt.video.hevc.encoder.internal.EncoderSettings;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -96,6 +98,10 @@ import java.util.Optional;
  * rate control are Smalt's own.
  */
 public final class HevcEncoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(HevcEncoder.class, encoder -> ((HevcEncoder) encoder).checkpoint());
+    }
+
     private final HevcEncoderOptions options;
 
     private final EncoderSettings settings;
@@ -270,6 +276,24 @@ public final class HevcEncoder implements VideoEncoder {
     public void finish() throws MediaException.CapacityExceeded, InterruptedException {
         ParallelBands.checkStop();
         finishing = engine.finish(packets::add);
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the engine, the packets not polled and whether
+     * the held pictures are coded as they are polled.
+     *
+     * @return the checkpoint, whose restore may run more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var coder = engine.checkpoint();
+        var queued = new ArrayList<>(packets);
+        var finishing = this.finishing;
+        return () -> {
+            coder.run();
+            packets.clear();
+            packets.addAll(queued);
+            this.finishing = finishing;
+        };
     }
 
     /**

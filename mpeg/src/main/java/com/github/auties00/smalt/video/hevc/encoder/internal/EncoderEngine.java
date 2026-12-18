@@ -536,6 +536,48 @@ public final class EncoderEngine {
          * periods from the removal of the access unit to the output of its picture; set when the picture is coded.
          */
         int outputDelay;
+
+        /**
+         * Records the fields of this entry, for a whole-state checkpoint of the engine.
+         *
+         * @return puts the entry back to this time; it may be run more than once
+         */
+        Runnable undo() {
+            var pic = this.pic;
+            var idrIndex = this.idrIndex;
+            var pts = this.pts;
+            var duration = this.duration;
+            var seconds = this.seconds;
+            var index = this.index;
+            var intraComplexity = this.intraComplexity;
+            var interComplexity = this.interComplexity;
+            var picStruct = this.picStruct;
+            var captions = this.captions;
+            var packing = this.packing;
+            var orientation = this.orientation;
+            var metadata = this.metadata;
+            var sei = this.sei;
+            var parameterSets = this.parameterSets;
+            var outputDelay = this.outputDelay;
+            return () -> {
+                this.pic = pic;
+                this.idrIndex = idrIndex;
+                this.pts = pts;
+                this.duration = duration;
+                this.seconds = seconds;
+                this.index = index;
+                this.intraComplexity = intraComplexity;
+                this.interComplexity = interComplexity;
+                this.picStruct = picStruct;
+                this.captions = captions;
+                this.packing = packing;
+                this.orientation = orientation;
+                this.metadata = metadata;
+                this.sei = sei;
+                this.parameterSets = parameterSets;
+                this.outputDelay = outputDelay;
+            };
+        }
     }
 
     /**
@@ -906,6 +948,157 @@ public final class EncoderEngine {
             codeNext();
         }, output);
         return true;
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint: the
+     * restore may run more than once. Besides what that slot holds it covers the counters, the planned groups and the
+     * entries of the pictures held.
+     *
+     * <p>No picture needs a copy: a finish loads no picture from the pool, so the references keep their samples, and
+     * the held pictures it codes are coded afresh from their source after the restore, as after an interrupted call.
+     * A finish takes no key frame request and no target bitrate, so those are not here.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        // the wavefront generation and the picture identifiers only grow: the workers and the slices tell pictures
+        // apart by them, so they are not taken back
+        var group = this.group;
+        var groupCoded = this.groupCoded;
+        var current = this.current;
+        var currentSlice = this.currentSlice;
+        var currentRefPlanes = this.currentRefPlanes;
+        var currentLambdaFactor = this.currentLambdaFactor;
+        var currentInitType = this.currentInitType;
+        var sliceCount = this.sliceCount;
+        var refreshIndex = this.refreshIndex;
+        var lastSource = this.lastSource;
+        var submitted = this.submitted;
+        var recentInter = this.recentInter;
+        var coded = this.coded;
+        var idrIndex = this.idrIndex;
+        var lastPts = this.lastPts;
+        var lastDts = this.lastDts;
+        var keyframeRequestsSeen = this.keyframeRequestsSeen;
+        var framesEncoded = this.framesEncoded;
+        var keyframesEncoded = this.keyframesEncoded;
+        var bytesEncoded = this.bytesEncoded;
+        var lastQp = this.lastQp;
+        var targetBitrate = this.targetBitrate;
+        var packingSent = this.packingSent;
+        var orientationSent = this.orientationSent;
+        var pool = new ArrayDeque<>(this.pool);
+        var dpb = new ArrayList<>(this.dpb);
+        var anchors = new ArrayList<>(this.anchors);
+        var queue = new ArrayList<>(this.queue);
+        var groups = new ArrayDeque<>(this.groups);
+        var takenBitrates = new ArrayList<>(this.takenBitrates);
+        var plan = this.plan == null ? null : new ArrayList<>(this.plan);
+        var window = this.window == null ? null : new ArrayList<>(this.window);
+        var layerLatest = this.layerLatest.clone();
+        var layerOrder = this.layerOrder.clone();
+        var previousSource = this.previousSource.clone();
+        var ptsRing = this.ptsRing.clone();
+        var rateState = new RateController(this.s);
+        rateState.copyFrom(this.rate);
+        var hrdState = this.hrd == null ? null : new HrdModel(this.s);
+        if (hrdState != null) {
+            hrdState.copyFrom(this.hrd);
+        }
+        var held = new ArrayList<Pending>();
+        for (var frame : this.queue) {
+            keep(frame, held);
+        }
+        for (var waiting : this.groups) {
+            for (var frame : waiting.frames()) {
+                keep(frame, held);
+            }
+        }
+        if (this.group != null) {
+            for (var frame : this.group.frames()) {
+                keep(frame, held);
+            }
+        }
+        if (this.plan != null) {
+            for (var planned : this.plan) {
+                keep(planned.frame(), held);
+            }
+        }
+        var entries = new Runnable[held.size()];
+        for (var i = 0; i < entries.length; i++) {
+            entries[i] = held.get(i).undo();
+        }
+        return () -> {
+            this.group = group;
+            this.groupCoded = groupCoded;
+            this.current = current;
+            this.currentSlice = currentSlice;
+            this.currentRefPlanes = currentRefPlanes;
+            this.currentLambdaFactor = currentLambdaFactor;
+            this.currentInitType = currentInitType;
+            this.sliceCount = sliceCount;
+            this.refreshIndex = refreshIndex;
+            this.lastSource = lastSource;
+            this.submitted = submitted;
+            this.recentInter = recentInter;
+            this.coded = coded;
+            this.idrIndex = idrIndex;
+            this.lastPts = lastPts;
+            this.lastDts = lastDts;
+            this.keyframeRequestsSeen = keyframeRequestsSeen;
+            this.framesEncoded = framesEncoded;
+            this.keyframesEncoded = keyframesEncoded;
+            this.bytesEncoded = bytesEncoded;
+            this.lastQp = lastQp;
+            this.targetBitrate = targetBitrate;
+            this.packingSent = packingSent;
+            this.orientationSent = orientationSent;
+            this.pool.clear();
+            this.pool.addAll(pool);
+            this.dpb.clear();
+            this.dpb.addAll(dpb);
+            this.anchors.clear();
+            this.anchors.addAll(anchors);
+            this.queue.clear();
+            this.queue.addAll(queue);
+            this.groups.clear();
+            this.groups.addAll(groups);
+            this.takenBitrates.clear();
+            this.takenBitrates.addAll(takenBitrates);
+            this.plan = plan == null ? null : new ArrayList<>(plan);
+            this.window = window == null ? null : new ArrayList<>(window);
+            System.arraycopy(layerLatest, 0, this.layerLatest, 0, layerLatest.length);
+            System.arraycopy(layerOrder, 0, this.layerOrder, 0, layerOrder.length);
+            System.arraycopy(previousSource, 0, this.previousSource, 0, previousSource.length);
+            System.arraycopy(ptsRing, 0, this.ptsRing, 0, ptsRing.length);
+            this.rate.copyFrom(rateState);
+            if (hrdState != null) {
+                this.hrd.copyFrom(hrdState);
+            }
+            for (var entry : entries) {
+                entry.run();
+            }
+            freed.clear();
+            completed.clear();
+            recorded.clear();
+            nal.discard();
+        };
+    }
+
+    /**
+     * Adds a held picture to the entries of a checkpoint, once.
+     *
+     * @param frame the entry of the picture
+     * @param held the entries so far
+     */
+    private static void keep(Pending frame, List<Pending> held) {
+        for (var entry : held) {
+            if (entry == frame) {
+                return;
+            }
+        }
+        held.add(frame);
     }
 
     /**
