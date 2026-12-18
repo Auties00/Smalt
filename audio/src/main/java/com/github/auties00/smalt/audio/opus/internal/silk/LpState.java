@@ -53,4 +53,26 @@ public final class LpState {
         mode = 0;
         saved_fs_kHz = 0;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var In_LP_State = this.In_LP_State.clone();
+        var transition_frame_no = this.transition_frame_no;
+        var mode = this.mode;
+        var saved_fs_kHz = this.saved_fs_kHz;
+        var B_Q28 = this.B_Q28.clone();
+        var A_Q28 = this.A_Q28.clone();
+        return () -> {
+            System.arraycopy(In_LP_State, 0, this.In_LP_State, 0, In_LP_State.length);
+            this.transition_frame_no = transition_frame_no;
+            this.mode = mode;
+            this.saved_fs_kHz = saved_fs_kHz;
+            System.arraycopy(B_Q28, 0, this.B_Q28, 0, B_Q28.length);
+            System.arraycopy(A_Q28, 0, this.A_Q28, 0, A_Q28.length);
+        };
+    }
 }

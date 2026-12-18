@@ -1186,4 +1186,78 @@ public final class OpusMultistreamEncoder {
             dst[dstOff + i * dstStride] = src[srcOff + i * nb_channels + srcChannel];
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var mapping = this.mapping.clone();
+        var bitrate_bps = this.bitrate_bps;
+        var user_bandwidth = this.user_bandwidth;
+        var max_bandwidth = this.max_bandwidth;
+        var encoders = new Runnable[this.encoders.length];
+        for (var i = 0; i < encoders.length; i++) {
+            encoders[i] = this.encoders[i] == null ? () -> { } : this.encoders[i].undo();
+        }
+        var surround = this.surround == null ? null : this.surround.undo();
+        var bandSMR = this.bandSMR.clone();
+        var streamMask = new float[this.streamMask.length][];
+        for (var i = 0; i < streamMask.length; i++) {
+            streamMask[i] = this.streamMask[i].clone();
+        }
+        var streamBuf = new float[this.streamBuf.length][];
+        for (var i = 0; i < streamBuf.length; i++) {
+            streamBuf[i] = this.streamBuf[i].clone();
+        }
+        var streamData = new byte[this.streamData.length][];
+        for (var i = 0; i < streamData.length; i++) {
+            streamData[i] = this.streamData[i].clone();
+        }
+        var streamLength = this.streamLength.clone();
+        var streamFirstChannel = this.streamFirstChannel.clone();
+        var streamSecondChannel = this.streamSecondChannel.clone();
+        var bitrates = this.bitrates.clone();
+        var pcm_int16 = this.pcm_int16.clone();
+        var allocatedBitrate = this.allocatedBitrate;
+        var framePcm = this.framePcm;
+        var framePcmOff = this.framePcmOff;
+        var frameAnalysisSize = this.frameAnalysisSize;
+        var frameSize = this.frameSize;
+        var frameLsbDepth = this.frameLsbDepth;
+        return () -> {
+            System.arraycopy(mapping, 0, this.mapping, 0, mapping.length);
+            this.bitrate_bps = bitrate_bps;
+            this.user_bandwidth = user_bandwidth;
+            this.max_bandwidth = max_bandwidth;
+            for (var undo : encoders) {
+                undo.run();
+            }
+            if (surround != null) {
+                surround.run();
+            }
+            System.arraycopy(bandSMR, 0, this.bandSMR, 0, bandSMR.length);
+            for (var i = 0; i < streamMask.length; i++) {
+                System.arraycopy(streamMask[i], 0, this.streamMask[i], 0, streamMask[i].length);
+            }
+            for (var i = 0; i < streamBuf.length; i++) {
+                System.arraycopy(streamBuf[i], 0, this.streamBuf[i], 0, streamBuf[i].length);
+            }
+            for (var i = 0; i < streamData.length; i++) {
+                System.arraycopy(streamData[i], 0, this.streamData[i], 0, streamData[i].length);
+            }
+            System.arraycopy(streamLength, 0, this.streamLength, 0, streamLength.length);
+            System.arraycopy(streamFirstChannel, 0, this.streamFirstChannel, 0, streamFirstChannel.length);
+            System.arraycopy(streamSecondChannel, 0, this.streamSecondChannel, 0, streamSecondChannel.length);
+            System.arraycopy(bitrates, 0, this.bitrates, 0, bitrates.length);
+            System.arraycopy(pcm_int16, 0, this.pcm_int16, 0, pcm_int16.length);
+            this.allocatedBitrate = allocatedBitrate;
+            this.framePcm = framePcm;
+            this.framePcmOff = framePcmOff;
+            this.frameAnalysisSize = frameAnalysisSize;
+            this.frameSize = frameSize;
+            this.frameLsbDepth = frameLsbDepth;
+        };
+    }
 }

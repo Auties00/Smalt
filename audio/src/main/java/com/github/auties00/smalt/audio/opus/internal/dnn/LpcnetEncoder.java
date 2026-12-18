@@ -253,4 +253,64 @@ final class LpcnetEncoder {
         computeFrameFeatures(frame);
         System.arraycopy(features, 0, out, outOffset, NB_TOTAL_FEATURES);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var pitchdnn = this.pitchdnn.undo();
+        var analysisMem = this.analysisMem.clone();
+        var memPreemph = this.memPreemph;
+        var prevIf = this.prevIf.clone();
+        var ifFeatures = this.ifFeatures.clone();
+        var xcorrFeatures = this.xcorrFeatures.clone();
+        var dnnPitch = this.dnnPitch;
+        var pitchMem = this.pitchMem.clone();
+        var pitchFilt = this.pitchFilt;
+        var excBuf = this.excBuf.clone();
+        var lpBuf = this.lpBuf.clone();
+        var lpMem = this.lpMem.clone();
+        var lpc = this.lpc.clone();
+        var features = this.features.clone();
+        var alignedIn = this.alignedIn.clone();
+        var ly = this.ly.clone();
+        var spectrum = this.spectrum.clone();
+        var ex = this.ex.clone();
+        var xcorr = this.xcorr.clone();
+        var x = this.x.clone();
+        var enerNorm = this.enerNorm.clone();
+        var window = this.window.clone();
+        var frame = this.frame.clone();
+        var firNum = this.firNum.clone();
+        var firSum = this.firSum.clone();
+        return () -> {
+            pitchdnn.run();
+            System.arraycopy(analysisMem, 0, this.analysisMem, 0, analysisMem.length);
+            this.memPreemph = memPreemph;
+            System.arraycopy(prevIf, 0, this.prevIf, 0, prevIf.length);
+            System.arraycopy(ifFeatures, 0, this.ifFeatures, 0, ifFeatures.length);
+            System.arraycopy(xcorrFeatures, 0, this.xcorrFeatures, 0, xcorrFeatures.length);
+            this.dnnPitch = dnnPitch;
+            System.arraycopy(pitchMem, 0, this.pitchMem, 0, pitchMem.length);
+            this.pitchFilt = pitchFilt;
+            System.arraycopy(excBuf, 0, this.excBuf, 0, excBuf.length);
+            System.arraycopy(lpBuf, 0, this.lpBuf, 0, lpBuf.length);
+            System.arraycopy(lpMem, 0, this.lpMem, 0, lpMem.length);
+            System.arraycopy(lpc, 0, this.lpc, 0, lpc.length);
+            System.arraycopy(features, 0, this.features, 0, features.length);
+            System.arraycopy(alignedIn, 0, this.alignedIn, 0, alignedIn.length);
+            System.arraycopy(ly, 0, this.ly, 0, ly.length);
+            System.arraycopy(spectrum, 0, this.spectrum, 0, spectrum.length);
+            System.arraycopy(ex, 0, this.ex, 0, ex.length);
+            System.arraycopy(xcorr, 0, this.xcorr, 0, xcorr.length);
+            System.arraycopy(x, 0, this.x, 0, x.length);
+            System.arraycopy(enerNorm, 0, this.enerNorm, 0, enerNorm.length);
+            System.arraycopy(window, 0, this.window, 0, window.length);
+            System.arraycopy(frame, 0, this.frame, 0, frame.length);
+            System.arraycopy(firNum, 0, this.firNum, 0, firNum.length);
+            System.arraycopy(firSum, 0, this.firSum, 0, firSum.length);
+        };
+    }
 }

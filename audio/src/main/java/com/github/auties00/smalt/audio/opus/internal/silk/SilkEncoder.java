@@ -583,4 +583,47 @@ public final class SilkEncoder {
 
         return ret;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var state_Fxx = new Runnable[this.state_Fxx.length];
+        for (var i = 0; i < state_Fxx.length; i++) {
+            state_Fxx[i] = this.state_Fxx[i] == null ? () -> { } : this.state_Fxx[i].undo();
+        }
+        var sStereo = this.sStereo.undo();
+        var nBitsUsedLBRR = this.nBitsUsedLBRR;
+        var nBitsExceeded = this.nBitsExceeded;
+        var nChannelsAPI = this.nChannelsAPI;
+        var nChannelsInternal = this.nChannelsInternal;
+        var nPrevChannelsInternal = this.nPrevChannelsInternal;
+        var timeSinceSwitchAllowed_ms = this.timeSinceSwitchAllowed_ms;
+        var allowBandwidthSwitch = this.allowBandwidthSwitch;
+        var prev_decode_only_middle = this.prev_decode_only_middle;
+        var buf = this.buf.clone();
+        var MStargetRates_bps = this.MStargetRates_bps.clone();
+        var iCDF = this.iCDF.clone();
+        var frameBytes = this.frameBytes.clone();
+        return () -> {
+            for (var undo : state_Fxx) {
+                undo.run();
+            }
+            sStereo.run();
+            this.nBitsUsedLBRR = nBitsUsedLBRR;
+            this.nBitsExceeded = nBitsExceeded;
+            this.nChannelsAPI = nChannelsAPI;
+            this.nChannelsInternal = nChannelsInternal;
+            this.nPrevChannelsInternal = nPrevChannelsInternal;
+            this.timeSinceSwitchAllowed_ms = timeSinceSwitchAllowed_ms;
+            this.allowBandwidthSwitch = allowBandwidthSwitch;
+            this.prev_decode_only_middle = prev_decode_only_middle;
+            System.arraycopy(buf, 0, this.buf, 0, buf.length);
+            System.arraycopy(MStargetRates_bps, 0, this.MStargetRates_bps, 0, MStargetRates_bps.length);
+            System.arraycopy(iCDF, 0, this.iCDF, 0, iCDF.length);
+            System.arraycopy(frameBytes, 0, this.frameBytes, 0, frameBytes.length);
+        };
+    }
 }

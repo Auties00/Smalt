@@ -8,11 +8,13 @@ import com.github.auties00.smalt.audio.opus.internal.OpusMultistreamEncoder;
 import com.github.auties00.smalt.audio.opus.internal.OpusStreamEncoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -73,6 +75,10 @@ import java.util.Optional;
  * a caller that encodes on one thread and retargets on another must serialize the calls.
  */
 public final class OpusEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(OpusEncoder.class, encoder -> ((OpusEncoder) encoder).checkpoint());
+    }
+
     /**
      * The largest packet one per-frame encode call of a single-stream encoder emits: one 1275-byte
      * frame plus its table-of-contents byte.
@@ -1123,5 +1129,36 @@ public final class OpusEncoder implements AudioEncoder {
         }
         fifoFrames = 0;
         inputSamples = codedSamples;
+    }
+
+    /**
+     * Records the whole state of the encoder between two calls, for a writer that takes an interrupted finish back
+     * (see {@link EncoderCheckpoints}): the samples of the frame being filled, the counts, the stream or multistream
+     * encoder with its SILK, CELT, analysis and DRED states, the packets not polled and the end of the stream.
+     *
+     * @return the checkpoint, which may be restored more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var fifo = this.fifo.clone();
+        var fifoFrames = this.fifoFrames;
+        var inputSamples = this.inputSamples;
+        var codedSamples = this.codedSamples;
+        var finalRange = this.finalRange;
+        var finished = this.finished;
+        var complexity = this.complexity;
+        var queued = new ArrayList<>(packets);
+        var coder = encoder != null ? encoder.undo() : multistream.undo();
+        return () -> {
+            System.arraycopy(fifo, 0, this.fifo, 0, fifo.length);
+            this.fifoFrames = fifoFrames;
+            this.inputSamples = inputSamples;
+            this.codedSamples = codedSamples;
+            this.finalRange = finalRange;
+            this.finished = finished;
+            this.complexity = complexity;
+            packets.clear();
+            packets.addAll(queued);
+            coder.run();
+        };
     }
 }

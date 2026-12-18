@@ -82,4 +82,34 @@ public final class VadState {
         Arrays.fill(NoiseLevelBias, 0);
         counter = 0;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var AnaState = this.AnaState.clone();
+        var AnaState1 = this.AnaState1.clone();
+        var AnaState2 = this.AnaState2.clone();
+        var XnrgSubfr = this.XnrgSubfr.clone();
+        var NrgRatioSmth_Q8 = this.NrgRatioSmth_Q8.clone();
+        var HPstate = this.HPstate;
+        var NL = this.NL.clone();
+        var inv_NL = this.inv_NL.clone();
+        var NoiseLevelBias = this.NoiseLevelBias.clone();
+        var counter = this.counter;
+        return () -> {
+            System.arraycopy(AnaState, 0, this.AnaState, 0, AnaState.length);
+            System.arraycopy(AnaState1, 0, this.AnaState1, 0, AnaState1.length);
+            System.arraycopy(AnaState2, 0, this.AnaState2, 0, AnaState2.length);
+            System.arraycopy(XnrgSubfr, 0, this.XnrgSubfr, 0, XnrgSubfr.length);
+            System.arraycopy(NrgRatioSmth_Q8, 0, this.NrgRatioSmth_Q8, 0, NrgRatioSmth_Q8.length);
+            this.HPstate = HPstate;
+            System.arraycopy(NL, 0, this.NL, 0, NL.length);
+            System.arraycopy(inv_NL, 0, this.inv_NL, 0, inv_NL.length);
+            System.arraycopy(NoiseLevelBias, 0, this.NoiseLevelBias, 0, NoiseLevelBias.length);
+            this.counter = counter;
+        };
+    }
 }
