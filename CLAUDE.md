@@ -280,7 +280,10 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   in one commit), and restores both when interrupted; the packets earlier calls owe are handed over inside the hold, so
   they are taken back with it. So every encoder needs a checkpoint of all a flush changes (look-ahead, held pictures,
   rate control, references, queued packets; whole scratch-free state, restorable more than once, held by
-  `testkit.EncoderCheckpointChecks`), and every muxer a writer can use a whole-state checkpoint (tables that only
+  `testkit.EncoderCheckpointChecks`; a taker may first finish work the encoder defers to its next call, such as a
+  pending reconstruction, and leaves counters that only grow, such as wavefront generations and picture identifiers;
+  an encoder that is also the engine of an alpha stream saves its whole state, since the stream encodes in the
+  finish), and every muxer a writer can use a whole-state checkpoint (tables that only
   append are zero-filled past the saved count on restore, so the state compares equal); without them the finish is
   taken back only until the muxer took a part of it, then keeps its place.
   A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
