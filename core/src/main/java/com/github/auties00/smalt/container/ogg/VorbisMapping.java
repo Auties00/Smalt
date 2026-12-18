@@ -226,6 +226,20 @@ final class VorbisMapping extends OggMapping {
         return duration;
     }
 
+    /**
+     * Returns what takes the block sizes back to this time, for a muxer that takes calls back.
+     *
+     * @return what restores the previous block size and the duration of the first packet
+     */
+    Runnable undo() {
+        var previousBlock = this.previousBlock;
+        var firstDuration = this.firstDuration;
+        return () -> {
+            this.previousBlock = previousBlock;
+            this.firstDuration = firstDuration;
+        };
+    }
+
     @Override
     long defaultStart() {
         return -Math.max(0, firstDuration);

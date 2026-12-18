@@ -1149,7 +1149,10 @@ public final class MatroskaMuxer implements Muxer {
         var started = this.started;
         var accepting = this.accepting;
         var finished = this.finished;
+        var newestMicros = this.newestMicros;
         var cluster = this.cluster.undo();
+        var blockHeader = this.blockHeader.undo();
+        var blockTrailer = this.blockTrailer.undo();
         var metadataPositions = this.metadataPositions.clone();
         var undone = tracks.stream().map(TrackState::undo).toList();
         return () -> {
@@ -1176,7 +1179,10 @@ public final class MatroskaMuxer implements Muxer {
             this.started = started;
             this.accepting = accepting;
             this.finished = finished;
+            this.newestMicros = newestMicros;
             cluster.run();
+            blockHeader.run();
+            blockTrailer.run();
             this.metadataPositions = metadataPositions;
             undone.forEach(Runnable::run);
         };

@@ -132,13 +132,17 @@ final class EbmlOutput {
     /**
      * Returns what brings the bytes back that are written now, when no element is open.
      *
-     * @return discards what was written since, and writes the bytes again that were reset
+     * @return discards what was written since, and writes the bytes again that were reset; the whole buffer comes
+     * back, the scratch past its size too, so the output is as it was
      */
     Runnable undo() {
-        var content = Arrays.copyOf(buffer, size);
+        var buffer = this.buffer;
+        var content = buffer.clone();
+        var size = this.size;
         return () -> {
             System.arraycopy(content, 0, buffer, 0, content.length);
-            size = content.length;
+            this.buffer = buffer;
+            this.size = size;
             depth = 0;
             markCount = 0;
         };
