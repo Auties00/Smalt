@@ -21,7 +21,9 @@ import java.util.Objects;
  * <p>Interrupts: an {@link #open(String)}, a {@link #delete(String)} or a call of a file's sink that ends with
  * {@link InterruptedException} must have had no effect (the contract of {@link MediaSink}). The packager then makes the
  * same operation again, and every later one in their order, at the start of its next call, so the files end up as those
- * of a run that was never interrupted; a file is never left half written because of an interrupt.
+ * of a run that was never interrupted; a file is never left half written because of an interrupt. A finish that is
+ * interrupted is taken back: the files it created are deleted and the files it appended to are cut back with
+ * {@link MediaSink#truncate(long)}, which the sinks of a seekable output must therefore implement.
  */
 @FunctionalInterface
 public interface PackageOutput {

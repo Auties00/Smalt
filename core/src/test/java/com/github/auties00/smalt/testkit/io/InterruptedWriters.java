@@ -34,6 +34,11 @@ public final class InterruptedWriters {
      */
     private static final int MOST_POINTS = 48;
 
+    /**
+     * The interrupted attempts of a finish committed whole before a sink that refuses most calls lets it through.
+     */
+    private static final int WHOLE_FINISH_ATTEMPTS = 8;
+
     private InterruptedWriters() {
         throw new AssertionError();
     }
@@ -69,11 +74,32 @@ public final class InterruptedWriters {
      * them: scratch memory, capacities
      * @param segmented whether the writer writes segments of its own ({@link SegmentsInSink}), which an interrupted
      * {@code finish} may have written already: the next call writes them again
+     * @param wholeFinish whether {@code finish} commits many sink calls as one, taken back whole when one of them is
+     * interrupted: under a sink that refuses most calls it is let through after a few attempts, since it would hardly
+     * ever end
      */
     public record Scenario<W extends AutoCloseable>(Opener<W> opener, List<Throwing.Consumer<W>> setup,
                                                     List<Throwing.Consumer<W>> calls, Throwing.Consumer<W> late,
                                                     Throwing.Consumer<W> finish, boolean bulk, Set<String> caches,
-                                                    boolean segmented) {
+                                                    boolean segmented, boolean wholeFinish) {
+        /**
+         * Describes a writer whose finish is not committed whole.
+         *
+         * @param opener opens the writer
+         * @param setup the calls no other one can stand in for
+         * @param calls the calls that can be left out
+         * @param late one more such call, made in place of an interrupted {@code finish}
+         * @param finish the last call
+         * @param bulk whether {@code finish} may have handed a sink that cannot seek a part it cannot take back
+         * @param caches the fields that may differ after a call that was taken back
+         * @param segmented whether the writer writes segments of its own
+         */
+        public Scenario(Opener<W> opener, List<Throwing.Consumer<W>> setup, List<Throwing.Consumer<W>> calls,
+                        Throwing.Consumer<W> late, Throwing.Consumer<W> finish, boolean bulk, Set<String> caches,
+                        boolean segmented) {
+            this(opener, setup, calls, late, finish, bulk, caches, segmented, false);
+        }
+
         /**
          * Describes a writer of one file.
          *
@@ -87,7 +113,7 @@ public final class InterruptedWriters {
          */
         public Scenario(Opener<W> opener, List<Throwing.Consumer<W>> setup, List<Throwing.Consumer<W>> calls,
                         Throwing.Consumer<W> late, Throwing.Consumer<W> finish, boolean bulk, Set<String> caches) {
-            this(opener, setup, calls, late, finish, bulk, caches, false);
+            this(opener, setup, calls, late, finish, bulk, caches, false, false);
         }
     }
 
@@ -134,6 +160,7 @@ public final class InterruptedWriters {
         for (var every = 2; every <= 4; every++) {
             var run = new Run<>(name + ", one in " + every + " sink calls passes", scenario, seekable);
             run.sink.armEvery(every);
+            run.every = true;
             run.repeat();
             assertArrayEquals(expected, run.bytes(), run.name);
         }
@@ -155,6 +182,11 @@ public final class InterruptedWriters {
          * Whether the last call returned with the interrupt status set, so that it may owe the sink bytes.
          */
         private boolean owing;
+
+        /**
+         * Whether the sink refuses most calls at random.
+         */
+        private boolean every;
 
         private Run(String name, Scenario<W> scenario, boolean seekable) {
             this.name = name;
@@ -185,8 +217,11 @@ public final class InterruptedWriters {
         }
 
         private void insist(W writer, Throwing.Consumer<W> call) throws Exception {
-            while (!attempt(writer, call)) {
-                // again
+            for (var failed = 1; !attempt(writer, call); failed++) {
+                if (every && scenario.wholeFinish && call == scenario.finish && failed == WHOLE_FINISH_ATTEMPTS) {
+                    // a finish committed whole begins again after each interrupt, and would hardly ever end
+                    sink.armEvery(0);
+                }
             }
         }
 

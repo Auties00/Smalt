@@ -8,7 +8,12 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.Objects;
 
 /**
@@ -61,9 +66,14 @@ final class OwedOutput implements PackageOutput {
     private final List<File> open = new ArrayList<>();
 
     /**
-     * The number of operations the last {@link #settle()} made.
+     * The names of the files the operations made and owed leave in the output.
      */
-    private int settled;
+    private final Set<String> names = new TreeSet<>();
+
+    /**
+     * The names of the files in the output at the last {@link #checkpoint()}, or {@code null} without one.
+     */
+    private Set<String> namesBefore;
 
     /**
      * Wraps an output.
@@ -82,22 +92,210 @@ final class OwedOutput implements PackageOutput {
      * not made stay owed
      */
     void settle() throws IOException, InterruptedException {
-        settled = 0;
         ParallelBands.checkStop();
         while (!owed.isEmpty()) {
             // an operation that took its bytes may return with the status set: the next one is not begun
             ParallelBands.checkStop();
             owed.peekFirst().run(output);
             owed.pollFirst();
-            settled++;
         }
     }
 
     /**
-     * {@return the number of operations the last {@link #settle()} made, before it returned or was interrupted}
+     * Makes the operations that a body begun by {@link #gather()} after a {@link #checkpoint()} recorded, as one
+     * commit that has its whole effect or none.
+     *
+     * <p>The operations that can be taken back are made first, in order: those on files the commit creates and
+     * appends past the end that a file open before had at the checkpoint, on a file that can seek. Then the others,
+     * in order: what replaces or deletes a file that was in the output before, writes over the earlier bytes of a
+     * file or into one that cannot seek, finishes or closes a file open before. If the thread is interrupted before
+     * the first of those is made, the operations made are taken back (the files created are deleted, the files
+     * appended to are cut back to their size and position) and {@link InterruptedException} is thrown: the output is
+     * as before, and the caller puts its own state back with the checkpoint. Once the first of them is made, the
+     * rest is made whatever interrupts the thread, which finds its status set when the call returns.
+     *
+     * @throws IOException if an operation fails, or the operations made cannot be taken back
+     * @throws InterruptedException if the thread is interrupted before the commit could not be taken back any more;
+     * the output is as before, the operations stay recorded for the caller to drop
      */
-    int settled() {
-        return settled;
+    void commit() throws IOException, InterruptedException {
+        if (namesBefore == null) {
+            throw new IllegalStateException("a commit without a checkpoint");
+        }
+        var irreversible = Collections.newSetFromMap(new IdentityHashMap<File, Boolean>());
+        var positions = new IdentityHashMap<File, long[]>();
+        for (var operation : owed) {
+            switch (operation) {
+                case Open(var file, var name) -> {
+                    if (namesBefore.contains(name)) {
+                        irreversible.add(file);
+                    }
+                }
+                case Write(var file, var bytes) -> {
+                    if (file.target != null) {
+                        var position = positions.computeIfAbsent(file, _ -> new long[]{file.savedPosition});
+                        if (!file.seekable || position[0] < file.savedEnd) {
+                            irreversible.add(file);
+                        }
+                        position[0] += bytes.length;
+                    }
+                }
+                case Seek(var file, var position) -> {
+                    if (file.target != null) {
+                        positions.computeIfAbsent(file, _ -> new long[1])[0] = position;
+                    }
+                }
+                case Truncate(var file, var size) -> {
+                    if (file.target != null) {
+                        var position = positions.computeIfAbsent(file, _ -> new long[]{file.savedPosition});
+                        if (size < file.savedEnd) {
+                            irreversible.add(file);
+                        }
+                        position[0] = Math.min(position[0], size);
+                    }
+                }
+                case Finish _, Close _, Delete _ -> {
+                    // placed below
+                }
+            }
+        }
+        var first = new ArrayList<Operation>(owed.size());
+        var last = new ArrayList<Operation>();
+        for (var operation : owed) {
+            var late = switch (operation) {
+                case Delete(var name) -> namesBefore.contains(name);
+                case Finish(var file) -> file.target != null || irreversible.contains(file);
+                case Close(var file) -> file.target != null || irreversible.contains(file);
+                case Open(var file, var _) -> irreversible.contains(file);
+                case Write(var file, var _) -> irreversible.contains(file);
+                case Seek(var file, var _) -> irreversible.contains(file);
+                case Truncate(var file, var _) -> irreversible.contains(file);
+            };
+            (late ? last : first).add(operation);
+        }
+        var made = new ArrayList<Operation>(first.size());
+        for (var operation : first) {
+            attempt(operation, made);
+            made.add(operation);
+        }
+        var interrupted = false;
+        for (var index = 0; index < last.size(); index++) {
+            var operation = last.get(index);
+            if (index == 0) {
+                attempt(operation, made);
+                continue;
+            }
+            // the commit cannot be taken back any more: it runs to its end
+            while (true) {
+                interrupted |= Thread.interrupted();
+                try {
+                    operation.run(output);
+                    break;
+                } catch (InterruptedException _) {
+                    interrupted = true;
+                }
+            }
+        }
+        owed.clear();
+        namesBefore = null;
+        Uninterruptible.restore(interrupted);
+    }
+
+    /**
+     * Makes an operation of a commit that can still be taken back.
+     *
+     * @param operation the operation
+     * @param made the operations of the commit made before it
+     * @throws IOException if the operation fails
+     * @throws InterruptedException if the thread is interrupted before or while the operation waits; the operations
+     * made are taken back
+     */
+    private void attempt(Operation operation, List<Operation> made) throws IOException, InterruptedException {
+        try {
+            // an operation that took its bytes may return with the status set: the next one is not begun
+            ParallelBands.checkStop();
+            operation.run(output);
+        } catch (InterruptedException interrupt) {
+            takeBack(made);
+            throw interrupt;
+        }
+    }
+
+    /**
+     * Takes back the operations of a commit that can be taken back, whatever interrupts the thread: deletes the
+     * files they created and cuts the files open before back to their size and position at the checkpoint.
+     *
+     * @param made the operations made
+     * @throws IOException if a file cannot be deleted or cut
+     */
+    private void takeBack(List<Operation> made) throws IOException {
+        var created = new LinkedHashSet<String>();
+        var cut = new LinkedHashSet<File>();
+        var opened = new ArrayList<File>();
+        for (var operation : made) {
+            switch (operation) {
+                case Open(var file, var name) -> {
+                    created.add(name);
+                    opened.add(file);
+                }
+                case Delete(var name) -> created.remove(name);
+                case Write(var file, var _) -> {
+                    if (!opened.contains(file)) {
+                        cut.add(file);
+                    }
+                }
+                case Seek(var file, var _) -> {
+                    if (!opened.contains(file)) {
+                        cut.add(file);
+                    }
+                }
+                case Truncate(var file, var _) -> {
+                    if (!opened.contains(file)) {
+                        cut.add(file);
+                    }
+                }
+                case Finish _, Close _ -> {
+                    // a file open before is finished and closed only by operations that are not taken back
+                }
+            }
+        }
+        try {
+            for (var file : opened) {
+                try {
+                    file.target.close();
+                } catch (IOException _) {
+                    // the file is deleted
+                }
+            }
+            for (var name : created) {
+                while (true) {
+                    // an operation of the take-back may return with the status set: the next one must not see it
+                    Thread.interrupted();
+                    try {
+                        output.delete(name);
+                        break;
+                    } catch (InterruptedException _) {
+                        // made again
+                    }
+                }
+            }
+            for (var file : cut) {
+                while (true) {
+                    Thread.interrupted();
+                    try {
+                        file.target.truncate(file.savedEnd);
+                        file.target.position(file.savedPosition);
+                        break;
+                    } catch (InterruptedException _) {
+                        // made again
+                    }
+                }
+            }
+        } finally {
+            // the commit throws InterruptedException, after which the status is clear; an operation of the take-back
+            // may have returned with it set
+            Thread.interrupted();
+        }
     }
 
     /**
@@ -115,9 +313,17 @@ final class OwedOutput implements PackageOutput {
         var files = List.copyOf(open);
         var positions = new long[files.size()];
         for (var index = 0; index < positions.length; index++) {
-            positions[index] = files.get(index).position;
+            var file = files.get(index);
+            positions[index] = file.position;
+            file.savedPosition = file.position;
+            file.savedEnd = file.end;
         }
+        var before = Set.copyOf(names);
+        namesBefore = before;
         return () -> {
+            names.clear();
+            names.addAll(before);
+            namesBefore = null;
             owed.clear();
             deferring = false;
             gathering = false;
@@ -127,6 +333,7 @@ final class OwedOutput implements PackageOutput {
             for (var index = 0; index < positions.length; index++) {
                 var file = files.get(index);
                 file.position = positions[index];
+                file.end = file.savedEnd;
                 file.closed = false;
             }
         };
@@ -191,6 +398,7 @@ final class OwedOutput implements PackageOutput {
                 var target = output.open(name);
                 var file = new File(target, target.isSeekable(), target.position());
                 open.add(file);
+                names.add(name);
                 return file;
             } catch (InterruptedException interrupt) {
                 interrupted(interrupt);
@@ -199,6 +407,7 @@ final class OwedOutput implements PackageOutput {
         var file = new File(null, false, 0);
         owed.addLast(new Open(file, name));
         open.add(file);
+        names.add(name);
         return file;
     }
 
@@ -208,12 +417,14 @@ final class OwedOutput implements PackageOutput {
         if (!owing()) {
             try {
                 output.delete(name);
+                names.remove(name);
                 return;
             } catch (InterruptedException interrupt) {
                 interrupted(interrupt);
             }
         }
         owed.addLast(new Delete(name));
+        names.remove(name);
     }
 
     /**
@@ -364,6 +575,21 @@ final class OwedOutput implements PackageOutput {
         private boolean closed;
 
         /**
+         * The size of the file after the operations made and owed.
+         */
+        private long end;
+
+        /**
+         * The position of the file at the last checkpoint.
+         */
+        private long savedPosition;
+
+        /**
+         * The size of the file at the last checkpoint.
+         */
+        private long savedEnd;
+
+        /**
          * Creates a file.
          *
          * @param target the sink, or {@code null} while its opening is owed
@@ -374,6 +600,7 @@ final class OwedOutput implements PackageOutput {
             this.target = target;
             this.seekable = seekable;
             this.position = position;
+            this.end = position;
         }
 
         @Override
@@ -414,6 +641,7 @@ final class OwedOutput implements PackageOutput {
                 try {
                     target.write(data);
                     position += length;
+                    end = Math.max(end, position);
                     return;
                 } catch (InterruptedException interrupt) {
                     interrupted(interrupt);
@@ -423,6 +651,7 @@ final class OwedOutput implements PackageOutput {
             data.get(bytes);
             owed.addLast(new Write(this, bytes));
             position += length;
+            end = Math.max(end, position);
         }
 
         @Override
@@ -431,6 +660,7 @@ final class OwedOutput implements PackageOutput {
                 try {
                     target.truncate(size);
                     position = target.position();
+                    end = Math.min(end, size);
                     return;
                 } catch (InterruptedException interrupt) {
                     interrupted(interrupt);
@@ -438,6 +668,7 @@ final class OwedOutput implements PackageOutput {
             }
             owed.addLast(new Truncate(this, size));
             position = Math.min(position, size);
+            end = Math.min(end, size);
         }
 
         @Override

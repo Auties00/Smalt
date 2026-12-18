@@ -266,7 +266,12 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   hands them over first. `finish(body, undo)` gathers the body's bytes and hands them over at the end, taken back with
   the writer's undo when interrupted. Interruptible work (compression, coding) comes before `begin()`. A writer that
   codes a whole file in memory hands it over in one write and counts as finished only once it is taken. A package owes
-  file operations instead (`container.packaging.OwedOutput`): its body is shielded, and the next call makes them first.
+  file operations instead (`container.packaging.OwedOutput`): its body is shielded, and the next call makes them first;
+  its finish takes a checkpoint of the whole presentation (muxers through `container.internal.MuxerCheckpoints`, streams,
+  subtitle decoders through `internal.subtitle.SubtitleCheckpoints`), gathers every operation and commits them with
+  `OwedOutput.commit()`: what can be taken back first (created files deleted, appended files cut back), what replaces
+  or deletes an earlier file last, completed once begun. A new muxer or stateful component a package drives needs a
+  checkpoint that covers what its packets and its finish change.
   A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
   interrupt ends it, and writes a file named by a `Path` beside it, moved over it once complete. Only an `IOException`
   leaves a writer unusable but for `close()`. `testkit.io.InterruptedWriters.assertAtomic` interrupts every sink call
