@@ -115,9 +115,9 @@ public final class JxlAnimationEncoder {
                 if (done) {
                     throw new IllegalStateException("the animation is finished");
                 }
-                var file = encoder.finish();
+                // one write: an interrupt leaves the animation unfinished
+                encoder.finish(sink);
                 done = true;
-                sink.write(file);
             }
 
             @Override

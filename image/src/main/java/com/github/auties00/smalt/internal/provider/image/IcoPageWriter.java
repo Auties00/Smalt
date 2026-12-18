@@ -147,9 +147,10 @@ public final class IcoPageWriter implements PageWriter {
             throw new IllegalStateException("an icon file needs at least one entry");
         }
         var file = IcoEncoder.encode(entries, icon);
+        // one write, which an interrupt leaves untaken: the writer is then as before the call
+        sink.write(file);
         finished = true;
         entries.clear();
-        sink.write(file);
     }
 
     @Override
