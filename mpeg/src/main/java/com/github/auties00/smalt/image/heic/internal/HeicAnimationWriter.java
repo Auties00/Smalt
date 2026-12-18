@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.MatrixCoefficients;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifTrackWriter;
 import com.github.auties00.smalt.internal.heif.HeifWriter;
@@ -285,19 +286,80 @@ public final class HeicAnimationWriter implements AnimationWriter {
         if (times.isEmpty()) {
             throw new IllegalStateException("an animation needs at least one frame");
         }
-        encodeAlpha();
-        color.finish();
-        takePackets(color, colorPackets);
-        var colorConfig = color.codecConfig().orElseThrow();
-        byte[] alphaConfig = null;
-        if (alpha != null) {
-            alpha.finish();
-            takePackets(alpha, alphaPackets);
-            alphaConfig = alpha.codecConfig().orElseThrow();
+        try {
+            // the alpha planes earlier calls owe: an interrupt leaves the ones not coded for the next call
+            encodeAlpha();
+            var colorSaved = EncoderCheckpoints.checkpoint(color);
+            EncoderCheckpoints.Checkpoint alphaSaved;
+            try {
+                alphaSaved = alpha == null ? null : EncoderCheckpoints.checkpoint(alpha);
+            } catch (Throwable exception) {
+                if (colorSaved != null) {
+                    colorSaved.release();
+                }
+                throw exception;
+            }
+            if (colorSaved == null || alpha != null && alphaSaved == null) {
+                // an encoder without a checkpoint finishes in steps: its finish goes on when the call is made again
+                finishWhole(null, null);
+            } else {
+                finishWhole(colorSaved, alphaSaved);
+            }
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            close();
+            throw exception;
         }
-        var file = build(colorConfig, alphaConfig);
         close();
-        sink.write(file);
+    }
+
+    /**
+     * Finishes the sequences, lays out the file and writes it in one call of the sink. An interrupt before the sink
+     * took the file takes the finish of the sequences back through their checkpoints, so that the call had no effect.
+     *
+     * @param colorSaved the state of the color sequence, or {@code null} to finish the sequences in steps
+     * @param alphaSaved the state of the alpha sequence, or {@code null} without one or in steps
+     */
+    private void finishWhole(EncoderCheckpoints.Checkpoint colorSaved, EncoderCheckpoints.Checkpoint alphaSaved)
+            throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        var colorCount = colorPackets.size();
+        var alphaCount = alphaPackets.size();
+        try {
+            color.finish();
+            takePackets(color, colorPackets);
+            var colorConfig = color.codecConfig().orElseThrow();
+            byte[] alphaConfig = null;
+            if (alpha != null) {
+                alpha.finish();
+                takePackets(alpha, alphaPackets);
+                alphaConfig = alpha.codecConfig().orElseThrow();
+            }
+            sink.write(build(colorConfig, alphaConfig));
+        } catch (InterruptedException exception) {
+            if (colorSaved != null) {
+                colorPackets.subList(colorCount, colorPackets.size()).clear();
+                alphaPackets.subList(alphaCount, alphaPackets.size()).clear();
+                colorSaved.restore();
+                if (alphaSaved != null) {
+                    alphaSaved.restore();
+                }
+            }
+            throw exception;
+        } catch (Throwable exception) {
+            release(colorSaved, alphaSaved);
+            throw exception;
+        }
+        release(colorSaved, alphaSaved);
+    }
+
+    private static void release(EncoderCheckpoints.Checkpoint colorSaved, EncoderCheckpoints.Checkpoint alphaSaved) {
+        if (colorSaved != null) {
+            colorSaved.release();
+        }
+        if (alphaSaved != null) {
+            alphaSaved.release();
+        }
     }
 
     /**
