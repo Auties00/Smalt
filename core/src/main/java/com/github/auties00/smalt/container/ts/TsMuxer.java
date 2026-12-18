@@ -2301,8 +2301,9 @@ public final class TsMuxer implements Muxer {
      * @param codec the codec of the track
      * @param config the {@code avcC}, {@code hvcC} or {@code vvcC} record, or {@code null}
      * @return the length prefix size and parameter sets, or {@code null} when the record is missing or truncated
-     * @throws MediaException.Malformed if the record is corrupt or holds a slice, which would join every key frame,
-     * in the clear where the stream is encrypted
+     * @throws MediaException.Malformed if the record is corrupt, holds a slice, which would join every key frame, in
+     * the clear where the stream is encrypted, or holds a unit with a start code emulation, which the byte stream
+     * would carry as other units, slices among them
      */
     private static NalRecords.Parsed parseNalConfig(Codec codec, byte[] config) throws MediaException.Malformed {
         var parsed = switch (codec) {
@@ -2312,6 +2313,10 @@ public final class TsMuxer implements Muxer {
         };
         if (parsed != null) {
             for (var unit : parsed.parameterSets()) {
+                if (holdsStartCodeEmulation(unit)) {
+                    throw new MediaException.Malformed("the " + codec.displayName() + " configuration holds a "
+                            + "parameter set with a start code emulation, which a byte stream cannot carry");
+                }
                 if (unit.length > 0 && isSlice(NalUnits.type(unit, 0, unit.length, codec), codec)) {
                     throw new MediaException.Malformed("the " + codec.displayName()
                             + " configuration holds a slice among its parameter sets");
@@ -2319,6 +2324,22 @@ public final class TsMuxer implements Muxer {
             }
         }
         return parsed;
+    }
+
+    /**
+     * {@return whether a NAL unit holds {@code 00 00 00}, {@code 00 00 01} or {@code 00 00 02}, which no NAL unit may
+     * hold (ITU-T H.264 clause 7.4.1, H.265 and H.266 clause 7.4.2.1) and which a byte stream reads as the end of the
+     * unit, and with {@code 01} as the start of another}
+     *
+     * @param unit the whole NAL unit
+     */
+    private static boolean holdsStartCodeEmulation(byte[] unit) {
+        for (var index = 0; index + 2 < unit.length; index++) {
+            if (unit[index] == 0 && unit[index + 1] == 0 && (unit[index + 2] & 0xFF) <= 2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

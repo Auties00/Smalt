@@ -499,6 +499,37 @@ class TsMuxerTest {
         }
 
         @Test
+        @DisplayName("rejects a parameter set with a start code emulation, which the byte stream would split into other "
+                + "units, a slice among them, of the track or of a packet")
+        void startCodeEmulationInConfiguration() throws IOException, MediaException, InterruptedException {
+            var muxer = new TsMuxer(MediaSink.memory());
+            for (var third = 0; third <= 2; third++) {
+                var config = pictureParameterSet(0x68, 0xCE, 0, 0, third, 0x41, 0x9A);
+                assertThrows(MediaException.Malformed.class, () -> muxer.addTrack(h264.toBuilder().codecConfig(config)
+                        .build()), "00 00 0" + third);
+            }
+            // an emulation prevention byte is what a NAL unit holds in its place
+            new TsMuxer(MediaSink.memory()).addTrack(h264.toBuilder()
+                    .codecConfig(pictureParameterSet(0x68, 0xCE, 0, 0, 3, 1, 0x80)).build());
+            muxer.addTrack(h264);
+            var changed = new Packet(1, new byte[]{0, 0, 0, 2, 0x65, (byte) 0x88}, 0, 0, 3000, true)
+                    .withSideData(PacketSideData.builder()
+                            .newCodecConfig(pictureParameterSet(0x68, 0xCE, 0, 0, 1, 0x41, 0x9A)).build());
+            assertThrows(MediaException.Malformed.class, () -> muxer.writePacket(changed));
+        }
+
+        // the configuration of h264 with another picture parameter set
+        private byte[] pictureParameterSet(int... unit) {
+            var config = Arrays.copyOf(h264.codecConfig().orElseThrow(), 15 + unit.length);
+            config[13] = 0;
+            config[14] = (byte) unit.length;
+            for (var index = 0; index < unit.length; index++) {
+                config[15 + index] = (byte) unit[index];
+            }
+            return config;
+        }
+
+        @Test
         @DisplayName("validates its options")
         void options() {
             var options = TsMuxerOptions.builder().muxRate(2_000_000).programNumber(5).pmtPid(0x200).firstPid(0x300)
