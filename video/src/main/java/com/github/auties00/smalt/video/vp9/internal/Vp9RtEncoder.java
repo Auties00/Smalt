@@ -12,7 +12,9 @@ import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderOptions;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderUsage;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import static com.github.auties00.smalt.video.vp9.internal.Vp9Constants.ALTREF_FRAME;
 import static com.github.auties00.smalt.video.vp9.internal.Vp9Constants.GOLDEN_FRAME;
@@ -1264,6 +1266,52 @@ public final class Vp9RtEncoder {
      */
     public void restore() {
         checkpoint.restore();
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the state
+     * {@link Checkpoint} holds, the samples of the reference pictures and of the current and last source, and the
+     * motion vectors of the previous frame. The frames coded after this may code into those buffers once they stop
+     * being references, since a buffer is kept from them only while the slot of {@link #save()} holds it. The restore
+     * may run more than once.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        var state = new Checkpoint();
+        state.save();
+        var kept = new ArrayList<Vp9EncPicture>(slots.length + 2);
+        for (var slot : slots) {
+            keep(kept, slot);
+        }
+        keep(kept, source);
+        keep(kept, lastSource);
+        var samples = new Object[kept.size()][];
+        for (var i = 0; i < samples.length; i++) {
+            samples[i] = kept.get(i).saveSamples();
+        }
+        var motion = prevFrameMvs == null ? null : prevFrameMvs.clone();
+        return () -> {
+            state.restore();
+            for (var i = 0; i < samples.length; i++) {
+                kept.get(i).restoreSamples(samples[i]);
+            }
+            if (motion != null) {
+                System.arraycopy(motion, 0, prevFrameMvs, 0, motion.length);
+            }
+        };
+    }
+
+    private static void keep(List<Vp9EncPicture> kept, Vp9EncPicture picture) {
+        if (picture == null) {
+            return;
+        }
+        for (var other : kept) {
+            if (other == picture) {
+                return;
+            }
+        }
+        kept.add(picture);
     }
 
     /**

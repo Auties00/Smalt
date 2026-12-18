@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.internal.codec.AlphaStreamEncoder;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.FrameClock;
 import com.github.auties00.smalt.internal.codec.RealtimeEncoderClock;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -21,6 +22,7 @@ import com.github.auties00.smalt.video.vp9.internal.Vp9RtEncoder;
 import com.github.auties00.smalt.video.vp9.internal.Vp9SvcEncoder;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -84,6 +86,10 @@ import java.util.Optional;
  * the stream independent of the thread count.
  */
 public final class Vp9Encoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(Vp9Encoder.class, encoder -> ((Vp9Encoder) encoder).checkpoint());
+    }
+
     /**
      * The time base of the rate control, 100 nanoseconds.
      */
@@ -441,6 +447,45 @@ public final class Vp9Encoder implements VideoEncoder {
         while (packets.size() > savedPackets) {
             packets.removeLast();
         }
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the clock, the good-quality loop with its
+     * reference pictures and lookahead, the alpha stream and the packets not polled. It is the whole state and not only
+     * what {@link #finish()} changes, since this encoder is also the engine of an alpha stream, which codes pictures
+     * while the color encoder finishes. The frame-by-frame loops need no record: their finish codes nothing, and the
+     * engine of an alpha stream runs one only when its color encoder does too, whose finish then drives no engine.
+     *
+     * @return the checkpoint, whose restore may run more than once
+     * @throws InterruptedException if the thread is interrupted while the engine of the alpha stream completes work it
+     * deferred
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() throws InterruptedException {
+        var timing = state.checkpoint();
+        var transparency = alpha == null ? null : alpha.checkpoint();
+        var coder = good == null ? null : good.checkpoint();
+        var queued = new ArrayList<>(packets);
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                timing.run();
+                if (transparency != null) {
+                    transparency.restore();
+                }
+                if (coder != null) {
+                    coder.run();
+                }
+                packets.clear();
+                packets.addAll(queued);
+            }
+
+            @Override
+            public void release() {
+                if (transparency != null) {
+                    transparency.release();
+                }
+            }
+        };
     }
 
     /**
