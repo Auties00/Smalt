@@ -663,12 +663,15 @@ public final class MatroskaDemuxer implements Demuxer {
         var resolved = directory == null ? options : options.toBuilder()
                 .dataReferences(DataReferenceResolver.directory(directory)).build();
         var source = MediaSource.of(file);
+        MatroskaDemuxer demuxer = null;
         try {
-            return new MatroskaDemuxer(source, resolved, source);
-        } catch (Throwable exception) {
-            source.close();
-            throw exception;
+            demuxer = new MatroskaDemuxer(source, resolved, source);
+        } finally {
+            if (demuxer == null) {
+                source.close();
+            }
         }
+        return demuxer;
     }
 
     private MatroskaDemuxer(MediaSource source, DemuxerOptions options, MediaSource ownedSource) throws IOException,
@@ -2148,13 +2151,17 @@ public final class MatroskaDemuxer implements Demuxer {
         if (cuesPosition >= 0 && (sourceSize < 0 || cuesPosition < sourceSize)) {
             requireReachable(scanner(), cuesPosition);
         }
+        var failing = true;
         try {
             parseCues();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            cuesLoaded = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                cuesLoaded = true;
+            }
         }
         cuesLoaded = true;
     }

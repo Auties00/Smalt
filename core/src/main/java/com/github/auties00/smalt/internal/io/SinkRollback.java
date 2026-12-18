@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.io;
 
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 
 import java.io.IOException;
@@ -23,36 +24,30 @@ public final class SinkRollback {
 
     /**
      * Cuts a seekable sink back to where a one-shot call began, after an interrupt ended the call, and clears the
-     * interrupt status, which the returned exception reports.
+     * interrupt status, which the caller then reports by throwing the exception.
      *
      * <p>An interrupt that comes while the sink is cut is answered by the exception already thrown: the cut, which
-     * took nothing when it was interrupted, is made again. A failure to cut is added to the exception as suppressed.
+     * took nothing when it was interrupted, is made again. A failure of the sink to cut is added to the exception as
+     * suppressed.
      *
      * @param sink the sink the call wrote
      * @param start the position of the sink when the call began
      * @param interrupt the exception that ended the call
-     * @return {@code interrupt}, for the caller to throw
      */
-    public static InterruptedException cut(MediaSink sink, long start, InterruptedException interrupt) {
+    public static void cut(MediaSink sink, long start, InterruptedException interrupt) {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(interrupt, "interrupt");
         if (sink.isSeekable()) {
             try {
-                while (true) {
-                    try {
-                        sink.position(start);
-                        sink.truncate(start);
-                        break;
-                    } catch (InterruptedException _) {
-                        // nothing was taken: again
-                    }
-                }
-            } catch (IOException | RuntimeException failure) {
+                Uninterruptible.complete(() -> {
+                    sink.position(start);
+                    sink.truncate(start);
+                });
+            } catch (IOException failure) {
                 interrupt.addSuppressed(failure);
             }
         }
         // the call ends with the exception, which reports the interrupt
         Thread.interrupted();
-        return interrupt;
     }
 }

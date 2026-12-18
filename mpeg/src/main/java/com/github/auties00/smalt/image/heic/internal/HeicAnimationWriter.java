@@ -286,18 +286,22 @@ public final class HeicAnimationWriter implements AnimationWriter {
         if (times.isEmpty()) {
             throw new IllegalStateException("an animation needs at least one frame");
         }
+        var failing = true;
         try {
             // the alpha planes earlier calls owe: an interrupt leaves the ones not coded for the next call
             encodeAlpha();
             var colorSaved = EncoderCheckpoints.checkpoint(color);
             EncoderCheckpoints.Checkpoint alphaSaved;
+            var aborted = true;
             try {
                 alphaSaved = alpha == null ? null : EncoderCheckpoints.checkpoint(alpha);
-            } catch (Throwable exception) {
-                if (colorSaved != null) {
-                    colorSaved.release();
+                aborted = false;
+            } finally {
+                if (aborted) {
+                    if (colorSaved != null) {
+                        colorSaved.release();
+                    }
                 }
-                throw exception;
             }
             if (colorSaved == null || alpha != null && alphaSaved == null) {
                 // an encoder without a checkpoint finishes in steps: its finish goes on when the call is made again
@@ -305,11 +309,14 @@ public final class HeicAnimationWriter implements AnimationWriter {
             } else {
                 finishWhole(colorSaved, alphaSaved);
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            close();
-            throw exception;
+        } finally {
+            if (failing) {
+                close();
+            }
         }
         close();
     }
@@ -325,6 +332,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
             throws IOException, MediaException.CapacityExceeded, InterruptedException {
         var colorCount = colorPackets.size();
         var alphaCount = alphaPackets.size();
+        var failing = true;
         try {
             color.finish();
             takePackets(color, colorPackets);
@@ -336,7 +344,9 @@ public final class HeicAnimationWriter implements AnimationWriter {
                 alphaConfig = alpha.codecConfig().orElseThrow();
             }
             sink.write(build(colorConfig, alphaConfig));
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             if (colorSaved != null) {
                 colorPackets.subList(colorCount, colorPackets.size()).clear();
                 alphaPackets.subList(alphaCount, alphaPackets.size()).clear();
@@ -347,9 +357,10 @@ public final class HeicAnimationWriter implements AnimationWriter {
                 release(colorSaved, alphaSaved);
             }
             throw exception;
-        } catch (Throwable exception) {
-            release(colorSaved, alphaSaved);
-            throw exception;
+        } finally {
+            if (failing) {
+                release(colorSaved, alphaSaved);
+            }
         }
         release(colorSaved, alphaSaved);
     }

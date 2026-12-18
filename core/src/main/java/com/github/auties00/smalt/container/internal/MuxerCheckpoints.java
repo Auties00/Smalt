@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.internal;
 
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.internal.io.CallOutput;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.io.IOException;
 import java.util.Map;
@@ -92,9 +93,11 @@ public final class MuxerCheckpoints {
      * @throws UnsupportedOperationException if the kind of muxer has no checkpoint
      */
     public static Checkpoint checkpoint(Muxer muxer) {
+        var taker = taker(muxer);
         try {
-            return taker(muxer).checkpoint(muxer, false);
-        } catch (IOException | InterruptedException exception) {
+            // a checkpoint that does not hold waits for nothing
+            return Uninterruptible.call(() -> taker.checkpoint(muxer, false));
+        } catch (IOException exception) {
             throw new AssertionError("a checkpoint that does not hold asks nothing of the sink", exception);
         }
     }

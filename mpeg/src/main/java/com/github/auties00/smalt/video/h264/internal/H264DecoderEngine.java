@@ -4144,17 +4144,16 @@ public final class H264DecoderEngine {
      * back, so the pictures decoded are the same as without the record.
      *
      * <p>Only an engine between packets of a low-delay decode on the calling thread, whose output was read to its end
-     * and which decodes no auxiliary pictures, can be recorded.
+     * and which decodes no auxiliary pictures, can be recorded: the encoder that reconstructs through it never
+     * decodes on several threads nor auxiliary pictures, and records it between pictures only.
      *
      * @return the record
-     * @throws IllegalStateException if the engine decodes on several threads or auxiliary pictures, or a picture,
-     * an output or a job is pending
      */
     public Hold hold() {
         if (parallel || auxEngine != null || current != null || lent != null || !outputs.isEmpty()
                 || !outputQueue.isEmpty() || !pendingRelease.isEmpty() || !inFlight.isEmpty() || !failedJobs.isEmpty()
                 || !pendingPartitions.isEmpty()) {
-            throw new IllegalStateException("only an engine between packets of a low-delay decode on the calling "
+            throw new AssertionError("only an engine between packets of a low-delay decode on the calling "
                     + "thread, its output read, can be recorded");
         }
         var record = new Hold(this);

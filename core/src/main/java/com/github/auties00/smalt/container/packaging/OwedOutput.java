@@ -186,15 +186,7 @@ final class OwedOutput implements PackageOutput {
                 continue;
             }
             // the commit cannot be taken back any more: it runs to its end
-            while (true) {
-                interrupted |= Thread.interrupted();
-                try {
-                    operation.run(output);
-                    break;
-                } catch (InterruptedException _) {
-                    interrupted = true;
-                }
-            }
+            interrupted |= Uninterruptible.complete(() -> operation.run(output));
         }
         owed.clear();
         namesBefore = null;
@@ -267,29 +259,15 @@ final class OwedOutput implements PackageOutput {
                     // the file is deleted
                 }
             }
+            // an operation of the take-back may return with the status set: the next one must not see it
             for (var name : created) {
-                while (true) {
-                    // an operation of the take-back may return with the status set: the next one must not see it
-                    Thread.interrupted();
-                    try {
-                        output.delete(name);
-                        break;
-                    } catch (InterruptedException _) {
-                        // made again
-                    }
-                }
+                Uninterruptible.complete(() -> output.delete(name));
             }
             for (var file : cut) {
-                while (true) {
-                    Thread.interrupted();
-                    try {
-                        file.target.truncate(file.savedEnd);
-                        file.target.position(file.savedPosition);
-                        break;
-                    } catch (InterruptedException _) {
-                        // made again
-                    }
-                }
+                Uninterruptible.complete(() -> {
+                    file.target.truncate(file.savedEnd);
+                    file.target.position(file.savedPosition);
+                });
             }
         } finally {
             // the commit throws InterruptedException, after which the status is clear; an operation of the take-back
@@ -394,14 +372,15 @@ final class OwedOutput implements PackageOutput {
     public MediaSink open(String name) throws IOException, InterruptedException {
         Objects.requireNonNull(name, "name");
         if (!owing()) {
-            try {
+            var opened = new ArrayList<File>(1);
+            if (made(() -> {
                 var target = output.open(name);
-                var file = new File(target, target.isSeekable(), target.position());
+                opened.add(new File(target, target.isSeekable(), target.position()));
+            })) {
+                var file = opened.getFirst();
                 open.add(file);
                 names.add(name);
                 return file;
-            } catch (InterruptedException interrupt) {
-                interrupted(interrupt);
             }
         }
         var file = new File(null, false, 0);
@@ -414,14 +393,9 @@ final class OwedOutput implements PackageOutput {
     @Override
     public void delete(String name) throws IOException, InterruptedException {
         Objects.requireNonNull(name, "name");
-        if (!owing()) {
-            try {
-                output.delete(name);
-                names.remove(name);
-                return;
-            } catch (InterruptedException interrupt) {
-                interrupted(interrupt);
-            }
+        if (!owing() && made(() -> output.delete(name))) {
+            names.remove(name);
+            return;
         }
         owed.addLast(new Delete(name));
         names.remove(name);
@@ -436,16 +410,25 @@ final class OwedOutput implements PackageOutput {
     }
 
     /**
-     * Answers an interrupted operation, which took nothing: outside a body it is thrown, inside it is owed.
+     * Makes an operation on the output now. An interrupted operation takes nothing: outside a body its interrupt is
+     * thrown, inside it is owed.
      *
-     * @param interrupt the exception the operation ended with
-     * @throws InterruptedException if this runs outside a deferring body
+     * @param operation the write, seek, truncation, finish, opening or deletion to make
+     * @return whether the operation was made; if not, the caller owes it
+     * @throws IOException if the operation fails
+     * @throws InterruptedException if the operation is interrupted outside a deferring body
      */
-    private void interrupted(InterruptedException interrupt) throws InterruptedException {
+    private boolean made(ParallelBands.InterruptibleAction<IOException> operation)
+            throws IOException, InterruptedException {
+        var interrupt = Uninterruptible.interruption(operation);
+        if (interrupt == null) {
+            return true;
+        }
         if (!deferring) {
             throw interrupt;
         }
         interrupted = true;
+        return false;
     }
 
     /**
@@ -616,14 +599,9 @@ final class OwedOutput implements PackageOutput {
             if (!seekable && position != this.position) {
                 throw new UnsupportedOperationException("the file cannot seek");
             }
-            if (!owing()) {
-                try {
-                    target.position(position);
-                    this.position = position;
-                    return;
-                } catch (InterruptedException interrupt) {
-                    interrupted(interrupt);
-                }
+            if (!owing() && made(() -> target.position(position))) {
+                this.position = position;
+                return;
             }
             owed.addLast(new Seek(this, position));
             this.position = position;
@@ -637,15 +615,10 @@ final class OwedOutput implements PackageOutput {
         @Override
         public void write(ByteBuffer data) throws IOException, InterruptedException {
             var length = data.remaining();
-            if (!owing()) {
-                try {
-                    target.write(data);
-                    position += length;
-                    end = Math.max(end, position);
-                    return;
-                } catch (InterruptedException interrupt) {
-                    interrupted(interrupt);
-                }
+            if (!owing() && made(() -> target.write(data))) {
+                position += length;
+                end = Math.max(end, position);
+                return;
             }
             var bytes = new byte[length];
             data.get(bytes);
@@ -656,15 +629,10 @@ final class OwedOutput implements PackageOutput {
 
         @Override
         public void truncate(long size) throws IOException, InterruptedException {
-            if (!owing()) {
-                try {
-                    target.truncate(size);
-                    position = target.position();
-                    end = Math.min(end, size);
-                    return;
-                } catch (InterruptedException interrupt) {
-                    interrupted(interrupt);
-                }
+            if (!owing() && made(() -> target.truncate(size))) {
+                position = target.position();
+                end = Math.min(end, size);
+                return;
             }
             owed.addLast(new Truncate(this, size));
             position = Math.min(position, size);
@@ -673,13 +641,8 @@ final class OwedOutput implements PackageOutput {
 
         @Override
         public void finish() throws IOException, InterruptedException {
-            if (!owing()) {
-                try {
-                    target.finish();
-                    return;
-                } catch (InterruptedException interrupt) {
-                    interrupted(interrupt);
-                }
+            if (!owing() && made(target::finish)) {
+                return;
             }
             owed.addLast(new Finish(this));
         }

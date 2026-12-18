@@ -215,6 +215,7 @@ public final class VideoReader implements AutoCloseable {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(options, "options");
         var demuxer = Containers.openDemuxer(source, DemuxerOptions.builder().limits(options.limits()).build());
+        VideoReader reader = null;
         try {
             var track = demuxer.tracks().stream()
                     .filter(VideoTrack.class::isInstance)
@@ -222,11 +223,13 @@ public final class VideoReader implements AutoCloseable {
                     .findFirst()
                     .orElseThrow(() -> new MediaException.Unsupported.Feature("no video",
                             "the input has no video track"));
-            return new VideoReader(demuxer, track, VideoDecoders.create(track, options), options);
-        } catch (Throwable exception) {
-            demuxer.close();
-            throw exception;
+            reader = new VideoReader(demuxer, track, VideoDecoders.create(track, options), options);
+        } finally {
+            if (reader == null) {
+                demuxer.close();
+            }
         }
+        return reader;
     }
 
     /**
@@ -460,19 +463,24 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     private void decode() throws MediaException, InterruptedException {
+        var failing = true;
         try {
             decoder.decode(submitting);
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
         } catch (MediaException.Malformed exception) {
+            failing = false;
             decoding = submitting;
             submitting = null;
             reject(exception);
             return;
-        } catch (Throwable exception) {
-            decoding = submitting;
-            submitting = null;
-            throw exception;
+        } finally {
+            if (failing) {
+                decoding = submitting;
+                submitting = null;
+            }
         }
         decoding = submitting;
         submitting = null;
@@ -485,13 +493,17 @@ public final class VideoReader implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted
      */
     private void finish() throws MediaException, InterruptedException {
+        var failing = true;
         try {
             decoder.finish();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            finished = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                finished = true;
+            }
         }
         finished = true;
     }

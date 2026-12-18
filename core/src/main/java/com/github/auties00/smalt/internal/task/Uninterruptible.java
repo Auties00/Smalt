@@ -21,8 +21,10 @@ import java.util.concurrent.locks.LockSupport;
  * wait is part of releasing a resource or of a computation that cannot report an interrupt: {@link #join(Thread)},
  * {@link #join(Thread, Duration)}, {@link #await(CountDownLatch)} and {@link #await(CountDownLatch, Duration)}; a
  * timed wait on a condition that polls for a stop reports an interrupt with {@link #awaitNanos(Condition, long)}.
- * This class is the one place where such a wait sets the interrupt status again, and where a computation that cannot
- * be interrupted on its path runs ({@link #call}, {@link #run}).
+ * This class is the one place where such a wait sets the interrupt status again, where a computation that cannot
+ * be interrupted on its path runs ({@link #call}, {@link #run}, {@link #runAll}), and where a call that owes what an
+ * interrupt stops catches it ({@link #attempt}, {@link #attemptAll}, {@link #interruptedDuring}, {@link #interruption},
+ * {@link #complete}).
  */
 public final class Uninterruptible {
     /**
@@ -191,20 +193,126 @@ public final class Uninterruptible {
     }
 
     /**
-     * Runs one wait that an interrupt ends with {@link InterruptedException}.
+     * Runs work of a call as {@link #attempt} does, for work that throws several checked exceptions besides
+     * {@link InterruptedException}: inference would widen them to {@link Exception}, so the caller names them as type
+     * arguments, repeating one when there are fewer than four.
      *
-     * @param <X> the checked exceptions the wait throws besides
-     * @param wait the wait, which throws InterruptedException when an interrupt ends it
-     * @return whether an interrupt ended it; the interrupt status is then clear
-     * @throws X if the wait fails
+     * @param <A> a checked exception the work throws
+     * @param <B> a checked exception the work throws
+     * @param <C> a checked exception the work throws
+     * @param <D> a checked exception the work throws
+     * @param work the work, which throws InterruptedException when an interrupt ends it and has no effect then
+     * @return whether the work was completed
+     * @throws A if the work fails with it
+     * @throws B if the work fails with it
+     * @throws C if the work fails with it
+     * @throws D if the work fails with it
      */
-    private static <X extends Exception> boolean interruptedDuring(ParallelBands.InterruptibleAction<? extends X> wait)
+    public static <A extends Exception, B extends Exception, C extends Exception, D extends Exception> boolean
+            attemptAll(Work<? extends A, ? extends B, ? extends C, ? extends D> work) throws A, B, C, D {
+        var interrupted = interruptionAll(work) != null;
+        restore(interrupted);
+        return !interrupted;
+    }
+
+    /**
+     * Runs a computation as {@link #run} does, for a computation that throws several checked exceptions besides
+     * {@link InterruptedException}, which the caller names as type arguments as for {@link #attemptAll}.
+     *
+     * @param <A> a checked exception the computation throws
+     * @param <B> a checked exception the computation throws
+     * @param <C> a checked exception the computation throws
+     * @param <D> a checked exception the computation throws
+     * @param body the computation
+     * @throws A if the computation fails with it
+     * @throws B if the computation fails with it
+     * @throws C if the computation fails with it
+     * @throws D if the computation fails with it
+     */
+    public static <A extends Exception, B extends Exception, C extends Exception, D extends Exception> void runAll(
+            Work<? extends A, ? extends B, ? extends C, ? extends D> body) throws A, B, C, D {
+        var interrupt = Uninterruptible.<A, B, C, D>interruptionAll(() -> ParallelBands.<A, B, C, D>shieldedAll(body));
+        if (interrupt != null) {
+            throw new AssertionError("a computation shielded from interrupts was interrupted", interrupt);
+        }
+    }
+
+    /**
+     * Runs one step of a call that owes what an interrupt stops, such as a sink write that the next call makes
+     * again: the caller records the interrupt and sets the status again with {@link #restore(boolean)} when the call
+     * returns, so that the rest of the call goes on without seeing it.
+     *
+     * @param <X> the checked exceptions the step throws besides
+     * @param step the step, which throws InterruptedException when an interrupt ends it and has no effect then
+     * @return whether an interrupt ended it; the interrupt status is then clear
+     * @throws X if the step fails
+     */
+    public static <X extends Exception> boolean interruptedDuring(ParallelBands.InterruptibleAction<? extends X> step)
             throws X {
+        return interruption(step) != null;
+    }
+
+    /**
+     * Runs one step of a call as {@link #interruptedDuring} does, for a caller that reports some of the interrupts
+     * itself.
+     *
+     * @param <X> the checked exceptions the step throws besides
+     * @param step the step, which throws InterruptedException when an interrupt ends it and has no effect then
+     * @return the interrupt that ended it, the interrupt status then clear, or {@code null} if the step was completed
+     * @throws X if the step fails
+     */
+    public static <X extends Exception> InterruptedException interruption(
+            ParallelBands.InterruptibleAction<? extends X> step) throws X {
+        return Uninterruptible.<X, X, X, X>interruptionAll(step::run);
+    }
+
+    /**
+     * Runs one step as {@link #interruption} does, for a step that throws several checked exceptions: the one place,
+     * with {@link #call}, where this class catches an interrupt.
+     *
+     * @param <A> a checked exception the step throws
+     * @param <B> a checked exception the step throws
+     * @param <C> a checked exception the step throws
+     * @param <D> a checked exception the step throws
+     * @param step the step, which throws InterruptedException when an interrupt ends it and has no effect then
+     * @return the interrupt that ended it, the interrupt status then clear, or {@code null} if the step was completed
+     * @throws A if the step fails with it
+     * @throws B if the step fails with it
+     * @throws C if the step fails with it
+     * @throws D if the step fails with it
+     */
+    private static <A extends Exception, B extends Exception, C extends Exception, D extends Exception>
+            InterruptedException interruptionAll(Work<? extends A, ? extends B, ? extends C, ? extends D> step)
+            throws A, B, C, D {
         try {
-            wait.run();
-            return false;
+            step.run();
+            return null;
         } catch (InterruptedException exception) {
-            return true;
+            return exception;
+        }
+    }
+
+    /**
+     * Runs a step that a call must complete, such as a sink write that takes back an earlier one: each run starts with
+     * the interrupt status clear, so that a channel an interrupt closes does not see one that came before or that an
+     * earlier step left set, and an interrupt that ends a run makes it again. The caller sets the status again with
+     * {@link #restore(boolean)} when the call returns, or leaves it clear when the call reports the interrupt itself.
+     *
+     * @param <X> the checked exceptions the step throws besides
+     * @param step the step, which throws InterruptedException when an interrupt ends it and has no effect then
+     * @return whether the status was set before a run or an interrupt ended one; the status is clear before the step
+     * returns, unless the step itself sets it
+     * @throws X if the step fails
+     */
+    public static <X extends Exception> boolean complete(ParallelBands.InterruptibleAction<? extends X> step)
+            throws X {
+        var interrupted = false;
+        while (true) {
+            interrupted |= Thread.interrupted();
+            if (!interruptedDuring(step)) {
+                return interrupted;
+            }
+            interrupted = true;
         }
     }
 
@@ -217,5 +325,27 @@ public final class Uninterruptible {
         if (interrupted) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /**
+     * Work that throws up to four checked exceptions besides {@link InterruptedException}; see {@link #attemptAll}.
+     *
+     * @param <A> a checked exception the work throws
+     * @param <B> a checked exception the work throws
+     * @param <C> a checked exception the work throws
+     * @param <D> a checked exception the work throws
+     */
+    @FunctionalInterface
+    public interface Work<A extends Exception, B extends Exception, C extends Exception, D extends Exception> {
+        /**
+         * Runs the work.
+         *
+         * @throws A if the work fails with it
+         * @throws B if the work fails with it
+         * @throws C if the work fails with it
+         * @throws D if the work fails with it
+         * @throws InterruptedException if an interrupt ends the work, which then had no effect
+         */
+        void run() throws A, B, C, D, InterruptedException;
     }
 }

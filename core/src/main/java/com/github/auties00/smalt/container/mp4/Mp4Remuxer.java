@@ -134,7 +134,8 @@ public final class Mp4Remuxer {
         try {
             return remux(input, output, options, format, start);
         } catch (InterruptedException interrupt) {
-            throw SinkRollback.cut(output, start, interrupt);
+            SinkRollback.cut(output, start, interrupt);
+            throw interrupt;
         }
     }
 

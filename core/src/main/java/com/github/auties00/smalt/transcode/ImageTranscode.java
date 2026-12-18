@@ -121,7 +121,8 @@ final class ImageTranscode {
             return transcode();
         } catch (InterruptedException interrupt) {
             // the call has no effect: a seekable output is cut back, one that cannot seek keeps what it took
-            throw SinkRollback.cut(output, start, interrupt);
+            SinkRollback.cut(output, start, interrupt);
+            throw interrupt;
         }
     }
 

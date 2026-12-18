@@ -43,27 +43,17 @@ public final class ScratchFile implements AutoCloseable {
     public static ScratchFile create(Path directory, String prefix, String suffix) throws IOException {
         var path = directory == null ? Files.createTempFile(prefix, suffix)
                 : Files.createTempFile(directory, prefix, suffix);
-        FileChannel anchor = null;
-        try {
-            anchor = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE,
+        try (var deleting = Undo.of(() -> Files.deleteIfExists(path))) {
+            var anchor = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE,
                     StandardOpenOption.DELETE_ON_CLOSE);
-            ReopeningChannel.Opener opener = () -> FileChannel.open(path, StandardOpenOption.READ,
-                    StandardOpenOption.WRITE);
-            return new ScratchFile(path, anchor, new ReopeningChannel(opener.open(), opener));
-        } catch (Throwable exception) {
-            if (anchor != null) {
-                try {
-                    anchor.close();
-                } catch (IOException closeFailure) {
-                    exception.addSuppressed(closeFailure);
-                }
+            try (var closing = Undo.of(anchor::close)) {
+                ReopeningChannel.Opener opener = () -> FileChannel.open(path, StandardOpenOption.READ,
+                        StandardOpenOption.WRITE);
+                var scratch = new ScratchFile(path, anchor, new ReopeningChannel(opener.open(), opener));
+                closing.cancel();
+                deleting.cancel();
+                return scratch;
             }
-            try {
-                Files.deleteIfExists(path);
-            } catch (IOException deleteFailure) {
-                exception.addSuppressed(deleteFailure);
-            }
-            throw exception;
         }
     }
 

@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
+import com.github.auties00.smalt.internal.io.Undo;
 import com.github.auties00.smalt.internal.subtitle.SubtitleCheckpoints;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -1640,30 +1641,35 @@ final class Presentation implements AutoCloseable {
         output.gather();
         PackagingResult result;
         try {
-            result = end();
-        } catch (MediaException | RuntimeException failure) {
-            // nothing reached the output: the finish is taken back whole
-            state.run();
-            throw failure;
-        } catch (IOException | Error failure) {
-            // the presentation is unusable but for close()
-            releaseCheckpoints();
-            throw failure;
+            // nothing reached the output: a failure other than the sink's takes the finish back whole
+            try (var takeBack = Undo.of(state::run)) {
+                try {
+                    result = end();
+                } catch (IOException | Error failure) {
+                    // the presentation is unusable but for close()
+                    takeBack.cancel();
+                    releaseCheckpoints();
+                    throw failure;
+                }
+                takeBack.cancel();
+            }
         } finally {
             output.end();
             shield.exit();
         }
+        var interrupted = false;
         try {
             output.commit();
         } catch (InterruptedException interrupt) {
             // the files are as before: the finish is taken back whole
+            interrupted = true;
             state.run();
             throw interrupt;
-        } catch (IOException | RuntimeException | Error failure) {
-            releaseCheckpoints();
-            throw failure;
+        } finally {
+            if (!interrupted) {
+                releaseCheckpoints();
+            }
         }
-        releaseCheckpoints();
         return result;
     }
 

@@ -1521,11 +1521,11 @@ public final class ParallelBands {
          * Enters the shielded part: {@link #checkStop()} and the interruptible waits of the library no longer answer
          * the thread's interrupt status nor the stop of the work around, until {@link #exit()}.
          *
-         * @throws IllegalStateException if the shield is entered already
+         * <p>The shield must not be entered already.
          */
         public void enter() {
             if (local != null) {
-                throw new IllegalStateException("the shield is entered already");
+                throw new AssertionError("the shield is entered already");
             }
             var current = LOCAL.get();
             local = current;
@@ -1572,6 +1572,37 @@ public final class ParallelBands {
         local.foreign = true;
         try {
             return body.call();
+        } finally {
+            local.stop = outerStop;
+            local.foreign = outerForeign;
+        }
+    }
+
+    /**
+     * Runs a computation without a result as {@link #shielded} does, for a computation that throws several checked
+     * exceptions. See {@link Uninterruptible#runAll}.
+     *
+     * @param body the computation
+     * @param <A> a checked exception the computation throws
+     * @param <B> a checked exception the computation throws
+     * @param <C> a checked exception the computation throws
+     * @param <D> a checked exception the computation throws
+     * @throws A if the computation fails with it
+     * @throws B if the computation fails with it
+     * @throws C if the computation fails with it
+     * @throws D if the computation fails with it
+     * @throws InterruptedException if the computation throws one, which its checks and waits never do here
+     */
+    static <A extends Exception, B extends Exception, C extends Exception, D extends Exception> void shieldedAll(
+            Uninterruptible.Work<? extends A, ? extends B, ? extends C, ? extends D> body)
+            throws A, B, C, D, InterruptedException {
+        var local = LOCAL.get();
+        var outerStop = local.stop;
+        var outerForeign = local.foreign;
+        local.stop = null;
+        local.foreign = true;
+        try {
+            body.run();
         } finally {
             local.stop = outerStop;
             local.foreign = outerForeign;

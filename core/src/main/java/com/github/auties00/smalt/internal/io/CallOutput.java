@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.internal.io;
 
+import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
@@ -174,7 +175,7 @@ public final class CallOutput {
             return;
         }
         if (unfinished != null) {
-            throw new IllegalStateException("finish() was interrupted after the sink, which cannot seek, took a part of"
+            throw Checks.invalidState("finish() was interrupted after the sink, which cannot seek, took a part of"
                     + " it: only finish(), which goes on, or close() can follow");
         }
         ParallelBands.checkStop();
@@ -193,12 +194,11 @@ public final class CallOutput {
             return;
         }
         try {
-            if (gathered == null && owed.isEmpty() && sinkPosition != position && sinkPosition >= 0) {
-                move(position);
+            if (gathered == null && owed.isEmpty() && sinkPosition != position && sinkPosition >= 0
+                    && Uninterruptible.interruptedDuring(() -> move(position))) {
+                // the next write moves it
+                interrupted = true;
             }
-        } catch (InterruptedException _) {
-            // the next write moves it
-            interrupted = true;
         } finally {
             var restored = interrupted;
             interrupted = false;
@@ -230,7 +230,7 @@ public final class CallOutput {
             gather(data, offset, length);
         } else {
             if (depth == 0) {
-                throw new IllegalStateException("a write outside of a call");
+                throw new AssertionError("a write outside of a call");
             }
             if (!owed.isEmpty() || !put(position, data, offset, length)) {
                 owed.add(new Bytes(position, Arrays.copyOfRange(data, offset, offset + length), length));
@@ -278,12 +278,10 @@ public final class CallOutput {
             return;
         }
         if (owed.isEmpty()) {
-            try {
-                part.write(this);
+            if (!Uninterruptible.interruptedDuring(() -> part.write(this))) {
                 return;
-            } catch (InterruptedException _) {
-                interrupted = true;
             }
+            interrupted = true;
         }
         owed.add(part);
     }
@@ -294,13 +292,11 @@ public final class CallOutput {
      * @return whether the sink took them: if not, the thread was interrupted
      */
     private boolean put(long position, byte[] data, int offset, int length) throws IOException {
-        try {
-            send(position, data, offset, length);
-            return true;
-        } catch (InterruptedException _) {
+        if (Uninterruptible.interruptedDuring(() -> send(position, data, offset, length))) {
             interrupted = true;
             return false;
         }
+        return true;
     }
 
     private void send(long position, byte[] data, int offset, int length) throws IOException, InterruptedException {
@@ -436,11 +432,10 @@ public final class CallOutput {
     private void commit() throws IOException, InterruptedException {
         while (!unfinished.isEmpty()) {
             var part = unfinished.getFirst();
-            try {
-                part.write(this);
-            } catch (InterruptedException exception) {
+            var interruption = Uninterruptible.interruption(() -> part.write(this));
+            if (interruption != null) {
                 if (!taken || part.position() >= unfinishedFrom) {
-                    throw exception;
+                    throw interruption;
                 }
                 interrupted = true;
                 continue;
@@ -476,7 +471,7 @@ public final class CallOutput {
      */
     public Runnable checkpoint() {
         if (!owed.isEmpty() || unfinished != null || depth > 0 || gathered != null) {
-            throw new IllegalStateException("a checkpoint between the calls of an output that owes nothing");
+            throw Checks.invalidState("a checkpoint between the calls of an output that owes nothing");
         }
         var position = this.position;
         var sinkPosition = this.sinkPosition;
@@ -540,13 +535,8 @@ public final class CallOutput {
     }
 
     private void uninterruptibly(Step step) throws IOException {
-        while (true) {
-            try {
-                step.run();
-                return;
-            } catch (InterruptedException _) {
-                interrupted = true;
-            }
+        if (Uninterruptible.complete(step::run)) {
+            interrupted = true;
         }
     }
 

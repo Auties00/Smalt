@@ -237,16 +237,19 @@ public final class AudioWriter implements AutoCloseable {
                 "audio");
         var encoder = openEncoder(codec, options);
         Muxer muxer = null;
+        AudioWriter writer = null;
         try {
             muxer = Containers.openMuxer(container, output);
-            return new AudioWriter(muxer, encoder, options);
-        } catch (Throwable exception) {
-            encoder.close();
-            if (muxer != null) {
-                muxer.close();
+            writer = new AudioWriter(muxer, encoder, options);
+        } finally {
+            if (writer == null) {
+                encoder.close();
+                if (muxer != null) {
+                    muxer.close();
+                }
             }
-            throw exception;
         }
+        return writer;
     }
 
     /**
@@ -278,12 +281,15 @@ public final class AudioWriter implements AutoCloseable {
         Objects.requireNonNull(options, "options");
         var codec = WriterSupport.codec(options.codec(), AudioEncoders::isSupported);
         var encoder = openEncoder(codec, options);
+        AudioWriter writer = null;
         try {
-            return new AudioWriter(muxer, encoder, options);
-        } catch (Throwable exception) {
-            encoder.close();
-            throw exception;
+            writer = new AudioWriter(muxer, encoder, options);
+        } finally {
+            if (writer == null) {
+                encoder.close();
+            }
         }
+        return writer;
     }
 
     /**
@@ -374,6 +380,7 @@ public final class AudioWriter implements AutoCloseable {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         settleOrFail();
+        var failing = true;
         try {
             if (mixer == null && resampler == null) {
                 if (input.frames() > 0) {
@@ -383,11 +390,14 @@ public final class AudioWriter implements AutoCloseable {
             } else {
                 encodeFloats(input.planes(), input.frames());
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
         written(input.frames());
     }
@@ -413,6 +423,7 @@ public final class AudioWriter implements AutoCloseable {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         settleOrFail();
+        var failing = true;
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsIntegerInput()) {
@@ -430,11 +441,14 @@ public final class AudioWriter implements AutoCloseable {
                 }
                 encodeFloats(target, frames);
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
         written(input.frames());
     }
@@ -459,6 +473,7 @@ public final class AudioWriter implements AutoCloseable {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
         settleOrFail();
+        var failing = true;
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsDoubleInput()) {
@@ -475,11 +490,14 @@ public final class AudioWriter implements AutoCloseable {
                 }
                 encodeFloats(target, frames);
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
         written(input.frames());
     }
@@ -529,13 +547,16 @@ public final class AudioWriter implements AutoCloseable {
             MediaException.CapacityExceeded {
         framesWritten += frames;
         polling = true;
+        var failing = true;
         try {
-            settle();
-        } catch (InterruptedException _) {
-            Uninterruptible.restore(true);
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+            // an interrupt leaves the packets to the next call, and the status set
+            Uninterruptible.<IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded>attemptAll(this::settle);
+            failing = false;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
     }
 
@@ -550,13 +571,17 @@ public final class AudioWriter implements AutoCloseable {
      */
     private void settleOrFail() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
+        var failing = true;
         try {
             settle();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
     }
 
@@ -713,21 +738,26 @@ public final class AudioWriter implements AutoCloseable {
     public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
         requireOpen(true);
+        var failing = true;
         try {
             if (finishing == null) {
                 var saved = EncoderCheckpoints.checkpoint(encoder);
                 if (saved != null) {
                     MuxerCheckpoints.Checkpoint held;
+                    var holdFailed = true;
                     try {
                         held = MuxerCheckpoints.hold(muxer);
-                    } catch (Throwable exception) {
-                        saved.release();
-                        throw exception;
+                        holdFailed = false;
+                    } finally {
+                        if (holdFailed) {
+                            saved.release();
+                        }
                     }
                     if (held != null) {
                         // the packets earlier calls owe are handed over inside the held finish, and taken back
                         // with it
                         finishWhole(saved, held);
+                        failing = false;
                         return;
                     }
                     if (owed != null || polling) {
@@ -742,11 +772,14 @@ public final class AudioWriter implements AutoCloseable {
                 finishing = new Finishing(saved, saved == null ? null : undoFlush());
             }
             finishInSteps();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
     }
 
@@ -763,6 +796,7 @@ public final class AudioWriter implements AutoCloseable {
         var undo = undoFlush();
         var owed = this.owed;
         var polling = this.polling;
+        var failing = true;
         try {
             settle();
             flushResampler();
@@ -773,7 +807,9 @@ public final class AudioWriter implements AutoCloseable {
             write(tail.finish(encodedFrames + encoder.delay()));
             configure();
             WriterSupport.finish(muxer);
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             if (held.kept()) {
                 // the sink, which cannot seek, took a part of the file: only the muxer's finish is left
                 saved.release();
@@ -791,9 +827,10 @@ public final class AudioWriter implements AutoCloseable {
                 this.polling = polling;
             }
             throw exception;
-        } catch (Throwable exception) {
-            saved.release();
-            throw exception;
+        } finally {
+            if (failing) {
+                saved.release();
+            }
         }
         held.release();
         saved.release();

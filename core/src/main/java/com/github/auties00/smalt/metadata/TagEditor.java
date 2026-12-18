@@ -399,7 +399,8 @@ public final class TagEditor {
         try {
             TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
         } catch (InterruptedException interrupt) {
-            throw SinkRollback.cut(sink, start, interrupt);
+            SinkRollback.cut(sink, start, interrupt);
+            throw interrupt;
         }
     }
 
