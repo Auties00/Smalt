@@ -11,6 +11,7 @@ import com.github.auties00.smalt.internal.subtitle.AssScript;
 import com.github.auties00.smalt.internal.subtitle.Markup;
 import com.github.auties00.smalt.internal.subtitle.SimpleText;
 import com.github.auties00.smalt.internal.subtitle.StyledText;
+import com.github.auties00.smalt.internal.subtitle.SubtitleCheckpoints;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
 import com.github.auties00.smalt.internal.subtitle.TimedText;
 import com.github.auties00.smalt.internal.subtitle.TtmlDocument;
@@ -82,6 +83,10 @@ import java.util.Optional;
  * <p>An instance is not thread-safe.
  */
 public final class SubtitleDecoder {
+    static {
+        SubtitleCheckpoints.register(SubtitleDecoder::checkpoint);
+    }
+
     /**
      * The track decoded.
      */
@@ -435,6 +440,27 @@ public final class SubtitleDecoder {
         completed.clear();
         reset();
         return result;
+    }
+
+    /**
+     * Records the whole state of the decoder, for a writer of the library whose call is taken back.
+     *
+     * @return puts the decoder back to this time
+     */
+    private Runnable checkpoint() {
+        var previousEnd = this.previousEnd;
+        var requested = this.requested;
+        var completed = List.copyOf(this.completed);
+        var captions = this.captions == null ? null : this.captions.checkpoint();
+        return () -> {
+            this.previousEnd = previousEnd;
+            this.requested = requested;
+            this.completed.clear();
+            this.completed.addAll(completed);
+            if (captions != null) {
+                captions.run();
+            }
+        };
     }
 
     /**

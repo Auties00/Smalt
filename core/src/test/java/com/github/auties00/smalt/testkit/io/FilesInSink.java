@@ -91,7 +91,8 @@ public final class FilesInSink implements PackageOutput {
         var before = files;
         var after = new ArrayList<>(files);
         var known = indexOf(name);
-        var file = new File(next++, name, new byte[0]);
+        // an interrupted open takes no identity
+        var file = new File(next, name, new byte[0]);
         int index;
         if (known >= 0) {
             index = known;
@@ -104,6 +105,7 @@ public final class FilesInSink implements PackageOutput {
             after.add(index, file);
         }
         commit(before, after, offsetOf(index));
+        next++;
         return new FileSink(file.id());
     }
 

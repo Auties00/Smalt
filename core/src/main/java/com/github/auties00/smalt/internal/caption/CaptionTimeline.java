@@ -43,6 +43,22 @@ public final class CaptionTimeline {
     }
 
     /**
+     * Records the state of the timeline, for a writer whose call is taken back.
+     *
+     * @return puts the timeline back to this time
+     */
+    public Runnable checkpoint() {
+        var shown = this.shown;
+        var start = this.start;
+        var started = this.started;
+        return () -> {
+            this.shown = shown;
+            this.start = start;
+            this.started = started;
+        };
+    }
+
+    /**
      * Records a change of the screen.
      *
      * @param micros the time of the change

@@ -893,6 +893,117 @@ final class SegmentedStream {
     }
 
     /**
+     * Records the whole state of the stream between two calls of a presentation, for a finish that is taken back:
+     * unlike a {@link Mark}, putting it back makes no file operation, since the presentation takes back the operations
+     * made since itself.
+     *
+     * @return puts the stream back to this time
+     */
+    Runnable checkpoint() {
+        var single = this.single;
+        var singleSize = this.singleSize;
+        var init = this.init;
+        var segments = List.copyOf(this.segments);
+        var targetSeconds = this.targetSeconds;
+        var keyFrame = this.keyFrame;
+        var audioFrames = new HashMap<>(this.audioFrames);
+        var keyFrames = List.copyOf(this.keyFrames);
+        var pendingKeyTimes = List.copyOf(this.pendingKeyTimes);
+        var tablesUri = this.tablesUri;
+        var tablesOffset = this.tablesOffset;
+        var tablesSize = this.tablesSize;
+        var scan = this.scan;
+        var indexScanner = this.indexScanner;
+        var indexFound = indexScanner instanceof KeyFrameScanner.Boxes boxes ? boxes.snapshot() : null;
+        var listener = this.listener;
+        var removed = this.removed;
+        var segmentKey = this.segmentKey;
+        var segmentIv = this.segmentIv;
+        var parts = List.copyOf(this.parts);
+        var openParts = this.openParts;
+        var openPartList = openParts == null ? null : List.copyOf(openParts);
+        var partCount = this.partCount;
+        var lowLatency = this.lowLatency;
+        var partFiles = this.partFiles;
+        var partListener = this.partListener;
+        var completed = List.copyOf(this.completed);
+        var openSegment = this.openSegment;
+        var openCount = openSegment == null ? 0 : openSegment.count;
+        var openFinished = openSegment != null && openSegment.finished;
+        var openClosed = openSegment != null && openSegment.closed;
+        var openScanner = openSegment != null && openSegment.scanner instanceof KeyFrameScanner.Boxes boxes
+                ? boxes.snapshot() : null;
+        var openSequence = this.openSequence;
+        var partOwed = this.partOwed;
+        var segmentEnds = this.segmentEnds;
+        var openOffset = this.openOffset;
+        var indexOffset = this.indexOffset;
+        var indexSize = this.indexSize;
+        var retakable = List.copyOf(this.retakable);
+        var polled = this.polled;
+        var marks = this.marks;
+        return () -> {
+            this.single = single;
+            this.singleSize = singleSize;
+            this.init = init;
+            this.segments.clear();
+            this.segments.addAll(segments);
+            this.targetSeconds = targetSeconds;
+            this.keyFrame = keyFrame;
+            this.audioFrames.clear();
+            this.audioFrames.putAll(audioFrames);
+            this.keyFrames.clear();
+            this.keyFrames.addAll(keyFrames);
+            this.pendingKeyTimes.clear();
+            this.pendingKeyTimes.addAll(pendingKeyTimes);
+            this.tablesUri = tablesUri;
+            this.tablesOffset = tablesOffset;
+            this.tablesSize = tablesSize;
+            this.scan = scan;
+            this.indexScanner = indexScanner;
+            if (indexFound != null) {
+                ((KeyFrameScanner.Boxes) indexScanner).restore(indexFound);
+            }
+            this.listener = listener;
+            this.removed = removed;
+            this.segmentKey = segmentKey;
+            this.segmentIv = segmentIv;
+            this.parts.clear();
+            this.parts.addAll(parts);
+            this.openParts = openParts;
+            if (openParts != null) {
+                openParts.clear();
+                openParts.addAll(openPartList);
+            }
+            this.partCount = partCount;
+            this.lowLatency = lowLatency;
+            this.partFiles = partFiles;
+            this.partListener = partListener;
+            this.completed.clear();
+            this.completed.addAll(completed);
+            this.openSegment = openSegment;
+            if (openSegment != null) {
+                openSegment.count = openCount;
+                openSegment.finished = openFinished;
+                openSegment.closed = openClosed;
+                if (openScanner != null) {
+                    ((KeyFrameScanner.Boxes) openSegment.scanner).restore(openScanner);
+                }
+            }
+            this.openSequence = openSequence;
+            this.partOwed = partOwed;
+            this.segmentEnds = segmentEnds;
+            this.openOffset = openOffset;
+            this.indexOffset = indexOffset;
+            this.indexSize = indexSize;
+            this.retakable.clear();
+            this.retakable.addAll(retakable);
+            this.polled = polled;
+            this.marks = marks;
+        };
+    }
+
+    /**
      * Records the state of the stream before a segment or part is written.
      *
      * @param key what names the segment or part when it is opened again, or -1

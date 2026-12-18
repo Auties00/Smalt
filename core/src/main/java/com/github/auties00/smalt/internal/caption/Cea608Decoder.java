@@ -107,6 +107,56 @@ public final class Cea608Decoder implements CaptionStream {
      * @param timeline receives the screen
      * @param channel the channel, 1 to 4 for CC1 to CC4
      */
+    @Override
+    public Runnable checkpoint() {
+        var timeline = this.timeline.checkpoint();
+        var displayed = copy(this.displayed);
+        var hidden = copy(this.hidden);
+        var style = this.style;
+        var rollRows = this.rollRows;
+        var row = this.row;
+        var column = this.column;
+        var color = this.color;
+        var italic = this.italic;
+        var underline = this.underline;
+        var activeChannel = this.activeChannel;
+        var captionMode = this.captionMode;
+        var xds = this.xds;
+        var lastControl = this.lastControl;
+        var now = this.now;
+        return () -> {
+            timeline.run();
+            this.displayed = copy(displayed);
+            this.hidden = copy(hidden);
+            this.style = style;
+            this.rollRows = rollRows;
+            this.row = row;
+            this.column = column;
+            this.color = color;
+            this.italic = italic;
+            this.underline = underline;
+            this.activeChannel = activeChannel;
+            this.captionMode = captionMode;
+            this.xds = xds;
+            this.lastControl = lastControl;
+            this.now = now;
+        };
+    }
+
+    /**
+     * Copies a grid of cells.
+     *
+     * @param grid the grid
+     * @return its copy
+     */
+    private static int[][] copy(int[][] grid) {
+        var copy = new int[grid.length][];
+        for (var index = 0; index < grid.length; index++) {
+            copy[index] = grid[index].clone();
+        }
+        return copy;
+    }
+
     public Cea608Decoder(CaptionTimeline timeline, int channel) {
         this(timeline, channel, false);
     }

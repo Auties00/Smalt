@@ -232,7 +232,7 @@ import java.util.Set;
  */
 public final class MatroskaMuxer implements Muxer {
     static {
-        MuxerCheckpoints.register(MatroskaMuxer.class, muxer -> ((MatroskaMuxer) muxer).checkpoint());
+        MuxerCheckpoints.register(MatroskaMuxer.class, muxer -> ((MatroskaMuxer) muxer).checkpoint()::run);
     }
 
     /**

@@ -26,4 +26,11 @@ public interface CaptionStream {
      * Forgets the screen and the state built from earlier packets, as after a seek.
      */
     void reset();
+
+    /**
+     * Records the whole state of the stream, its timeline included, for a writer whose call is taken back.
+     *
+     * @return puts the stream back to this time
+     */
+    Runnable checkpoint();
 }

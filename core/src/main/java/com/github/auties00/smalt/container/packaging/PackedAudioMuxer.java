@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
@@ -40,6 +41,10 @@ import java.util.Objects;
  * <p>Each segment is held in memory until it ends. Instances are not thread-safe.
  */
 final class PackedAudioMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(PackedAudioMuxer.class, muxer -> ((PackedAudioMuxer) muxer).checkpoint()::run);
+    }
+
     /**
      * Opens the sink of a media segment once it is complete.
      */
@@ -508,6 +513,43 @@ final class PackedAudioMuxer implements Muxer {
             this.segment = segment;
             this.sequence = sequence;
         });
+    }
+
+    /**
+     * Records the state of the muxer between two of its calls, for a package whose finish is taken back.
+     *
+     * @return puts the muxer back to this time; the segments it wrote since are the caller's to take back
+     */
+    private Runnable checkpoint() {
+        var adts = this.adts;
+        var config = this.config;
+        var setup = this.setup;
+        var segment = this.segment == null ? null : this.segment.toByteArray();
+        var sequence = this.sequence;
+        var segmentStart = this.segmentStart;
+        var segmentTicks = this.segmentTicks;
+        var segmentEnd = this.segmentEnd;
+        var lastDuration = this.lastDuration;
+        var finished = this.finished;
+        var position = output.checkpoint();
+        return () -> {
+            this.adts = adts;
+            this.config = config;
+            this.setup = setup;
+            if (segment == null) {
+                this.segment = null;
+            } else {
+                this.segment = new ByteArrayOutputStream(segment.length);
+                this.segment.writeBytes(segment);
+            }
+            this.sequence = sequence;
+            this.segmentStart = segmentStart;
+            this.segmentTicks = segmentTicks;
+            this.segmentEnd = segmentEnd;
+            this.lastDuration = lastDuration;
+            this.finished = finished;
+            position.run();
+        };
     }
 
     private void complete() throws IOException {

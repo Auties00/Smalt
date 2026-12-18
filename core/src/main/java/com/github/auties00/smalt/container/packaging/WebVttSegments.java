@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.subtitle.SubtitleCheckpoints;
 import com.github.auties00.smalt.internal.subtitle.WebVttText;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -62,6 +63,21 @@ final class WebVttSegments {
         var first = split < 0 ? text : text.substring(0, split);
         var rest = split < 0 ? "" : text.substring(split);
         this.header = first + "\nX-TIMESTAMP-MAP=MPEGTS:" + mpegTs + ",LOCAL:00:00:00.000" + rest + "\n\n";
+    }
+
+    /**
+     * Records the cues held and the state of the decoder, for a presentation whose finish is taken back.
+     *
+     * @return puts them back to this time
+     */
+    Runnable checkpoint() {
+        var cues = List.copyOf(this.cues);
+        var decoder = SubtitleCheckpoints.checkpoint(this.decoder);
+        return () -> {
+            this.cues.clear();
+            this.cues.addAll(cues);
+            decoder.run();
+        };
     }
 
     /**

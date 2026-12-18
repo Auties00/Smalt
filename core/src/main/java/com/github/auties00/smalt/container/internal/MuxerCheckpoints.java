@@ -13,6 +13,23 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class MuxerCheckpoints {
     /**
+     * The state of a muxer at one time.
+     */
+    public interface Checkpoint {
+        /**
+         * Puts the muxer back to the time of the checkpoint; the bytes it wrote since are the caller's to take back.
+         */
+        void restore();
+
+        /**
+         * Lets go of what the checkpoint keeps so that it can be restored, such as a spool file a finish would have
+         * deleted: the calls made since stay. Neither method may be called after this one.
+         */
+        default void release() {
+        }
+    }
+
+    /**
      * Takes the checkpoint of one kind of muxer.
      */
     @FunctionalInterface
@@ -22,9 +39,9 @@ public final class MuxerCheckpoints {
          * kind of muxer documents it (the Matroska muxer: what its cluster cuts and its finish change).
          *
          * @param muxer the muxer, of the kind the taker was registered for
-         * @return puts the muxer back to this time; the bytes it wrote since are the caller's to take back
+         * @return the checkpoint
          */
-        Runnable checkpoint(Muxer muxer);
+        Checkpoint checkpoint(Muxer muxer);
     }
 
     /**
@@ -53,10 +70,10 @@ public final class MuxerCheckpoints {
      * Records the state of a muxer between two of its calls; see {@link Taker#checkpoint(Muxer)}.
      *
      * @param muxer the muxer
-     * @return puts the muxer back to this time
+     * @return the checkpoint
      * @throws UnsupportedOperationException if the kind of muxer has no checkpoint
      */
-    public static Runnable checkpoint(Muxer muxer) {
+    public static Checkpoint checkpoint(Muxer muxer) {
         var taker = TAKERS.get(muxer.getClass());
         if (taker == null) {
             throw new UnsupportedOperationException("no checkpoint for " + muxer.getClass().getName());

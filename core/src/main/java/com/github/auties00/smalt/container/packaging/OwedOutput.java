@@ -7,6 +7,8 @@ import com.github.auties00.smalt.io.MediaSink;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -54,6 +56,16 @@ final class OwedOutput implements PackageOutput {
     private boolean interrupted;
 
     /**
+     * The files open, as the operations made and owed leave them.
+     */
+    private final List<File> open = new ArrayList<>();
+
+    /**
+     * The number of operations the last {@link #settle()} made.
+     */
+    private int settled;
+
+    /**
      * Wraps an output.
      *
      * @param output the output the operations are made on
@@ -70,13 +82,54 @@ final class OwedOutput implements PackageOutput {
      * not made stay owed
      */
     void settle() throws IOException, InterruptedException {
+        settled = 0;
         ParallelBands.checkStop();
         while (!owed.isEmpty()) {
             // an operation that took its bytes may return with the status set: the next one is not begun
             ParallelBands.checkStop();
             owed.peekFirst().run(output);
             owed.pollFirst();
+            settled++;
         }
+    }
+
+    /**
+     * {@return the number of operations the last {@link #settle()} made, before it returned or was interrupted}
+     */
+    int settled() {
+        return settled;
+    }
+
+    /**
+     * Records the state of the files between two calls, when nothing is owed, for a call whose operations are all
+     * gathered and that may be taken back before any is made.
+     *
+     * @return drops the operations owed since and puts the files back: their positions, whether they are closed; the
+     * files opened since are forgotten
+     * @throws IllegalStateException if operations are owed or a body is running
+     */
+    Runnable checkpoint() {
+        if (!owed.isEmpty() || deferring) {
+            throw new IllegalStateException("a checkpoint between the calls of an output that owes nothing");
+        }
+        var files = List.copyOf(open);
+        var positions = new long[files.size()];
+        for (var index = 0; index < positions.length; index++) {
+            positions[index] = files.get(index).position;
+        }
+        return () -> {
+            owed.clear();
+            deferring = false;
+            gathering = false;
+            interrupted = false;
+            open.clear();
+            open.addAll(files);
+            for (var index = 0; index < positions.length; index++) {
+                var file = files.get(index);
+                file.position = positions[index];
+                file.closed = false;
+            }
+        };
     }
 
     /**
@@ -136,13 +189,16 @@ final class OwedOutput implements PackageOutput {
         if (!owing()) {
             try {
                 var target = output.open(name);
-                return new File(target, target.isSeekable(), target.position());
+                var file = new File(target, target.isSeekable(), target.position());
+                open.add(file);
+                return file;
             } catch (InterruptedException interrupt) {
                 interrupted(interrupt);
             }
         }
         var file = new File(null, false, 0);
         owed.addLast(new Open(file, name));
+        open.add(file);
         return file;
     }
 
@@ -403,6 +459,7 @@ final class OwedOutput implements PackageOutput {
                 return;
             }
             closed = true;
+            open.remove(this);
             if (owing()) {
                 owed.addLast(new Close(this));
             } else {
