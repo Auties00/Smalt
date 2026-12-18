@@ -1,7 +1,8 @@
 # The process tap soak, dispatched by hand: the tap sessions of CoreAudioTapLiveTest round after round on hosted macOS
 # runners prepared as capture.yml prepares them (BlackHole as the default devices, the System Audio Recording permission
 # written into the permission databases), through CoreAudioTapSoakLiveTest. Each job runs one aggregate variant (the
-# internal property smalt.capture.tap.aggregate of CoreAudioTap: plain, clock or main) with the callback trace on, and
+# internal property smalt.capture.tap.aggregate of CoreAudioTap: plain, clock or main; with the suffix -nodrift, the
+# tap without drift compensation, the internal property smalt.capture.tap.drift) with the callback trace on, and
 # uploads the log of every session's report and outcome and a summary: per tap, the reports under a correlation of
 # 0.999, where the signal starts in the stream and after the aggregate started, and a row per failed report with its
 # silent blocks, overruns, underruns and trace. The shards of a variant run side by side to raise the sample.
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       variants:
-        description: JSON list of aggregate variants (plain, clock, main)
+        description: JSON list of aggregate variants (plain, clock, main, each optionally with the suffix -nodrift)
         default: '["plain"]'
       shards:
         description: JSON list naming the parallel jobs of each variant, for example [1, 2]
@@ -28,6 +29,9 @@ on:
       reference:
         description: Sessions of the reference recorder (.github/scripts/tap-reference.swift, Apple's APIs only, three seconds each) before the soak, with the job's variant; 0 for none
         default: '0'
+      reference-configurations:
+        description: Space-separated configurations of the reference recorder, each its comma-separated options (drift=1|0, stall=milliseconds, period=frames), every one run for the sessions of reference
+        default: 'drift=1'
 
 permissions:
   contents: read
@@ -84,6 +88,7 @@ jobs:
         shell: bash
         env:
           SESSIONS: ${{ inputs.reference }}
+          CONFIGURATIONS: ${{ inputs.reference-configurations }}
           VARIANT: ${{ matrix.variant }}
         run: |
           swiftc -O .github/scripts/tap-reference.swift -o "$RUNNER_TEMP/tap-reference"
@@ -94,7 +99,10 @@ jobs:
           sudo killall tccd || true
           killall tccd || true
           sleep 2
-          "$RUNNER_TEMP/tap-reference" "BlackHole 2ch" "$SESSIONS" "$VARIANT" > "$RUNNER_TEMP/tap-soak-reference.txt"
+          for configuration in $CONFIGURATIONS; do
+            # shellcheck disable=SC2086 # each option its own argument
+            "$RUNNER_TEMP/tap-reference" "BlackHole 2ch" "$SESSIONS" "${VARIANT%-nodrift}" ${configuration//,/ } >> "$RUNNER_TEMP/tap-soak-reference.txt"
+          done
           grep -v ': ok$' "$RUNNER_TEMP/tap-soak-reference.txt" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Soak the taps
@@ -107,10 +115,13 @@ jobs:
           SMALT_TEST_TAP_SOAK_LOG: ${{ runner.temp }}/tap-soak-${{ matrix.variant }}-${{ matrix.shard }}.log
           VARIANT: ${{ matrix.variant }}
         run: |
+          aggregate="${VARIANT%-nodrift}"
+          drift=true
+          if [ "$aggregate" != "$VARIANT" ]; then drift=false; fi
           mvn -B -ntp -pl capture -am test -Dmaven.javadoc.skip=true \
             -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapSoakLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.failure.ignore=true \
-            "-Dsmalt.test.jvmArgs=-Dsmalt.capture.tap.aggregate=$VARIANT -Dsmalt.capture.tap.trace=true" \
+            "-Dsmalt.test.jvmArgs=-Dsmalt.capture.tap.aggregate=$aggregate -Dsmalt.capture.tap.drift=$drift -Dsmalt.capture.tap.trace=true" \
             > "$RUNNER_TEMP/tap-soak-maven.log" 2>&1 || status=$?
           tail -n 60 "$RUNNER_TEMP/tap-soak-maven.log"
           exit "${status:-0}"
