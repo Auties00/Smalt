@@ -1,0 +1,79 @@
+package com.github.auties00.smalt.video.behavior;
+
+import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.video.VideoEncoder;
+import com.github.auties00.smalt.video.VideoFrame;
+import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
+import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
+
+/**
+ * The checkpoints of the video encoders of this module, which a writer takes to give an interrupted finish back
+ * whole: a restored encoder finishes again to the same packets and, given more input instead, codes the stream of an
+ * encoder that never finished. The pictures move, so that the finish codes predicted pictures against references
+ * that the pictures after the checkpoint replace.
+ */
+@DisplayName("mpeg video encoder checkpoints")
+final class MpegVideoEncoderCheckpointTest {
+    private static final int WIDTH = 96;
+
+    private static final int HEIGHT = 64;
+
+    static Stream<Arguments> encoders() {
+        return Stream.of(
+                Arguments.of("H.264 defaults", h264(H264EncoderOptions.builder().threads(1))),
+                Arguments.of("H.264 B pictures, lookahead 8, CAVLC", h264(H264EncoderOptions.builder().threads(1)
+                        .lookahead(8).bFrames(3).cavlc(true))),
+                Arguments.of("H.264 HRD, two threads", h264(H264EncoderOptions.builder().threads(2).hrd(true)
+                        .lookahead(6).bFrames(2))),
+                Arguments.of("H.264 real-time", h264(H264EncoderOptions.builder().threads(1).realtime(true))));
+    }
+
+    private static Throwing.Supplier<VideoEncoder> h264(H264EncoderOptions.Builder options) {
+        return () -> new H264Encoder(WIDTH, HEIGHT, options.build());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("encoders")
+    @DisplayName("a checkpoint takes a finish back, more than once, and the encoder goes on as if never finished")
+    void checkpoint(String name, Throwing.Supplier<VideoEncoder> factory) throws Throwable {
+        EncoderCheckpointChecks.assertCheckpoint(name, new EncoderCheckpointChecks.Driver<>(factory,
+                encoder -> feed(encoder, 0, 12), encoder -> feed(encoder, 12, 5), VideoEncoder::finish,
+                VideoEncoder::poll, VideoEncoder::codecConfig));
+    }
+
+    /**
+     * Encodes pictures of a pattern that moves two pixels right and one down per picture, over noise.
+     *
+     * @param encoder the encoder
+     * @param first the index of the first picture
+     * @param count the number of pictures
+     */
+    static void feed(VideoEncoder encoder, int first, int count) throws Exception {
+        for (var index = first; index < first + count; index++) {
+            var picture = RgbaPicture.allocate(WIDTH, HEIGHT, false);
+            var pixels = picture.pixels();
+            for (var y = 0; y < HEIGHT; y++) {
+                for (var x = 0; x < WIDTH; x++) {
+                    var offset = 4 * (y * WIDTH + x);
+                    var sx = x - 2 * index;
+                    var sy = y - index;
+                    var base = ((sx >> 3) + (sy >> 3) & 1) * 120 + sx * 3 + sy * 2;
+                    var noise = (x * 31 + y * 17 + index * 7) % 11;
+                    pixels[offset] = (byte) (base + noise);
+                    pixels[offset + 1] = (byte) (base * 2 + noise);
+                    pixels[offset + 2] = (byte) (255 - base + noise);
+                    pixels[offset + 3] = (byte) 255;
+                }
+            }
+            encoder.encode(new VideoFrame(picture, index * 40_000L, 40_000L, true));
+        }
+    }
+}

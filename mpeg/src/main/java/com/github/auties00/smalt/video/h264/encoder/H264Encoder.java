@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.video.h264.encoder;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -13,6 +14,7 @@ import com.github.auties00.smalt.video.h264.encoder.internal.EncoderEngine;
 import com.github.auties00.smalt.video.h264.encoder.internal.WideCore;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -102,6 +104,10 @@ import java.util.Optional;
  * named in the headers of the internal files.
  */
 public final class H264Encoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(H264Encoder.class, encoder -> ((H264Encoder) encoder).checkpoint());
+    }
+
     private final H264EncoderOptions options;
 
     private final EncoderConfig config;
@@ -308,6 +314,30 @@ public final class H264Encoder implements VideoEncoder {
             packets.add(packet);
             finishing = true;
         }
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the engine with its references and lookahead, the
+     * packets not polled and whether the held pictures are coded as they are polled.
+     *
+     * @return the checkpoint, whose restore may run more than once, or {@code null} for the extended engine, which has
+     * none yet (the writer then finishes in steps)
+     * @throws InterruptedException if the thread is interrupted while the engine finishes the reconstruction it left
+     * pending
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() throws InterruptedException {
+        if (!(engine instanceof EncoderCore core)) {
+            return null;
+        }
+        var coder = core.checkpoint();
+        var queued = new ArrayList<>(packets);
+        var finishing = this.finishing;
+        return () -> {
+            coder.run();
+            packets.clear();
+            packets.addAll(queued);
+            this.finishing = finishing;
+        };
     }
 
     /**

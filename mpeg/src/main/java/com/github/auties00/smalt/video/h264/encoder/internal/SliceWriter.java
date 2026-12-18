@@ -582,4 +582,21 @@ final class SliceWriter {
         }
         return delta > 25 ? delta - 52 : delta;
     }
+
+    /**
+     * Records what this writer keeps from one picture to the next, the macroblock type statistics and the type of the
+     * last macroblock, for a whole-state checkpoint of the encoder.
+     *
+     * @return puts the writer back to this time; it may be run more than once
+     */
+    Runnable undo() {
+        var typeCounts = this.typeCounts.clone();
+        var lastType = this.lastType;
+        var lastTransform8x8 = this.lastTransform8x8;
+        return () -> {
+            System.arraycopy(typeCounts, 0, this.typeCounts, 0, typeCounts.length);
+            this.lastType = lastType;
+            this.lastTransform8x8 = lastTransform8x8;
+        };
+    }
 }

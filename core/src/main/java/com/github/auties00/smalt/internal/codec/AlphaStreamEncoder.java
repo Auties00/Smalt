@@ -104,8 +104,9 @@ public final class AlphaStreamEncoder implements AutoCloseable {
      * once.
      *
      * @return the checkpoint
+     * @throws InterruptedException if the thread is interrupted while the engine completes work it deferred
      */
-    public EncoderCheckpoints.Checkpoint checkpoint() {
+    public EncoderCheckpoints.Checkpoint checkpoint() throws InterruptedException {
         // a plane changes only when push() takes it from the free list, which a finish never does
         var waiting = new ArrayList<>(pending);
         var spare = new ArrayList<>(free);
