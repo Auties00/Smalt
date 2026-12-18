@@ -715,6 +715,21 @@ public final class VideoWriter implements AutoCloseable {
      */
     private void settle() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
+        settleDeclarations();
+        settlePackets();
+    }
+
+    /**
+     * Hands over the track and the tags if the muxer has not taken them yet, each whole or not at all.
+     *
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot store the track
+     * @throws MediaException.LimitExceeded if a size exceeds the muxer's limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted; what is left stays owed
+     */
+    private void settleDeclarations() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         if (trackOwed) {
             WriterSupport.addTrack(muxer, track);
             trackOwed = false;
@@ -723,6 +738,20 @@ public final class VideoWriter implements AutoCloseable {
             WriterSupport.writeTags(muxer, options.tags());
             tagsOwed = false;
         }
+    }
+
+    /**
+     * Hands over the packet taken from the encoder and the packets the encoder still queues, each whole or not at
+     * all.
+     *
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if a packet changes the codec configuration and the muxer cannot store it
+     * @throws MediaException.LimitExceeded if a size exceeds the muxer's limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted; what is left stays owed
+     */
+    private void settlePackets() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
         if (owed != null) {
             WriterSupport.writePacket(muxer, owed);
             owed = null;
@@ -826,7 +855,7 @@ public final class VideoWriter implements AutoCloseable {
         }
         try {
             if (finishing == null) {
-                settle();
+                settleDeclarations();
                 var saved = EncoderCheckpoints.checkpoint(encoder);
                 if (saved != null) {
                     MuxerCheckpoints.Checkpoint held;
@@ -837,9 +866,19 @@ public final class VideoWriter implements AutoCloseable {
                         throw exception;
                     }
                     if (held != null) {
+                        // the packets earlier calls owe are handed over inside the held finish, and taken back
+                        // with it
                         finishWhole(saved, held);
                         return;
                     }
+                    if (owed != null || polling) {
+                        // a finish in steps keeps what it hands over, so it saves the encoder after that
+                        saved.release();
+                        settlePackets();
+                        saved = EncoderCheckpoints.checkpoint(encoder);
+                    }
+                } else {
+                    settlePackets();
                 }
                 finishing = new Finishing(saved);
             }
@@ -862,7 +901,10 @@ public final class VideoWriter implements AutoCloseable {
     private void finishWhole(EncoderCheckpoints.Checkpoint saved, MuxerCheckpoints.Checkpoint held)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
+        var owed = this.owed;
+        var polling = this.polling;
         try {
+            settlePackets();
             encoder.finish();
             for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
                 WriterSupport.writePacket(muxer, muxed(packet));
@@ -879,6 +921,8 @@ public final class VideoWriter implements AutoCloseable {
             } else {
                 held.restore();
                 saved.restore();
+                this.owed = owed;
+                this.polling = polling;
             }
             throw exception;
         } catch (Throwable exception) {

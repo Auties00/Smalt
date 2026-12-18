@@ -4,6 +4,7 @@ import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 import com.github.auties00.smalt.internal.header.Crc16;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
@@ -1514,6 +1515,145 @@ final class Mp3FrameEncoder {
                 var value = sf[position];
                 out.write(value == Mp3CodedGranule.ILLEGAL_POSITION ? (1 << slen[p]) - 1 : value, slen[p]);
             }
+        }
+    }
+
+    /**
+     * Returns what puts the encoder back to this time, for an encoder that takes a finish back (see
+     * {@code EncoderCheckpoints}): the history of the filter banks, attack detectors, psychoacoustic models and hybrid
+     * transform, the granules of the look-ahead and their analysis, the coded granules, the bit reservoir with the
+     * frames waiting for its data, the rate control and the counts. The bit writers and the quantizers start every
+     * use afresh, so they are left out.
+     *
+     * @return what restores that state; it may be run more than once
+     */
+    Runnable undo() {
+        var options = this.options;
+        var intensityScale = this.intensityScale;
+        var pushed = this.pushed;
+        var frameGranules = this.frameGranules;
+        var paddingRemainder = this.paddingRemainder;
+        var averageLambda = this.averageLambda;
+        var lastLambda = this.lastLambda;
+        var bitsWritten = this.bitsWritten;
+        var framesWritten = this.framesWritten;
+        var recentBitrate = this.recentBitrate;
+        var assembled = this.assembled;
+        var slotEnd = this.slotEnd;
+        var dataEnd = this.dataEnd;
+        var frames = pending.stream()
+                .map(frame -> new PendingFrame(frame.bytes().clone(), frame.slotStart(), frame.slotCount(), frame.offset()))
+                .toList();
+        var subbands = new float[this.subbands.length][][];
+        for (var ch = 0; ch < subbands.length; ch++) {
+            subbands[ch] = copy(this.subbands[ch]);
+        }
+        var attacks = copy(this.attacks);
+        var lastBlockType = this.lastBlockType.clone();
+        var lines = copy(this.lines);
+        var energies = copy(this.energies);
+        var thresholds = copy(this.thresholds);
+        var mixedGranule = this.mixedGranule.clone();
+        var codedGranules = new Mp3CodedGranule[coded.length];
+        for (var i = 0; i < coded.length; i++) {
+            codedGranules[i] = new Mp3CodedGranule();
+            codedGranules[i].copyFrom(coded[i]);
+        }
+        var histories = new ArrayList<Runnable>();
+        for (var filterbank : filterbanks) {
+            histories.add(filterbank.undo());
+        }
+        for (var detector : detectors) {
+            histories.add(detector.undo());
+        }
+        for (var model : models) {
+            histories.add(model.undo());
+        }
+        histories.add(transform.undo());
+        return () -> {
+            this.options = options;
+            this.intensityScale = intensityScale;
+            this.pushed = pushed;
+            this.frameGranules = frameGranules;
+            this.paddingRemainder = paddingRemainder;
+            this.averageLambda = averageLambda;
+            this.lastLambda = lastLambda;
+            this.bitsWritten = bitsWritten;
+            this.framesWritten = framesWritten;
+            this.recentBitrate = recentBitrate;
+            this.assembled = assembled;
+            this.slotEnd = slotEnd;
+            this.dataEnd = dataEnd;
+            pending.clear();
+            for (var frame : frames) {
+                pending.addLast(new PendingFrame(frame.bytes().clone(), frame.slotStart(), frame.slotCount(),
+                        frame.offset()));
+            }
+            for (var ch = 0; ch < subbands.length; ch++) {
+                paste(subbands[ch], this.subbands[ch]);
+            }
+            paste(attacks, this.attacks);
+            System.arraycopy(lastBlockType, 0, this.lastBlockType, 0, lastBlockType.length);
+            paste(lines, this.lines);
+            paste(energies, this.energies);
+            paste(thresholds, this.thresholds);
+            System.arraycopy(mixedGranule, 0, this.mixedGranule, 0, mixedGranule.length);
+            for (var i = 0; i < coded.length; i++) {
+                coded[i].copyFrom(codedGranules[i]);
+            }
+            histories.forEach(Runnable::run);
+        };
+    }
+
+    /**
+     * Copies the rows of a table.
+     *
+     * @param rows the rows
+     * @return their copy
+     */
+    private static float[][] copy(float[][] rows) {
+        var copy = new float[rows.length][];
+        for (var i = 0; i < rows.length; i++) {
+            copy[i] = rows[i].clone();
+        }
+        return copy;
+    }
+
+    /**
+     * Copies the rows of a table.
+     *
+     * @param rows the rows
+     * @return their copy
+     */
+    private static int[][] copy(int[][] rows) {
+        var copy = new int[rows.length][];
+        for (var i = 0; i < rows.length; i++) {
+            copy[i] = rows[i].clone();
+        }
+        return copy;
+    }
+
+    /**
+     * Writes saved rows back into a table of the same shape.
+     *
+     * @param saved the saved rows
+     * @param rows the rows written
+     */
+    private static void paste(float[][] saved, float[][] rows) {
+        for (var i = 0; i < saved.length; i++) {
+            System.arraycopy(saved[i], 0, rows[i], 0, saved[i].length);
+        }
+    }
+
+    /**
+     * Writes saved rows back into a table of the same shape.
+     *
+     * @param saved the saved rows
+     * @param rows the rows written
+     */
+    private static void paste(int[][] saved, int[][] rows) {
+        for (var i = 0; i < saved.length; i++) {
+            System.arraycopy(saved[i], 0, rows[i], 0, saved[i].length);
         }
     }
 

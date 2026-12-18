@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.alac.AlacEncoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
 import com.github.auties00.smalt.audio.flac.FlacEncoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
+import com.github.auties00.smalt.audio.mp3.Mp3Encoder;
 import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
 import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
@@ -36,7 +37,8 @@ final class AudioEncoderCheckpointTest {
                         (Throwing.Supplier<AudioEncoder>) () -> new FlacEncoder(FlacEncoderOptions.ofCompressionLevel(8))),
                 Arguments.of("ALAC", (Throwing.Supplier<AudioEncoder>) AlacEncoder::new),
                 Arguments.of("ALAC fast",
-                        (Throwing.Supplier<AudioEncoder>) () -> new AlacEncoder(AlacEncoderOptions.forSpeed())));
+                        (Throwing.Supplier<AudioEncoder>) () -> new AlacEncoder(AlacEncoderOptions.forSpeed())),
+                Arguments.of("MP3", (Throwing.Supplier<AudioEncoder>) Mp3Encoder::new));
     }
 
     @ParameterizedTest(name = "{0}")

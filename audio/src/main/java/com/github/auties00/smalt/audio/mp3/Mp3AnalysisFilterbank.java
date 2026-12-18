@@ -142,4 +142,18 @@ final class Mp3AnalysisFilterbank {
         java.util.Arrays.fill(buffer, 0);
         previous = 576;
     }
+
+    /**
+     * Returns what puts the history of the filter bank back to this time, for an encoder that takes calls back.
+     *
+     * @return what restores the history; it may be run more than once
+     */
+    Runnable undo() {
+        var buffer = this.buffer.clone();
+        var previous = this.previous;
+        return () -> {
+            System.arraycopy(buffer, 0, this.buffer, 0, buffer.length);
+            this.previous = previous;
+        };
+    }
 }

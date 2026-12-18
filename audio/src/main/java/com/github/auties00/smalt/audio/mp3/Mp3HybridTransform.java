@@ -312,4 +312,14 @@ final class Mp3HybridTransform {
             }
         }
     }
+
+    /**
+     * Returns what puts the overlap of the previous granule back to this time, for an encoder that takes calls back.
+     *
+     * @return what restores it; it may be run more than once
+     */
+    Runnable undo() {
+        var blocks = this.blocks.clone();
+        return () -> System.arraycopy(blocks, 0, this.blocks, 0, blocks.length);
+    }
 }
