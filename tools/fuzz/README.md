@@ -132,7 +132,8 @@ MCU too large for one interleaved scan, and `six-components.jpg`) are written by
 corpus zips and the dictionaries. `cflite_pr.yml` fuzzes every pull request that touches code for 30 minutes
 shared by the targets; `cflite_batch.yml` fuzzes every night for three and a half hours, which grows the corpus the pull
 request runs start from, and then prunes it. Both hand the build container the Maven repository of the test jobs
-(`.github/actions/maven-cache`). A crash fails the job; download the artifact and follow
+(`.github/actions/maven-cache`) and the runner's Maven, which filled it: an older Maven would ask Maven Central for
+every file of it again (`.github/scripts/cflite-maven.sh`). A crash fails the job; download the artifact and follow
 [Reproducing and saving a finding](#reproducing-and-saving-a-finding).
 
 `fuzz.py summary` names the findings of a fuzzing run (target, exception, where, input) on its page. The job "open

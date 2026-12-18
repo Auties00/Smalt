@@ -20,16 +20,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     steps:
-      # The build container shares the workspace: .clusterfuzzlite/build.sh uses the Maven repository it finds there.
-      # ClusterFuzzLite fuzzes a clone of its own, under storage/.
+      # The build container shares the workspace: .clusterfuzzlite/build.sh uses the Maven repository and the Maven it
+      # finds there. ClusterFuzzLite fuzzes a clone of its own, under storage/.
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/maven-cache
 
-      - name: Hand the Maven repository to the build container
-        run: if [ -d ~/.m2/repository ]; then mv ~/.m2/repository maven-repository; fi
+      - name: Hand the Maven repository and Maven to the build container
+        run: bash .github/scripts/cflite-maven.sh
 
       - name: Build the fuzz targets
         id: build
@@ -71,8 +71,8 @@ jobs:
 
       - uses: ./.github/actions/maven-cache
 
-      - name: Hand the Maven repository to the build container
-        run: if [ -d ~/.m2/repository ]; then mv ~/.m2/repository maven-repository; fi
+      - name: Hand the Maven repository and Maven to the build container
+        run: bash .github/scripts/cflite-maven.sh
 
       - name: Build the fuzz targets
         uses: google/clusterfuzzlite/actions/build_fuzzers@v1
