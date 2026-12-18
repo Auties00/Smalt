@@ -137,6 +137,12 @@ final class CoreAudioTap implements DeviceEngine {
     private static final String AGGREGATE = System.getProperty("smalt.capture.tap.aggregate", "plain");
 
     /**
+     * Whether the aggregate compensates the tap's drift; the internal property {@code smalt.capture.tap.drift},
+     * which only the tap soak sets to {@code false}.
+     */
+    private static final boolean DRIFT = !"false".equals(System.getProperty("smalt.capture.tap.drift"));
+
+    /**
      * Whether the I/O callbacks of each stream are recorded for {@link #trace(AudioCaptureSession)}; the
      * internal property {@code smalt.capture.tap.trace}, which only the tests set.
      */
@@ -519,7 +525,7 @@ final class CoreAudioTap implements DeviceEngine {
         var yes = ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithBool:"), 1);
         var subTap = dictionary();
         put(subTap, "uid", tapUid);
-        put(subTap, "drift", yes);
+        put(subTap, "drift", DRIFT ? yes : ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithBool:"), 0));
         var taps = ObjC.id(ObjC.objcClass("NSArray"), ObjC.selector("arrayWithObject:"), subTap);
         var description = dictionary();
         put(description, "name", name);
@@ -723,8 +729,8 @@ final class CoreAudioTap implements DeviceEngine {
         var trace = stream.trace;
         var opened = stream.openedNanos;
         var started = stream.startedNanos;
-        var text = new StringBuilder(String.format(Locale.ROOT, "tap trace (aggregate %s, %d leading buffers): started %.1f ms after the open",
-                AGGREGATE, stream.leading, (started - opened) / 1e6));
+        var text = new StringBuilder(String.format(Locale.ROOT, "tap trace (aggregate %s, drift %s, %d leading buffers): started %.1f ms after the open",
+                AGGREGATE, DRIFT, stream.leading, (started - opened) / 1e6));
         if (count == 0) {
             return text.append(", no callback").toString();
         }

@@ -1,13 +1,18 @@
 // A process tap recorder written only against Apple's APIs, the reference of the tap soak (.github/workflows/tap-soak.yml):
-// whether a tap's stream starts late, or goes silent after a jump of its sample time, on the runner without Smalt. Each
-// session starts a HAL client that plays a sine on the device, creates a private tap of the device's first output stream
-// (every process but none, as CoreAudioTap creates it) and a private aggregate holding it (plain: the tap alone; clock:
-// the device as the aggregate's clock; main: the device as its main and only sub-device), asks for 480-frame periods,
-// starts the aggregate's I/O for three seconds, and reports when the first callback and the first block that is not
-// silence came after the start, the silent callbacks after that block, the jumps of the input's sample time and the
-// longest gap between callbacks.
+// whether a tap's stream starts late, goes silent or slips after a jump of its sample time on the runner without Smalt.
+// Each session starts a HAL client that plays a ramp on the device (0.1 to 0.5 over 4800 frames, then again, on every
+// channel), creates a private tap of the device's first output stream (every process but none, as CoreAudioTap creates
+// it) and a private aggregate holding it (plain: the tap alone; clock: the device as the aggregate's clock; main: the
+// device as its main and only sub-device), with or without the tap's drift compensation, asks for periods of 480 frames
+// (or the option period) and starts the aggregate's I/O for three seconds. A stall holds the recorder's 50th callback for
+// that many milliseconds, as a late callback of a busy machine would.
 //
-// Usage: tap-reference <device name part> <sessions> <plain|clock|main>
+// The ramp makes every frame checkable: after the first frame of sound, each frame of the first channel continues the
+// ramp of the one before it (a slope the first two frames of sound measure, or a wrap), is silence, or is a break (lost,
+// repeated or resampled frames). Per session it reports the first callback and the first sound after the start, the
+// silent callbacks after the first sound, the breaks, the jumps of the input's sample time and the longest gap.
+//
+// Usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] [period=frames]
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -55,6 +60,9 @@ func nanos() -> UInt64 {
     DispatchTime.now().uptimeNanoseconds
 }
 
+/// The frames of one period of the ramp.
+let rampFrames: Int64 = 4_800
+
 /// What the I/O blocks of one session saw, written on the I/O threads and read after they stopped.
 final class Session: @unchecked Sendable {
     var started: UInt64 = 0
@@ -69,27 +77,44 @@ final class Session: @unchecked Sendable {
     var firstJumpBy: Double = 0
     var firstJumpAt = -1
     var played: Int64 = 0
+    var previous: Float = 0
+    var slope: Float = 0
+    var breaks = 0
+    var firstBreakAt = -1
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count == 4 else {
-    fail("usage: tap-reference <device name part> <sessions> <plain|clock|main>")
+guard arguments.count >= 4 else {
+    fail("usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] [period=frames]")
 }
 let (output, uid) = device(named: arguments[1])
 let sessions = max(1, Int(arguments[2]) ?? 10)
 let variant = arguments[3]
-var rateValue = Float64(48_000)
-var rateAddress = address(kAudioDevicePropertyNominalSampleRate)
-var rateSize = UInt32(MemoryLayout<Float64>.size)
-check(AudioObjectGetPropertyData(output, &rateAddress, 0, nil, &rateSize, &rateValue), "AudioObjectGetPropertyData(rate)")
-let rate = rateValue
+var drift = true
+var stallMillis = 0
+var periodFrames = 480
+for option in arguments.dropFirst(4) {
+    let parts = option.split(separator: "=", maxSplits: 1).map(String.init)
+    if parts.count == 2 && parts[0] == "drift" {
+        drift = parts[1] != "0"
+    } else if parts.count == 2 && parts[0] == "stall" {
+        stallMillis = Int(parts[1]) ?? 0
+    } else if parts.count == 2 && parts[0] == "period" {
+        periodFrames = Int(parts[1]) ?? 480
+    } else {
+        fail("unknown option \(option)")
+    }
+}
+let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) period=\(periodFrames)"
 var late = 0
 var silent = 0
 var dropouts = 0
+var broken = 0
 var noCallback = 0
+var jumped = 0
 for index in 1...sessions {
     let session = Session()
-    // the player: a HAL client of the device that plays a 440 Hz sine on every channel
+    // the player: a HAL client of the device that plays the ramp on every channel
     var player: AudioDeviceIOProcID?
     check(AudioDeviceCreateIOProcIDWithBlock(&player, output, nil) { _, _, _, outputData, _ in
         let buffers = UnsafeMutableAudioBufferListPointer(outputData)
@@ -100,7 +125,8 @@ for index in 1...sessions {
             frames = Int(buffer.mDataByteSize) / (4 * max(1, channels))
             let samples = data.assumingMemoryBound(to: Float.self)
             for frame in 0..<frames {
-                let value = Float(0.3 * sin(2 * Double.pi * 440 * Double(session.played + Int64(frame)) / rate))
+                let position = (session.played + Int64(frame)) % rampFrames
+                let value = Float(0.1 + 0.4 * Double(position) / Double(rampFrames))
                 for channel in 0..<channels {
                     samples[frame * channels + channel] = value
                 }
@@ -119,7 +145,7 @@ for index in 1...sessions {
     description.stream = 0
     var tap = AudioObjectID(kAudioObjectUnknown)
     check(AudioHardwareCreateProcessTap(description, &tap), "AudioHardwareCreateProcessTap")
-    let subTap: [String: Any] = [kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: true]
+    let subTap: [String: Any] = [kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: drift]
     var aggregateDescription: [String: Any] = [
         kAudioAggregateDeviceNameKey: "tap-reference-\(index)",
         kAudioAggregateDeviceUIDKey: UUID().uuidString,
@@ -136,7 +162,7 @@ for index in 1...sessions {
     }
     var aggregate = AudioObjectID(kAudioObjectUnknown)
     check(AudioHardwareCreateAggregateDevice(aggregateDescription as CFDictionary, &aggregate), "AudioHardwareCreateAggregateDevice")
-    var period = UInt32(480)
+    var period = UInt32(periodFrames)
     var periodAddress = address(kAudioDevicePropertyBufferFrameSize)
     _ = AudioObjectSetPropertyData(aggregate, &periodAddress, 0, nil, UInt32(MemoryLayout<UInt32>.size), &period)
     var recorder: AudioDeviceIOProcID?
@@ -152,12 +178,9 @@ for index in 1...sessions {
         // the tap's buffer is the last one, after those of a sub-device
         guard let buffer = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inputData)).last,
               let data = buffer.mData else { return }
-        let count = Int(buffer.mDataByteSize) / 4
+        let channels = max(1, Int(buffer.mNumberChannels))
+        let frames = Int(buffer.mDataByteSize) / (4 * channels)
         let samples = data.assumingMemoryBound(to: Float.self)
-        var peak: Float = 0
-        for i in 0..<count {
-            peak = max(peak, abs(samples[i]))
-        }
         if inputTime.pointee.mFlags.contains(.sampleTimeValid) {
             let sampleTime = inputTime.pointee.mSampleTime
             if session.nextSampleTime >= 0 && sampleTime != session.nextSampleTime {
@@ -167,14 +190,43 @@ for index in 1...sessions {
                     session.firstJumpBy = sampleTime - session.nextSampleTime
                 }
             }
-            session.nextSampleTime = sampleTime + Double(count / max(1, Int(buffer.mNumberChannels)))
+            session.nextSampleTime = sampleTime + Double(frames)
         }
-        if peak >= 0.001 {
+        var loud = false
+        for frame in 0..<frames {
+            let value = samples[frame * channels]
+            if abs(value) < 0.001 {
+                session.previous = 0
+                continue
+            }
+            loud = true
+            if session.previous != 0 {
+                let step = value - session.previous
+                // the ramp falls back by 4799 steps once a period, at whatever volume
+                let fall = -session.slope * Float(rampFrames - 1)
+                let wrap = abs(step - fall) < 0.02 * abs(fall)
+                if session.slope == 0 {
+                    if step > 0 {
+                        session.slope = step
+                    }
+                } else if !wrap && abs(step - session.slope) > 0.02 * session.slope {
+                    session.breaks += 1
+                    if session.firstBreakAt < 0 {
+                        session.firstBreakAt = session.callbacks - 1
+                    }
+                }
+            }
+            session.previous = value
+        }
+        if loud {
             if session.firstSound == 0 {
                 session.firstSound = now
             }
         } else if session.firstSound != 0 {
             session.silentAfterSound += 1
+        }
+        if stallMillis > 0 && session.callbacks == 50 {
+            usleep(useconds_t(stallMillis * 1_000))
         }
     }, "AudioDeviceCreateIOProcIDWithBlock(recorder)")
     session.started = nanos()
@@ -203,10 +255,17 @@ for index in 1...sessions {
         dropouts += 1
         verdict += " DROPOUT"
     }
-    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames): %@",
-                 index, variant, first, sound, session.callbacks, session.silentAfterSound, Double(session.longestGap) / 1e6,
-                 session.jumps, session.firstJumpAt, session.firstJumpBy, verdict))
+    if session.breaks > 0 {
+        broken += 1
+        verdict += " BREAK"
+    }
+    if session.jumps > 0 {
+        jumped += 1
+    }
+    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, %ld breaks (the first in callback %ld), longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames): %@",
+                 index, configuration, first, sound, session.callbacks, session.silentAfterSound, session.breaks, session.firstBreakAt,
+                 Double(session.longestGap) / 1e6, session.jumps, session.firstJumpAt, session.firstJumpBy, verdict))
     fflush(stdout)
     Thread.sleep(forTimeInterval: 0.3)
 }
-print("reference \(variant): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound")
+print("reference \(configuration): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps")
