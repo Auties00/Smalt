@@ -1030,9 +1030,9 @@ public final class EncoderCore implements EncoderEngine {
     }
 
     /**
-     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint: the
-     * restore may run more than once. Besides what that slot holds it covers what a coded picture changes once nothing
-     * can stop it: the references with their pixels, the counters, the lookahead entries and the statistics.
+     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint:
+     * the restore may run more than once. Besides what that slot holds it covers what a coded picture changes once
+     * nothing can stop it: the references with their pixels, the counters, the lookahead entries and the statistics.
      *
      * <p>The reconstruction the last picture left pending is finished first, as {@link #lastReconstructionI420()}
      * does: the result is the same as finishing it with the next call, and the checkpoint then needs no copy of the
@@ -1246,8 +1246,8 @@ public final class EncoderCore implements EncoderEngine {
     /**
      * Returns whether a list holds an object itself, not one equal to it.
      *
-     * @param list the list
-     * @param object the object
+     * @param list the list to search
+     * @param object the object to find
      * @return whether it does
      */
     private static boolean containsSame(List<Object> list, Object object) {

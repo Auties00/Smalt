@@ -612,9 +612,9 @@ public final class SequenceReader implements AnimationReader {
     }
 
     /**
-     * The decoding from the start of the sequence or from a seek on: the samples read and not decoded, the decoders, and
-     * what an interrupted call holds of the frame it was decoding. A seek starts another one, so that a seek given up
-     * leaves this one as it was.
+     * The decoding from the start of the sequence or from a seek on: the samples read and not decoded, the decoders,
+     * and what an interrupted call holds of the frame it was decoding. A seek starts another one, so that a seek given
+     * up leaves this one as it was.
      */
     private final class Run {
         /**

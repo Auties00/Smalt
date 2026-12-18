@@ -393,8 +393,8 @@ public final class Vp9GoodEncoder {
      * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the coder
      * with its reference pictures, the analyzer, the rate control, the lookahead and the hidden frames not yet sent.
      * The pictures of the lookahead keep their samples: a finish loads no picture, and the encoder of an alpha stream,
-     * which codes pictures while its colour encoder finishes, holds none (it has no lookahead). The restore may run more
-     * than once.
+     * which codes pictures while its colour encoder finishes, holds none (it has no lookahead). The restore may run
+     * more than once.
      *
      * @return puts the state back
      */

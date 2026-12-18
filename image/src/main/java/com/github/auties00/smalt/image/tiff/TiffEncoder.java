@@ -482,7 +482,7 @@ public final class TiffEncoder {
     /**
      * Writes a compressed page as the next one.
      *
-     * @param page the page
+     * @param page the compressed page
      * @param out the output of the file
      * @throws X if writing the output fails
      * @throws MediaException.CapacityExceeded if the page does not fit the offsets of the file

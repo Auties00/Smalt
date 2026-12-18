@@ -1354,7 +1354,6 @@ public final class OggMuxer implements Muxer {
          *
          * @param config the final configuration, starting with {@code STREAMINFO}
          * @throws IOException if rewriting the output fails
-         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         private void rewriteStreamInfo(byte[] config) throws IOException {
             var body = FLAC_STREAMINFO_OFFSET + 4;
@@ -1377,7 +1376,6 @@ public final class OggMuxer implements Muxer {
          * @return the packets
          * @throws IOException if writing the sink fails
          * @throws MediaException.CapacityExceeded if the comment block exceeds the 16 MiB a block holds
-         * @throws InterruptedException if the thread is interrupted while it waits for the sink
          */
         private List<byte[]> flacHeaders() throws IOException, MediaException.CapacityExceeded {
             var body = flacComment;

@@ -325,7 +325,7 @@ final class WideFrame {
         /**
          * Records the fields of a frame.
          *
-         * @param frame the frame
+         * @param frame the frame to record
          */
         Saved(WideFrame frame) {
             this(frame, false);

@@ -36,8 +36,8 @@ final class ItemDecoder {
     private boolean configured;
 
     /**
-     * The sample the context has taken, when an interrupt ended the call that gave it; {@link #shown} holds the pictures
-     * it has returned for it.
+     * The sample the context has taken, when an interrupt ended the call that gave it; {@link #shown} holds the
+     * pictures it has returned for it.
      */
     private byte[] submitted;
 

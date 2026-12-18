@@ -496,7 +496,7 @@ final class DiscontinuityDemuxer implements Demuxer {
     /**
      * Opens the reader of a section for {@link #append}, so that it can be measured before the demuxer changes.
      *
-     * @param section the section
+     * @param section the section to open
      * @return the reader
      */
     static SectionReader prepare(Section section) {

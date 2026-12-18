@@ -102,10 +102,9 @@ public final class Cea608Decoder implements CaptionStream {
     private long now;
 
     /**
-     * Constructs a decoder of one caption channel.
+     * Records the whole state of the decoder between two of its calls.
      *
-     * @param timeline receives the screen
-     * @param channel the channel, 1 to 4 for CC1 to CC4
+     * @return what puts the recorded state back
      */
     @Override
     public Runnable checkpoint() {
@@ -146,7 +145,7 @@ public final class Cea608Decoder implements CaptionStream {
     /**
      * Copies a grid of cells.
      *
-     * @param grid the grid
+     * @param grid the cells to copy, by row
      * @return its copy
      */
     private static int[][] copy(int[][] grid) {
@@ -157,6 +156,12 @@ public final class Cea608Decoder implements CaptionStream {
         return copy;
     }
 
+    /**
+     * Constructs a decoder of one caption channel.
+     *
+     * @param timeline receives the screen
+     * @param channel the channel, 1 to 4 for CC1 to CC4
+     */
     public Cea608Decoder(CaptionTimeline timeline, int channel) {
         this(timeline, channel, false);
     }

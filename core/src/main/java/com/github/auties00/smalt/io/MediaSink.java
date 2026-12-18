@@ -121,10 +121,11 @@ public interface MediaSink extends Closeable {
      * moves to it. An output that is not longer stays as it is.
      *
      * <p>A writer calls this to take back what an interrupted call appended, so that it does not remain past the end
-     * of an output that gets shorter. Bytes that a channel of the caller held before the sink was created are never cut.
+     * of an output that gets shorter. Bytes that a channel of the caller held before the sink was created are never
+     * cut.
      *
-     * @implSpec The default implementation does nothing, which suits a sink that cannot seek or cannot shorten its output:
-     * what was appended then stays until later writes cover it.
+     * @implSpec The default implementation does nothing, which suits a sink that cannot seek or cannot shorten its
+     * output: what was appended then stays until later writes cover it.
      *
      * @param size the size in bytes, in the positions of {@link #position()}, non-negative
      * @throws IllegalArgumentException if {@code size} is negative
@@ -207,12 +208,12 @@ public interface MediaSink extends Closeable {
      * {@link #close()} closes it.
      *
      * <p>A stream cannot give bytes back, so a write that the stream interrupts after it took a part of the bytes
-     * returns normally with the interrupt status set, and the rest is written before anything else by the next write or by
-     * {@link #finish()}: the stream still receives every byte once, in order. That needs a stream that reports an
+     * returns normally with the interrupt status set, and the rest is written before anything else by the next write or
+     * by {@link #finish()}: the stream still receives every byte once, in order. That needs a stream that reports an
      * interrupt with an {@link java.io.InterruptedIOException} that tells the
-     * {@linkplain java.io.InterruptedIOException#bytesTransferred bytes transferred} ({@link java.io.PipedOutputStream},
-     * which does not tell them, is written byte by byte). One that the interrupt closes, such as a stream over a socket
-     * channel, fails the next write with its own exception.
+     * {@linkplain java.io.InterruptedIOException#bytesTransferred bytes transferred} ({@link
+     * java.io.PipedOutputStream}, which does not tell them, is written byte by byte). One that the interrupt closes,
+     * such as a stream over a socket channel, fails the next write with its own exception.
      *
      * @param stream the stream to write
      * @return a sink over {@code stream}

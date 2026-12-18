@@ -161,8 +161,8 @@ public final class CallOutput {
 
     /**
      * Starts a call other than the last one: answers an interrupt, and hands the sink what earlier calls owe it. Every
-     * {@code begin()} that returns is followed by {@link #end()}, in a {@code finally} clause; a call inside another call
-     * is part of it.
+     * {@code begin()} that returns is followed by {@link #end()}, in a {@code finally} clause; a call inside another
+     * call is part of it.
      *
      * @throws IllegalStateException if a {@link #finish} that cannot be taken back was interrupted
      * @throws IOException if writing the sink fails
@@ -361,8 +361,8 @@ public final class CallOutput {
      * @throws A if the body throws it
      * @throws B if the body throws it
      * @throws C if the body throws it
-     * @throws InterruptedException if the thread is interrupted; the call has had no effect then, or goes on when it is made
-     * again
+     * @throws InterruptedException if the thread is interrupted; the call has had no effect then, or goes on when it is
+     * made again
      */
     public <A extends Exception, B extends Exception, C extends Exception> void finish(Body<A, B, C> body,
                                                                                       Runnable undo)
@@ -430,6 +430,7 @@ public final class CallOutput {
     /**
      * Writes what the body of the last call gathered.
      *
+     * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted before the first change of earlier bytes
      */
     private void commit() throws IOException, InterruptedException {

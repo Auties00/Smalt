@@ -2575,11 +2575,9 @@ public final class FragmentedMp4Muxer implements Muxer {
         }
 
         /**
-         * Records a fragment that starts with a sync sample of this track.
+         * Records the state of the track that a call changes.
          *
-         * @param time the presentation time of the sample in media units
-         * @param moofOffset the offset of the fragment's {@code moof} from the start of the file
-         * @param trafNumber the one-based index of the track's {@code traf} in the {@code moof}
+         * @return what puts the recorded state back
          */
         Runnable undo() {
             var pending = List.copyOf(this.pending);
@@ -2641,6 +2639,13 @@ public final class FragmentedMp4Muxer implements Muxer {
             };
         }
 
+        /**
+         * Records a fragment that starts with a sync sample of this track.
+         *
+         * @param time the presentation time of the sample in media units
+         * @param moofOffset the offset of the fragment's {@code moof} from the start of the file
+         * @param trafNumber the one-based index of the track's {@code traf} in the {@code moof}
+         */
         void addRandomAccess(long time, long moofOffset, int trafNumber) {
             if (3 * randomAccessCount + 3 > randomAccess.length) {
                 randomAccess = Arrays.copyOf(randomAccess, randomAccess.length * 2);

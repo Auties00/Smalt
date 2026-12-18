@@ -19,9 +19,9 @@ import java.io.IOException;
  *
  * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
  * have returned without the interrupt, and any other call works as if the interrupted one had never been made. Only the
- * picture returned before it is no longer valid, as after every call. A {@link #read()} or {@link #seek(long)} that ends
- * with {@link IOException} or {@link MediaException} is not taken back: what the next {@link #read()} does then depends
- * on the format, and a reader that can seek may be positioned again.
+ * picture returned before it is no longer valid, as after every call. A {@link #read()} or {@link #seek(long)} that
+ * ends with {@link IOException} or {@link MediaException} is not taken back: what the next {@link #read()} does then
+ * depends on the format, and a reader that can seek may be positioned again.
  *
  * <p>A reader is not thread-safe.
  *

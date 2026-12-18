@@ -78,7 +78,7 @@ public final class MuxerCheckpoints {
      * Registers the taker of a kind of muxer, from the static initializer of its class.
      *
      * @param type the class of the muxer
-     * @param taker the taker
+     * @param taker what records a muxer of that kind
      */
     public static void register(Class<? extends Muxer> type, Taker taker) {
         TAKERS.put(Objects.requireNonNull(type, "type"), Objects.requireNonNull(taker, "taker"));
@@ -87,7 +87,7 @@ public final class MuxerCheckpoints {
     /**
      * Records the state of a muxer between two of its calls; see {@link Taker#checkpoint(Muxer, boolean)}.
      *
-     * @param muxer the muxer
+     * @param muxer the muxer to record
      * @return the checkpoint
      * @throws UnsupportedOperationException if the kind of muxer has no checkpoint
      */
@@ -102,7 +102,7 @@ public final class MuxerCheckpoints {
     /**
      * Records the state of a muxer between two of its calls and holds what its next calls write until its finish.
      *
-     * @param muxer the muxer
+     * @param muxer the muxer to record and hold
      * @return the checkpoint, or {@code null} if the kind of muxer has none
      * @throws IOException if writing the sink fails
      * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe;

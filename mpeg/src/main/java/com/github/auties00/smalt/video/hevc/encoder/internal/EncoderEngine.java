@@ -951,9 +951,9 @@ public final class EncoderEngine {
     }
 
     /**
-     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint: the
-     * restore may run more than once. Besides what that slot holds it covers the counters, the planned groups and the
-     * entries of the pictures held.
+     * Records the whole state for a writer that takes a finish back, apart from the slot of the per-call checkpoint:
+     * the restore may run more than once. Besides what that slot holds it covers the counters, the planned groups and
+     * the entries of the pictures held.
      *
      * <p>No picture needs a copy: a finish loads no picture from the pool, so the references keep their samples, and
      * the held pictures it codes are coded afresh from their source after the restore, as after an interrupted call.

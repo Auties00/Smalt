@@ -753,7 +753,7 @@ public final class Av1GoodEncoder implements Av1Engine {
     /**
      * Runs a part of a call that has no effect when it fails or is interrupted.
      *
-     * @param part the part
+     * @param part the part to run
      * @throws MediaException.CapacityExceeded if a coded frame exceeds the largest array
      * @throws InterruptedException if the thread is interrupted
      */

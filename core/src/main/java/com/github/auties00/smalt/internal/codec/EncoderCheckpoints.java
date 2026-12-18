@@ -66,7 +66,7 @@ public final class EncoderCheckpoints {
      * Registers the taker of a kind of encoder, from the static initializer of its class.
      *
      * @param type the class of the encoder
-     * @param taker the taker
+     * @param taker what records an encoder of that kind
      */
     public static void register(Class<?> type, Taker taker) {
         TAKERS.put(Objects.requireNonNull(type, "type"), Objects.requireNonNull(taker, "taker"));
@@ -75,7 +75,7 @@ public final class EncoderCheckpoints {
     /**
      * Records the whole state of an encoder between two of its calls.
      *
-     * @param encoder the encoder
+     * @param encoder the encoder to record
      * @return the checkpoint, or {@code null} if the kind of encoder has none (an encoder of another provider)
      * @throws InterruptedException if the thread is interrupted while the encoder completes work it deferred to its
      * next call; the encoder is then as a stopped call leaves it

@@ -2597,7 +2597,7 @@ final class FrameEncoder implements FilterTarget {
         /**
          * Records a picture in use, once.
          *
-         * @param picture the picture
+         * @param picture the picture in use
          * @param samples whether its samples change in place
          */
         private void use(Av1Picture picture, boolean samples) {
@@ -2615,7 +2615,7 @@ final class FrameEncoder implements FilterTarget {
         /**
          * {@return whether a header belongs to the references of the record}
          *
-         * @param header the header
+         * @param header the header of a reference
          */
         private boolean keeps(FrameHeader header) {
             for (var i = 0; i < SLOTS; i++) {
@@ -2645,7 +2645,7 @@ final class FrameEncoder implements FilterTarget {
         /**
          * Keeps replaced motion records from reuse when the record holds them.
          *
-         * @param records the records
+         * @param records the records replaced
          * @return whether they were kept
          */
         private boolean park(RefMvs.Temporal records) {

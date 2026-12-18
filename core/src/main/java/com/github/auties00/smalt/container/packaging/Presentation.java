@@ -1503,13 +1503,13 @@ final class Presentation implements AutoCloseable {
      * Writes a packet of a rendition to the streams of its track, the body of {@link #write(int, Packet)}.
      *
      * @param member the rendition index
-     * @param packet the packet
+     * @param packet the packet to write
      * @throws IOException if writing the sink fails
      * @throws MediaException.Malformed if a muxer rejects the packet
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException never in a shielded body whose files are owed
+     * @throws InterruptedException if the thread is interrupted outside a shielded body whose files are owed
      */
     private void dispatch(int member, Packet packet) throws IOException, MediaException.Malformed,
             MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
@@ -1738,7 +1738,7 @@ final class Presentation implements AutoCloseable {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException never in a shielded body whose files are owed
+     * @throws InterruptedException if the thread is interrupted outside a shielded body whose files are owed
      */
     private PackagingResult end() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {

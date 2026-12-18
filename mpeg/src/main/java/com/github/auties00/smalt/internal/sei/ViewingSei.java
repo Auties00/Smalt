@@ -348,9 +348,6 @@ public final class ViewingSei {
         }
 
         /**
-         * Forgets every message in effect.
-         */
-        /**
          * Makes this resolver hold the persisting messages of another, for a decoder that puts a recorded state back.
          *
          * @param other the resolver to copy
@@ -365,6 +362,9 @@ public final class ViewingSei {
             viewport.copyFrom(other.viewport);
         }
 
+        /**
+         * Forgets every message in effect.
+         */
         public void reset() {
             volume.reset();
             aspect.reset();

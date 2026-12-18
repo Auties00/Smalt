@@ -40,7 +40,7 @@ public final class Backlog<T> implements ReaderState<Backlog<T>>, Iterable<T> {
     /**
      * Adds an element at the end.
      *
-     * @param element the element
+     * @param element the element to add
      */
     public void add(T element) {
         var node = new Node<>(Objects.requireNonNull(element, "element"));
@@ -56,7 +56,7 @@ public final class Backlog<T> implements ReaderState<Backlog<T>>, Iterable<T> {
     /**
      * Adds elements at the end, in their order.
      *
-     * @param elements the elements
+     * @param elements the elements to add
      */
     public void addAll(Iterable<? extends T> elements) {
         for (var element : elements) {

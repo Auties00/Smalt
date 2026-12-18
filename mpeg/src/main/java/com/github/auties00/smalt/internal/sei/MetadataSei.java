@@ -739,9 +739,6 @@ public final class MetadataSei {
         }
 
         /**
-         * Forgets the message in effect.
-         */
-        /**
          * Makes this resolver hold the persisting messages of another, for a decoder that puts a recorded state back.
          *
          * @param other the resolver to copy
@@ -750,6 +747,9 @@ public final class MetadataSei {
             panScan.copyFrom(other.panScan);
         }
 
+        /**
+         * Forgets the message in effect.
+         */
         public void reset() {
             panScan.reset();
         }

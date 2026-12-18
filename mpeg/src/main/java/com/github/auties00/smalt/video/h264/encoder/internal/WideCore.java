@@ -2456,8 +2456,8 @@ public final class WideCore implements EncoderEngine {
 
     /**
      * Records the whole state for a writer that takes a finish back: the restore may run more than once, and the record
-     * lasts until it is released. Besides what the per-call checkpoint holds it covers what a coded picture changes once
-     * nothing can stop it: the decoder the pictures are reconstructed with ({@link H264DecoderEngine#hold()}), the
+     * lasts until it is released. Besides what the per-call checkpoint holds it covers what a coded picture changes
+     * once nothing can stop it: the decoder the pictures are reconstructed with ({@link H264DecoderEngine#hold()}), the
      * reference and pooled frames, the planning of the held entries, the counters and the statistics.
      *
      * <p>A frame's samples are copied only when the encoder takes the frame to write into it again; it holds no frame
@@ -2640,7 +2640,7 @@ public final class WideCore implements EncoderEngine {
         /**
          * Copies the samples of a recorded frame the encoder is about to write into, unless done already.
          *
-         * @param frame the frame
+         * @param frame the frame about to be written
          */
         void writing(WideFrame frame) {
             var saved = frames.get(frame);
