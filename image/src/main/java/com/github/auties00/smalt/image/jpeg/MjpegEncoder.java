@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.jpeg.internal.JpegWriter;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.FrameClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -21,6 +22,7 @@ import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,6 +55,19 @@ import java.util.Optional;
  * kept within half and twice the budget.
  */
 public final class MjpegEncoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(MjpegEncoder.class, encoder -> {
+            // every frame is coded whole by encode(): finish() changes nothing, and the polls take only the packets
+            // not polled (the clock and the rate control change in encode() alone)
+            var mjpeg = (MjpegEncoder) encoder;
+            var packets = new ArrayList<>(mjpeg.packets);
+            return () -> {
+                mjpeg.packets.clear();
+                mjpeg.packets.addAll(packets);
+            };
+        });
+    }
+
     /**
      * The largest frame dimension, the limit of the 16-bit size fields of the frame header.
      */
