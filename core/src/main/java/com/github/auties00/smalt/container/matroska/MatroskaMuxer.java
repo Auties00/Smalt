@@ -16,6 +16,7 @@ import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
 import com.github.auties00.smalt.internal.codec.NalConfigs;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.io.ByteWriter;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.nal.NalRecords;
 import com.github.auties00.smalt.internal.nal.NalUnits;
@@ -230,6 +231,10 @@ import java.util.Set;
  * least {@value #MIN_KEYFRAME_CLUSTER_MICROS} microseconds, so all-intra video does not get a cluster per frame.
  */
 public final class MatroskaMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(MatroskaMuxer.class, muxer -> ((MatroskaMuxer) muxer).checkpoint());
+    }
+
     /**
      * The shortest cluster ended before a video key frame, in microseconds.
      */
@@ -1110,6 +1115,22 @@ public final class MatroskaMuxer implements Muxer {
                    InterruptedException {
         output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
                 this::complete, undoFinish());
+    }
+
+    /**
+     * Records the state of the muxer between two calls, for a writer that drives it and takes back a call of its
+     * own: what {@link #startCluster()} and {@link #finish()} change, and the position of the output. Packets
+     * written since are not taken back.
+     *
+     * @return puts the muxer back to this time
+     */
+    private Runnable checkpoint() {
+        var fields = undoFinish();
+        var position = output.checkpoint();
+        return () -> {
+            fields.run();
+            position.run();
+        };
     }
 
     private Runnable undoFinish() {

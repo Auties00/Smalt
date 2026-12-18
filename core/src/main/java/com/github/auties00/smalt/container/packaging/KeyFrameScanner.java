@@ -300,6 +300,33 @@ abstract sealed class KeyFrameScanner {
          */
         private boolean done;
 
+        /**
+         * {@return a copy of the state of this scanner, which {@link #restore(Boxes)} puts back}
+         */
+        Boxes snapshot() {
+            var copy = new Boxes();
+            copy.restore(this);
+            return copy;
+        }
+
+        /**
+         * Puts back the state of a scanner, such as one {@link #snapshot()} copied before bytes that were taken back.
+         *
+         * @param saved the state to take
+         */
+        void restore(Boxes saved) {
+            found.clear();
+            found.addAll(saved.found);
+            position = saved.position;
+            System.arraycopy(saved.header, 0, header, 0, header.length);
+            headerFilled = saved.headerFilled;
+            remaining = saved.remaining;
+            boxStart = saved.boxStart;
+            moof = saved.moof == null ? null : saved.moof.clone();
+            moofFilled = saved.moofFilled;
+            done = saved.done;
+        }
+
         @Override
         void observe(ByteBuffer data) {
             var index = data.position();

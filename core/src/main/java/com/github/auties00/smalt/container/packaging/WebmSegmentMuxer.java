@@ -1,10 +1,14 @@
 package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.CallOutput;
+import com.github.auties00.smalt.internal.task.ParallelBands;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.track.Packet;
@@ -15,6 +19,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -29,6 +34,10 @@ import java.util.Objects;
  * <p>When the stream is one indexed file, the {@code Cues} element written after its last segment holds one cue
  * point per segment, at the cluster it opens with, so that the {@code SegmentBase} of the DASH manifest names it as
  * the file's index (the WebM on-demand profile).
+ *
+ * <p>The Matroska muxer writes to memory, shielded from interrupts; each segment file is a step of the muxer's
+ * output, written again whole when it is interrupted, and an interrupted {@link #finish()} takes back the Matroska
+ * muxer too.
  *
  * <p>Instances are not thread-safe.
  */
@@ -60,11 +69,26 @@ final class WebmSegmentMuxer implements Muxer {
     private final boolean indexed;
 
     /**
+     * Carries the segment files as steps; it never writes to its sink.
+     */
+    private final CallOutput output = new CallOutput(MediaSink.memory());
+
+    /**
      * The bytes the Matroska muxer wrote since the last cut.
      */
-    private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
+    private final Pending pending = new Pending();
 
     private final MatroskaMuxer muxer;
+
+    /**
+     * The packet {@link #writeInner} writes.
+     */
+    private Packet current;
+
+    /**
+     * Writes {@link #current} to the Matroska muxer; kept, so that a packet allocates nothing.
+     */
+    private final ParallelBands.InterruptibleAction<Exception> writeInner = () -> muxer().writePacket(current);
 
     /**
      * The start of each segment written, in milliseconds, and its offset from the segment data of the file.
@@ -122,7 +146,11 @@ final class WebmSegmentMuxer implements Muxer {
         if (encryption != null) {
             options.encryption(encryption);
         }
-        this.muxer = new MatroskaMuxer(MediaSink.of(pending), options.build());
+        this.muxer = new MatroskaMuxer(pending, options.build());
+    }
+
+    private MatroskaMuxer muxer() {
+        return muxer;
     }
 
     /**
@@ -164,6 +192,16 @@ final class WebmSegmentMuxer implements Muxer {
     @Override
     public void writePacket(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.CapacityExceeded, InterruptedException {
+        output.begin();
+        try {
+            put(packet);
+        } finally {
+            output.end();
+        }
+    }
+
+    private void put(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
         if (finished) {
             throw new IllegalStateException("the muxer is finished");
@@ -184,11 +222,21 @@ final class WebmSegmentMuxer implements Muxer {
             segmentStart = micros;
             segmentEnd = micros;
         }
-        muxer.writePacket(packet);
+        current = packet;
+        try {
+            Uninterruptible.run(writeInner);
+        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.CapacityExceeded
+                 | RuntimeException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new AssertionError("a Matroska muxer writing to memory failed", exception);
+        } finally {
+            current = null;
+        }
         if (segmentData < 0) {
             // the first packet writes the header, which describes the track from it, and starts a cluster that is
             // written when it ends
-            writeInit();
+            writeInit(null);
         }
         if (packet.duration() > 0) {
             lastDuration = track.timeBase().toMicros(packet.duration());
@@ -200,25 +248,41 @@ final class WebmSegmentMuxer implements Muxer {
      * Ends the open segment, so that the next packet starts a new one, as a period boundary asks.
      */
     void startSegment() throws IOException, MediaException.Malformed, InterruptedException {
-        if (open) {
-            cut(segmentEnd);
+        output.begin();
+        try {
+            if (open) {
+                cut(segmentEnd);
+            }
+        } finally {
+            output.end();
         }
     }
 
     /**
      * Writes the initialization segment: the bytes the Matroska muxer wrote before its first cluster.
      */
-    private void writeInit() throws IOException, InterruptedException {
-        var header = pending.toByteArray();
-        pending.reset();
+    private void writeInit(byte[][] index) throws IOException {
+        var header = pending.take();
         segmentData = segmentDataOffset(header);
         headerSize = header.length;
-        var sink = stream.openInit();
+        output.step(() -> {
+            try (var sink = index == null ? stream.openInit() : stream.openInit(index)) {
+                sink.write(ByteBuffer.wrap(header));
+                sink.finish();
+            }
+        });
+    }
+
+    /**
+     * Cuts the cluster of the Matroska muxer, shielded from interrupts: it writes to memory.
+     */
+    private void startCluster() throws MediaException.Malformed {
         try {
-            sink.write(ByteBuffer.wrap(header));
-            sink.finish();
-        } finally {
-            sink.close();
+            Uninterruptible.run(muxer::startCluster);
+        } catch (MediaException.Malformed | RuntimeException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new AssertionError("a Matroska muxer writing to memory failed", exception);
         }
     }
 
@@ -267,29 +331,32 @@ final class WebmSegmentMuxer implements Muxer {
      *
      * @param end the time the segment lasts until, in microseconds
      */
-    private void cut(long end) throws IOException, MediaException.Malformed, InterruptedException {
-        muxer.startCluster();
-        writeSegment(Math.max(end, segmentStart));
+    private void cut(long end) throws IOException, MediaException.Malformed {
+        startCluster();
+        writeSegment(Math.max(end, segmentStart), null);
     }
 
     /**
      * Writes the bytes of the open segment to its sink.
      *
      * @param end the time the segment lasts until, in microseconds
+     * @param index holds the index of the single file that follows the segment, or {@code null}
      */
-    private void writeSegment(long end) throws IOException, InterruptedException {
-        var bytes = pending.toByteArray();
-        pending.reset();
+    private void writeSegment(long end, byte[][] index) throws IOException {
+        var bytes = pending.take();
         open = false;
         cuePoints.add(new long[]{Math.floorDiv(segmentStart, 1000), headerSize - segmentData + written});
         written += bytes.length;
-        var sink = stream.openSegment(++sequence, segmentStart, end - segmentStart, true);
-        try {
-            sink.write(ByteBuffer.wrap(bytes));
-            sink.finish();
-        } finally {
-            sink.close();
-        }
+        var number = ++sequence;
+        var start = segmentStart;
+        var duration = end - segmentStart;
+        output.step(() -> {
+            try (var sink = index == null ? stream.openSegment(number, start, duration, true)
+                    : stream.openLastSegment(number, start, duration, index)) {
+                sink.write(ByteBuffer.wrap(bytes));
+                sink.finish();
+            }
+        });
     }
 
     /**
@@ -304,27 +371,82 @@ final class WebmSegmentMuxer implements Muxer {
     @Override
     public void finish() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
+        output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
+                this::complete, undoFinish());
+    }
+
+    /**
+     * Records what {@link #finish()} changes: the segments it writes again are replaced in the stream when they are
+     * opened again.
+     *
+     * @return puts it back
+     */
+    private Runnable undoFinish() {
+        var finished = this.finished;
+        var open = this.open;
+        var sequence = this.sequence;
+        var headerSize = this.headerSize;
+        var segmentData = this.segmentData;
+        var written = this.written;
+        var cueCount = cuePoints.size();
+        var held = pending.save();
+        var inner = finished ? null : MuxerCheckpoints.checkpoint(muxer);
+        return () -> {
+            this.finished = finished;
+            this.open = open;
+            this.sequence = sequence;
+            this.headerSize = headerSize;
+            this.segmentData = segmentData;
+            this.written = written;
+            cuePoints.subList(cueCount, cuePoints.size()).clear();
+            pending.restore(held);
+            if (inner != null) {
+                inner.run();
+            }
+        };
+    }
+
+    private void complete() throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
         if (finished) {
             throw new IllegalStateException("the muxer is already finished");
         }
         finished = true;
+        // the cues follow the last file of the finish in the same write, so that a file that cannot seek never takes
+        // back a completed segment
+        var index = indexed ? new byte[1][] : null;
+        var carried = false;
         if (segmentData < 0) {
-            muxer.startCluster();
-            writeInit();
+            startCluster();
+            writeInit(index);
+            carried = true;
         }
-        muxer.finish();
+        try {
+            Uninterruptible.run(muxer::finish);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded | MediaException.CapacityExceeded
+                 | RuntimeException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new AssertionError("a Matroska muxer writing to memory failed", exception);
+        }
         if (open) {
-            writeSegment(segmentEnd);
+            writeSegment(segmentEnd, carried ? null : index);
+            carried = true;
         }
         if (indexed) {
-            writeCues();
+            index[0] = cues();
+            if (!carried) {
+                writeCues(index[0]);
+            }
         }
     }
 
     /**
-     * Appends the {@code Cues} of the segments to the stream's file and records them as its index.
+     * Returns the {@code Cues} of the segments.
+     *
+     * @return the element
      */
-    private void writeCues() throws IOException, InterruptedException {
+    private byte[] cues() {
         var points = new ByteArrayOutputStream();
         for (var point : cuePoints) {
             var positions = new ByteArrayOutputStream();
@@ -335,17 +457,26 @@ final class WebmSegmentMuxer implements Muxer {
             element(cue, CUE_TRACK_POSITIONS, positions.toByteArray());
             element(points, CUE_POINT, cue.toByteArray());
         }
-        var cues = new ByteArrayOutputStream();
-        element(cues, CUES, points.toByteArray());
-        var offset = stream.singleSize();
-        var sink = stream.openTrailer();
-        try {
-            sink.write(ByteBuffer.wrap(cues.toByteArray()));
-            sink.finish();
-        } finally {
-            sink.close();
-        }
-        stream.cues(offset, cues.size());
+        var element = new ByteArrayOutputStream();
+        element(element, CUES, points.toByteArray());
+        return element.toByteArray();
+    }
+
+    /**
+     * Appends the {@code Cues} of the segments to the stream's file and records them as its index.
+     *
+     * @param cues the element
+     */
+    private void writeCues(byte[] cues) throws IOException {
+        output.step(() -> {
+            // the offset follows the segments written before, which a step taken back writes again
+            var offset = stream.singleSize();
+            try (var sink = stream.openTrailer()) {
+                sink.write(ByteBuffer.wrap(cues));
+                sink.finish();
+            }
+            stream.cues(offset, cues.length);
+        });
     }
 
     /**
@@ -386,6 +517,103 @@ final class WebmSegmentMuxer implements Muxer {
     @Override
     public void close() {
         finished = true;
+        output.close();
         muxer.close();
+    }
+
+    /**
+     * The sink of the Matroska muxer: bytes in memory that the segments take, which never waits and never answers an
+     * interrupt. It cannot seek, so the muxer writes each cluster whole when it ends.
+     */
+    private static final class Pending implements MediaSink {
+        private byte[] bytes = new byte[8192];
+
+        /**
+         * The number of bytes held.
+         */
+        private int size;
+
+        /**
+         * The number of bytes written since the sink was created: its position.
+         */
+        private long total;
+
+        @Override
+        public long position() {
+            return total;
+        }
+
+        /**
+         * {@inheritDoc}
+         *
+         * @throws UnsupportedOperationException if {@code position} is not the current position
+         */
+        @Override
+        public void position(long position) {
+            if (position != total) {
+                throw new UnsupportedOperationException("the sink is at offset " + total + " and cannot seek");
+            }
+        }
+
+        @Override
+        public boolean isSeekable() {
+            return false;
+        }
+
+        @Override
+        public void write(ByteBuffer data) {
+            var length = data.remaining();
+            if (length > bytes.length - size) {
+                if (length > Integer.MAX_VALUE - 8 - size) {
+                    throw new OutOfMemoryError("a WebM segment of more than 2 GiB");
+                }
+                bytes = Arrays.copyOf(bytes, (int) Math.min(Integer.MAX_VALUE - 8,
+                        Math.max((long) size + length, 2L * bytes.length)));
+            }
+            data.get(bytes, size, length);
+            size += length;
+            total += length;
+        }
+
+        @Override
+        public void finish() {
+        }
+
+        @Override
+        public void close() {
+        }
+
+        /**
+         * Returns the bytes held and lets them go.
+         *
+         * @return the bytes
+         */
+        byte[] take() {
+            var taken = Arrays.copyOf(bytes, size);
+            size = 0;
+            return taken;
+        }
+
+        /**
+         * {@return a copy of the state of the sink}
+         */
+        Pending save() {
+            var saved = new Pending();
+            saved.bytes = bytes.clone();
+            saved.size = size;
+            saved.total = total;
+            return saved;
+        }
+
+        /**
+         * Puts back a state that {@link #save()} copied.
+         *
+         * @param saved the state
+         */
+        void restore(Pending saved) {
+            bytes = saved.bytes.clone();
+            size = saved.size;
+            total = saved.total;
+        }
     }
 }

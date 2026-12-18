@@ -2,7 +2,6 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
-import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
 import com.github.auties00.smalt.container.mp4.CommonEncryption;
@@ -1345,9 +1344,7 @@ final class Presentation implements AutoCloseable {
             muxer = new FragmentedMp4Muxer(stream.openIndexed(), fragmentOptions);
             target.indexed = muxer;
         } else {
-            muxer = new FragmentedMp4Muxer(segment -> segment.kind() == Segment.Kind.INIT ? stream.openInit()
-                    : stream.openSegment(segment.sequenceNumber(), segment.startMicros(), segment.durationMicros(),
-                    segment.independent()), fragmentOptions);
+            muxer = new FragmentedMp4Muxer(stream.segmentSink(), fragmentOptions);
         }
         target.muxer = muxer;
         return muxer;

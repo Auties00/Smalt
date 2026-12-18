@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.container.packaging;
 
+import com.github.auties00.smalt.container.Segment;
+import com.github.auties00.smalt.container.SegmentSink;
+import com.github.auties00.smalt.container.internal.TakenBackSegments;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
@@ -16,6 +19,7 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -255,6 +259,16 @@ final class SegmentedStream {
     private int openSequence;
 
     /**
+     * Whether a part was opened and not completed: the muxer that opened it owes it, and writes it again.
+     */
+    private boolean partOwed;
+
+    /**
+     * Whether the media segment being written ends once the part the muxer owes is completed.
+     */
+    private boolean segmentEnds;
+
+    /**
      * The offset of the media segment being written in the single file of a byte-range stream.
      */
     private long openOffset;
@@ -269,6 +283,28 @@ final class SegmentedStream {
      * indexed.
      */
     long indexSize;
+
+    /**
+     * The most completed segments and parts that can be written again, which is more than one call of a muxer
+     * completes.
+     */
+    private static final int RETAKABLE = 16;
+
+    /**
+     * The state of the stream before each of the last segments and parts completed, newest last: a muxer whose call
+     * was interrupted and taken back opens them again, which replaces them.
+     */
+    private final ArrayDeque<Mark> retakable = new ArrayDeque<>();
+
+    /**
+     * The number of times taken from {@link #pendingKeyTimes}, which a segment taken back puts back.
+     */
+    private long polled;
+
+    /**
+     * The number of states recorded, which orders them.
+     */
+    private long marks;
 
     /**
      * Constructs the record of a stream.
@@ -408,14 +444,25 @@ final class SegmentedStream {
      * and reported as a completed segment.
      */
     void startSegment() throws IOException, InterruptedException {
+        if (partOwed) {
+            // the part belongs to the segment: the segment ends after it
+            segmentEnds = true;
+            return;
+        }
+        endSegment();
+    }
+
+    /**
+     * Ends the media segment being written, if any.
+     */
+    private void endSegment() throws IOException, InterruptedException {
+        segmentEnds = false;
         if (openSegment != null) {
+            // an interrupted finish leaves the segment open, to be finished again
+            openSegment.finish();
             var segment = openSegment;
             openSegment = null;
-            try {
-                segment.finish();
-            } finally {
-                segment.close();
-            }
+            segment.close();
         }
     }
 
@@ -459,12 +506,66 @@ final class SegmentedStream {
     }
 
     /**
+     * {@return the segments of this stream as a muxer opens them: the initialization segment and the media segments,
+     * which become low-latency parts when they are written so; a call the muxer takes back leaves no part owed}
+     */
+    SegmentSink segmentSink() {
+        return new Segments();
+    }
+
+    /**
+     * The segments of the stream, opened by a muxer.
+     */
+    private final class Segments implements SegmentSink, TakenBackSegments {
+        @Override
+        public MediaSink open(Segment segment) throws IOException, InterruptedException {
+            return segment.kind() == Segment.Kind.INIT ? openInit() : openSegment(segment.sequenceNumber(),
+                    segment.startMicros(), segment.durationMicros(), segment.independent());
+        }
+
+        @Override
+        public void takenBack() {
+            partOwed = false;
+        }
+    }
+
+    /**
      * Opens the sink of the initialization segment.
      *
      * @return the sink, which the muxer closes
      */
     MediaSink openInit() throws IOException, InterruptedException {
-        return open(initName(), true, 0, 0, true, -1);
+        return open(initName(), true, 0, 0, true, -1, 0, null);
+    }
+
+    /**
+     * Opens the sink of the initialization segment of a single file whose index follows it at once, which finishing
+     * the sink writes and records: the segment and its index are taken back together.
+     *
+     * @param index the index, read when the sink is finished
+     * @return the sink, which the muxer closes
+     */
+    MediaSink openInit(byte[][] index) throws IOException, InterruptedException {
+        return open(initName(), true, 0, 0, true, -1, 0, index);
+    }
+
+    /**
+     * Opens the sink of the last media segment of a single file, whose index follows it, which finishing the sink
+     * writes and records: the segment and its index are taken back together.
+     *
+     * @param sequence the segment number, from one
+     * @param startMicros the presentation time of the segment
+     * @param durationMicros the duration of the segment
+     * @param index the index, read when the sink is finished
+     * @return the sink, which the muxer closes
+     */
+    MediaSink openLastSegment(int sequence, long startMicros, long durationMicros, byte[][] index) throws IOException,
+            InterruptedException {
+        if (lowLatency) {
+            throw new IllegalStateException("an indexed stream has no low-latency parts");
+        }
+        return open(String.format(Locale.ROOT, "%s_%05d%s", name, sequence, extension), false, startMicros,
+                durationMicros, true, sequence - 1, sequence, index);
     }
 
     /**
@@ -479,10 +580,10 @@ final class SegmentedStream {
     MediaSink openSegment(int sequence, long startMicros, long durationMicros, boolean independent) throws IOException,
             InterruptedException {
         if (lowLatency) {
-            return openPart(startMicros, durationMicros, independent);
+            return openPart(sequence, startMicros, durationMicros, independent);
         }
         return open(String.format(Locale.ROOT, "%s_%05d%s", name, sequence, extension), false, startMicros,
-                durationMicros, independent, sequence - 1);
+                durationMicros, independent, sequence - 1, sequence, null);
     }
 
     /**
@@ -494,10 +595,18 @@ final class SegmentedStream {
      * @param durationMicros the duration of the segment
      * @param independent whether the segment starts with a key frame
      * @param mediaSequence the media sequence number of a media segment, from zero
+     * @param key what names the segment when the muxer opens it again: its sequence number, or 0 for the
+     * initialization segment
+     * @param index the index of the single file, which follows the segment, or {@code null}
      * @return the sink
      */
     private MediaSink open(String fileName, boolean initialization, long startMicros, long durationMicros,
-                           boolean independent, long mediaSequence) throws IOException, InterruptedException {
+                           boolean independent, long mediaSequence, int key, byte[][] index)
+            throws IOException, InterruptedException {
+        if (index != null && (singleName == null || segmentKey != null)) {
+            throw new IllegalStateException("an index follows a segment of a clear single file");
+        }
+        retake(key);
         MediaSink target;
         String uri;
         long offset;
@@ -505,7 +614,8 @@ final class SegmentedStream {
             if (single == null) {
                 single = output.open(singleName);
             }
-            target = single;
+            // a file that cannot seek gets the segment in one write, which an interrupt does not split
+            target = single.isSeekable() ? single : new Gathering(single);
             uri = singleName;
             offset = singleSize;
         } else {
@@ -513,13 +623,14 @@ final class SegmentedStream {
             uri = fileName;
             offset = 0;
         }
-        var owns = singleName == null;
+        var mark = mark(key);
+        var owns = target != single;
         if (!initialization && segmentKey != null) {
             var iv = segmentIv;
             if (iv == null) {
                 iv = new byte[16];
-                for (var index = 0; index < 8; index++) {
-                    iv[15 - index] = (byte) (mediaSequence >>> (8 * index));
+                for (var at = 0; at < 8; at++) {
+                    iv[15 - at] = (byte) (mediaSequence >>> (8 * at));
                 }
             }
             target = new EncryptingSink(target, owns, segmentKey, iv);
@@ -530,11 +641,17 @@ final class SegmentedStream {
             case TRANSPORT_STREAM -> KeyFrameScanner.transportStream();
             case FRAGMENTS -> KeyFrameScanner.boxes();
         };
-        return new CountingSink(target, owns, scanner, size -> {
+        return new CountingSink(target, owns, scanner, index, size -> {
+            remember(mark);
             if (singleName != null) {
                 singleSize += size;
             } else {
                 files.add(fileName);
+            }
+            if (index != null) {
+                indexOffset = offset + size;
+                indexSize = index[0].length;
+                singleSize += indexSize;
             }
             var written = new Written(uri, offset, size, startMicros, durationMicros, independent, singleName != null);
             if (initialization) {
@@ -548,7 +665,7 @@ final class SegmentedStream {
             if (listener != null) {
                 completed.addLast(listener);
             }
-        });
+        }, () -> abandon(mark, singleName == null ? fileName : null));
     }
 
     /**
@@ -557,32 +674,54 @@ final class SegmentedStream {
      * its segment loses the segment type box ({@code styp}) the muxer opens each fragment with, so that the segment
      * is one {@code styp} followed by CMAF chunks.
      *
+     * @param sequence the number the muxer gave the part, which names it when the muxer opens it again
      * @param startMicros the presentation time of the part
      * @param durationMicros the duration of the part
      * @param independent whether the part starts with a key frame
      * @return the sink, which the muxer closes
      */
-    private MediaSink openPart(long startMicros, long durationMicros, boolean independent) throws IOException,
-            InterruptedException {
-        if (openSegment == null) {
-            openMediaSegment(startMicros, independent);
+    private MediaSink openPart(int sequence, long startMicros, long durationMicros, boolean independent)
+            throws IOException, InterruptedException {
+        partOwed = true;
+        retake(sequence);
+        var mark = mark(sequence);
+        try {
+            if (openSegment == null) {
+                openMediaSegment(startMicros, independent);
+            }
+            var segment = openSegment;
+            var number = ++partCount;
+            var ranged = singleName != null || !partFiles;
+            var offset = ranged ? openOffset + segment.count : 0;
+            var file = ranged ? null : output.open(partName(number));
+            var uri = singleName != null ? singleName : ranged ? segmentName(openSequence) : partName(number);
+            var first = openParts.isEmpty();
+            // a segment that cannot seek gets the part in one write, which an interrupt does not split
+            MediaSink into = segment.target.isSeekable() ? segment : new Gathering(segment);
+            return new PartSink(into, file, !first, size -> {
+                partOwed = false;
+                remember(mark);
+                if (file != null) {
+                    files.add(uri);
+                }
+                openParts.add(new Written(uri, offset, size, startMicros, durationMicros, independent, ranged));
+                if (partListener != null) {
+                    completed.addLast(partListener);
+                }
+            }, () -> abandon(mark, file != null ? uri : null), () -> {
+                // interrupted: the part is completed, and replaced when the muxer writes it again
+                if (segmentEnds) {
+                    endSegment();
+                }
+            });
+        } catch (Throwable failure) {
+            try {
+                abandon(mark, null);
+            } catch (Throwable suppressed) {
+                failure.addSuppressed(suppressed);
+            }
+            throw failure;
         }
-        var segment = openSegment;
-        var number = ++partCount;
-        var ranged = singleName != null || !partFiles;
-        var offset = ranged ? openOffset + segment.count : 0;
-        var file = ranged ? null : output.open(partName(number));
-        var uri = singleName != null ? singleName : ranged ? segmentName(openSequence) : partName(number);
-        var first = openParts.isEmpty();
-        return new PartSink(segment, file, !first, size -> {
-            if (file != null) {
-                files.add(uri);
-            }
-            openParts.add(new Written(uri, offset, size, startMicros, durationMicros, independent, ranged));
-            if (partListener != null) {
-                completed.addLast(partListener);
-            }
-        });
     }
 
     /**
@@ -612,7 +751,8 @@ final class SegmentedStream {
         var segmentParts = new ArrayList<Written>();
         openParts = segmentParts;
         var offset = openOffset;
-        openSegment = new CountingSink(target, singleName == null, scanner, size -> {
+        // taken back with the part that opened it
+        openSegment = new CountingSink(target, singleName == null, scanner, null, size -> {
             if (singleName != null) {
                 singleSize += size;
             } else {
@@ -632,7 +772,7 @@ final class SegmentedStream {
             if (listener != null) {
                 completed.addLast(listener);
             }
-        });
+        }, null);
     }
 
     /**
@@ -654,6 +794,7 @@ final class SegmentedStream {
                 if (time == null) {
                     break;
                 }
+                polled++;
                 keyFrames.add(new KeyFrame(written.uri(), written.offset() + found.offset(),
                         found.end() - found.offset(), time));
             }
@@ -735,14 +876,199 @@ final class SegmentedStream {
     /**
      * Opens a sink that appends to the single file of a byte-range stream, after its last segment.
      *
-     * @return the sink, which the caller closes; closing it leaves the file open
+     * @return the sink, which the caller closes; closing it leaves the file open, and closing it unfinished takes
+     * back what was written through it
      * @throws IllegalStateException if the stream is not one file or has no segment yet
+     * @throws IOException if the position of the file cannot be read
      */
-    MediaSink openTrailer() {
+    MediaSink openTrailer() throws IOException {
         if (single == null) {
             throw new IllegalStateException("a trailer follows the segments of a single file");
         }
-        return new CountingSink(single, false, null, size -> singleSize += size);
+        var mark = mark(-1);
+        var target = single.isSeekable() ? single : new Gathering(single);
+        return new CountingSink(target, target != single, null, null, size -> singleSize += size,
+                () -> abandon(mark, null));
+    }
+
+    /**
+     * Records the state of the stream before a segment or part is written.
+     *
+     * @param key what names the segment or part when it is opened again, or -1
+     * @return the state
+     * @throws IOException if the position of the file written cannot be read
+     */
+    private Mark mark(int key) throws IOException {
+        var target = lowLatency && openSegment != null ? openSegment.target : single;
+        var scanner = openSegment != null && openSegment.scanner instanceof KeyFrameScanner.Boxes boxes
+                ? boxes.snapshot() : null;
+        return new Mark(++marks, key, segments.size(), keyFrames.size(), polled, parts.size(), files.size(), completed.size(),
+                singleSize, init, partCount, openSequence, openOffset, openSegment, openParts,
+                openParts == null ? 0 : openParts.size(), openSegment == null ? 0 : openSegment.count, scanner,
+                target, target == null ? 0 : target.position(), tablesUri, tablesOffset, tablesSize, indexOffset,
+                indexSize);
+    }
+
+    /**
+     * Keeps the state before a completed segment or part, so that it can be written again.
+     *
+     * @param mark the state
+     */
+    private void remember(Mark mark) {
+        if (mark.key() < 0) {
+            return;
+        }
+        if (retakable.size() == RETAKABLE) {
+            retakable.removeFirst();
+        }
+        retakable.addLast(mark);
+    }
+
+    /**
+     * Takes back a completed segment or part that the muxer opens again, and every one after it: the muxer took back
+     * the call that wrote them, and writes them again.
+     *
+     * @param key what names the segment or part
+     * @throws InterruptedException if the thread is interrupted; the stream is unchanged
+     */
+    private void retake(int key) throws IOException, InterruptedException {
+        for (var iterator = retakable.descendingIterator(); iterator.hasNext(); ) {
+            var mark = iterator.next();
+            if (mark.key() == key) {
+                rollback(mark);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Puts the stream back to a recorded state: what was written to its files since is cut off, and the segments,
+     * parts, key frames, files and completions recorded since are forgotten.
+     *
+     * @param mark the state
+     * @throws IllegalStateException if a file that cannot seek took bytes since
+     * @throws IOException if the file cannot be cut
+     * @throws InterruptedException if the thread is interrupted; the stream is unchanged
+     */
+    private void rollback(Mark mark) throws IOException, InterruptedException {
+        if (openSegment != mark.openSegment() && mark.openSegment() != null) {
+            throw new IllegalStateException("a low-latency segment was completed since");
+        }
+        if (mark.target() != null) {
+            cut(mark.target(), mark.targetEnd());
+        }
+        if (openSegment != mark.openSegment()) {
+            var opened = openSegment;
+            openSegment = null;
+            opened.close();
+        }
+        if (openSegment != null) {
+            openSegment.count = mark.segmentCount();
+            if (mark.scanner() != null) {
+                ((KeyFrameScanner.Boxes) openSegment.scanner).restore(mark.scanner());
+            }
+        }
+        for (var index = keyFrames.size() - 1; polled > mark.polled(); index--) {
+            pendingKeyTimes.addFirst(keyFrames.get(index).startMicros());
+            polled--;
+        }
+        keyFrames.subList(mark.keyFrames(), keyFrames.size()).clear();
+        segments.subList(mark.segments(), segments.size()).clear();
+        parts.subList(mark.parts(), parts.size()).clear();
+        files.subList(mark.files(), files.size()).clear();
+        while (completed.size() > mark.completed()) {
+            completed.removeLast();
+        }
+        singleSize = mark.singleSize();
+        init = mark.init();
+        partCount = mark.partCount();
+        openSequence = mark.openSequence();
+        openOffset = mark.openOffset();
+        openParts = mark.openParts();
+        if (openParts != null) {
+            openParts.subList(mark.openPartCount(), openParts.size()).clear();
+        }
+        tablesUri = mark.tablesUri();
+        tablesOffset = mark.tablesOffset();
+        tablesSize = mark.tablesSize();
+        indexOffset = mark.indexOffset();
+        indexSize = mark.indexSize();
+        // what was completed after the state is gone
+        while (!retakable.isEmpty() && retakable.getLast().order() >= mark.order()) {
+            retakable.removeLast();
+        }
+    }
+
+    /**
+     * Cuts a file back to a size, at which its next write lands.
+     *
+     * @param target the file
+     * @param size its size before the bytes taken back
+     * @throws IllegalStateException if the file cannot seek and took bytes past the size
+     * @throws InterruptedException if the thread is interrupted; the file may have moved, but holds its bytes
+     */
+    private static void cut(MediaSink target, long size) throws IOException, InterruptedException {
+        if (target.position() == size) {
+            return;
+        }
+        if (!target.isSeekable()) {
+            throw new IllegalStateException("bytes taken back are in a file that cannot seek");
+        }
+        target.position(size);
+        target.truncate(size);
+    }
+
+    /**
+     * Takes back a segment or part whose sink was closed unfinished, which happens only when writing it failed: an
+     * interrupt that comes while it is taken back is answered by the failure, as the muxer's own take-back does.
+     *
+     * <p>The files of their own that it opened are deleted, so that none is left behind when the muxer writes something
+     * else next.
+     *
+     * @param mark the state before the segment or part
+     * @param file the file of its own that the segment or part opened, or {@code null}
+     * @throws IOException if a file cannot be cut or deleted
+     */
+    private void abandon(Mark mark, String file) throws IOException {
+        var opened = lowLatency && mark.openSegment() == null && openSegment != null && singleName == null
+                ? segmentName(openSequence) : null;
+        while (true) {
+            try {
+                rollback(mark);
+                break;
+            } catch (InterruptedException _) {
+                // unchanged: again
+            }
+        }
+        discard(file);
+        discard(opened);
+    }
+
+    /**
+     * Deletes a file that a segment or part taken back opened, answering an interrupt as {@link #abandon} does.
+     *
+     * @param name the file, or {@code null}
+     * @throws IOException if the file cannot be deleted
+     */
+    private void discard(String name) throws IOException {
+        while (name != null) {
+            try {
+                output.delete(name);
+                return;
+            } catch (InterruptedException _) {
+                // not deleted: again
+            }
+        }
+    }
+
+    /**
+     * The state of a stream before a segment or part was written; see {@link #mark(int)}.
+     */
+    private record Mark(long order, int key, int segments, int keyFrames, long polled, int parts, int files, int completed,
+                        long singleSize, Written init, int partCount, int openSequence, long openOffset,
+                        CountingSink openSegment, List<Written> openParts, int openPartCount, long segmentCount,
+                        KeyFrameScanner.Boxes scanner, MediaSink target, long targetEnd, String tablesUri,
+                        long tablesOffset, long tablesSize, long indexOffset, long indexSize) {
     }
 
     /**
@@ -1000,6 +1326,33 @@ final class SegmentedStream {
     }
 
     /**
+     * Runs after a part is completed.
+     */
+    @FunctionalInterface
+    private interface After {
+        /**
+         * Runs.
+         *
+         * @throws IOException if writing a file fails
+         * @throws InterruptedException if the thread is interrupted
+         */
+        void run() throws IOException, InterruptedException;
+    }
+
+    /**
+     * Takes back what a sink closed unfinished wrote.
+     */
+    @FunctionalInterface
+    private interface Abandon {
+        /**
+         * Takes it back.
+         *
+         * @throws IOException if the file written cannot be cut
+         */
+        void abandoned() throws IOException;
+    }
+
+    /**
      * Forwards writes to a sink, counting them, and reports the count when finished.
      */
     private static final class CountingSink implements MediaSink {
@@ -1024,6 +1377,16 @@ final class SegmentedStream {
         private final KeyFrameScanner scanner;
 
         /**
+         * Takes back what was written when the sink is closed unfinished, or {@code null}.
+         */
+        private final Abandon abandon;
+
+        /**
+         * Holds the index that follows the bytes written, written and recorded with them, or {@code null}.
+         */
+        private final byte[][] index;
+
+        /**
          * The number of bytes written.
          */
         private long count;
@@ -1044,13 +1407,18 @@ final class SegmentedStream {
          * @param target the sink written to
          * @param owns whether finishing and closing this sink finish and close the target
          * @param scanner finds the key frames written, or {@code null}
+         * @param index holds the index that follows the bytes written, or {@code null}
          * @param completion receives the count when the sink is finished
+         * @param abandon takes back what was written when the sink is closed unfinished, or {@code null}
          */
-        CountingSink(MediaSink target, boolean owns, KeyFrameScanner scanner, Completion completion) {
+        CountingSink(MediaSink target, boolean owns, KeyFrameScanner scanner, byte[][] index, Completion completion,
+                     Abandon abandon) {
             this.target = Objects.requireNonNull(target, "target");
             this.owns = owns;
             this.scanner = scanner;
+            this.index = index;
             this.completion = completion;
+            this.abandon = abandon;
         }
 
         @Override
@@ -1095,16 +1463,20 @@ final class SegmentedStream {
             if (finished || closed) {
                 return;
             }
-            finished = true;
+            // interrupted: unfinished, and taken back if closed so
+            if (index != null) {
+                target.write(ByteBuffer.wrap(index[0]));
+            }
             if (owns) {
                 target.finish();
             }
+            finished = true;
             completion.completed(target instanceof EncryptingSink encrypting ? encrypting.written : count);
         }
 
         /**
          * Closes the target when this sink owns it; a sink closed without {@link #finish()} reports nothing, so its
-         * segment is not recorded.
+         * segment is not recorded, and what it wrote is taken back.
          */
         @Override
         public void close() throws IOException {
@@ -1112,8 +1484,14 @@ final class SegmentedStream {
                 return;
             }
             closed = true;
-            if (owns) {
-                target.close();
+            try {
+                if (owns) {
+                    target.close();
+                }
+            } finally {
+                if (!finished && abandon != null) {
+                    abandon.abandoned();
+                }
             }
         }
     }
@@ -1143,6 +1521,16 @@ final class SegmentedStream {
          * Receives the size of the part.
          */
         private final Completion completion;
+
+        /**
+         * Takes back what was written when the sink is closed unfinished.
+         */
+        private final Abandon abandon;
+
+        /**
+         * Runs once the part is completed.
+         */
+        private final After after;
 
         /**
          * The first bytes of a part that may open with a segment type box, until its header is known, or
@@ -1182,11 +1570,16 @@ final class SegmentedStream {
          * @param file the part's own file, or {@code null}
          * @param dropType whether a segment type box opening the part is dropped
          * @param completion receives the size of the part
+         * @param abandon takes back what was written when the sink is closed unfinished
+         * @param after runs once the part is completed
          */
-        PartSink(MediaSink segment, MediaSink file, boolean dropType, Completion completion) {
+        PartSink(MediaSink segment, MediaSink file, boolean dropType, Completion completion, Abandon abandon,
+                 After after) {
             this.segment = segment;
             this.file = file;
             this.completion = completion;
+            this.abandon = abandon;
+            this.after = after;
             this.head = dropType ? ByteBuffer.allocate(8) : null;
         }
 
@@ -1266,20 +1659,26 @@ final class SegmentedStream {
             if (finished || closed) {
                 return;
             }
-            finished = true;
             if (head != null) {
                 head.flip();
                 forward(head);
                 head = null;
             }
+            // interrupted: unfinished, and taken back when closed so
+            if (segment instanceof Gathering gathering) {
+                gathering.finish();
+            }
             if (file != null) {
                 file.finish();
             }
+            finished = true;
             completion.completed(count);
+            after.run();
         }
 
         /**
-         * Closes the part's file; a part closed without {@link #finish()} is not recorded.
+         * Closes the part's file; a part closed without {@link #finish()} is not recorded, and what it wrote to its
+         * segment is taken back.
          */
         @Override
         public void close() throws IOException {
@@ -1287,9 +1686,100 @@ final class SegmentedStream {
                 return;
             }
             closed = true;
-            if (file != null) {
-                file.close();
+            try {
+                if (file != null) {
+                    file.close();
+                }
+            } finally {
+                if (!finished) {
+                    abandon.abandoned();
+                }
             }
+        }
+    }
+
+    /**
+     * Holds what is written to a file that cannot seek until it is finished, then writes it in one write: an
+     * interrupt takes all of it or none, so that a segment or part taken back leaves nothing in the file. Finishing
+     * and closing it leave the file open.
+     */
+    private static final class Gathering implements MediaSink {
+        /**
+         * The file written to.
+         */
+        private final MediaSink target;
+
+        /**
+         * The bytes held.
+         */
+        private byte[] held = new byte[8192];
+
+        /**
+         * The number of bytes held.
+         */
+        private int size;
+
+        /**
+         * Constructs a gathering sink.
+         *
+         * @param target the file written to
+         */
+        Gathering(MediaSink target) {
+            this.target = target;
+        }
+
+        @Override
+        public long position() {
+            return size;
+        }
+
+        /**
+         * {@inheritDoc}
+         *
+         * @throws UnsupportedOperationException if {@code position} is not the current position
+         */
+        @Override
+        public void position(long position) {
+            if (position != size) {
+                throw new UnsupportedOperationException("packaged segments are written in order");
+            }
+        }
+
+        @Override
+        public boolean isSeekable() {
+            return false;
+        }
+
+        @Override
+        public void write(ByteBuffer data) {
+            var length = data.remaining();
+            if (length > held.length - size) {
+                if (length > Integer.MAX_VALUE - 8 - size) {
+                    throw new OutOfMemoryError("a segment of more than 2 GiB");
+                }
+                held = Arrays.copyOf(held, (int) Math.min(Integer.MAX_VALUE - 8,
+                        Math.max((long) size + length, 2L * held.length)));
+            }
+            data.get(held, size, length);
+            size += length;
+        }
+
+        /**
+         * Writes the bytes held; the file stays unfinished.
+         *
+         * @throws InterruptedException if the thread is interrupted; the file took none of them
+         */
+        @Override
+        public void finish() throws IOException, InterruptedException {
+            if (size > 0) {
+                target.write(ByteBuffer.wrap(held, 0, size));
+                size = 0;
+            }
+        }
+
+        @Override
+        public void close() {
+            size = 0;
         }
     }
 

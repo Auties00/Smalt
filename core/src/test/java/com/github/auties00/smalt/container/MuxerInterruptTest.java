@@ -72,12 +72,12 @@ class MuxerInterruptTest {
     /**
      * The muxers that are still to be moved to {@link com.github.auties00.smalt.internal.io.CallOutput}.
      */
-    private static final Set<String> PENDING = Set.of("WebmSegmentMuxer");
+    private static final Set<String> PENDING = Set.of();
 
     /**
      * The muxers of other packages that this test cannot open, with tests of their own.
      */
-    private static final Set<String> ELSEWHERE = Set.of("PackedAudioMuxer");
+    private static final Set<String> ELSEWHERE = Set.of("PackedAudioMuxer", "WebmSegmentMuxer");
 
     /**
      * Muxers that only pass calls on.

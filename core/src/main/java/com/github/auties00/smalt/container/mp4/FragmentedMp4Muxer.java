@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.TakenBackSegments;
 import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.SegmentSink;
 import com.github.auties00.smalt.internal.io.CallOutput;
@@ -913,6 +914,9 @@ public final class FragmentedMp4Muxer implements Muxer {
             undone.add(track.undo());
         }
         return () -> {
+            if (segments instanceof TakenBackSegments sink) {
+                sink.takenBack();
+            }
             this.random = random;
             this.reference = reference;
             this.fragmentStartMicros = fragmentStartMicros;
