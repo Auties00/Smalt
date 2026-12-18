@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.avif.AvifEncoderOptions;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifTrackWriter;
@@ -299,20 +300,52 @@ public final class AvifAnimationWriter implements AnimationWriter {
     public void finish() throws IOException, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         checkOpen();
-        if (video != null) {
-            video.finish();
-            colorPackets();
-            var config = video.codecConfig().orElseThrow();
-            var profile = (config[1] & 0xFF) >> 5;
-            var level = config[1] & 0x1F;
-            color.replaceAll(c -> new AvifStillEncoder.Coded(c.data(), config, profile, level));
-        }
-        if (color.isEmpty()) {
+        if (video == null && color.isEmpty()) {
             throw new IllegalStateException("an animation needs at least one frame");
         }
-        var file = build();
+        try {
+            // an encoder without a checkpoint finishes in steps: its finish goes on when the call is made again
+            var saved = video == null ? null : EncoderCheckpoints.checkpoint(video);
+            var coded = saved == null ? null : new ArrayList<>(color);
+            var syncs = sync.size();
+            try {
+                if (video != null) {
+                    video.finish();
+                    colorPackets();
+                    var config = video.codecConfig().orElseThrow();
+                    var profile = (config[1] & 0xFF) >> 5;
+                    var level = config[1] & 0x1F;
+                    color.replaceAll(c -> new AvifStillEncoder.Coded(c.data(), config, profile, level));
+                }
+                if (color.isEmpty()) {
+                    throw new IllegalStateException("an animation needs at least one frame");
+                }
+                // the file goes to the sink in one call, which takes all of it or nothing
+                sink.write(build());
+            } catch (InterruptedException exception) {
+                if (saved != null) {
+                    color.clear();
+                    color.addAll(coded);
+                    sync.subList(syncs, sync.size()).clear();
+                    saved.restore();
+                }
+                throw exception;
+            } catch (Throwable exception) {
+                if (saved != null) {
+                    saved.release();
+                }
+                throw exception;
+            }
+            if (saved != null) {
+                saved.release();
+            }
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            close();
+            throw exception;
+        }
         close();
-        sink.write(file);
     }
 
     /**

@@ -283,14 +283,18 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   `testkit.EncoderCheckpointChecks`; a taker may first finish work the encoder defers to its next call, such as a
   pending reconstruction, and leaves counters that only grow, such as wavefront generations and picture identifiers;
   an encoder that is also the engine of an alpha stream saves its whole state, since the stream encodes in the
-  finish), and every muxer a writer can use a whole-state checkpoint (tables that only
+  finish; a buffer that later frames are kept from only while the per-call slot holds it, such as a reference picture,
+  the previous frame's motion vectors or a first-pass analyzer's reconstruction, has its samples copied), and an
+  animation writer that lays out its file at the end finishes its encoders under their checkpoints, writes the file
+  in one sink call and closes only after it; every muxer a writer can use a whole-state checkpoint (tables that only
   append are zero-filled past the saved count on restore, so the state compares equal); without them the finish is
   taken back only until the muxer took a part of it, then keeps its place.
   A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
   interrupt ends it, and writes a file named by a `Path` beside it, moved over it once complete. Only an `IOException`
   leaves a writer unusable but for `close()`. `testkit.io.InterruptedWriters.assertAtomic` interrupts every sink call
   of a scenario before, in the middle and after it, repeats the call or makes another, and compares the bytes and, after
-  an interrupted `finish()`, the writer's state by reflection; muxers get it in `MuxerInterruptTest`, the image writers
+  an interrupted `finish()`, the writer's state by reflection (a failure names the changed fields as `Type.field`,
+  the form of a scenario's caches); muxers get it in `MuxerInterruptTest`, the image writers
   of a module in `ImageWriterInterruptTest`, one-shots in `OneShotInterruptTest`.
 - **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |
   ByteBuffer | MemorySegment)` returns), whose reads neither fail nor wait. A parser that a source and memory both feed
