@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
@@ -245,6 +246,11 @@ class Mp4MuxerTest {
             try (var files = Files.list(directory)) {
                 assertEquals(0, files.count(), "the spool file is deleted");
             }
+            // the remux spills on every platform: a directory that cannot hold the file fails it
+            var missing = directory.resolve("missing");
+            var unusable = Mp4MuxerOptions.mp4().toBuilder().temporaryDirectory(missing).build();
+            assertThrows(NoSuchFileException.class, () -> remux(input, "spill-missing", unusable, muxer -> {
+            }));
         }
 
         @Test

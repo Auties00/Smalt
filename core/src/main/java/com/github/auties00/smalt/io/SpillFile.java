@@ -1,15 +1,13 @@
 package com.github.auties00.smalt.io;
 
-import com.github.auties00.smalt.internal.io.ReopeningChannel;
+import com.github.auties00.smalt.internal.io.ScratchFile;
+import com.github.auties00.smalt.internal.io.Undo;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
-import java.io.RandomAccessFile;
-import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -51,8 +49,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * the operating system honors when the process ends in any way.
  *
  * <p>An interrupt neither ends a read or a write of the file nor harms it: a chunk is transferred whole, and the
- * interrupt status stays set for the next check of the caller. The channel the file is created through would be closed
- * by an interrupt, and the file lost with it, so it is never read or written; {@link Content} is.
+ * interrupt status stays set for the next check of the caller. The file is read and written as a {@link ScratchFile},
+ * which also keeps it from outliving the process.
  */
 final class SpillFile implements AutoCloseable {
     /**
@@ -82,19 +80,9 @@ final class SpillFile implements AutoCloseable {
     private static volatile UserPrincipal windowsOwner;
 
     /**
-     * The channel the file was created through, which keeps it in existence on Windows; never read or written.
+     * Reads and writes the file, and deletes it when closed.
      */
-    private final FileChannel anchor;
-
-    /**
-     * Reads and writes the file.
-     */
-    private final Content content;
-
-    /**
-     * The path the file was created at; the name no longer exists on POSIX file systems.
-     */
-    private final Path path;
+    private final ScratchFile file;
 
     /**
      * The size of one slot in bytes, a multiple of {@link #BLOCK}.
@@ -124,15 +112,11 @@ final class SpillFile implements AutoCloseable {
     /**
      * Constructs a spill file over an open file and draws its key and nonce.
      *
-     * @param anchor   the channel the file was created through
-     * @param content  reads and writes the file
-     * @param path     the path the file was created at
+     * @param file reads and writes the file
      * @param slotSize the size of one slot in bytes
      */
-    private SpillFile(FileChannel anchor, Content content, Path path, int slotSize) {
-        this.anchor = anchor;
-        this.content = content;
-        this.path = path;
+    private SpillFile(ScratchFile file, int slotSize) {
+        this.file = file;
         this.slotSize = slotSize;
         var keyBytes = new byte[32];
         RANDOM.nextBytes(keyBytes);
@@ -170,44 +154,21 @@ final class SpillFile implements AutoCloseable {
     static SpillFile create(Path directory, int slotSize, boolean unlink) throws IOException {
         var path = directory.resolve("smalt-" + HexFormat.of().formatHex(randomBytes(16)) + ".spill");
         var views = FileSystems.getDefault().supportedFileAttributeViews();
-        FileChannel channel = null;
-        Content content = null;
-        try {
-            if (views.contains("posix")) {
-                channel = FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.READ,
-                        StandardOpenOption.WRITE), PosixFilePermissions.asFileAttribute(OWNER_ONLY));
-                // only a file system of the operating system gives a file that outlives its name
-                if (unlink && path.getFileSystem() == FileSystems.getDefault()) {
-                    content = new Unlinked(new RandomAccessFile(path.toFile(), "rw"));
-                    Files.delete(path);
-                } else {
-                    content = Named.open(path);
-                }
-            } else if (views.contains("acl")) {
-                channel = openOwnerOnlyAcl(directory, path);
-                content = Named.open(path);
-            } else {
-                throw new IOException("the file system of " + directory + " supports neither POSIX permissions nor"
-                        + " access-control lists, so a spill file could not be protected");
-            }
-            return new SpillFile(channel, content, path, slotSize);
-        } catch (Throwable exception) {
-            for (var opened : new Closeable[]{content, channel}) {
-                if (opened == null) {
-                    continue;
-                }
-                try {
-                    opened.close();
-                } catch (IOException closeFailure) {
-                    exception.addSuppressed(closeFailure);
-                }
-            }
-            try {
-                Files.deleteIfExists(path);
-            } catch (IOException deleteFailure) {
-                exception.addSuppressed(deleteFailure);
-            }
-            throw exception;
+        FileChannel anchor;
+        if (views.contains("posix")) {
+            anchor = FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.READ,
+                    StandardOpenOption.WRITE), PosixFilePermissions.asFileAttribute(OWNER_ONLY));
+        } else if (views.contains("acl")) {
+            anchor = openOwnerOnlyAcl(directory, path);
+        } else {
+            throw new IOException("the file system of " + directory + " supports neither POSIX permissions nor"
+                    + " access-control lists, so a spill file could not be protected");
+        }
+        try (var deleting = Undo.of(() -> Files.deleteIfExists(path)); var closing = Undo.of(anchor::close)) {
+            var file = ScratchFile.adopt(path, anchor, unlink);
+            closing.cancel();
+            deleting.cancel();
+            return new SpillFile(file, slotSize);
         }
     }
 
@@ -240,11 +201,14 @@ final class SpillFile implements AutoCloseable {
         };
         var channel = FileChannel.open(path, Set.<OpenOption>of(StandardOpenOption.CREATE_NEW, StandardOpenOption.READ,
                 StandardOpenOption.WRITE, StandardOpenOption.DELETE_ON_CLOSE), acl);
-        var view = Files.getFileAttributeView(path, AclFileAttributeView.class);
-        if (view != null && !view.getAcl().equals(List.of(entry))) {
-            view.setAcl(List.of(entry));
+        try (var closing = Undo.of(channel::close)) {
+            var view = Files.getFileAttributeView(path, AclFileAttributeView.class);
+            if (view != null && !view.getAcl().equals(List.of(entry))) {
+                view.setAcl(List.of(entry));
+            }
+            closing.cancel();
+            return channel;
         }
-        return channel;
     }
 
     /**
@@ -287,7 +251,7 @@ final class SpillFile implements AutoCloseable {
      * @return the path
      */
     Path path() {
-        return path;
+        return file.path();
     }
 
     /**
@@ -304,7 +268,7 @@ final class SpillFile implements AutoCloseable {
      */
     void write(long slot, long chunk, byte[] data, int length) throws IOException {
         crypt(chunk, 0, data, 0, scratch, length);
-        content.write(ByteBuffer.wrap(scratch, 0, length), slot * slotSize);
+        file.write(slot * slotSize, scratch, 0, length);
     }
 
     /**
@@ -319,9 +283,7 @@ final class SpillFile implements AutoCloseable {
      * @throws IOException if the read fails or the file is shorter than the slot
      */
     void read(long slot, long chunk, int within, byte[] target, int offset, int length) throws IOException {
-        var buffer = ByteBuffer.wrap(target, offset, length);
-        content.read(buffer, slot * slotSize + within);
-        if (buffer.hasRemaining()) {
+        if (file.read(slot * slotSize + within, target, offset, length) < length) {
             throw new EOFException("the spill file ends inside slot " + slot);
         }
         crypt(chunk, within, target, offset, target, length);
@@ -370,98 +332,6 @@ final class SpillFile implements AutoCloseable {
      */
     @Override
     public void close() throws IOException {
-        try (anchor; content) {
-            // closes the content first, then the handle that deletes the file on Windows
-        } finally {
-            Files.deleteIfExists(path);
-        }
-    }
-
-    /**
-     * Reads and writes whole buffers of the file at a position; an interrupt does not end a transfer, and leaves the
-     * status set.
-     */
-    private sealed interface Content extends Closeable {
-        /**
-         * Writes a whole buffer.
-         *
-         * @param source   the bytes
-         * @param position the offset in the file
-         * @throws IOException if the write fails
-         */
-        void write(ByteBuffer source, long position) throws IOException;
-
-        /**
-         * Reads until a buffer is full or the file ends.
-         *
-         * @param target   the buffer to fill
-         * @param position the offset in the file
-         * @throws IOException if the read fails
-         */
-        void read(ByteBuffer target, long position) throws IOException;
-    }
-
-    /**
-     * A file that has a name, opened again after an interrupt.
-     *
-     * @param channel the channel over the named file
-     */
-    private record Named(ReopeningChannel channel) implements Content {
-        private static Named open(Path path) throws IOException {
-            ReopeningChannel.Opener opener = () -> FileChannel.open(path, StandardOpenOption.READ,
-                    StandardOpenOption.WRITE);
-            return new Named(new ReopeningChannel(opener.open(), opener));
-        }
-
-        @Override
-        public void write(ByteBuffer source, long position) throws IOException {
-            channel.writeUninterruptibly(source, position);
-        }
-
-        @Override
-        public void read(ByteBuffer target, long position) throws IOException {
-            channel.readUninterruptibly(target, position);
-        }
-
-        @Override
-        public void close() throws IOException {
-            channel.close();
-        }
-    }
-
-    /**
-     * A file whose name is gone, so that it cannot be opened again: the JDK does not close a {@link RandomAccessFile}
-     * when a thread is interrupted in it. Its position is shared, so the transfers are serialized.
-     *
-     * @param file the open file, the only way to its bytes
-     */
-    private record Unlinked(RandomAccessFile file) implements Content {
-        @Override
-        public void write(ByteBuffer source, long position) throws IOException {
-            synchronized (file) {
-                file.seek(position);
-                file.write(source.array(), source.arrayOffset() + source.position(), source.remaining());
-            }
-            source.position(source.limit());
-        }
-
-        @Override
-        public void read(ByteBuffer target, long position) throws IOException {
-            synchronized (file) {
-                file.seek(position);
-                while (target.hasRemaining()) {
-                    var read = file.read(target.array(), target.arrayOffset() + target.position(), target.remaining());
-                    if (read < 0) {
-                        return;
-                    }
-                    target.position(target.position() + read);
-                }
-            }
-        }
-
-        @Override
-        public void close() throws IOException {
-            file.close();
-        }
+        file.close();
     }
 }
