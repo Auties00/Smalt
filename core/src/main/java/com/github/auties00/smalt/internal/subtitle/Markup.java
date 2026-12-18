@@ -1645,45 +1645,6 @@ public final class Markup {
     }
 
     /**
-     * Decodes a character reference.
-     *
-     * @param name the reference between the ampersand and the semicolon
-     * @return the code point, or {@code -1} when the reference is not recognized
-     */
-    static int characterReference(String name) {
-        switch (name) {
-            case "amp":
-                return '&';
-            case "lt":
-                return '<';
-            case "gt":
-                return '>';
-            case "nbsp":
-                return 0xA0;
-            case "lrm":
-                return 0x200E;
-            case "rlm":
-                return 0x200F;
-            case "quot":
-                return '"';
-            case "apos":
-                return '\'';
-            default:
-                break;
-        }
-        if (name.length() < 2 || name.charAt(0) != '#') {
-            return -1;
-        }
-        try {
-            var value = name.charAt(1) == 'x' || name.charAt(1) == 'X'
-                    ? Integer.parseInt(name.substring(2), 16) : Integer.parseInt(name.substring(1));
-            return Character.isValidCodePoint(value) && value != 0 ? value : -1;
-        } catch (NumberFormatException exception) {
-            return -1;
-        }
-    }
-
-    /**
      * Appends text with the characters WebVTT reserves escaped.
      *
      * @param builder the destination

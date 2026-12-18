@@ -648,22 +648,6 @@ final class ImageHeaders {
     }
 
     /**
-     * Reads a chunk of little-endian 32-bit values, at most {@link #MAX_STEPS} of them.
-     *
-     * @param reader the reader, at the chunk data
-     * @param length the size of the chunk data present
-     * @return the values
-     */
-    private static <X extends Exception, Y extends Exception> long[] dwords(SourceReader<X, Y> reader, long length)
-            throws X, MediaException.Malformed, Y {
-        var values = new long[(int) Math.min(MAX_STEPS, Math.max(0, length) / 4)];
-        for (var i = 0; i < values.length; i++) {
-            values[i] = reader.u32le();
-        }
-        return values;
-    }
-
-    /**
      * Reads the structure of a HEIF file (AVIF or HEIC): the primary item, its properties and its
      * alpha auxiliary images, or the image sequence a file without a primary item (or an AVIF file
      * whose major brand is {@code avis}) shows.

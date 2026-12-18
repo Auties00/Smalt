@@ -56,19 +56,6 @@ public final class LatmWriter {
     }
 
     /**
-     * Returns whether LOAS can carry an {@code AudioSpecificConfig}: one of AAC Main, Low Complexity, Scalable Sample
-     * Rate or Long Term Prediction, alone or under HE-AAC or HE-AAC v2, or the base layer of a CELP, ER CELP, HVXC or
-     * ER HVXC object without error protection or with the error protection tool.
-     *
-     * @param config the configuration
-     * @return {@code true} when a reader of {@code audioMuxVersion} 0 can find its length
-     */
-    public static boolean canCarry(byte[] config) {
-        return config != null && Latm.audioSpecificConfigBits(config) >= 0
-                && Latm.audioSpecificConfigFrameSamples(config) != 0;
-    }
-
-    /**
      * Takes an {@code AudioSpecificConfig} as the one in force.
      *
      * @param config the configuration
