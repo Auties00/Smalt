@@ -566,6 +566,33 @@ public final class ParallelBands {
     }
 
     /**
+     * Returns whether the calls of the calling thread answer a stop signal now: the thread runs inside the scope that
+     * {@link #heed(StopSignal)} opened for it, that no nested scope hides, and outside a part of its call that no
+     * interrupt ends.
+     *
+     * @param signal the signal to look for
+     * @return {@code true} if a request of the signal would stop the calls of the thread
+     */
+    public static boolean heeds(StopSignal signal) {
+        var local = LOCAL.get();
+        return !local.foreign && local.signal == signal;
+    }
+
+    /**
+     * Delivers a stop signal to a wait of the calling thread outside this class, such as a read from a source: when
+     * the thread {@linkplain #heeds(StopSignal) heeds} the signal and its request was not delivered yet, the request
+     * counts as seen, as a unit of work that throws for it does, and is not seen again.
+     *
+     * @param signal the signal to deliver
+     * @return {@code true} if the request was delivered by this call, so that the wait ends with
+     * {@link InterruptedException}
+     */
+    public static boolean deliver(StopSignal signal) {
+        var local = LOCAL.get();
+        return !local.foreign && local.signal == signal && local.signaled();
+    }
+
+    /**
      * Requests the stop of the interruptible work the calling thread runs or waits for once its signal was requested.
      *
      * @param local the state of the calling thread

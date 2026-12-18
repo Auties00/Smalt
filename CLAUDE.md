@@ -178,7 +178,10 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   Another thread stops the codec work of a thread without interrupting it through a `ParallelBands.StopSignal` that
   the thread heeds (`ParallelBands.heed`): every check and wait of the module answers it as it answers an interrupt,
   once (`TranscodeJob.cancel()`). A wait of a driver polls `ParallelBands.stopRequested()` and never reads the
-  interrupt status itself.
+  interrupt status itself. A wait outside the module that no signal reaches (a read or write of a job's source or
+  sink) goes through `transcode.JobIo`: the request ends it before it starts (`ParallelBands.deliver`), or
+  interrupts it once, and the interrupt is taken back before the call returns (`Cancellation.leaveIo`); nothing else
+  interrupts another thread to stop it.
 - **Limits.** Every size, count and nesting level an input declares is checked against the `MediaLimits` passed down
   to the parser, with `internal.limits.LimitChecks`, before the allocation, the list or the recursion it drives:
   `checkAllocation` for bytes, `checkEntries` for the entries of a structure, `checkDepth` for nesting. Going past a
