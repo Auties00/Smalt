@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.IoFunction;
 import com.github.auties00.smalt.internal.io.Input;
 import com.github.auties00.smalt.internal.io.Output;
+import com.github.auties00.smalt.internal.io.ReopeningChannel;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
@@ -102,22 +103,23 @@ public final class FileEdits {
      * @throws IOException if writing fails
      */
     private static void writeInPlace(Path file, EditPlan plan) throws IOException {
-        try (var channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+        // the edit runs to its end whatever interrupts the thread, so that no file is left half edited: an interrupt
+        // stays set for the caller, and the file is opened again when the JDK closes it for one
+        ReopeningChannel.Opener opener = () -> FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE);
+        try (var channel = new ReopeningChannel(opener.open(), opener)) {
             var position = 0L;
             for (var piece : plan.pieces()) {
                 if (piece instanceof EditPlan.Bytes(var data)) {
-                    var buffer = ByteBuffer.wrap(data);
-                    var at = position;
-                    while (buffer.hasRemaining()) {
-                        at += channel.write(buffer, at);
-                    }
+                    channel.writeUninterruptibly(ByteBuffer.wrap(data), position);
                 }
                 position += piece.length();
             }
-            if (channel.size() > plan.length()) {
-                channel.truncate(plan.length());
-            }
-            channel.force(true);
+            channel.runUninterruptibly(open -> {
+                if (open.size() > plan.length()) {
+                    open.truncate(plan.length());
+                }
+            });
+            channel.runUninterruptibly(open -> open.force(true));
         }
     }
 

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.LocalSource;
+import com.github.auties00.smalt.internal.io.SinkRollback;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
@@ -92,7 +93,8 @@ public final class Mp4Remuxer {
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws IOException if reading the input or writing the output fails
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted; a seekable output is cut back to its position before
+     * the call, and one that cannot seek keeps the bytes it took
      * @see #remux(MediaSource, MediaSink, RemuxOptions)
      */
     public static RemuxResult remux(MediaSource input, MediaSink output) throws IOException, MediaException,
@@ -118,7 +120,8 @@ public final class Mp4Remuxer {
      * selectable track, or a selected track's codec cannot be stored in MP4
      * @throws MediaException.LimitExceeded if the input exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted; a seekable output is cut back to its position before
+     * the call, and one that cannot seek keeps the bytes it took
      */
     public static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options) throws IOException,
             MediaException, InterruptedException {
@@ -128,6 +131,28 @@ public final class Mp4Remuxer {
         ParallelBands.checkStop();
         var format = detect(input);
         var start = output.position();
+        try {
+            return remux(input, output, options, format, start);
+        } catch (InterruptedException interrupt) {
+            throw SinkRollback.cut(output, start, interrupt);
+        }
+    }
+
+    /**
+     * Remuxes into a sink from a position, the body of {@link #remux(MediaSource, MediaSink, RemuxOptions)}.
+     *
+     * @param input the input file
+     * @param output the output, written from its position
+     * @param options the remux options
+     * @param format the container of the input
+     * @param start the position of the output
+     * @return the description of the output
+     * @throws IOException if reading the input or writing the output fails
+     * @throws MediaException if the input cannot be remuxed
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private static RemuxResult remux(MediaSource input, MediaSink output, RemuxOptions options, ContainerFormat format,
+                                     long start) throws IOException, MediaException, InterruptedException {
         try (var demuxer = open(input, format, options)) {
             var copies = prepare(demuxer, options, format);
             var tags = tags(input, demuxer, copies, options);

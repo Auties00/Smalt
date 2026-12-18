@@ -25,6 +25,7 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.internal.codec.VideoConfigs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
+import com.github.auties00.smalt.internal.io.SinkRollback;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.io.MediaSink;
@@ -316,6 +317,32 @@ final class AvTranscode {
      */
     List<TranscodeResult> runAll() throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
         cancellation.check();
+        var starts = new long[outputs.size()];
+        for (var index = 0; index < starts.length; index++) {
+            starts[index] = outputs.get(index).sink.position();
+        }
+        try {
+            return transcodeAll();
+        } catch (InterruptedException interrupt) {
+            // the call has no effect: a seekable output is cut back, one that cannot seek keeps what it took
+            for (var index = 0; index < starts.length; index++) {
+                SinkRollback.cut(outputs.get(index).sink, starts[index], interrupt);
+            }
+            throw interrupt;
+        }
+    }
+
+    /**
+     * Runs the transcode, the body of {@link #runAll()}.
+     *
+     * @return what was written, one result per output in order
+     * @throws IOException if writing the sink fails
+     * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the thread is interrupted
+     * @throws Cancellation.Canceled if cancellation was requested
+     */
+    private List<TranscodeResult> transcodeAll() throws IOException, MediaException, Cancellation.Canceled,
+            InterruptedException {
         ContainerFormat format = null;
         for (var input = 0; input < inputs.size(); input++) {
             var sources = inputs.get(input).sources();
@@ -2440,6 +2467,16 @@ final class AvTranscode {
             delegate.write(data);
             written += length;
             progress.accept(written);
+        }
+
+        @Override
+        public void truncate(long size) throws IOException, InterruptedException {
+            delegate.truncate(size);
+        }
+
+        @Override
+        public void finish() throws IOException, InterruptedException {
+            delegate.finish();
         }
 
         /**

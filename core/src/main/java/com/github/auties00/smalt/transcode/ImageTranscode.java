@@ -15,6 +15,7 @@ import com.github.auties00.smalt.image.color.ColorTransform;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.internal.codec.EncodeMetadata;
+import com.github.auties00.smalt.internal.io.SinkRollback;
 import com.github.auties00.smalt.internal.plane.PictureCopy;
 import com.github.auties00.smalt.internal.provider.Artifacts;
 import com.github.auties00.smalt.internal.resize.SizePlan;
@@ -115,6 +116,24 @@ final class ImageTranscode {
      * @throws InterruptedException if the thread is interrupted
      */
     ImageTranscodeResult run() throws IOException, MediaException, InterruptedException {
+        var start = output.position();
+        try {
+            return transcode();
+        } catch (InterruptedException interrupt) {
+            // the call has no effect: a seekable output is cut back, one that cannot seek keeps what it took
+            throw SinkRollback.cut(output, start, interrupt);
+        }
+    }
+
+    /**
+     * Runs the transcode, the body of {@link #run()}.
+     *
+     * @return what was written
+     * @throws IOException if writing the sink fails
+     * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private ImageTranscodeResult transcode() throws IOException, MediaException, InterruptedException {
         var info = Images.probe(input);
         var format = options.format().orElse(Images.isEncodable(info.format()) ? info.format() : ImageFormat.PNG);
         var animated = info.animated() && options.animation() == AnimationMode.KEEP && writers.supports(format);
@@ -606,6 +625,11 @@ final class ImageTranscode {
         @Override
         public boolean isSeekable() {
             return true;
+        }
+
+        @Override
+        public void truncate(long size) {
+            memory.truncate(size);
         }
 
         @Override
