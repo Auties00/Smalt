@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.ac3.internal.ChannelMap;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderSession;
 import com.github.auties00.smalt.audio.ac3.internal.EncoderTools;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -60,6 +61,15 @@ import java.util.Optional;
  * @see Ac3Encoder
  */
 public final class Eac3Encoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(Eac3Encoder.class, encoder -> {
+            // the session holds the whole state: the input waiting for a frame, the frame engines with their
+            // look-ahead and held frames, the dynamic range analysis and the packets not polled
+            var undo = ((Eac3Encoder) encoder).session.undo();
+            return undo::run;
+        });
+    }
+
 
     /**
      * The options the encoder was created with.

@@ -199,4 +199,24 @@ public final class DynamicRangeAnalysis {
         mantissa = Math.clamp(mantissa, 0, 15);
         return (exponent & 15) << 4 | mantissa;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var gain = this.gain;
+        var started = this.started;
+        var words = this.words == null ? null : this.words.clone();
+        var compression = this.compression;
+        return () -> {
+            this.gain = gain;
+            this.started = started;
+            if (words != null) {
+                System.arraycopy(words, 0, this.words, 0, words.length);
+            }
+            this.compression = compression;
+        };
+    }
 }

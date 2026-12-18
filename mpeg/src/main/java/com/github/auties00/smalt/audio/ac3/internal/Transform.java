@@ -303,4 +303,30 @@ public final class Transform {
             coefficients[4 * k + 1] = im2[k] * FORWARD_SCALE_SHORT;
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var re1 = this.re1 == null ? null : this.re1.clone();
+        var im1 = this.im1 == null ? null : this.im1.clone();
+        var re2 = this.re2 == null ? null : this.re2.clone();
+        var im2 = this.im2 == null ? null : this.im2.clone();
+        return () -> {
+            if (re1 != null) {
+                System.arraycopy(re1, 0, this.re1, 0, re1.length);
+            }
+            if (im1 != null) {
+                System.arraycopy(im1, 0, this.im1, 0, im1.length);
+            }
+            if (re2 != null) {
+                System.arraycopy(re2, 0, this.re2, 0, re2.length);
+            }
+            if (im2 != null) {
+                System.arraycopy(im2, 0, this.im2, 0, im2.length);
+            }
+        };
+    }
 }

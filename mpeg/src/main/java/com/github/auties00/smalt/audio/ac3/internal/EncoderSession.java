@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.ac3.Ac3Metadata;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
@@ -383,5 +384,70 @@ public final class EncoderSession {
             }
             emit();
         }
+    }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var engines = new Runnable[this.engines.length];
+        for (var i = 0; i < engines.length; i++) {
+            engines[i] = this.engines[i] == null ? () -> { } : this.engines[i].undo();
+        }
+        var pending = this.pending == null ? null : new float[this.pending.length][][];
+        if (pending != null) {
+            for (var i = 0; i < pending.length; i++) {
+                pending[i] = new float[this.pending[i].length][];
+                for (var j = 0; j < pending[i].length; j++) {
+                    pending[i][j] = this.pending[i][j].clone();
+                }
+            }
+        }
+        var input = this.input == null ? null : new float[this.input.length][];
+        if (input != null) {
+            for (var i = 0; i < input.length; i++) {
+                input[i] = this.input[i].clone();
+            }
+        }
+        var measured = this.measured == null ? null : this.measured.clone();
+        var dynamicRange = this.dynamicRange == null ? null : this.dynamicRange.undo();
+        var buffered = this.buffered;
+        var received = this.received;
+        var coded = this.coded;
+        var emitted = this.emitted;
+        var finished = this.finished;
+        var packets = new ArrayList<>(this.packets);
+        return () -> {
+            for (var undo : engines) {
+                undo.run();
+            }
+            if (pending != null) {
+                for (var i = 0; i < pending.length; i++) {
+                    for (var j = 0; j < pending[i].length; j++) {
+                        System.arraycopy(pending[i][j], 0, this.pending[i][j], 0, pending[i][j].length);
+                    }
+                }
+            }
+            if (input != null) {
+                for (var i = 0; i < input.length; i++) {
+                    System.arraycopy(input[i], 0, this.input[i], 0, input[i].length);
+                }
+            }
+            if (measured != null) {
+                System.arraycopy(measured, 0, this.measured, 0, measured.length);
+            }
+            if (dynamicRange != null) {
+                dynamicRange.run();
+            }
+            this.buffered = buffered;
+            this.received = received;
+            this.coded = coded;
+            this.emitted = emitted;
+            this.finished = finished;
+            this.packets.clear();
+            this.packets.addAll(packets);
+        };
     }
 }

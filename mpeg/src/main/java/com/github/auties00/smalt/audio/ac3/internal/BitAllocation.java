@@ -443,6 +443,20 @@ public final class BitAllocation {
         }
 
         /**
+         * Copies the parameters of another set into this one.
+         *
+         * @param other the parameters to copy
+         */
+        public void copyFrom(Parameters other) {
+            rateIndex = other.rateIndex;
+            slowDecay = other.slowDecay;
+            fastDecay = other.fastDecay;
+            slowGain = other.slowGain;
+            dbKnee = other.dbKnee;
+            floor = other.floor;
+        }
+
+        /**
          * Sets the parameters from their codes.
          *
          * @param rateIndex the hearing threshold row, from 0 to 2
@@ -461,5 +475,31 @@ public final class BitAllocation {
             this.dbKnee = Ac3Tables.DB_PER_BIT[dbPerBitCode];
             this.floor = Ac3Tables.FLOOR[floorCode];
         }
+    }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var bandPsd = this.bandPsd == null ? null : this.bandPsd.clone();
+        var excite = this.excite == null ? null : this.excite.clone();
+        var mask = this.mask == null ? null : this.mask.clone();
+        var spreadStart = this.spreadStart;
+        var spreadEnd = this.spreadEnd;
+        return () -> {
+            if (bandPsd != null) {
+                System.arraycopy(bandPsd, 0, this.bandPsd, 0, bandPsd.length);
+            }
+            if (excite != null) {
+                System.arraycopy(excite, 0, this.excite, 0, excite.length);
+            }
+            if (mask != null) {
+                System.arraycopy(mask, 0, this.mask, 0, mask.length);
+            }
+            this.spreadStart = spreadStart;
+            this.spreadEnd = spreadEnd;
+        };
     }
 }
