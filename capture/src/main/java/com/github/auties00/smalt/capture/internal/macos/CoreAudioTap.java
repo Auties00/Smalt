@@ -18,7 +18,10 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -126,6 +129,46 @@ final class CoreAudioTap implements DeviceEngine {
     private static final int TEARDOWN_WAIT_MILLIS = 2_000;
 
     /**
+     * How the aggregate is clocked, from the internal property {@code smalt.capture.tap.aggregate}, which
+     * only the tap soak (.github/workflows/tap-soak.yml) sets: {@code plain}, the tap alone;
+     * {@code clock}, the tapped device as the aggregate's clock; {@code main}, the tapped device as its
+     * main and only sub-device, as Apple's sample and AudioCap set it up.
+     */
+    private static final String AGGREGATE = System.getProperty("smalt.capture.tap.aggregate", "plain");
+
+    /**
+     * Whether the I/O callbacks of each stream are recorded for {@link #trace(AudioCaptureSession)}; the
+     * internal property {@code smalt.capture.tap.trace}, which only the tests set.
+     */
+    private static final boolean TRACE = Boolean.getBoolean("smalt.capture.tap.trace");
+
+    /**
+     * The callbacks a trace records, from the first: five seconds at the shortest period.
+     */
+    private static final int TRACE_CALLBACKS = 2_048;
+
+    /**
+     * The longs a trace records of a callback: its time, the input's sample time, frames and buffers,
+     * and its peak.
+     */
+    private static final int TRACE_STRIDE = 4;
+
+    /**
+     * {@code kAudioTimeStampSampleTimeValid}.
+     */
+    private static final int SAMPLE_TIME_VALID = 1;
+
+    /**
+     * {@code kAudioFormatFlagIsNonInterleaved}.
+     */
+    private static final int FLAG_NON_INTERLEAVED = 0x20;
+
+    /**
+     * The traced streams by session, while they run.
+     */
+    private static final Map<AudioCaptureSession, CoreAudioTap> TRACED = new ConcurrentHashMap<>();
+
+    /**
      * The device of the session: the tapped device, or the description of a process loopback.
      */
     private final AudioDevice device;
@@ -215,6 +258,26 @@ final class CoreAudioTap implements DeviceEngine {
      * listener, so the I/O thread allocates nothing when the rate changes.
      */
     private volatile Clock clock;
+
+    /**
+     * The trace of the I/O callbacks, or {@code null} when not traced; written by the I/O thread.
+     */
+    private final long[] trace = TRACE ? new long[TRACE_CALLBACKS * TRACE_STRIDE] : null;
+
+    /**
+     * The callbacks {@link #trace} holds, published after their entries.
+     */
+    private volatile int traced;
+
+    /**
+     * When {@link #start(AudioStreamOptions)} began and when the aggregate started, from {@link System#nanoTime()}.
+     */
+    private long openedNanos, startedNanos;
+
+    /**
+     * The aggregate's input buffers before the tap's.
+     */
+    private int leading;
 
     /**
      * What a block of tapped audio depends on at one rate of the aggregate.
@@ -310,6 +373,7 @@ final class CoreAudioTap implements DeviceEngine {
      * @param options the stream options
      */
     private void start(AudioStreamOptions options) throws CaptureException {
+        openedNanos = System.nanoTime();
         var name = NAME_PREFIX + UUID.randomUUID();
         var pool = ObjC.pushPool();
         try {
@@ -335,13 +399,17 @@ final class CoreAudioTap implements DeviceEngine {
         plan = StreamPlan.resolve(options, rate, tapChannels);
         var periodFrames = (int) Math.max(1, (long) plan.periodFrames() * rate / plan.sampleRate());
         CoreAudio.setIntProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, periodFrames);
-        frames = new TapFrames(tapChannels, plan.channels());
+        leading = leadingBuffers((format.get(JAVA_INT, ASBD_FORMAT_FLAGS) & FLAG_NON_INTERLEAVED) != 0 ? tapChannels : 1);
+        frames = new TapFrames(tapChannels, plan.channels(), leading);
         var current = clockAt(rate);
         clock = current;
         var granted = CoreAudio.intProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, periodFrames);
         var captureSession = new RingCaptureSession(device, plan);
         captureSession.attach(this, granted * 1_000_000_000L / Math.max(1, rate) + current.latencyNanos());
         session = captureSession;
+        if (TRACE) {
+            TRACED.put(captureSession, this);
+        }
         var address = CoreAudio.address(arena, CoreAudio.DEVICE_IS_ALIVE, CoreAudio.SCOPE_GLOBAL);
         if (CoreAudio.addListener(object, address, ALIVE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
             aliveAddress = address;
@@ -354,6 +422,26 @@ final class CoreAudioTap implements DeviceEngine {
         CoreAudio.check(CoreAudio.createIoProc(aggregate, IO_PROC, MemorySegment.ofAddress(key), slot), "AudioDeviceCreateIOProcID");
         ioProc = slot.get(ADDRESS, 0);
         CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
+        startedNanos = System.nanoTime();
+    }
+
+    /**
+     * Returns the aggregate's input buffers before the tap's: those of a sub-device, which come first.
+     *
+     * @param tapBuffers the buffers of the tap
+     * @return the count, {@code 0} for an aggregate of the tap alone
+     */
+    private int leadingBuffers(int tapBuffers) {
+        var address = CoreAudio.address(arena, CoreAudio.STREAM_CONFIGURATION, CoreAudio.SCOPE_INPUT);
+        var size = CoreAudio.propertySize(aggregate, address, arena);
+        if (size < 4) {
+            return 0;
+        }
+        var list = arena.allocate(size, 8);
+        if (CoreAudio.property(aggregate, address, list, arena) < 4) {
+            return 0;
+        }
+        return Math.max(0, list.get(JAVA_INT, 0) - tapBuffers);
     }
 
     /**
@@ -439,6 +527,19 @@ final class CoreAudioTap implements DeviceEngine {
         put(description, "private", yes);
         put(description, "tapautostart", yes);
         put(description, "taps", taps);
+        switch (AGGREGATE) {
+            case "clock" -> put(description, "clock", uid);
+            case "main" -> {
+                var subDevice = dictionary();
+                put(subDevice, "uid", uid);
+                put(description, "subdevices", ObjC.id(ObjC.objcClass("NSArray"), ObjC.selector("arrayWithObject:"), subDevice));
+                put(description, "master", uid);
+                put(description, "stacked", ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithBool:"), 0));
+            }
+            default -> {
+                // the tap alone
+            }
+        }
         var slot = arena.allocate(JAVA_INT);
         CoreAudio.check(CoreAudio.createAggregateDevice(description, slot), "AudioHardwareCreateAggregateDevice");
         aggregate = slot.get(JAVA_INT, 0);
@@ -503,6 +604,9 @@ final class CoreAudioTap implements DeviceEngine {
      * Destroys what the stream created and ends the session; the callbacks no longer find the stream.
      */
     private void release() {
+        if (session != null) {
+            TRACED.remove(session);
+        }
         if (!ObjC.isNull(aliveAddress)) {
             CoreAudio.removeListener(object, aliveAddress, ALIVE_LISTENER, MemorySegment.ofAddress(key));
             aliveAddress = MemorySegment.NULL;
@@ -545,6 +649,9 @@ final class CoreAudioTap implements DeviceEngine {
             return;
         }
         var count = frames.convert(data);
+        if (trace != null) {
+            record(data, time, count);
+        }
         if (count == 0) {
             return;
         }
@@ -564,6 +671,114 @@ final class CoreAudioTap implements DeviceEngine {
             var produced = converter.convert(frames.output(), count);
             captureSession.deliver(converter.output(), produced, converter.outputNanos(captured));
         }
+    }
+
+    /**
+     * Records a callback in {@link #trace}.
+     *
+     * @param data the {@code AudioBufferList} of the input
+     * @param time the {@code AudioTimeStamp} of the input
+     * @param count the frames of the block
+     */
+    private void record(MemorySegment data, MemorySegment time, int count) {
+        var index = traced;
+        if (index >= TRACE_CALLBACKS) {
+            return;
+        }
+        var sampleTime = -1L;
+        if (time.address() != 0) {
+            var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
+            if ((stamp.get(JAVA_INT, TIMESTAMP_FLAGS) & SAMPLE_TIME_VALID) != 0) {
+                sampleTime = (long) stamp.get(JAVA_DOUBLE, 0);
+            }
+        }
+        var buffers = data.address() == 0 ? 0 : data.reinterpret(4).get(JAVA_INT, 0);
+        var peak = 0f;
+        var samples = frames.output();
+        for (var i = 0; i < count * plan.channels(); i++) {
+            peak = Math.max(peak, Math.abs(samples[i]));
+        }
+        var at = index * TRACE_STRIDE;
+        trace[at] = System.nanoTime();
+        trace[at + 1] = sampleTime;
+        trace[at + 2] = (long) buffers << 32 | count;
+        trace[at + 3] = Float.floatToRawIntBits(peak);
+        traced = index + 1;
+    }
+
+    /**
+     * Summarizes the I/O callbacks of a traced session so far: when they began after the stream was opened,
+     * their periods, their gaps and the jumps of the input's sample time, and when the first block that is not
+     * silence arrived. For the tests only.
+     *
+     * @param session the traced session, which is running
+     * @return the summary, or an empty string for a session not traced
+     */
+    static String trace(AudioCaptureSession session) {
+        var stream = TRACED.get(session);
+        if (stream == null) {
+            return "";
+        }
+        var count = stream.traced;
+        var trace = stream.trace;
+        var opened = stream.openedNanos;
+        var started = stream.startedNanos;
+        var text = new StringBuilder(String.format(Locale.ROOT, "tap trace (aggregate %s, %d leading buffers): started %.1f ms after the open",
+                AGGREGATE, stream.leading, (started - opened) / 1e6));
+        if (count == 0) {
+            return text.append(", no callback").toString();
+        }
+        var frames = 0L;
+        var sound = -1;
+        var soundFrames = 0L;
+        var silentAfter = 0;
+        var maxGap = 0L;
+        var maxGapAt = 0;
+        var jumps = 0;
+        var firstJump = -1;
+        var firstJumpBy = 0L;
+        for (var i = 0; i < count; i++) {
+            var at = i * TRACE_STRIDE;
+            var blockFrames = (int) trace[at + 2];
+            var loud = Float.intBitsToFloat((int) trace[at + 3]) >= 0.001f;
+            if (loud && sound < 0) {
+                sound = i;
+                soundFrames = frames;
+            } else if (!loud && sound >= 0) {
+                silentAfter++;
+            }
+            if (i > 0) {
+                var gap = trace[at] - trace[at - TRACE_STRIDE];
+                if (gap > maxGap) {
+                    maxGap = gap;
+                    maxGapAt = i;
+                }
+                var previous = trace[at - TRACE_STRIDE + 1];
+                var expected = previous + (int) trace[at - TRACE_STRIDE + 2];
+                if (previous >= 0 && trace[at + 1] >= 0 && trace[at + 1] != expected) {
+                    jumps++;
+                    if (firstJump < 0) {
+                        firstJump = i;
+                        firstJumpBy = trace[at + 1] - expected;
+                    }
+                }
+            }
+            frames += blockFrames;
+        }
+        text.append(String.format(Locale.ROOT, ", first callback %.1f ms after the start, %d callbacks of %d frames in %d buffers",
+                (trace[0] - started) / 1e6, count, (int) trace[2], (int) (trace[2] >>> 32)));
+        if (sound < 0) {
+            text.append(String.format(Locale.ROOT, ", all silent (%d frames)", frames));
+        } else {
+            text.append(String.format(Locale.ROOT, ", first sound in callback %d, %.1f ms after the start, after %d silent frames, then %d silent callbacks",
+                    sound, (trace[sound * TRACE_STRIDE] - started) / 1e6, soundFrames, silentAfter));
+        }
+        text.append(String.format(Locale.ROOT, ", longest gap %.1f ms before callback %d, %d sample time jumps", maxGap / 1e6, maxGapAt, jumps));
+        if (firstJump >= 0) {
+            text.append(String.format(Locale.ROOT, ", the first before callback %d by %d frames", firstJump, firstJumpBy));
+        }
+        text.append(String.format(Locale.ROOT, ", first sample time %d", trace[1]));
+        return text.toString();
     }
 
     /**

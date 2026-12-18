@@ -1,0 +1,110 @@
+# The process tap soak, dispatched by hand: the tap sessions of CoreAudioTapLiveTest round after round on hosted macOS
+# runners prepared as capture.yml prepares them (BlackHole as the default devices, the System Audio Recording permission
+# written into the permission databases), through CoreAudioTapSoakLiveTest. Each job runs one aggregate variant (the
+# internal property smalt.capture.tap.aggregate of CoreAudioTap: plain, clock or main) with the callback trace on, and
+# uploads the log of every session's report and outcome and a summary: per tap, the reports under a correlation of
+# 0.999, where the signal starts in the stream and after the aggregate started, and a row per failed report with its
+# silent blocks, overruns, underruns and trace. The shards of a variant run side by side to raise the sample.
+name: Tap soak
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: JSON list of aggregate variants (plain, clock, main)
+        default: '["plain"]'
+      shards:
+        description: JSON list naming the parallel jobs of each variant, for example [1, 2]
+        default: '[1, 2]'
+      minutes:
+        description: Minutes after which a job starts no more rounds
+        default: '40'
+      rounds:
+        description: Most rounds a job runs
+        default: '1000'
+      kinds:
+        description: Comma-separated sessions of a round (correlation, converted, processLoopback, startsIdle, beside, twoTaps, rateChange); empty for all
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '26'
+
+jobs:
+  soak:
+    name: tap soak (${{ matrix.variant }}, ${{ matrix.shard }})
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON(inputs.variants) }}
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: ./.github/actions/maven-cache
+
+      - name: Build capture and its tests
+        shell: bash
+        run: mvn -B -ntp -pl capture -am test-compile -Dmaven.javadoc.skip=true
+
+      - name: Provision the macOS devices
+        shell: bash
+        run: |
+          brew install --quiet switchaudio-osx blackhole-2ch
+          sudo killall -9 coreaudiod || true
+          sleep 10
+          SwitchAudioSource -s "BlackHole 2ch" -t input
+          SwitchAudioSource -s "BlackHole 2ch" -t output
+          SwitchAudioSource -a
+          echo "SMALT_CAPTURE_LIVE=true" >> "$GITHUB_ENV"
+          echo "SMALT_TEST_AUDIO_LOOPBACK=BlackHole 2ch|BlackHole 2ch" >> "$GITHUB_ENV"
+          echo "SMALT_CAPTURE_REQUIRE_DEVICES=audio-loopback,audio-output,audio-tap" >> "$GITHUB_ENV"
+
+      - name: Grant the process tap permission
+        shell: bash
+        run: bash .github/scripts/macos-tap-permission.sh 2
+
+      - name: Soak the taps
+        id: soak
+        shell: bash
+        env:
+          SMALT_TEST_TAP_SOAK_ROUNDS: ${{ inputs.rounds }}
+          SMALT_TEST_TAP_SOAK_MINUTES: ${{ inputs.minutes }}
+          SMALT_TEST_TAP_SOAK_KINDS: ${{ inputs.kinds }}
+          SMALT_TEST_TAP_SOAK_LOG: ${{ runner.temp }}/tap-soak-${{ matrix.variant }}-${{ matrix.shard }}.log
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          mvn -B -ntp -pl capture -am test -Dmaven.javadoc.skip=true \
+            -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapSoakLiveTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.failure.ignore=true \
+            "-Dsmalt.test.jvmArgs=-Dsmalt.capture.tap.aggregate=$VARIANT -Dsmalt.capture.tap.trace=true" \
+            > "$RUNNER_TEMP/tap-soak-maven.log" 2>&1 || status=$?
+          tail -n 60 "$RUNNER_TEMP/tap-soak-maven.log"
+          exit "${status:-0}"
+
+      - name: Summarize
+        if: always() && steps.soak.outcome != 'skipped'
+        shell: bash
+        run: |
+          python3 .github/scripts/tap-soak-summary.py "$RUNNER_TEMP"/tap-soak-*.log | tee "$RUNNER_TEMP/tap-soak-summary.md" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the log and the summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tap-soak-${{ matrix.variant }}-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/tap-soak-*.log
+            ${{ runner.temp }}/tap-soak-summary.md
+            capture/target/surefire-reports/
+          retention-days: 14
