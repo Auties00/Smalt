@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.mp4;
 
 import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.io.ScratchFile;
+import com.github.auties00.smalt.internal.io.Undo;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -11,11 +12,11 @@ import java.util.Arrays;
 /**
  * Buffers the media data of a fast-start file until its {@code moov} is written.
  *
- * <p>Data accumulates in memory up to {@value #MEMORY_LIMIT} bytes and then moves to a temporary
- * file that is deleted when the spool is closed (and by the operating system if the process dies
- * first, where it supports delete-on-close). Appends are sequential; {@link #read} gives the bytes
- * back for {@link CallOutput#copy}. Neither appends nor reads answer an interrupt, which a muxer
- * answers itself, so the file never loses what was spooled. {@link #undo} takes appends back.
+ * <p>Data accumulates in memory up to {@value #MEMORY_LIMIT} bytes and then moves to a temporary file
+ * ({@link ScratchFile}) that is deleted when the spool is closed, or by the system if the process ends first.
+ * Appends are sequential; {@link #read} gives the bytes back for {@link CallOutput#copy}. Neither appends nor reads
+ * answer an interrupt, which a muxer answers itself, so the file never loses what was spooled. {@link #undo} takes
+ * appends back.
  *
  * <p>In memory the data is a sequence of segments: ranges of blocks that {@link #write} copies
  * into, and whole arrays that {@link #hold} keeps by reference because they are immutable packet
@@ -213,19 +214,13 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
      */
     private void spill() throws IOException {
         var spilled = ScratchFile.create(directory, "smalt-mp4-", ".mdat");
-        try {
+        try (var closing = Undo.of(spilled::close)) {
             var position = new long[1];
             drain((data, offset, length) -> {
                 spilled.write(position[0], data, offset, length);
                 position[0] += length;
             });
-        } catch (Throwable exception) {
-            try {
-                spilled.close();
-            } catch (IOException closeFailure) {
-                exception.addSuppressed(closeFailure);
-            }
-            throw exception;
+            closing.cancel();
         }
         file = spilled;
         release();
@@ -381,8 +376,8 @@ final class MdatSpool implements AutoCloseable, CallOutput.Stored {
     /**
      * Releases the memory and deletes the temporary file.
      *
-     * <p>The temporary file is deleted when its handle closes; a failure to close the handle leaves the file to the
-     * system, since nothing written depends on it any more.
+     * <p>A failure to close the temporary file leaves it to the system, which deletes it when the process ends, since
+     * nothing written depends on it any more.
      */
     @Override
     public void close() {

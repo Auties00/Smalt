@@ -125,12 +125,10 @@ catch-throwable	core/src/main/java/com/github/auties00/smalt/container/dash/Dash
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/hls/HlsDemuxer.java	4
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/internal/SegmentSource.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/matroska/MatroskaTimeline.java	2
-catch-throwable	core/src/main/java/com/github/auties00/smalt/container/mp4/MdatSpool.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/mp4/Mp4Demuxer.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/packaging/Presentation.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/container/ts/TsMuxer.java	2
 catch-throwable	core/src/main/java/com/github/auties00/smalt/internal/task/ParallelBands.java	4
-catch-throwable	core/src/main/java/com/github/auties00/smalt/io/SpillFile.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/subtitle/SubtitleReader.java	1
 catch-throwable	core/src/main/java/com/github/auties00/smalt/transcode/AudioEncodeStage.java	2
 catch-throwable	core/src/main/java/com/github/auties00/smalt/transcode/AvTranscode.java	3
