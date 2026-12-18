@@ -2,6 +2,7 @@ package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.FileReplacement;
 import com.github.auties00.smalt.io.MediaSink;
 
 import javax.sound.sampled.AudioFileFormat;
@@ -101,7 +102,9 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * {@inheritDoc}
      *
      * <p>The stream is not closed. A file completed by rewriting its header (RF64, and ALAC in CAF) is written to a
-     * temporary file first and then copied to {@code out}.
+     * temporary file first and then copied to {@code out}. A write that fails or is interrupted (an
+     * {@link java.io.InterruptedIOException}, with the interrupt status set) leaves in {@code out} what it already
+     * took, since a stream cannot give bytes back: the caller discards that output.
      * @throws IOException if writing the sink fails
      */
     @Override
@@ -134,23 +137,25 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
     /**
      * {@inheritDoc}
      *
-     * <p>The stream is not closed.
+     * <p>The stream is not closed. The file is written beside {@code out} and replaces it only once complete: a write
+     * that fails or is interrupted (an {@link java.io.InterruptedIOException}, with the interrupt status set) leaves
+     * {@code out} as it was.
      * @throws IOException if writing the sink fails
      */
     @Override
     public int write(AudioInputStream stream, AudioFileFormat.Type fileType, File out) throws IOException {
         Objects.requireNonNull(out, "out");
         check(stream, fileType);
-        try (var sink = MediaSink.of(out.toPath())) {
-            int written;
-            if (isCopied(stream, fileType)) {
-                written = copy((EncodingAudioInputStream) stream, sink);
-            } else {
+        try {
+            return FileReplacement.write(out.toPath(), sink -> {
+                if (isCopied(stream, fileType)) {
+                    return copy((EncodingAudioInputStream) stream, sink);
+                }
                 var input = pcmOf(stream);
-                written = encode(input, EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow(), sink);
-            }
-            finish(sink);
-            return written;
+                return encode(input, EncodedFiles.forFileType(fileType, input.getFormat()).orElseThrow(), sink);
+            });
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         } catch (MediaException exception) {
             throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);
         }

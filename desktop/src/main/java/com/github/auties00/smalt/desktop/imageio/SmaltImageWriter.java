@@ -319,7 +319,8 @@ public final class SmaltImageWriter extends ImageWriter {
     /**
      * {@inheritDoc}
      *
-     * <p>The stream is written from its current position and not closed.
+     * <p>The stream is written from its current position and not closed. The image is coded in memory and the stream
+     * gets its bytes in one write after that, so a call that an interrupt ends had no effect on the stream.
      *
      * @throws IllegalArgumentException if the source region selects no pixel, or a raster has no band, more
      * than four or signed 16-bit samples

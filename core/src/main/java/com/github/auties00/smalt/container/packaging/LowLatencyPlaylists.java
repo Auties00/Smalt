@@ -26,6 +26,11 @@ import java.util.Optional;
  * {@code CAN-BLOCK-RELOAD=YES} (see {@link PackagingOptions#partMicros()}), which commits their server to answer
  * this way. Delta updates ({@code _HLS_skip}) are not offered, so that directive is ignored.
  *
+ * <p>A playlist is served from the moment its sink finishes, and no longer once it is deleted, when held requests on
+ * it are answered with 404. When an interrupt takes a {@link PackageWriter#finish()} back, the playlists that call
+ * created are deleted again, so they are no longer served; a request answered in the meantime saw a version that the
+ * packager may write differently later, as a reader of a directory sees a file that is created and deleted.
+ *
  * <p>Instances are thread-safe: the packager writes through it on one thread while server threads wait on
  * requests.
  */
@@ -182,6 +187,11 @@ public final class LowLatencyPlaylists implements PackageOutput {
     @Override
     public void delete(String name) throws IOException, InterruptedException {
         output.delete(name);
+        if (name.endsWith(".m3u8")) {
+            // a playlist deleted (as a packager finish that an interrupt takes back deletes the files it created) is
+            // no longer served: requests are answered as for a playlist never written
+            withdraw(name);
+        }
     }
 
     /**
@@ -264,6 +274,9 @@ public final class LowLatencyPlaylists implements PackageOutput {
                 }
                 wait(left / 1_000_000, (int) (left % 1_000_000));
                 version = playlists.get(name);
+                if (version == null) {
+                    return new Response(404, Optional.empty());
+                }
             }
             return new Response(200, Optional.of(version.text()));
         }
@@ -278,6 +291,17 @@ public final class LowLatencyPlaylists implements PackageOutput {
     private synchronized void publish(String name, String text) {
         playlists.put(name, Version.of(text));
         notifyAll();
+    }
+
+    /**
+     * Stops serving a playlist that was deleted, and wakes the requests held on it.
+     *
+     * @param name the playlist name
+     */
+    private synchronized void withdraw(String name) {
+        if (playlists.remove(name) != null) {
+            notifyAll();
+        }
     }
 
     /**

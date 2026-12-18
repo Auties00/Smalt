@@ -1,21 +1,17 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.FileReplacement;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Converts media files: the entry point of the transcode API, covering what the common ffmpeg
@@ -189,7 +185,7 @@ public final class Transcoder {
         // before a file is opened, which a pending interrupt would close
         ParallelBands.checkStop();
         try (var source = MediaSource.of(input)) {
-            return toFile(output, sink -> transcode(source, sink, resolved));
+            return FileReplacement.write(output, sink -> transcode(source, sink, resolved));
         }
     }
 
@@ -362,7 +358,7 @@ public final class Transcoder {
             for (var input : inputs) {
                 sources.add(MediaSource.of(Objects.requireNonNull(input, "input")));
             }
-            return toFile(output, sink -> concat(sources, sink, options));
+            return FileReplacement.write(output, sink -> concat(sources, sink, options));
         } finally {
             for (var source : sources) {
                 try {
@@ -429,78 +425,7 @@ public final class Transcoder {
         // before a file is opened, which a pending interrupt would close
         ParallelBands.checkStop();
         try (var source = MediaSource.of(input)) {
-            return toFile(output, sink -> transcodeImage(source, sink, options));
+            return FileReplacement.write(output, sink -> transcodeImage(source, sink, options));
         }
-    }
-
-    /**
-     * Writes an output file through a file of its own beside it, which replaces the output only once it is complete:
-     * a transcode that fails or is interrupted leaves the output as it was.
-     *
-     * @param <T> the result of the transcode
-     * @param output the output file
-     * @param body writes the output to the sink of the file beside it
-     * @return the result of the body
-     * @throws IOException if the files cannot be written or moved
-     * @throws MediaException if the body throws it
-     * @throws InterruptedException if the body is interrupted
-     */
-    private static <T> T toFile(Path output, FileBody<T> body) throws IOException, MediaException,
-            InterruptedException {
-        var absolute = output.toAbsolutePath();
-        Path temporary;
-        while (true) {
-            // created with the default permissions, which the output gets: a temporary file would have its own
-            temporary = absolute.resolveSibling("." + absolute.getFileName() + "."
-                    + Long.toHexString(ThreadLocalRandom.current().nextLong()) + ".tmp");
-            try {
-                Files.createFile(temporary);
-                break;
-            } catch (FileAlreadyExistsException _) {
-                // another name
-            }
-        }
-        var moved = false;
-        try {
-            T result;
-            try (var sink = MediaSink.of(temporary)) {
-                result = body.write(sink);
-                sink.finish();
-            }
-            try {
-                Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException _) {
-                Files.move(temporary, absolute, StandardCopyOption.REPLACE_EXISTING);
-            }
-            moved = true;
-            return result;
-        } finally {
-            if (!moved) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // the failure that got here is the one worth reporting
-                }
-            }
-        }
-    }
-
-    /**
-     * Writes an output to a sink.
-     *
-     * @param <T> the result
-     */
-    @FunctionalInterface
-    private interface FileBody<T> {
-        /**
-         * Writes the output.
-         *
-         * @param sink the sink, which the caller finishes and closes
-         * @return the result
-         * @throws IOException if writing fails
-         * @throws MediaException if the content cannot be handled
-         * @throws InterruptedException if the thread is interrupted
-         */
-        T write(MediaSink sink) throws IOException, MediaException, InterruptedException;
     }
 }

@@ -392,6 +392,33 @@ class PackagerLowLatencyTest {
         assertEquals(200, playlists.request("a.m3u8?_HLS_msn=9").status(), "an ended playlist answers at once");
     }
 
+    @Test
+    @DisplayName("stop serving a deleted playlist, as a packager finish taken back by an interrupt deletes it")
+    void deleted() throws Exception {
+        var directory = Presentations.directory("ll-deleted");
+        var playlists = LowLatencyPlaylists.of(PackageOutput.directory(directory));
+        var text = "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:3\n#EXTINF:1.0,\ns3.m4s\n";
+        write(playlists, "a.m3u8", text);
+        var answer = new AtomicReference<LowLatencyPlaylists.Response>();
+        var waiting = Thread.ofPlatform().start(() -> {
+            try {
+                answer.set(playlists.request("a.m3u8?_HLS_msn=4", Duration.ofSeconds(30)));
+            } catch (InterruptedException exception) {
+                throw new IllegalStateException(exception);
+            }
+        });
+        Thread.sleep(50);
+        assertNull(answer.get(), "held");
+        playlists.delete("a.m3u8");
+        waiting.join();
+        assertEquals(404, answer.get().status(), "a held request on a deleted playlist");
+        assertEquals(404, playlists.request("a.m3u8").status());
+        assertTrue(playlists.playlist("a.m3u8").isEmpty());
+        assertFalse(Files.exists(directory.resolve("a.m3u8")), "deleted from the output it wraps");
+        write(playlists, "a.m3u8", text);
+        assertEquals(200, playlists.request("a.m3u8?_HLS_msn=3").status(), "served again once written again");
+    }
+
     private static void write(PackageOutput output, String name, String text) throws IOException, InterruptedException {
         var sink = output.open(name);
         sink.write(ByteBuffer.wrap(text.getBytes(StandardCharsets.UTF_8)));
