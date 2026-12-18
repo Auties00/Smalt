@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.edit.FileEdits;
 import com.github.auties00.smalt.internal.io.InMemory;
+import com.github.auties00.smalt.internal.io.SinkRollback;
 import com.github.auties00.smalt.internal.tags.TagFiles;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.io.MediaSink;
@@ -152,6 +153,12 @@ import java.util.Objects;
  *
  * <p>The methods over a {@code byte[]} read only the given bytes and return the edited copy; they never declare
  * {@link IOException}, and declare {@link InterruptedException} as every entry point over a whole input does.
+ *
+ * <p>Interrupts: a write that ends with {@link InterruptedException} had no effect. A file on disk is either
+ * rewritten in place, which is short and runs to its end whatever interrupts the thread (the call then returns with
+ * the interrupt status set: it had its whole effect), or streamed to a temporary file that replaces it only at the
+ * end, so an interrupt leaves it as it was. A seekable sink is cut back to its position before the call; one that
+ * cannot seek keeps the bytes it took.
  *
  * <p>The class is stateless and thread-safe; editing the same file from several threads at once
  * is not.
@@ -378,7 +385,8 @@ public final class TagEditor {
      * @throws MediaException.Unsupported if the container is not supported
      * @throws MediaException.LimitExceeded if the metadata exceeds a format or resource limit
      * @throws MediaException if the content cannot be handled for another reason
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; a seekable sink is cut back to its position before the
+     * call, and one that cannot seek keeps the bytes it took
      */
     public static void write(MediaSource source, MediaSink sink, MediaTags tags, TagWriteOptions options)
             throws IOException, MediaException, InterruptedException {
@@ -387,7 +395,12 @@ public final class TagEditor {
         Objects.requireNonNull(tags, "tags");
         Objects.requireNonNull(options, "options");
         ParallelBands.checkStop();
-        TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
+        var start = sink.position();
+        try {
+            TagFiles.open(source, options.limits()).plan(tags, options).writeTo(source, sink);
+        } catch (InterruptedException interrupt) {
+            throw SinkRollback.cut(sink, start, interrupt);
+        }
     }
 
     /**

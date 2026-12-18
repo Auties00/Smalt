@@ -111,6 +111,47 @@ public final class ReopeningChannel implements AutoCloseable {
         transferUninterruptibly(source, position, FileChannel::write);
     }
 
+    /**
+     * Runs an operation that can be made again whole, such as a truncation or a flush, whatever interrupts the thread:
+     * the interrupt status stays set.
+     *
+     * @param operation the operation, made on the open channel
+     * @throws IOException if the operation fails, or the file cannot be opened again after an interrupt
+     */
+    public void runUninterruptibly(Operation operation) throws IOException {
+        // an interrupt that is already pending would close the channel at once
+        var interrupted = Thread.interrupted();
+        try {
+            while (true) {
+                try {
+                    operation.run(current());
+                    return;
+                } catch (ClosedChannelException exception) {
+                    interrupted |= Thread.interrupted();
+                    if (closed) {
+                        throw exception;
+                    }
+                }
+            }
+        } finally {
+            Uninterruptible.restore(interrupted);
+        }
+    }
+
+    /**
+     * An operation on the channel that can be made again whole.
+     */
+    @FunctionalInterface
+    public interface Operation {
+        /**
+         * Makes the operation.
+         *
+         * @param channel the open channel
+         * @throws IOException if the operation fails
+         */
+        void run(FileChannel channel) throws IOException;
+    }
+
     private void transferUninterruptibly(ByteBuffer buffer, long position, Transfer transfer) throws IOException {
         // an interrupt that is already pending would close the channel at once
         var interrupted = Thread.interrupted();
