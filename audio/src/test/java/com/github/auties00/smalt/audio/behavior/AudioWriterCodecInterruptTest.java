@@ -54,17 +54,25 @@ final class AudioWriterCodecInterruptTest {
     private static final int BLOCK = 1500;
 
     static Stream<Arguments> cases() {
-        return Stream.of(Arguments.of(OutputContainer.FLAC, Codec.FLAC, true),
-                Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true),
-                Arguments.of(OutputContainer.MATROSKA, Codec.FLAC, true),
-                Arguments.of(OutputContainer.CAF, Codec.ALAC, false),
-                Arguments.of(OutputContainer.M4A, Codec.ALAC, true),
-                Arguments.of(OutputContainer.MP3, Codec.MP3, true),
-                Arguments.of(OutputContainer.MATROSKA, Codec.MP3, true));
+        return Stream.of(Arguments.of(OutputContainer.FLAC, Codec.FLAC, true, false),
+                Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true, false),
+                Arguments.of(OutputContainer.MATROSKA, Codec.FLAC, true, false),
+                Arguments.of(OutputContainer.CAF, Codec.ALAC, false, false),
+                Arguments.of(OutputContainer.M4A, Codec.ALAC, true, false),
+                Arguments.of(OutputContainer.MP3, Codec.MP3, true, false),
+                Arguments.of(OutputContainer.MATROSKA, Codec.MP3, true, false),
+                Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true, true),
+                Arguments.of(OutputContainer.MP3, Codec.MP3, true, true));
     }
 
-    private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec) {
-        var options = AudioWriterOptions.of(RATE, ChannelLayout.STEREO).toBuilder().codec(codec).build();
+    private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec,
+                                                                     boolean convert) {
+        var builder = AudioWriterOptions.of(RATE, ChannelLayout.STEREO).toBuilder().codec(codec);
+        if (convert) {
+            // resampled to another rate and mixed down to one channel before the encoder
+            builder.outputSampleRate(22050).outputLayout(ChannelLayout.MONO);
+        }
+        var options = builder.build();
         List<Throwing.Consumer<AudioWriter>> calls = new ArrayList<>();
         for (var index = 0; index < 5; index++) {
             var block = block(index);
@@ -93,11 +101,11 @@ final class AudioWriterCodecInterruptTest {
         return new AudioBuffer(ChannelLayout.STEREO, RATE, planes, BLOCK);
     }
 
-    @ParameterizedTest(name = "{0} {1}")
+    @ParameterizedTest(name = "{0} {1}, converted: {3}")
     @MethodSource("cases")
     @DisplayName("each write and the finish is atomic, on a seekable sink and, where the format allows, on a stream")
-    void atomic(OutputContainer container, Codec codec, boolean stream) throws Exception {
-        var scenario = scenario(container, codec);
+    void atomic(OutputContainer container, Codec codec, boolean stream, boolean convert) throws Exception {
+        var scenario = scenario(container, codec, convert);
         InterruptedWriters.assertAtomic("AudioWriter " + codec + " to " + container, scenario, true);
         if (stream) {
             InterruptedWriters.assertAtomic("AudioWriter " + codec + " to " + container, scenario, false);

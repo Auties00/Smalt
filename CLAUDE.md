@@ -277,9 +277,12 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   from its twin through `internal.codec.ResamplerStates`); a mux interrupted after that is owed, status set. Its
   `finish()` (decision 21) saves the encoder through `internal.codec.EncoderCheckpoints` and holds the muxer's output
   (`MuxerCheckpoints.hold`, `CallOutput.hold()`: the flush's packets are gathered and written with the muxer's finish
-  in one commit), and restores both when interrupted. So every encoder needs a checkpoint of all a flush changes
-  (look-ahead, held pictures, rate control, references, queued packets), and every muxer a writer can use a whole-state
-  checkpoint; without them the finish is taken back only until the muxer took a part of it, then keeps its place.
+  in one commit), and restores both when interrupted; the packets earlier calls owe are handed over inside the hold, so
+  they are taken back with it. So every encoder needs a checkpoint of all a flush changes (look-ahead, held pictures,
+  rate control, references, queued packets; whole scratch-free state, restorable more than once, held by
+  `testkit.EncoderCheckpointChecks`), and every muxer a writer can use a whole-state checkpoint (tables that only
+  append are zero-filled past the saved count on restore, so the state compares equal); without them the finish is
+  taken back only until the muxer took a part of it, then keeps its place.
   A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
   interrupt ends it, and writes a file named by a `Path` beside it, moved over it once complete. Only an `IOException`
   leaves a writer unusable but for `close()`. `testkit.io.InterruptedWriters.assertAtomic` interrupts every sink call
