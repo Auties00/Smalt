@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
+import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.HeifBuilder;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -19,12 +20,10 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
-import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -35,69 +34,38 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Covers region decoding of HEIC files: a region decode equals the crop of the whole decode for grids of uncompressed
- * and x265-coded images, with alpha grids, per-image alpha, alpha of another size, clean apertures at odd offsets
- * and rotations, under every decoding option, reads only the grid images the region intersects, and is bounded by
- * the limits of those images rather than the whole grid.
+ * Covers region decoding of HEIC files: a region decode equals the crop of the whole decode for grids of lossless
+ * HEVC images of random samples and of x265-coded images, with alpha grids, per-image alpha, alpha of another size,
+ * clean apertures at odd offsets and rotations, under every decoding option, reads only the grid images the region
+ * intersects, and is bounded by the limits of those images rather than the whole grid.
  */
 @DisplayName("HEIC region decoding")
 class HeicRegionTest {
     private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
 
-    /** An uncompressed grid image: RGB, RGBA, 4:2:0 or 4:4:4 Y'CbCr of 8 or 10 bits, or gray, of random samples. */
-    static int unci(HeifBuilder builder, String kind, int width, int height, long seed) {
-        var random = new Random(seed);
-        byte[] data;
-        HeifBuilder.Property layout;
-        HeifBuilder.Property components = null;
-        switch (kind) {
-            case "rgb3" -> {
-                data = new byte[width * height * 3];
-                random.nextBytes(data);
-                layout = essential(HeicUncompressedTest.profile("rgb3"));
-            }
-            case "rgba" -> {
-                data = HeicUncompressedTest.rgba(random, width, height);
-                layout = essential(HeicUncompressedTest.profile("rgba"));
-            }
-            case "gray" -> {
-                data = new byte[width * height];
-                random.nextBytes(data);
-                layout = essential(HeicUncompressedTest.planar(0, 8, 1));
-                components = essential(HeicUncompressedTest.cmpd(0));
-            }
-            default -> {
-                var subsampled = kind.startsWith("420");
-                var depth = kind.endsWith("10") ? 10 : 8;
-                var chroma = subsampled ? (width / 2) * (height / 2) : width * height;
-                var out = new ByteArrayOutputStream();
-                for (var i = 0; i < width * height + 2 * chroma; i++) {
-                    var value = random.nextInt(1 << depth);
-                    if (depth > 8) {
-                        out.write(value >> 8);
-                    }
-                    out.write(value);
-                }
-                data = out.toByteArray();
-                layout = essential(HeicUncompressedTest.planar(subsampled ? 2 : 0, depth, 3));
-                components = essential(HeicUncompressedTest.cmpd(1, 2, 3));
-            }
-        }
-        var properties = new ArrayList<HeifBuilder.Property>(List.of(plain(HeifBuilder.ispe(width, height)), layout));
-        if (components != null) {
-            properties.add(components);
-        }
-        var id = builder.item("unci", data, properties.toArray(HeifBuilder.Property[]::new));
+    /**
+     * A grid image coded losslessly with Smalt's HEVC encoder: RGB, RGB with an alpha image of its own, 4:2:0 or 4:4:4
+     * Y'CbCr of 8 or 10 bits, or gray, of random samples.
+     */
+    static int image(HeifBuilder builder, String kind, int width, int height, long seed) throws IOException,
+            MediaException, InterruptedException {
+        var id = HevcItems.item(builder, HevcItems.random(kind.equals("rgba") ? "rgb3" : kind, width, height, seed));
         builder.hidden(id);
+        if (kind.equals("rgba")) {
+            var alpha = HevcItems.item(builder, HevcItems.random("gray", width, height, ~seed),
+                    essential(HeifBuilder.auxC("urn:mpeg:hevc:2015:auxid:1")));
+            builder.reference("auxl", alpha, id).hidden(alpha);
+        }
         return id;
     }
 
-    /** A grid of uncompressed images, of the given output size, with extra grid properties. */
-    static int unciGrid(HeifBuilder builder, String kind, int rows, int columns, int tileWidth, int tileHeight,
-                        int width, int height, long seed, HeifBuilder.Property... extra) {
+    /** A grid of lossless HEVC images, of the given output size, with extra grid properties. */
+    static int imageGrid(HeifBuilder builder, String kind, int rows, int columns, int tileWidth, int tileHeight,
+                         int width, int height, long seed, HeifBuilder.Property... extra) throws IOException,
+            MediaException, InterruptedException {
         var ids = new int[rows * columns];
         for (var i = 0; i < ids.length; i++) {
-            ids[i] = unci(builder, kind, tileWidth, tileHeight, seed * 100 + i);
+            ids[i] = image(builder, kind, tileWidth, tileHeight, seed * 100 + i);
         }
         var properties = new ArrayList<>(List.of(plain(HeifBuilder.ispe(width, height))));
         properties.addAll(List.of(extra));
@@ -108,16 +76,16 @@ class HeicRegionTest {
     }
 
     static byte[] single(String kind, int rows, int columns, int tileWidth, int tileHeight, int width, int height,
-                         HeifBuilder.Property... extra) {
-        var builder = HeicUncompressedTest.unif();
+                         HeifBuilder.Property... extra) throws IOException, MediaException, InterruptedException {
+        var builder = HevcItems.heic();
         if (rows * columns > 32) {
             builder.wideIndex();
         }
-        builder.primary(unciGrid(builder, kind, rows, columns, tileWidth, tileHeight, width, height, 1, extra));
+        builder.primary(imageGrid(builder, kind, rows, columns, tileWidth, tileHeight, width, height, 1, extra));
         return builder.build();
     }
 
-    static Map<String, byte[]> files() {
+    static Map<String, byte[]> files() throws IOException, MediaException, InterruptedException {
         var files = new LinkedHashMap<String, byte[]>();
         files.put("rgb3 3x2", single("rgb3", 2, 3, 64, 48, 180, 90));
         files.put("rgba 2x2", single("rgba", 2, 2, 40, 30, 80, 55));
@@ -135,30 +103,30 @@ class HeicRegionTest {
                 essential(HeifBuilder.clap(71, 1, 41, 1, 3, 2, -1, 2)), essential(HeifBuilder.imir(1))));
         // an alpha grid of the same layout, and one of another tile size
         for (var alphaTile : new int[]{32, 24}) {
-            var builder = HeicUncompressedTest.unif();
-            var color = unciGrid(builder, "420", 3, 3, 32, 32, 90, 96, 2);
+            var builder = HevcItems.heic();
+            var color = imageGrid(builder, "420", 3, 3, 32, 32, 90, 96, 2);
             var rows = (96 + alphaTile - 1) / alphaTile;
             var columns = (90 + alphaTile - 1) / alphaTile;
-            var alpha = unciGrid(builder, "gray", rows, columns, alphaTile, alphaTile, 90, 96, 3,
+            var alpha = imageGrid(builder, "gray", rows, columns, alphaTile, alphaTile, 90, 96, 3,
                     essential(HeifBuilder.auxC("urn:mpeg:hevc:2015:auxid:1")));
             builder.reference("auxl", alpha, color).hidden(alpha).primary(color);
             files.put("420 alpha grid " + alphaTile, builder.build());
         }
         // a single alpha image smaller than the grid, resampled to it
         {
-            var builder = HeicUncompressedTest.unif();
-            var color = unciGrid(builder, "444", 2, 2, 32, 32, 64, 60, 4);
-            var alpha = unci(builder, "gray", 21, 17, 5);
+            var builder = HevcItems.heic();
+            var color = imageGrid(builder, "444", 2, 2, 32, 32, 64, 60, 4);
+            var alpha = image(builder, "gray", 21, 17, 5);
             builder.reference("auxl", alpha, color).primary(color);
             files.put("444 small alpha", builder.build());
         }
         // an alpha image per grid image
         {
-            var builder = HeicUncompressedTest.unif();
+            var builder = HevcItems.heic();
             var ids = new int[4];
             for (var i = 0; i < 4; i++) {
-                ids[i] = unci(builder, "420", 32, 32, 10 + i);
-                var alpha = unci(builder, "gray", 32, 32, 20 + i);
+                ids[i] = image(builder, "420", 32, 32, 10 + i);
+                var alpha = image(builder, "gray", 32, 32, 20 + i);
                 builder.reference("auxl", alpha, ids[i]);
             }
             var grid = builder.idatItem("grid", HeifBuilder.grid(2, 2, 60, 62), plain(HeifBuilder.ispe(60, 62)));
@@ -187,8 +155,8 @@ class HeicRegionTest {
     }
 
     @TestFactory
-    @DisplayName("a region of a grid of uncompressed images equals the crop of the whole image")
-    Stream<DynamicTest> uncompressed() {
+    @DisplayName("a region of a grid of lossless HEVC images of every layout equals the crop of the whole image")
+    Stream<DynamicTest> lossless() throws IOException, MediaException, InterruptedException {
         return cases(files(), List.of(ImageDecoderOptions.defaults(), WIDE,
                 ImageDecoderOptions.builder().convertToSrgb(true).build()));
     }
@@ -226,7 +194,7 @@ class HeicRegionTest {
     }
 
     @TestFactory
-    @DisplayName("a region of a damaged grid of uncompressed images equals the crop of its whole decode, or fails")
+    @DisplayName("a region of a damaged grid of lossless HEVC images equals the crop of its whole decode, or fails")
     Stream<DynamicTest> damagedGrid() throws IOException, MediaException, InterruptedException {
         return damaged("rgb3 4x4", single("rgb3", 4, 4, 32, 32, 128, 120));
     }
@@ -253,9 +221,15 @@ class HeicRegionTest {
         var source = new CountingSource(data);
         var region = new Region(200, 300, 20, 10);
         var decoded = HeicDecoder.decode(source, ImageDecoderOptions.builder().region(region).build());
-        // the four grid images the region and its margin meet and the first one, 12 KiB each, and the metadata,
-        // of the 64 of the file
-        assertTrue(source.bytes < 6 * 64 * 64 * 3 + 16384, source.toString());
+        // the four grid images the region and its margin meet and the first one, each at most the largest one (12 KiB
+        // of random samples coded losslessly, and their overhead), and the metadata, of the 64 of the file
+        var largest = 0L;
+        for (var item : HeifFile.parse(MediaSource.of(data), MediaLimits.DEFAULT).items()) {
+            if (item.type().equals("hvc1")) {
+                largest = Math.max(largest, item.size());
+            }
+        }
+        assertTrue(source.bytes < 6 * largest + 16384, source + " of " + largest + " per grid image");
         var whole = HeicDecoder.decode(MediaSource.of(data));
         assertEquals(PictureDump.picture(ImageOps.crop(whole.picture(), region)),
                 PictureDump.picture(decoded.picture()));
@@ -275,9 +249,9 @@ class HeicRegionTest {
                 PictureDump.picture(decoded.picture()));
         assertEquals(384, decoded.sourceWidth());
         // an alpha image of another size is resampled to the whole grid, which the limits then bound
-        var builder = HeicUncompressedTest.unif();
-        var color = unciGrid(builder, "420", 6, 6, 64, 64, 384, 384, 8);
-        var alpha = unciGrid(builder, "gray", 1, 1, 21, 17, 21, 17, 9,
+        var builder = HevcItems.heic().wideIndex();
+        var color = imageGrid(builder, "420", 6, 6, 64, 64, 384, 384, 8);
+        var alpha = imageGrid(builder, "gray", 1, 1, 21, 17, 21, 17, 9,
                 essential(HeifBuilder.auxC("urn:mpeg:hevc:2015:auxid:1")));
         builder.reference("auxl", alpha, color).hidden(alpha).primary(color);
         var resampled = builder.build();

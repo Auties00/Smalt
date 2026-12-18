@@ -33,8 +33,7 @@ import java.util.Optional;
  *
  * <p>The primary image decodes to its native planar representation: a {@link YuvPicture} in the
  * chroma layout of its payload (4:2:0, 4:2:2, 4:4:4, 4:4:0 for a JPEG item, or monochrome), with an alpha plane when
- * the file has an alpha auxiliary image or the payload carries alpha itself. RGB payloads (JPEG
- * 2000 and uncompressed items with red, green and blue components, and RGB-coded JPEG) decode to
+ * the file has an alpha auxiliary image. RGB payloads (RGB-coded JPEG) decode to
  * 4:4:4 planes with the identity matrix, green in the luma plane and blue and red in the chroma
  * planes. Sources of 10 to 16 bits are reduced to 8 bits by rounding
  * to nearest, exactly as {@link com.github.auties00.smalt.video.hevc.HevcDecoder} reduces them; with
@@ -47,23 +46,6 @@ import java.util.Optional;
  * of more than 8 bits, to a straight-alpha {@link com.github.auties00.smalt.image.Rgba16Picture}
  * (an overlay composed at 16 bits).
  *
- * <p>Signed JPEG 2000 samples are offset by {@code 2^(n-1)} for a precision of {@code n} bits. An image
- * whose JPEG 2000 items hold samples deeper than 16 bits, or four color channels (CMYK inks, YCCK
- * converted to them), decodes with {@link ImageDecoderOptions#keepChannels()} to a
- * {@link com.github.auties00.smalt.image.ChannelPicture}: a
- * {@link com.github.auties00.smalt.image.ChannelFloatPicture} of gray or RGB channels (Y'CbCr converted
- * with the item's matrix and range), CMYK inks deeper than 16 bits included, holding {@code v / (2^n - 1)}
- * for a sample {@code v}, or otherwise a CMYK channel picture of 8 bits, or of 16 bits under
- * {@link ImageDecoderOptions#highBitDepth()} when an ink is deeper than 8 bits, the inks keeping their
- * stored meaning (0 being no ink), each followed by the alpha channel, straight or premultiplied as stored. Without
- * {@code keepChannels} (and unless {@link ImageDecoderOptions#convertToSrgb()} converts the inks through
- * their ICC profile) such an image is converted to RGBA without color management, as
- * {@link com.github.auties00.smalt.image.ops.ImageOps#toRgba(com.github.auties00.smalt.image.Picture)}
- * converts a channel picture, 16-bit
- * under {@code highBitDepth} when it is deeper than 8 bits. A grid of such items is a channel picture of
- * the layout of its first tile and the deepest sample type of its tiles, unless a tile's color is premultiplied
- * by an alpha auxiliary image or by its own opacity channel, which makes the grid packed RGBA.
- *
  * <p>The file structure follows ISO/IEC 23008-12 (HEIF) and MIAF (ISO/IEC 23000-22):
  * <ul>
  *   <li>the primary item is a coded item, or a derived image. A coded item is HEVC-coded
@@ -75,15 +57,11 @@ import java.util.Optional;
  *       cannot be reconstructed and raises {@link MediaException.Unsupported}), which the file shows in place of
  *       the primary item when the alternatives
  *       group ({@code altr}) of the primary item lists it first and it can be reconstructed;
- *       JPEG-coded ({@code jpeg}, Annex H, its
- *       {@code jpgC} property preceding its data); JPEG 2000-coded ({@code j2k1}, ISO/IEC
- *       15444-16, with the channel definition, component mapping and palette of its {@code j2kH}
- *       property); or uncompressed ({@code unci}, ISO/IEC 23001-17, with its {@code uncC},
- *       {@code cmpd}, {@code cpal}, {@code cpat}, {@code cmpC} and {@code icef} properties; CMYK
- *       components become RGB without color management and a filter array its mosaic, a gray
- *       picture of linear transfer). JPEG and JPEG 2000 items decode with the codecs
+ *       or JPEG-coded ({@code jpeg}, Annex H, its
+ *       {@code jpgC} property preceding its data). JPEG items decode with the codec
  *       of the {@code smalt-image} artifact and raise {@link MediaException.Unsupported} when it is
- *       not present. A derived image is an image grid ({@code grid}),
+ *       not present; JPEG 2000-coded ({@code j2k1}) and uncompressed ({@code unci}) items raise it
+ *       always. A derived image is an image grid ({@code grid}),
  *       whose coded tiles decode in parallel on the module's shared helper threads, an identity
  *       derivation ({@code iden}) or an image overlay ({@code iovl}), nested to any depth up to
  *       eight;</li>
@@ -110,8 +88,7 @@ import java.util.Optional;
  *       MIAF defaults (sRGB primaries and transfer, BT.601 matrix, full range) for what neither
  *       specifies, together with the {@code clli} and {@code mdcv} properties (or the SEI messages
  *       of the stream); RGB payloads keep the identity matrix and full range whatever the
- *       {@code nclx} box says, and uncompressed components of fewer than 8 bits are rescaled to 8
- *       bits, and floating-point, complex and wider integer ones to 16 bits; an ICC
+ *       {@code nclx} box says; an ICC
  *       profile ({@code colr} of type {@code prof} or {@code rICC}) is returned with the picture
  *       and as its {@link DecodedImage#colorProfile()}, which otherwise describes the
  *       {@code nclx} color when it is not sRGB; the EXIF item and the XMP item ({@code mime} item
@@ -151,8 +128,7 @@ import java.util.Optional;
  * times the pixel limit. Malformed input raises {@link MediaException.Malformed}, never an
  * unchecked runtime exception; a valid file using a feature this decoder lacks (an essential
  * property it does not know, an image coded with a codec no Smalt artifact decodes) raises
- * {@link MediaException.Unsupported}; the README lists the unsupported features of JPEG 2000 and
- * uncompressed items. HEVC items of every range extension
+ * {@link MediaException.Unsupported}. HEVC items of every range extension
  * format decode, such as the 10-bit 4:2:2 grids of camera {@code .hif} files and 4:4:4 images,
  * those coded as separate color planes included (not those coded with the screen content coding tools); a
  * picture whose luma and chroma depths differ keeps the larger depth under

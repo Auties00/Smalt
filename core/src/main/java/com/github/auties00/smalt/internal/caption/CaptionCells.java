@@ -73,17 +73,6 @@ public final class CaptionCells {
     }
 
     /**
-     * Replaces the code point of a cell, keeping its attributes.
-     *
-     * @param cell the packed cell: code point and attributes
-     * @param codePoint the new character, positive
-     * @return the cell with the new character
-     */
-    public static int withCodePoint(int cell, int codePoint) {
-        return (cell & ~CODE_POINT) | (codePoint & CODE_POINT);
-    }
-
-    /**
      * Returns whether a row shows any character other than a space.
      *
      * @param row the cells

@@ -73,7 +73,7 @@ class HeifDataReferenceTest {
     /** A file whose item 1 has two extents in another file; the bytes it keeps in its own mdat are zeros. */
     private static byte[] file(byte[] entry, int index, HeifBuilder.Extent... extents) {
         var builder = new HeifBuilder().brands("mif1", "mif1");
-        var id = builder.item("unci", new byte[16]);
+        var id = builder.item("hvc1", new byte[16]);
         builder.primary(id).extents(id, 0, extents).dataReference(id, index).metaBox(HeifBuilder.dinf(entry));
         return builder.build();
     }
@@ -129,7 +129,7 @@ class HeifDataReferenceTest {
             MediaException.Unsupported.Feature, MediaException.LimitExceeded, InterruptedException {
         var builder = new HeifBuilder().brands("mif1", "mif1");
         var payload = new byte[]{9, 8, 7, 6, 5, 4};
-        var id = builder.item("unci", payload);
+        var id = builder.item("hvc1", payload);
         builder.primary(id).dataReference(id, 1).metaBox(HeifBuilder.dinf(HeifBuilder.selfEntry()));
         var data = builder.build();
         try (var source = MediaSource.of(data)) {
@@ -165,7 +165,7 @@ class HeifDataReferenceTest {
                 new byte[]{0, 0, 0, 1, 0, 0, 0, 64, 'u', 'r', 'l', ' '}));
         var payload = new byte[]{1, 2, 3, 4, 5};
         var builder = new HeifBuilder().brands("mif1", "mif1");
-        var id = builder.item("unci", payload);
+        var id = builder.item("hvc1", payload);
         builder.primary(id).metaBox(damaged);
         var inFile = builder.build();
         try (var source = MediaSource.of(inFile)) {
@@ -175,7 +175,7 @@ class HeifDataReferenceTest {
             }
         }
         var external = new HeifBuilder().brands("mif1", "mif1");
-        var externalId = external.item("unci", new byte[8]);
+        var externalId = external.item("hvc1", new byte[8]);
         external.primary(externalId).extents(externalId, 0, new HeifBuilder.Extent(0, 8, 0)).dataReference(externalId, 1)
                 .metaBox(damaged);
         try (var source = MediaSource.of(external.build())) {

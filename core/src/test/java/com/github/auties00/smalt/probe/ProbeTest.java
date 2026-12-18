@@ -464,43 +464,8 @@ class ProbeTest {
     }
 
     @Test
-    @DisplayName("describes HEIF files of AVC, JPEG 2000 and uncompressed items")
+    @DisplayName("describes HEIF files of AVC items, and the header of the JPEG 2000 and uncompressed items no decoder reads")
     void heifItems() throws IOException, MediaException, InterruptedException {
-        var unci = new HeifBuilder().brands("mif1", "mif1", "miaf");
-        unci.primary(unci.item("unci", new byte[16 * 8 * 4], HeifBuilder.plain(HeifBuilder.ispe(16, 8)),
-                HeifBuilder.essential(HeifBuilder.fullBox("uncC", 1, 0, new byte[]{'r', 'g', 'b', 'a'}))));
-        var rgba = Media.probe(MediaSource.of(unci.build())).image().orElseThrow();
-        assertEquals(16, rgba.width());
-        assertEquals(8, rgba.bitDepth().orElse(-1));
-        assertTrue(rgba.hasAlpha());
-        // an 8-bit alpha component before a 12-bit luma component: the depth is that of the luma
-        var layout = new byte[]{0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 7, 0, 0, 0, 1, 11, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-        var deep = new HeifBuilder().brands("mif1", "mif1", "miaf");
-        deep.primary(deep.item("unci", new byte[16 * 8 * 3], HeifBuilder.plain(HeifBuilder.ispe(16, 8)),
-                HeifBuilder.essential(HeifBuilder.fullBox("uncC", 0, 0, layout)),
-                HeifBuilder.essential(HeifBuilder.box("cmpd", new byte[]{0, 0, 0, 2, 0, 7, 0, 1}))));
-        var twelveBit = Media.probe(MediaSource.of(deep.build())).image().orElseThrow();
-        assertEquals(12, twelveBit.bitDepth().orElse(-1));
-        assertTrue(twelveBit.hasAlpha());
-        // a 4-bit palette index whose entries hold 10-bit red, green and blue and 8-bit alpha
-        var paletteComponents = java.util.List.of(com.github.auties00.smalt.testkit.UnciWriter.Component.of(10, 4));
-        var paletteDefinition = com.github.auties00.smalt.testkit.UnciWriter.definition(paletteComponents, 4, 5, 6, 7);
-        var entries = new java.math.BigInteger[][]{{java.math.BigInteger.ONE, java.math.BigInteger.ONE,
-                java.math.BigInteger.ONE, java.math.BigInteger.ONE}};
-        var paletteFile = com.github.auties00.smalt.testkit.UnciWriter.file(4, 2, new byte[4],
-                com.github.auties00.smalt.testkit.UnciWriter.uncC(paletteComponents,
-                        com.github.auties00.smalt.testkit.UnciWriter.Layout.of(0, 0), paletteDefinition),
-                com.github.auties00.smalt.testkit.UnciWriter.cmpd(paletteDefinition),
-                com.github.auties00.smalt.testkit.UnciWriter.cpal(java.util.List.of(
-                        new com.github.auties00.smalt.testkit.UnciWriter.PaletteComponent(4, 10, 0),
-                        new com.github.auties00.smalt.testkit.UnciWriter.PaletteComponent(5, 10, 0),
-                        new com.github.auties00.smalt.testkit.UnciWriter.PaletteComponent(6, 10, 0),
-                        new com.github.auties00.smalt.testkit.UnciWriter.PaletteComponent(7, 8, 0)),
-                        paletteDefinition, entries));
-        var palette = Media.probe(MediaSource.of(paletteFile)).image().orElseThrow();
-        assertEquals(10, palette.bitDepth().orElse(-1));
-        assertTrue(palette.hasAlpha());
         var avc = new HeifBuilder().brands("avci", "avci", "mif1");
         avc.primary(avc.item("avc1", new byte[]{1}, HeifBuilder.plain(HeifBuilder.ispe(40, 30)),
                 HeifBuilder.plain(HeifBuilder.pixi(10, 10, 10))));
@@ -510,13 +475,31 @@ class ProbeTest {
         assertEquals(40, tenBit.width());
         assertEquals(10, tenBit.bitDepth().orElse(-1));
         assertFalse(tenBit.hasAlpha());
+        // the uncC, cmpd and j2kH properties are not read: the size and depth come from ispe and pixi
+        var uncompressed = new HeifBuilder().brands("mif1", "mif1", "miaf");
+        uncompressed.primary(uncompressed.item("unci", new byte[16 * 8 * 4], HeifBuilder.plain(HeifBuilder.ispe(16, 8)),
+                HeifBuilder.plain(HeifBuilder.pixi(12, 12, 12)),
+                HeifBuilder.essential(HeifBuilder.fullBox("uncC", 1, 0, new byte[]{'r', 'g', 'b', 'a'}))));
+        var uncompressedData = uncompressed.build();
+        assertEquals(ImageFormat.HEIC, ImageFormat.detect(uncompressedData, uncompressedData.length).orElseThrow());
+        var uncompressedInfo = Media.probe(MediaSource.of(uncompressedData)).image().orElseThrow();
+        assertEquals(16, uncompressedInfo.width());
+        assertEquals(8, uncompressedInfo.height());
+        assertEquals(12, uncompressedInfo.bitDepth().orElse(-1));
+        assertFalse(uncompressedInfo.hasAlpha());
         var cdef = HeifBuilder.box("cdef", new byte[]{0, 2, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0});
         var j2k = new HeifBuilder().brands("j2ki", "j2ki", "mif1");
-        j2k.primary(j2k.item("j2k1", new byte[]{1}, HeifBuilder.plain(HeifBuilder.ispe(20, 10)),
-                HeifBuilder.essential(HeifBuilder.box("j2kH", cdef))));
+        var j2kItem = j2k.item("j2k1", new byte[]{1}, HeifBuilder.plain(HeifBuilder.ispe(20, 10)),
+                HeifBuilder.essential(HeifBuilder.box("j2kH", cdef)));
+        var j2kAlpha = j2k.item("j2k1", new byte[]{1}, HeifBuilder.plain(HeifBuilder.ispe(20, 10)),
+                HeifBuilder.essential(HeifBuilder.auxC("urn:mpeg:mpegB:cicp:systems:auxiliary:alpha")));
+        j2k.reference("auxl", j2kAlpha, j2kItem).hidden(j2kAlpha).primary(j2kItem);
         var j2kData = j2k.build();
         assertEquals(ImageFormat.HEIC, ImageFormat.detect(j2kData, j2kData.length).orElseThrow());
-        assertTrue(Media.probe(MediaSource.of(j2kData)).image().orElseThrow().hasAlpha());
+        var j2kInfo = Media.probe(MediaSource.of(j2kData)).image().orElseThrow();
+        assertEquals(20, j2kInfo.width());
+        assertEquals(10, j2kInfo.height());
+        assertTrue(j2kInfo.hasAlpha(), "an alpha auxiliary image");
         var jpeg = new HeifBuilder().brands("jpeg", "jpeg", "mif1").build();
         assertEquals(ImageFormat.HEIC, ImageFormat.detect(jpeg, jpeg.length).orElseThrow());
     }

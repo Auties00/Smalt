@@ -5,8 +5,6 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.AuxiliaryImage;
-import com.github.auties00.smalt.image.ChannelPicture;
-import com.github.auties00.smalt.image.ColorModel;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
@@ -316,13 +314,12 @@ public final class HeicFiles {
      * @param file the parsed file
      * @param item the image item
      * @param limits the bounds of the data read
-     * @return {@code true} when the item or a grid tile carries alpha of its own, an alpha auxiliary
-     * image is found for the item or for every tile of a grid, or for an overlay
+     * @return {@code true} when an alpha auxiliary image is found for the item or for every tile of a grid, or for
+     * an overlay
      */
     private static <X extends Exception, Y extends Exception> boolean hasAlpha(Input<X, Y, ?> source, HeifFile file,
             HeifItem item, MediaLimits limits) throws X, MediaException, Y {
-        if (StillDecoder.alphaOf(source, file, item, limits) != null || StillDecoder.hasOwnAlpha(item)
-                || item.type().equals("iovl")) {
+        if (StillDecoder.alphaOf(source, file, item, limits) != null || item.type().equals("iovl")) {
             return true;
         }
         if (item.type().equals("grid")) {
@@ -333,9 +330,6 @@ public final class HeicFiles {
             var every = true;
             for (var id : ids) {
                 var tile = file.item(id);
-                if (tile != null && StillDecoder.hasOwnAlpha(tile)) {
-                    return true;
-                }
                 every &= tile != null && StillDecoder.alphaOf(source, file, tile, limits) != null;
             }
             return every;
@@ -470,32 +464,6 @@ public final class HeicFiles {
      * @param crop the rectangle of the picture to keep, or {@code null} to keep the whole picture
      */
     private record Still(DecodedImage image, Region crop) {
-    }
-
-    /**
-     * Converts a channel picture to packed RGBA without color management, as
-     * {@link ImageOps#toRgba(Picture)} describes.
-     *
-     * @param channels the picture
-     * @param highBitDepth whether a picture deeper than 8 bits keeps 16 bits
-     * @return an {@link Rgba16Picture} when {@code highBitDepth} is set and the picture is deeper than 8 bits,
-     * an {@link com.github.auties00.smalt.image.RgbaPicture} otherwise
-     */
-    private static Picture packed(ChannelPicture channels, boolean highBitDepth)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
-        return highBitDepth && channels.bitDepth() > 8 ? ImageOps.toRgba16(channels) : ImageOps.toRgba(channels);
-    }
-
-    /**
-     * {@return a picture converted with {@link #packed(ChannelPicture, boolean)} when it is a channel picture,
-     * the picture itself otherwise}
-     *
-     * @param picture the decoded picture
-     * @param highBitDepth whether a picture deeper than 8 bits keeps 16 bits
-     */
-    private static Picture unchanneled(Picture picture, boolean highBitDepth)
-            throws MediaException.Unsupported, MediaException.CapacityExceeded {
-        return picture instanceof ChannelPicture channels ? packed(channels, highBitDepth) : picture;
     }
 
     /**
@@ -666,19 +634,7 @@ public final class HeicFiles {
         var sourceHeight = full == null ? result.geometry().height() : full.height();
         var orientation = full == null ? result.geometry().orientation() : full.orientation();
         var icc = icc(file, primary, limits);
-        Optional<ColorProfile> profile;
-        if (picture instanceof ChannelPicture channels) {
-            profile = HeifPictures.colorProfile(icc, channels, Colors.override(Colors.MIAF_DEFAULT, primary));
-            var inks = channels.layout().colorModel() == ColorModel.CMYK;
-            if (!options.keepChannels() && !(inks && options.convertToSrgb() && profile.isPresent())) {
-                picture = packed(channels, options.highBitDepth());
-                if (inks) {
-                    profile = Optional.empty();
-                }
-            }
-        } else {
-            profile = HeifPictures.colorProfile(icc, picture);
-        }
+        var profile = HeifPictures.colorProfile(icc, picture);
         var image = new DecodedImage(picture, ImageFormat.HEIC, orientation, sourceWidth, sourceHeight,
                 Optional.ofNullable(icc == null ? null : icc.clone()), Optional.ofNullable(exif(source, file, primary, limits)),
                 Optional.ofNullable(file.xmpOf(source, primary, limits)), profile);
@@ -833,7 +789,7 @@ public final class HeicFiles {
         var toneMap = HeifToneMaps.find(source, file, primary, limits, false);
         if (toneMap != null) {
             var still = StillDecoder.decode(source, file, toneMap.gainMap(), limits, options.highBitDepth());
-            return Optional.of(new GainMap(toneMap.metadata(), unchanneled(still.picture(), options.highBitDepth()),
+            return Optional.of(new GainMap(toneMap.metadata(), still.picture(),
                     toneMap.alternateProfile(),
                     toneMap.alternateLightLevel()));
         }
@@ -846,7 +802,7 @@ public final class HeicFiles {
             xmp.add(packet(file.xmpOf(source, item, limits), limits));
             xmp.add(packet(file.xmpOf(source, primary, limits), limits));
             var still = StillDecoder.decode(source, file, item, limits, options.highBitDepth());
-            return AppleGainMaps.convert(unchanneled(still.picture(), options.highBitDepth()),
+            return AppleGainMaps.convert(still.picture(),
                     exif(source, file, primary, limits), xmp);
         }
         return Optional.empty();
@@ -920,18 +876,7 @@ public final class HeicFiles {
         var picture = still.picture();
         var icc = item.property(HeifProperty.ColorIcc.class);
         var profile = icc == null ? null : icc.profile();
-        Optional<ColorProfile> colorProfile;
-        if (picture instanceof ChannelPicture channels) {
-            colorProfile = HeifPictures.colorProfile(profile, channels, Colors.override(Colors.MIAF_DEFAULT, item));
-            if (!options.keepChannels()) {
-                picture = packed(channels, options.highBitDepth());
-                if (channels.layout().colorModel() == ColorModel.CMYK) {
-                    colorProfile = Optional.empty();
-                }
-            }
-        } else {
-            colorProfile = HeifPictures.colorProfile(profile, picture);
-        }
+        var colorProfile = HeifPictures.colorProfile(profile, picture);
         return new DecodedImage(picture, ImageFormat.HEIC, still.geometry().orientation(), picture.width(),
                 picture.height(), Optional.ofNullable(profile == null ? null : profile.clone()), Optional.empty(),
                 Optional.empty(), colorProfile);
@@ -1010,12 +955,8 @@ public final class HeicFiles {
             public Picture get() throws IOException, MediaException, InterruptedException {
                 if (decoded == null) {
                     var picture = decodeShown(input, file, primary, limits, highBitDepth, null).picture();
-                    if (picture instanceof ChannelPicture channels) {
-                        decoded = packed(channels, highBitDepth);
-                    } else {
-                        decoded = picture instanceof Yuv16Picture || picture instanceof Rgba16Picture
-                                ? ImageOps.toRgba16(picture) : ImageOps.toRgba(picture);
-                    }
+                    decoded = picture instanceof Yuv16Picture || picture instanceof Rgba16Picture
+                            ? ImageOps.toRgba16(picture) : ImageOps.toRgba(picture);
                 }
                 return decoded;
             }

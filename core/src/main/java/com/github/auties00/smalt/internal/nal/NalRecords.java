@@ -323,20 +323,6 @@ public final class NalRecords {
     }
 
     /**
-     * Takes a {@code VvcDecoderConfigurationRecord} apart for a decoder.
-     *
-     * <p>A leading {@code vvcC} full box header is skipped. Empty NAL units are kept, as empty arrays. The
-     * profile, tier and level record is skipped, not checked.
-     *
-     * @param config the record, with or without the full box header
-     * @return the parsed record
-     * @throws MediaException.Malformed if the record is truncated or declares a length prefix size of 3
-     */
-    public static Parsed parseVvcStrict(byte[] config) throws MediaException.Malformed {
-        return walkVvc(withoutVvcBoxHeader(config), true);
-    }
-
-    /**
      * Walks a {@code VvcDecoderConfigurationRecord} without its full box header: the length size and
      * {@code ptl_present_flag} byte, the optional {@code ols_idx}, {@code num_sublayers}, {@code constant_frame_rate},
      * {@code chroma_format_idc} and {@code bit_depth_minus8} fields with the {@code VvcPTLRecord} and the picture

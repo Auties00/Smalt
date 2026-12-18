@@ -249,7 +249,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 
 **HEIC decode**
 
-- HEVC, H.264, layered HEVC and uncompressed (`unci`) items; JPEG, JPEG 2000 and AV1 items with the artifact that decodes them.
+- HEVC, H.264 and layered HEVC items; JPEG and AV1 items with the artifact that decodes them.
 - Grids, overlays, alpha, clean aperture, ICC and HDR metadata, EXIF and XMP.
 - 10-bit 4:2:2 `.hif` files, region decode, and thumbnails through the reduced-size hint.
 - Gain maps (ISO and Apple), stereo views, auxiliary images, image sequences (HEVC or H.264 tracks), and collections as pages.
@@ -348,10 +348,8 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 <details>
 <summary><b>HEIC</b></summary>
 
-- HEIC JPEG and JPEG 2000 items need smalt-image; AV1 items need smalt-video.
-- HEIC JPEG 2000 items need 1, 3 or 4 color channels, and an image offset that keeps subsampled chroma whole.
-- Uncompressed (`unci`) items decode to at most 16 bits per sample; CMYK becomes RGB without color management.
-- A filter array (`cpat`) item decodes to its mosaic as a gray image, not demosaiced.
+- HEIC JPEG items need smalt-image; AV1 items need smalt-video.
+- HEIC decode: JPEG 2000 (`j2k1`) and uncompressed (`unci`) items throw `Unsupported`.
 - The HEIC decoder ignores EXIF orientation; it reports `irot` and `imir` for `ImageOps.orient`.
 - HEIC encode: the identity matrix needs 4:4:4; no 4:4:0, no 16 bit, and no entity groups but the gain map's
   alternatives group (no stereo pairs).

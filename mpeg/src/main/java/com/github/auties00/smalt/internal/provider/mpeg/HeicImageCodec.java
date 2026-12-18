@@ -26,8 +26,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Provides the HEIC decoder to the HEIF decoders of the other artifacts, for the images coded with HEVC, AVC,
- * JPEG, JPEG 2000 or as uncompressed samples.
+ * Provides the HEIC decoder to the HEIF decoders of the other artifacts, for the images coded with HEVC, AVC or
+ * JPEG.
  */
 public final class HeicImageCodec implements HeifImageCodec {
     /**

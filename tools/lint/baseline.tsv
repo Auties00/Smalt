@@ -239,8 +239,6 @@ internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/h
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/header/OpusHeader.java	2
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/header/XiphLacing.java	1
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/EncodeImage.java	1
-internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/HeifComponentPictures.java	3
-internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/HeifPictures.java	2
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/HeifSampleTransform.java	2
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/HeifWriter.java	1
 internal-unchecked-throw	core/src/main/java/com/github/auties00/smalt/internal/heif/MinimizedImageWriter.java	1

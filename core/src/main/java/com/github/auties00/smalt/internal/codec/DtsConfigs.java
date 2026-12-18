@@ -251,42 +251,6 @@ public final class DtsConfigs {
     }
 
     /**
-     * Returns the DTS-HD loudspeaker mask (ETSI TS 102 114 Table 7-10) of a channel layout, the inverse of
-     * {@link #layoutOfMask(int)}: the bit of each speaker or pair, the side pair as the surround pair ({@code 0x0004}).
-     *
-     * @param layout the channel layout to encode
-     * @return the mask, or {@code 0} when a speaker of the layout has no bit or a pair is incomplete
-     */
-    public static int maskOfLayout(ChannelLayout layout) {
-        var mask = 0;
-        var seen = 0;
-        for (var speaker : layout.speakers()) {
-            var found = false;
-            for (var bit = 0; bit < MASK_SPEAKERS.length && !found; bit++) {
-                for (var candidate : MASK_SPEAKERS[bit]) {
-                    var side = bit == 2 && (speaker == Speaker.SIDE_LEFT || speaker == Speaker.SIDE_RIGHT);
-                    if (candidate == speaker || side) {
-                        mask |= 1 << bit;
-                        seen++;
-                        found = true;
-                        break;
-                    }
-                }
-            }
-            if (!found) {
-                return 0;
-            }
-        }
-        var expected = 0;
-        for (var bit = 0; bit < 16; bit++) {
-            if ((mask >> bit & 1) != 0) {
-                expected += MASK_SPEAKERS[bit].length;
-            }
-        }
-        return expected == seen ? mask : 0;
-    }
-
-    /**
      * The extension substream sync word.
      */
     public static final int SUBSTREAM_SYNC = 0x64582025;

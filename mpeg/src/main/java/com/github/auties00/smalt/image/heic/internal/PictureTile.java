@@ -15,8 +15,7 @@ import com.github.auties00.smalt.internal.heif.HeifPictures;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 
 /**
- * Presents a planar picture decoded by a codec other than a video codec (JPEG, JPEG 2000 or the
- * uncompressed format) as a {@link CodedFrame}.
+ * Presents a planar picture decoded by a codec other than a video codec (JPEG) as a {@link CodedFrame}.
  *
  * <p>An RGB picture is held as 4:4:4 planes with the identity matrix: green in the luma plane,
  * blue and red in the chroma planes. The alpha plane of the picture, if any, is the alpha the
@@ -39,22 +38,15 @@ final class PictureTile implements CodedFrame {
     private final boolean rgb;
 
     /**
-     * Whether the color is premultiplied by the alpha plane.
-     */
-    private final boolean premultiplied;
-
-    /**
      * Wraps a planar picture.
      *
      * @param picture a {@link YuvPicture} or a {@link Yuv16Picture}
      * @param rgb whether the planes hold RGB samples with the identity matrix
-     * @param premultiplied whether the color is premultiplied by the alpha plane
      */
-    private PictureTile(Picture picture, boolean rgb, boolean premultiplied) {
+    private PictureTile(Picture picture, boolean rgb) {
         this.narrow = picture instanceof YuvPicture yuv ? yuv : null;
         this.wide = picture instanceof Yuv16Picture yuv ? yuv : null;
         this.rgb = rgb;
-        this.premultiplied = premultiplied;
     }
 
     /**
@@ -62,18 +54,15 @@ final class PictureTile implements CodedFrame {
      *
      * @param picture a {@link YuvPicture}, {@link Yuv16Picture}, {@link RgbaPicture} or
      * {@link Rgba16Picture}
-     * @param premultiplied whether the color is premultiplied by the alpha
      * @return the frame
      * @throws MediaException.Unsupported.Feature if the input uses a feature that is not supported
      */
-    static PictureTile of(Picture picture, boolean premultiplied) throws MediaException.Unsupported.Feature {
+    static PictureTile of(Picture picture) throws MediaException.Unsupported.Feature {
         return switch (picture) {
-            case YuvPicture yuv -> new PictureTile(yuv, yuv.color().matrix() == MatrixCoefficients.IDENTITY,
-                    premultiplied);
-            case Yuv16Picture yuv -> new PictureTile(yuv, yuv.color().matrix() == MatrixCoefficients.IDENTITY,
-                    premultiplied);
-            case RgbaPicture rgba -> new PictureTile(planar(rgba), true, premultiplied);
-            case Rgba16Picture rgba -> new PictureTile(planar(rgba), true, premultiplied);
+            case YuvPicture yuv -> new PictureTile(yuv, yuv.color().matrix() == MatrixCoefficients.IDENTITY);
+            case Yuv16Picture yuv -> new PictureTile(yuv, yuv.color().matrix() == MatrixCoefficients.IDENTITY);
+            case RgbaPicture rgba -> new PictureTile(planar(rgba), true);
+            case Rgba16Picture rgba -> new PictureTile(planar(rgba), true);
             default -> throw new com.github.auties00.smalt.exception.MediaException.Unsupported.Feature(FORMAT,
                     "items decoding to "
                     + picture.getClass().getSimpleName());
@@ -204,11 +193,6 @@ final class PictureTile implements CodedFrame {
             return null;
         }
         return new AlphaView();
-    }
-
-    @Override
-    public boolean premultiplied() {
-        return premultiplied && alpha() != null;
     }
 
     @Override
