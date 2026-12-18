@@ -15,7 +15,7 @@ name: CI
 on:
   push:
     branches: [master]
-    paths-ignore: ['**/*.md', 'LICENSE', 'tools/docs/**']
+    paths-ignore: ['**/*.md', 'LICENSE']
   pull_request:
   workflow_dispatch:
 
