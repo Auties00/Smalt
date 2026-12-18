@@ -90,6 +90,14 @@ public final class CallOutput {
      * Whether the sink took bytes of the last call.
      */
     private boolean taken;
+    /**
+     * What the calls made since {@link #hold()} wrote, which {@link #finish} writes with its own, or {@code null}.
+     */
+    private List<Part> held;
+    /**
+     * The position of the writer when {@link #hold()} was called.
+     */
+    private long heldFrom;
 
     /**
      * Constructs the output of a writer. The sink is not called before {@link #start()} or {@link #begin()}.
@@ -185,7 +193,7 @@ public final class CallOutput {
             return;
         }
         try {
-            if (owed.isEmpty() && sinkPosition != position && sinkPosition >= 0) {
+            if (gathered == null && owed.isEmpty() && sinkPosition != position && sinkPosition >= 0) {
                 move(position);
             }
         } catch (InterruptedException _) {
@@ -321,7 +329,7 @@ public final class CallOutput {
             owed.getFirst().write(this);
             owed.removeFirst();
         }
-        if (sinkPosition != position) {
+        if (gathered == null && sinkPosition != position) {
             move(position);
         }
     }
@@ -361,11 +369,18 @@ public final class CallOutput {
             throws IOException, A, B, C, InterruptedException {
         ParallelBands.checkStop();
         if (unfinished == null) {
-            start();
-            settle();
-            var parts = new ArrayList<Part>();
-            gathered = parts;
-            unfinishedFrom = position;
+            List<Part> parts;
+            if (held != null) {
+                parts = held;
+                unfinishedFrom = heldFrom;
+                held = null;
+            } else {
+                start();
+                settle();
+                parts = new ArrayList<>();
+                gathered = parts;
+                unfinishedFrom = position;
+            }
             taken = false;
             var completed = false;
             try {
@@ -471,7 +486,46 @@ public final class CallOutput {
             this.started = started;
             owed.clear();
             unfinished = null;
+            gathered = null;
+            held = null;
+            depth = 0;
         };
+    }
+
+    /**
+     * Records the position of the output between two calls of its writer, as {@link #checkpoint()} does, and gathers
+     * what the next calls write in memory instead of writing it, until {@link #finish} writes it with its own bytes in
+     * one commit. A writer that drives this one through its last calls (a writer that encodes, whose flush makes the
+     * last packets) can so take all of them back: nothing of them reached the sink before that commit, which keeps
+     * the rules of {@link #finish}. Running the result puts the output back and ends the hold.
+     *
+     * <p>What earlier calls owe the sink is written first.
+     *
+     * @return puts the output back to this time and drops what the calls since wrote
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted; what is owed stays owed, and nothing is held
+     * @throws IllegalStateException if a call is running
+     */
+    public Runnable hold() throws IOException, InterruptedException {
+        if (depth == 0 && unfinished == null && gathered == null) {
+            ParallelBands.checkStop();
+            start();
+            settle();
+        }
+        var restore = checkpoint();
+        start();
+        held = new ArrayList<>();
+        heldFrom = position;
+        gathered = held;
+        return restore;
+    }
+
+    /**
+     * {@return whether an interrupted {@link #finish} keeps its place: the sink, which cannot seek, took a part of
+     * it, so only {@code finish}, which goes on, can follow}
+     */
+    public boolean finishing() {
+        return unfinished != null;
     }
 
     /**
@@ -480,6 +534,8 @@ public final class CallOutput {
     public void close() {
         owed.clear();
         unfinished = null;
+        gathered = null;
+        held = null;
     }
 
     private void uninterruptibly(Step step) throws IOException {

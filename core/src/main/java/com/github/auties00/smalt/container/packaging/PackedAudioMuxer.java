@@ -42,7 +42,8 @@ import java.util.Objects;
  */
 final class PackedAudioMuxer implements Muxer {
     static {
-        MuxerCheckpoints.register(PackedAudioMuxer.class, muxer -> ((PackedAudioMuxer) muxer).checkpoint()::run);
+        // a segment muxer of a package is never driven by a writer that holds its output
+        MuxerCheckpoints.register(PackedAudioMuxer.class, (muxer, hold) -> hold ? null : ((PackedAudioMuxer) muxer).checkpoint()::run);
     }
 
     /**

@@ -192,7 +192,7 @@ import java.util.zip.GZIPOutputStream;
  */
 public final class TsMuxer implements Muxer {
     static {
-        MuxerCheckpoints.register(TsMuxer.class, muxer -> ((TsMuxer) muxer).checkpoint()::run);
+        MuxerCheckpoints.register(TsMuxer.class, (muxer, hold) -> ((TsMuxer) muxer).checkpoint(hold));
     }
 
     /**
@@ -1578,15 +1578,13 @@ public final class TsMuxer implements Muxer {
      *
      * @return puts the muxer back to this time; the segments it wrote since are the caller's to take back
      */
-    private Runnable checkpoint() {
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
         var fields = undoFinish();
-        var position = output.checkpoint();
         var reference = this.reference;
-        return () -> {
+        return MuxerCheckpoints.of(() -> {
             fields.run();
-            position.run();
             this.reference = reference;
-        };
+        }, output, hold);
     }
 
     /**

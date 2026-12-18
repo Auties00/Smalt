@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.adts;
 
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.io.CallOutput;
@@ -40,6 +41,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class AdtsMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(AdtsMuxer.class, (muxer, hold) -> ((AdtsMuxer) muxer).checkpoint(hold));
+    }
+
     private final CallOutput output;
 
     /**
@@ -191,6 +196,32 @@ public final class AdtsMuxer implements Muxer {
         header.write(bytes, 0, length);
         output.write(bytes);
         output.write(packet.data());
+    }
+
+    /**
+     * Saves the whole state of the muxer and the position of its output between two calls, for a writer that takes
+     * its calls back (see {@link MuxerCheckpoints}).
+     *
+     * @param hold whether the output gathers what the next calls write until the muxer's finish
+     * @return the checkpoint
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
+        var track = this.track;
+        var header = this.header;
+        var config = this.config;
+        var id3 = this.id3;
+        var started = this.started;
+        var finished = this.finished;
+        return MuxerCheckpoints.of(() -> {
+            this.track = track;
+            this.header = header;
+            this.config = config;
+            this.id3 = id3;
+            this.started = started;
+            this.finished = finished;
+        }, output, hold);
     }
 
     /**

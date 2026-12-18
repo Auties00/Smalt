@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaDocType;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
@@ -645,6 +646,13 @@ public final class Containers {
      * @param raw the muxer writing the file
      */
     private record FormatMuxer(String name, Predicate<Codec> accepts, Muxer raw) implements Muxer {
+        static {
+            MuxerCheckpoints.register(FormatMuxer.class, (muxer, hold) -> {
+                var inner = ((FormatMuxer) muxer).raw;
+                return hold ? MuxerCheckpoints.hold(inner) : MuxerCheckpoints.checkpoint(inner);
+            });
+        }
+
         /**
          * Restricts a {@link RawMuxer} to the codecs of an elementary-stream format.
          *

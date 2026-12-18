@@ -403,6 +403,37 @@ final class Iec61937Writer {
     }
 
     /**
+     * Saves the whole state of the writer, the bursts and the group it builds included, for a muxer whose calls
+     * since may be taken back.
+     *
+     * @return puts the writer back to its state at this time
+     */
+    Runnable checkpoint() {
+        var out = Arrays.copyOf(this.out, outLength);
+        var payload = Arrays.copyOf(this.payload, groupLength);
+        var groupBlocks = this.groupBlocks;
+        var pendingCorrupt = this.pendingCorrupt;
+        var codedBytes = this.codedBytes;
+        var samples = this.samples;
+        return () -> {
+            if (this.out.length < out.length) {
+                this.out = new byte[out.length];
+            }
+            System.arraycopy(out, 0, this.out, 0, out.length);
+            this.outLength = out.length;
+            if (this.payload.length < payload.length) {
+                this.payload = new byte[payload.length];
+            }
+            System.arraycopy(payload, 0, this.payload, 0, payload.length);
+            this.groupLength = payload.length;
+            this.groupBlocks = groupBlocks;
+            this.pendingCorrupt = pendingCorrupt;
+            this.codedBytes = codedBytes;
+            this.samples = samples;
+        };
+    }
+
+    /**
      * Returns what takes {@link #flush()} back.
      *
      * @return puts back the state this writer has now

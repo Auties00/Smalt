@@ -43,7 +43,8 @@ import java.util.Objects;
  */
 final class WebmSegmentMuxer implements Muxer {
     static {
-        MuxerCheckpoints.register(WebmSegmentMuxer.class, muxer -> ((WebmSegmentMuxer) muxer).checkpoint()::run);
+        // a segment muxer of a package is never driven by a writer that holds its output
+        MuxerCheckpoints.register(WebmSegmentMuxer.class, (muxer, hold) -> hold ? null : ((WebmSegmentMuxer) muxer).checkpoint()::run);
     }
 
     /**

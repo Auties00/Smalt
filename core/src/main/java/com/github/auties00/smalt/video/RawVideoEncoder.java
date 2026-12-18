@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.ImageOps;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -37,6 +38,17 @@ import java.util.Optional;
  * Instances are not thread-safe.
  */
 public final class RawVideoEncoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(RawVideoEncoder.class, encoder -> {
+            var packets = ((RawVideoEncoder) encoder).packets;
+            var queued = new ArrayDeque<>(packets);
+            return () -> {
+                packets.clear();
+                packets.addAll(queued);
+            };
+        });
+    }
+
     private final RawVideoFormat format;
 
     private final int width;

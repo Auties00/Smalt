@@ -4,9 +4,13 @@ import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.Resampler;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.EncoderTail;
+import com.github.auties00.smalt.internal.codec.ResamplerStates;
 import com.github.auties00.smalt.internal.codec.WriterSupport;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
@@ -15,6 +19,7 @@ import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Objects;
 
 /**
@@ -46,6 +51,18 @@ import java.util.Objects;
  * mixing or resampling; otherwise they are converted to floats first. Integer, float and double
  * blocks may be mixed in one stream.
  *
+ * <p>A call that ends with {@link InterruptedException} has had no effect: the writer and the bytes its sink finally
+ * holds are as if it had not been made, so the same call may be made again, or another one, and the file is that of
+ * a run without the interrupt. A {@code write} encodes its block as its one step that answers an interrupt; once
+ * the block is encoded the call has its effect, and the packets that the muxer did not take before an interrupt
+ * are handed over first by the next call, which returns normally with the interrupt status set. {@link #finish()}
+ * saves the state of the resampler and the encoder before it flushes them and takes the flush back, with the packets
+ * it made, when it is interrupted before its output's commit, under the rules of the muxer's own
+ * {@link Muxer#finish()} (a sink that cannot seek and took a part of the file keeps it). An encoder of another
+ * provider, or a muxer of the caller's, offers no such state: their finish cannot be taken back once begun, so an
+ * interrupted {@code finish()} keeps its place, and only {@code finish()}, which goes on, or {@link #close()} can
+ * follow. A call that fails otherwise leaves the writer usable only for {@link #close()}.
+ *
  * <p>Instances are not thread-safe.
  */
 public final class AudioWriter implements AutoCloseable {
@@ -75,6 +92,12 @@ public final class AudioWriter implements AutoCloseable {
      * The resampler from the input to the coded rate, or {@code null} when they are equal.
      */
     private final Resampler resampler;
+
+    /**
+     * The state of {@link #resampler} before the running call, which an interrupted call puts back, or {@code null}
+     * when there is no resampler.
+     */
+    private final Resampler resamplerSaved;
 
     /**
      * Whether the mixer runs before the resampler, so the resampler filters the fewer channels.
@@ -120,6 +143,21 @@ public final class AudioWriter implements AutoCloseable {
     private boolean failed;
 
     /**
+     * A packet taken from the encoder that the muxer has not taken yet, or {@code null}.
+     */
+    private Packet owed;
+
+    /**
+     * Whether the encoder may still queue packets of encoded samples that the muxer has not taken.
+     */
+    private boolean polling;
+
+    /**
+     * The finish that cannot be taken back, after it was interrupted, or {@code null}.
+     */
+    private Finishing finishing;
+
+    /**
      * Constructs a writer and declares its track.
      *
      * @param muxer the muxer, owned by the writer, to which nothing was written
@@ -138,6 +176,8 @@ public final class AudioWriter implements AutoCloseable {
         this.mixFirst = codedLayout.channels() <= layout.channels();
         this.resampler = encoder.sampleRate() == sampleRate ? null : new Resampler(sampleRate, encoder.sampleRate(),
                 mixFirst ? codedLayout.channels() : layout.channels(), Resampler.Quality.STANDARD);
+        this.resamplerSaved = resampler == null ? null : new Resampler(resampler.inputRate(), resampler.outputRate(),
+                resampler.channels(), Resampler.Quality.STANDARD);
         this.track = EncoderTail.track(encoder, TRACK_ID).language(options.language().orElse(null)).build();
         this.tail = new EncoderTail(TRACK_ID);
         WriterSupport.requireTags(muxer, options.tags());
@@ -333,21 +373,23 @@ public final class AudioWriter implements AutoCloseable {
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
+        settleOrFail();
         try {
             if (mixer == null && resampler == null) {
                 if (input.frames() > 0) {
                     encoder.encode(input);
-                    writePackets();
                     encodedFrames += input.frames();
                 }
             } else {
                 encodeFloats(input.planes(), input.frames());
             }
-            framesWritten += input.frames();
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
+        written(input.frames());
     }
 
     /**
@@ -370,11 +412,11 @@ public final class AudioWriter implements AutoCloseable {
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
+        settleOrFail();
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsIntegerInput()) {
                 encoder.encode(input);
-                writePackets();
                 encodedFrames += frames;
             } else {
                 var scale = (float) Math.scalb(1.0, 1 - input.bitsPerSample());
@@ -388,11 +430,13 @@ public final class AudioWriter implements AutoCloseable {
                 }
                 encodeFloats(target, frames);
             }
-            framesWritten += frames;
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
+        written(input.frames());
     }
 
     /**
@@ -414,11 +458,11 @@ public final class AudioWriter implements AutoCloseable {
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(input, "input");
         check(input.layout(), input.sampleRate());
+        settleOrFail();
         try {
             var frames = input.frames();
             if (mixer == null && resampler == null && encoder.supportsDoubleInput()) {
                 encoder.encode(input);
-                writePackets();
                 encodedFrames += frames;
             } else {
                 var target = convertedPlanes(frames);
@@ -431,11 +475,13 @@ public final class AudioWriter implements AutoCloseable {
                 }
                 encodeFloats(target, frames);
             }
-            framesWritten += frames;
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
+        written(input.frames());
     }
 
     /**
@@ -447,7 +493,7 @@ public final class AudioWriter implements AutoCloseable {
      * @throws IllegalStateException if the writer is finished or failed
      */
     private void check(ChannelLayout blockLayout, int blockRate) {
-        requireOpen();
+        requireOpen(false);
         if (blockRate != sampleRate || !blockLayout.equals(layout)) {
             throw new IllegalArgumentException("block of " + blockRate + " Hz " + blockLayout + " does not match the "
                     + "input format, " + sampleRate + " Hz " + layout);
@@ -459,12 +505,78 @@ public final class AudioWriter implements AutoCloseable {
      *
      * @throws IllegalStateException if the writer is finished or failed
      */
-    private void requireOpen() {
+    private void requireOpen(boolean finish) {
         if (finished) {
             throw new IllegalStateException("the writer is finished");
         }
         if (failed) {
             throw new IllegalStateException("an earlier call failed; the output is incomplete");
+        }
+        if (finishing != null && !finish) {
+            throw new IllegalStateException("finish() was interrupted after the encoder or the muxer began a finish"
+                    + " that cannot be taken back: only finish(), which goes on, or close() can follow");
+        }
+    }
+
+    /**
+     * Ends a call whose input the encoder took: counts the input and hands the packets it completed to the muxer.
+     * What the muxer did not take before an interrupt is owed to the next call, and this one returns with the
+     * interrupt status set.
+     *
+     * @param frames the number of input samples per channel of the call
+     */
+    private void written(int frames) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded {
+        framesWritten += frames;
+        polling = true;
+        try {
+            settle();
+        } catch (InterruptedException _) {
+            Uninterruptible.restore(true);
+        } catch (Throwable exception) {
+            failed = true;
+            throw exception;
+        }
+    }
+
+    /**
+     * Hands over what earlier calls owe the muxer, failing the writer on an error other than an interrupt.
+     *
+     * @throws InterruptedException if the thread is interrupted; what is owed stays owed
+     */
+    private void settleOrFail() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            settle();
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            failed = true;
+            throw exception;
+        }
+    }
+
+    /**
+     * Hands over, in order, the packet taken from the encoder and the packets the encoder still queues, each taken
+     * by the muxer whole or not at all.
+     *
+     * @throws InterruptedException if the thread is interrupted; what is left stays owed
+     */
+    private void settle() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        if (owed != null) {
+            WriterSupport.writePacket(muxer, owed);
+            owed = null;
+        }
+        if (polling) {
+            for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                owed = tail.hold(packet);
+                if (owed != null) {
+                    WriterSupport.writePacket(muxer, owed);
+                    owed = null;
+                }
+            }
+            polling = false;
         }
     }
 
@@ -484,13 +596,22 @@ public final class AudioWriter implements AutoCloseable {
         if (resampler != null) {
             var capacity = resampler.maxOutputFrames(count);
             resampled = grow(resampled, current.length, capacity);
+            ResamplerStates.copy(resamplerSaved, resampler);
             count = resampler.process(current, count, resampled, 0);
             current = resampled;
         }
         if (mixer != null && !mixFirst) {
             current = mix(current, count);
         }
-        encode(current, count);
+        try {
+            encode(current, count);
+        } catch (InterruptedException exception) {
+            // the encoder did not take the block: the call has no effect
+            if (resampler != null) {
+                ResamplerStates.copy(resampler, resamplerSaved);
+            }
+            throw exception;
+        }
     }
 
     /**
@@ -504,6 +625,18 @@ public final class AudioWriter implements AutoCloseable {
         mixed = grow(mixed, encoder.layout().channels(), frames);
         mixer.process(planes, mixed, frames);
         return mixed;
+    }
+
+    /**
+     * Writes a packet the tail released, if any.
+     *
+     * @param packet the packet, or {@code null}
+     */
+    private void write(Packet packet) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        if (packet != null) {
+            WriterSupport.writePacket(muxer, packet);
+        }
     }
 
     /**
@@ -523,30 +656,7 @@ public final class AudioWriter implements AutoCloseable {
             block.setFrames(frames);
         }
         encoder.encode(block);
-        writePackets();
         encodedFrames += frames;
-    }
-
-    /**
-     * Writes the packets the encoder completed, one behind.
-     */
-    private void writePackets() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
-        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
-            write(tail.hold(packet));
-        }
-    }
-
-    /**
-     * Writes a packet to the muxer.
-     *
-     * @param packet the packet, or {@code null} for none
-     */
-    private void write(Packet packet) throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
-        if (packet != null) {
-            WriterSupport.writePacket(muxer, packet);
-        }
     }
 
     /**
@@ -589,30 +699,34 @@ public final class AudioWriter implements AutoCloseable {
      * store the change
      * @throws MediaException.LimitExceeded if packet data the muxer reads exceeds the default limits
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; the call has had no effect then, or, for an encoder
+     * or a muxer whose finish cannot be taken back, goes on when it is made again
      */
     public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
-        requireOpen();
+        requireOpen(true);
         try {
-            if (resampler != null) {
-                resampled = grow(resampled, resampler.channels(), resampler.maxOutputFrames(0));
-                var count = resampler.flush(resampled, 0);
-                var current = resampled;
-                if (mixer != null && !mixFirst) {
-                    current = mix(current, count);
+            if (finishing == null) {
+                settle();
+                var saved = EncoderCheckpoints.checkpoint(encoder);
+                if (saved != null) {
+                    MuxerCheckpoints.Checkpoint held;
+                    try {
+                        held = MuxerCheckpoints.hold(muxer);
+                    } catch (Throwable exception) {
+                        saved.release();
+                        throw exception;
+                    }
+                    if (held != null) {
+                        finishWhole(saved, held);
+                        return;
+                    }
                 }
-                encode(current, count);
+                finishing = new Finishing(saved, saved == null ? null : undoFlush());
             }
-            encoder.finish();
-            writePackets();
-            write(tail.finish(encodedFrames + encoder.delay()));
-            var config = encoder.codecConfig().orElse(null);
-            if (config != null) {
-                WriterSupport.updateCodecConfig(muxer, TRACK_ID, config);
-            }
-            WriterSupport.finish(muxer);
-            finished = true;
+            finishInSteps();
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
@@ -620,15 +734,225 @@ public final class AudioWriter implements AutoCloseable {
     }
 
     /**
-     * Releases the encoder and the muxer; the sink is not closed, and an unfinished file is left
-     * incomplete.
+     * Finishes with the state of the resampler, the encoder and the tail saved and the muxer's output held, so that
+     * an interrupt before the commit of the output takes the whole call back.
+     *
+     * @param saved the state of the encoder
+     * @param held the state of the muxer, whose output gathers what the calls write
      */
+    private void finishWhole(EncoderCheckpoints.Checkpoint saved, MuxerCheckpoints.Checkpoint held)
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
+        var undo = undoFlush();
+        try {
+            flushResampler();
+            encoder.finish();
+            for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                write(tail.hold(packet));
+            }
+            write(tail.finish(encodedFrames + encoder.delay()));
+            configure();
+            WriterSupport.finish(muxer);
+        } catch (InterruptedException exception) {
+            if (held.kept()) {
+                // the sink, which cannot seek, took a part of the file: only the muxer's finish is left
+                saved.release();
+                finishing = new Finishing(null, null);
+                finishing.resampled = true;
+                finishing.finished = true;
+                finishing.drained = true;
+                finishing.configured = true;
+            } else {
+                held.restore();
+                saved.restore();
+                undo.run();
+            }
+            throw exception;
+        } catch (Throwable exception) {
+            saved.release();
+            throw exception;
+        }
+        held.release();
+        saved.release();
+        finished = true;
+    }
+
+    /**
+     * Saves the state of the writer that a flush changes: the resampler, the tail and the count of encoded samples.
+     *
+     * @return puts that state back
+     */
+    private Runnable undoFlush() {
+        if (resampler != null) {
+            ResamplerStates.copy(resamplerSaved, resampler);
+        }
+        var tailState = tail.undo();
+        var encoded = encodedFrames;
+        return () -> {
+            if (resampler != null) {
+                ResamplerStates.copy(resampler, resamplerSaved);
+            }
+            tailState.run();
+            encodedFrames = encoded;
+        };
+    }
+
+    /**
+     * Finishes, or goes on with a finish that cannot be taken back: the encoder's finish is resumable, and every
+     * packet, the configuration and the muxer's finish are each taken whole or not at all. While the muxer took
+     * nothing of the flush, an interrupt takes the call back when the encoder has a checkpoint.
+     */
+    private void finishInSteps() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            if (!finishing.resampled) {
+                if (resampler != null) {
+                    ResamplerStates.copy(resamplerSaved, resampler);
+                    try {
+                        flushResampler();
+                    } catch (InterruptedException exception) {
+                        ResamplerStates.copy(resampler, resamplerSaved);
+                        throw exception;
+                    }
+                }
+                finishing.resampled = true;
+            }
+            if (!finishing.finished) {
+                encoder.finish();
+                finishing.finished = true;
+            }
+            if (!finishing.drained) {
+                for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                    var ready = tail.hold(packet);
+                    if (ready != null) {
+                        finishing.packets.add(ready);
+                    }
+                }
+                var last = tail.finish(encodedFrames + encoder.delay());
+                if (last != null) {
+                    finishing.packets.add(last);
+                }
+                finishing.drained = true;
+            }
+            while (!finishing.packets.isEmpty()) {
+                WriterSupport.writePacket(muxer, finishing.packets.getFirst());
+                finishing.packets.removeFirst();
+                finishing.commit();
+            }
+            if (!finishing.configured) {
+                configure();
+                finishing.configured = true;
+            }
+            // an interrupted finish of the muxer may keep a part of the file in a sink that cannot seek
+            finishing.commit();
+            WriterSupport.finish(muxer);
+        } catch (InterruptedException exception) {
+            if (finishing.saved != null) {
+                // the muxer took nothing of the flush: the call is taken back
+                finishing.saved.restore();
+                finishing.undo.run();
+                finishing = null;
+            }
+            throw exception;
+        }
+        finishing = null;
+        finished = true;
+    }
+
+    /**
+     * Encodes what the resampler still holds.
+     */
+    private void flushResampler() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        if (resampler == null) {
+            return;
+        }
+        resampled = grow(resampled, resampler.channels(), resampler.maxOutputFrames(0));
+        var count = resampler.flush(resampled, 0);
+        var current = resampled;
+        if (mixer != null && !mixFirst) {
+            current = mix(current, count);
+        }
+        encode(current, count);
+    }
+
+    /**
+     * Replaces the declared codec configuration with one the encoder completes at the end of the stream.
+     */
+    private void configure() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        var config = encoder.codecConfig().orElse(null);
+        if (config != null) {
+            WriterSupport.updateCodecConfig(muxer, TRACK_ID, config);
+        }
+    }
+
     @Override
     public void close() {
         try {
             encoder.close();
         } finally {
             muxer.close();
+        }
+    }
+
+    /**
+     * A finish that cannot be taken back, kept across its interrupted calls.
+     */
+    private static final class Finishing {
+        /**
+         * The packets of the flush that the muxer has not taken, in order.
+         */
+        private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+        /**
+         * The state of the encoder before the flush, while the muxer took nothing of it, or {@code null}.
+         */
+        private EncoderCheckpoints.Checkpoint saved;
+
+        /**
+         * Puts the writer's own state back to that before the flush, with {@link #saved}.
+         */
+        private final Runnable undo;
+
+        /**
+         * Whether the resampler's last samples were encoded.
+         */
+        private boolean resampled;
+
+        /**
+         * Whether the encoder's finish completed.
+         */
+        private boolean finished;
+
+        /**
+         * Whether every packet of the encoder was taken from it.
+         */
+        private boolean drained;
+
+        /**
+         * Whether the muxer took the configuration of the drained encoder.
+         */
+        private boolean configured;
+
+        /**
+         * Starts a finish.
+         *
+         * @param saved the state of the encoder before the flush, or {@code null} if it has none
+         * @param undo puts the writer's own state back, or {@code null} without {@code saved}
+         */
+        private Finishing(EncoderCheckpoints.Checkpoint saved, Runnable undo) {
+            this.saved = saved;
+            this.undo = undo;
+        }
+
+        /**
+         * Lets go of the encoder's state once the muxer may have taken a part of the flush.
+         */
+        private void commit() {
+            if (saved != null) {
+                saved.release();
+                saved = null;
+            }
         }
     }
 }

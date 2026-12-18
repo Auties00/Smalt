@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
@@ -49,6 +50,10 @@ import java.util.Optional;
  * <p>Instances are not thread-safe.
  */
 public final class PcmEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(PcmEncoder.class, encoder -> ((PcmEncoder) encoder).checkpoint());
+    }
+
     /**
      * The scale applied to 8-bit integers.
      */
@@ -631,6 +636,43 @@ public final class PcmEncoder implements AudioEncoder {
         if (pendingFrames > 0) {
             emit(Arrays.copyOf(pending, pendingFrames * frameBytes));
         }
+    }
+
+    /**
+     * Saves the whole state of the encoder between two calls, for a writer that takes its finish back (see
+     * {@link EncoderCheckpoints}).
+     *
+     * @return the checkpoint
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var pending = this.pending == null ? null : this.pending.clone();
+        var pendingFrames = this.pendingFrames;
+        var emitted = this.emitted;
+        var queued = new ArrayDeque<>(packets);
+        var random = this.random == null ? null : this.random.clone();
+        var previousUniform = this.previousUniform == null ? null : this.previousUniform.clone();
+        var savedErrors = errors == null ? null : new double[errors.length][];
+        for (var channel = 0; savedErrors != null && channel < savedErrors.length; channel++) {
+            savedErrors[channel] = errors[channel].clone();
+        }
+        return () -> {
+            this.pending = pending;
+            this.pendingFrames = pendingFrames;
+            this.emitted = emitted;
+            packets.clear();
+            packets.addAll(queued);
+            if (random != null) {
+                System.arraycopy(random, 0, this.random, 0, random.length);
+            }
+            if (previousUniform != null) {
+                System.arraycopy(previousUniform, 0, this.previousUniform, 0, previousUniform.length);
+            }
+            if (savedErrors != null) {
+                for (var channel = 0; channel < savedErrors.length; channel++) {
+                    System.arraycopy(savedErrors[channel], 0, this.errors[channel], 0, savedErrors[channel].length);
+                }
+            }
+        };
     }
 
     /**

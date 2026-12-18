@@ -2,10 +2,13 @@ package com.github.auties00.smalt.video;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.WriterSupport;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -14,6 +17,7 @@ import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -41,6 +45,19 @@ import java.util.Optional;
  *     writer.finish();
  * }
  * }
+ *
+ * <p>A call that ends with {@link InterruptedException} has had no effect: the writer and the bytes its sink finally
+ * holds are as if it had not been made, so the same call may be made again, or another one, and the file is that of
+ * a run without the interrupt. A {@code write} encodes its picture as its one step that answers an interrupt; once
+ * the picture is encoded the call has its effect, and the packets that the muxer did not take before an interrupt
+ * are handed over first by the next call, which returns normally with the interrupt status set. {@link #finish()}
+ * saves the state of the encoder before it flushes it and takes the flush back, with the packets the flush made,
+ * when it is interrupted before its output's commit, under the rules of the muxer's own
+ * {@link com.github.auties00.smalt.container.Muxer#finish()} (a sink that cannot seek and took a part of the file
+ * keeps it). An encoder of another provider, or a muxer of the caller's, offers no such state: their finish cannot be
+ * taken back once begun, so an interrupted {@code finish()} keeps its place, and only {@code finish()}, which goes
+ * on, or {@link #close()} can follow. A call that fails otherwise leaves the writer usable only for
+ * {@link #close()}.
  *
  * <p>Instances are not thread-safe.
  */
@@ -153,6 +170,32 @@ public final class VideoWriter implements AutoCloseable {
     private boolean failed;
 
     /**
+     * Whether the muxer has not taken the declared track yet: the first picture was encoded, and its call was
+     * interrupted before the muxer took it.
+     */
+    private boolean trackOwed;
+
+    /**
+     * Whether the muxer has not taken the tags of the options yet.
+     */
+    private boolean tagsOwed;
+
+    /**
+     * A packet taken from the encoder that the muxer has not taken yet, or {@code null}.
+     */
+    private Packet owed;
+
+    /**
+     * Whether the encoder may still queue packets of an encoded picture that the muxer has not taken.
+     */
+    private boolean polling;
+
+    /**
+     * The finish that cannot be taken back, after it was interrupted, or {@code null}.
+     */
+    private Finishing finishing;
+
+    /**
      * Constructs a writer, creating the encoder and declaring the track when the size is known.
      *
      * @param muxer the muxer, owned by the writer, to which nothing was written
@@ -172,6 +215,7 @@ public final class VideoWriter implements AutoCloseable {
         WriterSupport.requireTags(muxer, options.tags());
         if (options.width().isPresent()) {
             start(options.width().getAsInt(), options.height().getAsInt());
+            settle();
         }
     }
 
@@ -284,8 +328,7 @@ public final class VideoWriter implements AutoCloseable {
      * @param width the coded width
      * @param height the coded height
      */
-    private void start(int width, int height) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private void start(int width, int height) throws MediaException.Unsupported, MediaException.LimitExceeded {
         var rate = options.frameRate();
         var bitrate = options.bitrate().orElseGet(() -> Math.clamp(
                 Math.round(DEFAULT_BITS_PER_PIXEL * width * height * rate.toDouble()),
@@ -315,11 +358,8 @@ public final class VideoWriter implements AutoCloseable {
                     .language(options.language().orElse(null))
                     .alpha(options.alpha() && !VideoEncoders.encodesAlphaInBand(codec))
                     .build();
-            WriterSupport.addTrack(muxer, declared);
-            WriterSupport.writeTags(muxer, options.tags());
             if (keyframePending) {
                 created.requestKeyframe();
-                keyframePending = false;
             }
             if (!trackTimeBase.reduce().equals(created.timeBase().reduce())) {
                 step = Math.max(1, interval.rescale(1, created.timeBase()));
@@ -329,6 +369,8 @@ public final class VideoWriter implements AutoCloseable {
             timeBase = trackTimeBase;
             track = declared;
             encoder = created;
+            trackOwed = true;
+            tagsOwed = !options.tags().isEmpty();
         } catch (Throwable exception) {
             created.close();
             throw exception;
@@ -386,10 +428,10 @@ public final class VideoWriter implements AutoCloseable {
             MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         requireOpen();
-        prepare(picture);
+        var fresh = prepare(picture);
         var pts = anchor + interval.rescale(run, timeBase);
         var frameEnd = anchor + interval.rescale(run + 1, timeBase);
-        encode(picture, pts, frameEnd);
+        encode(picture, pts, frameEnd, fresh);
         run++;
     }
 
@@ -418,12 +460,11 @@ public final class VideoWriter implements AutoCloseable {
         Objects.requireNonNull(picture, "picture");
         requireOpen();
         nonNegative(micros);
-        prepare(picture);
+        var fresh = prepare(picture);
         var pts = Rational.MICROSECONDS.rescale(micros, timeBase);
-        requireAfterPrevious(pts, micros);
+        requireAfterPrevious(pts, micros, fresh);
+        encode(picture, pts, pts + interval.rescale(1, timeBase), fresh);
         anchor = pts;
-        run = 0;
-        encode(picture, pts, pts + interval.rescale(1, timeBase));
         run = 1;
     }
 
@@ -456,12 +497,12 @@ public final class VideoWriter implements AutoCloseable {
         if (durationMicros <= 0) {
             throw new IllegalArgumentException("frame duration " + durationMicros + " is not positive");
         }
-        prepare(picture);
+        var fresh = prepare(picture);
         var pts = Rational.MICROSECONDS.rescale(micros, timeBase);
-        requireAfterPrevious(pts, micros);
+        requireAfterPrevious(pts, micros, fresh);
         var frameEnd = Math.max(pts + 1,
                 Rational.MICROSECONDS.rescale(Math.addExact(micros, durationMicros), timeBase));
-        encode(picture, pts, frameEnd);
+        encode(picture, pts, frameEnd, fresh);
         anchor = frameEnd;
         run = 0;
     }
@@ -479,7 +520,7 @@ public final class VideoWriter implements AutoCloseable {
      * @see VideoEncoder#requestKeyframe()
      */
     public void requestKeyframe() throws MediaException.Unsupported {
-        requireOpen();
+        requireOpen(false);
         if (encoder == null) {
             keyframePending = true;
         } else {
@@ -493,11 +534,26 @@ public final class VideoWriter implements AutoCloseable {
      * @throws IllegalStateException if the writer is finished or failed
      */
     private void requireOpen() {
+        requireOpen(false);
+    }
+
+    /**
+     * Rejects a call once the writer is finished or failed, or, but for {@code finish}, once a finish that cannot
+     * be taken back was interrupted.
+     *
+     * @param finish whether the call is {@link #finish()}
+     * @throws IllegalStateException if the writer is finished or failed, or the call cannot follow
+     */
+    private void requireOpen(boolean finish) {
         if (finished) {
             throw new IllegalStateException("the writer is finished");
         }
         if (failed) {
             throw new IllegalStateException("an earlier call failed; the output is incomplete");
+        }
+        if (finishing != null && !finish) {
+            throw new IllegalStateException("finish() was interrupted after the encoder or the muxer began a finish"
+                    + " that cannot be taken back: only finish(), which goes on, or close() can follow");
         }
     }
 
@@ -518,6 +574,7 @@ public final class VideoWriter implements AutoCloseable {
      * picture's size.
      *
      * @param picture the next picture
+     * @return whether this call created the encoder
      * @throws IllegalArgumentException if the picture size differs from the coded size
      * @throws IOException if writing the sink fails
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
@@ -525,15 +582,35 @@ public final class VideoWriter implements AutoCloseable {
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted
      */
-    private void prepare(Picture picture) throws IOException, MediaException.Unsupported,
+    private boolean prepare(Picture picture) throws IOException, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
-        if (encoder == null) {
-            start(picture.width(), picture.height());
+        settleOrFail();
+        if (encoder != null) {
+            if (picture.width() != encoder.width() || picture.height() != encoder.height()) {
+                throw new IllegalArgumentException("picture of " + picture.width() + "x" + picture.height()
+                        + " does not match the coded size " + encoder.width() + "x" + encoder.height());
+            }
+            return false;
         }
-        if (picture.width() != encoder.width() || picture.height() != encoder.height()) {
-            throw new IllegalArgumentException("picture of " + picture.width() + "x" + picture.height()
-                    + " does not match the coded size " + encoder.width() + "x" + encoder.height());
-        }
+        start(picture.width(), picture.height());
+        return true;
+    }
+
+    /**
+     * Puts the writer back to its state before {@link #start(int, int)}, when the call that created the encoder
+     * ends without its effect.
+     */
+    private void unstart() {
+        var created = encoder;
+        encoder = null;
+        track = null;
+        timeBase = null;
+        step = 0;
+        starts = null;
+        ends = null;
+        trackOwed = false;
+        tagsOwed = false;
+        created.close();
     }
 
     /**
@@ -543,8 +620,11 @@ public final class VideoWriter implements AutoCloseable {
      * @param micros the requested time, for the message
      * @throws IllegalArgumentException if the timestamp is not after the previous frame's
      */
-    private void requireAfterPrevious(long pts, long micros) {
+    private void requireAfterPrevious(long pts, long micros, boolean fresh) {
         if (pts <= lastPts) {
+            if (fresh) {
+                unstart();
+            }
             throw new IllegalArgumentException("presentation time " + micros + " us is not after the previous frame "
                     + "in the track time base " + timeBase);
         }
@@ -556,45 +636,114 @@ public final class VideoWriter implements AutoCloseable {
      * @param picture the picture to encode
      * @param pts the presentation timestamp in track time base units
      * @param frameEnd the end of the frame in track time base units, after {@code pts}
+     * @param fresh whether the call created the encoder, which it closes again when the encoder does not take the
+     *     picture
      */
-    private void encode(Picture picture, long pts, long frameEnd) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private void encode(Picture picture, long pts, long frameEnd, boolean fresh) throws IOException,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
+        var frame = framesFed;
         try {
             if (step == 0) {
                 encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
             } else {
-                var frame = framesFed++;
-                starts[(int) (frame % TIMING_WINDOW)] = pts;
-                ends[(int) (frame % TIMING_WINDOW)] = frameEnd;
                 encoder.encode(new VideoFrame(picture, frame * step, step, false));
             }
-            writePackets();
+        } catch (InterruptedException exception) {
+            // the encoder did not take the picture
+            if (fresh) {
+                unstart();
+            }
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
         }
+        if (step != 0) {
+            starts[(int) (frame % TIMING_WINDOW)] = pts;
+            ends[(int) (frame % TIMING_WINDOW)] = frameEnd;
+            framesFed++;
+        }
+        if (fresh) {
+            keyframePending = false;
+        }
         lastPts = pts;
         end = frameEnd;
         framesWritten++;
-    }
-
-    /**
-     * Writes the packets the encoder completed to the track.
-     */
-    private void writePackets() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-            MediaException.CapacityExceeded, InterruptedException {
-        for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
-            writePacket(packet);
+        polling = true;
+        try {
+            settle();
+        } catch (InterruptedException _) {
+            // the call has its effect: the next call hands over what the muxer did not take
+            Uninterruptible.restore(true);
+        } catch (Throwable exception) {
+            failed = true;
+            throw exception;
         }
     }
 
     /**
-     * Writes an encoder packet to the track.
+     * Hands over what earlier calls owe the muxer, failing the writer on an error other than an interrupt.
      *
-     * @param packet a packet the encoder produced
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot store the track
+     * @throws MediaException.LimitExceeded if a size exceeds the muxer's limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted; what is owed stays owed
      */
-    private void writePacket(Packet packet) throws IOException, MediaException.Unsupported,
-            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+    private void settleOrFail() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            settle();
+        } catch (InterruptedException exception) {
+            throw exception;
+        } catch (Throwable exception) {
+            failed = true;
+            throw exception;
+        }
+    }
+
+    /**
+     * Hands over, in order, what the muxer has not taken yet: the track, the tags, the packet taken from the encoder
+     * and the packets the encoder still queues. Each of them is taken whole or not at all.
+     *
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot store the track
+     * @throws MediaException.LimitExceeded if a size exceeds the muxer's limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted; what is left stays owed
+     */
+    private void settle() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        if (trackOwed) {
+            WriterSupport.addTrack(muxer, track);
+            trackOwed = false;
+        }
+        if (tagsOwed) {
+            WriterSupport.writeTags(muxer, options.tags());
+            tagsOwed = false;
+        }
+        if (owed != null) {
+            WriterSupport.writePacket(muxer, owed);
+            owed = null;
+        }
+        if (polling) {
+            for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                owed = muxed(packet);
+                WriterSupport.writePacket(muxer, owed);
+                owed = null;
+            }
+            polling = false;
+        }
+    }
+
+    /**
+     * Gives a packet of the encoder the timing and the track of the file.
+     *
+     * @param packet a packet of the encoder
+     * @return the packet the muxer takes
+     */
+    private Packet muxed(Packet packet) {
         if (step != 0) {
             var pts = restamp(packet.pts());
             var duration = packet.duration();
@@ -606,7 +755,7 @@ public final class VideoWriter implements AutoCloseable {
             }
             packet = packet.withTiming(pts, restamp(packet.dts()), duration);
         }
-        WriterSupport.writePacket(muxer, packet.withTrackId(TRACK_ID));
+        return packet.withTrackId(TRACK_ID);
     }
 
     /**
@@ -666,23 +815,37 @@ public final class VideoWriter implements AutoCloseable {
      * store the change
      * @throws MediaException.LimitExceeded if packet data the muxer reads exceeds the default limits
      * @throws MediaException.CapacityExceeded if the completed file exceeds what the container can represent
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; the call has had no effect then, or, for an encoder
+     * or a muxer whose finish cannot be taken back, goes on when it is made again
      */
     public void finish() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
-        requireOpen();
+        requireOpen(true);
         if (encoder == null) {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");
         }
         try {
-            encoder.finish();
-            writePackets();
-            var config = encoder.codecConfig();
-            if (config.isPresent() && !Arrays.equals(config.get(), track.codecConfig().orElse(null))) {
-                WriterSupport.updateCodecConfig(muxer, TRACK_ID, config.get());
+            if (finishing == null) {
+                settle();
+                var saved = EncoderCheckpoints.checkpoint(encoder);
+                if (saved != null) {
+                    MuxerCheckpoints.Checkpoint held;
+                    try {
+                        held = MuxerCheckpoints.hold(muxer);
+                    } catch (Throwable exception) {
+                        saved.release();
+                        throw exception;
+                    }
+                    if (held != null) {
+                        finishWhole(saved, held);
+                        return;
+                    }
+                }
+                finishing = new Finishing(saved);
             }
-            WriterSupport.finish(muxer);
-            finished = true;
+            finishInSteps();
+        } catch (InterruptedException exception) {
+            throw exception;
         } catch (Throwable exception) {
             failed = true;
             throw exception;
@@ -690,9 +853,91 @@ public final class VideoWriter implements AutoCloseable {
     }
 
     /**
-     * Releases the encoder and the muxer; the sink is not closed, and an unfinished file is left
-     * incomplete.
+     * Finishes with the encoder's state saved and the muxer's output held, so that an interrupt before the commit of
+     * the output takes the whole call back.
+     *
+     * @param saved the state of the encoder
+     * @param held the state of the muxer, whose output gathers what the calls write
      */
+    private void finishWhole(EncoderCheckpoints.Checkpoint saved, MuxerCheckpoints.Checkpoint held)
+            throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
+        try {
+            encoder.finish();
+            for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                WriterSupport.writePacket(muxer, muxed(packet));
+            }
+            configure();
+            WriterSupport.finish(muxer);
+        } catch (InterruptedException exception) {
+            if (held.kept()) {
+                // the sink, which cannot seek, took a part of the file: only the muxer's finish is left
+                saved.release();
+                finishing = new Finishing(null);
+                finishing.flushed = true;
+                finishing.configured = true;
+            } else {
+                held.restore();
+                saved.restore();
+            }
+            throw exception;
+        } catch (Throwable exception) {
+            saved.release();
+            throw exception;
+        }
+        held.release();
+        saved.release();
+        finished = true;
+    }
+
+    /**
+     * Finishes, or goes on with a finish that cannot be taken back: the encoder's finish is resumable, and every
+     * packet, the configuration and the muxer's finish are each taken whole or not at all.
+     */
+    private void finishInSteps() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        try {
+            if (!finishing.flushed) {
+                encoder.finish();
+                for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
+                    finishing.packets.add(muxed(packet));
+                }
+                finishing.flushed = true;
+            }
+            while (!finishing.packets.isEmpty()) {
+                WriterSupport.writePacket(muxer, finishing.packets.getFirst());
+                finishing.packets.removeFirst();
+                finishing.commit();
+            }
+            if (!finishing.configured) {
+                configure();
+                finishing.configured = true;
+            }
+            // an interrupted finish of the muxer may keep a part of the file in a sink that cannot seek
+            finishing.commit();
+            WriterSupport.finish(muxer);
+        } catch (InterruptedException exception) {
+            if (finishing.saved != null) {
+                // the muxer took nothing of the flush: the call is taken back
+                finishing.saved.restore();
+                finishing = null;
+            }
+            throw exception;
+        }
+        finishing = null;
+        finished = true;
+    }
+
+    /**
+     * Replaces the declared codec configuration with the one the drained encoder reports, if it differs.
+     */
+    private void configure() throws IOException, MediaException.CapacityExceeded, InterruptedException {
+        var config = encoder.codecConfig();
+        if (config.isPresent() && !Arrays.equals(config.get(), track.codecConfig().orElse(null))) {
+            WriterSupport.updateCodecConfig(muxer, TRACK_ID, config.get());
+        }
+    }
+
     @Override
     public void close() {
         try {
@@ -701,6 +946,50 @@ public final class VideoWriter implements AutoCloseable {
             }
         } finally {
             muxer.close();
+        }
+    }
+
+    /**
+     * A finish that cannot be taken back, kept across its interrupted calls.
+     */
+    private static final class Finishing {
+        /**
+         * The packets of the flush that the muxer has not taken, in order.
+         */
+        private final ArrayDeque<Packet> packets = new ArrayDeque<>();
+
+        /**
+         * The state of the encoder before the flush, while the muxer took nothing of it, or {@code null}.
+         */
+        private EncoderCheckpoints.Checkpoint saved;
+
+        /**
+         * Whether the encoder is drained.
+         */
+        private boolean flushed;
+
+        /**
+         * Whether the muxer took the configuration of the drained encoder.
+         */
+        private boolean configured;
+
+        /**
+         * Starts a finish.
+         *
+         * @param saved the state of the encoder before the flush, or {@code null} if it has none
+         */
+        private Finishing(EncoderCheckpoints.Checkpoint saved) {
+            this.saved = saved;
+        }
+
+        /**
+         * Lets go of the encoder's state once the muxer may have taken a part of the flush.
+         */
+        private void commit() {
+            if (saved != null) {
+                saved.release();
+                saved = null;
+            }
         }
     }
 }

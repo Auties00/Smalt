@@ -167,6 +167,16 @@ public final class EncoderTail {
     }
 
     /**
+     * Saves the packet this tail holds, for a writer whose finish may be taken back.
+     *
+     * @return puts the held packet back to the one of this time
+     */
+    public Runnable undo() {
+        var held = this.held;
+        return () -> this.held = held;
+    }
+
+    /**
      * Releases the held packet, trimmed to the end of the input.
      *
      * <p>The duration of the last packet becomes {@code end - pts}, kept between 1 and its coded

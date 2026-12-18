@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.audio.process;
 
+import com.github.auties00.smalt.internal.codec.ResamplerStates;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -52,6 +54,10 @@ import java.util.Objects;
  * variable-ratio mode always interpolates between such phases.
  */
 public final class Resampler {
+    static {
+        ResamplerStates.register(Resampler::copyFrom);
+    }
+
     /**
      * The largest accepted sampling rate, in hertz.
      */
@@ -706,6 +712,32 @@ public final class Resampler {
         }
         reset();
         return written;
+    }
+
+    /**
+     * Makes this resampler's state that of another one made with the same rates, channels and quality, so that it
+     * goes on as that one would; a writer saves a resampler's state before a call that may be taken back and puts it
+     * back with this. Reached through {@link ResamplerStates}; it allocates nothing when the variable-mode tables
+     * are shared.
+     *
+     * @param source the resampler whose state is copied
+     */
+    private void copyFrom(Resampler source) {
+        for (var c = 0; c < channels; c++) {
+            System.arraycopy(source.history[c], 0, history[c], 0, source.historyLength);
+        }
+        historyStart = source.historyStart;
+        historyLength = source.historyLength;
+        inputFrames = source.inputFrames;
+        produced = source.produced;
+        variable = source.variable;
+        ratio = source.ratio;
+        positionWhole = source.positionWhole;
+        positionFraction = source.positionFraction;
+        step = source.step;
+        variableTable = source.variableTable;
+        variableSlopes = source.variableSlopes;
+        variablePhases = source.variablePhases;
     }
 
     /**
