@@ -30,7 +30,7 @@ on:
         description: Sessions of the reference recorder (.github/scripts/tap-reference.swift, Apple's APIs only, three seconds each) before the soak, with the job's variant; 0 for none
         default: '0'
       reference-configurations:
-        description: Space-separated configurations of the reference recorder, each its comma-separated options (drift=1|0, stall=milliseconds, period=frames), every one run for the sessions of reference
+        description: Space-separated configurations of the reference recorder, each its comma-separated options (drift=1|0, stall=milliseconds, playerstall=milliseconds, period=frames, restart=1|0), every one run for the sessions of reference
         default: 'drift=1'
 
 permissions:

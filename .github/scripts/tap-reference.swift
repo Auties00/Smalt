@@ -5,14 +5,16 @@
 // it) and a private aggregate holding it (plain: the tap alone; clock: the device as the aggregate's clock; main: the
 // device as its main and only sub-device), with or without the tap's drift compensation, asks for periods of 480 frames
 // (or the option period) and starts the aggregate's I/O for three seconds. A stall holds the recorder's 50th callback for
-// that many milliseconds, as a late callback of a busy machine would.
+// that many milliseconds, as a late callback of a busy machine would, a player stall the player's 60th; restart=1 stops
+// and starts the aggregate's I/O again after a jump of its sample time, to see whether that brings the tap back.
 //
 // The ramp makes every frame checkable: after the first frame of sound, each frame of the first channel continues the
 // ramp of the one before it (a slope the first two frames of sound measure, or a wrap), is silence, or is a break (lost,
 // repeated or resampled frames). Per session it reports the first callback and the first sound after the start, the
 // silent callbacks after the first sound, the breaks, the jumps of the input's sample time and the longest gap.
 //
-// Usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] [period=frames]
+// Usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds]
+//        [playerstall=milliseconds] [period=frames] [restart=1|0]
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -81,11 +83,16 @@ final class Session: @unchecked Sendable {
     var slope: Float = 0
     var breaks = 0
     var firstBreakAt = -1
+    var trailingSilent = 0
+    var playerCallbacks = 0
+    var jumpPending = false
+    var restarts = 0
 }
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 4 else {
-    fail("usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] [period=frames]")
+    fail("usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] "
+         + "[playerstall=milliseconds] [period=frames] [restart=1|0]")
 }
 let (output, uid) = device(named: arguments[1])
 let sessions = max(1, Int(arguments[2]) ?? 10)
@@ -93,6 +100,8 @@ let variant = arguments[3]
 var drift = true
 var stallMillis = 0
 var periodFrames = 480
+var playerStallMillis = 0
+var restart = false
 for option in arguments.dropFirst(4) {
     let parts = option.split(separator: "=", maxSplits: 1).map(String.init)
     if parts.count == 2 && parts[0] == "drift" {
@@ -101,17 +110,22 @@ for option in arguments.dropFirst(4) {
         stallMillis = Int(parts[1]) ?? 0
     } else if parts.count == 2 && parts[0] == "period" {
         periodFrames = Int(parts[1]) ?? 480
+    } else if parts.count == 2 && parts[0] == "playerstall" {
+        playerStallMillis = Int(parts[1]) ?? 0
+    } else if parts.count == 2 && parts[0] == "restart" {
+        restart = parts[1] != "0"
     } else {
         fail("unknown option \(option)")
     }
 }
-let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) period=\(periodFrames)"
+let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) playerstall=\(playerStallMillis) period=\(periodFrames) restart=\(restart ? 1 : 0)"
 var late = 0
 var silent = 0
 var dropouts = 0
 var broken = 0
 var noCallback = 0
 var jumped = 0
+var unrecovered = 0
 for index in 1...sessions {
     let session = Session()
     // the player: a HAL client of the device that plays the ramp on every channel
@@ -133,6 +147,10 @@ for index in 1...sessions {
             }
         }
         session.played += Int64(frames)
+        session.playerCallbacks += 1
+        if playerStallMillis > 0 && session.playerCallbacks == 60 {
+            usleep(useconds_t(playerStallMillis * 1_000))
+        }
     }, "AudioDeviceCreateIOProcIDWithBlock(player)")
     check(AudioDeviceStart(output, player), "AudioDeviceStart(player)")
     // the tap of every process on the device's first output stream
@@ -185,6 +203,8 @@ for index in 1...sessions {
             let sampleTime = inputTime.pointee.mSampleTime
             if session.nextSampleTime >= 0 && sampleTime != session.nextSampleTime {
                 session.jumps += 1
+                // the first callbacks of a start may jump by a period
+                session.jumpPending = session.callbacks > 2
                 if session.firstJumpAt < 0 {
                     session.firstJumpAt = session.callbacks - 1
                     session.firstJumpBy = sampleTime - session.nextSampleTime
@@ -222,8 +242,10 @@ for index in 1...sessions {
             if session.firstSound == 0 {
                 session.firstSound = now
             }
+            session.trailingSilent = 0
         } else if session.firstSound != 0 {
             session.silentAfterSound += 1
+            session.trailingSilent += 1
         }
         if stallMillis > 0 && session.callbacks == 50 {
             usleep(useconds_t(stallMillis * 1_000))
@@ -231,7 +253,18 @@ for index in 1...sessions {
     }, "AudioDeviceCreateIOProcIDWithBlock(recorder)")
     session.started = nanos()
     check(AudioDeviceStart(aggregate, recorder), "AudioDeviceStart(recorder)")
-    Thread.sleep(forTimeInterval: 3)
+    // three seconds, restarting the aggregate's I/O after a jump of its sample time when asked
+    for _ in 0..<300 {
+        Thread.sleep(forTimeInterval: 0.01)
+        if restart && session.jumpPending {
+            AudioDeviceStop(aggregate, recorder)
+            session.jumpPending = false
+            session.nextSampleTime = -1
+            session.previous = 0
+            check(AudioDeviceStart(aggregate, recorder), "AudioDeviceStart(recorder) after a jump")
+            session.restarts += 1
+        }
+    }
     AudioDeviceStop(aggregate, recorder)
     AudioDeviceDestroyIOProcID(aggregate, recorder!)
     AudioHardwareDestroyAggregateDevice(aggregate)
@@ -262,10 +295,14 @@ for index in 1...sessions {
     if session.jumps > 0 {
         jumped += 1
     }
-    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, %ld breaks (the first in callback %ld), longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames): %@",
+    if session.firstSound != 0 && session.trailingSilent >= 20 {
+        unrecovered += 1
+        verdict += " SILENT AT THE END"
+    }
+    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, %ld breaks (the first in callback %ld), longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames), %ld restarts, %ld silent callbacks at the end: %@",
                  index, configuration, first, sound, session.callbacks, session.silentAfterSound, session.breaks, session.firstBreakAt,
-                 Double(session.longestGap) / 1e6, session.jumps, session.firstJumpAt, session.firstJumpBy, verdict))
+                 Double(session.longestGap) / 1e6, session.jumps, session.firstJumpAt, session.firstJumpBy, session.restarts, session.trailingSilent, verdict))
     fflush(stdout)
     Thread.sleep(forTimeInterval: 0.3)
 }
-print("reference \(configuration): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps")
+print("reference \(configuration): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps, \(unrecovered) silent at the end after sound")
