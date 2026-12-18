@@ -221,4 +221,20 @@ final class BitrateManager {
         result[0] = choice;
         result[1] = (int) bytes;
     }
+
+    /**
+     * Records the reservoirs, for an encoder checkpoint.
+     *
+     * @return puts the reservoirs back to this time; it may be run more than once
+     */
+    Runnable undo() {
+        var minmaxReservoir = this.minmaxReservoir;
+        var averageReservoir = this.averageReservoir;
+        var averageFloat = this.averageFloat;
+        return () -> {
+            this.minmaxReservoir = minmaxReservoir;
+            this.averageReservoir = averageReservoir;
+            this.averageFloat = averageFloat;
+        };
+    }
 }

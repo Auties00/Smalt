@@ -7,6 +7,8 @@ import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
 import com.github.auties00.smalt.audio.flac.FlacEncoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.audio.mp3.Mp3Encoder;
+import com.github.auties00.smalt.audio.vorbis.VorbisEncoder;
+import com.github.auties00.smalt.audio.vorbis.VorbisEncoderOptions;
 import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
 import com.github.auties00.smalt.testkit.Throwing;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +40,12 @@ final class AudioEncoderCheckpointTest {
                 Arguments.of("ALAC", (Throwing.Supplier<AudioEncoder>) AlacEncoder::new),
                 Arguments.of("ALAC fast",
                         (Throwing.Supplier<AudioEncoder>) () -> new AlacEncoder(AlacEncoderOptions.forSpeed())),
-                Arguments.of("MP3", (Throwing.Supplier<AudioEncoder>) Mp3Encoder::new));
+                Arguments.of("MP3", (Throwing.Supplier<AudioEncoder>) Mp3Encoder::new),
+                Arguments.of("Vorbis", (Throwing.Supplier<AudioEncoder>) VorbisEncoder::new),
+                Arguments.of("Vorbis bitrate limits", (Throwing.Supplier<AudioEncoder>)
+                        () -> new VorbisEncoder(VorbisEncoderOptions.ofBitrateLimits(64_000, 128_000))),
+                Arguments.of("Vorbis average bitrate", (Throwing.Supplier<AudioEncoder>)
+                        () -> new VorbisEncoder(VorbisEncoderOptions.ofAverageBitrate(96_000))));
     }
 
     @ParameterizedTest(name = "{0}")

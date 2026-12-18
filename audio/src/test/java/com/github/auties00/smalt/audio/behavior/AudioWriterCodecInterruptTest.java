@@ -47,7 +47,12 @@ final class AudioWriterCodecInterruptTest {
             "Mp3FrameEncoder.lengths", "Mp3FrameEncoder.mixedShortLines", "Mp3FrameEncoder.shortEnergies",
             "Mp3FrameEncoder.shortThresholds", "Mp3FrameEncoder.intensityLines", "Mp3FrameEncoder.intensityEnergy",
             "Mp3FrameEncoder.intensityThreshold", "Mp3FrameEncoder.positions", "Mp3FrameEncoder.intensityBand",
-            "Mp3Psychoacoustics.powers", "Mp3Psychoacoustics.shortScratch");
+            "Mp3Psychoacoustics.powers", "Mp3Psychoacoustics.shortScratch", "Psy.work", "Psy.seed", "Psy.sumN",
+            "Psy.sumX", "Psy.sumXX", "Psy.sumY", "Psy.sumXY", "Psy.positionStack", "Psy.amplitudeStack",
+            "Floor1Encoder.fits", "ResidueEncoder.interleaved", "VorbisAnalyzer.couplingScratch",
+            "VorbisAnalyzer.blobWriters", "VorbisAnalyzer.blobPosts", "VorbisAnalyzer.interpolated",
+            "VorbisAnalyzer.blobBytes", "VorbisAnalyzer.choice", "Envelope.vec", "EncoderCodebook.point",
+            "ForwardMdct.work", "PowerSpectrum.c", "PowerSpectrum.ch", "PowerSpectrum.out");
 
     private static final int RATE = 16000;
 
@@ -62,7 +67,10 @@ final class AudioWriterCodecInterruptTest {
                 Arguments.of(OutputContainer.MP3, Codec.MP3, true, false),
                 Arguments.of(OutputContainer.MATROSKA, Codec.MP3, true, false),
                 Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true, true),
-                Arguments.of(OutputContainer.MP3, Codec.MP3, true, true));
+                Arguments.of(OutputContainer.MP3, Codec.MP3, true, true),
+                Arguments.of(OutputContainer.OGG, Codec.VORBIS, true, false),
+                Arguments.of(OutputContainer.WEBM, Codec.VORBIS, true, false),
+                Arguments.of(OutputContainer.OGG, Codec.VORBIS, true, true));
     }
 
     private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec,

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.vorbis.internal.HeaderWriter;
 import com.github.auties00.smalt.audio.vorbis.internal.VorbisAnalyzer;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -13,6 +14,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -64,6 +66,10 @@ import java.util.stream.IntStream;
  * libvorbis, in its quality and bitrate managed modes.
  */
 public final class VorbisEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(VorbisEncoder.class, encoder -> ((VorbisEncoder) encoder).checkpoint());
+    }
+
     /**
      * The vendor string of the comment header.
      */
@@ -285,6 +291,38 @@ public final class VorbisEncoder implements AudioEncoder {
         }
         analyzer.finish();
         drain();
+    }
+
+    /**
+     * Records the whole state of the encoder between two calls, for a writer that takes an interrupted finish back
+     * (see {@link EncoderCheckpoints}): the samples of the chunk being filled, the counts, the analyzer with the
+     * input it holds, its envelope and bitrate reservoirs, the packets not polled and the end of the stream.
+     *
+     * @return the checkpoint, which may be restored more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var filled = this.filled;
+        var granule = this.granule;
+        var received = this.received;
+        var finished = this.finished;
+        var held = new float[chunk.length][];
+        for (var ch = 0; ch < chunk.length; ch++) {
+            held[ch] = chunk[ch].clone();
+        }
+        var queued = new ArrayList<>(packets);
+        var analyzer = this.analyzer.undo();
+        return () -> {
+            this.filled = filled;
+            this.granule = granule;
+            this.received = received;
+            this.finished = finished;
+            for (var ch = 0; ch < held.length; ch++) {
+                System.arraycopy(held[ch], 0, chunk[ch], 0, held[ch].length);
+            }
+            packets.clear();
+            packets.addAll(queued);
+            analyzer.run();
+        };
     }
 
     /**
