@@ -41,7 +41,11 @@ final class AudioWriterInterruptTest {
     static Stream<Arguments> containers() {
         return Stream.of(Arguments.of(OutputContainer.WAV, Codec.PCM_S16LE),
                 Arguments.of(OutputContainer.AIFF, Codec.PCM_S16BE),
-                Arguments.of(OutputContainer.CAF, Codec.PCM_S16BE));
+                Arguments.of(OutputContainer.CAF, Codec.PCM_S16BE),
+                Arguments.of(OutputContainer.MOV, Codec.PCM_S16BE),
+                Arguments.of(OutputContainer.MP4, Codec.PCM_S16LE),
+                Arguments.of(OutputContainer.FRAGMENTED_MP4, Codec.PCM_S16LE),
+                Arguments.of(OutputContainer.MATROSKA, Codec.PCM_S16LE));
     }
 
     private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec) {

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.ogg;
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.OpusHeader;
@@ -101,6 +102,11 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>Instances are not thread-safe.
  */
 public final class OggMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(OggMuxer.class,
+                (muxer, hold) -> MuxerCheckpoints.of(((OggMuxer) muxer).undoFinish(), ((OggMuxer) muxer).output, hold));
+    }
+
     /**
      * The Opus time base, one 48 kHz sample.
      */
@@ -673,7 +679,13 @@ public final class OggMuxer implements Muxer {
                 this::complete, undoFinish());
     }
 
+    /**
+     * Returns what takes the muxer back to this time: the state of the muxer and of every stream of the current link,
+     * which covers what {@link #finish()}, and the packets and configurations written before a holding checkpoint's
+     * finish, change.
+     */
     private Runnable undoFinish() {
+        var tags = this.tags;
         var started = this.started;
         var finished = this.finished;
         var nextSerial = this.nextSerial;
@@ -689,6 +701,7 @@ public final class OggMuxer implements Muxer {
         var open = new LinkedHashMap<>(streams);
         var undone = streams.values().stream().map(StreamWriter::undo).toList();
         return () -> {
+            this.tags = tags;
             this.started = started;
             this.finished = finished;
             this.nextSerial = nextSerial;
@@ -1684,9 +1697,26 @@ public final class OggMuxer implements Muxer {
         }
 
         /**
-         * Returns what takes the end of the stream back: the pages it seals, and where they lie.
+         * Returns what takes the stream back to this time: the pages it seals and where they lie, its granule
+         * positions, its FLAC configuration (whose identification packet a final configuration rewrites in place) and
+         * the block sizes of its Vorbis mapping.
          */
         private Runnable undo() {
+            var vp8 = this.vp8;
+            var keyframeSeen = this.keyframeSeen;
+            var lastKeyframe = this.lastKeyframe;
+            var encodedGranule = this.encodedGranule;
+            var granule = this.granule;
+            var head = this.head;
+            var headContent = head != null ? head.clone() : null;
+            var headPageContent = headPage != null ? headPage.clone() : null;
+            var timeBase = this.timeBase;
+            var flacParameters = this.flacParameters;
+            var flacComment = this.flacComment;
+            var flacBlocks = this.flacBlocks;
+            var audioStarted = this.audioStarted;
+            var lastPacketTrim = this.lastPacketTrim;
+            var mapping = vorbis != null ? vorbis.undo() : null;
             var headOffset = this.headOffset;
             var headPage = this.headPage;
             var serial = this.serial;
@@ -1708,8 +1738,29 @@ public final class OggMuxer implements Muxer {
             var pages = this.pages.clone();
             var contents = new byte[][]{pages[0].clone(), pages[1].clone()};
             return () -> {
+                this.vp8 = vp8;
+                this.keyframeSeen = keyframeSeen;
+                this.lastKeyframe = lastKeyframe;
+                this.encodedGranule = encodedGranule;
+                this.granule = granule;
+                this.head = head;
+                if (headContent != null) {
+                    System.arraycopy(headContent, 0, head, 0, headContent.length);
+                }
+                this.timeBase = timeBase;
+                this.flacParameters = flacParameters;
+                this.flacComment = flacComment;
+                this.flacBlocks = flacBlocks;
+                this.audioStarted = audioStarted;
+                this.lastPacketTrim = lastPacketTrim;
+                if (mapping != null) {
+                    mapping.run();
+                }
                 this.headOffset = headOffset;
                 this.headPage = headPage;
+                if (headPageContent != null) {
+                    System.arraycopy(headPageContent, 0, headPage, 0, headPageContent.length);
+                }
                 this.serial = serial;
                 this.sequence = sequence;
                 this.current = current;

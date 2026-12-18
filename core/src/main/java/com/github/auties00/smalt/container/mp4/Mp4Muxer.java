@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.caption.QuickTimeCaptions;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
@@ -126,6 +127,11 @@ import java.util.Set;
  * it is written, instead of into a chunk buffer and then into the spool.
  */
 public final class Mp4Muxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(Mp4Muxer.class,
+                (muxer, hold) -> MuxerCheckpoints.of(((Mp4Muxer) muxer).undo(true), ((Mp4Muxer) muxer).output, hold));
+    }
+
     /**
      * The movie timescale of files with a video track.
      */
@@ -1519,6 +1525,23 @@ public final class Mp4Muxer implements Muxer {
      * @return puts the muxer back to its state at the time of this call
      */
     private Runnable undoFinish() {
+        return undo(false);
+    }
+
+    /**
+     * Saves the state that {@link #complete()} changes or, whole, also what the packets, configurations and tags
+     * written before the finish of a holding checkpoint change: the sample tables of every track, the state of every
+     * encryptor, the media data written or spooled, and the tags.
+     *
+     * @param whole whether later packets, configurations and tags are taken back, too
+     * @return puts the muxer back to its state at the time of this call
+     */
+    private Runnable undo(boolean whole) {
+        var userData = this.userData;
+        var xmpBox = this.xmpBox;
+        var started = this.started;
+        var largeOffsets = this.largeOffsets;
+        var timecodeText = this.timecodeText;
         var timecodeTrack = this.timecodeTrack;
         var finished = this.finished;
         var chapterTrack = this.chapterTrack;
@@ -1534,18 +1557,28 @@ public final class Mp4Muxer implements Muxer {
         for (var text : textTracks) {
             undone.add(text.undo());
             var encryptor = encryptors.get(text.trackId());
-            if (encryptor != null) {
+            if (encryptor != null && !whole) {
+                undone.add(encryptor.undo());
+            }
+        }
+        if (whole) {
+            for (var encryptor : encryptors.values()) {
                 undone.add(encryptor.undo());
             }
         }
         for (var track : tracks) {
-            var text = false;
+            var text = whole;
             for (var candidate : textTracks) {
                 text |= candidate.trackId() == track.track.id();
             }
             undone.add(track.undo(text));
         }
         return () -> {
+            this.userData = userData;
+            this.xmpBox = xmpBox;
+            this.started = started;
+            this.largeOffsets = largeOffsets;
+            this.timecodeText = timecodeText;
             this.timecodeTrack = timecodeTrack;
             this.finished = finished;
             this.chapterTrack = chapterTrack;
