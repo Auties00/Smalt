@@ -25,7 +25,7 @@ import java.util.List;
  * Fuzz target of the MP4 remuxer ({@link Mp4Remuxer}), which reads any container Smalt demuxes and writes its
  * tracks to a fast-start MP4 file. A remuxed file must be read back by Smalt's demuxer with the tracks and the
  * packet count the remuxer reports; with the input's tags carried over, its tags must read back and its chapters
- * add their chapter track.
+ * add their chapter track and its timecode its timecode track.
  */
 class RemuxFuzzTest {
     @FuzzTest
@@ -111,7 +111,9 @@ class RemuxFuzzTest {
             } catch (MediaException exception) {
                 throw new AssertionError("the tags of the remuxed file do not read back", exception);
             }
-            var expected = result.tracks().size() + (tags.chapters().isEmpty() ? 0 : 1);
+            // the result reports the copied tracks; the chapters add a chapter track and a timecode a timecode track
+            var expected = result.tracks().size() + (tags.chapters().isEmpty() ? 0 : 1)
+                    + (tags.get("timecode").isEmpty() ? 0 : 1);
             try (var demuxer = Containers.openDemuxer(MediaSource.of(output), DemuxerOptions.builder()
                     .limits(Fuzz.LIMITS.toBuilder().maxFrames(Integer.MAX_VALUE).build())
                     .build())) {

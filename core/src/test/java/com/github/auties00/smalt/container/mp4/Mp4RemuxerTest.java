@@ -17,6 +17,7 @@ import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Quality;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -303,6 +304,27 @@ class Mp4RemuxerTest {
             assertEquals("Kept", read.get(StandardTag.TITLE).orElseThrow());
             assertTrue(read.get("timecode").isEmpty(), read.toString());
             assertThrows(IllegalArgumentException.class, () -> remux(input, RemuxOptions.builder().tags(tags).build()));
+        }
+
+        @Test
+        @DisplayName("a timecode the tracks can count becomes a timecode track beside the tracks the result reports")
+        void timecodeTrack() throws Exception {
+            var counted = matroska(track(Codec.MJPEG).build(), 64,
+                    MediaTags.builder().add("timecode", "00:00:01:05").build());
+            // without a frame rate only a drop-frame address is written, at 30000/1001 frames per second
+            var dropFrame = matroska(VideoTrack.builder().id(1).codec(Codec.MJPEG).timeBase(RATE.invert()).width(16)
+                    .height(16).build(), 64, MediaTags.builder().add("timecode", "00:00:00;02").build());
+            for (var input : List.of(counted, dropFrame)) {
+                var sink = MediaSink.memory();
+                var result = Mp4Remuxer.remux(MediaSource.of(input), sink, RemuxOptions.video());
+                var output = sink.toByteArray();
+                assertEquals(1, result.tracks().size());
+                assertTrue(TagEditor.read(output).get("timecode").isPresent());
+                try (var demuxer = new Mp4Demuxer(MediaSource.of(output))) {
+                    assertEquals(2, demuxer.tracks().size(), demuxer.tracks().toString());
+                    assertEquals("tmcd", ((DataTrack) demuxer.tracks().get(1)).format().orElseThrow());
+                }
+            }
         }
 
         @Test
