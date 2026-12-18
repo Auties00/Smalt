@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.internal.codec;
 
-
 /**
  * Reads what the container layer needs from the frames and configurations of the intermediate and image video codecs
  * ({@link com.github.auties00.smalt.track.Codec#PNG}, {@code TIFF}, {@code GIF}, {@code QTRLE}, {@code CFHD} and
@@ -47,18 +46,6 @@ public final class IntermediateFrames {
 
     private IntermediateFrames() {
         throw new AssertionError();
-    }
-
-    /**
-     * Returns whether a type is one of the HAP sample entry types.
-     *
-     * @param type the type, four ASCII characters packed big-endian
-     * @return {@code true} for {@code Hap1}, {@code Hap5}, {@code HapY}, {@code HapM}, {@code HapA}, {@code Hap7} and
-     * {@code HapH}
-     */
-    public static boolean isHapType(int type) {
-        return type == HAP1 || type == HAP5 || type == HAPY || type == HAPM || type == HAPA || type == HAP7
-                || type == HAPH;
     }
 
     /**

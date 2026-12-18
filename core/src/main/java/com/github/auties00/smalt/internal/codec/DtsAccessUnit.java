@@ -204,31 +204,6 @@ public record DtsAccessUnit(Core core, List<Substream> substreams) {
     }
 
     /**
-     * Returns the sample rate of an {@code nuMaxSampleRate} code.
-     *
-     * @param code the code, from 0 to 15
-     * @return the rate in hertz
-     */
-    public static int assetRate(int code) {
-        return ASSET_RATES[code];
-    }
-
-    /**
-     * Returns the {@code nuMaxSampleRate} code of a sample rate.
-     *
-     * @param rate the rate in hertz
-     * @return the code, or {@code 12} (48 kHz) for a rate the table lacks
-     */
-    public static int assetRateCode(int rate) {
-        for (var code = 0; code < ASSET_RATES.length; code++) {
-            if (ASSET_RATES[code] == rate) {
-                return code;
-            }
-        }
-        return 12;
-    }
-
-    /**
      * Returns the number of speakers of a speaker mask (ETSI TS 102 114 Table 7-10), a pair bit counting two.
      *
      * @param mask the DTS-HD speaker mask

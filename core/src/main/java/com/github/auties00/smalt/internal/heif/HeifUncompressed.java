@@ -516,52 +516,6 @@ public final class HeifUncompressed {
     }
 
     /**
-     * Checks that the configuration of an uncompressed video track is well formed, whether or not
-     * this decoder supports its layout: whole boxes, an {@code uncC} box and, for a version 0
-     * {@code uncC}, a {@code cmpd} box holding every component it names.
-     *
-     * @param name the format name, for messages
-     * @param boxes the boxes of the sample entry, each whole with its header
-     * @throws MediaException.Malformed if the configuration is not well formed
-     */
-    public static void checkTrackConfig(String name, byte[] boxes) throws MediaException.Malformed {
-        var properties = new ArrayList<HeifProperty>();
-        var cursor = BoxCursor.of(boxes, FourCc.of("uncv"));
-        while (cursor.hasBox()) {
-            properties.add(PropertyParser.parse(cursor.nextBox()));
-        }
-        if (cursor.remaining() != 0) {
-            throw new MediaException.Malformed(name + ": the configuration ends in " + cursor.remaining()
-                    + " bytes that are not a box");
-        }
-        var config = find(properties, HeifProperty.UncompressedConfiguration.class);
-        if (config == null) {
-            for (var property : properties) {
-                if (property instanceof HeifProperty.Unknown unknown && unknown.type().equals("uncC")) {
-                    return;
-                }
-            }
-            throw new MediaException.Malformed(name + ": the configuration has no uncC box");
-        }
-        if (config.components().isEmpty()) {
-            throw new MediaException.Malformed(name + ": the uncC box has no component");
-        }
-        if (config.shorthand()) {
-            return;
-        }
-        var definition = find(properties, HeifProperty.ComponentDefinition.class);
-        if (definition == null) {
-            throw new MediaException.Malformed(name + ": the configuration has no cmpd box");
-        }
-        for (var component : config.components()) {
-            if (component.index() >= definition.types().length) {
-                throw new MediaException.Malformed(name + ": an uncC component names cmpd entry " + component.index()
-                        + " of " + definition.types().length);
-            }
-        }
-    }
-
-    /**
      * Validates a layout and allocates the planes its frames decode into.
      *
      * @param name the format name, for messages
@@ -1170,7 +1124,6 @@ public final class HeifUncompressed {
         }
         components = new HeifComponents(width, height, result);
     }
-
 
     /**
      * {@return whether a component type is a chroma type, subsampled by the sampling type}
