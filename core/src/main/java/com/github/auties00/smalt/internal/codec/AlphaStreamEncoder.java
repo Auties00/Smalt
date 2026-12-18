@@ -19,6 +19,7 @@ import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -95,6 +96,38 @@ public final class AlphaStreamEncoder implements AutoCloseable {
     public void save() {
         savedPending.save(pending);
         savedFree.save(free);
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish of the color encoder back: the planes waiting for their
+     * picture and the state of the engine, which the pictures attached since changed. The restore may run more than
+     * once.
+     *
+     * @return the checkpoint
+     */
+    public EncoderCheckpoints.Checkpoint checkpoint() {
+        // a plane changes only when push() takes it from the free list, which a finish never does
+        var waiting = new ArrayList<>(pending);
+        var spare = new ArrayList<>(free);
+        var state = EncoderCheckpoints.checkpoint(engine);
+        if (state == null) {
+            throw new IllegalStateException("the alpha engine " + engine.getClass().getName() + " has no checkpoint");
+        }
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                pending.clear();
+                pending.addAll(waiting);
+                free.clear();
+                free.addAll(spare);
+                state.restore();
+            }
+
+            @Override
+            public void release() {
+                state.release();
+            }
+        };
     }
 
     /**

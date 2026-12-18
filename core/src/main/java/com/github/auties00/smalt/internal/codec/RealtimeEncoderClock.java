@@ -129,6 +129,34 @@ public final class RealtimeEncoderClock {
     }
 
     /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the
+     * restore may run more than once. A key frame request pending at this time is pending again after it; a request
+     * made since stays.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        var pts = clock.lastPts();
+        var frames = framesEncoded;
+        var keyFrames = keyFramesEncoded;
+        var dropped = framesDropped;
+        var bytes = bytesEncoded;
+        var frameBytes = lastFrameBytes;
+        var request = keyframeRequested.get();
+        return () -> {
+            clock.commit(pts);
+            framesEncoded = frames;
+            keyFramesEncoded = keyFrames;
+            framesDropped = dropped;
+            bytesEncoded = bytes;
+            lastFrameBytes = frameBytes;
+            if (request) {
+                keyframeRequested.set(true);
+            }
+        };
+    }
+
+    /**
      * Goes back to the state {@link #save()} kept, when the call fails or is interrupted: a key frame request the call
      * took is pending again.
      */

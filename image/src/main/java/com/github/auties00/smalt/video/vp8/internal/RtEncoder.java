@@ -1206,6 +1206,35 @@ public final class RtEncoder {
     }
 
     /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the state
+     * {@link Checkpoint} holds and the pixels of the reference pictures, since the frames coded after this may code
+     * into their buffers once they stop being references. The restore may run more than once.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        var state = new Checkpoint();
+        state.save();
+        var indexes = new int[]{lastIdx, goldenIdx, altIdx};
+        var pixels = new byte[indexes.length * 3][];
+        for (var i = 0; i < indexes.length; i++) {
+            var buffer = buffers[indexes[i]];
+            pixels[3 * i] = buffer.y.clone();
+            pixels[3 * i + 1] = buffer.u.clone();
+            pixels[3 * i + 2] = buffer.v.clone();
+        }
+        return () -> {
+            state.restore();
+            for (var i = 0; i < indexes.length; i++) {
+                var buffer = buffers[indexes[i]];
+                System.arraycopy(pixels[3 * i], 0, buffer.y, 0, buffer.y.length);
+                System.arraycopy(pixels[3 * i + 1], 0, buffer.u, 0, buffer.u.length);
+                System.arraycopy(pixels[3 * i + 2], 0, buffer.v, 0, buffer.v.length);
+            }
+        };
+    }
+
+    /**
      * Applies the settings that may change while the stream runs; the first call starts the
      * stream, later calls change the rate, quantizer range, key frame interval, speed, frame
      * dropping, buffer model, encode breakout and rate tolerances of the running stream.
