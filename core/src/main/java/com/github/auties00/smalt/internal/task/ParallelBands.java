@@ -1470,6 +1470,60 @@ public final class ParallelBands {
     }
 
     /**
+     * The part of a call that no interrupt ends, entered and left without allocating, for a body that throws several
+     * checked exceptions or runs on every packet: what {@link #shielded} does around a lambda, {@link #enter()} and
+     * {@link #exit()} do around the code between them. One object serves its owner's calls, one at a time.
+     */
+    public static final class Shield {
+        /**
+         * The scope state of the thread before {@link #enter()}, or {@code null} outside.
+         */
+        private Local local;
+
+        /**
+         * The stop the work around the shielded part sees, put back by {@link #exit()}.
+         */
+        private Stop outerStop;
+
+        /**
+         * Whether the thread ran another call's work before {@link #enter()}.
+         */
+        private boolean outerForeign;
+
+        /**
+         * Enters the shielded part: {@link #checkStop()} and the interruptible waits of the library no longer answer the
+         * thread's interrupt status nor the stop of the work around, until {@link #exit()}.
+         *
+         * @throws IllegalStateException if the shield is entered already
+         */
+        public void enter() {
+            if (local != null) {
+                throw new IllegalStateException("the shield is entered already");
+            }
+            var current = LOCAL.get();
+            local = current;
+            outerStop = current.stop;
+            outerForeign = current.foreign;
+            current.stop = null;
+            current.foreign = true;
+        }
+
+        /**
+         * Leaves the shielded part, which does nothing outside it.
+         */
+        public void exit() {
+            var current = local;
+            if (current == null) {
+                return;
+            }
+            current.stop = outerStop;
+            current.foreign = outerForeign;
+            local = null;
+            outerStop = null;
+        }
+    }
+
+    /**
      * Runs a computation on the calling thread that no interrupt ends, though it calls {@link #checkStop()} and
      * waits interruptibly for callers that can stop: inside it the thread's interrupt status is left alone and no
      * stop of the work around it is seen, as on a helper that runs another call's work. See

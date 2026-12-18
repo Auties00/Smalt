@@ -348,8 +348,8 @@ public final class LowLatencyPlaylists implements PackageOutput {
             if (finished) {
                 return;
             }
-            finished = true;
             var content = bytes.toByteArray();
+            // the whole file is written again when an interrupt ends this call, which then had no effect
             var sink = output.open(name);
             try {
                 sink.write(ByteBuffer.wrap(content));
@@ -357,6 +357,7 @@ public final class LowLatencyPlaylists implements PackageOutput {
             } finally {
                 sink.close();
             }
+            finished = true;
             publish(name, new String(content, StandardCharsets.UTF_8));
         }
 
