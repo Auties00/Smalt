@@ -2526,6 +2526,10 @@ public final class WideCore implements EncoderEngine {
         var aqActivity = this.aqActivity == null ? null : this.aqActivity.clone();
         var aqBrightness = this.aqBrightness == null ? null : this.aqBrightness.clone();
         var aqOffsets = this.aqOffsets == null ? null : this.aqOffsets.clone();
+        var building = this.building;
+        var source = this.source;
+        var sei = this.sei;
+        var committed = this.committed;
         var aqSteps = new int[this.aqSteps.length][];
         for (var c = 0; c < aqSteps.length; c++) {
             aqSteps[c] = this.aqSteps[c] == null ? null : this.aqSteps[c].clone();
@@ -2545,10 +2549,10 @@ public final class WideCore implements EncoderEngine {
                 WideCore.this.pool.clear();
                 WideCore.this.pool.addAll(pool);
                 System.arraycopy(layerLatest, 0, WideCore.this.layerLatest, 0, layerLatest.length);
-                building = null;
-                source = null;
-                sei = null;
-                committed = false;
+                WideCore.this.building = building;
+                WideCore.this.source = source;
+                WideCore.this.sei = sei;
+                WideCore.this.committed = committed;
                 frames.restore();
                 held = frames;
                 decoded.restore();
