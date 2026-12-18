@@ -373,8 +373,11 @@ public final class FirstPassAnalyzer {
     }
 
     /**
-     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}. A finish
-     * measures no picture, so the buffers keep their pixels and only the references are kept.
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the
+     * references and the luma of the previous and golden reconstructions, which the next analysis reads. The finish of
+     * an encoder measures no picture, but the alpha stream of a colour encoder codes pictures while the colour encoder
+     * finishes, and its analyses reconstruct into the buffers that stopped being references. The analysis codes luma
+     * only, and the reconstruction of the picture being measured is written whole before it is read.
      *
      * @return puts the state back
      */
@@ -383,11 +386,15 @@ public final class FirstPassAnalyzer {
         var last = this.last;
         var golden = this.golden;
         var frames = this.frames;
+        var lastLuma = last.y.clone();
+        var goldenLuma = golden.y.clone();
         return () -> {
             this.recon = recon;
             this.last = last;
             this.golden = golden;
             this.frames = frames;
+            System.arraycopy(lastLuma, 0, last.y, 0, lastLuma.length);
+            System.arraycopy(goldenLuma, 0, golden.y, 0, goldenLuma.length);
         };
     }
 
