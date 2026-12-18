@@ -28,7 +28,7 @@ public final class SinkRollback {
      *
      * <p>An interrupt that comes while the sink is cut is answered by the exception already thrown: the cut, which
      * took nothing when it was interrupted, is made again. A failure of the sink to cut is added to the exception as
-     * suppressed.
+     * suppressed; an unchecked one, which only a broken sink throws, propagates with the interrupt status set.
      *
      * @param sink the sink the call wrote
      * @param start the position of the sink when the call began
@@ -38,13 +38,19 @@ public final class SinkRollback {
         Objects.requireNonNull(sink, "sink");
         Objects.requireNonNull(interrupt, "interrupt");
         if (sink.isSeekable()) {
+            var ended = false;
             try {
                 Uninterruptible.complete(() -> {
                     sink.position(start);
                     sink.truncate(start);
                 });
+                ended = true;
             } catch (IOException failure) {
+                ended = true;
                 interrupt.addSuppressed(failure);
+            } finally {
+                // an unchecked failure of the sink, a bug, ends the call instead: the status then reports the interrupt
+                Uninterruptible.restore(!ended);
             }
         }
         // the call ends with the exception, which reports the interrupt

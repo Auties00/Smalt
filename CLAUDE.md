@@ -588,7 +588,12 @@ filter and write back in separate methods to stay under the JIT node budget.
     `throw new IllegalArgumentException` or `IllegalStateException` in an `internal` package other than
     `internal.check`; their baseline is the audited set of sites after the exception migration, so a new one is
     fixed, not accepted (a computation that declares `InterruptedException` on a path where it cannot be interrupted
-    runs through `internal.task.Uninterruptible.call` or `run`);
+    runs through `internal.task.Uninterruptible.call`, `run` or `runAll`; a call that owes what an interrupt stops
+    runs the step through `Uninterruptible.attempt`, `attemptAll`, `interruptedDuring`, `interruption` or
+    `complete`; a step taken back when the work after it fails is a `try`/`finally` with a completion flag, or
+    `internal.io.Undo` as a try-with-resources resource when the take-back can fail and must not hide the failure;
+    internal code makes the argument and state failures of a public operation with `Checks.invalidArgument` and
+    `invalidState`, and throws `AssertionError` for a state only a bug reaches);
   - with `--javadoc-log <log of the doclint-all run>`, every doclint warning or error of the exported API.
 - **Baseline.** `tools/lint/baseline.tsv` lists the accepted findings per rule and file. The lint fails when a file
   has more findings of a rule than the baseline allows; `python tools/lint/doclint.py --update` lowers the counts
