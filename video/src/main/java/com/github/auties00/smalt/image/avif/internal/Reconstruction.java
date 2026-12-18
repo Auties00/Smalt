@@ -63,7 +63,7 @@ import java.util.Set;
  * <p>Derived images nest at most {@link MediaLimits#maxDepth()} deep, and the pictures decoded and composed
  * for one image total at most four times the pixel limit; a file that goes beyond either is
  * rejected, so a small file cannot make the decoder loop or decode the same picture without end. An
- * input coded with HEVC, AVC, JPEG, JPEG 2000 or as uncompressed samples is reconstructed by the HEIC
+ * input coded with HEVC, AVC or JPEG is reconstructed by the HEIC
  * {@link HeifImageCodec}, its nesting counted on from the derived image, and raises
  * {@link MediaException.Unsupported} when no artifact provides it.
  * Instances are not thread-safe; each reconstructs one image.

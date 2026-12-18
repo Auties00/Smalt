@@ -53,8 +53,8 @@ public final class Images {
      * <p>A HEIF file is told apart by the coding of the image it shows,
      * whatever its brands say: this method reads its {@code meta} box (and, for a file that shows its image
      * sequence, its {@code moov} box) and recognizes a file whose primary image, or whose sequence without a
-     * primary image, is AV1-coded as {@link ImageFormat#AVIF}, and one coded with HEVC, AVC, JPEG, JPEG 2000 or as
-     * uncompressed samples as {@link ImageFormat#HEIC}; when the structure cannot be read within the
+     * primary image, is AV1-coded as {@link ImageFormat#AVIF}, and one coded with HEVC, AVC or JPEG as
+     * {@link ImageFormat#HEIC}; when the structure cannot be read within the
      * {@linkplain com.github.auties00.smalt.MediaLimits#DEFAULT default limits}, or the coding is another one,
      * the brands decide as for {@link ImageFormat#detect(byte[], int)}.
      *
