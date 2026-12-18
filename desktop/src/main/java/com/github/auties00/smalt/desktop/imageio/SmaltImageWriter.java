@@ -501,7 +501,8 @@ public final class SmaltImageWriter extends ImageWriter {
     /**
      * {@inheritDoc}
      *
-     * <p>The animation or multi-page file is completed and written to the output, from its current position.
+     * <p>The animation or multi-page file is completed and written to the output, from its current position. A call
+     * that an interrupt ends had no effect: the sequence stays open, and the call can be made again.
      *
      * @throws IllegalStateException if no sequence is being written
      * @throws IIOException if no image was written or encoding fails
@@ -516,25 +517,34 @@ public final class SmaltImageWriter extends ImageWriter {
             var animation = sequence;
             var pages = pageSequence;
             var sink = sequenceSink;
-            sequence = null;
-            pageSequence = null;
-            sequenceSink = null;
             if (animation == null && pages == null) {
+                sequenceSink = null;
                 throw new IIOException("the sequence holds no image");
             }
+            var ended = true;
             try {
                 if (animation != null) {
                     animation.finish();
                 } else {
                     pages.finish();
                 }
+            } catch (InterruptedException interrupt) {
+                // the file is coded in memory and the writer is unfinished: the sequence stays open, and the call
+                // can be made again
+                ended = false;
+                throw interrupt;
             } catch (MediaException exception) {
                 throw new IIOException(exception.getMessage(), exception);
             } finally {
-                if (animation != null) {
-                    animation.close();
-                } else {
-                    pages.close();
+                if (ended) {
+                    sequence = null;
+                    pageSequence = null;
+                    sequenceSink = null;
+                    if (animation != null) {
+                        animation.close();
+                    } else {
+                        pages.close();
+                    }
                 }
             }
             ((ImageOutputStream) output).write(sink.toByteArray());
