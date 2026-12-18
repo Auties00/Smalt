@@ -23,7 +23,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,6 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(120)
 @DisplayName("CoreAudio process tap (live)")
 class CoreAudioTapLiveTest {
+    /** The frames each playing writer has handed to its playback. */
+    private static final ConcurrentHashMap<AudioPlaybackSession, AtomicLong> WRITTEN = new ConcurrentHashMap<>();
+
     @BeforeAll
     static void requireMac() {
         Skip.unless(System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac"), "platform:macos",
@@ -93,6 +98,8 @@ class CoreAudioTapLiveTest {
 
     /** Plays the signal on every channel, inverted on the second one when asked, so the channels can be told apart. */
     private static Thread play(AudioPlaybackSession player, boolean invertSecond) {
+        var written = new AtomicLong();
+        WRITTEN.put(player, written);
         return Thread.ofPlatform().daemon().start(() -> {
             var position = 0L;
             var frames = player.periodFrames();
@@ -110,6 +117,7 @@ class CoreAudioTapLiveTest {
                         return;
                     }
                     position += frames;
+                    written.addAndGet(frames);
                 }
             } catch (InterruptedException exception) {
                 // stopped
@@ -120,11 +128,20 @@ class CoreAudioTapLiveTest {
     }
 
     /**
+     * The best match of a window with the signal.
+     *
+     * @param correlation the normalized cross-correlation, 0 for a silent window
+     * @param lag the lag into the signal, in frames to a sixteenth of a frame, at which the window matches best
+     */
+    private record Match(double correlation, double lag) {
+    }
+
+    /**
      * Returns the largest normalized cross-correlation of a window with the signal over one second of lags, the best
      * whole-sample lag refined to a sixteenth of a sample: the delay through a tap is not a whole number of samples at
      * a converted rate, and half a sample at 16 kHz alone costs the 3.2 kHz sine 0.63 radians, a correlation of 0.983.
      */
-    private static double bestCorrelation(float[] captured, int rate) {
+    private static Match match(float[] captured, int rate) {
         var length = captured.length;
         var reference = new double[length + rate];
         for (var i = 0; i < reference.length; i++) {
@@ -135,7 +152,7 @@ class CoreAudioTapLiveTest {
             capturedEnergy += sample * sample;
         }
         if (capturedEnergy == 0) {
-            return 0;
+            return new Match(0, 0);
         }
         var best = 0.0;
         var bestLag = 0;
@@ -155,6 +172,7 @@ class CoreAudioTapLiveTest {
             }
             referenceEnergy += reference[lag + length] * reference[lag + length] - reference[lag] * reference[lag];
         }
+        var refined = (double) bestLag;
         for (var step = -16; step <= 16; step++) {
             var lag = bestLag + step / 16.0;
             var product = 0.0;
@@ -164,9 +182,13 @@ class CoreAudioTapLiveTest {
                 product += captured[i] * value;
                 energy += value * value;
             }
-            best = Math.max(best, product / Math.sqrt(capturedEnergy * energy));
+            var correlation = product / Math.sqrt(capturedEnergy * energy);
+            if (correlation > best) {
+                best = correlation;
+                refined = lag;
+            }
         }
-        return best;
+        return new Match(best, refined);
     }
 
     private static float[] mono(float[] interleaved, int channels) {
@@ -186,13 +208,14 @@ class CoreAudioTapLiveTest {
     }
 
     /**
-     * Tells where a mono stream at 16 kHz is silent, in blocks of 10 ms: the signal's arrival, and the silent blocks
-     * after it. A window that holds the exact signal at one lag and silence elsewhere has a correlation of the square
-     * root of its share of signal, the signature of the two failures this reports on: a late start of the signal leaves
-     * no silent block after it, dropouts do.
+     * Tells where a mono stream breaks, in blocks of 10 ms: the signal's arrival, the silent blocks after it, and the
+     * blocks of a window that are signal but not at the window's lag. A window that holds the exact signal at one lag
+     * and silence elsewhere has a correlation of the square root of its share of signal, the signature of the failures
+     * this reports on: a late start of the signal leaves no silent block after it, dropouts do, and a lag that moves
+     * within a window (frames dropped, repeated or resampled) leaves blocks off its lag instead.
      */
-    private static String whereSilent(float[] settle, float[][] windows) {
-        var block = 160;
+    private static String whereBroken(float[] settle, float[][] windows, Match[] matches, int rate) {
+        var block = rate / 100;
         var stream = new float[settle.length + windows.length * windows[0].length];
         System.arraycopy(settle, 0, stream, 0, settle.length);
         for (var i = 0; i < windows.length; i++) {
@@ -201,6 +224,8 @@ class CoreAudioTapLiveTest {
         var onset = -1;
         var silent = 0;
         var firstSilent = -1;
+        var off = 0;
+        var firstOff = -1;
         for (var start = 0; start + block <= stream.length; start += block) {
             var sum = 0.0;
             for (var i = start; i < start + block; i++) {
@@ -213,48 +238,96 @@ class CoreAudioTapLiveTest {
                 silent++;
                 firstSilent = firstSilent < 0 ? start : firstSilent;
             }
+            var window = (start - settle.length) / windows[0].length;
+            if (quiet || start < settle.length || matches[window].correlation() < 0.5) {
+                continue;
+            }
+            var lag = matches[window].lag() + start - settle.length - window * windows[0].length;
+            var product = 0.0;
+            var energy = 0.0;
+            for (var i = start; i < start + block; i++) {
+                var value = signal(lag + i - start, rate);
+                product += stream[i] * value;
+                energy += value * value;
+            }
+            // silence over part of a block lowers its correlation and its level alike; a lag that moved, only the first
+            var correlation = product / Math.sqrt(sum * energy);
+            if (correlation < 0.9 && correlation < Math.sqrt(sum / energy) - 0.2) {
+                off++;
+                firstOff = firstOff < 0 ? start : firstOff;
+            }
         }
+        var milliseconds = 1_000.0 / rate;
         if (onset < 0) {
-            return "no signal in " + stream.length / 16 + " ms of the stream";
+            return "no signal in " + Math.round(stream.length * milliseconds) + " ms of the stream";
         }
-        return "signal from " + onset / 16 + " ms of the stream (the windows start at " + settle.length / 16 + " ms), "
-               + silent + " silent 10 ms blocks after it"
-               + (firstSilent < 0 ? "" : ", the first at " + firstSilent / 16 + " ms");
+        return "signal from " + Math.round(onset * milliseconds) + " ms of the stream (the windows start at "
+               + Math.round(settle.length * milliseconds) + " ms), " + silent + " silent 10 ms blocks after it"
+               + (firstSilent < 0 ? "" : ", the first at " + Math.round(firstSilent * milliseconds) + " ms")
+               + ", " + off + " blocks of signal off their window's lag"
+               + (firstOff < 0 ? "" : ", the first at " + Math.round(firstOff * milliseconds) + " ms");
     }
 
     /**
-     * Reads a settling second and then six windows, correlates them only then, so the correlation of a cold JVM takes
-     * no time from the threads that play, and checks the tap's reports. A scheduling hiccup of the runner may break a
-     * window; a broken tap fails them all.
+     * Reads a settling second and then six windows of a quarter of a second, correlates them only then, so the
+     * correlation of a cold JVM takes no time from the threads that play, and checks the tap's reports. A scheduling
+     * hiccup of the runner may break a window; a broken tap fails them all. The report gives each window's correlation,
+     * rms and lag (a window follows the one before it at the window's length on, unless frames were lost between them),
+     * where the stream breaks, how long the reads took (a burst of queued audio reads faster than the stream plays) and
+     * how much audio the device took from the playback meanwhile (less when the device stalled), to a period, and the
+     * tap's overruns and the playback's underruns before and while the windows were read.
      */
-    private static void assertCaptures(AudioCaptureSession tap, String label) throws CaptureException,
-            InterruptedException {
-        var window = tap.sampleRate() / 4;
-        var captured = new float[window * tap.channels()];
-        var settle = new float[tap.sampleRate() * tap.channels()];
-        assertEquals(tap.sampleRate(), tap.read(settle, 0, tap.sampleRate()));
-        var windows = new float[6][captured.length];
+    private static void assertCaptures(AudioCaptureSession tap, AudioPlaybackSession player, String label)
+            throws CaptureException, InterruptedException {
+        var rate = tap.sampleRate();
+        var channels = tap.channels();
+        var window = rate / 4;
+        var overrunsBefore = tap.overruns();
+        var underrunsBefore = player.underruns();
+        var written = WRITTEN.get(player);
+        var takenBefore = written.get() - player.queued();
+        var started = System.nanoTime();
+        var settle = new float[rate * channels];
+        assertEquals(rate, tap.read(settle, 0, rate));
+        var windows = new float[6][window * channels];
         for (var samples : windows) {
             assertEquals(window, tap.read(samples, 0, window));
         }
+        var readMillis = (System.nanoTime() - started) / 1_000_000;
+        var takenMillis = (written.get() - player.queued() - takenBefore) * 1_000 / player.sampleRate();
+        var overruns = tap.overruns() - overrunsBefore;
+        var underruns = player.underruns() - underrunsBefore;
+        var monoWindows = new float[windows.length][];
+        var matches = new Match[windows.length];
         var best = 0.0;
         var loudest = 0.0;
-        for (var samples : windows) {
-            var mono = mono(samples, tap.channels());
-            var correlation = bestCorrelation(mono, tap.sampleRate());
-            if (correlation > best) {
-                best = correlation;
-                loudest = rms(mono);
+        var each = new StringBuilder();
+        for (var i = 0; i < windows.length; i++) {
+            monoWindows[i] = mono(windows[i], channels);
+            matches[i] = match(monoWindows[i], rate);
+            var level = rms(monoWindows[i]);
+            each.append(each.isEmpty() ? "" : ", ").append(String.format(Locale.ROOT, "%.4f/%.4f/%.4f",
+                    matches[i].correlation(), level, matches[i].lag()));
+            if (matches[i].correlation() > best) {
+                best = matches[i].correlation();
+                loudest = level;
             }
         }
-        System.out.println(label + " of " + tap.device().name() + ": " + tap.sampleRate() + " Hz, " + tap.channels()
-                           + " channels, correlation " + best + ", rms " + loudest + ", latency "
-                           + tap.latencyMicros() + " us, delay " + tap.delayMicros() + " us, overruns " + tap.overruns());
-        assertTrue(best >= 0.999, "correlation " + best);
-        assertTrue(loudest > 0.1 && loudest < 0.4, "rms " + loudest);
+        var report = label + " of " + tap.device().name() + ": " + rate + " Hz, " + channels + " channels, correlation "
+                     + best + ", rms " + loudest + "; windows (correlation/rms/lag) " + each + "; "
+                     + whereBroken(mono(settle, channels), monoWindows, matches, rate) + "; "
+                     + (window * windows.length + rate) * 1_000L / rate + " ms of stream read in " + readMillis
+                     + " ms, while the playback took " + takenMillis + " ms of audio from its queue; tap overruns "
+                     + overrunsBefore + " before the reads and " + overruns + " during them, playback underruns "
+                     + underrunsBefore + " before and " + underruns
+                     + " during; after the correlation latency " + tap.latencyMicros() + " us, delay "
+                     + tap.delayMicros() + " us, overruns " + tap.overruns();
+        System.out.println(report);
+        assertTrue(best >= 0.999, report);
+        assertTrue(loudest > 0.1 && loudest < 0.4, report);
         assertTrue(tap.timestampMicros() > 0);
         assertTrue(tap.delayMicros() >= 0 && tap.delayMicros() < 10_000_000, "delay " + tap.delayMicros());
-        assertAdvances(tap, captured, window);
+        assertAdvances(tap, new float[window * channels], window);
     }
 
     /** The stamps come from the callback's host time, so they advance with the frames read unless frames were dropped. */
@@ -290,7 +363,7 @@ class CoreAudioTapLiveTest {
             assertEquals(player.channels(), tap.channels(), "the tap has the device's channels");
             var writer = play(player, true);
             try {
-                assertCaptures(tap, "tap");
+                assertCaptures(tap, player, "tap");
                 var frames = tap.sampleRate() / 4;
                 var captured = new float[frames * tap.channels()];
                 assertEquals(frames, tap.read(captured, 0, frames));
@@ -321,34 +394,7 @@ class CoreAudioTapLiveTest {
             assertEquals(1, tap.channels());
             var writer = play(player);
             try {
-                var settle = new float[16_000];
-                assertEquals(16_000, tap.read(settle, 0, 16_000));
-                var captured = new float[4_000];
-                var windows = new float[6][4_000];
-                for (var samples : windows) {
-                    assertEquals(4_000, tap.read(samples, 0, 4_000));
-                }
-                var overruns = tap.overruns();
-                var underruns = player.underruns();
-                var best = 0.0;
-                var loudest = 0.0;
-                var each = new StringBuilder();
-                for (var samples : windows) {
-                    var correlation = bestCorrelation(samples, 16_000);
-                    each.append(each.isEmpty() ? "" : ", ")
-                            .append(String.format(Locale.ROOT, "%.4f/%.4f", correlation, rms(samples)));
-                    if (correlation > best) {
-                        best = correlation;
-                        loudest = rms(samples);
-                    }
-                }
-                var report = "converted tap of " + device.name() + ": correlation " + best + ", rms " + loudest
-                             + "; windows (correlation/rms) " + each + "; " + whereSilent(settle, windows)
-                             + ", tap overruns " + overruns + ", playback underruns " + underruns;
-                System.out.println(report);
-                assertTrue(best >= 0.999, report);
-                assertTrue(loudest > 0.1 && loudest < 0.4, report);
-                assertAdvances(tap, captured, 4_000);
+                assertCaptures(tap, player, "converted tap");
             } finally {
                 writer.interrupt();
                 player.close();
@@ -369,7 +415,7 @@ class CoreAudioTapLiveTest {
             try {
                 try (var tap = AudioDevices.openProcessLoopback(self, ProcessLoopbackMode.INCLUDE_TREE, tapOptions)) {
                     assertEquals("process-loopback:include:" + self.pid(), tap.device().id());
-                    assertCaptures(tap, "process loopback of this process");
+                    assertCaptures(tap, player, "process loopback of this process");
                 }
                 try (var tap = AudioDevices.openProcessLoopback(self, ProcessLoopbackMode.EXCLUDE_TREE, tapOptions)) {
                     // the tap delivers nothing while no other process plays, so the wait for its frames is bounded
@@ -385,7 +431,7 @@ class CoreAudioTapLiveTest {
                     }
                     // a few milliseconds of other sound may match any signal
                     var correlation = frames < tap.sampleRate() / 10 ? 0
-                            : bestCorrelation(mono(captured, tap.channels()), tap.sampleRate());
+                            : match(mono(captured, tap.channels()), tap.sampleRate()).correlation();
                     System.out.println("process loopback without this process: " + frames + " frames, correlation " + correlation);
                     assertTrue(correlation < 0.3, "the signal of this process is left out: " + correlation);
                 }
@@ -427,7 +473,7 @@ class CoreAudioTapLiveTest {
             try (var player = AudioDevices.openPlayback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build())) {
                 var writer = play(player);
                 try {
-                    assertCaptures(tap, "tap opened idle");
+                    assertCaptures(tap, player, "tap opened idle");
                 } finally {
                     writer.interrupt();
                     player.close();
@@ -493,7 +539,7 @@ class CoreAudioTapLiveTest {
                 assertEquals(0, CoreAudio.setDoubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, other));
                 Thread.sleep(1_000);
                 assertEquals(previous, tap.sampleRate());
-                assertCaptures(tap, "tap across a rate change");
+                assertCaptures(tap, player, "tap across a rate change");
             } finally {
                 writer.interrupt();
                 player.close();
@@ -513,7 +559,7 @@ class CoreAudioTapLiveTest {
              var tap = AudioDevices.openLoopback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build())) {
             var writer = play(player);
             try {
-                assertCaptures(tap, "tap beside an exclusive playback");
+                assertCaptures(tap, player, "tap beside an exclusive playback");
             } finally {
                 writer.interrupt();
                 player.close();
@@ -532,8 +578,8 @@ class CoreAudioTapLiveTest {
              var second = AudioDevices.openLoopback(device, options)) {
             var writer = play(player);
             try {
-                assertCaptures(first, "first tap");
-                assertCaptures(second, "second tap");
+                assertCaptures(first, player, "first tap");
+                assertCaptures(second, player, "second tap");
             } finally {
                 writer.interrupt();
                 player.close();
