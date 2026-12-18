@@ -2,8 +2,8 @@
 # runners prepared as capture.yml prepares them (BlackHole as the default devices, the System Audio Recording permission
 # written into the permission databases), through CoreAudioTapSoakLiveTest. Each job runs one aggregate variant (the
 # internal property smalt.capture.tap.aggregate of CoreAudioTap: plain, clock or main; the suffix -nodrift drops the
-# tap's drift compensation, smalt.capture.tap.drift, and -latN gives it N frames of extra input latency,
-# smalt.capture.tap.latency) with the callback trace on, and
+# tap's drift compensation, smalt.capture.tap.drift, -latN gives it N frames of extra input latency,
+# smalt.capture.tap.latency, and -zgc runs the tests on ZGC) with the callback trace and a log of the JVM's pauses on, and
 # uploads the log of every session's report and outcome and a summary: per tap, the reports under a correlation of
 # 0.999, where the signal starts in the stream and after the aggregate started, and a row per failed report with its
 # silent blocks, overruns, underruns and trace. The shards of a variant run side by side to raise the sample.
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       variants:
-        description: JSON list of aggregate variants (plain, clock, main, each optionally with the suffixes -nodrift and -latN)
+        description: JSON list of aggregate variants (plain, clock, main, each optionally with the suffixes -nodrift, -latN and -zgc)
         default: '["plain"]'
       shards:
         description: JSON list naming the parallel jobs of each variant, for example [1, 2]
@@ -121,10 +121,12 @@ jobs:
           latency=0
           case "$VARIANT" in *-nodrift*) drift=false ;; esac
           if [[ "$VARIANT" =~ -lat([0-9]+) ]]; then latency="${BASH_REMATCH[1]}"; fi
+          gc=""
+          case "$VARIANT" in *-zgc*) gc="-XX:+UseZGC" ;; esac
           mvn -B -ntp -pl capture -am test -Dmaven.javadoc.skip=true \
             -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapSoakLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.failure.ignore=true \
-            "-Dsmalt.test.jvmArgs=-Dsmalt.capture.tap.aggregate=$aggregate -Dsmalt.capture.tap.drift=$drift -Dsmalt.capture.tap.latency=$latency -Dsmalt.capture.tap.trace=true" \
+            "-Dsmalt.test.jvmArgs=$gc -Xlog:gc,safepoint:file=$RUNNER_TEMP/tap-soak-gc.txt:timenanos -Dsmalt.capture.tap.aggregate=$aggregate -Dsmalt.capture.tap.drift=$drift -Dsmalt.capture.tap.latency=$latency -Dsmalt.capture.tap.trace=true" \
             > "$RUNNER_TEMP/tap-soak-maven.log" 2>&1 || status=$?
           tail -n 60 "$RUNNER_TEMP/tap-soak-maven.log"
           exit "${status:-0}"
@@ -145,6 +147,7 @@ jobs:
           path: |
             ${{ runner.temp }}/tap-soak-*.log
             ${{ runner.temp }}/tap-soak-reference.txt
+            ${{ runner.temp }}/tap-soak-gc.txt
             ${{ runner.temp }}/tap-soak-summary.md
             capture/target/surefire-reports/
           retention-days: 14
