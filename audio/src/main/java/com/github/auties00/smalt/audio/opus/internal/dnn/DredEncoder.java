@@ -475,4 +475,78 @@ public final class DredEncoder {
         ec.encDone();
         return fill;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var lpcnet = this.lpcnet.undo();
+        var inputBuffer = this.inputBuffer.clone();
+        var inputBufferFill = this.inputBufferFill;
+        var dredOffset = this.dredOffset;
+        var latentOffset = this.latentOffset;
+        var lastExtraDredOffset = this.lastExtraDredOffset;
+        var latentsBuffer = this.latentsBuffer.clone();
+        var latentsBufferFill = this.latentsBufferFill;
+        var stateBuffer = this.stateBuffer.clone();
+        var resampleMem = this.resampleMem.clone();
+        var gruState = new float[this.gruState.length][];
+        for (var i = 0; i < gruState.length; i++) {
+            gruState[i] = this.gruState[i].clone();
+        }
+        var conv1State = this.conv1State.clone();
+        var convState = new float[this.convState.length][];
+        for (var i = 0; i < convState.length; i++) {
+            convState[i] = this.convState[i].clone();
+        }
+        var featureBuffer = this.featureBuffer.clone();
+        var dframe = this.dframe.clone();
+        var buffer = this.buffer.clone();
+        var convInput = this.convInput.clone();
+        var paddedLatents = this.paddedLatents.clone();
+        var paddedState = this.paddedState.clone();
+        var stateHidden = this.stateHidden.clone();
+        var downmix = this.downmix.clone();
+        var q = this.q.clone();
+        var xq = this.xq.clone();
+        var delta = this.delta.clone();
+        var deadzone = this.deadzone.clone();
+        var signIcdf = this.signIcdf.clone();
+        var icdf = this.icdf.clone();
+        return () -> {
+            lpcnet.run();
+            System.arraycopy(inputBuffer, 0, this.inputBuffer, 0, inputBuffer.length);
+            this.inputBufferFill = inputBufferFill;
+            this.dredOffset = dredOffset;
+            this.latentOffset = latentOffset;
+            this.lastExtraDredOffset = lastExtraDredOffset;
+            System.arraycopy(latentsBuffer, 0, this.latentsBuffer, 0, latentsBuffer.length);
+            this.latentsBufferFill = latentsBufferFill;
+            System.arraycopy(stateBuffer, 0, this.stateBuffer, 0, stateBuffer.length);
+            System.arraycopy(resampleMem, 0, this.resampleMem, 0, resampleMem.length);
+            for (var i = 0; i < gruState.length; i++) {
+                System.arraycopy(gruState[i], 0, this.gruState[i], 0, gruState[i].length);
+            }
+            System.arraycopy(conv1State, 0, this.conv1State, 0, conv1State.length);
+            for (var i = 0; i < convState.length; i++) {
+                System.arraycopy(convState[i], 0, this.convState[i], 0, convState[i].length);
+            }
+            System.arraycopy(featureBuffer, 0, this.featureBuffer, 0, featureBuffer.length);
+            System.arraycopy(dframe, 0, this.dframe, 0, dframe.length);
+            System.arraycopy(buffer, 0, this.buffer, 0, buffer.length);
+            System.arraycopy(convInput, 0, this.convInput, 0, convInput.length);
+            System.arraycopy(paddedLatents, 0, this.paddedLatents, 0, paddedLatents.length);
+            System.arraycopy(paddedState, 0, this.paddedState, 0, paddedState.length);
+            System.arraycopy(stateHidden, 0, this.stateHidden, 0, stateHidden.length);
+            System.arraycopy(downmix, 0, this.downmix, 0, downmix.length);
+            System.arraycopy(q, 0, this.q, 0, q.length);
+            System.arraycopy(xq, 0, this.xq, 0, xq.length);
+            System.arraycopy(delta, 0, this.delta, 0, delta.length);
+            System.arraycopy(deadzone, 0, this.deadzone, 0, deadzone.length);
+            System.arraycopy(signIcdf, 0, this.signIcdf, 0, signIcdf.length);
+            System.arraycopy(icdf, 0, this.icdf, 0, icdf.length);
+        };
+    }
 }

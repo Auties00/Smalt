@@ -35,4 +35,20 @@ public final class ShapeStateFlp {
         HarmShapeGain_smth = 0;
         Tilt_smth = 0;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var LastGainIndex = this.LastGainIndex;
+        var HarmShapeGain_smth = this.HarmShapeGain_smth;
+        var Tilt_smth = this.Tilt_smth;
+        return () -> {
+            this.LastGainIndex = LastGainIndex;
+            this.HarmShapeGain_smth = HarmShapeGain_smth;
+            this.Tilt_smth = Tilt_smth;
+        };
+    }
 }

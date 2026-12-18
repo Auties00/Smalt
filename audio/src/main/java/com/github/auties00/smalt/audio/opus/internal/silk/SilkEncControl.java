@@ -137,4 +137,64 @@ public final class SilkEncControl {
      */
     public SilkEncControl() {
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var nChannelsAPI = this.nChannelsAPI;
+        var nChannelsInternal = this.nChannelsInternal;
+        var API_sampleRate = this.API_sampleRate;
+        var maxInternalSampleRate = this.maxInternalSampleRate;
+        var minInternalSampleRate = this.minInternalSampleRate;
+        var desiredInternalSampleRate = this.desiredInternalSampleRate;
+        var payloadSize_ms = this.payloadSize_ms;
+        var bitRate = this.bitRate;
+        var packetLossPercentage = this.packetLossPercentage;
+        var complexity = this.complexity;
+        var useInBandFEC = this.useInBandFEC;
+        var LBRR_coded = this.LBRR_coded;
+        var useDTX = this.useDTX;
+        var useCBR = this.useCBR;
+        var maxBits = this.maxBits;
+        var toMono = this.toMono;
+        var opusCanSwitch = this.opusCanSwitch;
+        var reducedDependency = this.reducedDependency;
+        var internalSampleRate = this.internalSampleRate;
+        var allowBandwidthSwitch = this.allowBandwidthSwitch;
+        var inWBmodeWithoutVariableLP = this.inWBmodeWithoutVariableLP;
+        var stereoWidth_Q14 = this.stereoWidth_Q14;
+        var switchReady = this.switchReady;
+        var signalType = this.signalType;
+        var offset = this.offset;
+        return () -> {
+            this.nChannelsAPI = nChannelsAPI;
+            this.nChannelsInternal = nChannelsInternal;
+            this.API_sampleRate = API_sampleRate;
+            this.maxInternalSampleRate = maxInternalSampleRate;
+            this.minInternalSampleRate = minInternalSampleRate;
+            this.desiredInternalSampleRate = desiredInternalSampleRate;
+            this.payloadSize_ms = payloadSize_ms;
+            this.bitRate = bitRate;
+            this.packetLossPercentage = packetLossPercentage;
+            this.complexity = complexity;
+            this.useInBandFEC = useInBandFEC;
+            this.LBRR_coded = LBRR_coded;
+            this.useDTX = useDTX;
+            this.useCBR = useCBR;
+            this.maxBits = maxBits;
+            this.toMono = toMono;
+            this.opusCanSwitch = opusCanSwitch;
+            this.reducedDependency = reducedDependency;
+            this.internalSampleRate = internalSampleRate;
+            this.allowBandwidthSwitch = allowBandwidthSwitch;
+            this.inWBmodeWithoutVariableLP = inWBmodeWithoutVariableLP;
+            this.stereoWidth_Q14 = stereoWidth_Q14;
+            this.switchReady = switchReady;
+            this.signalType = signalType;
+            this.offset = offset;
+        };
+    }
 }

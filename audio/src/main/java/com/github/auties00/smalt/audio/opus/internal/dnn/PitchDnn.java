@@ -100,4 +100,32 @@ final class PitchDnn {
         }
         return (float) ((1.f / 60.f) * (sum / count) - 1.5);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var gruState = this.gruState.clone();
+        var xcorrMem1 = this.xcorrMem1.clone();
+        var xcorrMem2 = this.xcorrMem2.clone();
+        var if1Out = this.if1Out.clone();
+        var downsamplerIn = this.downsamplerIn.clone();
+        var downsamplerOut = this.downsamplerOut.clone();
+        var conv1Tmp1 = this.conv1Tmp1.clone();
+        var conv1Tmp2 = this.conv1Tmp2.clone();
+        var output = this.output.clone();
+        return () -> {
+            System.arraycopy(gruState, 0, this.gruState, 0, gruState.length);
+            System.arraycopy(xcorrMem1, 0, this.xcorrMem1, 0, xcorrMem1.length);
+            System.arraycopy(xcorrMem2, 0, this.xcorrMem2, 0, xcorrMem2.length);
+            System.arraycopy(if1Out, 0, this.if1Out, 0, if1Out.length);
+            System.arraycopy(downsamplerIn, 0, this.downsamplerIn, 0, downsamplerIn.length);
+            System.arraycopy(downsamplerOut, 0, this.downsamplerOut, 0, downsamplerOut.length);
+            System.arraycopy(conv1Tmp1, 0, this.conv1Tmp1, 0, conv1Tmp1.length);
+            System.arraycopy(conv1Tmp2, 0, this.conv1Tmp2, 0, conv1Tmp2.length);
+            System.arraycopy(output, 0, this.output, 0, output.length);
+        };
+    }
 }

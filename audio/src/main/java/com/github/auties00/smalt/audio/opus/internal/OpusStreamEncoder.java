@@ -2609,4 +2609,156 @@ public final class OpusStreamEncoder {
         }
         return ret;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var silk_mode = this.silk_mode.undo();
+        var application = this.application;
+        var force_channels = this.force_channels;
+        var signal_type = this.signal_type;
+        var user_bandwidth = this.user_bandwidth;
+        var max_bandwidth = this.max_bandwidth;
+        var user_forced_mode = this.user_forced_mode;
+        var voice_ratio = this.voice_ratio;
+        var use_vbr = this.use_vbr;
+        var vbr_constraint = this.vbr_constraint;
+        var bitrate_bps = this.bitrate_bps;
+        var user_bitrate_bps = this.user_bitrate_bps;
+        var lsb_depth = this.lsb_depth;
+        var use_dtx = this.use_dtx;
+        var fec_config = this.fec_config;
+        var analysis = this.analysis.undo();
+        var stream_channels = this.stream_channels;
+        var hybrid_stereo_width_Q14 = this.hybrid_stereo_width_Q14;
+        var variable_HP_smth2_Q15 = this.variable_HP_smth2_Q15;
+        var prev_HB_gain = this.prev_HB_gain;
+        var hp_mem = this.hp_mem.clone();
+        var mode = this.mode;
+        var prev_mode = this.prev_mode;
+        var prev_channels = this.prev_channels;
+        var prev_framesize = this.prev_framesize;
+        var bandwidth = this.bandwidth;
+        var auto_bandwidth = this.auto_bandwidth;
+        var silk_bw_switch = this.silk_bw_switch;
+        var first = this.first;
+        var width_XX = this.width_XX;
+        var width_XY = this.width_XY;
+        var width_YY = this.width_YY;
+        var width_smoothed_width = this.width_smoothed_width;
+        var width_max_follower = this.width_max_follower;
+        var delay_buffer = this.delay_buffer.clone();
+        var detected_bandwidth = this.detected_bandwidth;
+        var nb_no_activity_ms_Q1 = this.nb_no_activity_ms_Q1;
+        var peak_signal_energy = this.peak_signal_energy;
+        var nonfinal_frame = this.nonfinal_frame;
+        var rangeFinal = this.rangeFinal;
+        var lfe = this.lfe;
+        var energy_masking = this.energy_masking;
+        var silk_enc = this.silk_enc.undo();
+        var celt_enc = this.celt_enc.undo();
+        var analysis_info = new AnalysisInfo();
+        analysis_info.copyFrom(this.analysis_info);
+        var silkInfo = new SilkInfo();
+        silkInfo.copyFrom(this.silkInfo);
+        var pcm_buf = this.pcm_buf.clone();
+        var tmp_prefill = this.tmp_prefill.clone();
+        var pcm_int16 = this.pcm_int16.clone();
+        var nBytes = this.nBytes.clone();
+        var dummy = this.dummy.clone();
+        var bandwidth_thresholds = this.bandwidth_thresholds.clone();
+        var bandwidthRef = this.bandwidthRef.clone();
+        var multiframeBuffer = this.multiframeBuffer;
+        var dred_duration = this.dred_duration;
+        var dred_q0 = this.dred_q0;
+        var dred_dQ = this.dred_dQ;
+        var dred_qmax = this.dred_qmax;
+        var dred_target_chunks = this.dred_target_chunks;
+        var activity_mem = this.activity_mem.clone();
+        var dred_encoder = this.dred_encoder;
+        var dredActivity = this.dredActivity.clone();
+        var dredBuffer = this.dredBuffer.clone();
+        var dred_bitrate_bps = this.dred_bitrate_bps;
+        var hpB_Q28 = this.hpB_Q28.clone();
+        var hpA_Q28 = this.hpA_Q28.clone();
+        var enable_qext = this.enable_qext;
+        var dredChunks = this.dredChunks.clone();
+        var dred = dred_encoder == null ? null : dred_encoder.undo();
+        return () -> {
+            silk_mode.run();
+            this.application = application;
+            this.force_channels = force_channels;
+            this.signal_type = signal_type;
+            this.user_bandwidth = user_bandwidth;
+            this.max_bandwidth = max_bandwidth;
+            this.user_forced_mode = user_forced_mode;
+            this.voice_ratio = voice_ratio;
+            this.use_vbr = use_vbr;
+            this.vbr_constraint = vbr_constraint;
+            this.bitrate_bps = bitrate_bps;
+            this.user_bitrate_bps = user_bitrate_bps;
+            this.lsb_depth = lsb_depth;
+            this.use_dtx = use_dtx;
+            this.fec_config = fec_config;
+            analysis.run();
+            this.stream_channels = stream_channels;
+            this.hybrid_stereo_width_Q14 = hybrid_stereo_width_Q14;
+            this.variable_HP_smth2_Q15 = variable_HP_smth2_Q15;
+            this.prev_HB_gain = prev_HB_gain;
+            System.arraycopy(hp_mem, 0, this.hp_mem, 0, hp_mem.length);
+            this.mode = mode;
+            this.prev_mode = prev_mode;
+            this.prev_channels = prev_channels;
+            this.prev_framesize = prev_framesize;
+            this.bandwidth = bandwidth;
+            this.auto_bandwidth = auto_bandwidth;
+            this.silk_bw_switch = silk_bw_switch;
+            this.first = first;
+            this.width_XX = width_XX;
+            this.width_XY = width_XY;
+            this.width_YY = width_YY;
+            this.width_smoothed_width = width_smoothed_width;
+            this.width_max_follower = width_max_follower;
+            System.arraycopy(delay_buffer, 0, this.delay_buffer, 0, delay_buffer.length);
+            this.detected_bandwidth = detected_bandwidth;
+            this.nb_no_activity_ms_Q1 = nb_no_activity_ms_Q1;
+            this.peak_signal_energy = peak_signal_energy;
+            this.nonfinal_frame = nonfinal_frame;
+            this.rangeFinal = rangeFinal;
+            this.lfe = lfe;
+            this.energy_masking = energy_masking;
+            silk_enc.run();
+            celt_enc.run();
+            this.analysis_info.copyFrom(analysis_info);
+            this.silkInfo.copyFrom(silkInfo);
+            System.arraycopy(pcm_buf, 0, this.pcm_buf, 0, pcm_buf.length);
+            System.arraycopy(tmp_prefill, 0, this.tmp_prefill, 0, tmp_prefill.length);
+            System.arraycopy(pcm_int16, 0, this.pcm_int16, 0, pcm_int16.length);
+            System.arraycopy(nBytes, 0, this.nBytes, 0, nBytes.length);
+            System.arraycopy(dummy, 0, this.dummy, 0, dummy.length);
+            System.arraycopy(bandwidth_thresholds, 0, this.bandwidth_thresholds, 0, bandwidth_thresholds.length);
+            System.arraycopy(bandwidthRef, 0, this.bandwidthRef, 0, bandwidthRef.length);
+            this.multiframeBuffer = multiframeBuffer;
+            this.dred_duration = dred_duration;
+            this.dred_q0 = dred_q0;
+            this.dred_dQ = dred_dQ;
+            this.dred_qmax = dred_qmax;
+            this.dred_target_chunks = dred_target_chunks;
+            System.arraycopy(activity_mem, 0, this.activity_mem, 0, activity_mem.length);
+            this.dred_encoder = dred_encoder;
+            System.arraycopy(dredActivity, 0, this.dredActivity, 0, dredActivity.length);
+            System.arraycopy(dredBuffer, 0, this.dredBuffer, 0, dredBuffer.length);
+            this.dred_bitrate_bps = dred_bitrate_bps;
+            System.arraycopy(hpB_Q28, 0, this.hpB_Q28, 0, hpB_Q28.length);
+            System.arraycopy(hpA_Q28, 0, this.hpA_Q28, 0, hpA_Q28.length);
+            this.enable_qext = enable_qext;
+            System.arraycopy(dredChunks, 0, this.dredChunks, 0, dredChunks.length);
+            if (dred != null) {
+                dred.run();
+            }
+        };
+    }
 }

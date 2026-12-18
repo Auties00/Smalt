@@ -81,4 +81,42 @@ public final class StereoEncState {
         }
         Arrays.fill(mid_only_flags, (byte) 0);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var pred_prev_Q13 = this.pred_prev_Q13.clone();
+        var sMid = this.sMid.clone();
+        var sSide = this.sSide.clone();
+        var mid_side_amp_Q0 = this.mid_side_amp_Q0.clone();
+        var smth_width_Q14 = this.smth_width_Q14;
+        var width_prev_Q14 = this.width_prev_Q14;
+        var silent_side_len = this.silent_side_len;
+        var predIx = new byte[this.predIx.length][][];
+        for (var i = 0; i < predIx.length; i++) {
+            predIx[i] = new byte[this.predIx[i].length][];
+            for (var j = 0; j < predIx[i].length; j++) {
+                predIx[i][j] = this.predIx[i][j].clone();
+            }
+        }
+        var mid_only_flags = this.mid_only_flags.clone();
+        return () -> {
+            System.arraycopy(pred_prev_Q13, 0, this.pred_prev_Q13, 0, pred_prev_Q13.length);
+            System.arraycopy(sMid, 0, this.sMid, 0, sMid.length);
+            System.arraycopy(sSide, 0, this.sSide, 0, sSide.length);
+            System.arraycopy(mid_side_amp_Q0, 0, this.mid_side_amp_Q0, 0, mid_side_amp_Q0.length);
+            this.smth_width_Q14 = smth_width_Q14;
+            this.width_prev_Q14 = width_prev_Q14;
+            this.silent_side_len = silent_side_len;
+            for (var i = 0; i < predIx.length; i++) {
+                for (var j = 0; j < predIx[i].length; j++) {
+                    System.arraycopy(predIx[i][j], 0, this.predIx[i][j], 0, predIx[i][j].length);
+                }
+            }
+            System.arraycopy(mid_only_flags, 0, this.mid_only_flags, 0, mid_only_flags.length);
+        };
+    }
 }

@@ -315,4 +315,43 @@ public final class SurroundAnalysis {
             }
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var pos = this.pos.clone();
+        var windowMem = this.windowMem.clone();
+        var preemphMem = this.preemphMem.clone();
+        var in = this.in.clone();
+        var x = this.x.clone();
+        var freq = this.freq.clone();
+        var bandE = this.bandE.clone();
+        var tmpE = this.tmpE.clone();
+        var logE = this.logE.clone();
+        var maskLogE = new float[this.maskLogE.length][];
+        for (var i = 0; i < maskLogE.length; i++) {
+            maskLogE[i] = this.maskLogE[i].clone();
+        }
+        var mdctF = this.mdctF.clone();
+        var mdctF2 = this.mdctF2.clone();
+        return () -> {
+            System.arraycopy(pos, 0, this.pos, 0, pos.length);
+            System.arraycopy(windowMem, 0, this.windowMem, 0, windowMem.length);
+            System.arraycopy(preemphMem, 0, this.preemphMem, 0, preemphMem.length);
+            System.arraycopy(in, 0, this.in, 0, in.length);
+            System.arraycopy(x, 0, this.x, 0, x.length);
+            System.arraycopy(freq, 0, this.freq, 0, freq.length);
+            System.arraycopy(bandE, 0, this.bandE, 0, bandE.length);
+            System.arraycopy(tmpE, 0, this.tmpE, 0, tmpE.length);
+            System.arraycopy(logE, 0, this.logE, 0, logE.length);
+            for (var i = 0; i < maskLogE.length; i++) {
+                System.arraycopy(maskLogE[i], 0, this.maskLogE[i], 0, maskLogE[i].length);
+            }
+            System.arraycopy(mdctF, 0, this.mdctF, 0, mdctF.length);
+            System.arraycopy(mdctF2, 0, this.mdctF2, 0, mdctF2.length);
+        };
+    }
 }

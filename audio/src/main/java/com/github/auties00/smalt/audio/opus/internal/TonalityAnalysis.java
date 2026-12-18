@@ -1202,4 +1202,138 @@ final class TonalityAnalysis {
     private static float min(float a, float b) {
         return a < b ? a : b;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var application = this.application;
+        var angle = this.angle.clone();
+        var d_angle = this.d_angle.clone();
+        var d2_angle = this.d2_angle.clone();
+        var inmem = this.inmem.clone();
+        var mem_fill = this.mem_fill;
+        var prev_band_tonality = this.prev_band_tonality.clone();
+        var prev_tonality = this.prev_tonality;
+        var prev_bandwidth = this.prev_bandwidth;
+        var E = new float[this.E.length][];
+        for (var i = 0; i < E.length; i++) {
+            E[i] = this.E[i].clone();
+        }
+        var logE = new float[this.logE.length][];
+        for (var i = 0; i < logE.length; i++) {
+            logE[i] = this.logE[i].clone();
+        }
+        var lowE = this.lowE.clone();
+        var highE = this.highE.clone();
+        var meanE = this.meanE.clone();
+        var mem = this.mem.clone();
+        var cmean = this.cmean.clone();
+        var std = this.std.clone();
+        var Etracker = this.Etracker;
+        var lowECount = this.lowECount;
+        var E_count = this.E_count;
+        var count = this.count;
+        var analysis_offset = this.analysis_offset;
+        var write_pos = this.write_pos;
+        var read_pos = this.read_pos;
+        var read_subframe = this.read_subframe;
+        var hp_ener_accum = this.hp_ener_accum;
+        var initialized = this.initialized;
+        var rnn_state = this.rnn_state.clone();
+        var downmix_state = this.downmix_state.clone();
+        var info = new AnalysisInfo[this.info.length];
+        for (var i = 0; i < info.length; i++) {
+            info[i] = new AnalysisInfo();
+            info[i].copyFrom(this.info[i]);
+        }
+        var downmixBuffer = this.downmixBuffer.clone();
+        var repeatBuffer = this.repeatBuffer.clone();
+        var fftIn = this.fftIn.clone();
+        var fftOut = this.fftOut.clone();
+        var fftScratch = this.fftScratch.clone();
+        var binRe = this.binRe.clone();
+        var binIm = this.binIm.clone();
+        var binReRev = this.binReRev.clone();
+        var binImRev = this.binImRev.clone();
+        var tonality = this.tonality.clone();
+        var noisiness = this.noisiness.clone();
+        var tonality2 = this.tonality2.clone();
+        var features = this.features.clone();
+        var layer_out = this.layer_out.clone();
+        var frame_probs = this.frame_probs.clone();
+        var gruScratch = this.gruScratch.clone();
+        var band_tonality = this.band_tonality.clone();
+        var bandLogE = this.bandLogE.clone();
+        var BFCC = this.BFCC.clone();
+        var is_masked = this.is_masked.clone();
+        var midE = this.midE.clone();
+        var band_log2 = this.band_log2.clone();
+        var leakage_from = this.leakage_from.clone();
+        var leakage_to = this.leakage_to.clone();
+        return () -> {
+            this.application = application;
+            System.arraycopy(angle, 0, this.angle, 0, angle.length);
+            System.arraycopy(d_angle, 0, this.d_angle, 0, d_angle.length);
+            System.arraycopy(d2_angle, 0, this.d2_angle, 0, d2_angle.length);
+            System.arraycopy(inmem, 0, this.inmem, 0, inmem.length);
+            this.mem_fill = mem_fill;
+            System.arraycopy(prev_band_tonality, 0, this.prev_band_tonality, 0, prev_band_tonality.length);
+            this.prev_tonality = prev_tonality;
+            this.prev_bandwidth = prev_bandwidth;
+            for (var i = 0; i < E.length; i++) {
+                System.arraycopy(E[i], 0, this.E[i], 0, E[i].length);
+            }
+            for (var i = 0; i < logE.length; i++) {
+                System.arraycopy(logE[i], 0, this.logE[i], 0, logE[i].length);
+            }
+            System.arraycopy(lowE, 0, this.lowE, 0, lowE.length);
+            System.arraycopy(highE, 0, this.highE, 0, highE.length);
+            System.arraycopy(meanE, 0, this.meanE, 0, meanE.length);
+            System.arraycopy(mem, 0, this.mem, 0, mem.length);
+            System.arraycopy(cmean, 0, this.cmean, 0, cmean.length);
+            System.arraycopy(std, 0, this.std, 0, std.length);
+            this.Etracker = Etracker;
+            this.lowECount = lowECount;
+            this.E_count = E_count;
+            this.count = count;
+            this.analysis_offset = analysis_offset;
+            this.write_pos = write_pos;
+            this.read_pos = read_pos;
+            this.read_subframe = read_subframe;
+            this.hp_ener_accum = hp_ener_accum;
+            this.initialized = initialized;
+            System.arraycopy(rnn_state, 0, this.rnn_state, 0, rnn_state.length);
+            System.arraycopy(downmix_state, 0, this.downmix_state, 0, downmix_state.length);
+            for (var i = 0; i < info.length; i++) {
+                this.info[i].copyFrom(info[i]);
+            }
+            System.arraycopy(downmixBuffer, 0, this.downmixBuffer, 0, downmixBuffer.length);
+            System.arraycopy(repeatBuffer, 0, this.repeatBuffer, 0, repeatBuffer.length);
+            System.arraycopy(fftIn, 0, this.fftIn, 0, fftIn.length);
+            System.arraycopy(fftOut, 0, this.fftOut, 0, fftOut.length);
+            System.arraycopy(fftScratch, 0, this.fftScratch, 0, fftScratch.length);
+            System.arraycopy(binRe, 0, this.binRe, 0, binRe.length);
+            System.arraycopy(binIm, 0, this.binIm, 0, binIm.length);
+            System.arraycopy(binReRev, 0, this.binReRev, 0, binReRev.length);
+            System.arraycopy(binImRev, 0, this.binImRev, 0, binImRev.length);
+            System.arraycopy(tonality, 0, this.tonality, 0, tonality.length);
+            System.arraycopy(noisiness, 0, this.noisiness, 0, noisiness.length);
+            System.arraycopy(tonality2, 0, this.tonality2, 0, tonality2.length);
+            System.arraycopy(features, 0, this.features, 0, features.length);
+            System.arraycopy(layer_out, 0, this.layer_out, 0, layer_out.length);
+            System.arraycopy(frame_probs, 0, this.frame_probs, 0, frame_probs.length);
+            System.arraycopy(gruScratch, 0, this.gruScratch, 0, gruScratch.length);
+            System.arraycopy(band_tonality, 0, this.band_tonality, 0, band_tonality.length);
+            System.arraycopy(bandLogE, 0, this.bandLogE, 0, bandLogE.length);
+            System.arraycopy(BFCC, 0, this.BFCC, 0, BFCC.length);
+            System.arraycopy(is_masked, 0, this.is_masked, 0, is_masked.length);
+            System.arraycopy(midE, 0, this.midE, 0, midE.length);
+            System.arraycopy(band_log2, 0, this.band_log2, 0, band_log2.length);
+            System.arraycopy(leakage_from, 0, this.leakage_from, 0, leakage_from.length);
+            System.arraycopy(leakage_to, 0, this.leakage_to, 0, leakage_to.length);
+        };
+    }
 }

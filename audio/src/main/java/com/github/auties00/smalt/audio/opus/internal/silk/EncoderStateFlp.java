@@ -95,4 +95,22 @@ public final class EncoderStateFlp {
         Arrays.fill(x_buf, 0f);
         LTPCorr = 0;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var sCmn = this.sCmn.undo();
+        var sShape = this.sShape.undo();
+        var x_buf = this.x_buf.clone();
+        var LTPCorr = this.LTPCorr;
+        return () -> {
+            sCmn.run();
+            sShape.run();
+            System.arraycopy(x_buf, 0, this.x_buf, 0, x_buf.length);
+            this.LTPCorr = LTPCorr;
+        };
+    }
 }

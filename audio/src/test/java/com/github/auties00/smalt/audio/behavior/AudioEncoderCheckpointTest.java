@@ -2,11 +2,14 @@ package com.github.auties00.smalt.audio.behavior;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
+import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.alac.AlacEncoder;
 import com.github.auties00.smalt.audio.alac.AlacEncoderOptions;
 import com.github.auties00.smalt.audio.flac.FlacEncoder;
 import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.audio.mp3.Mp3Encoder;
+import com.github.auties00.smalt.audio.opus.OpusEncoder;
+import com.github.auties00.smalt.audio.opus.OpusEncoderOptions;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoder;
 import com.github.auties00.smalt.audio.vorbis.VorbisEncoderOptions;
 import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
@@ -45,7 +48,19 @@ final class AudioEncoderCheckpointTest {
                 Arguments.of("Vorbis bitrate limits", (Throwing.Supplier<AudioEncoder>)
                         () -> new VorbisEncoder(VorbisEncoderOptions.ofBitrateLimits(64_000, 128_000))),
                 Arguments.of("Vorbis average bitrate", (Throwing.Supplier<AudioEncoder>)
-                        () -> new VorbisEncoder(VorbisEncoderOptions.ofAverageBitrate(96_000))));
+                        () -> new VorbisEncoder(VorbisEncoderOptions.ofAverageBitrate(96_000))),
+                Arguments.of("Opus", (Throwing.Supplier<AudioEncoder>) OpusEncoder::new),
+                Arguments.of("Opus speech", (Throwing.Supplier<AudioEncoder>)
+                        () -> new OpusEncoder(OpusEncoderOptions.forSpeech(16_000))),
+                Arguments.of("Opus VoIP with FEC", (Throwing.Supplier<AudioEncoder>)
+                        () -> new OpusEncoder(OpusEncoderOptions.forVoip(48_000, 2).toBuilder().inbandFec(true)
+                                .packetLossPercent(10).build())),
+                Arguments.of("Opus DRED", (Throwing.Supplier<AudioEncoder>)
+                        () -> new OpusEncoder(OpusEncoderOptions.forSpeech(24_000).toBuilder()
+                                .dredDurationMillis(100).build())),
+                Arguments.of("Opus 5.1", (Throwing.Supplier<AudioEncoder>)
+                        () -> new OpusEncoder(OpusEncoderOptions.builder()
+                                .format(48_000, ChannelLayout.SURROUND_5_1).build())));
     }
 
     @ParameterizedTest(name = "{0}")
