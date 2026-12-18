@@ -451,6 +451,30 @@ public final class CallOutput {
     }
 
     /**
+     * Records the position of the output between two calls of its writer, for a writer that another one drives and
+     * takes back with its own call: running the result puts the output back. The sink must take back its bytes
+     * itself, as one in memory that its owner cuts does.
+     *
+     * @return puts the output back to this time
+     * @throws IllegalStateException if the output owes bytes or a call is running
+     */
+    public Runnable checkpoint() {
+        if (!owed.isEmpty() || unfinished != null || depth > 0 || gathered != null) {
+            throw new IllegalStateException("a checkpoint between the calls of an output that owes nothing");
+        }
+        var position = this.position;
+        var sinkPosition = this.sinkPosition;
+        var started = this.started;
+        return () -> {
+            this.position = position;
+            this.sinkPosition = sinkPosition;
+            this.started = started;
+            owed.clear();
+            unfinished = null;
+        };
+    }
+
+    /**
      * Forgets what is owed to the sink: the writer was closed.
      */
     public void close() {
