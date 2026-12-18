@@ -170,4 +170,26 @@ final class ExponentRuns {
         sums[0] = common + sumA;
         sums[1] = common + sumB;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var runs = this.runs == null ? null : this.runs.clone();
+        var bandEnds = this.bandEnds == null ? null : this.bandEnds.clone();
+        var firstBand = this.firstBand;
+        var lastBand = this.lastBand;
+        return () -> {
+            if (runs != null) {
+                System.arraycopy(runs, 0, this.runs, 0, runs.length);
+            }
+            if (bandEnds != null) {
+                System.arraycopy(bandEnds, 0, this.bandEnds, 0, bandEnds.length);
+            }
+            this.firstBand = firstBand;
+            this.lastBand = lastBand;
+        };
+    }
 }

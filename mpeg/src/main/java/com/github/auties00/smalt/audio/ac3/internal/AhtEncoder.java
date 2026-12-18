@@ -198,4 +198,18 @@ final class AhtEncoder {
         widths[1] = large;
         return Aht.remap(hebap, gain, best / (float) limit);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var vector = this.vector == null ? null : this.vector.clone();
+        return () -> {
+            if (vector != null) {
+                System.arraycopy(vector, 0, this.vector, 0, vector.length);
+            }
+        };
+    }
 }

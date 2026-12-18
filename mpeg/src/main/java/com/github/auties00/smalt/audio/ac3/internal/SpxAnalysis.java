@@ -406,4 +406,103 @@ final class SpxAnalysis {
         }
         return Math.min(24, -Math.getExponent(value) - 1);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var bandStart = this.bandStart == null ? null : this.bandStart.clone();
+        var source = this.source == null ? null : this.source.clone();
+        var sent = this.sent == null ? null : new boolean[this.sent.length][];
+        if (sent != null) {
+            for (var i = 0; i < sent.length; i++) {
+                sent[i] = this.sent[i].clone();
+            }
+        }
+        var blend = this.blend == null ? null : this.blend.clone();
+        var master = this.master == null ? null : new int[this.master.length][];
+        if (master != null) {
+            for (var i = 0; i < master.length; i++) {
+                master[i] = this.master[i].clone();
+            }
+        }
+        var exponents = this.exponents == null ? null : new int[this.exponents.length][][];
+        if (exponents != null) {
+            for (var i = 0; i < exponents.length; i++) {
+                exponents[i] = new int[this.exponents[i].length][];
+                for (var j = 0; j < exponents[i].length; j++) {
+                    exponents[i][j] = this.exponents[i][j].clone();
+                }
+            }
+        }
+        var mantissas = this.mantissas == null ? null : new int[this.mantissas.length][][];
+        if (mantissas != null) {
+            for (var i = 0; i < mantissas.length; i++) {
+                mantissas[i] = new int[this.mantissas[i].length][];
+                for (var j = 0; j < mantissas[i].length; j++) {
+                    mantissas[i][j] = this.mantissas[i][j].clone();
+                }
+            }
+        }
+        var current = this.current == null ? null : new float[this.current.length][];
+        if (current != null) {
+            for (var i = 0; i < current.length; i++) {
+                current[i] = this.current[i].clone();
+            }
+        }
+        var candidate = this.candidate == null ? null : this.candidate.clone();
+        var energy = this.energy == null ? null : this.energy.clone();
+        var coordinates = this.coordinates == null ? null : this.coordinates.clone();
+        return () -> {
+            if (bandStart != null) {
+                System.arraycopy(bandStart, 0, this.bandStart, 0, bandStart.length);
+            }
+            if (source != null) {
+                System.arraycopy(source, 0, this.source, 0, source.length);
+            }
+            if (sent != null) {
+                for (var i = 0; i < sent.length; i++) {
+                    System.arraycopy(sent[i], 0, this.sent[i], 0, sent[i].length);
+                }
+            }
+            if (blend != null) {
+                System.arraycopy(blend, 0, this.blend, 0, blend.length);
+            }
+            if (master != null) {
+                for (var i = 0; i < master.length; i++) {
+                    System.arraycopy(master[i], 0, this.master[i], 0, master[i].length);
+                }
+            }
+            if (exponents != null) {
+                for (var i = 0; i < exponents.length; i++) {
+                    for (var j = 0; j < exponents[i].length; j++) {
+                        System.arraycopy(exponents[i][j], 0, this.exponents[i][j], 0, exponents[i][j].length);
+                    }
+                }
+            }
+            if (mantissas != null) {
+                for (var i = 0; i < mantissas.length; i++) {
+                    for (var j = 0; j < mantissas[i].length; j++) {
+                        System.arraycopy(mantissas[i][j], 0, this.mantissas[i][j], 0, mantissas[i][j].length);
+                    }
+                }
+            }
+            if (current != null) {
+                for (var i = 0; i < current.length; i++) {
+                    System.arraycopy(current[i], 0, this.current[i], 0, current[i].length);
+                }
+            }
+            if (candidate != null) {
+                System.arraycopy(candidate, 0, this.candidate, 0, candidate.length);
+            }
+            if (energy != null) {
+                System.arraycopy(energy, 0, this.energy, 0, energy.length);
+            }
+            if (coordinates != null) {
+                System.arraycopy(coordinates, 0, this.coordinates, 0, coordinates.length);
+            }
+        };
+    }
 }
