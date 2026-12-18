@@ -37,6 +37,7 @@ final class VideoModuleWriterInterruptTest {
             "Vp9Encoder.savedPackets", "Vp9Encoder.operation", "RealtimeEncoderClock.savedPts",
             "RealtimeEncoderClock.savedBytes", "RealtimeEncoderClock.savedFrameBytes",
             "RealtimeEncoderClock.savedFrames", "RealtimeEncoderClock.savedKeyFrames",
+            "RealtimeEncoderClock.savedDropped", "RealtimeEncoderClock.savedRequest",
             "AlphaStreamEncoder.savedPending", "AlphaStreamEncoder.savedFree", "Vp9GoodEncoder.savedRc",
             "Vp9GoodEncoder.savedQueue", "Vp9GoodEncoder.savedFree", "Vp9GoodEncoder.savedHidden",
             "Vp9GoodEncoder.savedHiddenSizes", "Vp9GoodEncoder.savedHiddenCount", "Vp9GoodEncoder.savedShowIdx",
@@ -71,10 +72,20 @@ final class VideoModuleWriterInterruptTest {
             "Vp9RtEncoder.threshMult", "Vp9RtEncoder.tokens", "Vp9RtEncoder.unfiltered8", "Vp9RtEncoder.bitstream",
             "Vp9RtEncoder.wavefront", "Vp9RtEncoder.coders", "Vp9RtEncoder.rdCosts", "Vp9RtEncoder.loopFilters",
             "Vp9RtEncoder.recon", "Vp9RtEncoder.frameMaxMvMagnitude",
+            // VP9: the motion vector costs of the other precision and the one in use (a good quality frame builds
+            // those it reads), the inverse transforms moved to the vector kernels (they give the same samples as
+            // the scalar ones), the alternate reference filter, which writes its picture and scratch whole in each
+            // call, and the spare source of the first pass, written whole before it is read
+            "Vp9RtEncoder.mvCostRow", "Vp9RtEncoder.mvCostCol", "Vp9RtEncoder.mvCostRowLp",
+            "Vp9RtEncoder.mvCostColLp", "Vp9RtEncoder.vectorTransforms", "Vp9TemporalFilter.output",
+            "Vp9TemporalFilter.frameCount", "Vp9TemporalFilter.center", "Vp9TemporalFilter.strength",
+            "Vp9TemporalFilter.meshSubBlocks", "Vp9TemporalFilter.workers", "Vp9FirstPassAnalyzer.spareSource",
             // AV1: the slots of the per-call checkpoints, the progress of the call and the parameters of the frame
             // being coded, which each frame fills before it is read
             "Av1GoodEncoder.checkpoint", "FrameEncoder.checkpoint", "Av1Encoder.operation", "Av1GoodEncoder.params",
-            "FrameEncoder.params",
+            "FrameEncoder.params", "Av1PicturePool.savedFree", "Av1PicturePool.taken", "Av1PicturePool.spare",
+            "Av1PicturePool.keeping", "Av1Encoder.savedGrainSeed", "Av1Encoder.savedEstimator",
+            "Av1Encoder.savedCaptions",
             // AV1: what the start of each frame sets before it is read: the frame context with its motion field
             // and filter buffers, the tile coders and workers, the per-row and per-tile layout, the header being
             // written and parsed, the speed features and costs of its speed and quantizer, the translation search
@@ -92,27 +103,32 @@ final class VideoModuleWriterInterruptTest {
 
     private static final int HEIGHT = 48;
 
+    private static final int LONG = 12;
+
     static Stream<Arguments> cases() {
-        return Stream.of(Arguments.of(OutputContainer.WEBM, Codec.VP9, false, false),
-                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, false, false),
-                Arguments.of(OutputContainer.WEBM, Codec.VP9, true, false),
-                Arguments.of(OutputContainer.WEBM, Codec.VP9, false, true),
-                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, true, true),
-                Arguments.of(OutputContainer.WEBM, Codec.AV1, false, false),
-                Arguments.of(OutputContainer.MATROSKA, Codec.AV1, false, false),
-                Arguments.of(OutputContainer.WEBM, Codec.AV1, true, false));
+        return Stream.of(Arguments.of(OutputContainer.WEBM, Codec.VP9, false, false, 6),
+                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, false, false, 6),
+                Arguments.of(OutputContainer.WEBM, Codec.VP9, true, false, 6),
+                Arguments.of(OutputContainer.WEBM, Codec.VP9, false, true, 6),
+                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, true, true, 6),
+                Arguments.of(OutputContainer.WEBM, Codec.AV1, false, false, 6),
+                Arguments.of(OutputContainer.MATROSKA, Codec.AV1, false, false, 6),
+                Arguments.of(OutputContainer.WEBM, Codec.AV1, true, false, 6),
+                // enough pictures that the finish codes filtered alternate references and takes pooled pictures
+                Arguments.of(OutputContainer.WEBM, Codec.VP9, false, true, LONG),
+                Arguments.of(OutputContainer.WEBM, Codec.AV1, false, false, LONG));
     }
 
     private static InterruptedWriters.Scenario<VideoWriter> scenario(OutputContainer container, Codec codec,
-                                                                      boolean realtime, boolean alpha) {
+                                                                      boolean realtime, boolean alpha, int pictures) {
         var options = VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(25, 1)).toBuilder().codec(codec)
                 .realtime(realtime).alpha(alpha).build();
         List<Throwing.Consumer<VideoWriter>> calls = new ArrayList<>();
-        for (var index = 0; index < 6; index++) {
+        for (var index = 0; index < pictures; index++) {
             var picture = picture(index, alpha);
             calls.add(writer -> writer.write(picture));
         }
-        var late = picture(9, alpha);
+        var late = picture(pictures + 3, alpha);
         return new InterruptedWriters.Scenario<>(sink -> VideoWriter.open(sink, container, options), List.of(),
                 List.copyOf(calls), writer -> writer.write(late), VideoWriter::finish, true, CACHES, false, true);
     }
@@ -143,13 +159,18 @@ final class VideoModuleWriterInterruptTest {
         return picture;
     }
 
-    @ParameterizedTest(name = "{1} in {0}, real-time {2}, alpha {3}")
+    @ParameterizedTest(name = "{1} in {0}, real-time {2}, alpha {3}, {4} pictures")
     @MethodSource("cases")
     @DisplayName("each write and the finish is atomic, on a seekable sink and on a stream")
-    void atomic(OutputContainer container, Codec codec, boolean realtime, boolean alpha) throws Exception {
-        var scenario = scenario(container, codec, realtime, alpha);
-        var name = "VideoWriter " + codec + " (real-time " + realtime + ", alpha " + alpha + ") to " + container;
+    void atomic(OutputContainer container, Codec codec, boolean realtime, boolean alpha, int pictures)
+            throws Exception {
+        var scenario = scenario(container, codec, realtime, alpha, pictures);
+        var name = "VideoWriter " + codec + " (real-time " + realtime + ", alpha " + alpha + ", " + pictures
+                + " pictures) to " + container;
         InterruptedWriters.assertAtomic(name, scenario, true);
-        InterruptedWriters.assertAtomic(name, scenario, false);
+        // the encoder state is the same on a stream, which the short cases cover
+        if (pictures < LONG) {
+            InterruptedWriters.assertAtomic(name, scenario, false);
+        }
     }
 }

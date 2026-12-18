@@ -34,9 +34,10 @@ final class ImageVideoWriterInterruptTest {
             // Matroska: the size fields of the master elements closed again
             "EbmlOutput.open",
             // VP8: the slots of the per-call checkpoints and the progress of the call
-            "Vp8Encoder.savedPackets", "Vp8Encoder.operation", "RealtimeEncoderClock.savedPts",
-            "RealtimeEncoderClock.savedBytes", "RealtimeEncoderClock.savedFrameBytes",
+            "Vp8Encoder.savedPackets", "Vp8Encoder.savedHiddenBytes", "Vp8Encoder.operation",
+            "RealtimeEncoderClock.savedPts", "RealtimeEncoderClock.savedBytes", "RealtimeEncoderClock.savedFrameBytes",
             "RealtimeEncoderClock.savedFrames", "RealtimeEncoderClock.savedKeyFrames",
+            "RealtimeEncoderClock.savedDropped", "RealtimeEncoderClock.savedRequest", "GoodEncoder.savedKeyOwed",
             "AlphaStreamEncoder.savedPending", "AlphaStreamEncoder.savedFree", "GoodEncoder.savedRc",
             "GoodEncoder.savedQueue", "GoodEncoder.savedFree", "GoodEncoder.savedShowIdx", "GoodEncoder.savedPushed",
             "GoodEncoder.savedLastQindex", "FirstPassAnalyzer.savedRecon", "FirstPassAnalyzer.savedLast",
@@ -67,30 +68,47 @@ final class ImageVideoWriterInterruptTest {
             "RtEncoder.searchMethod", "RtEncoder.speed", "RtEncoder.improvedMvPred",
             "RtEncoder.zbinModeBoostEnabled", "RtEncoder.sectionIntraRating", "RtEncoder.nextIIRatio",
             "RtEncoder.y1Matrices", "RtEncoder.y2Matrices", "RtEncoder.uvMatrices", "RtEncoder.coders",
-            "RtEncoder.rows", "RtEncoder.stats", "RtEncoder.threadStats", "RtEncoder.bitstream");
+            "RtEncoder.rows", "RtEncoder.stats", "RtEncoder.threadStats", "RtEncoder.bitstream",
+            // VP8: the scratch of the loop filter kernels, which every macroblock writes before it reads it (the
+            // normal filter uses it only in its kernels of 256 bits or more, so here it changes on such hosts alone)
+            "RtEncoder.filterScratchBytes",
+            // VP8: what the good quality encoder sets before it codes each frame and the error it measures of it,
+            // whether the motion vector costs are built again (a restore asks for it, which builds the same costs),
+            // the pictures no frame holds (each is loaded whole when taken), the alternate reference filter, which
+            // writes its picture and scratch whole in each call, and statistics only the tests read
+            "RtEncoder.showFrame", "RtEncoder.signBiasAlt", "RtEncoder.srcFrameAltRef", "RtEncoder.altRefActive",
+            "RtEncoder.forceZeroAltRef", "RtEncoder.measureLumaError", "RtEncoder.goodZbinOverQuant",
+            "RtEncoder.unfilteredLumaError", "RtEncoder.mvCostsDirty", "GoodEncoder.free", "TemporalFilter.output",
+            "TemporalFilter.frameCount", "TemporalFilter.center", "TemporalFilter.strength", "TemporalFilter.bandCount",
+            "TemporalFilter.bands",
+            "GoodEncoder.maxZbinOverQuant", "GoodEncoder.forcedKeyFrames");
 
     private static final int WIDTH = 64;
 
     private static final int HEIGHT = 48;
 
+    private static final int LONG = 30;
+
     static Stream<Arguments> cases() {
-        return Stream.of(Arguments.of(OutputContainer.WEBM, false, false),
-                Arguments.of(OutputContainer.MATROSKA, false, false),
-                Arguments.of(OutputContainer.WEBM, true, false),
-                Arguments.of(OutputContainer.WEBM, false, true),
-                Arguments.of(OutputContainer.MATROSKA, true, true));
+        return Stream.of(Arguments.of(OutputContainer.WEBM, false, false, 6),
+                Arguments.of(OutputContainer.MATROSKA, false, false, 6),
+                Arguments.of(OutputContainer.WEBM, true, false, 6),
+                Arguments.of(OutputContainer.WEBM, false, true, 6),
+                Arguments.of(OutputContainer.MATROSKA, true, true, 6),
+                // enough pictures that the finish codes alternate references, filtered and recoded
+                Arguments.of(OutputContainer.WEBM, false, true, LONG));
     }
 
     private static InterruptedWriters.Scenario<VideoWriter> scenario(OutputContainer container, boolean realtime,
-                                                                      boolean alpha) {
+                                                                      boolean alpha, int pictures) {
         var options = VideoWriterOptions.of(WIDTH, HEIGHT, new Rational(25, 1)).toBuilder().codec(Codec.VP8)
                 .realtime(realtime).alpha(alpha).build();
         List<Throwing.Consumer<VideoWriter>> calls = new ArrayList<>();
-        for (var index = 0; index < 6; index++) {
+        for (var index = 0; index < pictures; index++) {
             var picture = picture(index, alpha);
             calls.add(writer -> writer.write(picture));
         }
-        var late = picture(9, alpha);
+        var late = picture(pictures + 3, alpha);
         return new InterruptedWriters.Scenario<>(sink -> VideoWriter.open(sink, container, options), List.of(),
                 List.copyOf(calls), writer -> writer.write(late), VideoWriter::finish, true, CACHES, false, true);
     }
@@ -121,13 +139,17 @@ final class ImageVideoWriterInterruptTest {
         return picture;
     }
 
-    @ParameterizedTest(name = "VP8 in {0}, real-time {1}, alpha {2}")
+    @ParameterizedTest(name = "VP8 in {0}, real-time {1}, alpha {2}, {3} pictures")
     @MethodSource("cases")
     @DisplayName("each write and the finish is atomic, on a seekable sink and on a stream")
-    void atomic(OutputContainer container, boolean realtime, boolean alpha) throws Exception {
-        var scenario = scenario(container, realtime, alpha);
-        var name = "VideoWriter VP8 (real-time " + realtime + ", alpha " + alpha + ") to " + container;
+    void atomic(OutputContainer container, boolean realtime, boolean alpha, int pictures) throws Exception {
+        var scenario = scenario(container, realtime, alpha, pictures);
+        var name = "VideoWriter VP8 (real-time " + realtime + ", alpha " + alpha + ", " + pictures + " pictures) to "
+                + container;
         InterruptedWriters.assertAtomic(name, scenario, true);
-        InterruptedWriters.assertAtomic(name, scenario, false);
+        // the encoder state is the same on a stream, which the short cases cover
+        if (pictures < LONG) {
+            InterruptedWriters.assertAtomic(name, scenario, false);
+        }
     }
 }
