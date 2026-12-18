@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.internal.macos;
 
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -38,10 +39,22 @@ class CoreAudioTapSoakLiveTest {
     /** The log of the reports and outcomes. */
     private static PrintWriter log;
 
+    /** The audio object of the loopback output, whose rate each session leaves as it found it. */
+    private static int device;
+
+    /** The rate of the loopback output before the first session. */
+    private static double rate;
+
     @BeforeAll
     static void requireOptIn() throws IOException {
         Skip.unless(rounds() > 0, "opt-in:capture-tap-soak", "set SMALT_TEST_TAP_SOAK_ROUNDS to soak the process taps");
         CoreAudioTapLiveTest.requireMac();
+        try {
+            device = CoreAudioDevices.resolve(CoreAudioTapLiveTest.output().id());
+        } catch (CaptureException exception) {
+            throw new IOException(exception);
+        }
+        rate = CoreAudio.doubleProperty(device, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 0);
         var file = Skip.setting("smalt.test.tapSoakLog", "SMALT_TEST_TAP_SOAK_LOG");
         log = new PrintWriter(file.isEmpty() ? System.out : Files.newOutputStream(Path.of(file), StandardOpenOption.CREATE,
                 StandardOpenOption.APPEND), true, StandardCharsets.UTF_8);
@@ -96,12 +109,17 @@ class CoreAudioTapSoakLiveTest {
                     }
                     var outcome = "passed";
                     try {
-                        assertTimeoutPreemptively(Duration.ofSeconds(90), all.get(kind));
+                        assertTimeoutPreemptively(Duration.ofSeconds(45), all.get(kind));
                     } catch (Throwable failure) {
                         var message = String.valueOf(failure.getMessage()).replace('\n', ' ').replace('\t', ' ');
                         outcome = "failed\t" + failure.getClass().getSimpleName() + ": " + message;
                         throw failure;
                     } finally {
+                        // a session that timed out left its rate change behind
+                        if (CoreAudio.doubleProperty(device, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, rate) != rate) {
+                            CoreAudio.setDoubleProperty(device, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, rate);
+                            Thread.sleep(500);
+                        }
                         synchronized (CoreAudioTapSoakLiveTest.class) {
                             log.println("outcome\t" + round + "\t" + kind + "\t" + outcome);
                         }
