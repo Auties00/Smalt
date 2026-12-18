@@ -81,4 +81,14 @@ final class Mp3AttackDetector {
         }
         return attacks;
     }
+
+    /**
+     * Returns what puts the energy history back to this time, for an encoder that takes calls back.
+     *
+     * @return what restores the history; it may be run more than once
+     */
+    Runnable undo() {
+        var history = this.history.clone();
+        return () -> System.arraycopy(history, 0, this.history, 0, history.length);
+    }
 }

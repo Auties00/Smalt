@@ -707,7 +707,6 @@ public final class AudioWriter implements AutoCloseable {
         requireOpen(true);
         try {
             if (finishing == null) {
-                settle();
                 var saved = EncoderCheckpoints.checkpoint(encoder);
                 if (saved != null) {
                     MuxerCheckpoints.Checkpoint held;
@@ -718,9 +717,19 @@ public final class AudioWriter implements AutoCloseable {
                         throw exception;
                     }
                     if (held != null) {
+                        // the packets earlier calls owe are handed over inside the held finish, and taken back
+                        // with it
                         finishWhole(saved, held);
                         return;
                     }
+                    if (owed != null || polling) {
+                        // a finish in steps keeps what it hands over, so it saves the encoder after that
+                        saved.release();
+                        settle();
+                        saved = EncoderCheckpoints.checkpoint(encoder);
+                    }
+                } else {
+                    settle();
                 }
                 finishing = new Finishing(saved, saved == null ? null : undoFlush());
             }
@@ -744,7 +753,10 @@ public final class AudioWriter implements AutoCloseable {
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded, InterruptedException {
         var undo = undoFlush();
+        var owed = this.owed;
+        var polling = this.polling;
         try {
+            settle();
             flushResampler();
             encoder.finish();
             for (var packet = encoder.poll(); packet != null; packet = encoder.poll()) {
@@ -766,6 +778,8 @@ public final class AudioWriter implements AutoCloseable {
                 held.restore();
                 saved.restore();
                 undo.run();
+                this.owed = owed;
+                this.polling = polling;
             }
             throw exception;
         } catch (Throwable exception) {

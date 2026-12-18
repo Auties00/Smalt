@@ -41,7 +41,13 @@ final class AudioWriterCodecInterruptTest {
             "FlacFrameEncoder.parameterScratch", "FlacFrameEncoder.rawBitsScratch", "FlacFrameEncoder.writer",
             "FlacFrameEncoder.slots", "FlacFrameEncoder.windows", "FlacMd5.buffer", "AlacEncoder.writer",
             "AlacElementEncoder.mixU", "AlacElementEncoder.mixV", "AlacElementEncoder.predictorU",
-            "AlacElementEncoder.predictorV", "AlacElementEncoder.shiftUV", "OggCrc.scratch");
+            "AlacElementEncoder.predictorV", "AlacElementEncoder.shiftUV", "OggCrc.scratch",
+            "Mp3AnalysisFilterbank.sums", "Mp3AnalysisFilterbank.folded", "Mp3AnalysisFilterbank.slot",
+            "Mp3FrameEncoder.quantizers", "Mp3FrameEncoder.mainData", "Mp3FrameEncoder.sideInfo",
+            "Mp3FrameEncoder.lengths", "Mp3FrameEncoder.mixedShortLines", "Mp3FrameEncoder.shortEnergies",
+            "Mp3FrameEncoder.shortThresholds", "Mp3FrameEncoder.intensityLines", "Mp3FrameEncoder.intensityEnergy",
+            "Mp3FrameEncoder.intensityThreshold", "Mp3FrameEncoder.positions", "Mp3FrameEncoder.intensityBand",
+            "Mp3Psychoacoustics.powers", "Mp3Psychoacoustics.shortScratch");
 
     private static final int RATE = 16000;
 
@@ -52,7 +58,9 @@ final class AudioWriterCodecInterruptTest {
                 Arguments.of(OutputContainer.OGG_FLAC, Codec.FLAC, true),
                 Arguments.of(OutputContainer.MATROSKA, Codec.FLAC, true),
                 Arguments.of(OutputContainer.CAF, Codec.ALAC, false),
-                Arguments.of(OutputContainer.M4A, Codec.ALAC, true));
+                Arguments.of(OutputContainer.M4A, Codec.ALAC, true),
+                Arguments.of(OutputContainer.MP3, Codec.MP3, true),
+                Arguments.of(OutputContainer.MATROSKA, Codec.MP3, true));
     }
 
     private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec) {

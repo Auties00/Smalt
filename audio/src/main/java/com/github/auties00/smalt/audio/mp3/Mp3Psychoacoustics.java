@@ -381,4 +381,23 @@ final class Mp3Psychoacoustics {
             threshold[b] = Math.max(threshold[b], threshold[b + 1] * down[b]);
         }
     }
+
+    /**
+     * Returns what puts the energies carried from granule to granule back to this time, for an encoder that takes
+     * calls back.
+     *
+     * @return what restores them; it may be run more than once
+     */
+    Runnable undo() {
+        var previous = this.previous.clone();
+        var primed = this.primed;
+        var previousShort = this.previousShort.clone();
+        var shortPrimed = this.shortPrimed;
+        return () -> {
+            System.arraycopy(previous, 0, this.previous, 0, previous.length);
+            this.primed = primed;
+            System.arraycopy(previousShort, 0, this.previousShort, 0, previousShort.length);
+            this.shortPrimed = shortPrimed;
+        };
+    }
 }

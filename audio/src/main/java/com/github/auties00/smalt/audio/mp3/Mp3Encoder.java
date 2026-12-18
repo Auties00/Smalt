@@ -4,11 +4,13 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -47,6 +49,10 @@ import java.util.Optional;
  * was used.
  */
 public final class Mp3Encoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(Mp3Encoder.class, encoder -> ((Mp3Encoder) encoder).checkpoint());
+    }
+
     /**
      * The number of samples between the first input sample and the first sample a decoder
      * outputs for it: one granule of MDCT overlap plus the 481-sample delay of the polyphase
@@ -294,6 +300,40 @@ public final class Mp3Encoder implements AudioEncoder {
             filled = 0;
         }
         engine.finish();
+    }
+
+    /**
+     * Records the whole state of the encoder between two calls, for a writer that takes an interrupted finish back
+     * (see {@link EncoderCheckpoints}): the samples of the granule being filled, the counts, the frame encoder with
+     * its look-ahead and bit reservoir, the packets not polled and the end of the stream.
+     *
+     * @return the checkpoint, which may be restored more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var options = this.options;
+        var filled = this.filled;
+        var received = this.received;
+        var frames = this.frames;
+        var finished = this.finished;
+        var held = new float[granule.length][];
+        for (var ch = 0; ch < granule.length; ch++) {
+            held[ch] = granule[ch].clone();
+        }
+        var queued = new ArrayList<>(packets);
+        var engine = this.engine.undo();
+        return () -> {
+            this.options = options;
+            this.filled = filled;
+            this.received = received;
+            this.frames = frames;
+            this.finished = finished;
+            for (var ch = 0; ch < held.length; ch++) {
+                System.arraycopy(held[ch], 0, granule[ch], 0, held[ch].length);
+            }
+            packets.clear();
+            packets.addAll(queued);
+            engine.run();
+        };
     }
 
     /**

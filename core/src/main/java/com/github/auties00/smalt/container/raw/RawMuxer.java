@@ -655,6 +655,8 @@ public final class RawMuxer implements Muxer {
             this.xingRate = xingRate;
             this.frameOffsets = frameOffsets;
             this.frameCount = frameCount;
+            // later frames only append offsets past the saved count, which were zero before
+            Arrays.fill(frameOffsets, frameCount, frameOffsets.length, 0);
             this.streamBytes = streamBytes;
             this.commonBitrate = commonBitrate;
             this.minimumKbps = minimumKbps;
