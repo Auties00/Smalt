@@ -320,18 +320,31 @@ public final class H264Encoder implements VideoEncoder {
      * Records the whole state for a writer that takes a finish back: the engine with its references and lookahead, the
      * packets not polled and whether the held pictures are coded as they are polled.
      *
-     * @return the checkpoint, whose restore may run more than once, or {@code null} for the extended engine, which has
-     * none yet (the writer then finishes in steps)
+     * @return the checkpoint, whose restore may run more than once
      * @throws InterruptedException if the thread is interrupted while the engine finishes the reconstruction it left
      * pending
      */
     private EncoderCheckpoints.Checkpoint checkpoint() throws InterruptedException {
-        if (!(engine instanceof EncoderCore core)) {
-            return null;
-        }
-        var coder = core.checkpoint();
         var queued = new ArrayList<>(packets);
         var finishing = this.finishing;
+        if (engine instanceof WideCore wide) {
+            var coder = wide.checkpoint();
+            return new EncoderCheckpoints.Checkpoint() {
+                @Override
+                public void restore() {
+                    coder.restore();
+                    packets.clear();
+                    packets.addAll(queued);
+                    H264Encoder.this.finishing = finishing;
+                }
+
+                @Override
+                public void release() {
+                    coder.release();
+                }
+            };
+        }
+        var coder = ((EncoderCore) engine).checkpoint();
         return () -> {
             coder.run();
             packets.clear();

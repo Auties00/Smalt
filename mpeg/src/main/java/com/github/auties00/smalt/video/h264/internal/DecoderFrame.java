@@ -1486,4 +1486,348 @@ final class DecoderFrame {
             Planes.extendBottom(plane, origin - pad + (height - 1) * stride, stride, width + 2 * pad, pad);
         }
     }
+
+    /**
+     * What a frame holds, recorded for an engine that can put a recorded state back
+     * ({@link H264DecoderEngine#hold()}): its fields when the record is made, its samples and motion once
+     * {@link #saveSamples()} copied them, before the engine writes into the frame again. The restore may run more than
+     * once.
+     */
+    static final class Saved {
+        private final DecoderFrame frame;
+
+        /**
+         * The records of the color planes of a frame decoded as separate planes, which hold its samples, or
+         * {@code null}.
+         */
+        private final Saved[] planes;
+
+        private final int id;
+
+        private final int poc;
+
+        private final int topPoc;
+
+        private final int bottomPoc;
+
+        private final int frameNum;
+
+        private final int frameNumWrap;
+
+        private final int longTermFrameIdx;
+
+        private final int refTop;
+
+        private final int refBottom;
+
+        private final int fields;
+
+        private final int codingStruct;
+
+        private final boolean outputNeeded;
+
+        private final boolean nonExisting;
+
+        private final boolean lostStandIn;
+
+        private final boolean idr;
+
+        private final boolean keyframe;
+
+        private final boolean mmco5;
+
+        private final boolean discard;
+
+        private final boolean damaged;
+
+        private final long decodeIndex;
+
+        private final boolean staleReference;
+
+        private final long lossMark;
+
+        private final boolean missingFieldFilled;
+
+        private final long pts;
+
+        private final long packet;
+
+        private final long duration;
+
+        private final ColorInfo color;
+
+        private final boolean allIntra;
+
+        private final int grainPocOffset;
+
+        private final FilmGrainParameters filmGrain;
+
+        private final DisplaySei.FramePackingMessage framePacking;
+
+        private final DisplaySei.OrientationMessage orientation;
+
+        private final ViewingSei.Messages viewing;
+
+        private final MetadataSei.Messages metadata;
+
+        private final byte[] closedCaptions;
+
+        private final int picStruct;
+
+        private final H264Sps sps;
+
+        private final long pairKey;
+
+        private final H264SpsExtension auxiliary;
+
+        private final long sequence;
+
+        private final PictureJob job;
+
+        private final long releaseAfter;
+
+        private final boolean awaitingOutput;
+
+        private final int readyLumaRows;
+
+        private final int readyChromaRows;
+
+        private final int decodedRows;
+
+        private final int doneFields;
+
+        private byte[] luma;
+
+        private byte[] cb;
+
+        private byte[] cr;
+
+        private short[] luma16;
+
+        private short[] cb16;
+
+        private short[] cr16;
+
+        private int[][] mv;
+
+        private byte[][] ref;
+
+        private int[][] refId;
+
+        private int[] mbType;
+
+        /**
+         * Whether the samples and the motion are recorded.
+         */
+        private boolean samples;
+
+        /**
+         * Records the fields of a frame.
+         *
+         * @param frame the frame
+         */
+        Saved(DecoderFrame frame) {
+            this.frame = frame;
+            if (frame.planes != null) {
+                planes = new Saved[frame.planes.length];
+                for (var p = 0; p < planes.length; p++) {
+                    planes[p] = new Saved(frame.planes[p]);
+                }
+            } else {
+                planes = null;
+            }
+            this.id = frame.id;
+            this.poc = frame.poc;
+            this.topPoc = frame.topPoc;
+            this.bottomPoc = frame.bottomPoc;
+            this.frameNum = frame.frameNum;
+            this.frameNumWrap = frame.frameNumWrap;
+            this.longTermFrameIdx = frame.longTermFrameIdx;
+            this.refTop = frame.refTop;
+            this.refBottom = frame.refBottom;
+            this.fields = frame.fields;
+            this.codingStruct = frame.codingStruct;
+            this.outputNeeded = frame.outputNeeded;
+            this.nonExisting = frame.nonExisting;
+            this.lostStandIn = frame.lostStandIn;
+            this.idr = frame.idr;
+            this.keyframe = frame.keyframe;
+            this.mmco5 = frame.mmco5;
+            this.discard = frame.discard;
+            this.damaged = frame.damaged;
+            this.decodeIndex = frame.decodeIndex;
+            this.staleReference = frame.staleReference;
+            this.lossMark = frame.lossMark;
+            this.missingFieldFilled = frame.missingFieldFilled;
+            this.pts = frame.pts;
+            this.packet = frame.packet;
+            this.duration = frame.duration;
+            this.color = frame.color;
+            this.allIntra = frame.allIntra;
+            this.grainPocOffset = frame.grainPocOffset;
+            this.filmGrain = frame.filmGrain;
+            this.framePacking = frame.framePacking;
+            this.orientation = frame.orientation;
+            this.viewing = frame.viewing;
+            this.metadata = frame.metadata;
+            this.closedCaptions = frame.closedCaptions;
+            this.picStruct = frame.picStruct;
+            this.sps = frame.sps;
+            this.pairKey = frame.pairKey;
+            this.auxiliary = frame.auxiliary;
+            this.sequence = frame.sequence;
+            this.job = frame.job;
+            this.releaseAfter = frame.releaseAfter;
+            this.awaitingOutput = frame.awaitingOutput;
+            this.readyLumaRows = frame.readyLumaRows;
+            this.readyChromaRows = frame.readyChromaRows;
+            this.decodedRows = frame.decodedRows;
+            this.doneFields = frame.doneFields;
+        }
+
+        /**
+         * Returns the frame this record is of.
+         *
+         * @return the frame
+         */
+        DecoderFrame frame() {
+            return frame;
+        }
+
+        /**
+         * Copies the samples and the motion of the frame, unless done already: a frame whose content the engine is
+         * about to overwrite.
+         */
+        void saveSamples() {
+            if (samples) {
+                return;
+            }
+            samples = true;
+            if (planes != null) {
+                // the planes' arrays are the frame's samples
+                for (var plane : planes) {
+                    plane.saveSamples();
+                }
+            } else {
+                luma = copy(frame.luma);
+                cb = copy(frame.cb);
+                cr = copy(frame.cr);
+                luma16 = copy(frame.luma16);
+                cb16 = copy(frame.cb16);
+                cr16 = copy(frame.cr16);
+            }
+            mv = new int[frame.mv.length][];
+            for (var i = 0; i < mv.length; i++) {
+                mv[i] = frame.mv[i].clone();
+            }
+            ref = new byte[frame.ref.length][];
+            for (var i = 0; i < ref.length; i++) {
+                ref[i] = frame.ref[i].clone();
+            }
+            refId = new int[frame.refId.length][];
+            for (var i = 0; i < refId.length; i++) {
+                refId[i] = frame.refId[i].clone();
+            }
+            mbType = frame.mbType.clone();
+        }
+
+        /**
+         * Puts the recorded fields back, and the samples and motion when recorded.
+         */
+        void restore() {
+            frame.id = id;
+            frame.poc = poc;
+            frame.topPoc = topPoc;
+            frame.bottomPoc = bottomPoc;
+            frame.frameNum = frameNum;
+            frame.frameNumWrap = frameNumWrap;
+            frame.longTermFrameIdx = longTermFrameIdx;
+            frame.refTop = refTop;
+            frame.refBottom = refBottom;
+            frame.fields = fields;
+            frame.codingStruct = codingStruct;
+            frame.outputNeeded = outputNeeded;
+            frame.nonExisting = nonExisting;
+            frame.lostStandIn = lostStandIn;
+            frame.idr = idr;
+            frame.keyframe = keyframe;
+            frame.mmco5 = mmco5;
+            frame.discard = discard;
+            frame.damaged = damaged;
+            frame.decodeIndex = decodeIndex;
+            frame.staleReference = staleReference;
+            frame.lossMark = lossMark;
+            frame.missingFieldFilled = missingFieldFilled;
+            frame.pts = pts;
+            frame.packet = packet;
+            frame.duration = duration;
+            frame.color = color;
+            frame.allIntra = allIntra;
+            frame.grainPocOffset = grainPocOffset;
+            frame.filmGrain = filmGrain;
+            frame.framePacking = framePacking;
+            frame.orientation = orientation;
+            frame.viewing = viewing;
+            frame.metadata = metadata;
+            frame.closedCaptions = closedCaptions;
+            frame.picStruct = picStruct;
+            frame.sps = sps;
+            frame.pairKey = pairKey;
+            frame.auxiliary = auxiliary;
+            frame.sequence = sequence;
+            frame.job = job;
+            frame.releaseAfter = releaseAfter;
+            frame.awaitingOutput = awaitingOutput;
+            frame.readyLumaRows = readyLumaRows;
+            frame.readyChromaRows = readyChromaRows;
+            frame.decodedRows = decodedRows;
+            frame.doneFields = doneFields;
+            if (planes != null) {
+                for (var plane : planes) {
+                    plane.restore();
+                }
+            }
+            if (!samples) {
+                return;
+            }
+            if (planes == null) {
+                copyBack(luma, frame.luma);
+                copyBack(cb, frame.cb);
+                copyBack(cr, frame.cr);
+                copyBack(luma16, frame.luma16);
+                copyBack(cb16, frame.cb16);
+                copyBack(cr16, frame.cr16);
+            }
+            for (var i = 0; i < mv.length; i++) {
+                System.arraycopy(mv[i], 0, frame.mv[i], 0, mv[i].length);
+            }
+            for (var i = 0; i < ref.length; i++) {
+                System.arraycopy(ref[i], 0, frame.ref[i], 0, ref[i].length);
+            }
+            for (var i = 0; i < refId.length; i++) {
+                System.arraycopy(refId[i], 0, frame.refId[i], 0, refId[i].length);
+            }
+            System.arraycopy(mbType, 0, frame.mbType, 0, mbType.length);
+        }
+
+        private static byte[] copy(byte[] samples) {
+            return samples == null ? null : samples.clone();
+        }
+
+        private static short[] copy(short[] samples) {
+            return samples == null ? null : samples.clone();
+        }
+
+        private static void copyBack(byte[] saved, byte[] samples) {
+            if (saved != null) {
+                System.arraycopy(saved, 0, samples, 0, saved.length);
+            }
+        }
+
+        private static void copyBack(short[] saved, short[] samples) {
+            if (saved != null) {
+                System.arraycopy(saved, 0, samples, 0, saved.length);
+            }
+        }
+    }
 }

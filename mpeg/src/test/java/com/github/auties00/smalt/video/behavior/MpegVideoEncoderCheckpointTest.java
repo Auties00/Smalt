@@ -4,10 +4,13 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.testkit.EncoderCheckpointChecks;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.video.FieldOrder;
 import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
 import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
+import com.github.auties00.smalt.video.h264.encoder.H264FieldCoding;
+import com.github.auties00.smalt.video.h264.encoder.H264Profile;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoder;
 import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderOptions;
 import com.github.auties00.smalt.video.hevc.encoder.HevcProfile;
@@ -38,6 +41,23 @@ final class MpegVideoEncoderCheckpointTest {
                 Arguments.of("H.264 HRD, two threads", h264(H264EncoderOptions.builder().threads(2).hrd(true)
                         .lookahead(6).bFrames(2))),
                 Arguments.of("H.264 real-time", h264(H264EncoderOptions.builder().threads(1).realtime(true))),
+                Arguments.of("H.264 extended engine: 10-bit, B pictures, lookahead 6", h264(H264EncoderOptions
+                        .builder().threads(1).profile(H264Profile.HIGH_10).bitDepth(10).lookahead(6).bFrames(2))),
+                Arguments.of("H.264 extended engine: 4:4:4 lossless", h264(H264EncoderOptions.builder().threads(1)
+                        .profile(H264Profile.HIGH_444_PREDICTIVE).chromaFormat(ChromaFormat.YUV444).lossless(true))),
+                Arguments.of("H.264 extended engine: field pictures, B pictures, lookahead 5",
+                        h264(H264EncoderOptions.builder().threads(1).fieldOrder(FieldOrder.TOP_FIRST)
+                                .fieldCoding(H264FieldCoding.FIELD_PICTURES).bFrames(2).lookahead(5))),
+                Arguments.of("H.264 extended engine: MBAFF 4:2:2, HRD, lookahead 4", h264(H264EncoderOptions
+                        .builder().threads(1).profile(H264Profile.HIGH_422).chromaFormat(ChromaFormat.YUV422)
+                        .fieldOrder(FieldOrder.TOP_FIRST).fieldCoding(H264FieldCoding.MBAFF).hrd(true).lookahead(4))),
+                Arguments.of("H.264 extended engine: separate planes, temporal layers, lookahead 4",
+                        h264(H264EncoderOptions.builder().threads(1).profile(H264Profile.HIGH_444_PREDICTIVE)
+                                .chromaFormat(ChromaFormat.YUV444).separateColorPlanes(true).bFrames(0)
+                                .temporalLayers(2).lookahead(4))),
+                Arguments.of("H.264 extended engine: 10-bit intra refresh, lookahead 4", h264(H264EncoderOptions
+                        .builder().threads(1).profile(H264Profile.HIGH_10).bitDepth(10).bFrames(0).intraRefresh(4)
+                        .lookahead(4))),
                 Arguments.of("HEVC defaults", hevc(HevcEncoderOptions.builder().threads(1))),
                 Arguments.of("HEVC B pictures, HRD, two threads", hevc(HevcEncoderOptions.builder().threads(2)
                         .bFrames(4).hrd(true))),
