@@ -508,12 +508,6 @@ final class Presentation implements AutoCloseable {
     private final ParallelBands.Shield shield = new ParallelBands.Shield();
 
     /**
-     * The result of a {@link #finish()} whose files an interrupt left owed, which the next {@code finish()} completes,
-     * or {@code null}.
-     */
-    private PackagingResult finishing;
-
-    /**
      * The names of the files written, in the order they were first completed.
      */
     final List<String> files = new ArrayList<>();
@@ -1491,14 +1485,9 @@ final class Presentation implements AutoCloseable {
      * @throws InterruptedException if the thread is interrupted before the call, or while it waits for the files an
      * earlier call owes: the call had no effect. An interrupt while the call waits for a file of its own leaves that
      * operation and the later ones owed to the next call, and the call returns with the interrupt status set
-     * @throws IllegalStateException if {@link #finish()} was interrupted while it wrote the files
      */
     void write(int member, Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
-        if (finishing != null) {
-            throw new IllegalStateException("finish() was interrupted while it wrote the files: only finish(), which"
-                    + " goes on, or close() can follow");
-        }
         output.settle();
         shield.enter();
         output.defer();
@@ -1637,19 +1626,14 @@ final class Presentation implements AutoCloseable {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted before the call or while it waits for the files an
-     * earlier call owes, and then the call had no effect; or while it writes its own files, which a {@code finish()}
-     * made again completes
+     * @throws InterruptedException if the thread is interrupted before the call, while it waits for the files an
+     * earlier call owes, or while it writes its own files before it replaced or deleted a file that was there before:
+     * the call had no effect (the files it wrote are taken back, see {@link OwedOutput#commit()}), and it may be made
+     * again, or a write may follow. An interrupt once it replaced such a file does not stop it: it completes, and
+     * returns with the interrupt status set
      */
     PackagingResult finish() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
-        if (finishing != null) {
-            output.settle();
-            var result = finishing;
-            finishing = null;
-            releaseCheckpoints();
-            return result;
-        }
         output.settle();
         var state = checkpoint();
         shield.enter();
@@ -1669,21 +1653,16 @@ final class Presentation implements AutoCloseable {
             output.end();
             shield.exit();
         }
-        finishing = result;
         try {
-            output.settle();
+            output.commit();
         } catch (InterruptedException interrupt) {
-            if (output.settled() == 0) {
-                // nothing reached the output: the finish is taken back whole
-                state.run();
-                finishing = null;
-            }
+            // the files are as before: the finish is taken back whole
+            state.run();
             throw interrupt;
         } catch (IOException | RuntimeException | Error failure) {
             releaseCheckpoints();
             throw failure;
         }
-        finishing = null;
         releaseCheckpoints();
         return result;
     }
@@ -1880,7 +1859,6 @@ final class Presentation implements AutoCloseable {
         }
         // the files whose operations are owed are closed, the operations dropped
         output.abandon();
-        finishing = null;
         releaseCheckpoints();
     }
 

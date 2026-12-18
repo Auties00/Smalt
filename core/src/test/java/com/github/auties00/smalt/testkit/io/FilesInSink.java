@@ -20,8 +20,8 @@ import java.util.List;
  * cut back a file it keeps open, such as the single file of a byte-range stream.
  *
  * <p>An operation whose call of the sink is interrupted before the sink took its bytes has no effect and throws
- * {@link InterruptedException}; one whose bytes were taken has its effect and returns with the interrupt status set,
- * and a cut of the sink it still owes is made at the next operation.
+ * {@link InterruptedException}; one whose bytes were taken has its effect, its cut of the sink included, and returns
+ * with the interrupt status set.
  */
 public final class FilesInSink implements PackageOutput {
     /**
@@ -48,11 +48,6 @@ public final class FilesInSink implements PackageOutput {
      * The end of what the sink holds.
      */
     private long end;
-
-    /**
-     * The size the sink is still to be cut to, or {@code -1}.
-     */
-    private long owedCut = -1;
 
     /**
      * The identity of the next file opened.
@@ -123,10 +118,6 @@ public final class FilesInSink implements PackageOutput {
         files = after;
         byte[] tail;
         try {
-            if (owedCut >= 0) {
-                sink.truncate(owedCut);
-                owedCut = -1;
-            }
             tail = layoutFrom(start);
             if (sink.position() != start) {
                 sink.position(start);
@@ -138,10 +129,18 @@ public final class FilesInSink implements PackageOutput {
         }
         var last = start + tail.length;
         if (last < end) {
-            try {
-                sink.truncate(last);
-            } catch (InterruptedException interrupted) {
-                owedCut = last;
+            // the files took the operation: its cut of the sink is made whatever interrupts the thread, which finds
+            // its status set, so that the sink holds exactly the files after every operation
+            var interrupted = false;
+            while (true) {
+                try {
+                    sink.truncate(last);
+                    break;
+                } catch (InterruptedException _) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) {
                 Thread.currentThread().interrupt();
             }
         }

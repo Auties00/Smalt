@@ -41,9 +41,11 @@ final class PackageWriterInterruptTest {
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
     /**
-     * The scratch fields an interrupted finish may change.
+     * The fields an interrupted finish may change: scratch buffers, the operations an earlier call owes, which it may
+     * make, and the test double of the files, whose bytes the test compares.
      */
-    private static final Set<String> CACHES = Set.of("CencCipher.block", "CencCipher.chain", "TsMuxer.packet");
+    private static final Set<String> CACHES = Set.of("CencCipher.block", "CencCipher.chain", "TsMuxer.packet",
+            "OwedOutput.owed", "OwedOutput.output");
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
@@ -62,19 +64,8 @@ final class PackageWriterInterruptTest {
         var opener = made.opener();
         var calls = new ArrayList<>(made.calls());
         var late = calls.removeLast();
-        // TODO(R4, next session): plain PackageWriter::finish once an interrupted finish() is taken back; today it
-        // keeps its place, and a finish() made again completes it
-        Throwing.Consumer<PackageWriter> finish = writer -> {
-            while (true) {
-                try {
-                    writer.finish();
-                    return;
-                } catch (InterruptedException interrupted) {
-                    // made again, it goes on
-                }
-            }
-        };
-        var scenario = new InterruptedWriters.Scenario<>(opener, List.of(), List.copyOf(calls), late, finish, false, CACHES, false);
+        Throwing.Consumer<PackageWriter> finish = PackageWriter::finish;
+        var scenario = new InterruptedWriters.Scenario<>(opener, List.of(), List.copyOf(calls), late, finish, false, CACHES, false, true);
         InterruptedWriters.assertAtomic(kind, scenario, true);
     }
 

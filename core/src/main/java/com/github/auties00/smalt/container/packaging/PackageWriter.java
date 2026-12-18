@@ -23,9 +23,13 @@ import java.util.Objects;
  * <p>Interrupts: a call that ends with {@link InterruptedException} had no effect and may be made again, or another
  * one in its place. A {@link #writePacket(String, Packet)} interrupted while it waits for a file of its own does not
  * throw: what it still has to write to the files is owed, it returns with the interrupt status set, and the next call
- * writes it first, so the files are those of a run that was never interrupted. {@link #finish()} interrupted while it
- * writes its files throws, and keeps its place: a {@code finish()} made again completes them (any other call but
- * {@link #close()} then throws {@link IllegalStateException}).
+ * writes it first, so the files are those of a run that was never interrupted. {@link #finish()} gathers what it
+ * writes and commits it at its end: interrupted before it replaced or deleted a file that was there before (a playlist
+ * or manifest an event or live presentation already wrote, a segment past a live window), it takes back the files it
+ * created and cuts back the files it appended to, throws, and had no effect, so a {@code finish()} or a
+ * {@code writePacket} may follow; once it replaced such a file it completes whatever interrupts the thread, and returns
+ * with the interrupt status set. A file the presentation did not write before is taken as absent: one of the same name
+ * left in the output by another run is deleted, not restored, when a finish that replaced it is taken back.
  */
 public final class PackageWriter implements AutoCloseable {
     /**
@@ -80,8 +84,7 @@ public final class PackageWriter implements AutoCloseable {
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
      * @throws InterruptedException if the thread is interrupted before the call or while it writes what an earlier call
      * owes; the call had no effect
-     * @throws IllegalStateException if the writer is closed or finished, or {@link #finish()} was interrupted while it
-     * wrote its files
+     * @throws IllegalStateException if the writer is closed or finished
      */
     public void writePacket(String rendition, Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -126,9 +129,9 @@ public final class PackageWriter implements AutoCloseable {
      * than the target duration of an HLS playlist
      * @throws MediaException.LimitExceeded if data the segment muxers parse exceeds the default limits
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
-     * @throws InterruptedException if the thread is interrupted before the call or while it writes what an earlier call
-     * owes, and then the call had no effect; or while it writes its own files, and then it keeps its place: a {@code
-     * finish()} made again completes them
+     * @throws InterruptedException if the thread is interrupted before the call, while it writes what an earlier call
+     * owes, or while it writes its own files before it replaced or deleted a file that was there before: the call had
+     * no effect (see the class description)
      */
     public PackagingResult finish()
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
