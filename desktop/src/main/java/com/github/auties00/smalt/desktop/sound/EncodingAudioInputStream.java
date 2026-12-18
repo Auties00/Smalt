@@ -19,6 +19,10 @@ import java.util.Objects;
  * <p>The bytes are those of a file of the codec's elementary or Ogg container, written as it is produced:
  * PCM is read from the source and encoded as the bytes are read, and the file ends once the source does.
  * Closing the stream closes the source.
+ *
+ * <p>A read that an interrupt ends while it encodes throws an {@link java.io.InterruptedIOException} with the
+ * interrupt status set and loses nothing: the encoder's call had no effect, the PCM read for it is kept, and the next
+ * read goes on with it, so the bytes are those of a run without the interrupt.
  */
 final class EncodingAudioInputStream extends AudioInputStream {
     /**
@@ -140,6 +144,17 @@ final class EncodingAudioInputStream extends AudioInputStream {
         private boolean finished;
 
         /**
+         * The bytes of {@link #block} read from the source and not yet done with (the encoder has not taken them, or
+         * took them and has not finished after the last block), or -1.
+         */
+        private int held = -1;
+
+        /**
+         * Whether the encoder took the bytes {@link #held}.
+         */
+        private boolean heldWritten;
+
+        /**
          * Whether the stream is closed.
          */
         private boolean closed;
@@ -216,12 +231,21 @@ final class EncodingAudioInputStream extends AudioInputStream {
             }
             try {
                 while (start == end && !finished) {
-                    var read = source.readNBytes(block, 0, block.length);
-                    encoder.write(block, 0, read / frameSize);
-                    if (read < block.length) {
+                    // the encoder's write and finish have no effect when an interrupt ends them, so the block read
+                    // is kept until the encoder took it, and a later read goes on with it: no sample is lost
+                    if (held < 0) {
+                        held = source.readNBytes(block, 0, block.length);
+                        heldWritten = false;
+                    }
+                    if (!heldWritten) {
+                        encoder.write(block, 0, held / frameSize);
+                        heldWritten = true;
+                    }
+                    if (held < block.length) {
                         encoder.finish();
                         finished = true;
                     }
+                    held = -1;
                 }
             } catch (MediaException exception) {
                 throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);

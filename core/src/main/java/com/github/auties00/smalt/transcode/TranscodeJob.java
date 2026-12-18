@@ -17,9 +17,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * complete. {@link #cancel()}, from any thread, makes a running {@link #run()} stop within a unit of the codecs'
  * work, such as a row of the picture being coded, and return {@link TranscodeOutcome.Canceled};
  * interrupting the running thread stops it at the same point, and ends a wait for a source or sink as well, with
- * {@link InterruptedException}. A canceled, interrupted or failed run leaves
- * the output incomplete: the sink is never closed by the job, and what it holds is undefined, so the
- * caller discards it.
+ * {@link InterruptedException}. An interrupted run had no effect on a
+ * {@linkplain com.github.auties00.smalt.io.MediaSink#isSeekable() seekable} sink, which is cut back to the position
+ * it had when the run started; a sink that cannot seek keeps what it took. A canceled or failed run leaves the output
+ * incomplete: what the sink holds is undefined, so the caller discards it. The job never closes a sink.
  *
  * <p>A job runs at most once. Its methods are thread-safe.
  */
