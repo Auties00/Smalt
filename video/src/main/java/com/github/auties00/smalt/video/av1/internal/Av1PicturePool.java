@@ -48,6 +48,11 @@ public final class Av1PicturePool {
     private boolean keeping;
 
     /**
+     * The whole-state record that keeps what the pictures taken held, or {@code null}.
+     */
+    private Hold hold;
+
+    /**
      * The resource limits checked before every allocation.
      */
     private final MediaLimits limits;
@@ -81,6 +86,9 @@ public final class Av1PicturePool {
                 it.remove();
                 if (keeping) {
                     keep(picture);
+                }
+                if (hold != null) {
+                    hold.keep(picture);
                 }
                 picture.reset(w, h, bpc);
                 return picture;
@@ -182,6 +190,72 @@ public final class Av1PicturePool {
             System.arraycopy(source, 0, samples[plane], 0, source.length);
         }
         taken.add(new Taken(picture, samples));
+    }
+
+    /**
+     * Starts a record of the whole pool, for an encoder that takes several frames back: the order of the free pictures
+     * now and, from now on, what each free picture held when it is first taken. A new record replaces this one.
+     *
+     * @return the record
+     */
+    public Hold hold() {
+        hold = new Hold();
+        return hold;
+    }
+
+    /**
+     * The free pictures at one time and what the pictures taken since held, for {@link #hold()}.
+     */
+    public final class Hold {
+        /**
+         * The free pictures when the record started, in their order.
+         */
+        private final ArrayList<Av1Picture> free = new ArrayList<>(Av1PicturePool.this.free);
+
+        /**
+         * What each picture taken since held when it was first taken.
+         */
+        private final ArrayList<Av1Picture.State> kept = new ArrayList<>();
+
+        private Hold() {
+        }
+
+        /**
+         * Keeps what a picture held, unless an earlier take kept it.
+         *
+         * @param picture the picture being taken
+         */
+        private void keep(Av1Picture picture) {
+            for (var state : kept) {
+                if (state.picture() == picture) {
+                    return;
+                }
+            }
+            kept.add(picture.state(true));
+        }
+
+        /**
+         * Puts the free pictures, and the pictures taken since the record started, back as they were then. The record
+         * goes on, so that this may run more than once.
+         */
+        public void restore() {
+            for (var state : kept) {
+                state.restore();
+            }
+            Av1PicturePool.this.free.clear();
+            Av1PicturePool.this.free.addAll(free);
+            hold = this;
+        }
+
+        /**
+         * Ends the record. Neither method may be called after this one.
+         */
+        public void release() {
+            kept.clear();
+            if (hold == this) {
+                hold = null;
+            }
+        }
     }
 
     /**

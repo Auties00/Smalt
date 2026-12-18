@@ -777,6 +777,7 @@ public final class AudioWriter implements AutoCloseable {
             } else {
                 held.restore();
                 saved.restore();
+                saved.release();
                 undo.run();
                 this.owed = owed;
                 this.polling = polling;
@@ -864,6 +865,7 @@ public final class AudioWriter implements AutoCloseable {
             if (finishing.saved != null) {
                 // the muxer took nothing of the flush: the call is taken back
                 finishing.saved.restore();
+                finishing.saved.release();
                 finishing.undo.run();
                 finishing = null;
             }

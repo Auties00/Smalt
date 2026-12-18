@@ -284,7 +284,10 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   pending reconstruction, and leaves counters that only grow, such as wavefront generations and picture identifiers;
   an encoder that is also the engine of an alpha stream saves its whole state, since the stream encodes in the
   finish; a buffer that later frames are kept from only while the per-call slot holds it, such as a reference picture,
-  the previous frame's motion vectors or a first-pass analyzer's reconstruction, has its samples copied), and an
+  the previous frame's motion vectors or a first-pass analyzer's reconstruction, has its samples copied or is kept
+  from reuse while the checkpoint lasts; a checkpoint never changes what the encoder codes, so it does not retain
+  pooled pictures whose reuse the search can see, as AV1's stale samples, but records what each pooled picture held
+  when first taken; the writer releases a checkpoint once done with it, after a restore too), and an
   animation writer that lays out its file at the end finishes its encoders under their checkpoints, writes the file
   in one sink call and closes only after it; every muxer a writer can use a whole-state checkpoint (tables that only
   append are zero-filled past the saved count on restore, so the state compares equal); without them the finish is

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.video.av1.internal.Av1PicturePool;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
@@ -2091,6 +2092,110 @@ public final class Av1GoodEncoder implements Av1Engine {
     }
 
     /**
+     * Records the whole state of the loop between two calls, for a writer that takes a finish and the calls after it
+     * back: the fields a call saves, what a coded picture changes once complete (the slots' levels, the counters, the
+     * unit being assembled, the fields of the pictures held) and the frame encoder's whole state. A frame encoder that
+     * a finish puts in place for another picture size is closed when the record is restored.
+     *
+     * @return the checkpoint, whose restore may run more than once
+     */
+    public EncoderCheckpoints.Checkpoint checkpoint() {
+        var fields = new Checkpoint();
+        fields.saveFields();
+        var coder = frame;
+        var coderState = coder.hold();
+        var seq = latestSeq;
+        var levels = slotLevel.clone();
+        var codedAt = slotCoded.clone();
+        var qindices = slotQindex.clone();
+        var codedCount = coded;
+        var keyDisplay = lastKeyDisplay;
+        var quantizer = lastQindex;
+        var key = lastKey;
+        var temporalModel = tpl;
+        var passValues = firstPass;
+        var passFrames = firstPassFrames;
+        var assembled = unit.toByteArray();
+        var sources = new ArrayList<SourceState>();
+        for (var source : queue) {
+            sources.add(new SourceState(source));
+        }
+        for (var arrival : arriving) {
+            if (arrival.source != null) {
+                sources.add(new SourceState(arrival.source));
+            }
+        }
+        for (var source : recent) {
+            sources.add(new SourceState(source));
+        }
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                if (frame != coder) {
+                    frame.close();
+                }
+                fields.restoreFields();
+                coderState.restore();
+                latestSeq = seq;
+                System.arraycopy(levels, 0, slotLevel, 0, levels.length);
+                System.arraycopy(codedAt, 0, slotCoded, 0, codedAt.length);
+                System.arraycopy(qindices, 0, slotQindex, 0, qindices.length);
+                coded = codedCount;
+                lastKeyDisplay = keyDisplay;
+                lastQindex = quantizer;
+                lastKey = key;
+                tpl = temporalModel;
+                firstPass = passValues;
+                firstPassFrames = passFrames;
+                unit.reset();
+                unit.writeBytes(assembled);
+                for (var source : sources) {
+                    source.restore();
+                }
+            }
+
+            @Override
+            public void release() {
+                coderState.release();
+            }
+        };
+    }
+
+    /**
+     * The fields of a picture held that coding changes.
+     */
+    private static final class SourceState {
+        private final Source source;
+
+        private final SequenceHeader seq;
+
+        private final short[] luma;
+
+        private final FirstPass.Stats stats;
+
+        private final int qindex;
+
+        private final FilmGrainData grain;
+
+        private SourceState(Source source) {
+            this.source = source;
+            this.seq = source.seq;
+            this.luma = source.luma;
+            this.stats = source.stats;
+            this.qindex = source.qindex;
+            this.grain = source.grain;
+        }
+
+        private void restore() {
+            source.seq = seq;
+            source.luma = luma;
+            source.stats = stats;
+            source.qindex = qindex;
+            source.grain = grain;
+        }
+    }
+
+    /**
      * The state of the encoder before a part of a call that codes one picture. What the picture changes once it is
      * complete is not here, since nothing stops the part after that.
      */
@@ -2175,6 +2280,16 @@ public final class Av1GoodEncoder implements Av1Engine {
         private FrameEncoder replaced;
 
         private void save() {
+            saveFields();
+            replaced = null;
+            frame.save(false);
+            frame.saveSamples();
+        }
+
+        /**
+         * Keeps the fields of the loop, without the frame encoder's state.
+         */
+        private void saveFields() {
             speed = Av1GoodEncoder.this.speed;
             keyInterval = Av1GoodEncoder.this.keyInterval;
             lookahead = Av1GoodEncoder.this.lookahead;
@@ -2214,9 +2329,6 @@ public final class Av1GoodEncoder implements Av1Engine {
             if (integerMv != null) {
                 integerMvState = integerMv.saveTo(integerMvState);
             }
-            replaced = null;
-            frame.save(false);
-            frame.saveSamples();
         }
 
         private void restore() {
@@ -2224,6 +2336,15 @@ public final class Av1GoodEncoder implements Av1Engine {
                 Av1GoodEncoder.this.frame.close();
                 replaced = null;
             }
+            restoreFields();
+            frame.restore();
+            frame.restoreSamples();
+        }
+
+        /**
+         * Puts back the fields {@link #saveFields()} kept. It may run more than once.
+         */
+        private void restoreFields() {
             Av1GoodEncoder.this.speed = speed;
             Av1GoodEncoder.this.keyInterval = keyInterval;
             Av1GoodEncoder.this.lookahead = lookahead;
@@ -2263,8 +2384,6 @@ public final class Av1GoodEncoder implements Av1Engine {
             }
             Av1GoodEncoder.this.integerMv = integerMv;
             filtered = null;
-            frame.restore();
-            frame.restoreSamples();
         }
 
         private void complete() {

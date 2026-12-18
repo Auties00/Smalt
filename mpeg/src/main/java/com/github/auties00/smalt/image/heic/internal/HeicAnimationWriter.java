@@ -344,6 +344,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
                 if (alphaSaved != null) {
                     alphaSaved.restore();
                 }
+                release(colorSaved, alphaSaved);
             }
             throw exception;
         } catch (Throwable exception) {
