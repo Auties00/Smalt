@@ -31,7 +31,16 @@ final class MpegAudioWriterInterruptTest {
     private static final Set<String> CACHES = Set.of("AudioWriter.converted", "AudioWriter.mixed",
             "AudioWriter.resampled", "AudioWriter.block", "AudioWriter.resamplerSaved", "AudioWriter.owed",
             "AudioWriter.polling", "CallOutput.owed", "FrameEncoder.frameWriter", "FrameEncoder.counter",
-            "FrameEncoder.sink", "EncoderSession.frames");
+            "FrameEncoder.sink", "EncoderSession.frames",
+            // AAC: the per-frame helpers, which keep nothing from one frame to the next
+            "EncoderEngine.writer", "EncoderChannel.coder", "EncoderChannel.mdct", "EncoderChannel.longTns",
+            "EncoderChannel.shortTns", "SbrEncoderElement.writer", "SbrEncoderElement.scratch",
+            // AMR: the frame array and the per-frame search and quantizer helpers
+            "AmrEncoder.frame", "EncoderCore.codebook", "GainQuantizer.modes", "Lsp.lpc", "WbEncoder.filters",
+            "WbEncoder.lpc", "WbEncoder.isfQuantizer", "WbEncoder.pitch", "WbEncoder.acelp", "WbEncoder.gainQuantizer",
+            "WbEncoder.params",
+            // TS: the buffer each transport packet is built in whole
+            "TsMuxer.packet");
 
     private static final int RATE = 48000;
 
@@ -41,7 +50,13 @@ final class MpegAudioWriterInterruptTest {
         return Stream.of(Arguments.of(OutputContainer.MATROSKA, Codec.AC3),
                 Arguments.of(OutputContainer.MP4, Codec.AC3),
                 Arguments.of(OutputContainer.MATROSKA, Codec.EAC3),
-                Arguments.of(OutputContainer.MP4, Codec.EAC3));
+                Arguments.of(OutputContainer.MP4, Codec.EAC3),
+                Arguments.of(OutputContainer.M4A, Codec.AAC),
+                Arguments.of(OutputContainer.ADTS, Codec.AAC),
+                Arguments.of(OutputContainer.MPEG_TS, Codec.AAC),
+                Arguments.of(OutputContainer.MATROSKA, Codec.AAC),
+                Arguments.of(OutputContainer.AMR, Codec.AMR_NB),
+                Arguments.of(OutputContainer.AMR, Codec.AMR_WB));
     }
 
     private static InterruptedWriters.Scenario<AudioWriter> scenario(OutputContainer container, Codec codec) {
