@@ -5,11 +5,13 @@ package com.github.auties00.smalt.audio.alac;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -52,6 +54,10 @@ import java.util.Optional;
  * zero.
  */
 public final class AlacEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(AlacEncoder.class, encoder -> ((AlacEncoder) encoder).checkpoint());
+    }
+
     /**
      * The size of an {@code ALACSpecificConfig}.
      */
@@ -473,6 +479,40 @@ public final class AlacEncoder implements AudioEncoder {
             emit(pending);
         }
         finished = true;
+    }
+
+    /**
+     * Records the whole state of the encoder between two calls, for a writer that takes an interrupted finish back
+     * (see {@link EncoderCheckpoints}): the samples of the frame being filled, the counts, the largest frame, the
+     * predictor state carried over, the packets not polled and the end of the stream.
+     *
+     * @return the checkpoint, which may be restored more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var pending = this.pending;
+        var samplesWritten = this.samplesWritten;
+        var bytesWritten = this.bytesWritten;
+        var maxFrameBytes = this.maxFrameBytes;
+        var finished = this.finished;
+        var held = new int[frame.length][];
+        for (var slot = 0; slot < frame.length; slot++) {
+            held[slot] = Arrays.copyOf(frame[slot], pending);
+        }
+        var queued = new ArrayList<>(packets);
+        var carried = elements.undo();
+        return () -> {
+            this.pending = pending;
+            this.samplesWritten = samplesWritten;
+            this.bytesWritten = bytesWritten;
+            this.maxFrameBytes = maxFrameBytes;
+            this.finished = finished;
+            for (var slot = 0; slot < frame.length; slot++) {
+                System.arraycopy(held[slot], 0, frame[slot], 0, pending);
+            }
+            packets.clear();
+            packets.addAll(queued);
+            carried.run();
+        };
     }
 
     /**

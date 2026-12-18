@@ -6,11 +6,13 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,6 +61,10 @@ import java.util.Optional;
  * interleaved, little-endian, in {@code (bitsPerSample + 7) / 8} bytes each.
  */
 public final class FlacEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(FlacEncoder.class, encoder -> ((FlacEncoder) encoder).checkpoint());
+    }
+
     /**
      * The size of a {@code STREAMINFO} body.
      */
@@ -502,6 +508,51 @@ public final class FlacEncoder implements AudioEncoder {
             emit(pending);
         }
         finalHeader = header(true);
+    }
+
+    /**
+     * Records the whole state of the encoder between two calls, for a writer that takes an interrupted finish back
+     * (see {@link EncoderCheckpoints}): the samples of the block being filled, the frame and byte counts, the frame
+     * offsets, the frame sizes, the MD5 signature, the mid-side choice carried over, the packets not polled and the
+     * final configuration.
+     *
+     * @return the checkpoint, which may be restored more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var finalHeader = this.finalHeader;
+        var pending = this.pending;
+        var frameCount = this.frameCount;
+        var samplesWritten = this.samplesWritten;
+        var bytesWritten = this.bytesWritten;
+        // frames only append offsets past the saved count, which were zero before, so the array needs no copy
+        var frameOffsets = this.frameOffsets;
+        var minFrameSize = this.minFrameSize;
+        var maxFrameSize = this.maxFrameSize;
+        var held = new int[channels][];
+        for (var c = 0; c < channels; c++) {
+            held[c] = Arrays.copyOf(inputs[c], pending);
+        }
+        var queued = new ArrayList<>(packets);
+        var digest = md5.save();
+        var frame = frames.undo();
+        return () -> {
+            this.finalHeader = finalHeader;
+            this.pending = pending;
+            this.frameCount = frameCount;
+            this.samplesWritten = samplesWritten;
+            this.bytesWritten = bytesWritten;
+            this.frameOffsets = frameOffsets;
+            Arrays.fill(frameOffsets, (int) frameCount, frameOffsets.length, 0);
+            this.minFrameSize = minFrameSize;
+            this.maxFrameSize = maxFrameSize;
+            for (var c = 0; c < channels; c++) {
+                System.arraycopy(held[c], 0, inputs[c], 0, pending);
+            }
+            packets.clear();
+            packets.addAll(queued);
+            md5.restore(digest);
+            frame.run();
+        };
     }
 
     /**

@@ -1158,6 +1158,8 @@ public final class MatroskaMuxer implements Muxer {
         return () -> {
             this.cues = cues;
             this.cueLength = cueLength;
+            // later cue points only append past the saved length, which was zero before
+            Arrays.fill(cues, cueLength, cues.length, 0);
             this.clusterOpen = clusterOpen;
             this.clusterTicks = clusterTicks;
             this.clusterPosition = clusterPosition;
