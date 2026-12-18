@@ -382,6 +382,9 @@ public final class InterruptedWriters {
             }
         } else if (value instanceof Optional<?> optional) {
             describe(path, optional.orElse(null), values, seen, ignored);
+        } else if (value instanceof Throwable throwable) {
+            // a failure kept for a later call: its type and message tell it apart, its stack is no state
+            values.put(path, throwable.getClass().getName() + ": " + throwable.getMessage());
         } else if (!value.getClass().getName().startsWith("com.github.auties00.smalt.")) {
             values.put(path, value.getClass().getName());
         } else {

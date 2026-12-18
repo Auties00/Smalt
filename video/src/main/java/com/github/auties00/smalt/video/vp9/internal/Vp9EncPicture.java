@@ -209,6 +209,36 @@ final class Vp9EncPicture {
     }
 
     /**
+     * Copies the samples of every plane, borders included, for a checkpoint of a writer that takes a finish back.
+     *
+     * @return the 8-bit planes and then the high bit depth ones, {@code null} where the picture has none
+     */
+    Object[] saveSamples() {
+        var samples = new Object[6];
+        for (var plane = 0; plane < 3; plane++) {
+            samples[plane] = planes[plane] == null ? null : planes[plane].clone();
+            samples[3 + plane] = planes16[plane] == null ? null : planes16[plane].clone();
+        }
+        return samples;
+    }
+
+    /**
+     * Puts back the samples {@link #saveSamples()} copied.
+     *
+     * @param samples the copy
+     */
+    void restoreSamples(Object[] samples) {
+        for (var plane = 0; plane < 3; plane++) {
+            if (samples[plane] instanceof byte[] eight) {
+                System.arraycopy(eight, 0, planes[plane], 0, eight.length);
+            }
+            if (samples[3 + plane] instanceof short[] high) {
+                System.arraycopy(high, 0, planes16[plane], 0, high.length);
+            }
+        }
+    }
+
+    /**
      * Copies the visible area of an 8-bit picture and extends the border; a high bit depth
      * picture receives the samples shifted to its depth.
      *

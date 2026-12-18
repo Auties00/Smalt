@@ -525,6 +525,44 @@ final class Vp9FirstPassAnalyzer {
     }
 
     /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the
+     * references, the luma of the last source and the samples of the last and golden reconstructions, which the next
+     * analysis reads. The finish of an encoder analyzes no picture, but the alpha stream of a colour encoder codes
+     * pictures while the colour encoder finishes, and its analyses write into the buffers that stopped being
+     * references. The restore may run more than once.
+     *
+     * @return puts the state back
+     */
+    Runnable checkpoint() {
+        var source = lastSource;
+        var spare = spareSource;
+        var last = lastRecon;
+        var golden = goldenRecon;
+        var updateLag = srUpdateLag;
+        var count = frames;
+        var sourceLuma = source == null ? null : source.clone();
+        var lastSamples = last == null ? null : last.saveSamples();
+        var goldenSamples = golden == null || golden == last ? null : golden.saveSamples();
+        return () -> {
+            lastSource = source;
+            spareSource = spare;
+            lastRecon = last;
+            goldenRecon = golden;
+            srUpdateLag = updateLag;
+            frames = count;
+            if (sourceLuma != null) {
+                System.arraycopy(sourceLuma, 0, source, 0, sourceLuma.length);
+            }
+            if (lastSamples != null) {
+                last.restoreSamples(lastSamples);
+            }
+            if (goldenSamples != null) {
+                golden.restoreSamples(goldenSamples);
+            }
+        };
+    }
+
+    /**
      * Goes back to the state {@link #save()} kept: the analysis wrote only into buffers the state does not use.
      */
     void restore() {

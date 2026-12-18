@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.internal.codec.SavedElements;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
@@ -243,6 +244,12 @@ public final class Vp9GoodEncoder {
 
     private boolean savedLastKey;
 
+    private int savedForcedKeyFrames;
+
+    private int savedCodedFrames;
+
+    private int savedCodings;
+
     /**
      * Creates the loop of a picture format.
      *
@@ -377,6 +384,56 @@ public final class Vp9GoodEncoder {
         savedPushed = pushed;
         savedLastQindex = lastQindex;
         savedLastKey = lastKey;
+        savedForcedKeyFrames = forcedKeyFrames;
+        savedCodedFrames = codedFrames;
+        savedCodings = codings;
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the coder
+     * with its reference pictures, the analyzer, the rate control, the lookahead and the hidden frames not yet sent.
+     * The pictures of the lookahead keep their samples: a finish loads no picture, and the encoder of an alpha stream,
+     * which codes pictures while its colour encoder finishes, holds none (it has no lookahead). The restore may run more
+     * than once.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        var coder = enc.checkpoint();
+        var measured = analyzer.checkpoint();
+        var rate = new Vp9GoodRateControl(width, height);
+        rate.copyFrom(rc);
+        var held = new ArrayList<>(queue);
+        var spare = new ArrayList<>(free);
+        var frames = hidden.clone();
+        var sizes = hiddenSizes.clone();
+        var hiddenCount = this.hiddenCount;
+        var showIdx = this.showIdx;
+        var pushed = this.pushed;
+        var lastQindex = this.lastQindex;
+        var lastKey = this.lastKey;
+        var forcedKeyFrames = this.forcedKeyFrames;
+        var codedFrames = this.codedFrames;
+        var codings = this.codings;
+        return () -> {
+            coder.run();
+            measured.run();
+            rc.copyFrom(rate);
+            queue.clear();
+            queue.addAll(held);
+            free.clear();
+            free.addAll(spare);
+            System.arraycopy(frames, 0, hidden, 0, hidden.length);
+            System.arraycopy(sizes, 0, hiddenSizes, 0, hiddenSizes.length);
+            this.hiddenCount = hiddenCount;
+            this.showIdx = showIdx;
+            this.pushed = pushed;
+            this.lastQindex = lastQindex;
+            this.lastKey = lastKey;
+            this.forcedKeyFrames = forcedKeyFrames;
+            this.codedFrames = codedFrames;
+            this.codings = codings;
+        };
     }
 
     /**
@@ -395,6 +452,9 @@ public final class Vp9GoodEncoder {
         pushed = savedPushed;
         lastQindex = savedLastQindex;
         lastKey = savedLastKey;
+        forcedKeyFrames = savedForcedKeyFrames;
+        codedFrames = savedCodedFrames;
+        codings = savedCodings;
     }
 
     /**
