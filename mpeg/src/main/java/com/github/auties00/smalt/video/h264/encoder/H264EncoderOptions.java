@@ -23,7 +23,7 @@ import java.util.OptionalLong;
  * @implNote This implementation chose the look-ahead depth, the B picture pyramid, the macroblock
  * tree strength, the B picture quantizer offset, the IDR size limits of real-time mode and the
  * rounding and decimation thresholds of the quantizer by Bjontegaard rate on PSNR-Y and SSIM-Y over
- * standard test sequences; {@code tools/docs/h264-encoder-tuning.md} records the measurements.
+ * standard test sequences.
  */
 public final class H264EncoderOptions {
     /**
