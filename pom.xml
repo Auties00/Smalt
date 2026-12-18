@@ -422,7 +422,11 @@ jdk.incubator.vector.**
                         forwards the caller's interrupt to the platform thread it started, PictureExchange, which paces
                         a capture thread, and the training run of aot); a capture read that returns the frames it
                         already copied and leaves the interrupt to the next read (AudioRing); and the releases inside
-                        close(), which cannot rethrow (ScreenCastPortal, MacStreamSession, CoreAudioHog).
+                        close(), which cannot rethrow (ScreenCastPortal, MacStreamSession, CoreAudioHog). One site interrupts
+                        another thread instead: TranscodeJob.cancel() (transcode.Cancellation) interrupts the thread that
+                        runs the job while it waits for a source or sink of the job, at most once, so that a read or
+                        write stalled on a network or a pipe ends too (owner answer 4, 2026-12-17); the run takes the
+                        interrupt back before the wait returns and never makes it on a thread that left the run.
                     -->
                     <execution>
                         <id>thread-interrupt</id>
@@ -448,6 +452,7 @@ java.lang.Thread#interrupt()
                                 <exclude>**/smalt/capture/internal/macos/CoreAudioHog.class</exclude>
                                 <exclude>**/smalt/aot/SmaltTraining.class</exclude>
                                 <exclude>**/smalt/aot/internal/CompilationWatch.class</exclude>
+                                <exclude>**/smalt/transcode/Cancellation.class</exclude>
                             </excludes>
                         </configuration>
                     </execution>

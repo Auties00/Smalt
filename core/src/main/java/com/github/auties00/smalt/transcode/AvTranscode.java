@@ -324,7 +324,9 @@ final class AvTranscode {
         try {
             return transcodeAll();
         } catch (InterruptedException interrupt) {
-            // the call has no effect: a seekable output is cut back, one that cannot seek keeps what it took
+            // the call has no effect: a seekable output is cut back, one that cannot seek keeps what it took; the
+            // cut repeats a write an interrupt ends, so the request of cancel() no longer ends it
+            cancellation.stopWatching();
             for (var index = 0; index < starts.length; index++) {
                 SinkRollback.cut(outputs.get(index).sink, starts[index], interrupt);
             }
