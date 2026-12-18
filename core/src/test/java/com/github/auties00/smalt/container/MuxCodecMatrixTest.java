@@ -228,18 +228,6 @@ class MuxCodecMatrixTest {
     @DisplayName("VC-1")
     class Vc1 {
         @Test
-        @DisplayName("an RCV sequence layer configuration yields its STRUCT_C and profile")
-        void annexL() {
-            var structC = new byte[]{0x4D, (byte) 0xF1, 0x0A, 0x11};
-            var layer = new byte[36];
-            layer[0] = (byte) 0xC5;
-            layer[4] = 4;
-            System.arraycopy(structC, 0, layer, 8, 4);
-            assertArrayEquals(structC, Vc1Configs.structC(layer));
-            assertEquals(4, Vc1Configs.profile(layer));
-        }
-
-        @Test
         @DisplayName("an I frame of the simple and main profiles is told by its PTYPE after the fields STRUCT_C enables")
         void simpleMainIntra() {
             // no B frames: FRMCNT (2 bits) then PTYPE 0 = I, 1 = P (SMPTE ST 421 Table 33)

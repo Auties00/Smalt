@@ -1,10 +1,9 @@
 package com.github.auties00.smalt.container.internal;
 
-
 import java.util.Locale;
 
 /**
- * Maps the identifiers containers give DV video: the QuickTime sample entry types and the FourCCs of AVI and of
+ * Maps the identifiers containers give DV video: the QuickTime sample entry types and the FourCCs of
  * Matroska's {@code V_MS/VFW/FOURCC} bitmap headers.
  *
  * <p>This class is thread-safe.
@@ -45,14 +44,4 @@ public final class DvTags {
         };
     }
 
-    /**
-     * Returns the bitmap header FourCC of DV video of a picture size: {@code dvsd} for the 25 and 50 Mb/s formats,
-     * whose frames name their format themselves, and {@code dvh1} for DVCPRO HD.
-     *
-     * @param width the coded width
-     * @return the FourCC
-     */
-    public static String riffFourCc(int width) {
-        return width > 720 ? "dvh1" : "dvsd";
-    }
 }

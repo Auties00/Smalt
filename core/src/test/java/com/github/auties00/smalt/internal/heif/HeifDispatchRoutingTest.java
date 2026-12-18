@@ -173,16 +173,15 @@ class HeifDispatchRoutingTest {
         }
 
         @ParameterizedTest(name = "{0}: {1}")
-        @CsvSource({"av01, AVIF", "sato, AVIF", "hvc1, HEIC", "lhv1, HEIC", "avc1, HEIC", "jpeg, HEIC", "j2k1, HEIC",
-                "unci, HEIC"})
+        @CsvSource({"av01, AVIF", "sato, AVIF", "hvc1, HEIC", "lhv1, HEIC", "avc1, HEIC", "jpeg, HEIC"})
         @DisplayName("map their coded types to the family that decodes them")
         void families(String type, ImageFormat format) {
             assertEquals(format, HeifImageCodec.formatOf(type));
         }
 
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"grid", "iden", "iovl", "tmap", "Exif", "mime", "vvc1"})
-        @DisplayName("of derived, metadata or unknown types have no family of their own")
+        @CsvSource({"grid", "iden", "iovl", "tmap", "Exif", "mime", "vvc1", "j2k1", "unci"})
+        @DisplayName("of derived, metadata, refused or unknown types have no family of their own")
         void noFamily(String type) {
             assertNull(HeifImageCodec.formatOf(type));
         }

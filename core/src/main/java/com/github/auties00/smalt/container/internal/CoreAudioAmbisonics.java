@@ -119,17 +119,6 @@ public final class CoreAudioAmbisonics {
     }
 
     /**
-     * Returns whether a channel label names an ambisonic component.
-     *
-     * @param label the channel label
-     * @return {@code true} for the HOA labels of a component up to {@value Ambisonics#MAX_COMPONENT} and the
-     * B-format labels
-     */
-    public static boolean isAmbisonic(int label) {
-        return componentOf(label) >= 0;
-    }
-
-    /**
      * Returns the layout of channels some of which carry ambisonic labels.
      *
      * <p>The channels with an ambisonic label become the ambisonic channels of the layout, provided that every one of

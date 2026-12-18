@@ -54,7 +54,8 @@ public enum ImageFormat implements MediaFormat {
      * a file with only the generic HEIF brands ({@code mif1}, {@code mif2}, {@code msf1} or
      * {@code miaf}) and no AVIF brand is taken as HEIC too, the codec HEIF files use most, and so is
      * HEIF with AVC, JPEG or JPEG 2000 images (brands {@code avci}, {@code avcs}, {@code jpeg},
-     * {@code jpgs}, {@code j2ki} and {@code j2is}), which the same decoder reads.
+     * {@code jpgs}, {@code j2ki} and {@code j2is}), which the same decoder reads and whose JPEG 2000 images it
+     * refuses.
      *
      * <p>{@link #detect(byte[], int)} reads only the brands;
      * {@link Images#detect(com.github.auties00.smalt.io.MediaSource)} reads the items and tells a HEIF file by the

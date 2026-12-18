@@ -1,5 +1,7 @@
 package com.github.auties00.smalt;
 
+import com.github.auties00.smalt.testkit.BuilderVariants;
+import com.github.auties00.smalt.testkit.ValueContract;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -56,6 +58,13 @@ class MediaLimitsTest {
         assertEquals(limits.maxFrames(), changed.maxFrames());
         assertEquals(limits.maxChannels(), changed.maxChannels());
         assertEquals(limits.maxBytes(), changed.maxBytes());
+    }
+
+    @Test
+    @DisplayName("equality and hash codes take in every bound")
+    void equality() throws Exception {
+        ValueContract.check(MediaLimitsTest::small, BuilderVariants.of(() -> small().toBuilder(),
+                MediaLimits.Builder::build, 7));
     }
 
     @ParameterizedTest(name = "rejects bound {0}")

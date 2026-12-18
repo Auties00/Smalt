@@ -3,6 +3,7 @@ package com.github.auties00.smalt.transcode;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Rational;
@@ -13,9 +14,12 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.github.auties00.smalt.transcode.TranscodeFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -161,6 +165,33 @@ class MultiInputTranscodeTest {
                     MediaSink.memory(), TranscodeOptions.of(OutputContainer.MATROSKA)));
             assertThrows(IllegalArgumentException.class, () -> TranscodeInput.concat(List.of()));
             assertFalse(TranscodeInput.of(MediaSource.of(audioOnly)).isConcatenation());
+        }
+
+        @Test
+        @DisplayName("concatFiles replaces the output file once complete and leaves it as it was when it fails")
+        void files() throws Exception {
+            var directory = Files.createTempDirectory(Scratch.directory("concat-files"), "run");
+            var a = sine(440, RATE, RATE / 3);
+            var b = sine(1_000, RATE, RATE / 4);
+            var first = Files.write(directory.resolve("a.wav"), wav(RATE, new float[][]{a}));
+            var second = Files.write(directory.resolve("b.wav"), wav(RATE, new float[][]{b}));
+            var output = Files.write(directory.resolve("out.wav"), new byte[]{1, 2, 3});
+            var result = Transcoder.concatFiles(List.of(first, second), output, TranscodeOptions.of(OutputContainer.WAV));
+            assertTrue(result.streams().getFirst().copied());
+            assertArrayEquals(concat(a, b), audio(Files.readAllBytes(output))[0]);
+            var written = Files.readAllBytes(output);
+            var video = Files.write(directory.resolve("v.mkv"), video(0, 4));
+            assertThrows(IllegalArgumentException.class, () -> Transcoder.concatFiles(List.of(first, video), output,
+                    TranscodeOptions.of(OutputContainer.MATROSKA)));
+            assertArrayEquals(written, Files.readAllBytes(output));
+            try (var listing = Files.list(directory)) {
+                assertEquals(Set.of("a.wav", "b.wav", "out.wav", "v.mkv"),
+                        listing.map(path -> path.getFileName().toString()).collect(Collectors.toSet()),
+                        "no file left beside the output");
+            }
+            assertThrows(NullPointerException.class, () -> Transcoder.concatFiles(Arrays.asList(first, null),
+                    output, TranscodeOptions.of(OutputContainer.WAV)));
+            assertArrayEquals(written, Files.readAllBytes(output));
         }
     }
 

@@ -107,7 +107,7 @@ import java.util.Optional;
  * <p>Every image decodes with the artifact that implements its coding, whatever the brands of its
  * file: a file with only the generic HEIF brands ({@code mif1}, {@code miaf}, {@code msf1}) decodes here
  * when its image is AV1-coded, and a file whose primary image (or whose sequence, without a primary
- * image) is coded with HEVC, AVC, JPEG, JPEG 2000 or as uncompressed samples decodes exactly as
+ * image) is coded with HEVC, AVC or JPEG decodes exactly as
  * {@code com.github.auties00.smalt.image.heic.HeicDecoder} of the {@code smalt-mpeg} artifact decodes
  * it, and reports {@link ImageFormat#HEIC}. Without that artifact such a file raises
  * {@link MediaException.Unsupported} naming it. An alpha auxiliary image coded with one of those
@@ -644,8 +644,8 @@ public final class AvifDecoder {
      * derivation, an overlay or a sample transform, not a tone map, and not the image page 0 shows. The items of an
      * alternatives group ({@code altr}) are versions of one image and make a single page: the first of them that
      * can be reconstructed, the group of the primary item being page 0. Each page decodes as {@link #decode}
-     * decodes the primary image, with its own orientation, thumbnails and metadata; a page coded with HEVC, AVC,
-     * JPEG, JPEG 2000 or as uncompressed samples decodes with the HEIC decoder of the {@code smalt-mpeg}
+     * decodes the primary image, with its own orientation, thumbnails and metadata; a page coded with HEVC, AVC or
+     * JPEG decodes with the HEIC decoder of the {@code smalt-mpeg}
      * artifact, and raises {@link MediaException.Unsupported} naming that artifact when it is not present. The
      * image sequence of a file is not a page, unless page 0 is its first frame.
      *

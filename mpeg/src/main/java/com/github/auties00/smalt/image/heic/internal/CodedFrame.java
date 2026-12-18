@@ -95,13 +95,6 @@ interface CodedFrame extends DecodedTile {
     }
 
     /**
-     * {@return whether the color is premultiplied by the alpha plane the picture carries itself}
-     */
-    default boolean premultiplied() {
-        return false;
-    }
-
-    /**
      * Allocates a canvas in the layout and depth of this picture.
      *
      * <p>A canvas that keeps the depth of a picture whose luma and chroma depths differ holds the
