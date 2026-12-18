@@ -57,7 +57,14 @@
  * {@code AnimationReader} and {@code PageReader}): an interrupted read or seek leaves the reader where it was, and made
  * again it returns what an uninterrupted one returns. The source must allow it: {@code MediaSource.of(Path)} and the
  * sources over streams and HTTP go on after an interrupt, while a channel the caller opened is closed by the JDK when
- * the thread that reads it is interrupted. An interrupt that arrives after the last check of a call lets it
+ * the thread that reads it is interrupted. The writers are atomic too ({@code Muxer} and every muxer,
+ * {@code AudioWriter}, {@code VideoWriter}, {@code AnimationWriter}, {@code PageWriter}, {@code TiffEncoder},
+ * {@code PackageWriter}, and the one-shot remux, tag edit and transcode): a write, {@code addTrack} or {@code finish}
+ * that ends with {@code InterruptedException} had no effect, nothing of it counts as written, and the same call or
+ * another one may follow, so the finished file is that of an uninterrupted run. A write that an interrupt reaches after
+ * its sink took bytes returns normally with the interrupt status set, and the next call writes first what it still
+ * owes; a one-shot write cuts a seekable sink back, and a sink that cannot seek keeps what it took. Only an
+ * {@code IOException} leaves a writer unusable. An interrupt that arrives after the last check of a call lets it
  * complete with the interrupt status still set. Pure processing over pictures and samples already decoded
  * ({@code ImageOps}, {@code ColorTransform}, resampling, loudness over samples) declares no
  * {@code InterruptedException} and runs to its end.

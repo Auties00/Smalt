@@ -257,6 +257,22 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   (`internal.io.ReopeningChannel`), and a spill file is read and written uninterruptibly. Only a channel the caller gave
   stays closed. A writer's own temporary file (a muxer spool) is an `internal.io.ScratchFile`, never a plain
   `FileChannel`, which an interrupt would close with the spooled bytes.
+  A call of a writer (muxer, `AudioWriter`, `VideoWriter`, `AnimationWriter`, `PageWriter`, `TiffEncoder`,
+  `PackageWriter`) that ended with `InterruptedException` had no effect: nothing of it counts as written, and the same
+  call or another one may follow; the finished file equals that of an uninterrupted run. A sink write that ends so took
+  nothing (the `MediaSink` contract). A writer over a sink writes through `internal.io.CallOutput` (generic code through
+  `Output.of(CallOutput)`): `begin()` answers an interrupt before the call changes anything, then nothing waits; a write
+  an interrupt stops and the rest of the call are owed, the call returns normally with the status set, and the next call
+  hands them over first. `finish(body, undo)` gathers the body's bytes and hands them over at the end, taken back with
+  the writer's undo when interrupted. Interruptible work (compression, coding) comes before `begin()`. A writer that
+  codes a whole file in memory hands it over in one write and counts as finished only once it is taken. A package owes
+  file operations instead (`container.packaging.OwedOutput`): its body is shielded, and the next call makes them first.
+  A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
+  interrupt ends it, and writes a file named by a `Path` beside it, moved over it once complete. Only an `IOException`
+  leaves a writer unusable but for `close()`. `testkit.io.InterruptedWriters.assertAtomic` interrupts every sink call
+  of a scenario before, in the middle and after it, repeats the call or makes another, and compares the bytes and, after
+  an interrupted `finish()`, the writer's state by reflection; muxers get it in `MuxerInterruptTest`, the image writers
+  of a module in `ImageWriterInterruptTest`, one-shots in `OneShotInterruptTest`.
 - **Memory has no transport.** Bytes already in memory are an `io.MemoryMediaSource` (what `MediaSource.of(byte[] |
   ByteBuffer | MemorySegment)` returns), whose reads neither fail nor wait. A parser that a source and memory both feed
   is written once, generic over `internal.io.Input<X, Y, E>` (`X` a failed read, `Y` an interrupted wait, `E` an exact
