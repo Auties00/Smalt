@@ -1037,12 +1037,14 @@ final class SegmentedStream {
      * @throws InterruptedException if the thread is interrupted; the file may have moved, but holds its bytes
      */
     private static void cut(MediaSink target, long size) throws IOException, InterruptedException {
-        if (target.position() == size) {
+        if (!target.isSeekable()) {
+            if (target.position() != size) {
+                throw new IllegalStateException("bytes taken back are in a file that cannot seek");
+            }
             return;
         }
-        if (!target.isSeekable()) {
-            throw new IllegalStateException("bytes taken back are in a file that cannot seek");
-        }
+        // always truncated: a cut that an interrupt stopped between the two moved the file back already, so the
+        // position no longer tells whether bytes lie past it
         target.position(size);
         target.truncate(size);
     }
