@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.internal.TakenBackSegments;
 import com.github.auties00.smalt.container.Segment;
 import com.github.auties00.smalt.container.SegmentSink;
@@ -121,6 +122,10 @@ import java.util.Optional;
  * for files that are complete when written and should be indexed in a single {@code moov}.
  */
 public final class FragmentedMp4Muxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(FragmentedMp4Muxer.class, muxer -> ((FragmentedMp4Muxer) muxer).checkpoint());
+    }
+
     /**
      * Describes one fragment of a file indexed by a single segment index.
      *
@@ -378,6 +383,11 @@ public final class FragmentedMp4Muxer implements Muxer {
      * Whether {@link #finish()} or {@link #close()} ran.
      */
     private boolean finished;
+
+    /**
+     * Whether a checkpoint keeps the spool, which {@link #finish()} then leaves open.
+     */
+    private boolean spoolKept;
 
     /**
      * Constructs a muxer writing a fragmented MP4 to a sink with
@@ -873,7 +883,38 @@ public final class FragmentedMp4Muxer implements Muxer {
                    InterruptedException {
         output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
                 this::complete, undoFinish());
-        releaseSpool();
+        if (!spoolKept) {
+            releaseSpool();
+        }
+    }
+
+    /**
+     * Records the state of the muxer between two of its calls, for a package whose finish is taken back: what its
+     * packets and its finish change, its output's position and its spool, which a finish then leaves open until the
+     * checkpoint is released.
+     *
+     * @return the checkpoint
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint() {
+        var fields = undoFinish();
+        var position = output.checkpoint();
+        spoolKept = true;
+        return new MuxerCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                fields.run();
+                position.run();
+                spoolKept = false;
+            }
+
+            @Override
+            public void release() {
+                spoolKept = false;
+                if (finished) {
+                    releaseSpool();
+                }
+            }
+        };
     }
 
     /**

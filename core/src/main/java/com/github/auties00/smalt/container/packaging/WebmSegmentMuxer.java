@@ -42,6 +42,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 final class WebmSegmentMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(WebmSegmentMuxer.class, muxer -> ((WebmSegmentMuxer) muxer).checkpoint()::run);
+    }
+
     /**
      * The ticks per second of the timestamps of the clusters: the default timestamp scale of a millisecond.
      */
@@ -376,6 +380,32 @@ final class WebmSegmentMuxer implements Muxer {
     }
 
     /**
+     * Records the state of the muxer between two of its calls, for a package whose finish is taken back.
+     *
+     * @return puts the muxer back to this time; the segments it wrote since are the caller's to take back
+     */
+    private Runnable checkpoint() {
+        var fields = undoFinish();
+        var position = output.checkpoint();
+        var current = this.current;
+        var track = this.track;
+        var video = this.video;
+        var segmentStart = this.segmentStart;
+        var segmentEnd = this.segmentEnd;
+        var lastDuration = this.lastDuration;
+        return () -> {
+            fields.run();
+            position.run();
+            this.current = current;
+            this.track = track;
+            this.video = video;
+            this.segmentStart = segmentStart;
+            this.segmentEnd = segmentEnd;
+            this.lastDuration = lastDuration;
+        };
+    }
+
+    /**
      * Records what {@link #finish()} changes: the segments it writes again are replaced in the stream when they are
      * opened again.
      *
@@ -401,7 +431,7 @@ final class WebmSegmentMuxer implements Muxer {
             cuePoints.subList(cueCount, cuePoints.size()).clear();
             pending.restore(held);
             if (inner != null) {
-                inner.run();
+                inner.restore();
             }
         };
     }

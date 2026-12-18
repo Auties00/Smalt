@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.packaging;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.Languages;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
 import com.github.auties00.smalt.container.mp4.CommonEncryption;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
@@ -11,6 +12,7 @@ import com.github.auties00.smalt.container.ts.TsMuxer;
 import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
+import com.github.auties00.smalt.internal.subtitle.SubtitleCheckpoints;
 import com.github.auties00.smalt.internal.tags.TagCarry;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -351,6 +353,62 @@ final class Presentation implements AutoCloseable {
         }
 
         /**
+         * Records the whole state of the output, its muxer and its stream included, for a finish that is taken back.
+         *
+         * @param kept receives the checkpoints of the muxers, released once the finish is not taken back
+         * @return puts the output back to this time
+         */
+        Runnable checkpoint(List<MuxerCheckpoints.Checkpoint> kept) {
+            var muxer = this.muxer;
+            var muxerState = muxer == null ? null : MuxerCheckpoints.checkpoint(muxer);
+            if (muxerState != null) {
+                kept.add(muxerState);
+            }
+            var streamState = stream.checkpoint();
+            var subtitles = this.subtitles;
+            var subtitleState = subtitles == null ? null : subtitles.checkpoint();
+            var main = this.main;
+            var iFrames = this.iFrames;
+            var group = this.group;
+            var indexed = this.indexed;
+            var samples = this.samples;
+            var segmentStart = this.segmentStart;
+            var partStart = this.partStart;
+            var lastTime = this.lastTime;
+            var lastStep = this.lastStep;
+            var held = List.copyOf(this.held);
+            var boundary = this.boundary;
+            var firstSegment = this.firstSegment;
+            var firstSegments = firstSegment.clone();
+            return () -> {
+                this.muxer = muxer;
+                if (muxerState != null) {
+                    muxerState.restore();
+                }
+                // after the muxer, whose restore may tell the stream that its calls were taken back
+                streamState.run();
+                this.subtitles = subtitles;
+                if (subtitleState != null) {
+                    subtitleState.run();
+                }
+                this.main = main;
+                this.iFrames = iFrames;
+                this.group = group;
+                this.indexed = indexed;
+                this.samples = samples;
+                this.segmentStart = segmentStart;
+                this.partStart = partStart;
+                this.lastTime = lastTime;
+                this.lastStep = lastStep;
+                this.held.clear();
+                this.held.addAll(held);
+                this.boundary = boundary;
+                System.arraycopy(firstSegments, 0, firstSegment, 0, firstSegments.length);
+                this.firstSegment = firstSegment;
+            };
+        }
+
+        /**
          * {@return the HLS media playlist name}
          */
         String playlistName() {
@@ -464,6 +522,17 @@ final class Presentation implements AutoCloseable {
      * The actions that write what the subtitle converters hold back, run before the muxers finish.
      */
     private final List<Drain> drains = new ArrayList<>();
+
+    /**
+     * The subtitle decoders that the drains flush, whose state a finish taken back puts back.
+     */
+    private final List<SubtitleDecoder> drained = new ArrayList<>();
+
+    /**
+     * The checkpoints of the muxers taken before a finish, which keep what it would release until it is not taken
+     * back.
+     */
+    private final List<MuxerCheckpoints.Checkpoint> kept = new ArrayList<>();
 
     /**
      * The encryption, or {@code null} for clear segments.
@@ -1056,6 +1125,7 @@ final class Presentation implements AutoCloseable {
                 admit(target, text, encoder.encode(cue, SubtitleMarkup.WEBVTT));
             }
         });
+        drained.add(decoder);
         drains.add(() -> {
             for (var cue : decoder.flush(SubtitleMarkup.WEBVTT)) {
                 admit(target, text, encoder.encode(cue, SubtitleMarkup.WEBVTT));
@@ -1577,22 +1647,107 @@ final class Presentation implements AutoCloseable {
             output.settle();
             var result = finishing;
             finishing = null;
+            releaseCheckpoints();
             return result;
         }
         output.settle();
+        var state = checkpoint();
         shield.enter();
         output.gather();
         PackagingResult result;
         try {
             result = end();
+        } catch (MediaException | RuntimeException failure) {
+            // nothing reached the output: the finish is taken back whole
+            state.run();
+            throw failure;
+        } catch (IOException | Error failure) {
+            // the presentation is unusable but for close()
+            releaseCheckpoints();
+            throw failure;
         } finally {
             output.end();
             shield.exit();
         }
         finishing = result;
-        output.settle();
+        try {
+            output.settle();
+        } catch (InterruptedException interrupt) {
+            if (output.settled() == 0) {
+                // nothing reached the output: the finish is taken back whole
+                state.run();
+                finishing = null;
+            }
+            throw interrupt;
+        } catch (IOException | RuntimeException | Error failure) {
+            releaseCheckpoints();
+            throw failure;
+        }
         finishing = null;
+        releaseCheckpoints();
         return result;
+    }
+
+    /**
+     * Lets go of what the checkpoints of the muxers keep for a finish that may be taken back.
+     */
+    private void releaseCheckpoints() {
+        for (var checkpoint : kept) {
+            checkpoint.release();
+        }
+        kept.clear();
+    }
+
+    /**
+     * Records the whole state of the presentation between two calls, when its output owes nothing, for a finish
+     * that is taken back: its outputs, muxers, streams and subtitle decoders, and the files of its output.
+     *
+     * @return drops the file operations owed since and puts the presentation back to this time, and forgets the
+     * checkpoints of the muxers
+     */
+    private Runnable checkpoint() {
+        var files = output.checkpoint();
+        var outputStates = new ArrayList<Runnable>(outputs.size());
+        for (var candidate : outputs) {
+            outputStates.add(candidate.checkpoint(kept));
+        }
+        var decoderStates = new ArrayList<Runnable>(drained.size());
+        for (var decoder : drained) {
+            decoderStates.add(SubtitleCheckpoints.checkpoint(decoder));
+        }
+        var written = List.copyOf(this.files);
+        var reference = this.reference;
+        var latest = this.latest;
+        var latestValues = latest.clone();
+        var masterWritten = this.masterWritten;
+        var ended = this.ended;
+        var released = this.released;
+        var published = this.published;
+        var boundaries = this.boundaries.clone();
+        var cueReference = this.cueReference;
+        var events = List.copyOf(this.events);
+        var inbandSchemes = List.copyOf(this.inbandSchemes);
+        return () -> {
+            files.run();
+            outputStates.forEach(Runnable::run);
+            decoderStates.forEach(Runnable::run);
+            this.files.clear();
+            this.files.addAll(written);
+            this.reference = reference;
+            System.arraycopy(latestValues, 0, latest, 0, latestValues.length);
+            this.latest = latest;
+            this.masterWritten = masterWritten;
+            this.ended = ended;
+            this.released = released;
+            this.published = published;
+            System.arraycopy(boundaries, 0, this.boundaries, 0, boundaries.length);
+            this.cueReference = cueReference;
+            this.events.clear();
+            this.events.addAll(events);
+            this.inbandSchemes.clear();
+            this.inbandSchemes.addAll(inbandSchemes);
+            kept.clear();
+        };
     }
 
     /**
@@ -1726,6 +1881,7 @@ final class Presentation implements AutoCloseable {
         // the files whose operations are owed are closed, the operations dropped
         output.abandon();
         finishing = null;
+        releaseCheckpoints();
     }
 
     /**

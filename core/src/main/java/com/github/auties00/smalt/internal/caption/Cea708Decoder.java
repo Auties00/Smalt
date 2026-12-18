@@ -181,6 +181,37 @@ public final class Cea708Decoder implements CaptionStream {
      * @param timeline receives the screen
      * @param service the caption service number, 1 to 63
      */
+    @Override
+    public Runnable checkpoint() {
+        var timeline = this.timeline.checkpoint();
+        var windows = new Window[this.windows.length];
+        for (var index = 0; index < windows.length; index++) {
+            windows[index] = new Window();
+            windows[index].copyFrom(this.windows[index]);
+        }
+        var packet = this.packet.clone();
+        var packetLength = this.packetLength;
+        var packetSize = this.packetSize;
+        var held = this.held.toByteArray();
+        var delayEnd = this.delayEnd;
+        var current = this.current;
+        var now = this.now;
+        return () -> {
+            timeline.run();
+            for (var index = 0; index < windows.length; index++) {
+                this.windows[index].copyFrom(windows[index]);
+            }
+            System.arraycopy(packet, 0, this.packet, 0, packet.length);
+            this.packetLength = packetLength;
+            this.packetSize = packetSize;
+            this.held.reset();
+            this.held.writeBytes(held);
+            this.delayEnd = delayEnd;
+            this.current = current;
+            this.now = now;
+        };
+    }
+
     public Cea708Decoder(CaptionTimeline timeline, int service) {
         this.timeline = timeline;
         this.service = service;
@@ -809,6 +840,32 @@ public final class Cea708Decoder implements CaptionStream {
         int row;
         int column;
         Pen pen = DEFAULT_PEN;
+
+        void copyFrom(Window from) {
+            defined = from.defined;
+            visible = from.visible;
+            relative = from.relative;
+            vertical = from.vertical;
+            horizontal = from.horizontal;
+            anchor = from.anchor;
+            rows = from.rows;
+            columns = from.columns;
+            windowStyle = from.windowStyle;
+            penStyle = from.penStyle;
+            fill = from.fill;
+            fillOpacity = from.fillOpacity;
+            wordWrap = from.wordWrap;
+            print = from.print;
+            scroll = from.scroll;
+            justify = from.justify;
+            cells = new Cell[from.cells.length][];
+            for (var index = 0; index < cells.length; index++) {
+                cells[index] = from.cells[index].clone();
+            }
+            row = from.row;
+            column = from.column;
+            pen = from.pen;
+        }
 
         void reset(int rows, int columns) {
             defined = true;

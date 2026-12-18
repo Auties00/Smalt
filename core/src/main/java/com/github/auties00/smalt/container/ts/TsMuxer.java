@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.SegmentSink;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.Latm;
 import com.github.auties00.smalt.container.internal.LatmWriter;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.header.Crc32Mpeg;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -190,6 +191,10 @@ import java.util.zip.GZIPOutputStream;
  * decoding times rather than an error.
  */
 public final class TsMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(TsMuxer.class, muxer -> ((TsMuxer) muxer).checkpoint()::run);
+    }
+
     /**
      * The size of a transport packet.
      */
@@ -1565,6 +1570,23 @@ public final class TsMuxer implements Muxer {
                    InterruptedException {
         output.<MediaException.Malformed, MediaException.LimitExceeded, MediaException.CapacityExceeded>finish(
                 this::complete, undoFinish());
+    }
+
+    /**
+     * Records the state of the muxer between two of its calls, for a package whose finish is taken back: what its
+     * packets and its finish change, and its output's position.
+     *
+     * @return puts the muxer back to this time; the segments it wrote since are the caller's to take back
+     */
+    private Runnable checkpoint() {
+        var fields = undoFinish();
+        var position = output.checkpoint();
+        var reference = this.reference;
+        return () -> {
+            fields.run();
+            position.run();
+            this.reference = reference;
+        };
     }
 
     /**
