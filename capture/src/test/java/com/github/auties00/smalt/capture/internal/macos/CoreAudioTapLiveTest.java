@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +47,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CoreAudioTapLiveTest {
     /** The frames each playing writer has handed to its playback. */
     private static final ConcurrentHashMap<AudioPlaybackSession, AtomicLong> WRITTEN = new ConcurrentHashMap<>();
+
+    /** Receives the report of each tap session: the console, and the log of CoreAudioTapSoakLiveTest while it runs. */
+    static volatile Consumer<String> reports = System.out::println;
 
     @BeforeAll
     static void requireMac() {
@@ -313,6 +317,7 @@ class CoreAudioTapLiveTest {
                 loudest = level;
             }
         }
+        var trace = CoreAudioTap.trace(tap);
         var report = label + " of " + tap.device().name() + ": " + rate + " Hz, " + channels + " channels, correlation "
                      + best + ", rms " + loudest + "; windows (correlation/rms/lag) " + each + "; "
                      + whereBroken(mono(settle, channels), monoWindows, matches, rate) + "; "
@@ -321,8 +326,8 @@ class CoreAudioTapLiveTest {
                      + overrunsBefore + " before the reads and " + overruns + " during them, playback underruns "
                      + underrunsBefore + " before and " + underruns
                      + " during; after the correlation latency " + tap.latencyMicros() + " us, delay "
-                     + tap.delayMicros() + " us, overruns " + tap.overruns();
-        System.out.println(report);
+                     + tap.delayMicros() + " us, overruns " + tap.overruns() + (trace.isEmpty() ? "" : "; " + trace);
+        reports.accept(report);
         assertTrue(best >= 0.999, report);
         assertTrue(loudest > 0.1 && loudest < 0.4, report);
         assertTrue(tap.timestampMicros() > 0);

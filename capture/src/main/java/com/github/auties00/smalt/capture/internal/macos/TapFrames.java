@@ -57,6 +57,11 @@ final class TapFrames {
     private final ChannelMixer mixer;
 
     /**
+     * The buffers of a list that come before the tap's: those of an aggregate's sub-device.
+     */
+    private final int leading;
+
+    /**
      * The tap's channels of the current block.
      */
     private final float[][] source;
@@ -78,7 +83,19 @@ final class TapFrames {
      * @param targetChannels the channel count of the session
      */
     TapFrames(int sourceChannels, int targetChannels) {
+        this(sourceChannels, targetChannels, 0);
+    }
+
+    /**
+     * Creates a converter of the tap's buffers at the end of a list.
+     *
+     * @param sourceChannels the channel count of the tap
+     * @param targetChannels the channel count of the session
+     * @param leading the buffers of a list before the tap's, which are ignored
+     */
+    TapFrames(int sourceChannels, int targetChannels, int leading) {
         this.targetChannels = targetChannels;
+        this.leading = leading;
         this.mixer = sourceChannels == targetChannels ? null
                 : new ChannelMixer(ChannelLayout.defaultFor(sourceChannels), ChannelLayout.defaultFor(targetChannels));
         this.source = new float[sourceChannels][0];
@@ -102,13 +119,14 @@ final class TapFrames {
             return 0;
         }
         var whole = list.reinterpret(LIST_HEADER + buffers * BUFFER_SIZE);
-        var frames = frames(whole, buffers);
+        var first = Math.min(leading, buffers);
+        var frames = frames(whole, first, buffers);
         if (frames == 0) {
             return 0;
         }
         grow(source, frames);
         var channel = 0;
-        for (var i = 0; i < buffers && channel < source.length; i++) {
+        for (var i = first; i < buffers && channel < source.length; i++) {
             var offset = LIST_HEADER + i * BUFFER_SIZE;
             var channels = whole.get(JAVA_INT, offset);
             var data = whole.get(ADDRESS, offset + BUFFER_DATA);
@@ -147,12 +165,13 @@ final class TapFrames {
      * Returns the frames every buffer holds.
      *
      * @param list the list, with its buffers in bounds
+     * @param first the first buffer of the tap
      * @param buffers the number of buffers
-     * @return the smallest frame count of the buffers with data
+     * @return the smallest frame count of the tap's buffers with data
      */
-    private static int frames(MemorySegment list, int buffers) {
+    private static int frames(MemorySegment list, int first, int buffers) {
         var frames = Integer.MAX_VALUE;
-        for (var i = 0; i < buffers; i++) {
+        for (var i = first; i < buffers; i++) {
             var offset = LIST_HEADER + i * BUFFER_SIZE;
             var channels = list.get(JAVA_INT, offset);
             if (channels > 0 && list.get(ADDRESS, offset + BUFFER_DATA).address() != 0) {
