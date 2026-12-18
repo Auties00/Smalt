@@ -19,6 +19,13 @@ import java.util.Objects;
  * them, and a subtitle cue before the audio and video it overlaps. Segments are written as they complete, and an
  * event or live presentation rewrites its playlists and manifest after each; {@link #finish()} ends the
  * presentation. Instances are not thread-safe.
+ *
+ * <p>Interrupts: a call that ends with {@link InterruptedException} had no effect and may be made again, or another
+ * one in its place. A {@link #writePacket(String, Packet)} interrupted while it waits for a file of its own does not
+ * throw: what it still has to write to the files is owed, it returns with the interrupt status set, and the next call
+ * writes it first, so the files are those of a run that was never interrupted. {@link #finish()} interrupted while it
+ * writes its files throws, and keeps its place: a {@code finish()} made again completes them (any other call but
+ * {@link #close()} then throws {@link IllegalStateException}).
  */
 public final class PackageWriter implements AutoCloseable {
     /**
@@ -64,7 +71,6 @@ public final class PackageWriter implements AutoCloseable {
      * named it ({@code r0}, {@code r1} and so on for unnamed ones)
      * @param packet the packet, carrying the identifier of one of the rendition's tracks
      * @throws IllegalArgumentException if no rendition has that name
-     * @throws IllegalStateException if the writer is finished or closed
      * @throws IOException if writing a segment or a manifest fails
      * @throws MediaException.Malformed if the packet cannot be packaged, for example a timestamp going backwards
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and the segment
@@ -72,7 +78,10 @@ public final class PackageWriter implements AutoCloseable {
      * @throws MediaException.LimitExceeded if the packet is a TTML document of a subtitle rendition, which is
      * converted to WebVTT segments, above the default limits
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted before the call or while it writes what an earlier call
+     * owes; the call had no effect
+     * @throws IllegalStateException if the writer is closed or finished, or {@link #finish()} was interrupted while it
+     * wrote its files
      */
     public void writePacket(String rendition, Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -117,7 +126,9 @@ public final class PackageWriter implements AutoCloseable {
      * than the target duration of an HLS playlist
      * @throws MediaException.LimitExceeded if data the segment muxers parse exceeds the default limits
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted before the call or while it writes what an earlier call
+     * owes, and then the call had no effect; or while it writes its own files, and then it keeps its place: a {@code
+     * finish()} made again completes them
      */
     public PackagingResult finish()
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,

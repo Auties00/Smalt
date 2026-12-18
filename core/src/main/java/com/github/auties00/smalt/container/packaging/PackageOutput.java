@@ -18,12 +18,10 @@ import java.util.Objects;
  * playlists and the manifest of an event or live presentation are opened again for every update,
  * and each update replaces the previous content.
  *
- * <p>A file whose writing an interrupt ends is written again: the packager closes it unfinished, {@linkplain
- * #delete(String) deletes} it, and opens it again by the same name, before any later file, when the call is made
- * again; a call that was taken back may also open again files it had completed, each replacing the previous content.
- * The single file of a byte-range stream stays open: what an interrupted segment wrote to it is cut off with {@link
- * MediaSink#position(long)} and {@link MediaSink#truncate(long)} when its sink is seekable, and its sink otherwise
- * gets each segment or part in one write, which an interrupt does not split.
+ * <p>Interrupts: an {@link #open(String)}, a {@link #delete(String)} or a call of a file's sink that ends with
+ * {@link InterruptedException} must have had no effect (the contract of {@link MediaSink}). The packager then makes the
+ * same operation again, and every later one in their order, at the start of its next call, so the files end up as those
+ * of a run that was never interrupted; a file is never left half written because of an interrupt.
  */
 @FunctionalInterface
 public interface PackageOutput {

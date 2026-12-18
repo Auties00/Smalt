@@ -12,6 +12,7 @@ import com.github.auties00.smalt.container.ts.TsMuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.tags.TagCarry;
+import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.metadata.MediaTags;
 import com.github.auties00.smalt.subtitle.ClosedCaptions;
 import com.github.auties00.smalt.subtitle.SubtitleCue;
@@ -438,9 +439,21 @@ final class Presentation implements AutoCloseable {
     final PackagingOptions options;
 
     /**
-     * The destination of the files.
+     * The destination of the files, with the operations a call still owes ({@link OwedOutput}).
      */
-    private final PackageOutput output;
+    private final OwedOutput output;
+
+    /**
+     * Keeps the interrupt checks of the muxers and the codecs out of a call's body, which only the files answer
+     * ({@link OwedOutput}).
+     */
+    private final ParallelBands.Shield shield = new ParallelBands.Shield();
+
+    /**
+     * The result of a {@link #finish()} whose files an interrupt left owed, which the next {@code finish()} completes,
+     * or {@code null}.
+     */
+    private PackagingResult finishing;
 
     /**
      * The names of the files written, in the order they were first completed.
@@ -556,7 +569,7 @@ final class Presentation implements AutoCloseable {
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
         this.members = List.copyOf(members);
-        this.output = output;
+        this.output = new OwedOutput(output);
         this.options = options;
         this.keys = Keys.of(options);
         this.alternateAudio = members.stream().anyMatch(member -> member.kind() == Rendition.Kind.AUDIO);
@@ -1405,10 +1418,43 @@ final class Presentation implements AutoCloseable {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted before the call, or while it waits for the files an
+     * earlier call owes: the call had no effect. An interrupt while the call waits for a file of its own leaves that
+     * operation and the later ones owed to the next call, and the call returns with the interrupt status set
+     * @throws IllegalStateException if {@link #finish()} was interrupted while it wrote the files
      */
     void write(int member, Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        if (finishing != null) {
+            throw new IllegalStateException("finish() was interrupted while it wrote the files: only finish(), which"
+                    + " goes on, or close() can follow");
+        }
+        output.settle();
+        shield.enter();
+        output.defer();
+        try {
+            dispatch(member, packet);
+        } finally {
+            output.end();
+            shield.exit();
+        }
+    }
+
+    /**
+     * Writes a packet of a rendition to the streams of its track, the body of {@link #write(int, Packet)}.
+     *
+     * @param member the rendition index
+     * @param packet the packet
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a muxer rejects the packet
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException never in a shielded body whose files are owed
+     */
+    private void dispatch(int member, Packet packet) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
         var routes = members.get(member).routesOf(packet.trackId());
         if (routes == null) {
             return;
@@ -1521,9 +1567,46 @@ final class Presentation implements AutoCloseable {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
-     * @throws InterruptedException if the thread is interrupted while it waits for the sink
+     * @throws InterruptedException if the thread is interrupted before the call or while it waits for the files an
+     * earlier call owes, and then the call had no effect; or while it writes its own files, which a {@code finish()}
+     * made again completes
      */
     PackagingResult finish() throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        if (finishing != null) {
+            output.settle();
+            var result = finishing;
+            finishing = null;
+            return result;
+        }
+        output.settle();
+        shield.enter();
+        output.gather();
+        PackagingResult result;
+        try {
+            result = end();
+        } finally {
+            output.end();
+            shield.exit();
+        }
+        finishing = result;
+        output.settle();
+        finishing = null;
+        return result;
+    }
+
+    /**
+     * Ends the presentation with every file operation owed, the body of {@link #finish()}.
+     *
+     * @return the description of what was written
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Malformed if a muxer rejects what was written
+     * @throws MediaException.Unsupported if the input uses a feature that is not supported
+     * @throws MediaException.LimitExceeded if a declared size exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException never in a shielded body whose files are owed
+     */
+    private PackagingResult end() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         released = true;
         endPeriods();
@@ -1623,24 +1706,26 @@ final class Presentation implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (released) {
-            return;
-        }
-        released = true;
-        for (var candidate : outputs) {
-            if (candidate.muxer != null) {
-                try {
-                    candidate.muxer.close();
-                } catch (RuntimeException ignored) {
-                    // closing after a failure must not hide it
+        if (!released) {
+            released = true;
+            for (var candidate : outputs) {
+                if (candidate.muxer != null) {
+                    try {
+                        candidate.muxer.close();
+                    } catch (RuntimeException ignored) {
+                        // closing after a failure must not hide it
+                    }
                 }
             }
+            try {
+                closeStreams();
+            } catch (IOException _) {
+                // see above
+            }
         }
-        try {
-            closeStreams();
-        } catch (IOException _) {
-            // see above
-        }
+        // the files whose operations are owed are closed, the operations dropped
+        output.abandon();
+        finishing = null;
     }
 
     /**

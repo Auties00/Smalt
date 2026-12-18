@@ -3,27 +3,46 @@ package com.github.auties00.smalt.testkit.io;
 import com.github.auties00.smalt.container.packaging.PackageOutput;
 import com.github.auties00.smalt.io.MediaSink;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
- * Lays the files of a package end to end in one seekable sink, each after a line that names it, so that the whole
- * output can be compared as one file. A file opened again replaces what the sink holds of it and of every file after
- * it, as a directory would replace the file; the last file can be deleted. The sink of a file is seekable when asked
- * for, so that a writer can cut back a file it keeps open, such as the single file of a byte-range stream.
+ * Lays the files of a package end to end in one seekable sink, each after a line that names it, in the order of their
+ * names, so that the whole output can be compared as one file, as a directory listing would be. The files are kept
+ * apart, as in a directory: several may be open at once and each is written at its own position; after every operation
+ * the sink holds the files as they are, rewritten from the first byte that changed. A file opened again is replaced by
+ * an empty one; a file deleted leaves the layout. The sink of a file is seekable when asked for, so that a writer can
+ * cut back a file it keeps open, such as the single file of a byte-range stream.
+ *
+ * <p>An operation whose call of the sink is interrupted before the sink took its bytes has no effect and throws
+ * {@link InterruptedException}; one whose bytes were taken has its effect and returns with the interrupt status set,
+ * and a cut of the sink it still owes is made at the next operation.
  */
 public final class FilesInSink implements PackageOutput {
+    /**
+     * The sink the files lie in.
+     */
     private final MediaSink sink;
 
+    /**
+     * Whether the sinks of the files can seek.
+     */
     private final boolean seekable;
 
     /**
-     * The offset of each file, by name, in the order they were opened.
+     * Where the first file starts in the sink.
      */
-    private final Map<String, Long> offsets = new LinkedHashMap<>();
+    private final long base;
+
+    /**
+     * The files, in the order they lie in the sink.
+     */
+    private List<File> files = new ArrayList<>();
 
     /**
      * The end of what the sink holds.
@@ -31,104 +50,271 @@ public final class FilesInSink implements PackageOutput {
     private long end;
 
     /**
-     * Constructs the output.
+     * The size the sink is still to be cut to, or {@code -1}.
+     */
+    private long owedCut = -1;
+
+    /**
+     * The identity of the next file opened.
+     */
+    private long next;
+
+    /**
+     * Lays files in a sink, from its position on.
      *
-     * @param sink the seekable sink that receives every file
-     * @param seekable whether the sinks of the files are seekable
+     * @param sink the sink, which must be seekable
+     * @param seekable whether the sinks of the files can seek
      * @throws IOException if the position of the sink cannot be read
      */
     public FilesInSink(MediaSink sink, boolean seekable) throws IOException {
         this.sink = sink;
         this.seekable = seekable;
-        this.end = sink.position();
+        this.base = sink.position();
+        this.end = base;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>A file that is the last one in the sink is cut off; an earlier one stays, as a later file cannot move.
-     */
     @Override
     public void delete(String name) throws IOException, InterruptedException {
-        var offset = offsets.get(name);
-        if (offset == null) {
+        var index = indexOf(name);
+        if (index < 0) {
             return;
         }
-        for (var other : offsets.values()) {
-            if (other > offset) {
-                return;
-            }
-        }
-        sink.truncate(offset);
-        if (sink.position() != offset) {
-            sink.position(offset);
-        }
-        offsets.remove(name);
-        end = offset;
+        var before = files;
+        var start = offsetOf(index);
+        var after = new ArrayList<>(files);
+        after.remove(index);
+        commit(before, after, start);
     }
 
     @Override
     public MediaSink open(String name) throws IOException, InterruptedException {
-        var known = offsets.get(name);
-        long offset = known == null ? end : known;
-        if (offset < end) {
-            sink.truncate(offset);
-            end = offset;
+        var before = files;
+        var after = new ArrayList<>(files);
+        var known = indexOf(name);
+        var file = new File(next++, name, new byte[0]);
+        int index;
+        if (known >= 0) {
+            index = known;
+            after.set(index, file);
+        } else {
+            index = 0;
+            while (index < after.size() && after.get(index).name().compareTo(name) < 0) {
+                index++;
+            }
+            after.add(index, file);
         }
-        if (known != null) {
-            offsets.values().removeIf(other -> other > offset);
+        commit(before, after, offsetOf(index));
+        return new FileSink(file.id());
+    }
+
+    /**
+     * Puts the files in their new state into the sink from a byte on; an interrupt before the sink took the bytes
+     * leaves the files as they were.
+     *
+     * @param before the files before the operation
+     * @param after the files after it
+     * @param start the first byte of the sink that changes
+     * @throws IOException if the sink fails
+     * @throws InterruptedException if the sink is interrupted before it took the bytes
+     */
+    private void commit(List<File> before, List<File> after, long start) throws IOException, InterruptedException {
+        files = after;
+        byte[] tail;
+        try {
+            if (owedCut >= 0) {
+                sink.truncate(owedCut);
+                owedCut = -1;
+            }
+            tail = layoutFrom(start);
+            if (sink.position() != start) {
+                sink.position(start);
+            }
+            sink.write(ByteBuffer.wrap(tail));
+        } catch (InterruptedException | IOException | RuntimeException failure) {
+            files = before;
+            throw failure;
         }
-        if (sink.position() != offset) {
-            sink.position(offset);
+        var last = start + tail.length;
+        if (last < end) {
+            try {
+                sink.truncate(last);
+            } catch (InterruptedException interrupted) {
+                owedCut = last;
+                Thread.currentThread().interrupt();
+            }
         }
-        var header = (name + "\n").getBytes(StandardCharsets.UTF_8);
-        sink.write(ByteBuffer.wrap(header));
-        // known only once its header is written, so that an interrupted open leaves nothing
-        offsets.put(name, offset);
-        end = sink.position();
-        var start = end;
-        return new MediaSink() {
-            @Override
-            public long position() throws IOException {
-                return sink.position() - start;
-            }
+        end = last;
+    }
 
-            @Override
-            public void position(long position) throws IOException, InterruptedException {
-                if (position != position()) {
-                    if (!seekable) {
-                        throw new UnsupportedOperationException("the file is written in order");
-                    }
-                    sink.position(start + position);
-                }
+    /**
+     * {@return the bytes of the layout from a byte of the sink on}
+     *
+     * @param start the byte of the sink
+     */
+    private byte[] layoutFrom(long start) {
+        var out = new ByteArrayOutputStream();
+        var offset = base;
+        for (var file : files) {
+            var header = file.header();
+            var size = header.length + file.bytes().length;
+            if (offset + size > start) {
+                var whole = new byte[size];
+                System.arraycopy(header, 0, whole, 0, header.length);
+                System.arraycopy(file.bytes(), 0, whole, header.length, file.bytes().length);
+                var skip = (int) Math.max(0, start - offset);
+                out.write(whole, skip, size - skip);
             }
+            offset += size;
+        }
+        return out.toByteArray();
+    }
 
-            @Override
-            public boolean isSeekable() {
-                return seekable;
-            }
+    /**
+     * {@return where a file starts in the sink, at its header}
+     *
+     * @param index the index of the file
+     */
+    private long offsetOf(int index) {
+        var offset = base;
+        for (var position = 0; position < index; position++) {
+            offset += files.get(position).header().length + files.get(position).bytes().length;
+        }
+        return offset;
+    }
 
-            @Override
-            public void write(ByteBuffer data) throws IOException, InterruptedException {
-                sink.write(data);
-                end = Math.max(end, sink.position());
+    /**
+     * {@return the index of the file with a name, or -1}
+     *
+     * @param name the name
+     */
+    private int indexOf(String name) {
+        for (var index = 0; index < files.size(); index++) {
+            if (files.get(index).name().equals(name)) {
+                return index;
             }
+        }
+        return -1;
+    }
 
-            @Override
-            public void truncate(long size) throws IOException, InterruptedException {
-                if (!seekable) {
-                    return;
-                }
-                if (start + size < end) {
-                    sink.truncate(start + size);
-                    end = start + size;
-                }
+    /**
+     * {@return the index of the file opened with an identity}
+     *
+     * @param id the identity
+     * @throws IllegalStateException if the file was replaced or deleted since
+     */
+    private int indexOf(long id) {
+        for (var index = 0; index < files.size(); index++) {
+            if (files.get(index).id() == id) {
+                return index;
             }
+        }
+        throw new IllegalStateException("the file was replaced or deleted");
+    }
 
-            @Override
-            public void close() {
-                // the sink stays open for the next file
+    /**
+     * A file in the layout.
+     *
+     * @param id the identity of the opening that created it
+     * @param name its name
+     * @param bytes its content
+     */
+    private record File(long id, String name, byte[] bytes) {
+        /**
+         * {@return the line that names the file}
+         */
+        byte[] header() {
+            return (name + "\n").getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * The sink of an open file.
+     */
+    private final class FileSink implements MediaSink {
+        /**
+         * The identity of the file.
+         */
+        private final long id;
+
+        /**
+         * The position in the file.
+         */
+        private long position;
+
+        /**
+         * Creates the sink of a file.
+         *
+         * @param id the identity of the file
+         */
+        private FileSink(long id) {
+            this.id = id;
+        }
+
+        @Override
+        public long position() {
+            return position;
+        }
+
+        @Override
+        public void position(long position) {
+            if (position != this.position && !seekable) {
+                throw new UnsupportedOperationException("the file is written in order");
             }
-        };
+            this.position = position;
+        }
+
+        @Override
+        public boolean isSeekable() {
+            return seekable;
+        }
+
+        @Override
+        public void write(ByteBuffer data) throws IOException, InterruptedException {
+            var index = indexOf(id);
+            var file = files.get(index);
+            var added = new byte[data.remaining()];
+            data.duplicate().get(added);
+            var at = (int) position;
+            var bytes = Arrays.copyOf(file.bytes(), Math.max(file.bytes().length, at + added.length));
+            System.arraycopy(added, 0, bytes, at, added.length);
+            change(index, bytes, at);
+            data.position(data.limit());
+            position += added.length;
+        }
+
+        @Override
+        public void truncate(long size) throws IOException, InterruptedException {
+            if (!seekable) {
+                return;
+            }
+            var index = indexOf(id);
+            var file = files.get(index);
+            if (size < file.bytes().length) {
+                change(index, Arrays.copyOf(file.bytes(), (int) size), (int) size);
+            }
+            position = Math.min(position, size);
+        }
+
+        /**
+         * Gives the file new content.
+         *
+         * @param index its index
+         * @param bytes the content
+         * @param from the first byte of the file that changes
+         * @throws IOException if the sink fails
+         * @throws InterruptedException if the sink is interrupted before it took the bytes
+         */
+        private void change(int index, byte[] bytes, int from) throws IOException, InterruptedException {
+            var before = files;
+            var file = before.get(index);
+            var after = new ArrayList<>(before);
+            after.set(index, new File(file.id(), file.name(), bytes));
+            commit(before, after, offsetOf(index) + file.header().length + from);
+        }
+
+        @Override
+        public void close() {
+            // the sink stays open for the next file
+        }
     }
 }

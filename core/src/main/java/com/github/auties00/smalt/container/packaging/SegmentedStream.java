@@ -21,6 +21,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -942,17 +943,45 @@ final class SegmentedStream {
     }
 
     /**
-     * Puts the stream back to a recorded state: what was written to its files since is cut off, and the segments,
-     * parts, key frames, files and completions recorded since are forgotten.
+     * Puts the stream back to a recorded state: the files of the segments and parts completed since are deleted
+     * (an output need not replace the files after one opened again), what was written to its shared files since is
+     * cut off, and the segments, parts, key frames, files and completions recorded since are forgotten.
      *
      * @param mark the state
      * @throws IllegalStateException if a file that cannot seek took bytes since
      * @throws IOException if the file cannot be cut
-     * @throws InterruptedException if the thread is interrupted; the stream is unchanged
+     * @throws InterruptedException if the thread is interrupted; the stream is unchanged but for files of the
+     * units taken back that are deleted already
      */
     private void rollback(Mark mark) throws IOException, InterruptedException {
         if (openSegment != mark.openSegment() && mark.openSegment() != null) {
             throw new IllegalStateException("a low-latency segment was completed since");
+        }
+        var stale = new LinkedHashSet<String>();
+        for (var written : segments.subList(mark.segments(), segments.size())) {
+            stale.add(written.uri());
+        }
+        for (var list : parts.subList(mark.parts(), parts.size())) {
+            for (var written : list) {
+                stale.add(written.uri());
+            }
+        }
+        if (openParts != null) {
+            var since = openParts == mark.openParts() ? mark.openPartCount() : 0;
+            for (var written : openParts.subList(since, openParts.size())) {
+                stale.add(written.uri());
+            }
+        }
+        if (init != null && init != mark.init()) {
+            stale.add(init.uri());
+        }
+        // the shared files are cut, not deleted
+        stale.remove(singleName);
+        if (mark.openSegment() != null) {
+            stale.remove(segmentName(mark.openSequence()));
+        }
+        for (var name : stale) {
+            output.delete(name);
         }
         if (mark.target() != null) {
             cut(mark.target(), mark.targetEnd());
