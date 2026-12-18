@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -933,7 +934,7 @@ public final class WideCore implements EncoderEngine {
     @Override
     public Packet flush() throws InterruptedException {
         if (closed) {
-            throw new IllegalStateException("encoder is closed");
+            throw Checks.invalidState("encoder is closed");
         }
         if (queue.isEmpty() && plan.isEmpty()) {
             return null;
@@ -978,10 +979,10 @@ public final class WideCore implements EncoderEngine {
     private Packet encodeFrame(Picture picture, long pts, long duration, FrameSideData side)
             throws MediaException.Unsupported, InterruptedException {
         if (closed) {
-            throw new IllegalStateException("encoder is closed");
+            throw Checks.invalidState("encoder is closed");
         }
         if (picture.width() != config.width() || picture.height() != config.height()) {
-            throw new IllegalArgumentException("picture is " + picture.width() + "x" + picture.height()
+            throw Checks.invalidArgument("picture is " + picture.width() + "x" + picture.height()
                     + ", encoder expects " + config.width() + "x" + config.height());
         }
         var previous = lastPts;
@@ -990,7 +991,7 @@ public final class WideCore implements EncoderEngine {
             pts = previous == Packet.NO_TIMESTAMP ? 0 : previous + nominalDuration;
         } else if (previous != Packet.NO_TIMESTAMP && pts <= previous) {
             if (!config.realtime()) {
-                throw new IllegalArgumentException("timestamp " + pts + " does not follow " + previous);
+                throw Checks.invalidArgument("timestamp " + pts + " does not follow " + previous);
             }
             pts = previous + 1;
             nominal = true;
@@ -2468,7 +2469,7 @@ public final class WideCore implements EncoderEngine {
      */
     public EncoderCheckpoints.Checkpoint checkpoint() {
         if (closed) {
-            throw new IllegalStateException("encoder is closed");
+            throw Checks.invalidState("encoder is closed");
         }
         var call = new Checkpoint();
         call.save();

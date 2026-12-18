@@ -2,6 +2,7 @@ package com.github.auties00.smalt.io;
 
 import com.github.auties00.smalt.internal.io.LocalSource;
 import com.github.auties00.smalt.internal.io.ReopeningChannel;
+import com.github.auties00.smalt.internal.io.Undo;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -46,36 +47,24 @@ final class PathMediaSource implements MediaSource, LocalSource {
     PathMediaSource(Path path) throws IOException {
         this.path = Objects.requireNonNull(path, "path");
         var first = FileChannel.open(path, StandardOpenOption.READ);
-        try {
+        try (var undo = Undo.of(first::close)) {
             this.size = first.size();
             this.key = Files.readAttributes(path, BasicFileAttributes.class).fileKey();
             this.channel = new ReopeningChannel(first, this::reopen);
-        } catch (Throwable exception) {
-            try {
-                first.close();
-            } catch (IOException closeFailure) {
-                exception.addSuppressed(closeFailure);
-            }
-            throw exception;
+            undo.cancel();
         }
     }
 
     private FileChannel reopen() throws IOException {
         var again = FileChannel.open(path, StandardOpenOption.READ);
-        try {
+        try (var undo = Undo.of(again::close)) {
             var attributes = Files.readAttributes(path, BasicFileAttributes.class);
             if (attributes.size() != size || !Objects.equals(attributes.fileKey(), key)) {
                 throw new IOException(path + " is no longer the file it was when its source was opened, so it cannot be"
                         + " read on after an interrupt");
             }
+            undo.cancel();
             return again;
-        } catch (Throwable exception) {
-            try {
-                again.close();
-            } catch (IOException closeFailure) {
-                exception.addSuppressed(closeFailure);
-            }
-            throw exception;
         }
     }
 

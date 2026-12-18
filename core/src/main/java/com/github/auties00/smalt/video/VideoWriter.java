@@ -280,12 +280,15 @@ public final class VideoWriter implements AutoCloseable {
             throw new IllegalArgumentException(container + " files store no display orientation");
         }
         var muxer = Containers.openMuxer(container, output);
+        VideoWriter writer = null;
         try {
-            return new VideoWriter(muxer, codec, options);
-        } catch (Throwable exception) {
-            muxer.close();
-            throw exception;
+            writer = new VideoWriter(muxer, codec, options);
+        } finally {
+            if (writer == null) {
+                muxer.close();
+            }
         }
+        return writer;
     }
 
     /**
@@ -343,6 +346,7 @@ public final class VideoWriter implements AutoCloseable {
             options.keyframeInterval().ifPresent(builder::keyframeInterval);
         }
         var created = VideoEncoders.create(codec, builder.build());
+        var failing = true;
         try {
             var trackTimeBase = options.timeBase().orElse(created.timeBase());
             var declared = VideoTrack.builder()
@@ -371,9 +375,11 @@ public final class VideoWriter implements AutoCloseable {
             encoder = created;
             trackOwed = true;
             tagsOwed = !options.tags().isEmpty();
-        } catch (Throwable exception) {
-            created.close();
-            throw exception;
+            failing = false;
+        } finally {
+            if (failing) {
+                created.close();
+            }
         }
     }
 
@@ -643,21 +649,25 @@ public final class VideoWriter implements AutoCloseable {
             MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         var frame = framesFed;
+        var failing = true;
         try {
             if (step == 0) {
                 encoder.encode(new VideoFrame(picture, pts, frameEnd - pts, false));
             } else {
                 encoder.encode(new VideoFrame(picture, frame * step, step, false));
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             // the encoder did not take the picture
             if (fresh) {
                 unstart();
             }
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
         if (step != 0) {
             starts[(int) (frame % TIMING_WINDOW)] = pts;
@@ -671,14 +681,16 @@ public final class VideoWriter implements AutoCloseable {
         end = frameEnd;
         framesWritten++;
         polling = true;
+        var settleFailed = true;
         try {
-            settle();
-        } catch (InterruptedException _) {
-            // the call has its effect: the next call hands over what the muxer did not take
-            Uninterruptible.restore(true);
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+            // the call has its effect: the next call hands over what the muxer did not take, and the status is set
+            Uninterruptible.<IOException, MediaException.Unsupported, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded>attemptAll(this::settle);
+            settleFailed = false;
+        } finally {
+            if (settleFailed) {
+                failed = true;
+            }
         }
     }
 
@@ -693,13 +705,17 @@ public final class VideoWriter implements AutoCloseable {
      */
     private void settleOrFail() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
+        var failing = true;
         try {
             settle();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
     }
 
@@ -853,22 +869,27 @@ public final class VideoWriter implements AutoCloseable {
         if (encoder == null) {
             throw new IllegalStateException("no picture was written, so the coded size is unknown");
         }
+        var failing = true;
         try {
             if (finishing == null) {
                 settleDeclarations();
                 var saved = EncoderCheckpoints.checkpoint(encoder);
                 if (saved != null) {
                     MuxerCheckpoints.Checkpoint held;
+                    var holdFailed = true;
                     try {
                         held = MuxerCheckpoints.hold(muxer);
-                    } catch (Throwable exception) {
-                        saved.release();
-                        throw exception;
+                        holdFailed = false;
+                    } finally {
+                        if (holdFailed) {
+                            saved.release();
+                        }
                     }
                     if (held != null) {
                         // the packets earlier calls owe are handed over inside the held finish, and taken back
                         // with it
                         finishWhole(saved, held);
+                        failing = false;
                         return;
                     }
                     if (owed != null || polling) {
@@ -883,11 +904,14 @@ public final class VideoWriter implements AutoCloseable {
                 finishing = new Finishing(saved);
             }
             finishInSteps();
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            failed = true;
-            throw exception;
+        } finally {
+            if (failing) {
+                failed = true;
+            }
         }
     }
 
@@ -903,6 +927,7 @@ public final class VideoWriter implements AutoCloseable {
                    MediaException.CapacityExceeded, InterruptedException {
         var owed = this.owed;
         var polling = this.polling;
+        var failing = true;
         try {
             settlePackets();
             encoder.finish();
@@ -911,7 +936,9 @@ public final class VideoWriter implements AutoCloseable {
             }
             configure();
             WriterSupport.finish(muxer);
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             if (held.kept()) {
                 // the sink, which cannot seek, took a part of the file: only the muxer's finish is left
                 saved.release();
@@ -926,9 +953,10 @@ public final class VideoWriter implements AutoCloseable {
                 this.polling = polling;
             }
             throw exception;
-        } catch (Throwable exception) {
-            saved.release();
-            throw exception;
+        } finally {
+            if (failing) {
+                saved.release();
+            }
         }
         held.release();
         saved.release();

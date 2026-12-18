@@ -5,6 +5,8 @@ import com.github.auties00.smalt.container.SegmentSink;
 import com.github.auties00.smalt.container.internal.TakenBackSegments;
 import com.github.auties00.smalt.container.mp4.FragmentedMp4Muxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.Undo;
+import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Track;
@@ -686,7 +688,7 @@ final class SegmentedStream {
         partOwed = true;
         retake(sequence);
         var mark = mark(sequence);
-        try {
+        try (var undo = Undo.of(() -> abandon(mark, null))) {
             if (openSegment == null) {
                 openMediaSegment(startMicros, independent);
             }
@@ -699,7 +701,7 @@ final class SegmentedStream {
             var first = openParts.isEmpty();
             // a segment that cannot seek gets the part in one write, which an interrupt does not split
             MediaSink into = segment.target.isSeekable() ? segment : new Gathering(segment);
-            return new PartSink(into, file, !first, size -> {
+            var part = new PartSink(into, file, !first, size -> {
                 partOwed = false;
                 remember(mark);
                 if (file != null) {
@@ -715,13 +717,8 @@ final class SegmentedStream {
                     endSegment();
                 }
             });
-        } catch (Throwable failure) {
-            try {
-                abandon(mark, null);
-            } catch (Throwable suppressed) {
-                failure.addSuppressed(suppressed);
-            }
-            throw failure;
+            undo.cancel();
+            return part;
         }
     }
 
@@ -1176,14 +1173,7 @@ final class SegmentedStream {
     private void abandon(Mark mark, String file) throws IOException {
         var opened = lowLatency && mark.openSegment() == null && openSegment != null && singleName == null
                 ? segmentName(openSequence) : null;
-        while (true) {
-            try {
-                rollback(mark);
-                break;
-            } catch (InterruptedException _) {
-                // unchanged: again
-            }
-        }
+        Uninterruptible.complete(() -> rollback(mark));
         discard(file);
         discard(opened);
     }
@@ -1195,13 +1185,8 @@ final class SegmentedStream {
      * @throws IOException if the file cannot be deleted
      */
     private void discard(String name) throws IOException {
-        while (name != null) {
-            try {
-                output.delete(name);
-                return;
-            } catch (InterruptedException _) {
-                // not deleted: again
-            }
+        if (name != null) {
+            Uninterruptible.complete(() -> output.delete(name));
         }
     }
 

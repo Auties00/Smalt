@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.io;
 
+import com.github.auties00.smalt.internal.io.Undo;
 import com.github.auties00.smalt.internal.task.Uninterruptible;
 
 import java.io.IOException;
@@ -63,11 +64,9 @@ final class PathMediaSink implements MediaSink {
         this.path = Objects.requireNonNull(path, "path");
         this.channel = FileChannel.open(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING);
-        try {
+        try (var undo = Undo.of(channel::close)) {
             this.key = key();
-        } catch (Throwable exception) {
-            closeAfter(exception);
-            throw exception;
+            undo.cancel();
         }
     }
 
@@ -169,28 +168,18 @@ final class PathMediaSink implements MediaSink {
     private FileChannel reopen() throws IOException {
         var again = FileChannel.open(path, StandardOpenOption.WRITE);
         channel = again;
-        try {
+        try (var undo = Undo.of(again::close)) {
             if (!Objects.equals(key(), key)) {
                 throw new IOException(path + " is no longer the file its sink opened, so it cannot be written on after an"
                         + " interrupt");
             }
+            undo.cancel();
             return again;
-        } catch (Throwable exception) {
-            closeAfter(exception);
-            throw exception;
         }
     }
 
     private Object key() throws IOException {
         return Files.readAttributes(path, BasicFileAttributes.class).fileKey();
-    }
-
-    private void closeAfter(Throwable failure) {
-        try {
-            channel.close();
-        } catch (IOException closeFailure) {
-            failure.addSuppressed(closeFailure);
-        }
     }
 
     @Override

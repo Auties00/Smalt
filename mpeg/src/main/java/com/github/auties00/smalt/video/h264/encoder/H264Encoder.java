@@ -254,8 +254,9 @@ public final class H264Encoder implements VideoEncoder {
      * @throws IllegalArgumentException if the picture size differs from the encoder's or, outside
      * {@link H264EncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed
-     * @throws MediaException.Unsupported {@inheritDoc}
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
@@ -282,7 +283,7 @@ public final class H264Encoder implements VideoEncoder {
      * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
      * {@link #stats()} are those of the packet polled last.
      *
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
@@ -303,7 +304,7 @@ public final class H264Encoder implements VideoEncoder {
      * none. Later frames continue the stream.
      *
      * @throws IllegalStateException if the encoder is closed
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override

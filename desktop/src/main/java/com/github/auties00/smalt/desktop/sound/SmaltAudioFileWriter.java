@@ -129,6 +129,8 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
                 }
             }
             return spool(input, target, out);
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
         } catch (MediaException exception) {
             throw new IOException("cannot encode the audio: " + exception.getMessage(), exception);
         }
@@ -221,17 +223,14 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @param sink the output
      * @return the number of bytes written, capped at {@link Integer#MAX_VALUE}
      * @throws IOException if reading the input fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static int copy(EncodingAudioInputStream encoded, MediaSink sink) throws IOException {
-        try {
-            var buffer = new byte[64 * 1024];
-            for (var read = encoded.read(buffer); read >= 0; read = encoded.read(buffer)) {
-                sink.write(ByteBuffer.wrap(buffer, 0, read));
-            }
-            return (int) Math.min(Integer.MAX_VALUE, sink.position());
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
+    private static int copy(EncodingAudioInputStream encoded, MediaSink sink) throws IOException, InterruptedException {
+        var buffer = new byte[64 * 1024];
+        for (var read = encoded.read(buffer); read >= 0; read = encoded.read(buffer)) {
+            sink.write(ByteBuffer.wrap(buffer, 0, read));
         }
+        return (int) Math.min(Integer.MAX_VALUE, sink.position());
     }
 
     /**
@@ -289,10 +288,11 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * @throws MediaException.Unsupported if the input uses a feature that is not supported
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
     private static int spool(AudioInputStream input, EncodedFiles.Target target, OutputStream out)
             throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
-                   MediaException.CapacityExceeded {
+                   MediaException.CapacityExceeded, InterruptedException {
         var file = Files.createTempFile("smalt-sound-", ".tmp");
         try (var channel = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE,
                 StandardOpenOption.DELETE_ON_CLOSE)) {
@@ -316,14 +316,10 @@ public final class SmaltAudioFileWriter extends AudioFileWriter {
      * Commits a sink once the file is written.
      *
      * @param sink the file sink the audio was written to
-     * @throws IOException if writing the sink fails, or the thread is interrupted while it waits for the sink
-     * ({@link java.io.InterruptedIOException}, with the interrupt status restored)
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while it waits for the sink
      */
-    private static void finish(MediaSink sink) throws IOException {
-        try {
-            sink.finish();
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
-        }
+    private static void finish(MediaSink sink) throws IOException, InterruptedException {
+        sink.finish();
     }
 }

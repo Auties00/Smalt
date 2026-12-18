@@ -4,7 +4,8 @@ import java.time.Duration;
 import java.util.Collection;
 
 /**
- * Validates the settings of option builders with one message format.
+ * Validates the settings of option builders with one message format, and makes the failures of the other argument
+ * and state checks of public operations that internal code makes ({@link #invalidArgument}, {@link #invalidState}).
  *
  * <p>Every check returns its value when it holds and otherwise throws an
  * {@link IllegalArgumentException} whose message names the setting, the value and the rule:
@@ -259,6 +260,29 @@ public final class Checks {
             throw new IllegalArgumentException(name + " is empty");
         }
         return value;
+    }
+
+    /**
+     * Returns the failure of an argument of a public operation that no setting check covers, such as a picture whose
+     * size is not the one the operation was set up for; the caller throws it.
+     *
+     * @param message what the argument breaks, with the values involved
+     * @return the exception
+     */
+    public static IllegalArgumentException invalidArgument(String message) {
+        return new IllegalArgumentException(message);
+    }
+
+    /**
+     * Returns the failure of a public operation called in a state that does not allow it, such as a write to a closed
+     * writer; the caller throws it. A state that only a bug of the library reaches is an {@link AssertionError}
+     * instead.
+     *
+     * @param message what the state is and what it does not allow
+     * @return the exception
+     */
+    public static IllegalStateException invalidState(String message) {
+        return new IllegalStateException(message);
     }
 
     /**

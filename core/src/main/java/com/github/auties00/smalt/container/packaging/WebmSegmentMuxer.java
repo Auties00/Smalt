@@ -7,7 +7,6 @@ import com.github.auties00.smalt.container.matroska.MatroskaMuxerOptions;
 import com.github.auties00.smalt.container.matroska.WebmEncryption;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.CallOutput;
-import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.internal.task.Uninterruptible;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -93,7 +92,8 @@ final class WebmSegmentMuxer implements Muxer {
     /**
      * Writes {@link #current} to the Matroska muxer; kept, so that a packet allocates nothing.
      */
-    private final ParallelBands.InterruptibleAction<Exception> writeInner = () -> muxer().writePacket(current);
+    private final Uninterruptible.Work<IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.CapacityExceeded> writeInner = () -> muxer().writePacket(current);
 
     /**
      * The start of each segment written, in milliseconds, and its offset from the segment data of the file.
@@ -229,11 +229,8 @@ final class WebmSegmentMuxer implements Muxer {
         }
         current = packet;
         try {
-            Uninterruptible.run(writeInner);
-        } catch (MediaException.Malformed | MediaException.Unsupported | MediaException.CapacityExceeded
-                 | RuntimeException exception) {
-            throw exception;
-        } catch (Exception exception) {
+            Uninterruptible.runAll(writeInner);
+        } catch (IOException exception) {
             throw new AssertionError("a Matroska muxer writing to memory failed", exception);
         } finally {
             current = null;
@@ -283,10 +280,9 @@ final class WebmSegmentMuxer implements Muxer {
      */
     private void startCluster() throws MediaException.Malformed {
         try {
-            Uninterruptible.run(muxer::startCluster);
-        } catch (MediaException.Malformed | RuntimeException exception) {
-            throw exception;
-        } catch (Exception exception) {
+            Uninterruptible.<IOException, MediaException.Malformed, MediaException.Malformed,
+                    MediaException.Malformed>runAll(muxer::startCluster);
+        } catch (IOException exception) {
             throw new AssertionError("a Matroska muxer writing to memory failed", exception);
         }
     }
@@ -453,11 +449,9 @@ final class WebmSegmentMuxer implements Muxer {
             carried = true;
         }
         try {
-            Uninterruptible.run(muxer::finish);
-        } catch (MediaException.Malformed | MediaException.LimitExceeded | MediaException.CapacityExceeded
-                 | RuntimeException exception) {
-            throw exception;
-        } catch (Exception exception) {
+            Uninterruptible.<IOException, MediaException.Malformed, MediaException.LimitExceeded,
+                    MediaException.CapacityExceeded>runAll(muxer::finish);
+        } catch (IOException exception) {
             throw new AssertionError("a Matroska muxer writing to memory failed", exception);
         }
         if (open) {

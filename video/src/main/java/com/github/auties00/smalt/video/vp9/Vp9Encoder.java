@@ -361,7 +361,8 @@ public final class Vp9Encoder implements VideoEncoder {
      * timestamp does not follow the previous one
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws MediaException.CapacityExceeded if a frame the call codes exceeds 2 GiB, which ends a
      * good-quality stream: the encoder cannot drop a picture others are predicted from
      * @throws InterruptedException if the thread is interrupted

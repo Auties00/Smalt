@@ -217,7 +217,8 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * @throws IllegalArgumentException if the picture size differs from the encoder's or the
      * timestamp does not follow the previous one
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws MediaException.CapacityExceeded if the coded frame, two images for an interlaced one, exceeds 2 GiB
      * @throws InterruptedException if the thread is interrupted
      */
@@ -303,7 +304,7 @@ public final class MjpegEncoder implements VideoEncoder {
      *
      * <p>No frame is ever held back, so this completes no packet.
      *
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override

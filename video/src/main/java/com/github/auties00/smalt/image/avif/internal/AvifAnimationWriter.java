@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.avif.AvifEncoderOptions;
+import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
@@ -157,12 +158,10 @@ public final class AvifAnimationWriter implements AnimationWriter {
         Objects.requireNonNull(picture, "picture");
         checkOpen();
         if (picture.width() != width || picture.height() != height) {
-            throw new IllegalArgumentException("frame is " + picture.width() + "x" + picture.height()
+            throw Checks.invalidArgument("frame is " + picture.width() + "x" + picture.height()
                     + ", canvas is " + width + "x" + height);
         }
-        if (durationMicros <= 0) {
-            throw new IllegalArgumentException("duration " + durationMicros + " is not positive");
-        }
+        Checks.positive("duration", durationMicros);
         var image = EncodeImage.of("avif", picture, options.chromaFormat().orElse(null), options.bitDepth().orElse(0),
                 options.color(), options.isLossless(), options.premultipliedAlpha());
         // the color sequence takes the frame last, since it cannot give it back once it did
@@ -187,7 +186,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
      */
     private void checkOpen() {
         if (done) {
-            throw new IllegalStateException("the writer is finished");
+            throw Checks.invalidState("the writer is finished");
         }
     }
 
@@ -301,13 +300,15 @@ public final class AvifAnimationWriter implements AnimationWriter {
             InterruptedException {
         checkOpen();
         if (video == null && color.isEmpty()) {
-            throw new IllegalStateException("an animation needs at least one frame");
+            throw Checks.invalidState("an animation needs at least one frame");
         }
+        var failing = true;
         try {
             // an encoder without a checkpoint finishes in steps: its finish goes on when the call is made again
             var saved = video == null ? null : EncoderCheckpoints.checkpoint(video);
             var coded = saved == null ? null : new ArrayList<>(color);
             var syncs = sync.size();
+            var aborted = true;
             try {
                 if (video != null) {
                     video.finish();
@@ -318,11 +319,13 @@ public final class AvifAnimationWriter implements AnimationWriter {
                     color.replaceAll(c -> new AvifStillEncoder.Coded(c.data(), config, profile, level));
                 }
                 if (color.isEmpty()) {
-                    throw new IllegalStateException("an animation needs at least one frame");
+                    throw Checks.invalidState("an animation needs at least one frame");
                 }
                 // the file goes to the sink in one call, which takes all of it or nothing
                 sink.write(build());
+                aborted = false;
             } catch (InterruptedException exception) {
+                aborted = false;
                 if (saved != null) {
                     color.clear();
                     color.addAll(coded);
@@ -331,20 +334,24 @@ public final class AvifAnimationWriter implements AnimationWriter {
                     saved.release();
                 }
                 throw exception;
-            } catch (Throwable exception) {
-                if (saved != null) {
-                    saved.release();
+            } finally {
+                if (aborted) {
+                    if (saved != null) {
+                        saved.release();
+                    }
                 }
-                throw exception;
             }
             if (saved != null) {
                 saved.release();
             }
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            close();
-            throw exception;
+        } finally {
+            if (failing) {
+                close();
+            }
         }
         close();
     }

@@ -229,8 +229,9 @@ public final class HevcEncoder implements VideoEncoder {
      * {@link HevcEncoderOptions#realtime()} mode, the timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or the profile is a still picture profile and
      * the stream already holds its picture
-     * @throws MediaException.Unsupported {@inheritDoc}
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
@@ -248,7 +249,7 @@ public final class HevcEncoder implements VideoEncoder {
      * <p>After {@link #finish()}, each poll codes the next picture still held, so that the counters of
      * {@link #stats()} are those of the packet polled last.
      *
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override
@@ -269,7 +270,7 @@ public final class HevcEncoder implements VideoEncoder {
      * picture, one by one as they are polled. Without B pictures the encoder holds none. Later frames continue the
      * stream.
      *
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException if the thread is interrupted
      */
     @Override

@@ -112,7 +112,7 @@ public final class AlphaStreamEncoder implements AutoCloseable {
         var spare = new ArrayList<>(free);
         var state = EncoderCheckpoints.checkpoint(engine);
         if (state == null) {
-            throw new IllegalStateException("the alpha engine " + engine.getClass().getName() + " has no checkpoint");
+            throw new AssertionError("the alpha engine " + engine.getClass().getName() + " has no checkpoint");
         }
         return new EncoderCheckpoints.Checkpoint() {
             @Override

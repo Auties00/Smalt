@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.internal.WebVttSegmentReader;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
 import com.github.auties00.smalt.internal.io.ReaderState;
+import com.github.auties00.smalt.internal.io.Undo;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -475,10 +476,11 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
         var readers = new ArrayList<DiscontinuityDemuxer.SectionReader>();
         var origins = new ArrayList<Long>();
         var timed = new ArrayList<Boolean>();
-        try {
+        try (var undo = Undo.of(() -> closeFrom(readers, 0))) {
             for (var group : groups) {
                 var opened = HlsDemuxer.open(plan, group, shared.resolver(), shared.options(), shared.keys());
                 var demuxer = opened.demuxer();
+                var failing = true;
                 try {
                     if ((demuxer == null) != cues) {
                         throw new MediaException.Malformed("an HLS media playlist whose segments change between WebVTT "
@@ -487,9 +489,11 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
                     if (cues) {
                         demuxer = cueReader(opened, group);
                     }
-                } catch (Throwable exception) {
-                    HlsDemuxer.closeQuietly(demuxer, opened.resources());
-                    throw exception;
+                    failing = false;
+                } finally {
+                    if (failing) {
+                        HlsDemuxer.closeQuietly(demuxer, opened.resources());
+                    }
                 }
                 var head = group.getFirst();
                 var reader = DiscontinuityDemuxer.prepare(new DiscontinuityDemuxer.Section(demuxer, opened.resources(),
@@ -498,15 +502,7 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
                 origins.add(HlsDemuxer.originOf(opened));
                 timed.add(reader.isTimed());
             }
-        } catch (Throwable exception) {
-            for (var reader : readers) {
-                try {
-                    reader.close();
-                } catch (RuntimeException closing) {
-                    exception.addSuppressed(closing);
-                }
-            }
-            throw exception;
+            undo.cancel();
         }
         // every section was opened and measured: the stream changes without a wait from here on
         for (var position = 0; position < groups.size(); position++) {
@@ -514,6 +510,22 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
         }
         var last = items.getLast();
         advance(segments, last.part());
+    }
+
+    /**
+     * Closes the readers of sections that a failed append opened, every one even when the close of one fails.
+     *
+     * @param readers the readers opened so far, in order
+     * @param from the index of the first reader to close
+     */
+    private static void closeFrom(List<DiscontinuityDemuxer.SectionReader> readers, int from) {
+        if (from < readers.size()) {
+            try {
+                readers.get(from).close();
+            } finally {
+                closeFrom(readers, from + 1);
+            }
+        }
     }
 
     /**
@@ -636,13 +648,17 @@ final class LiveStream implements Demuxer, StreamMerge.Refillable {
                     + (partsUsable ? "&_HLS_part=" + nextPart : "");
         }
         String loaded;
+        var failing = true;
         try {
             loaded = HlsDemuxer.fetch(uri, shared.resolver(), shared.options());
+            failing = false;
         } catch (InterruptedException exception) {
+            failing = false;
             throw exception;
-        } catch (Throwable exception) {
-            waited = false;
-            throw exception;
+        } finally {
+            if (failing) {
+                waited = false;
+            }
         }
         waited = false;
         if (loaded.equals(text)) {

@@ -563,6 +563,7 @@ public final class SequenceReader implements AnimationReader {
         this.alphaNclx = alphaInfo == null ? null : alphaInfo.property(HeifProperty.ColorNclx.class);
         this.aperture = colorInfo.property(HeifProperty.CleanAperture.class);
         this.demuxer = new Mp4Demuxer(source, DemuxerOptions.builder().limits(limits).build());
+        var failing = true;
         try {
             this.colorTrack = videoTrack(colorInfo.id());
             this.alphaTrack = alphaInfo == null ? null : videoTrack(alphaInfo.id());
@@ -570,9 +571,11 @@ public final class SequenceReader implements AnimationReader {
             this.height = colorInfo.height() > 0 ? colorInfo.height() : colorTrack.height();
             LimitChecks.checkPicture(limits, width, height);
             calls.state().run = new Run();
-        } catch (Throwable exception) {
-            demuxer.close();
-            throw exception;
+            failing = false;
+        } finally {
+            if (failing) {
+                demuxer.close();
+            }
         }
     }
 
@@ -1064,14 +1067,17 @@ public final class SequenceReader implements AnimationReader {
             this.alpha = alphaTrack == null ? null
                     : new Lane<>(ItemDecoder.of(alphaTrack.codec(), limits, ParallelBands.THREADS), samples::nextAlpha,
                             limits);
+            var failing = true;
             try {
                 color.start(SequenceReader.this::copyColor, colorTrack.codecConfig().orElse(null));
                 if (alpha != null) {
                     alpha.start(SequenceReader.this::copyAlpha, alphaTrack.codecConfig().orElse(null));
                 }
-            } catch (Throwable exception) {
-                close();
-                throw exception;
+                failing = false;
+            } finally {
+                if (failing) {
+                    close();
+                }
             }
         }
 

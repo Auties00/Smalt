@@ -311,7 +311,8 @@ public final class Vp8Encoder implements VideoEncoder {
      * timestamp does not increase
      * @throws IllegalStateException if the encoder is closed, or a two-pass encode receives more
      * pictures than its first pass measured
-     * @throws MediaException.Unsupported {@inheritDoc}
+     * @throws MediaException.Unsupported if the picture has no form the encoder codes, such as ink separations or
+     * Y'CbCr samples whose matrix has no fixed-point coefficients
      * @throws MediaException.CapacityExceeded if a frame the call codes exceeds the 512 KiB first
      * partition or a 16 MiB token partition of the VP8 bitstream
      * @throws InterruptedException if the thread is interrupted
@@ -368,7 +369,7 @@ public final class Vp8Encoder implements VideoEncoder {
      *
      * <p>Every frame is coded by {@link #encode} or {@link #finish()}, so this only takes a packet.
      *
-     * @throws MediaException.CapacityExceeded {@inheritDoc}
+     * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
      * @throws InterruptedException {@inheritDoc}
      */
     @Override
