@@ -6,15 +6,18 @@
 // device as its main and only sub-device), with or without the tap's drift compensation, asks for periods of 480 frames
 // (or the option period) and starts the aggregate's I/O for three seconds. A stall holds the recorder's 50th callback for
 // that many milliseconds, as a late callback of a busy machine would, a player stall the player's 60th; restart=1 stops
-// and starts the aggregate's I/O again after a jump of its sample time, to see whether that brings the tap back.
+// and starts the aggregate's I/O again after a jump of its sample time, to see whether that brings the tap back;
+// latency gives the tap that many frames of extra input latency in the aggregate (kAudioSubTapExtraInputLatencyKey).
 //
-// The ramp makes every frame checkable: after the first frame of sound, each frame of the first channel continues the
-// ramp of the one before it (a slope the first two frames of sound measure, or a wrap), is silence, or is a break (lost,
-// repeated or resampled frames). Per session it reports the first callback and the first sound after the start, the
-// silent callbacks after the first sound, the breaks, the jumps of the input's sample time and the longest gap.
+// The ramp makes every frame checkable: each frame of the first channel is silence, or names its place in the ramp,
+// which must follow the place of the last frame of sound by the frames since it (zeros in place of frames keep the
+// places, lost, repeated, shifted or resampled frames break them). Per session it reports the first callback and the
+// first sound after the start, the silent callbacks and the zero frames after the first sound, the blocks part sound
+// and part zeros and whether their zeros end or start them, the breaks, the jumps of the input's sample time and the
+// longest gap.
 //
 // Usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds]
-//        [playerstall=milliseconds] [period=frames] [restart=1|0]
+//        [playerstall=milliseconds] [period=frames] [restart=1|0] [latency=frames]
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -79,20 +82,25 @@ final class Session: @unchecked Sendable {
     var firstJumpBy: Double = 0
     var firstJumpAt = -1
     var played: Int64 = 0
-    var previous: Float = 0
-    var slope: Float = 0
+    var lastPosition: Int64 = -1
+    var sinceLoud: Int64 = 1
+    var offScale = 0
     var breaks = 0
     var firstBreakAt = -1
     var trailingSilent = 0
     var playerCallbacks = 0
     var jumpPending = false
     var restarts = 0
+    var zeroFrames = 0
+    var zeroTails = 0
+    var zeroHeads = 0
+    var partialBlocks = 0
 }
 
 let arguments = CommandLine.arguments
 guard arguments.count >= 4 else {
     fail("usage: tap-reference <device name part> <sessions> <plain|clock|main> [drift=1|0] [stall=milliseconds] "
-         + "[playerstall=milliseconds] [period=frames] [restart=1|0]")
+         + "[playerstall=milliseconds] [period=frames] [restart=1|0] [latency=frames]")
 }
 let (output, uid) = device(named: arguments[1])
 let sessions = max(1, Int(arguments[2]) ?? 10)
@@ -102,6 +110,7 @@ var stallMillis = 0
 var periodFrames = 480
 var playerStallMillis = 0
 var restart = false
+var latencyFrames = 0
 for option in arguments.dropFirst(4) {
     let parts = option.split(separator: "=", maxSplits: 1).map(String.init)
     if parts.count == 2 && parts[0] == "drift" {
@@ -114,11 +123,13 @@ for option in arguments.dropFirst(4) {
         playerStallMillis = Int(parts[1]) ?? 0
     } else if parts.count == 2 && parts[0] == "restart" {
         restart = parts[1] != "0"
+    } else if parts.count == 2 && parts[0] == "latency" {
+        latencyFrames = Int(parts[1]) ?? 0
     } else {
         fail("unknown option \(option)")
     }
 }
-let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) playerstall=\(playerStallMillis) period=\(periodFrames) restart=\(restart ? 1 : 0)"
+let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) playerstall=\(playerStallMillis) period=\(periodFrames) restart=\(restart ? 1 : 0) latency=\(latencyFrames)"
 var late = 0
 var silent = 0
 var dropouts = 0
@@ -126,6 +137,7 @@ var broken = 0
 var noCallback = 0
 var jumped = 0
 var unrecovered = 0
+var partial = 0
 for index in 1...sessions {
     let session = Session()
     // the player: a HAL client of the device that plays the ramp on every channel
@@ -163,7 +175,11 @@ for index in 1...sessions {
     description.stream = 0
     var tap = AudioObjectID(kAudioObjectUnknown)
     check(AudioHardwareCreateProcessTap(description, &tap), "AudioHardwareCreateProcessTap")
-    let subTap: [String: Any] = [kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: drift]
+    var subTap: [String: Any] = [kAudioSubTapUIDKey: description.uuid.uuidString, kAudioSubTapDriftCompensationKey: drift]
+    if latencyFrames > 0 {
+        // kAudioSubTapExtraInputLatencyKey
+        subTap["latency-in"] = latencyFrames
+    }
     var aggregateDescription: [String: Any] = [
         kAudioAggregateDeviceNameKey: "tap-reference-\(index)",
         kAudioAggregateDeviceUIDKey: UUID().uuidString,
@@ -213,30 +229,40 @@ for index in 1...sessions {
             session.nextSampleTime = sampleTime + Double(frames)
         }
         var loud = false
+        var zeros = 0
+        let counting = session.firstSound != 0
         for frame in 0..<frames {
             let value = samples[frame * channels]
             if abs(value) < 0.001 {
-                session.previous = 0
+                zeros += 1
+                session.sinceLoud += 1
+                if counting || loud {
+                    session.zeroFrames += 1
+                }
                 continue
             }
             loud = true
-            if session.previous != 0 {
-                let step = value - session.previous
-                // the ramp falls back by 4799 steps once a period, at whatever volume
-                let fall = -session.slope * Float(rampFrames - 1)
-                let wrap = abs(step - fall) < 0.02 * abs(fall)
-                if session.slope == 0 {
-                    if step > 0 {
-                        session.slope = step
-                    }
-                } else if !wrap && abs(step - session.slope) > 0.02 * session.slope {
-                    session.breaks += 1
-                    if session.firstBreakAt < 0 {
-                        session.firstBreakAt = session.callbacks - 1
-                    }
+            // the frame's place in the ramp, exact while the ramp arrives at full scale
+            let position = Int64(((Double(value) - 0.1) / 0.4 * Double(rampFrames)).rounded())
+            if position < 0 || position >= rampFrames {
+                session.offScale += 1
+            } else if session.lastPosition >= 0 && position != (session.lastPosition + session.sinceLoud) % rampFrames {
+                session.breaks += 1
+                if session.firstBreakAt < 0 {
+                    session.firstBreakAt = session.callbacks - 1
                 }
             }
-            session.previous = value
+            session.lastPosition = position
+            session.sinceLoud = 1
+        }
+        if loud && zeros > 0 && (counting || abs(samples[0]) >= 0.001) {
+            session.partialBlocks += 1
+            if abs(samples[(frames - 1) * channels]) < 0.001 {
+                session.zeroTails += 1
+            }
+            if abs(samples[0]) < 0.001 {
+                session.zeroHeads += 1
+            }
         }
         if loud {
             if session.firstSound == 0 {
@@ -260,7 +286,7 @@ for index in 1...sessions {
             AudioDeviceStop(aggregate, recorder)
             session.jumpPending = false
             session.nextSampleTime = -1
-            session.previous = 0
+            session.lastPosition = -1
             check(AudioDeviceStart(aggregate, recorder), "AudioDeviceStart(recorder) after a jump")
             session.restarts += 1
         }
@@ -299,10 +325,18 @@ for index in 1...sessions {
         unrecovered += 1
         verdict += " SILENT AT THE END"
     }
-    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, %ld breaks (the first in callback %ld), longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames), %ld restarts, %ld silent callbacks at the end: %@",
-                 index, configuration, first, sound, session.callbacks, session.silentAfterSound, session.breaks, session.firstBreakAt,
+    if session.partialBlocks > 0 {
+        partial += 1
+        verdict += " PARTIAL"
+    }
+    if session.offScale > 0 {
+        verdict += " OFF SCALE"
+    }
+    print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, %ld silent after the first sound, %ld zero frames after the first sound in %ld partial blocks (%ld ending, %ld starting with zeros), %ld breaks (the first in callback %ld), %ld frames off the ramp's scale, longest gap %.1f ms, %ld sample time jumps (the first before callback %ld by %.0f frames), %ld restarts, %ld silent callbacks at the end: %@",
+                 index, configuration, first, sound, session.callbacks, session.silentAfterSound, session.zeroFrames, session.partialBlocks,
+                 session.zeroTails, session.zeroHeads, session.breaks, session.firstBreakAt, session.offScale,
                  Double(session.longestGap) / 1e6, session.jumps, session.firstJumpAt, session.firstJumpBy, session.restarts, session.trailingSilent, verdict))
     fflush(stdout)
     Thread.sleep(forTimeInterval: 0.3)
 }
-print("reference \(configuration): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps, \(unrecovered) silent at the end after sound")
+print("reference \(configuration): \(sessions) sessions, \(late) first sound over 500 ms after the first callback, \(silent) silent for 3 s, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps, \(unrecovered) silent at the end after sound, \(partial) with blocks part sound, part zeros")
