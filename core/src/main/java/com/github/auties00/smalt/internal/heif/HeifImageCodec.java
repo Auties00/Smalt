@@ -24,7 +24,7 @@ import java.util.ServiceLoader;
  * Decodes the HEIF files and image items coded with the codecs of one Smalt artifact, so that each HEIF image
  * decodes with the artifact that implements its coding whatever the brands of its file: the HEIC decoder of
  * {@code smalt-mpeg} hands AV1-coded images to the AVIF decoder of {@code smalt-video}, which hands the images coded
- * with HEVC, AVC, JPEG, JPEG 2000 or as uncompressed samples back.
+ * with HEVC, AVC or JPEG back.
  *
  * <p>The family of an image is that of its coding: {@link #formatOf(String)} maps the type of a coded item to
  * {@link ImageFormat#AVIF} or {@link ImageFormat#HEIC}, a derived image (a grid, an identity derivation, an overlay
@@ -278,13 +278,13 @@ public interface HeifImageCodec {
      *
      * @param type the item type
      * @return {@link ImageFormat#AVIF} for {@code av01} and {@code sato}, {@link ImageFormat#HEIC} for
-     * {@code hvc1}, {@code lhv1}, {@code avc1}, {@code jpeg}, {@code j2k1} and {@code unci}, or {@code null} for a
+     * {@code hvc1}, {@code lhv1}, {@code avc1} and {@code jpeg}, or {@code null} for a
      * derived type or a type no Smalt artifact decodes
      */
     static ImageFormat formatOf(String type) {
         return switch (type) {
             case "av01", "sato" -> ImageFormat.AVIF;
-            case "hvc1", "lhv1", "avc1", "jpeg", "j2k1", "unci" -> ImageFormat.HEIC;
+            case "hvc1", "lhv1", "avc1", "jpeg" -> ImageFormat.HEIC;
             default -> null;
         };
     }

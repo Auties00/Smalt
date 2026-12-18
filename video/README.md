@@ -163,7 +163,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 - The registry encodes VP9 and AV1 at 4:2:0 only; call `Vp9Encoder` or `Av1Encoder` for other chroma formats.
 - VP9 and AV1 good-quality encoders hold frames back for lookahead: call `finish`, then `poll` until `null`, to get the last packets.
 - The AV1 encoder cannot code 4:4:0 (AV1 has no 4:4:0).
-- An AVIF file with HEVC, AVC, JPEG or uncompressed items needs [smalt-mpeg](../mpeg/README.md#at-a-glance) to decode them.
+- An AVIF file with HEVC, AVC or JPEG items needs [smalt-mpeg](../mpeg/README.md#at-a-glance) to decode them.
 
 <details>
 <summary><b>VP9</b></summary>

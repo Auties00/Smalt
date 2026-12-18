@@ -1741,7 +1741,7 @@ Derived Smalt packages:
   internal.compress
 
 Derivation: the Brotli decoder (RFC 7932) used for the jbrd and brob boxes
-of JPEG XL containers and the brot compression of uncompressed HEIF items
+of JPEG XL containers
 follows the reference Java decoder (java/org/brotli/dec): its Huffman table
 layout and builder, its command, context and transform tables. The static
 dictionary resource is a verbatim copy of c/common/dictionary.bin. The JPEG

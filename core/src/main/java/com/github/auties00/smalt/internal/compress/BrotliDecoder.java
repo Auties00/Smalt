@@ -11,8 +11,7 @@ import java.util.Objects;
  * Decompresses a whole Brotli stream (RFC 7932) held in memory.
  *
  * <p>JPEG XL containers compress the JPEG reconstruction data ({@code jbrd}) and, optionally,
- * metadata boxes ({@code brob}) with Brotli, and the generic compression of ISO/IEC 23001-17
- * ({@code brot}) compresses the data of uncompressed HEIF items with it. The decoder keeps the whole
+ * metadata boxes ({@code brob}) with Brotli. The decoder keeps the whole
  * output, so a backward reference reaches any earlier byte within the window; references beyond the
  * window or before the start of the output address the static dictionary. The large-window extension
  * is rejected, as RFC 7932 streams never use it.

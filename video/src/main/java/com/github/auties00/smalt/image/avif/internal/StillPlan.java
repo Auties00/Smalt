@@ -56,8 +56,7 @@ record StillPlan(HeifItem item, HeifGrid grid, List<HeifItem> colorTiles, HeifPr
 
     /**
      * Returns whether an item is a coded image this plan describes: a coded {@code av01} item, or
-     * a {@code grid} none of whose inputs is a derived image or an image coded with HEVC, AVC, JPEG,
-     * JPEG 2000 or as uncompressed samples.
+     * a {@code grid} none of whose inputs is a derived image or an image coded with HEVC, AVC or JPEG.
      *
      * @param file the parsed file
      * @param item the image item

@@ -17,8 +17,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Random;
 
-import static com.github.auties00.smalt.testkit.HeifBuilder.essential;
-import static com.github.auties00.smalt.testkit.HeifBuilder.plain;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -35,24 +33,22 @@ class HeicDataReferenceTest {
     Path work;
 
     @Test
-    @DisplayName("an uncompressed item in another file decodes like the same item in the file")
+    @DisplayName("an HEVC item in another file decodes like the same item in the file")
     void external() throws IOException, MediaException, InterruptedException {
         var random = new Random(3);
-        var data = new byte[24 * 10 * 3];
-        random.nextBytes(data);
-        var inline = HeicUncompressedTest.unif();
-        inline.primary(inline.item("unci", data, plain(HeifBuilder.ispe(24, 10)),
-                essential(HeicUncompressedTest.profile("rgb3"))));
+        var coded = HevcItems.random("rgb3", 24, 10, 3);
+        var data = coded.payload();
+        var inline = HevcItems.heic();
+        inline.primary(HevcItems.item(inline, coded));
         var expected = HeicDecoder.decode(MediaSource.of(inline.build()));
 
-        // the item's samples sit after 100 bytes of other data in the referenced file
+        // the item's payload sits after 100 bytes of other data in the referenced file
         var referenced = new byte[100 + data.length + 50];
         random.nextBytes(referenced);
         System.arraycopy(data, 0, referenced, 100, data.length);
         Files.write(work.resolve("pixels.bin"), referenced);
-        var builder = HeicUncompressedTest.unif();
-        var id = builder.item("unci", new byte[data.length], plain(HeifBuilder.ispe(24, 10)),
-                essential(HeicUncompressedTest.profile("rgb3")));
+        var builder = HevcItems.heic();
+        var id = HevcItems.item(builder, new HevcItems.Coded(new byte[data.length], coded.properties(), 24, 10));
         builder.primary(id).extents(id, 0, new HeifBuilder.Extent(100, data.length, 0)).dataReference(id, 1)
                 .metaBox(HeifBuilder.dinf(HeifBuilder.urlEntry("pixels.bin")));
         var file = builder.build();
