@@ -8,6 +8,7 @@ import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.video.vp8.Vp8EncoderOptions;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
@@ -349,6 +350,43 @@ public final class GoodEncoder {
         lastQindex = savedLastQindex;
         lastKey = savedLastKey;
         keyOwed = savedKeyOwed;
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}: the coder
+     * with its reference pictures, the first pass, the rate control and the lookahead. A finish loads no picture, so
+     * the pictures of the lookahead keep their pixels. The restore may run more than once.
+     *
+     * @return puts the state back
+     */
+    public Runnable checkpoint() {
+        var coder = enc.checkpoint();
+        var measured = analyzer.checkpoint();
+        var rate = new GoodRateControl(mbCols * mbRows, mbCols * 16 * mbRows * 16);
+        rate.copyFrom(rc);
+        var held = new ArrayList<>(queue);
+        var spare = new ArrayList<>(free);
+        var showIdx = this.showIdx;
+        var pushed = this.pushed;
+        var lastQindex = this.lastQindex;
+        var lastKey = this.lastKey;
+        var codingAltRef = this.codingAltRef;
+        var keyOwed = this.keyOwed;
+        return () -> {
+            coder.run();
+            measured.run();
+            rc.copyFrom(rate);
+            queue.clear();
+            queue.addAll(held);
+            free.clear();
+            free.addAll(spare);
+            this.showIdx = showIdx;
+            this.pushed = pushed;
+            this.lastQindex = lastQindex;
+            this.lastKey = lastKey;
+            this.codingAltRef = codingAltRef;
+            this.keyOwed = keyOwed;
+        };
     }
 
     /**

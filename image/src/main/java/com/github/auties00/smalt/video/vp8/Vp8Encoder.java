@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.ops.YuvConverter;
 import com.github.auties00.smalt.internal.codec.AlphaStreamEncoder;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.codec.RealtimeEncoderClock;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -25,6 +26,7 @@ import com.github.auties00.smalt.video.vp8.internal.GoodEncoder;
 import com.github.auties00.smalt.video.vp8.internal.RtEncoder;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -80,6 +82,10 @@ import java.util.Set;
  * any thread at any time.
  */
 public final class Vp8Encoder implements VideoEncoder {
+    static {
+        EncoderCheckpoints.register(Vp8Encoder.class, encoder -> ((Vp8Encoder) encoder).checkpoint());
+    }
+
     /**
      * The unit of the internal timestamps.
      */
@@ -406,6 +412,42 @@ public final class Vp8Encoder implements VideoEncoder {
             packets.removeLast();
         }
         hiddenBytes = savedHiddenBytes;
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the clock, the coder with its reference pictures
+     * and lookahead, the alpha stream and the packets not polled. It is the whole state and not only what
+     * {@link #finish()} changes, since this encoder is also the engine of an alpha stream, which codes pictures while
+     * the color encoder finishes.
+     *
+     * @return the checkpoint, whose restore may run more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var timing = clock.checkpoint();
+        var transparency = alpha == null ? null : alpha.checkpoint();
+        var coder = good != null ? good.checkpoint() : encoder.checkpoint();
+        var queued = new ArrayList<>(packets);
+        var hidden = hiddenBytes;
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                timing.run();
+                if (transparency != null) {
+                    transparency.restore();
+                }
+                coder.run();
+                packets.clear();
+                packets.addAll(queued);
+                hiddenBytes = hidden;
+            }
+
+            @Override
+            public void release() {
+                if (transparency != null) {
+                    transparency.release();
+                }
+            }
+        };
     }
 
     /**

@@ -373,6 +373,25 @@ public final class FirstPassAnalyzer {
     }
 
     /**
+     * Records the whole state for a writer that takes a finish back, apart from the slot of {@link #save()}. A finish
+     * measures no picture, so the buffers keep their pixels and only the references are kept.
+     *
+     * @return puts the state back
+     */
+    Runnable checkpoint() {
+        var recon = this.recon;
+        var last = this.last;
+        var golden = this.golden;
+        var frames = this.frames;
+        return () -> {
+            this.recon = recon;
+            this.last = last;
+            this.golden = golden;
+            this.frames = frames;
+        };
+    }
+
+    /**
      * Goes back to the state {@link #save()} kept: the analysis wrote only into the buffer neither reference used.
      */
     void restore() {
