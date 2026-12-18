@@ -27,7 +27,8 @@ public final class EncoderCheckpoints {
 
         /**
          * Lets go of what the checkpoint keeps: the calls made since stay. Neither method may be called after this
-         * one.
+         * one. A writer calls it once it is done with the checkpoint, after a {@link #restore()} too: a checkpoint
+         * may keep the encoder recording what it overwrites until then (the pictures of the AV1 good-quality loop).
          */
         default void release() {
         }

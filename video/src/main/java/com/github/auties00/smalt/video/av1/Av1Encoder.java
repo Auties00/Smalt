@@ -9,6 +9,7 @@ import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.EncoderInput;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.image.ops.ImageOps;
@@ -41,6 +42,7 @@ import com.github.auties00.smalt.video.av1.internal.encoder.StillSettings;
 import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -221,6 +223,10 @@ public final class Av1Encoder implements VideoEncoder {
      * @param pts the picture's timestamp
      * @param ccData the {@code cc_data} constructs
      */
+    static {
+        EncoderCheckpoints.register(Av1Encoder.class, encoder -> ((Av1Encoder) encoder).checkpoint());
+    }
+
     private record Captions(long pts, byte[] ccData) {
     }
 
@@ -549,6 +555,42 @@ public final class Av1Encoder implements VideoEncoder {
         try (var _ = ParallelBands.operation(operation)) {
             finishing = ((Av1GoodEncoder) engine).finishNext(this::complete);
         }
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the clock, the good-quality loop with its
+     * references and lookahead, the captions waiting for their packet and the packets not polled. The other usages
+     * need no record of their engine: their finish codes nothing, and neither do the polls after it.
+     *
+     * @return the checkpoint, whose restore may run more than once
+     */
+    private EncoderCheckpoints.Checkpoint checkpoint() {
+        var timing = clock.checkpoint();
+        var coder = engine instanceof Av1GoodEncoder good ? good.checkpoint() : null;
+        var queued = new ArrayList<>(packets);
+        var captions = new ArrayList<>(lookaheadCaptions);
+        var ending = finishing;
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                timing.run();
+                if (coder != null) {
+                    coder.restore();
+                }
+                packets.clear();
+                packets.addAll(queued);
+                lookaheadCaptions.clear();
+                lookaheadCaptions.addAll(captions);
+                finishing = ending;
+            }
+
+            @Override
+            public void release() {
+                if (coder != null) {
+                    coder.release();
+                }
+            }
+        };
     }
 
     /**

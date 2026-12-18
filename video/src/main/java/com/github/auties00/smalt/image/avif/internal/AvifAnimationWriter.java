@@ -328,6 +328,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
                     color.addAll(coded);
                     sync.subList(syncs, sync.size()).clear();
                     saved.restore();
+                    saved.release();
                 }
                 throw exception;
             } catch (Throwable exception) {

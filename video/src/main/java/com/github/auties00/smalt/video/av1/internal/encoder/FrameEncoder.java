@@ -268,6 +268,11 @@ final class FrameEncoder implements FilterTarget {
     private final Checkpoint checkpoint = new Checkpoint();
 
     /**
+     * The whole-state record of {@link #hold()}, which keeps the buffers it needs from reuse, or {@code null}.
+     */
+    private Whole whole;
+
+    /**
      * The segment map storage, kept while segmentation is off.
      */
     private byte[] segmapStore;
@@ -1518,10 +1523,16 @@ final class FrameEncoder implements FilterTarget {
      */
     private void reuseRetired() {
         while (!retiredRefs.isEmpty()) {
-            freeRefs.add(retiredRefs.poll());
+            var ref = retiredRefs.poll();
+            if (whole == null || !whole.park(ref)) {
+                freeRefs.add(ref);
+            }
         }
         while (!retiredMvs.isEmpty()) {
-            freeMvs.add(retiredMvs.poll());
+            var mvs = retiredMvs.poll();
+            if (whole == null || !whole.park(mvs)) {
+                freeMvs.add(mvs);
+            }
         }
     }
 
@@ -2214,7 +2225,7 @@ final class FrameEncoder implements FilterTarget {
      * @return {@code true} when the header is in use
      */
     private boolean shared(FrameHeader header) {
-        if (header == pending || header == f.frameHdr) {
+        if (header == pending || header == f.frameHdr || whole != null && whole.keeps(header)) {
             return true;
         }
         for (var i = 0; i < SLOTS; i++) {
@@ -2521,6 +2532,169 @@ final class FrameEncoder implements FilterTarget {
     }
 
     /**
+     * Starts a record of the whole encoder between two frames, for a writer that takes several frames back: the state
+     * a frame starts from, the references and their buffers, the samples of the source pictures, which frames
+     * overwrite in place, and, through the picture pool, what each free picture held when a frame first takes it
+     * (the search reads samples a reused picture still holds). Until {@link Whole#release()}, the buffers and headers
+     * of the references are not reused once replaced. A new record replaces this one.
+     *
+     * @return the record, whose restore may run more than once
+     */
+    Whole hold() {
+        if (whole != null) {
+            whole.release();
+        }
+        var record = new Whole();
+        whole = record;
+        return record;
+    }
+
+    /**
+     * The whole state of the encoder at one time, for {@link #hold()}.
+     */
+    final class Whole {
+        private final Checkpoint state = new Checkpoint();
+
+        private final Av1PicturePool.Hold pictures;
+
+        /**
+         * The pictures in use, with their holder counts, and the samples of the sources.
+         */
+        private final ArrayList<Av1Picture.State> used = new ArrayList<>();
+
+        /**
+         * The headers of the reference pictures, which no frame may parse into while this record lasts.
+         */
+        private final FrameHeader[] pictureHdr = new FrameHeader[SLOTS];
+
+        private final RefMvs.Temporal mvs;
+
+        /**
+         * The buffers of the references that frames replaced since, kept from reuse.
+         */
+        private final ArrayList<RefFrame> parkedRefs = new ArrayList<>();
+
+        private final ArrayList<RefMvs.Temporal> parkedMvs = new ArrayList<>();
+
+        private Whole() {
+            state.save(true, false);
+            pictures = pool.hold();
+            for (var i = 0; i < SLOTS; i++) {
+                if (refPic[i] != null) {
+                    use(refPic[i], false);
+                    pictureHdr[i] = refPic[i].frameHdr;
+                }
+            }
+            if (source != null) {
+                use(source, true);
+            }
+            if (lastSource != null) {
+                use(lastSource, true);
+            }
+            mvs = f.mvs;
+        }
+
+        /**
+         * Records a picture in use, once.
+         *
+         * @param picture the picture
+         * @param samples whether its samples change in place
+         */
+        private void use(Av1Picture picture, boolean samples) {
+            for (var i = 0; i < used.size(); i++) {
+                if (used.get(i).picture() == picture) {
+                    if (samples) {
+                        used.set(i, picture.state(true));
+                    }
+                    return;
+                }
+            }
+            used.add(picture.state(samples));
+        }
+
+        /**
+         * {@return whether a header belongs to the references of the record}
+         *
+         * @param header the header
+         */
+        private boolean keeps(FrameHeader header) {
+            for (var i = 0; i < SLOTS; i++) {
+                if (state.refHdr[i] == header || pictureHdr[i] == header) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Keeps a replaced reference buffer from reuse when the record holds it.
+         *
+         * @param ref the buffer
+         * @return whether it was kept
+         */
+        private boolean park(RefFrame ref) {
+            for (var held : state.slotRef) {
+                if (held == ref) {
+                    parkedRefs.add(ref);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Keeps replaced motion records from reuse when the record holds them.
+         *
+         * @param records the records
+         * @return whether they were kept
+         */
+        private boolean park(RefMvs.Temporal records) {
+            for (var held : state.slotMvs) {
+                if (held == records) {
+                    parkedMvs.add(records);
+                    return true;
+                }
+            }
+            if (records == mvs && records != null) {
+                parkedMvs.add(records);
+                return true;
+            }
+            return false;
+        }
+
+        /**
+         * Puts the encoder back as it was when the record started. The record goes on.
+         */
+        void restore() {
+            state.restore();
+            f.mvs = mvs;
+            parkedRefs.clear();
+            parkedMvs.clear();
+            pictures.restore();
+            for (var picture : used) {
+                picture.restore();
+            }
+            whole = this;
+        }
+
+        /**
+         * Ends the record: the buffers it kept from reuse become free.
+         */
+        void release() {
+            retiredRefs.addAll(parkedRefs);
+            parkedRefs.clear();
+            retiredMvs.addAll(parkedMvs);
+            parkedMvs.clear();
+            state.release();
+            pictures.release();
+            used.clear();
+            if (whole == this) {
+                whole = null;
+            }
+        }
+    }
+
+    /**
      * The state of the encoder before a frame. The frame writes into buffers of its own until it is committed.
      */
     private final class Checkpoint {
@@ -2567,6 +2741,12 @@ final class FrameEncoder implements FilterTarget {
          */
         private boolean references;
 
+        /**
+         * Whether the pictures of {@link #refPic} hold a reference each, so that they stay as they are; without one,
+         * a {@link Whole} record keeps them and their holder counts.
+         */
+        private boolean retained;
+
         private final Av1Picture[] refPic = new Av1Picture[SLOTS];
 
         private final FrameHeader[] refHdr = new FrameHeader[SLOTS];
@@ -2587,6 +2767,10 @@ final class FrameEncoder implements FilterTarget {
         private final int[][] slotRefPoc = new int[SLOTS][7];
 
         private void save(boolean references) {
+            save(references, true);
+        }
+
+        private void save(boolean references, boolean retain) {
             source = FrameEncoder.this.source;
             lastSource = FrameEncoder.this.lastSource;
             cyclicRefresh = FrameEncoder.this.cyclicRefresh;
@@ -2617,8 +2801,10 @@ final class FrameEncoder implements FilterTarget {
             freeMvs.save(FrameEncoder.this.freeMvs);
             release();
             this.references = references;
+            this.retained = retain;
             for (var i = 0; references && i < SLOTS; i++) {
-                refPic[i] = FrameEncoder.this.refPic[i] == null ? null : FrameEncoder.this.refPic[i].retain();
+                var picture = FrameEncoder.this.refPic[i];
+                refPic[i] = picture == null || !retain ? picture : picture.retain();
                 refHdr[i] = FrameEncoder.this.refHdr[i];
                 refCdf[i] = null;
                 if (FrameEncoder.this.refCdf[i] != null) {
@@ -2665,13 +2851,18 @@ final class FrameEncoder implements FilterTarget {
             if (!references) {
                 return;
             }
-            references = false;
+            // a record that retained the pictures hands them over; one that did not stays, and may restore again
+            references = !retained;
             for (var i = 0; i < SLOTS; i++) {
-                if (FrameEncoder.this.refPic[i] != null) {
-                    FrameEncoder.this.refPic[i].release();
+                if (retained) {
+                    if (FrameEncoder.this.refPic[i] != null) {
+                        FrameEncoder.this.refPic[i].release();
+                    }
+                    FrameEncoder.this.refPic[i] = refPic[i];
+                    refPic[i] = null;
+                } else {
+                    FrameEncoder.this.refPic[i] = refPic[i];
                 }
-                FrameEncoder.this.refPic[i] = refPic[i];
-                refPic[i] = null;
                 FrameEncoder.this.refHdr[i] = refHdr[i];
                 FrameEncoder.this.refCdf[i] = null;
                 if (refCdf[i] != null) {
@@ -2689,7 +2880,9 @@ final class FrameEncoder implements FilterTarget {
         private void release() {
             for (var i = 0; references && i < SLOTS; i++) {
                 if (refPic[i] != null) {
-                    refPic[i].release();
+                    if (retained) {
+                        refPic[i].release();
+                    }
                     refPic[i] = null;
                 }
             }

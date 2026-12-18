@@ -235,4 +235,99 @@ public final class Av1Picture {
             pool.recycle(this);
         }
     }
+
+    /**
+     * {@return a copy of what a picture holds now: its samples, size, metadata and holder count}
+     *
+     * @param samples whether the samples are copied too; without them, {@link State#restore()} puts back only the
+     * size, the metadata and the holder count
+     */
+    public State state(boolean samples) {
+        return new State(this, samples);
+    }
+
+    /**
+     * What a picture held at one time, for an encoder that takes several frames back.
+     */
+    public static final class State {
+        private final Av1Picture picture;
+
+        private final short[][] samples;
+
+        private final int w;
+
+        private final int h;
+
+        private final int bpc;
+
+        private final FrameHeader frameHdr;
+
+        private final SequenceHeader seqHdr;
+
+        private final long pts;
+
+        private final long duration;
+
+        private final int temporalId;
+
+        private final int spatialId;
+
+        private final List<Av1ItutT35> itutT35;
+
+        private final Av1Timecode timecode;
+
+        private final int refs;
+
+        private State(Av1Picture picture, boolean samples) {
+            this.picture = picture;
+            this.samples = samples ? new short[picture.data.length][] : null;
+            for (var plane = 0; samples && plane < picture.data.length; plane++) {
+                if (picture.data[plane] != null) {
+                    this.samples[plane] = picture.data[plane].clone();
+                }
+            }
+            this.w = picture.w;
+            this.h = picture.h;
+            this.bpc = picture.bpc;
+            this.frameHdr = picture.frameHdr;
+            this.seqHdr = picture.seqHdr;
+            this.pts = picture.pts;
+            this.duration = picture.duration;
+            this.temporalId = picture.temporalId;
+            this.spatialId = picture.spatialId;
+            this.itutT35 = picture.itutT35;
+            this.timecode = picture.timecode;
+            this.refs = picture.refs;
+        }
+
+        /**
+         * {@return the picture}
+         */
+        public Av1Picture picture() {
+            return picture;
+        }
+
+        /**
+         * Puts the picture back as it was when this state was taken. It may run more than once.
+         */
+        public void restore() {
+            for (var plane = 0; samples != null && plane < samples.length; plane++) {
+                if (samples[plane] != null) {
+                    System.arraycopy(samples[plane], 0, picture.data[plane], 0, samples[plane].length);
+                }
+            }
+            picture.w = w;
+            picture.h = h;
+            picture.bpc = bpc;
+            picture.frameHdr = frameHdr;
+            picture.seqHdr = seqHdr;
+            picture.pts = pts;
+            picture.duration = duration;
+            picture.temporalId = temporalId;
+            picture.spatialId = spatialId;
+            picture.itutT35 = itutT35;
+            picture.timecode = timecode;
+            picture.refs = refs;
+        }
+    }
 }

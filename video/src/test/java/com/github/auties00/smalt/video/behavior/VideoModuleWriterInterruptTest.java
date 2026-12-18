@@ -70,7 +70,23 @@ final class VideoModuleWriterInterruptTest {
             "Vp9RtEncoder.rdMult", "Vp9RtEncoder.rdThreshes", "Vp9RtEncoder.switchableInterpCosts",
             "Vp9RtEncoder.threshMult", "Vp9RtEncoder.tokens", "Vp9RtEncoder.unfiltered8", "Vp9RtEncoder.bitstream",
             "Vp9RtEncoder.wavefront", "Vp9RtEncoder.coders", "Vp9RtEncoder.rdCosts", "Vp9RtEncoder.loopFilters",
-            "Vp9RtEncoder.recon", "Vp9RtEncoder.frameMaxMvMagnitude");
+            "Vp9RtEncoder.recon", "Vp9RtEncoder.frameMaxMvMagnitude",
+            // AV1: the slots of the per-call checkpoints, the progress of the call and the parameters of the frame
+            // being coded, which each frame fills before it is read
+            "Av1GoodEncoder.checkpoint", "FrameEncoder.checkpoint", "Av1Encoder.operation", "Av1GoodEncoder.params",
+            "FrameEncoder.params",
+            // AV1: what the start of each frame sets before it is read: the frame context with its motion field
+            // and filter buffers, the tile coders and workers, the per-row and per-tile layout, the header being
+            // written and parsed, the speed features and costs of its speed and quantizer, the translation search
+            // and the CDF buffers the slots copy from (the references, their headers and CDFs are compared through
+            // the fields that hold them; the header pool only lends headers no slot holds)
+            "FrameEncoder.f", "FrameEncoder.tiles", "FrameEncoder.workers", "FrameEncoder.filterTasks",
+            "FrameEncoder.filterTask", "FrameEncoder.quantizers", "FrameEncoder.rd", "FrameEncoder.speed",
+            "FrameEncoder.draft", "FrameEncoder.headers", "FrameEncoder.headerReader", "FrameEncoder.obuWriter",
+            "FrameEncoder.refCdfStore", "FrameEncoder.defaultCdf", "FrameEncoder.outCdf", "FrameEncoder.wavefront",
+            "FrameEncoder.logs", "FrameEncoder.tileData", "FrameEncoder.tileSizes", "FrameEncoder.unitTile",
+            "FrameEncoder.unitRow", "FrameEncoder.unitAbove", "FrameEncoder.tileMvs", "FrameEncoder.rowParallel",
+            "FrameEncoder.globalMv", "FrameEncoder.dsp", "FrameEncoder.deblockedInLoop", "FrameEncoder.baseQindex");
 
     private static final int WIDTH = 64;
 
@@ -81,7 +97,10 @@ final class VideoModuleWriterInterruptTest {
                 Arguments.of(OutputContainer.MATROSKA, Codec.VP9, false, false),
                 Arguments.of(OutputContainer.WEBM, Codec.VP9, true, false),
                 Arguments.of(OutputContainer.WEBM, Codec.VP9, false, true),
-                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, true, true));
+                Arguments.of(OutputContainer.MATROSKA, Codec.VP9, true, true),
+                Arguments.of(OutputContainer.WEBM, Codec.AV1, false, false),
+                Arguments.of(OutputContainer.MATROSKA, Codec.AV1, false, false),
+                Arguments.of(OutputContainer.WEBM, Codec.AV1, true, false));
     }
 
     private static InterruptedWriters.Scenario<VideoWriter> scenario(OutputContainer container, Codec codec,

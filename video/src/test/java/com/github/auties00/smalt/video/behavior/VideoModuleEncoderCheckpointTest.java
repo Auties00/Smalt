@@ -6,6 +6,12 @@ import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.video.VideoEncoder;
 import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.vp9.Vp9Encoder;
+import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.video.av1.Av1Encoder;
+import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
+import com.github.auties00.smalt.video.av1.Av1EncoderSpeed;
+import com.github.auties00.smalt.video.av1.Av1EncoderUsage;
+import com.github.auties00.smalt.video.av1.Av1ScreenContent;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderOptions;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderSpeed;
 import com.github.auties00.smalt.video.vp9.Vp9EncoderUsage;
@@ -36,7 +42,28 @@ final class VideoModuleEncoderCheckpointTest {
                 Arguments.of("VP9 best quality, constant quality", false, vp9(good().usage(Vp9EncoderUsage.BEST_QUALITY)
                         .rateControl(Vp9RateControl.CONSTANT_QUALITY).cqLevel(20))),
                 Arguments.of("VP9 good quality, 10-bit 4:4:4", false, vp9(good()
-                        .pictureFormat(Vp9Subsampling.YUV444, 10))));
+                        .pictureFormat(Vp9Subsampling.YUV444, 10))),
+                Arguments.of("AV1 real-time", false, av1(Av1EncoderOptions.builder().usage(Av1EncoderUsage.REALTIME)
+                        .threads(1))),
+                Arguments.of("AV1 intra only", false, av1(Av1EncoderOptions.builder().usage(Av1EncoderUsage.ALL_INTRA)
+                        .quality(30).threads(1))),
+                Arguments.of("AV1 good quality, lookahead", false, av1(av1Good())),
+                Arguments.of("AV1 good quality, all pictures held", false, av1(av1Good().lookahead(25))),
+                Arguments.of("AV1 good quality, two threads", false, av1(av1Good().threads(2))),
+                Arguments.of("AV1 good quality, constant quality 10-bit 4:4:4", false, av1(av1Good().quality(30)
+                        .pictureFormat(ChromaFormat.YUV444, 10))),
+                Arguments.of("AV1 good quality, denoised with film grain", false, av1(av1Good().denoise(10))),
+                Arguments.of("AV1 good quality, screen content", false, av1(av1Good()
+                        .screenContent(Av1ScreenContent.ALWAYS))));
+    }
+
+    private static Av1EncoderOptions.Builder av1Good() {
+        return Av1EncoderOptions.builder().usage(Av1EncoderUsage.GOOD_QUALITY).speed(Av1EncoderSpeed.FASTEST)
+                .bitrate(200_000).lookahead(4).threads(1);
+    }
+
+    private static Throwing.Supplier<VideoEncoder> av1(Av1EncoderOptions.Builder options) {
+        return () -> new Av1Encoder(WIDTH, HEIGHT, options.build());
     }
 
     private static Vp9EncoderOptions.Builder good() {
