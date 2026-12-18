@@ -496,7 +496,7 @@ public final class AlacEncoder implements AudioEncoder {
         var finished = this.finished;
         var held = new int[frame.length][];
         for (var slot = 0; slot < frame.length; slot++) {
-            held[slot] = Arrays.copyOf(frame[slot], pending);
+            held[slot] = frame[slot].clone();
         }
         var queued = new ArrayList<>(packets);
         var carried = elements.undo();
@@ -507,7 +507,7 @@ public final class AlacEncoder implements AudioEncoder {
             this.maxFrameBytes = maxFrameBytes;
             this.finished = finished;
             for (var slot = 0; slot < frame.length; slot++) {
-                System.arraycopy(held[slot], 0, frame[slot], 0, pending);
+                System.arraycopy(held[slot], 0, frame[slot], 0, held[slot].length);
             }
             packets.clear();
             packets.addAll(queued);

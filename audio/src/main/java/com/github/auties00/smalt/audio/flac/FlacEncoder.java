@@ -530,7 +530,7 @@ public final class FlacEncoder implements AudioEncoder {
         var maxFrameSize = this.maxFrameSize;
         var held = new int[channels][];
         for (var c = 0; c < channels; c++) {
-            held[c] = Arrays.copyOf(inputs[c], pending);
+            held[c] = inputs[c].clone();
         }
         var queued = new ArrayList<>(packets);
         var digest = md5.save();
@@ -546,7 +546,7 @@ public final class FlacEncoder implements AudioEncoder {
             this.minFrameSize = minFrameSize;
             this.maxFrameSize = maxFrameSize;
             for (var c = 0; c < channels; c++) {
-                System.arraycopy(held[c], 0, inputs[c], 0, pending);
+                System.arraycopy(held[c], 0, inputs[c], 0, held[c].length);
             }
             packets.clear();
             packets.addAll(queued);
