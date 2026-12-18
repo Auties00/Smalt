@@ -1608,7 +1608,7 @@ final class Mp3FrameEncoder {
     /**
      * Copies the rows of a table.
      *
-     * @param rows the rows
+     * @param rows the table to copy
      * @return their copy
      */
     private static float[][] copy(float[][] rows) {
@@ -1622,7 +1622,7 @@ final class Mp3FrameEncoder {
     /**
      * Copies the rows of a table.
      *
-     * @param rows the rows
+     * @param rows the table to copy
      * @return their copy
      */
     private static int[][] copy(int[][] rows) {

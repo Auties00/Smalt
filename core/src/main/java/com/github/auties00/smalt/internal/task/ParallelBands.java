@@ -1518,8 +1518,8 @@ public final class ParallelBands {
         private boolean outerForeign;
 
         /**
-         * Enters the shielded part: {@link #checkStop()} and the interruptible waits of the library no longer answer the
-         * thread's interrupt status nor the stop of the work around, until {@link #exit()}.
+         * Enters the shielded part: {@link #checkStop()} and the interruptible waits of the library no longer answer
+         * the thread's interrupt status nor the stop of the work around, until {@link #exit()}.
          *
          * @throws IllegalStateException if the shield is entered already
          */

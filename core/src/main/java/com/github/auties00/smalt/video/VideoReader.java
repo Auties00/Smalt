@@ -42,8 +42,8 @@ import java.util.Objects;
  *
  * <p>A call that ends with {@link InterruptedException} had no effect: the same call made again returns what it would
  * have returned without the interrupt, and any other call works as if the interrupted one had never been made. A call
- * that ends with {@link IOException} or {@link MediaException} is not taken back: the next {@link #read()} goes on after
- * the packet that failed, where the decoder can.
+ * that ends with {@link IOException} or {@link MediaException} is not taken back: the next {@link #read()} goes on
+ * after the packet that failed, where the decoder can.
  *
  * <p>A reader is not thread-safe, and the picture of a returned frame is valid only until the
  * next call to {@link #read()}, {@link #seek(long)} or {@link #close()}. The caller must not modify it:
@@ -56,8 +56,9 @@ public final class VideoReader implements AutoCloseable {
     private static final int MAX_CONSECUTIVE_FAILURES = 16;
 
     /**
-     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made again
-     * goes on with the wait an interrupt ended, and a seek waits for the demuxer alone before it changes anything.
+     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made
+     * again goes on with the wait an interrupt ended, and a seek waits for the demuxer alone before it changes
+     * anything.
      */
     private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 

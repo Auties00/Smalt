@@ -304,7 +304,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private boolean finishing;
 
     /**
-     * Whether the trimming of {@link #pending} is set up, so that decoding it again after an interrupt goes on from there.
+     * Whether the trimming of {@link #pending} is set up, so that decoding it again after an interrupt goes on from
+     * there.
      */
     private boolean begun;
 
@@ -1292,8 +1293,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Tells the codec of the end of its packets and consumes what it still holds. An interrupted call goes on when it is
-     * made again.
+     * Tells the codec of the end of its packets and consumes what it still holds. An interrupted call goes on when it
+     * is made again.
      */
     private void drain() throws MediaException, InterruptedException {
         if (!draining) {

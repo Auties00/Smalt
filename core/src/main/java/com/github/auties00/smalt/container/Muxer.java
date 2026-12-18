@@ -19,14 +19,15 @@ import java.util.Objects;
  * {@link #finish()} completes the file (indexes, trailer); an instance that is closed without
  * finishing leaves incomplete output.
  *
- * <p>An interrupt never leaves a call half done. One that ends with {@link InterruptedException} had no effect: the same
- * call can be made again, another one can be made instead, and the finished file is the one of a run without the interrupt.
- * A call that is interrupted once its bytes are on their way completes instead and returns with the interrupt status set;
- * what the sink did not take by then goes to it before anything else when the next call is made. One case cannot
- * be taken back: a {@link #finish()} that copies much media data it held back, as a fast start MP4 file needs, to a sink
- * that is not {@linkplain com.github.auties00.smalt.io.MediaSink#isSeekable() seekable}. When it is interrupted after the
- * sink took a part of it, {@link #finish()} goes on where it stopped, and every other call but {@link #close()} throws
- * {@link IllegalStateException}. After an {@link IOException} of the sink only {@link #close()} is of use.
+ * <p>An interrupt never leaves a call half done. One that ends with {@link InterruptedException} had no effect: the
+ * same call can be made again, another one can be made instead, and the finished file is the one of a run without the
+ * interrupt. A call that is interrupted once its bytes are on their way completes instead and returns with the
+ * interrupt status set; what the sink did not take by then goes to it before anything else when the next call is made.
+ * One case cannot be taken back: a {@link #finish()} that copies much media data it held back, as a fast start MP4 file
+ * needs, to a sink that is not {@linkplain com.github.auties00.smalt.io.MediaSink#isSeekable() seekable}. When it is
+ * interrupted after the sink took a part of it, {@link #finish()} goes on where it stopped, and every other call but
+ * {@link #close()} throws {@link IllegalStateException}. After an {@link IOException} of the sink only {@link #close()}
+ * is of use.
  *
  * @implSpec Implementations must reject a packet for an undeclared track, a track added after the first packet unless
  * {@link #supportsLateTracks()} holds, and a codec the container cannot carry with {@link IllegalArgumentException} or

@@ -220,8 +220,8 @@ abstract sealed class ItemDecoder permits HevcItemDecoder, AvcItemDecoder {
     abstract void beginUnit(long pts, long duration);
 
     /**
-     * Passes one NAL unit to the engine, after the waits it needs, and calls {@link #take()} at the point from which the
-     * unit must not be passed again after an interrupt.
+     * Passes one NAL unit to the engine, after the waits it needs, and calls {@link #take()} at the point from which
+     * the unit must not be passed again after an interrupt.
      *
      * @param data the array holding the unit
      * @param offset the index of its first byte

@@ -250,7 +250,7 @@ final class GifAnimationReader implements AnimationReader {
     /**
      * Reads the blocks of the images of a group, unless that was done before.
      *
-     * @param group the group
+     * @param group the group to read
      * @throws IOException if reading the source fails
      * @throws InterruptedException if the thread is interrupted; the group is then not read
      */

@@ -1041,6 +1041,7 @@ final class SegmentedStream {
      * the call that wrote them, and writes them again.
      *
      * @param key what names the segment or part
+     * @throws IOException if deleting or cutting a file fails
      * @throws InterruptedException if the thread is interrupted; the stream is unchanged
      */
     private void retake(int key) throws IOException, InterruptedException {
@@ -1145,6 +1146,7 @@ final class SegmentedStream {
      * @param target the file
      * @param size its size before the bytes taken back
      * @throws IllegalStateException if the file cannot seek and took bytes past the size
+     * @throws IOException if cutting the file fails
      * @throws InterruptedException if the thread is interrupted; the file may have moved, but holds its bytes
      */
     private static void cut(MediaSink target, long size) throws IOException, InterruptedException {

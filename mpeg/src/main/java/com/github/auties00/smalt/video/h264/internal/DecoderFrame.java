@@ -1624,7 +1624,7 @@ final class DecoderFrame {
         /**
          * Records the fields of a frame.
          *
-         * @param frame the frame
+         * @param frame the frame to record
          */
         Saved(DecoderFrame frame) {
             this.frame = frame;

@@ -204,7 +204,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Makes an operation of a commit that can still be taken back.
      *
-     * @param operation the operation
+     * @param operation the operation to make
      * @param made the operations of the commit made before it
      * @throws IOException if the operation fails
      * @throws InterruptedException if the thread is interrupted before or while the operation waits; the operations
@@ -438,8 +438,8 @@ final class OwedOutput implements PackageOutput {
     /**
      * Answers an interrupted operation, which took nothing: outside a body it is thrown, inside it is owed.
      *
-     * @param interrupt the interrupt
-     * @throws InterruptedException outside a deferring body
+     * @param interrupt the exception the operation ended with
+     * @throws InterruptedException if this runs outside a deferring body
      */
     private void interrupted(InterruptedException interrupt) throws InterruptedException {
         if (!deferring) {
@@ -465,7 +465,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Opens a file.
      *
-     * @param file the file
+     * @param file the file to open
      * @param name its name
      */
     private record Open(File file, String name) implements Operation {
@@ -490,8 +490,8 @@ final class OwedOutput implements PackageOutput {
     /**
      * Writes bytes into a file.
      *
-     * @param file the file
-     * @param bytes the bytes
+     * @param file the file written
+     * @param bytes the bytes to write, owned by the record
      */
     private record Write(File file, byte[] bytes) implements Operation {
         @Override
@@ -503,7 +503,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Moves in a file.
      *
-     * @param file the file
+     * @param file the file to move in
      * @param position the new position
      */
     private record Seek(File file, long position) implements Operation {
@@ -516,7 +516,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Cuts a file.
      *
-     * @param file the file
+     * @param file the file to cut
      * @param size the new size
      */
     private record Truncate(File file, long size) implements Operation {
@@ -529,7 +529,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Finishes a file.
      *
-     * @param file the file
+     * @param file the file to finish
      */
     private record Finish(File file) implements Operation {
         @Override
@@ -541,7 +541,7 @@ final class OwedOutput implements PackageOutput {
     /**
      * Closes a file.
      *
-     * @param file the file
+     * @param file the file to close
      */
     private record Close(File file) implements Operation {
         @Override

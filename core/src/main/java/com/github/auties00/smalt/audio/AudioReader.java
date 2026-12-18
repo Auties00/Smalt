@@ -48,8 +48,8 @@ import java.util.Objects;
  */
 public final class AudioReader implements AutoCloseable {
     /**
-     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made again
-     * goes on with the wait an interrupt ended, and a seek takes back what it did to the demuxer.
+     * Runs the calls. They have no state to put back: every wait comes before what it changes, so that a call made
+     * again goes on with the wait an interrupt ended, and a seek takes back what it did to the demuxer.
      */
     private final ReaderCalls<ReaderState.None> calls = new ReaderCalls<>(ReaderState.None::new);
 

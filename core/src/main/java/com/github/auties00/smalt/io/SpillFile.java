@@ -404,7 +404,7 @@ final class SpillFile implements AutoCloseable {
     /**
      * A file that has a name, opened again after an interrupt.
      *
-     * @param channel the channel
+     * @param channel the channel over the named file
      */
     private record Named(ReopeningChannel channel) implements Content {
         private static Named open(Path path) throws IOException {
@@ -433,7 +433,7 @@ final class SpillFile implements AutoCloseable {
      * A file whose name is gone, so that it cannot be opened again: the JDK does not close a {@link RandomAccessFile}
      * when a thread is interrupted in it. Its position is shared, so the transfers are serialized.
      *
-     * @param file the file
+     * @param file the open file, the only way to its bytes
      */
     private record Unlinked(RandomAccessFile file) implements Content {
         @Override

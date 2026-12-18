@@ -145,8 +145,8 @@ public final class ReaderCalls<S extends ReaderState<S>> {
     }
 
     /**
-     * Runs a call that moves the reader and the readers it drives, and that an interrupt takes back for all of them. Any
-     * other failure leaves each of them where it is, unlike {@link #seek}.
+     * Runs a call that moves the reader and the readers it drives, and that an interrupt takes back for all of them.
+     * Any other failure leaves each of them where it is, unlike {@link #seek}.
      *
      * @param <X> the checked exception of the call other than those of its source
      * @param call what the reader does

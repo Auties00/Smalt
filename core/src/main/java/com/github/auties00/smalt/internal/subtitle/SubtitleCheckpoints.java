@@ -25,7 +25,7 @@ public final class SubtitleCheckpoints {
     /**
      * Sets the taker, from the static initializer of {@link SubtitleDecoder}.
      *
-     * @param taker the taker
+     * @param taker what records a decoder
      */
     public static void register(Function<SubtitleDecoder, Runnable> taker) {
         SubtitleCheckpoints.taker = Objects.requireNonNull(taker, "taker");
@@ -34,7 +34,7 @@ public final class SubtitleCheckpoints {
     /**
      * Records the whole state of a decoder between two of its calls.
      *
-     * @param decoder the decoder
+     * @param decoder the decoder to record
      * @return puts the decoder back to this time
      */
     public static Runnable checkpoint(SubtitleDecoder decoder) {

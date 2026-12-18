@@ -67,7 +67,7 @@ final class FlacMd5 {
     /**
      * Copies a digest.
      *
-     * @param digest the digest
+     * @param digest the digest to copy
      * @return its copy
      */
     private static MessageDigest copy(MessageDigest digest) {

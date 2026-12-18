@@ -1480,7 +1480,9 @@ public final class Mp4Muxer implements Muxer {
      * Writes bytes at a file offset.
      *
      * @param position the offset relative to the start of the file
-     * @param buffer the bytes
+     * @param data the array that holds the bytes
+     * @param offset the index of the first byte in the array
+     * @param length the number of bytes
      */
     private void write(long position, byte[] data, int offset, int length) throws IOException {
         output.position(base + position);

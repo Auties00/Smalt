@@ -542,6 +542,10 @@ public final class AudioWriter implements AutoCloseable {
     /**
      * Hands over what earlier calls owe the muxer, failing the writer on an error other than an interrupt.
      *
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot store a packet
+     * @throws MediaException.LimitExceeded if a packet exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted; what is owed stays owed
      */
     private void settleOrFail() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,
@@ -560,6 +564,10 @@ public final class AudioWriter implements AutoCloseable {
      * Hands over, in order, the packet taken from the encoder and the packets the encoder still queues, each taken
      * by the muxer whole or not at all.
      *
+     * @throws IOException if writing the sink fails
+     * @throws MediaException.Unsupported if the muxer cannot store a packet
+     * @throws MediaException.LimitExceeded if a packet exceeds the limits
+     * @throws MediaException.CapacityExceeded if the output exceeds what its format can represent
      * @throws InterruptedException if the thread is interrupted; what is left stays owed
      */
     private void settle() throws IOException, MediaException.Unsupported, MediaException.LimitExceeded,

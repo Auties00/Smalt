@@ -176,10 +176,9 @@ public final class Cea708Decoder implements CaptionStream {
     private long now;
 
     /**
-     * Constructs a decoder of one service.
+     * Records the whole state of the decoder between two of its calls.
      *
-     * @param timeline receives the screen
-     * @param service the caption service number, 1 to 63
+     * @return what puts the recorded state back
      */
     @Override
     public Runnable checkpoint() {
@@ -212,6 +211,12 @@ public final class Cea708Decoder implements CaptionStream {
         };
     }
 
+    /**
+     * Constructs a decoder of one service.
+     *
+     * @param timeline receives the screen
+     * @param service the caption service number, 1 to 63
+     */
     public Cea708Decoder(CaptionTimeline timeline, int service) {
         this.timeline = timeline;
         this.service = service;
