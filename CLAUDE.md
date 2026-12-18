@@ -272,6 +272,14 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   `OwedOutput.commit()`: what can be taken back first (created files deleted, appended files cut back), what replaces
   or deletes an earlier file last, completed once begun. A new muxer or stateful component a package drives needs a
   checkpoint that covers what its packets and its finish change.
+  A writer that encodes (`AudioWriter`, `VideoWriter`) owes packets: a call hands over what earlier calls owe, then
+  encodes as its one interruptible step (an encoder's `encode` has no effect when interrupted; a resampler is restored
+  from its twin through `internal.codec.ResamplerStates`); a mux interrupted after that is owed, status set. Its
+  `finish()` (decision 21) saves the encoder through `internal.codec.EncoderCheckpoints` and holds the muxer's output
+  (`MuxerCheckpoints.hold`, `CallOutput.hold()`: the flush's packets are gathered and written with the muxer's finish
+  in one commit), and restores both when interrupted. So every encoder needs a checkpoint of all a flush changes
+  (look-ahead, held pictures, rate control, references, queued packets), and every muxer a writer can use a whole-state
+  checkpoint; without them the finish is taken back only until the muxer took a part of it, then keeps its place.
   A one-shot write (remux, tag edit, transcode) cuts a seekable sink back with `internal.io.SinkRollback` when an
   interrupt ends it, and writes a file named by a `Path` beside it, moved over it once complete. Only an `IOException`
   leaves a writer unusable but for `close()`. `testkit.io.InterruptedWriters.assertAtomic` interrupts every sink call

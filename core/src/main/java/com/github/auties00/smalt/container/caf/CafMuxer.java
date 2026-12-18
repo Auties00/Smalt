@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
 import com.github.auties00.smalt.internal.codec.AmrConfigs;
@@ -85,6 +86,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class CafMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(CafMuxer.class, (muxer, hold) -> ((CafMuxer) muxer).checkpoint(hold));
+    }
+
     /**
      * The file offset of the frames per packet of the {@code desc} chunk.
      */
@@ -434,6 +439,56 @@ public final class CafMuxer implements Muxer {
             }
         };
         return coded > 0 ? coded : Math.max(0, duration);
+    }
+
+    /**
+     * Saves the whole state of the muxer and the position of its output between two calls, for a writer that takes
+     * its calls back (see {@link MuxerCheckpoints}).
+     *
+     * @param hold whether the output gathers what the next calls write until the muxer's finish
+     * @return the checkpoint
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
+        var track = this.track;
+        var rate = this.rate;
+        var layout = this.layout;
+        var cookieOffset = this.cookieOffset;
+        var frameTimeBase = this.frameTimeBase;
+        var configFrames = this.configFrames;
+        var packetBytes = this.packetBytes;
+        var packetFrames = this.packetFrames;
+        var tags = this.tags;
+        var sizes = this.sizes;
+        var durations = this.durations;
+        var packets = this.packets;
+        var totalFrames = this.totalFrames;
+        var presentedFrames = this.presentedFrames;
+        var dataSize = this.dataSize;
+        var dataSizeOffset = this.dataSizeOffset;
+        var started = this.started;
+        var finished = this.finished;
+        return MuxerCheckpoints.of(() -> {
+            this.track = track;
+            this.rate = rate;
+            this.layout = layout;
+            this.cookieOffset = cookieOffset;
+            this.frameTimeBase = frameTimeBase;
+            this.configFrames = configFrames;
+            this.packetBytes = packetBytes;
+            this.packetFrames = packetFrames;
+            this.tags = tags;
+            this.sizes = sizes;
+            this.durations = durations;
+            this.packets = packets;
+            this.totalFrames = totalFrames;
+            this.presentedFrames = presentedFrames;
+            this.dataSize = dataSize;
+            this.dataSizeOffset = dataSizeOffset;
+            this.started = started;
+            this.finished = finished;
+        }, output, hold);
     }
 
     /**

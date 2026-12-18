@@ -232,7 +232,8 @@ import java.util.Set;
  */
 public final class MatroskaMuxer implements Muxer {
     static {
-        MuxerCheckpoints.register(MatroskaMuxer.class, muxer -> ((MatroskaMuxer) muxer).checkpoint()::run);
+        MuxerCheckpoints.register(MatroskaMuxer.class,
+                (muxer, hold) -> MuxerCheckpoints.of(((MatroskaMuxer) muxer).undoFinish(), ((MatroskaMuxer) muxer).output, hold));
     }
 
     /**
@@ -1124,15 +1125,6 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @return puts the muxer back to this time
      */
-    private Runnable checkpoint() {
-        var fields = undoFinish();
-        var position = output.checkpoint();
-        return () -> {
-            fields.run();
-            position.run();
-        };
-    }
-
     private Runnable undoFinish() {
         var cues = this.cues;
         var cueLength = this.cueLength;

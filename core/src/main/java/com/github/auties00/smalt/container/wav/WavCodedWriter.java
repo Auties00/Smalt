@@ -605,6 +605,17 @@ final class WavCodedWriter {
     }
 
     /**
+     * Saves the counts of the packets written, for a muxer whose calls since may be taken back.
+     *
+     * @return puts the counts back to those of this time
+     */
+    Runnable checkpoint() {
+        var saved = new Stats();
+        saved.copyFrom(stats);
+        return () -> stats.copyFrom(saved);
+    }
+
+    /**
      * Accumulates what the format structures describe about the packets.
      */
     private final class Stats {
@@ -657,6 +668,24 @@ final class WavCodedWriter {
          * Whether every MP3 frame has the bit rate of the first, which is not free format.
          */
         private boolean constantBitrate = true;
+
+        /**
+         * Makes these counts those of another tally.
+         *
+         * @param source the tally copied
+         */
+        private void copyFrom(Stats source) {
+            units = source.units;
+            first = source.first;
+            largest = source.largest;
+            constant = source.constant;
+            bytes = source.bytes;
+            samples = source.samples;
+            frames = source.frames;
+            header = source.header;
+            padded = source.padded;
+            constantBitrate = source.constantBitrate;
+        }
 
         /**
          * Adds a packet.

@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -121,6 +122,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class WavMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(WavMuxer.class, (muxer, hold) -> ((WavMuxer) muxer).checkpoint(hold));
+    }
+
     /**
      * The largest RIFF size a 32-bit field holds.
      */
@@ -525,6 +530,56 @@ public final class WavMuxer implements Muxer {
             }
         }
         output.write(converted, 0, data.length);
+    }
+
+    /**
+     * Saves the whole state of the muxer and the position of its output between two calls, for a writer that takes
+     * its calls back (see {@link MuxerCheckpoints}).
+     *
+     * @param hold whether the output gathers what the next calls write until the muxer's finish
+     * @return the checkpoint
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
+        var track = this.track;
+        var opaqueFormat = this.opaqueFormat;
+        var storedCodec = this.storedCodec;
+        var coded = this.coded;
+        var bursts = this.bursts;
+        var blockAlign = this.blockAlign;
+        var headerSize = this.headerSize;
+        var formatOffset = this.formatOffset;
+        var factOffset = this.factOffset;
+        var reservedOffset = this.reservedOffset;
+        var dataSize = this.dataSize;
+        var tags = this.tags;
+        var started = this.started;
+        var finished = this.finished;
+        var codedState = coded != null ? coded.checkpoint() : null;
+        var burstState = bursts != null ? bursts.checkpoint() : null;
+        return MuxerCheckpoints.of(() -> {
+            this.track = track;
+            this.opaqueFormat = opaqueFormat;
+            this.storedCodec = storedCodec;
+            this.coded = coded;
+            this.bursts = bursts;
+            this.blockAlign = blockAlign;
+            this.headerSize = headerSize;
+            this.formatOffset = formatOffset;
+            this.factOffset = factOffset;
+            this.reservedOffset = reservedOffset;
+            this.dataSize = dataSize;
+            this.tags = tags;
+            this.started = started;
+            this.finished = finished;
+            if (codedState != null) {
+                codedState.run();
+            }
+            if (burstState != null) {
+                burstState.run();
+            }
+        }, output, hold);
     }
 
     /**

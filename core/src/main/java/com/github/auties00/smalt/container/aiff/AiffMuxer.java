@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.aiff;
 
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.io.CallOutput;
@@ -39,6 +40,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class AiffMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(AiffMuxer.class, (muxer, hold) -> ((AiffMuxer) muxer).checkpoint(hold));
+    }
+
     /**
      * The largest size a 32-bit chunk field holds.
      */
@@ -267,6 +272,36 @@ public final class AiffMuxer implements Muxer {
         }
         output.write(packet.data());
         dataSize = end;
+    }
+
+    /**
+     * Saves the whole state of the muxer and the position of its output between two calls, for a writer that takes
+     * its calls back (see {@link MuxerCheckpoints}).
+     *
+     * @param hold whether the output gathers what the next calls write until the muxer's finish
+     * @return the checkpoint
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
+        var track = this.track;
+        var blockAlign = this.blockAlign;
+        var headerSize = this.headerSize;
+        var framesOffset = this.framesOffset;
+        var dataSize = this.dataSize;
+        var tags = this.tags;
+        var started = this.started;
+        var finished = this.finished;
+        return MuxerCheckpoints.of(() -> {
+            this.track = track;
+            this.blockAlign = blockAlign;
+            this.headerSize = headerSize;
+            this.framesOffset = framesOffset;
+            this.dataSize = dataSize;
+            this.tags = tags;
+            this.started = started;
+            this.finished = finished;
+        }, output, hold);
     }
 
     /**

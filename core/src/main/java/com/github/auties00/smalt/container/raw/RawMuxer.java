@@ -5,6 +5,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
+import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.io.CallOutput;
@@ -49,6 +50,10 @@ import java.util.Objects;
  * by the muxer. Instances are not thread-safe.
  */
 public final class RawMuxer implements Muxer {
+    static {
+        MuxerCheckpoints.register(RawMuxer.class, (muxer, hold) -> ((RawMuxer) muxer).checkpoint(hold));
+    }
+
 
     /**
      * The size of the Xing payload after the side information: the tag word, the flags, the frame
@@ -608,6 +613,66 @@ public final class RawMuxer implements Muxer {
             output.position(end);
             flacConfig = config.clone();
         }
+    }
+
+    /**
+     * Saves the whole state of the muxer and the position of its output between two calls, for a writer that takes
+     * its calls back (see {@link MuxerCheckpoints}).
+     *
+     * @param hold whether the output gathers what the next calls write until the muxer's finish
+     * @return the checkpoint
+     * @throws IOException if writing the sink fails
+     * @throws InterruptedException if the thread is interrupted while the output writes what earlier calls owe
+     */
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
+        var xingPosition = this.xingPosition;
+        var xingHeader = this.xingHeader;
+        var xingSize = this.xingSize;
+        var xingRate = this.xingRate;
+        var frameOffsets = this.frameOffsets;
+        var frameCount = this.frameCount;
+        var streamBytes = this.streamBytes;
+        var commonBitrate = this.commonBitrate;
+        var minimumKbps = this.minimumKbps;
+        var frameSamples = this.frameSamples;
+        var packetDurations = this.packetDurations;
+        var musicCrc = this.musicCrc;
+        var track = this.track;
+        var config = this.config;
+        var flacConfig = this.flacConfig;
+        var flacSamples = this.flacSamples;
+        var flacMinFrame = this.flacMinFrame;
+        var flacMaxFrame = this.flacMaxFrame;
+        var tags = this.tags;
+        var id3 = this.id3;
+        var started = this.started;
+        var amrChannels = this.amrChannels;
+        var finished = this.finished;
+        return MuxerCheckpoints.of(() -> {
+            this.xingPosition = xingPosition;
+            this.xingHeader = xingHeader;
+            this.xingSize = xingSize;
+            this.xingRate = xingRate;
+            this.frameOffsets = frameOffsets;
+            this.frameCount = frameCount;
+            this.streamBytes = streamBytes;
+            this.commonBitrate = commonBitrate;
+            this.minimumKbps = minimumKbps;
+            this.frameSamples = frameSamples;
+            this.packetDurations = packetDurations;
+            this.musicCrc = musicCrc;
+            this.track = track;
+            this.config = config;
+            this.flacConfig = flacConfig;
+            this.flacSamples = flacSamples;
+            this.flacMinFrame = flacMinFrame;
+            this.flacMaxFrame = flacMaxFrame;
+            this.tags = tags;
+            this.id3 = id3;
+            this.started = started;
+            this.amrChannels = amrChannels;
+            this.finished = finished;
+        }, output, hold);
     }
 
     /**

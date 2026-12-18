@@ -123,7 +123,7 @@ import java.util.Optional;
  */
 public final class FragmentedMp4Muxer implements Muxer {
     static {
-        MuxerCheckpoints.register(FragmentedMp4Muxer.class, muxer -> ((FragmentedMp4Muxer) muxer).checkpoint());
+        MuxerCheckpoints.register(FragmentedMp4Muxer.class, (muxer, hold) -> ((FragmentedMp4Muxer) muxer).checkpoint(hold));
     }
 
     /**
@@ -895,9 +895,9 @@ public final class FragmentedMp4Muxer implements Muxer {
      *
      * @return the checkpoint
      */
-    private MuxerCheckpoints.Checkpoint checkpoint() {
+    private MuxerCheckpoints.Checkpoint checkpoint(boolean hold) throws IOException, InterruptedException {
         var fields = undoFinish();
-        var position = output.checkpoint();
+        var position = hold ? output.hold() : output.checkpoint();
         spoolKept = true;
         return new MuxerCheckpoints.Checkpoint() {
             @Override
@@ -905,6 +905,11 @@ public final class FragmentedMp4Muxer implements Muxer {
                 fields.run();
                 position.run();
                 spoolKept = false;
+            }
+
+            @Override
+            public boolean kept() {
+                return output.finishing();
             }
 
             @Override
