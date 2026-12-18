@@ -370,7 +370,7 @@ public final class Vp8Encoder implements VideoEncoder {
      * <p>Every frame is coded by {@link #encode} or {@link #finish()}, so this only takes a packet.
      *
      * @throws MediaException.CapacityExceeded if a frame the call codes exceeds a size the coding format can hold
-     * @throws InterruptedException {@inheritDoc}
+     * @throws InterruptedException if the thread is interrupted
      */
     @Override
     public Packet poll() throws MediaException.CapacityExceeded, InterruptedException {
