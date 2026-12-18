@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -261,7 +262,27 @@ public final class InterruptedWriters {
             before.forEach((path, value) -> changed.put(path, value + " -> " + after.get(path)));
             after.forEach((path, value) -> changed.putIfAbsent(path, "nothing -> " + value));
             changed.keySet().removeIf(path -> Objects.equals(before.get(path), after.get(path)));
-            assertEquals(Map.of(), changed, name + ": an interrupted finish() changed the state");
+            assertEquals(Map.of(), changed, () -> name + ": an interrupted finish() changed the state, in the fields "
+                    + fields(changed.keySet(), before, after));
+        }
+
+        /**
+         * Names the fields of the paths, as {@code Type.field} like the caches of a scenario, by the type of the object
+         * that holds each (its class, which may be a subclass of the one that declares the field).
+         */
+        private static Set<String> fields(Set<String> paths, Map<String, String> before, Map<String, String> after) {
+            var fields = new TreeSet<String>();
+            for (var path : paths) {
+                var plain = path.replaceAll("\\[[0-9]+]", "");
+                var dot = plain.lastIndexOf('.');
+                if (dot < 0) {
+                    continue;
+                }
+                var holder = path.substring(0, path.lastIndexOf('.'));
+                var type = before.getOrDefault(holder, after.get(holder));
+                fields.add((type == null ? "?" : type) + "." + plain.substring(dot + 1));
+            }
+            return fields;
         }
 
         /**
