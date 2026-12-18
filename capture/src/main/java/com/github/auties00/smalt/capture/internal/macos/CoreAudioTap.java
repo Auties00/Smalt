@@ -143,6 +143,12 @@ final class CoreAudioTap implements DeviceEngine {
     private static final boolean DRIFT = !"false".equals(System.getProperty("smalt.capture.tap.drift"));
 
     /**
+     * The extra input latency of the tap in the aggregate, in frames; the internal property
+     * {@code smalt.capture.tap.latency}, which only the tap soak sets.
+     */
+    private static final int EXTRA_LATENCY = Integer.getInteger("smalt.capture.tap.latency", 0);
+
+    /**
      * Whether the I/O callbacks of each stream are recorded for {@link #trace(AudioCaptureSession)}; the
      * internal property {@code smalt.capture.tap.trace}, which only the tests set.
      */
@@ -526,6 +532,10 @@ final class CoreAudioTap implements DeviceEngine {
         var subTap = dictionary();
         put(subTap, "uid", tapUid);
         put(subTap, "drift", DRIFT ? yes : ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithBool:"), 0));
+        if (EXTRA_LATENCY > 0) {
+            // kAudioSubTapExtraInputLatencyKey
+            put(subTap, "latency-in", ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithInt:"), EXTRA_LATENCY));
+        }
         var taps = ObjC.id(ObjC.objcClass("NSArray"), ObjC.selector("arrayWithObject:"), subTap);
         var description = dictionary();
         put(description, "name", name);
@@ -729,8 +739,8 @@ final class CoreAudioTap implements DeviceEngine {
         var trace = stream.trace;
         var opened = stream.openedNanos;
         var started = stream.startedNanos;
-        var text = new StringBuilder(String.format(Locale.ROOT, "tap trace (aggregate %s, drift %s, %d leading buffers): started %.1f ms after the open",
-                AGGREGATE, DRIFT, stream.leading, (started - opened) / 1e6));
+        var text = new StringBuilder(String.format(Locale.ROOT, "tap trace (aggregate %s, drift %s, extra latency %d, %d leading buffers): started %.1f ms after the open",
+                AGGREGATE, DRIFT, EXTRA_LATENCY, stream.leading, (started - opened) / 1e6));
         if (count == 0) {
             return text.append(", no callback").toString();
         }
