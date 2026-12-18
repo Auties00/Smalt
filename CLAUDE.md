@@ -287,7 +287,9 @@ packages (`internal.*`) are exported only to the artifacts that need them.
   the previous frame's motion vectors or a first-pass analyzer's reconstruction, has its samples copied or is kept
   from reuse while the checkpoint lasts; a checkpoint never changes what the encoder codes, so it does not retain
   pooled pictures whose reuse the search can see, as AV1's stale samples, but records what each pooled picture held
-  when first taken; the writer releases a checkpoint once done with it, after a restore too), and an
+  when first taken; an encoder that reconstructs through a decoder, as the H.264 extended engine, records the decoder
+  too, `H264DecoderEngine.hold()`, which copies a frame only when it is reused; the writer releases a checkpoint once
+  done with it, after a restore too), and an
   animation writer that lays out its file at the end finishes its encoders under their checkpoints, writes the file
   in one sink call and closes only after it; every muxer a writer can use a whole-state checkpoint (tables that only
   append are zero-filled past the saved count on restore, so the state compares equal); without them the finish is

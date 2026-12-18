@@ -41,6 +41,21 @@ final class HeicAnimationInterruptTest {
             "EncoderCore.operation", "SliceWriter.cabac", "SliceWriter.ctx", "SliceWriter.out", "SliceWriter.pi",
             "SliceWriter.picture", "SliceWriter.previousQp", "SliceWriter.previousQpDeltaNonZero",
             "SliceWriter.skipRun", "SliceWriter.firstMb", "MacroblockTree.incoming", "MacroblockTree.outgoing",
+            // H.264 extended engine: the slot of the per-call checkpoint, the per-picture helpers of the engine, its
+            // coder, slice writer and decoder, and the reconstruction the coder writes each picture into
+            "WideCore.checkpoint", "WideCore.header", "WideCore.interpolationScratch", "WideCore.nal",
+            "WideCore.oneRef", "WideCore.pictureBins", "WideCore.picturePredicted", "WideCore.pictureRefs",
+            "WideCore.recon", "WideCore.treeFrames", "WideSliceWriter.cabac", "WideSliceWriter.out",
+            "WideSliceWriter.pcmSnapshot", "WideSliceWriter.picture", "WideSliceWriter.previousQp",
+            "WideSliceWriter.previousSkipped", "WideSliceWriter.table", "H264DecoderEngine.inlineDecoder",
+            "H264DecoderEngine.inlineTask",
+            "H264DecoderEngine.listStructures", "H264DecoderEngine.lists", "H264DecoderEngine.rbsp",
+            "H264DecoderEngine.scratchList", "WideCoder.at", "WideCoder.availA", "WideCoder.coefficients",
+            "WideCoder.dcScratch", "WideCoder.frameRefs", "WideCoder.hadamard", "WideCoder.intra", "WideCoder.lambda",
+            "WideCoder.mb", "WideCoder.nxnCost", "WideCoder.pSlice", "WideCoder.parity", "WideCoder.prediction",
+            "WideCoder.qp", "WideCoder.rec", "WideCoder.recon", "WideCoder.refs", "WideCoder.refs1",
+            "WideCoder.saved", "WideCoder.savedRecon", "WideCoder.searchCost", "WideCoder.source", "WideCoder.src",
+            "WideCoder.table", "WideCoder.transform", "WideCoder.x0",
             // HEVC: the slot of the per-call checkpoint, the counters that only grow, the per-picture helpers and
             // what coding a held picture writes into it
             "EncoderEngine.checkpoint", "EncoderEngine.generation", "EncoderEngine.nextId", "EncoderEngine.workers",
@@ -57,18 +72,30 @@ final class HeicAnimationInterruptTest {
         for (var codec : HeicCodec.values()) {
             for (var inter : new boolean[]{false, true}) {
                 for (var seekable : new boolean[]{true, false}) {
-                    cases.add(Arguments.of(codec, inter, seekable));
+                    cases.add(Arguments.of(codec, inter, seekable, "default"));
                 }
             }
+        }
+        // the extended engine of H.264 (WideCore)
+        for (var seekable : new boolean[]{true, false}) {
+            cases.add(Arguments.of(HeicCodec.AVC, true, seekable, "lossless"));
+            cases.add(Arguments.of(HeicCodec.AVC, true, seekable, "10-bit"));
         }
         return cases.stream();
     }
 
-    @ParameterizedTest(name = "{0}, inter frames {1}, seekable {2}")
+    @ParameterizedTest(name = "{0} {3}, inter frames {1}, seekable {2}")
     @MethodSource("cases")
     @DisplayName("an interrupted call has no effect, repeated or with another one in its place")
-    void animation(HeicCodec codec, boolean inter, boolean seekable) throws Exception {
-        var options = HeicEncoderOptions.builder().codec(codec).interFrames(inter).build();
+    void animation(HeicCodec codec, boolean inter, boolean seekable, String coding) throws Exception {
+        var builder = HeicEncoderOptions.builder().codec(codec).interFrames(inter);
+        switch (coding) {
+            case "lossless" -> builder.lossless(true);
+            case "10-bit" -> builder.bitDepth(10);
+            default -> {
+            }
+        }
+        var options = builder.build();
         var calls = new ArrayList<Throwing.Consumer<AnimationWriter>>();
         for (var index = 0; index < 4; index++) {
             var picture = picture(index);
@@ -79,7 +106,8 @@ final class HeicAnimationInterruptTest {
         var scenario = new InterruptedWriters.Scenario<AnimationWriter>(
                 sink -> HeicEncoder.openAnimationWriter(WIDTH, HEIGHT, options, sink), List.of(), List.copyOf(calls),
                 writer -> writer.write(late, 70_000L), AnimationWriter::finish, false, CACHES);
-        InterruptedWriters.assertAtomic("HEIC " + codec + " animation, inter frames " + inter, scenario, seekable);
+        InterruptedWriters.assertAtomic("HEIC " + codec + " " + coding + " animation, inter frames " + inter,
+                scenario, seekable);
     }
 
     /**
