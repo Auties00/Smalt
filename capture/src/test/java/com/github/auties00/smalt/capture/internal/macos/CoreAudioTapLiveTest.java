@@ -186,6 +186,43 @@ class CoreAudioTapLiveTest {
     }
 
     /**
+     * Tells where a mono stream at 16 kHz is silent, in blocks of 10 ms: the signal's arrival, and the silent blocks
+     * after it. A window that holds the exact signal at one lag and silence elsewhere has a correlation of the square
+     * root of its share of signal, the signature of the two failures this reports on: a late start of the signal leaves
+     * no silent block after it, dropouts do.
+     */
+    private static String whereSilent(float[] settle, float[][] windows) {
+        var block = 160;
+        var stream = new float[settle.length + windows.length * windows[0].length];
+        System.arraycopy(settle, 0, stream, 0, settle.length);
+        for (var i = 0; i < windows.length; i++) {
+            System.arraycopy(windows[i], 0, stream, settle.length + i * windows[i].length, windows[i].length);
+        }
+        var onset = -1;
+        var silent = 0;
+        var firstSilent = -1;
+        for (var start = 0; start + block <= stream.length; start += block) {
+            var sum = 0.0;
+            for (var i = start; i < start + block; i++) {
+                sum += stream[i] * stream[i];
+            }
+            var quiet = Math.sqrt(sum / block) < 0.02;
+            if (!quiet && onset < 0) {
+                onset = start;
+            } else if (quiet && onset >= 0) {
+                silent++;
+                firstSilent = firstSilent < 0 ? start : firstSilent;
+            }
+        }
+        if (onset < 0) {
+            return "no signal in " + stream.length / 16 + " ms of the stream";
+        }
+        return "signal from " + onset / 16 + " ms of the stream (the windows start at " + settle.length / 16 + " ms), "
+               + silent + " silent 10 ms blocks after it"
+               + (firstSilent < 0 ? "" : ", the first at " + firstSilent / 16 + " ms");
+    }
+
+    /**
      * Reads a settling second and then six windows, correlates them only then, so the correlation of a cold JVM takes
      * no time from the threads that play, and checks the tap's reports. A scheduling hiccup of the runner may break a
      * window; a broken tap fails them all.
@@ -291,18 +328,26 @@ class CoreAudioTapLiveTest {
                 for (var samples : windows) {
                     assertEquals(4_000, tap.read(samples, 0, 4_000));
                 }
+                var overruns = tap.overruns();
+                var underruns = player.underruns();
                 var best = 0.0;
                 var loudest = 0.0;
+                var each = new StringBuilder();
                 for (var samples : windows) {
                     var correlation = bestCorrelation(samples, 16_000);
+                    each.append(each.isEmpty() ? "" : ", ")
+                            .append(String.format(Locale.ROOT, "%.4f/%.4f", correlation, rms(samples)));
                     if (correlation > best) {
                         best = correlation;
                         loudest = rms(samples);
                     }
                 }
-                System.out.println("converted tap of " + device.name() + ": correlation " + best + ", rms " + loudest);
-                assertTrue(best >= 0.999, "correlation " + best);
-                assertTrue(loudest > 0.1 && loudest < 0.4, "rms " + loudest);
+                var report = "converted tap of " + device.name() + ": correlation " + best + ", rms " + loudest
+                             + "; windows (correlation/rms) " + each + "; " + whereSilent(settle, windows)
+                             + ", tap overruns " + overruns + ", playback underruns " + underruns;
+                System.out.println(report);
+                assertTrue(best >= 0.999, report);
+                assertTrue(loudest > 0.1 && loudest < 0.4, report);
                 assertAdvances(tap, captured, 4_000);
             } finally {
                 writer.interrupt();
