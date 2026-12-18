@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.capture.audio;
 
+import com.github.auties00.smalt.testkit.ValueContract;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,6 +34,20 @@ class AudioStreamOptionsTest {
         assertFalse(options.voiceProcessing());
         assertFalse(AudioStreamOptions.forVoice().voiceProcessing());
         assertEquals(AudioStreamOptions.builder().build(), options);
+    }
+
+    @Test
+    @DisplayName("equality and hash codes take in every setting")
+    void equality() throws Exception {
+        var base = AudioStreamOptions.builder().sampleRate(48_000).channels(2).build();
+        ValueContract.check(() -> base.toBuilder().build(), List.of(
+                base.toBuilder().sampleRate(44_100).build(),
+                base.toBuilder().channels(1).build(),
+                base.toBuilder().period(Duration.ofMillis(20)).build(),
+                base.toBuilder().latency(Duration.ofMillis(80)).build(),
+                base.toBuilder().bufferDuration(Duration.ofMillis(400)).build(),
+                base.toBuilder().shareMode(AudioShareMode.EXCLUSIVE).build(),
+                base.toBuilder().voiceProcessing(true).build()));
     }
 
     @Test
