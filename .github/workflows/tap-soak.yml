@@ -25,6 +25,9 @@ on:
       kinds:
         description: Comma-separated sessions of a round (correlation, converted, processLoopback, startsIdle, beside, twoTaps, rateChange); empty for all
         default: ''
+      reference:
+        description: Sessions of the reference recorder (.github/scripts/tap-reference.swift, Apple's APIs only, three seconds each) before the soak, with the job's variant; 0 for none
+        default: '0'
 
 permissions:
   contents: read
@@ -73,6 +76,27 @@ jobs:
         shell: bash
         run: bash .github/scripts/macos-tap-permission.sh 2
 
+      # The same tap and aggregate through Apple's APIs alone, compiled with the runner's Swift: whether a stream starts
+      # late without Smalt. The binary is granted System Audio Recording as the permission script grants the JDK.
+      - name: Reference recorder
+        if: inputs.reference != '0'
+        continue-on-error: true
+        shell: bash
+        env:
+          SESSIONS: ${{ inputs.reference }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          swiftc -O .github/scripts/tap-reference.swift -o "$RUNNER_TEMP/tap-reference"
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            test -f "$db" || continue
+            sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified) VALUES ('kTCCServiceAudioCapture', '$RUNNER_TEMP/tap-reference', 1, 2, 4, 1, 0, $(date +%s));"
+          done
+          sudo killall tccd || true
+          killall tccd || true
+          sleep 2
+          "$RUNNER_TEMP/tap-reference" "BlackHole 2ch" "$SESSIONS" "$VARIANT" > "$RUNNER_TEMP/tap-soak-reference.txt"
+          grep -v ': ok$' "$RUNNER_TEMP/tap-soak-reference.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Soak the taps
         id: soak
         shell: bash
@@ -95,6 +119,7 @@ jobs:
         if: always() && steps.soak.outcome != 'skipped'
         shell: bash
         run: |
+          ls "$RUNNER_TEMP"/tap-soak-*.log > /dev/null 2>&1 || exit 0
           python3 .github/scripts/tap-soak-summary.py "$RUNNER_TEMP"/tap-soak-*.log | tee "$RUNNER_TEMP/tap-soak-summary.md" \
             >> "$GITHUB_STEP_SUMMARY"
 
@@ -105,6 +130,7 @@ jobs:
           name: tap-soak-${{ matrix.variant }}-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/tap-soak-*.log
+            ${{ runner.temp }}/tap-soak-reference.txt
             ${{ runner.temp }}/tap-soak-summary.md
             capture/target/surefire-reports/
           retention-days: 14

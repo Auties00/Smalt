@@ -61,7 +61,7 @@ class CoreAudioTapLiveTest {
         Skip.unlessDevice(CoreAudio.tapPermission() == 0, "audio-tap", "the process lacks the System Audio Recording permission");
     }
 
-    private static AudioDevice.Output output() throws CaptureException {
+    static AudioDevice.Output output() throws CaptureException {
         var part = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK").split("\\|", -1)[0];
         Optional<AudioDevice.Output> output = part.isEmpty() ? Optional.empty() : AudioDevices.outputs().stream()
                 .filter(device -> device.name().toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT)))
