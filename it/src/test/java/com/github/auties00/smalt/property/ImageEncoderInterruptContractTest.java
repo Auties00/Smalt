@@ -48,8 +48,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -445,23 +445,44 @@ class ImageEncoderInterruptContractTest {
     }
 
     @Test
-    @DisplayName("a page whose write to the sink did not end closes the TIFF file")
+    @DisplayName("a write to the sink that an interrupt ends has no effect, and the TIFF file comes out the same")
     void brokenSink() throws Exception {
+        var page = flat(64, 64, 0, false);
+        var other = flat(64, 64, 200, false);
+        var plain = new InterruptedSink();
+        var reference = new TiffEncoder(TiffEncoderOptions.defaults(), plain);
+        reference.addPage(page);
+        reference.addPage(other);
+        reference.finish();
+
         var sink = new InterruptedSink();
         var encoder = new TiffEncoder(TiffEncoderOptions.defaults(), sink);
-        var page = flat(64, 64, 0, false);
         encoder.addPage(page);
         sink.interrupt = true;
-        assertThrows(InterruptedException.class, () -> encoder.addPage(page));
-        sink.interrupt = false;
-        assertThrows(IllegalStateException.class, () -> encoder.addPage(page));
-        assertThrows(IllegalStateException.class, encoder::finish);
+        var interrupted = 0;
+        try {
+            encoder.addPage(other);
+        } catch (InterruptedException expected) {
+            interrupted++;
+            sink.interrupt = false;
+            encoder.addPage(other);
+        }
+        try {
+            encoder.finish();
+        } catch (InterruptedException expected) {
+            interrupted++;
+            sink.interrupt = false;
+            encoder.finish();
+        }
+        assertEquals(1, interrupted, "the sink's interrupt ended exactly one call");
+        assertArrayEquals(plain.bytes.toByteArray(), sink.bytes.toByteArray());
     }
 
     /**
      * A sink whose writes an interrupt ends on request.
      */
     private static final class InterruptedSink implements MediaSink {
+        private final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
         private boolean interrupt;
         private long position;
 
@@ -471,7 +492,9 @@ class ImageEncoderInterruptContractTest {
                 throw new InterruptedException();
             }
             position += source.remaining();
-            source.position(source.limit());
+            while (source.hasRemaining()) {
+                bytes.write(source.get());
+            }
         }
 
         @Override
