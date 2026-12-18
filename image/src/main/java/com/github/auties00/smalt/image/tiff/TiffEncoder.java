@@ -33,6 +33,7 @@ import com.github.auties00.smalt.image.tiff.internal.PackBits;
 import com.github.auties00.smalt.image.tiff.internal.Predictor;
 import com.github.auties00.smalt.image.tiff.internal.TiffExifWriter;
 import com.github.auties00.smalt.image.tiff.internal.TiffTags;
+import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.internal.io.Output;
 import com.github.auties00.smalt.internal.quantize.PictureQuantizer;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -90,9 +91,13 @@ import java.util.Optional;
  * link, so a sink that cannot seek works and memory use does not grow with the page count. Strips and tiles
  * are compressed in parallel on the shared pool; the output does not depend on the thread count.
  *
- * <p>An interrupt that ends {@link #addPage(Picture)} while the page is compressed leaves the encoder as it was, and
- * the page can be added again. One that ends the wait for the sink leaves an incomplete file, as a failed write does:
- * every later call then throws {@link IllegalStateException}.
+ * <p>Interrupts: a call that ends with {@link InterruptedException} had no effect, and the same call or another one
+ * can follow. {@link #addPage(Picture)} answers an interrupt while it compresses the page; once the page is
+ * compressed, a write to the sink that an interrupt stops (which by the contract of {@link MediaSink} took nothing) and
+ * the rest of the page are owed: the call returns with the interrupt status set, and the next call writes them first,
+ * so the file is that of a run that was never interrupted. {@link #finish()} hands the last directory over in one
+ * write and is taken back when that write is interrupted. A failed write leaves an incomplete file: every later
+ * call then throws {@link IllegalStateException}.
  *
  * <p>An encoder is not thread-safe. The static methods are thread-safe.
  *
@@ -165,9 +170,9 @@ public final class TiffEncoder {
     private final TiffEncoderOptions options;
 
     /**
-     * The output.
+     * The output, through which a call has its whole effect or none.
      */
-    private final MediaSink sink;
+    private final CallOutput output;
 
     /**
      * Whether values are little-endian.
@@ -231,7 +236,7 @@ public final class TiffEncoder {
      */
     public TiffEncoder(TiffEncoderOptions options, MediaSink sink) {
         this.options = Objects.requireNonNull(options, "options");
-        this.sink = Objects.requireNonNull(sink, "sink");
+        this.output = new CallOutput(sink);
         this.little = !options.isBigEndian();
         this.big = options.isBigTiff();
     }
@@ -297,9 +302,9 @@ public final class TiffEncoder {
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                     InterruptedException {
         Objects.requireNonNull(picture, "picture");
-        var encoder = new TiffEncoder(options, sink);
-        encoder.addPage(picture);
-        encoder.finish();
+        Objects.requireNonNull(sink, "sink");
+        // the file in one write, which an interrupt leaves untaken
+        sink.write(encode(picture, options));
     }
 
     /**
@@ -349,7 +354,7 @@ public final class TiffEncoder {
         var out = Output.of(sink);
         var encoder = new TiffEncoder(options, sink);
         for (var picture : pictures) {
-            encoder.addPage(Objects.requireNonNull(picture, "picture"), encoder.options, out);
+            encoder.place(encoder.encodePage(Objects.requireNonNull(picture, "picture"), encoder.options), out);
         }
         encoder.finish(out);
         return sink.toByteArray();
@@ -400,7 +405,7 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; the call had no effect
      */
     public void addPage(Picture picture)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
@@ -428,29 +433,33 @@ public final class TiffEncoder {
      * @throws MediaException.Unsupported if the picture holds ink separations, which the encoder cannot convert to the
      * samples it codes
      * @throws MediaException.CapacityExceeded if a classic file would exceed 4 GiB
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; the call had no effect
      */
     public void addPage(Picture picture, TiffEncoderOptions pageOptions)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                     InterruptedException {
-        addPage(picture, pageOptions, Output.of(sink));
+        var page = encodePage(picture, pageOptions);
+        // the page's bytes are written once it is compressed; a write an interrupt stops is owed to the next call
+        output.begin();
+        try {
+            place(page, Output.of(output));
+        } finally {
+            output.end();
+        }
     }
 
     /**
-     * Encodes a picture as the next page with its own options, writing to an output.
+     * Checks and compresses the next page, without writing it: an interrupt leaves the encoder as it was.
      *
      * @param picture the picture to encode
      * @param pageOptions the settings of this page
-     * @param out the output of the file
-     * @throws X if writing the output fails
+     * @return the page, for {@link #place}
      * @throws MediaException.Unsupported if the encoder cannot store the picture
      * @throws MediaException.CapacityExceeded if the picture does not fit the fields of the format
-     * @throws Y if the wait for the output is interrupted
      * @throws InterruptedException if the call was interrupted
      */
-    private <X extends Exception, Y extends Exception> void addPage(Picture picture, TiffEncoderOptions pageOptions,
-                                                                    Output<X, Y> out)
-            throws X, MediaException.Unsupported, MediaException.CapacityExceeded, Y, InterruptedException {
+    private Page encodePage(Picture picture, TiffEncoderOptions pageOptions)
+            throws MediaException.Unsupported, MediaException.CapacityExceeded, InterruptedException {
         Objects.requireNonNull(picture, "picture");
         Objects.requireNonNull(pageOptions, "pageOptions");
         if (finished) {
@@ -466,15 +475,37 @@ public final class TiffEncoder {
         }
         checkTags(pageOptions);
         try (var _ = ParallelBands.operation()) {
-            var levels = encodeLevels(picture, pageOptions);
-            if (cloudOptimized) {
-                writeCloudOptimized(levels, pageOptions, out);
-            } else {
-                writeLevels(levels, pageOptions, out);
-            }
-            pages++;
-            writing = false;
+            return new Page(encodeLevels(picture, pageOptions), pageOptions);
         }
+    }
+
+    /**
+     * Writes a compressed page as the next one.
+     *
+     * @param page the page
+     * @param out the output of the file
+     * @throws X if writing the output fails
+     * @throws MediaException.CapacityExceeded if the page does not fit the offsets of the file
+     * @throws Y if the wait for the output is interrupted
+     */
+    private <X extends Exception, Y extends Exception> void place(Page page, Output<X, Y> out)
+            throws X, MediaException.CapacityExceeded, Y {
+        if (options.isCloudOptimized()) {
+            writeCloudOptimized(page.levels(), page.options(), out);
+        } else {
+            writeLevels(page.levels(), page.options(), out);
+        }
+        pages++;
+        writing = false;
+    }
+
+    /**
+     * A page compressed and not yet written.
+     *
+     * @param levels the page and its reduced-resolution levels
+     * @param options the settings of the page
+     */
+    private record Page(List<Encoded> levels, TiffEncoderOptions options) {
     }
 
     /**
@@ -482,10 +513,22 @@ public final class TiffEncoder {
      *
      * @throws IllegalStateException if no page was added or the file is already finished
      * @throws IOException if writing the sink fails
-     * @throws InterruptedException if the thread is interrupted
+     * @throws InterruptedException if the thread is interrupted; the call had no effect
      */
     public void finish() throws IOException, InterruptedException {
-        finish(Output.of(sink));
+        var pending = this.pending;
+        var pendingOffset = this.pendingOffset;
+        var position = this.position;
+        var writing = this.writing;
+        var finished = this.finished;
+        // the last directory is gathered and handed over at the end; an interrupt takes the call back
+        output.<RuntimeException, RuntimeException, RuntimeException>finish(() -> finish(Output.of(output)), () -> {
+            this.pending = pending;
+            this.pendingOffset = pendingOffset;
+            this.position = position;
+            this.writing = writing;
+            this.finished = finished;
+        });
     }
 
     /**

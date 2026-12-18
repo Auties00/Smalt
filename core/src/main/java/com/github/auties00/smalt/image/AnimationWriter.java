@@ -23,10 +23,12 @@ import java.io.IOException;
  * }
  * }
  *
- * <p>An interrupt that ends a call with {@link InterruptedException} while a frame or the file is coded leaves the
- * writer as it was: the frame is not taken, the file is not finished, and the same call can be made again. One that
- * ends the wait for the sink leaves an incomplete file behind, as a failed write does: every later call but
- * {@link #close()} then throws {@link IllegalStateException}.
+ * <p>Interrupts: a call that ends with {@link InterruptedException} had no effect: the frame is not taken, the file is
+ * not finished, nothing of the call reaches the sink, and the same call or another one can follow. A call that an
+ * interrupt reaches after it handed the sink a part of its bytes returns normally instead, with the interrupt status
+ * set: it had its whole effect, and the next call writes first what it still owes the sink, so the file is that of a
+ * run that was never interrupted. A failed write leaves an incomplete file behind: every later call but {@link
+ * #close()} then throws {@link IllegalStateException}.
  *
  * <p>An instance is single-use and not thread-safe.
  *

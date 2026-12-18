@@ -39,6 +39,17 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
     }
 
     /**
+     * Returns the output of a call of a writer whose calls have their whole effect or none: a write the sink's
+     * interrupt stops is owed by the call output, so the writes of a call never wait for an interrupt.
+     *
+     * @param output the output of the writer's calls, between {@link CallOutput#begin()} and {@link CallOutput#end()}
+     * @return the output, failing as the sink fails
+     */
+    static Output<IOException, RuntimeException> of(CallOutput output) {
+        return new Call(Objects.requireNonNull(output, "output"));
+    }
+
+    /**
      * Writes bytes at the current position.
      *
      * @param data the bytes
@@ -70,6 +81,18 @@ public sealed interface Output<X extends Exception, Y extends Exception> {
         @Override
         public void write(byte[] data, int offset, int length) {
             sink.write(data, offset, length);
+        }
+    }
+
+    /**
+     * The output of a writer's call.
+     *
+     * @param output the output of the writer's calls
+     */
+    record Call(CallOutput output) implements Output<IOException, RuntimeException> {
+        @Override
+        public void write(byte[] data, int offset, int length) throws IOException {
+            output.write(data, offset, length);
         }
     }
 }

@@ -135,7 +135,7 @@ public final class ApngAnimationWriter extends TimedAnimationWriter {
     public void finish()
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.CapacityExceeded,
                     InterruptedException {
-        sink.write(encoder.finish());
+        encoder.finish(sink);
     }
 
     /**
