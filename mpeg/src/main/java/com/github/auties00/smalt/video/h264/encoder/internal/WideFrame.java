@@ -271,4 +271,237 @@ final class WideFrame {
             }
         }
     }
+
+    /**
+     * What a frame holds, recorded for a whole-state checkpoint of the encoder: its fields when the record is made, its
+     * samples, field copies, interpolated planes and motion once {@link #saveSamples()} copied them, before the encoder
+     * writes into the frame again. The restore may run more than once. Motion arrays trade places with the coder's
+     * (see {@link #swapMotion}), so the restore copies into the arrays the frame holds then, never hands an array back.
+     */
+    static final class Saved {
+        private final WideFrame frame;
+
+        /**
+         * Whether the frame is the view of one color plane, whose samples are those of the frame it belongs to.
+         */
+        private final boolean view;
+
+        private final Saved[] planeViews;
+
+        private final int frameNum;
+
+        private final int topPoc;
+
+        private final int bottomPoc;
+
+        private final WideReference frameRef;
+
+        private final WideReference topRef;
+
+        private final WideReference bottomRef;
+
+        private final WidePlane[] topField;
+
+        private final WidePlane[] bottomField;
+
+        private short[][] planes;
+
+        private short[][] topFieldData;
+
+        private short[][] bottomFieldData;
+
+        private short[][][][] interpolated;
+
+        private byte[][] colRef;
+
+        private short[][] colMvX;
+
+        private short[][] colMvY;
+
+        private boolean[] colField;
+
+        private boolean samples;
+
+        /**
+         * Records the fields of a frame.
+         *
+         * @param frame the frame
+         */
+        Saved(WideFrame frame) {
+            this(frame, false);
+        }
+
+        private Saved(WideFrame frame, boolean view) {
+            this.frame = frame;
+            this.view = view;
+            if (frame.planeViews != null) {
+                planeViews = new Saved[frame.planeViews.length];
+                for (var c = 0; c < planeViews.length; c++) {
+                    planeViews[c] = new Saved(frame.planeViews[c], true);
+                }
+            } else {
+                planeViews = null;
+            }
+            frameNum = frame.frameNum;
+            topPoc = frame.topPoc;
+            bottomPoc = frame.bottomPoc;
+            frameRef = frame.frameRef;
+            topRef = frame.topRef;
+            bottomRef = frame.bottomRef;
+            topField = frame.topField;
+            bottomField = frame.bottomField;
+        }
+
+        /**
+         * Copies what the encoder writes into the frame when it takes it again, unless done already.
+         */
+        void saveSamples() {
+            if (samples) {
+                return;
+            }
+            samples = true;
+            if (!view) {
+                planes = data(frame.planes);
+                topFieldData = data(topField);
+                bottomFieldData = data(bottomField);
+            }
+            var references = new WideReference[]{frameRef, topRef, bottomRef};
+            interpolated = new short[references.length][][][];
+            for (var r = 0; r < references.length; r++) {
+                var reference = references[r];
+                if (reference != null) {
+                    interpolated[r] = new short[][][]{copy(reference.halfH), copy(reference.halfV),
+                            copy(reference.halfC)};
+                }
+            }
+            colRef = copy(frame.colRef);
+            colMvX = copy(frame.colMvX);
+            colMvY = copy(frame.colMvY);
+            colField = frame.colField == null ? null : frame.colField.clone();
+            if (planeViews != null) {
+                for (var plane : planeViews) {
+                    plane.saveSamples();
+                }
+            }
+        }
+
+        /**
+         * Puts the recorded fields back, and what {@link #saveSamples()} copied.
+         */
+        void restore() {
+            frame.frameNum = frameNum;
+            frame.topPoc = topPoc;
+            frame.bottomPoc = bottomPoc;
+            frame.frameRef = frameRef;
+            frame.topRef = topRef;
+            frame.bottomRef = bottomRef;
+            frame.topField = topField;
+            frame.bottomField = bottomField;
+            if (planeViews != null) {
+                for (var plane : planeViews) {
+                    plane.restore();
+                }
+            }
+            if (!samples) {
+                return;
+            }
+            if (!view) {
+                copyBack(planes, frame.planes);
+                copyBack(topFieldData, topField);
+                copyBack(bottomFieldData, bottomField);
+            }
+            var references = new WideReference[]{frameRef, topRef, bottomRef};
+            for (var r = 0; r < references.length; r++) {
+                if (references[r] != null) {
+                    copyBack(interpolated[r][0], references[r].halfH);
+                    copyBack(interpolated[r][1], references[r].halfV);
+                    copyBack(interpolated[r][2], references[r].halfC);
+                }
+            }
+            for (var s = 0; s < colRef.length; s++) {
+                frame.colRef[s] = copyInto(colRef[s], frame.colRef[s]);
+                frame.colMvX[s] = copyInto(colMvX[s], frame.colMvX[s]);
+                frame.colMvY[s] = copyInto(colMvY[s], frame.colMvY[s]);
+            }
+            if (colField == null) {
+                frame.colField = null;
+            } else if (frame.colField == null || frame.colField.length != colField.length) {
+                frame.colField = colField.clone();
+            } else {
+                System.arraycopy(colField, 0, frame.colField, 0, colField.length);
+            }
+        }
+
+        private static short[][] data(WidePlane[] planes) {
+            if (planes == null) {
+                return null;
+            }
+            var data = new short[planes.length][];
+            for (var c = 0; c < planes.length; c++) {
+                if (planes[c] != null) {
+                    data[c] = planes[c].data.clone();
+                }
+            }
+            return data;
+        }
+
+        private static void copyBack(short[][] data, WidePlane[] planes) {
+            if (data == null) {
+                return;
+            }
+            for (var c = 0; c < data.length; c++) {
+                if (data[c] != null) {
+                    System.arraycopy(data[c], 0, planes[c].data, 0, data[c].length);
+                }
+            }
+        }
+
+        private static short[][] copy(short[][] arrays) {
+            var copy = new short[arrays.length][];
+            for (var i = 0; i < arrays.length; i++) {
+                copy[i] = arrays[i] == null ? null : arrays[i].clone();
+            }
+            return copy;
+        }
+
+        private static byte[][] copy(byte[][] arrays) {
+            var copy = new byte[arrays.length][];
+            for (var i = 0; i < arrays.length; i++) {
+                copy[i] = arrays[i] == null ? null : arrays[i].clone();
+            }
+            return copy;
+        }
+
+        /**
+         * Copies recorded arrays back into the arrays a reference holds now, which an interpolation allocated the same
+         * way, or puts copies of them in place.
+         */
+        private static void copyBack(short[][] saved, short[][] arrays) {
+            for (var i = 0; i < saved.length; i++) {
+                arrays[i] = copyInto(saved[i], arrays[i]);
+            }
+        }
+
+        private static short[] copyInto(short[] saved, short[] array) {
+            if (saved == null) {
+                return null;
+            }
+            if (array == null || array.length != saved.length) {
+                return saved.clone();
+            }
+            System.arraycopy(saved, 0, array, 0, saved.length);
+            return array;
+        }
+
+        private static byte[] copyInto(byte[] saved, byte[] array) {
+            if (saved == null) {
+                return null;
+            }
+            if (array == null || array.length != saved.length) {
+                return saved.clone();
+            }
+            System.arraycopy(saved, 0, array, 0, saved.length);
+            return array;
+        }
+    }
 }

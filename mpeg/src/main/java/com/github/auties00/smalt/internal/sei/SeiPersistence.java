@@ -71,4 +71,13 @@ public final class SeiPersistence<T extends SeiPersistence.Message> {
     public void reset() {
         active = null;
     }
+
+    /**
+     * Makes this tracker hold the persisting message of another, for a decoder that puts a recorded state back.
+     *
+     * @param other the tracker to copy
+     */
+    public void copyFrom(SeiPersistence<T> other) {
+        active = other.active;
+    }
 }

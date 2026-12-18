@@ -526,6 +526,24 @@ public final class MetadataSei {
     }
 
     /**
+     * Makes this collector hold the messages and the time code state of another, for a decoder that puts a recorded
+     * state back.
+     *
+     * @param other the collector to copy
+     */
+    public void copyFrom(MetadataSei other) {
+        hdr10Plus = other.hdr10Plus;
+        activeFormat = other.activeFormat;
+        barData = other.barData;
+        panScan = other.panScan;
+        timeCode = other.timeCode;
+        timecodes = other.timecodes;
+        lastSeconds = other.lastSeconds;
+        lastMinutes = other.lastMinutes;
+        lastHours = other.lastHours;
+    }
+
+    /**
      * Forgets the messages of the next picture, for a picture that is not decoded.
      */
     public void clearPictureMessages() {
@@ -723,6 +741,15 @@ public final class MetadataSei {
         /**
          * Forgets the message in effect.
          */
+        /**
+         * Makes this resolver hold the persisting messages of another, for a decoder that puts a recorded state back.
+         *
+         * @param other the resolver to copy
+         */
+        public void copyFrom(Output other) {
+            panScan.copyFrom(other.panScan);
+        }
+
         public void reset() {
             panScan.reset();
         }

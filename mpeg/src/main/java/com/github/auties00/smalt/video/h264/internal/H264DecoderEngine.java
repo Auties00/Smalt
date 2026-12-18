@@ -25,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -351,6 +352,12 @@ public final class H264DecoderEngine {
      * Frames that can be reused.
      */
     private final List<DecoderFrame> pool = new ArrayList<>();
+
+    /**
+     * The record {@link #hold()} made last, until released: it copies a recorded frame before the engine writes into it
+     * again.
+     */
+    private Hold hold;
 
     /**
      * The sequence parameter set of the frames in the buffer.
@@ -2613,7 +2620,11 @@ public final class H264DecoderEngine {
             retireFinishedJobs();
         }
         if (!pool.isEmpty()) {
-            return pool.removeLast();
+            var frame = pool.removeLast();
+            if (hold != null) {
+                hold.writing(frame);
+            }
+            return frame;
         }
         return newFrame(activeSps);
     }
@@ -4120,5 +4131,490 @@ public final class H264DecoderEngine {
             grayFrame.publishDone();
         }
         return grayFrame;
+    }
+
+    /**
+     * Records the whole state of this engine, so that it can be put back: for an encoder that reconstructs its pictures
+     * through this engine and takes back the pictures it coded since, as a writer does whose finish is interrupted.
+     *
+     * <p>The record copies the fields and the reference marking of every frame at once, and the samples and motion
+     * of a frame only when the engine is about to write into it again: the frame of the pending first field now,
+     * a pooled frame when it is taken for a new picture. Frames allocated later are not part of the state put back.
+     * Until {@link Hold#release()}, or until another record replaces it, the engine keeps recording; it holds no frame
+     * back, so the pictures decoded are the same as without the record.
+     *
+     * <p>Only an engine between packets of a low-delay decode on the calling thread, whose output was read to its end
+     * and which decodes no auxiliary pictures, can be recorded.
+     *
+     * @return the record
+     * @throws IllegalStateException if the engine decodes on several threads or auxiliary pictures, or a picture,
+     * an output or a job is pending
+     */
+    public Hold hold() {
+        if (parallel || auxEngine != null || current != null || lent != null || !outputs.isEmpty()
+                || !outputQueue.isEmpty() || !pendingRelease.isEmpty() || !inFlight.isEmpty() || !failedJobs.isEmpty()
+                || !pendingPartitions.isEmpty()) {
+            throw new IllegalStateException("only an engine between packets of a low-delay decode on the calling "
+                    + "thread, its output read, can be recorded");
+        }
+        var record = new Hold(this);
+        hold = record;
+        return record;
+    }
+
+    /**
+     * The state of an engine, recorded by {@link #hold()}.
+     */
+    public static final class Hold {
+        private final H264DecoderEngine engine;
+
+        /**
+         * The record of every frame the engine held, by frame.
+         */
+        private final IdentityHashMap<DecoderFrame, DecoderFrame.Saved> frames = new IdentityHashMap<>();
+
+        private final List<DecoderFrame> dpb;
+
+        private final List<DecoderFrame> pool;
+
+        private final ByteArrayOutputStream pendingCaptions;
+
+        private final DecoderFrame lastFinished;
+
+        private final DecoderFrame pendingPair;
+
+        private final DecoderFrame current;
+
+        private final DecoderFrame grayFrame;
+
+        private final long auxOpenKey;
+
+        private final long pendingPairKey;
+
+        private final long startSequence;
+
+        private final long lossEvents;
+
+        private final long lossesAtLastPicture;
+
+        private final long submittedJobs;
+
+        private final long finishedJobs;
+
+        private final long sequence;
+
+        private final long pendingPts;
+
+        private final long pendingDuration;
+
+        private final long packetSerial;
+
+        private final long decodeCount;
+
+        private final long damageKey;
+
+        private final long intactKey;
+
+        private final boolean auxOpenSeen;
+
+        private final boolean auxOpenIdr;
+
+        private final boolean pendingPairReference;
+
+        private final boolean lastPictureField;
+
+        private final boolean lastPictureReference;
+
+        private final boolean pairingSuspect;
+
+        private final boolean started;
+
+        private final boolean startPending;
+
+        private final boolean joinedMidSequence;
+
+        private final boolean prevRefFrameNumValid;
+
+        private final boolean prevMmco5;
+
+        private final boolean lastPictureValid;
+
+        private final boolean secondField;
+
+        private final boolean currentMbaff;
+
+        private final boolean anyDroppedPartition;
+
+        private final boolean recoveryPointPending;
+
+        private final boolean pendingTransfer;
+
+        private final boolean lowDelay;
+
+        private final boolean packetIncomplete;
+
+        private final int dpbSize;
+
+        private final int lastPictureFrameNum;
+
+        private final int startPoc;
+
+        private final int prevRefFrameNum;
+
+        private final int prevPocMsb;
+
+        private final int prevPocLsb;
+
+        private final int prevFrameNumOffset;
+
+        private final int prevFrameNum;
+
+        private final int currentPocMsb;
+
+        private final int currentFrameNumOffset;
+
+        private final int maxLongTermFrameIdx;
+
+        private final int currentStructure;
+
+        private final int currentPoc;
+
+        private final int nextId;
+
+        private final int heldType;
+
+        private final int heldSize;
+
+        private final int heldRefIdc;
+
+        private final int nextSliceNum;
+
+        private final int firstSliceNum;
+
+        private final int pendingTimingSize;
+
+        private final int preferredTransfer;
+
+        private final int grainPocOffset;
+
+        private final int grainPocOffsetAtFrameStart;
+
+        private final int foundStructure;
+
+        private final H264Sps activeSps;
+
+        private final H264SliceHeader header;
+
+        private final H264SliceHeader pictureHeader;
+
+        private final H264Pps lastSlicePps;
+
+        private final PictureJob currentJob;
+
+        private final MasteringDisplay masteringDisplay;
+
+        private final ContentLightLevel contentLightLevel;
+
+        private final FilmGrainParameters pendingFilmGrain;
+
+        private final DisplaySei.FramePackingMessage pendingFramePacking;
+
+        private final DisplaySei.OrientationMessage pendingOrientation;
+
+        private final MediaException packetError;
+
+        private final byte[] pendingTiming;
+
+        private final H264Sps[] spsTable;
+
+        private final byte[][] ppsRaw;
+
+        private final H264SpsExtension[] spsExtensions;
+
+        private final H264Pps[] ppsTable;
+
+        private final byte[][] ppsSource;
+
+        private final H264Sps[] auxiliarySps;
+
+        private final Object[][] auxiliaryBase;
+
+        private final long[][] droppedPartitions;
+
+        private final H264SliceHeader lastPicture = new H264SliceHeader();
+
+        private final H264SliceHeader headerContent = new H264SliceHeader();
+
+        private final H264SliceHeader pictureHeaderContent = new H264SliceHeader();
+
+        private final ViewingSei pendingViewing = new ViewingSei();
+
+        private final MetadataSei pendingMetadata = new MetadataSei();
+
+        private final SeiPersistence<FilmGrainParameters> grainPersistence = new SeiPersistence<>();
+
+        private final SeiPersistence<DisplaySei.FramePackingMessage> packingPersistence = new SeiPersistence<>();
+
+        private final SeiPersistence<DisplaySei.OrientationMessage> orientationPersistence = new SeiPersistence<>();
+
+        private final ViewingSei.Output viewingOutput = new ViewingSei.Output();
+
+        private final MetadataSei.Output metadataOutput = new MetadataSei.Output();
+
+        private Hold(H264DecoderEngine engine) {
+            this.engine = engine;
+            this.dpb = new ArrayList<>(engine.dpb);
+            this.pool = new ArrayList<>(engine.pool);
+            for (var frame : dpb) {
+                record(frame);
+            }
+            for (var frame : pool) {
+                record(frame);
+            }
+            record(engine.lastFinished);
+            record(engine.grayFrame);
+            if (engine.pendingPair != null) {
+                // its second field is decoded into it
+                record(engine.pendingPair).saveSamples();
+            }
+            this.pendingCaptions = new ByteArrayOutputStream();
+            pendingCaptions.writeBytes(engine.pendingCaptions.toByteArray());
+            this.lastFinished = engine.lastFinished;
+            this.pendingPair = engine.pendingPair;
+            this.current = engine.current;
+            this.grayFrame = engine.grayFrame;
+            this.auxOpenKey = engine.auxOpenKey;
+            this.pendingPairKey = engine.pendingPairKey;
+            this.startSequence = engine.startSequence;
+            this.lossEvents = engine.lossEvents;
+            this.lossesAtLastPicture = engine.lossesAtLastPicture;
+            this.submittedJobs = engine.submittedJobs;
+            this.finishedJobs = engine.finishedJobs;
+            this.sequence = engine.sequence;
+            this.pendingPts = engine.pendingPts;
+            this.pendingDuration = engine.pendingDuration;
+            this.packetSerial = engine.packetSerial;
+            this.decodeCount = engine.decodeCount;
+            this.damageKey = engine.damageKey;
+            this.intactKey = engine.intactKey;
+            this.auxOpenSeen = engine.auxOpenSeen;
+            this.auxOpenIdr = engine.auxOpenIdr;
+            this.pendingPairReference = engine.pendingPairReference;
+            this.lastPictureField = engine.lastPictureField;
+            this.lastPictureReference = engine.lastPictureReference;
+            this.pairingSuspect = engine.pairingSuspect;
+            this.started = engine.started;
+            this.startPending = engine.startPending;
+            this.joinedMidSequence = engine.joinedMidSequence;
+            this.prevRefFrameNumValid = engine.prevRefFrameNumValid;
+            this.prevMmco5 = engine.prevMmco5;
+            this.lastPictureValid = engine.lastPictureValid;
+            this.secondField = engine.secondField;
+            this.currentMbaff = engine.currentMbaff;
+            this.anyDroppedPartition = engine.anyDroppedPartition;
+            this.recoveryPointPending = engine.recoveryPointPending;
+            this.pendingTransfer = engine.pendingTransfer;
+            this.lowDelay = engine.lowDelay;
+            this.packetIncomplete = engine.packetIncomplete;
+            this.dpbSize = engine.dpbSize;
+            this.lastPictureFrameNum = engine.lastPictureFrameNum;
+            this.startPoc = engine.startPoc;
+            this.prevRefFrameNum = engine.prevRefFrameNum;
+            this.prevPocMsb = engine.prevPocMsb;
+            this.prevPocLsb = engine.prevPocLsb;
+            this.prevFrameNumOffset = engine.prevFrameNumOffset;
+            this.prevFrameNum = engine.prevFrameNum;
+            this.currentPocMsb = engine.currentPocMsb;
+            this.currentFrameNumOffset = engine.currentFrameNumOffset;
+            this.maxLongTermFrameIdx = engine.maxLongTermFrameIdx;
+            this.currentStructure = engine.currentStructure;
+            this.currentPoc = engine.currentPoc;
+            this.nextId = engine.nextId;
+            this.heldType = engine.heldType;
+            this.heldSize = engine.heldSize;
+            this.heldRefIdc = engine.heldRefIdc;
+            this.nextSliceNum = engine.nextSliceNum;
+            this.firstSliceNum = engine.firstSliceNum;
+            this.pendingTimingSize = engine.pendingTimingSize;
+            this.preferredTransfer = engine.preferredTransfer;
+            this.grainPocOffset = engine.grainPocOffset;
+            this.grainPocOffsetAtFrameStart = engine.grainPocOffsetAtFrameStart;
+            this.foundStructure = engine.foundStructure;
+            this.activeSps = engine.activeSps;
+            this.header = engine.header;
+            this.pictureHeader = engine.pictureHeader;
+            this.lastSlicePps = engine.lastSlicePps;
+            this.currentJob = engine.currentJob;
+            this.masteringDisplay = engine.masteringDisplay;
+            this.contentLightLevel = engine.contentLightLevel;
+            this.pendingFilmGrain = engine.pendingFilmGrain;
+            this.pendingFramePacking = engine.pendingFramePacking;
+            this.pendingOrientation = engine.pendingOrientation;
+            this.packetError = engine.packetError;
+            this.pendingTiming = engine.pendingTiming.clone();
+            this.spsTable = engine.spsTable.clone();
+            this.ppsRaw = engine.ppsRaw.clone();
+            this.spsExtensions = engine.spsExtensions.clone();
+            this.ppsTable = engine.ppsTable.clone();
+            this.ppsSource = engine.ppsSource.clone();
+            this.auxiliarySps = engine.auxiliarySps.clone();
+            this.auxiliaryBase = engine.auxiliaryBase.clone();
+            this.droppedPartitions = engine.droppedPartitions.clone();
+            this.lastPicture.copyFrom(engine.lastPicture);
+            this.headerContent.copyFrom(engine.header);
+            this.pictureHeaderContent.copyFrom(engine.pictureHeader);
+            this.pendingViewing.copyFrom(engine.pendingViewing);
+            this.pendingMetadata.copyFrom(engine.pendingMetadata);
+            this.grainPersistence.copyFrom(engine.grainPersistence);
+            this.packingPersistence.copyFrom(engine.packingPersistence);
+            this.orientationPersistence.copyFrom(engine.orientationPersistence);
+            this.viewingOutput.copyFrom(engine.viewingOutput);
+            this.metadataOutput.copyFrom(engine.metadataOutput);
+        }
+
+        /**
+         * Records the fields of a frame, once.
+         *
+         * @param frame the frame, or {@code null}
+         * @return the record, or {@code null} for no frame
+         */
+        private DecoderFrame.Saved record(DecoderFrame frame) {
+            if (frame == null) {
+                return null;
+            }
+            return frames.computeIfAbsent(frame, DecoderFrame.Saved::new);
+        }
+
+        /**
+         * Copies the samples of a recorded frame the engine is about to write into, unless done already.
+         *
+         * @param frame the frame taken for a new picture
+         */
+        private void writing(DecoderFrame frame) {
+            var saved = frames.get(frame);
+            if (saved != null) {
+                saved.saveSamples();
+            }
+        }
+
+        /**
+         * Puts the engine back in the recorded state; may run more than once, and the engine keeps recording after it.
+         */
+        public void restore() {
+            engine.dpb.clear();
+            engine.dpb.addAll(dpb);
+            engine.pool.clear();
+            engine.pool.addAll(pool);
+            engine.outputs.clear();
+            engine.outputQueue.clear();
+            engine.pendingRelease.clear();
+            engine.lent = null;
+            for (var saved : frames.values()) {
+                saved.restore();
+            }
+            engine.pendingCaptions.reset();
+            engine.pendingCaptions.writeBytes(pendingCaptions.toByteArray());
+            engine.lastFinished = lastFinished;
+            engine.pendingPair = pendingPair;
+            engine.current = current;
+            engine.grayFrame = grayFrame;
+            engine.auxOpenKey = auxOpenKey;
+            engine.pendingPairKey = pendingPairKey;
+            engine.startSequence = startSequence;
+            engine.lossEvents = lossEvents;
+            engine.lossesAtLastPicture = lossesAtLastPicture;
+            engine.submittedJobs = submittedJobs;
+            engine.finishedJobs = finishedJobs;
+            engine.sequence = sequence;
+            engine.pendingPts = pendingPts;
+            engine.pendingDuration = pendingDuration;
+            engine.packetSerial = packetSerial;
+            engine.decodeCount = decodeCount;
+            engine.damageKey = damageKey;
+            engine.intactKey = intactKey;
+            engine.auxOpenSeen = auxOpenSeen;
+            engine.auxOpenIdr = auxOpenIdr;
+            engine.pendingPairReference = pendingPairReference;
+            engine.lastPictureField = lastPictureField;
+            engine.lastPictureReference = lastPictureReference;
+            engine.pairingSuspect = pairingSuspect;
+            engine.started = started;
+            engine.startPending = startPending;
+            engine.joinedMidSequence = joinedMidSequence;
+            engine.prevRefFrameNumValid = prevRefFrameNumValid;
+            engine.prevMmco5 = prevMmco5;
+            engine.lastPictureValid = lastPictureValid;
+            engine.secondField = secondField;
+            engine.currentMbaff = currentMbaff;
+            engine.anyDroppedPartition = anyDroppedPartition;
+            engine.recoveryPointPending = recoveryPointPending;
+            engine.pendingTransfer = pendingTransfer;
+            engine.lowDelay = lowDelay;
+            engine.packetIncomplete = packetIncomplete;
+            engine.dpbSize = dpbSize;
+            engine.lastPictureFrameNum = lastPictureFrameNum;
+            engine.startPoc = startPoc;
+            engine.prevRefFrameNum = prevRefFrameNum;
+            engine.prevPocMsb = prevPocMsb;
+            engine.prevPocLsb = prevPocLsb;
+            engine.prevFrameNumOffset = prevFrameNumOffset;
+            engine.prevFrameNum = prevFrameNum;
+            engine.currentPocMsb = currentPocMsb;
+            engine.currentFrameNumOffset = currentFrameNumOffset;
+            engine.maxLongTermFrameIdx = maxLongTermFrameIdx;
+            engine.currentStructure = currentStructure;
+            engine.currentPoc = currentPoc;
+            engine.nextId = nextId;
+            engine.heldType = heldType;
+            engine.heldSize = heldSize;
+            engine.heldRefIdc = heldRefIdc;
+            engine.nextSliceNum = nextSliceNum;
+            engine.firstSliceNum = firstSliceNum;
+            engine.pendingTimingSize = pendingTimingSize;
+            engine.preferredTransfer = preferredTransfer;
+            engine.grainPocOffset = grainPocOffset;
+            engine.grainPocOffsetAtFrameStart = grainPocOffsetAtFrameStart;
+            engine.foundStructure = foundStructure;
+            engine.activeSps = activeSps;
+            engine.header = header;
+            engine.pictureHeader = pictureHeader;
+            engine.lastSlicePps = lastSlicePps;
+            engine.currentJob = currentJob;
+            engine.masteringDisplay = masteringDisplay;
+            engine.contentLightLevel = contentLightLevel;
+            engine.pendingFilmGrain = pendingFilmGrain;
+            engine.pendingFramePacking = pendingFramePacking;
+            engine.pendingOrientation = pendingOrientation;
+            engine.packetError = packetError;
+            engine.pendingTiming = pendingTiming.clone();
+            System.arraycopy(spsTable, 0, engine.spsTable, 0, spsTable.length);
+            System.arraycopy(ppsRaw, 0, engine.ppsRaw, 0, ppsRaw.length);
+            System.arraycopy(spsExtensions, 0, engine.spsExtensions, 0, spsExtensions.length);
+            System.arraycopy(ppsTable, 0, engine.ppsTable, 0, ppsTable.length);
+            System.arraycopy(ppsSource, 0, engine.ppsSource, 0, ppsSource.length);
+            System.arraycopy(auxiliarySps, 0, engine.auxiliarySps, 0, auxiliarySps.length);
+            System.arraycopy(auxiliaryBase, 0, engine.auxiliaryBase, 0, auxiliaryBase.length);
+            System.arraycopy(droppedPartitions, 0, engine.droppedPartitions, 0, droppedPartitions.length);
+            engine.lastPicture.copyFrom(this.lastPicture);
+            engine.header.copyFrom(this.headerContent);
+            engine.pictureHeader.copyFrom(this.pictureHeaderContent);
+            engine.pendingViewing.copyFrom(this.pendingViewing);
+            engine.pendingMetadata.copyFrom(this.pendingMetadata);
+            engine.grainPersistence.copyFrom(this.grainPersistence);
+            engine.packingPersistence.copyFrom(this.packingPersistence);
+            engine.orientationPersistence.copyFrom(this.orientationPersistence);
+            engine.viewingOutput.copyFrom(this.viewingOutput);
+            engine.metadataOutput.copyFrom(this.metadataOutput);
+            engine.hold = this;
+        }
+
+        /**
+         * Ends the recording: the engine stops copying the frames it reuses.
+         */
+        public void release() {
+            if (engine.hold == this) {
+                engine.hold = null;
+            }
+        }
     }
 }

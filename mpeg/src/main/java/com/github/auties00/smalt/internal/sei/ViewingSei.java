@@ -194,6 +194,23 @@ public final class ViewingSei {
     }
 
     /**
+     * Makes this collector hold the messages of another, for a decoder that puts a recorded state back.
+     *
+     * @param other the collector to copy
+     */
+    public void copyFrom(ViewingSei other) {
+        ambientViewing = other.ambientViewing;
+        ambientPending = other.ambientPending;
+        contentColorVolume = other.contentColorVolume;
+        sampleAspectRatio = other.sampleAspectRatio;
+        equirectangular = other.equirectangular;
+        cubemap = other.cubemap;
+        sphereRotation = other.sphereRotation;
+        regionWisePacking = other.regionWisePacking;
+        viewports = other.viewports;
+    }
+
+    /**
      * Forgets the messages that apply only to the next picture, for a picture that is not decoded; the ambient
      * viewing environment stays in effect.
      */
@@ -333,6 +350,21 @@ public final class ViewingSei {
         /**
          * Forgets every message in effect.
          */
+        /**
+         * Makes this resolver hold the persisting messages of another, for a decoder that puts a recorded state back.
+         *
+         * @param other the resolver to copy
+         */
+        public void copyFrom(Output other) {
+            volume.copyFrom(other.volume);
+            aspect.copyFrom(other.aspect);
+            equirectangular.copyFrom(other.equirectangular);
+            cubemap.copyFrom(other.cubemap);
+            rotation.copyFrom(other.rotation);
+            region.copyFrom(other.region);
+            viewport.copyFrom(other.viewport);
+        }
+
         public void reset() {
             volume.reset();
             aspect.reset();

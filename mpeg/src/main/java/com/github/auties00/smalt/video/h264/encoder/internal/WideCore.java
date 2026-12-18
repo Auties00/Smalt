@@ -3,6 +3,7 @@ package com.github.auties00.smalt.video.h264.encoder.internal;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.codec.SavedElements;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -21,6 +22,7 @@ import com.github.auties00.smalt.video.h264.internal.H264Nal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -136,6 +138,49 @@ public final class WideCore implements EncoderEngine {
         Entry(WideFrame source, LookaheadFrame costs) {
             this.source = source;
             this.costs = costs;
+        }
+
+        /**
+         * Records what planning and coding change of this entry, for a whole-state checkpoint; the source picture
+         * changes only when the entry is filled again.
+         *
+         * @return puts the entry back; may run more than once
+         */
+        Runnable undo() {
+            var pts = this.pts;
+            var duration = this.duration;
+            var seconds = this.seconds;
+            var sei = this.sei;
+            var idr = this.idr;
+            var inter = this.inter;
+            var intraSum = this.intraSum;
+            var bestSum = this.bestSum;
+            var displayIndex = this.displayIndex;
+            var sinceIdr = this.sinceIdr;
+            var bidirectional = this.bidirectional;
+            var bCount = this.bCount;
+            var groupBest = this.groupBest;
+            var groupSeconds = this.groupSeconds;
+            var costs = this.costs == null ? null : this.costs.undo();
+            return () -> {
+                this.pts = pts;
+                this.duration = duration;
+                this.seconds = seconds;
+                this.sei = sei;
+                this.idr = idr;
+                this.inter = inter;
+                this.intraSum = intraSum;
+                this.bestSum = bestSum;
+                this.displayIndex = displayIndex;
+                this.sinceIdr = sinceIdr;
+                this.bidirectional = bidirectional;
+                this.bCount = bCount;
+                this.groupBest = groupBest;
+                this.groupSeconds = groupSeconds;
+                if (costs != null) {
+                    costs.run();
+                }
+            };
         }
     }
 
@@ -473,6 +518,12 @@ public final class WideCore implements EncoderEngine {
      * What the frame being encoded changes before it is complete.
      */
     private final Checkpoint checkpoint;
+
+    /**
+     * The record of the frames a whole-state checkpoint made, until released: a recorded frame is copied before the
+     * encoder writes into it again.
+     */
+    private FrameHold held;
 
     /**
      * Whether the picture being coded can no longer be taken back, because the decoder took a part of it: its second
@@ -1158,6 +1209,11 @@ public final class WideCore implements EncoderEngine {
             buildPlan();
         }
         var entry = plan.removeFirst();
+        if (held != null) {
+            // the coder reconstructs into one, the decoded picture is copied into the other
+            held.writing(recon);
+            held.writing(lastDecoded);
+        }
         head = entry;
         committed = false;
         source = entry.source;
@@ -2361,7 +2417,14 @@ public final class WideCore implements EncoderEngine {
      * @return the frame
      */
     private WideFrame takeFrame() {
-        return pool.isEmpty() ? new WideFrame(settings) : pool.removeLast();
+        if (pool.isEmpty()) {
+            return new WideFrame(settings);
+        }
+        var frame = pool.removeLast();
+        if (held != null) {
+            held.writing(frame);
+        }
+        return frame;
     }
 
     /**
@@ -2388,6 +2451,207 @@ public final class WideCore implements EncoderEngine {
         references.addFirst(frame);
         if (temporalLayers > 1) {
             layerLatest[temporalLayer] = frame;
+        }
+    }
+
+    /**
+     * Records the whole state for a writer that takes a finish back: the restore may run more than once, and the record
+     * lasts until it is released. Besides what the per-call checkpoint holds it covers what a coded picture changes once
+     * nothing can stop it: the decoder the pictures are reconstructed with ({@link H264DecoderEngine#hold()}), the
+     * reference and pooled frames, the planning of the held entries, the counters and the statistics.
+     *
+     * <p>A frame's samples are copied only when the encoder takes the frame to write into it again; it holds no frame
+     * back, so the pictures coded are the same as without the record. A finish takes no key frame request and no target
+     * bitrate, and analyzes no picture, so the analysis and the look-ahead measurements are not here.
+     *
+     * @return the checkpoint
+     */
+    public EncoderCheckpoints.Checkpoint checkpoint() {
+        if (closed) {
+            throw new IllegalStateException("encoder is closed");
+        }
+        var call = new Checkpoint();
+        call.save();
+        var decoded = decoder.hold();
+        var frames = new FrameHold();
+        for (var frame : this.references) {
+            frames.record(frame);
+        }
+        for (var frame : this.pool) {
+            frames.record(frame);
+        }
+        for (var frame : this.layerLatest) {
+            frames.record(frame);
+        }
+        frames.record(lastDecoded);
+        frames.record(recon);
+        held = frames;
+        var references = new ArrayList<>(this.references);
+        var pool = new ArrayList<>(this.pool);
+        var layerLatest = this.layerLatest.clone();
+        var entries = new ArrayList<Runnable>(queue.size() + plan.size());
+        for (var entry : queue) {
+            entries.add(entry.undo());
+        }
+        for (var entry : plan) {
+            entries.add(entry.undo());
+        }
+        var treeActive = this.treeActive;
+        var anchorQp = this.anchorQp;
+        var groupBits = this.groupBits;
+        var groupQp = this.groupQp;
+        var groupComplexity = this.groupComplexity;
+        var groupSeconds = this.groupSeconds;
+        var lastDisplayIndex = this.lastDisplayIndex;
+        var aqPlane = this.aqPlane;
+        var aqCount = this.aqCount;
+        var firstFieldBits = this.firstFieldBits;
+        var pairQp = this.pairQp;
+        var refreshColumn = this.refreshColumn;
+        var temporalLayer = this.temporalLayer;
+        var lastTemporalLayer = this.lastTemporalLayer;
+        var frameCount = this.frameCount;
+        var keyframeCount = this.keyframeCount;
+        var byteCount = this.byteCount;
+        var lastQp = this.lastQp;
+        var frameNum = this.frameNum;
+        var idrPicId = this.idrPicId;
+        var parametersFed = this.parametersFed;
+        var codedQp = this.codedQp;
+        var currentTopPoc = this.currentTopPoc;
+        var currentBottomPoc = this.currentBottomPoc;
+        var ptsRing = this.ptsRing == null ? null : this.ptsRing.clone();
+        var treeOffsets = this.treeOffsets == null ? null : this.treeOffsets.clone();
+        var treeCuts = this.treeCuts == null ? null : this.treeCuts.clone();
+        var aqActivity = this.aqActivity == null ? null : this.aqActivity.clone();
+        var aqBrightness = this.aqBrightness == null ? null : this.aqBrightness.clone();
+        var aqOffsets = this.aqOffsets == null ? null : this.aqOffsets.clone();
+        var aqSteps = new int[this.aqSteps.length][];
+        for (var c = 0; c < aqSteps.length; c++) {
+            aqSteps[c] = this.aqSteps[c] == null ? null : this.aqSteps[c].clone();
+        }
+        var typeCounts = writer.typeCounts.clone();
+        var zeroedQuadrants = coder.zeroedQuadrants.clone();
+        var zeroWords = this.zeroWords.undo();
+        return new EncoderCheckpoints.Checkpoint() {
+            @Override
+            public void restore() {
+                call.restore();
+                for (var entry : entries) {
+                    entry.run();
+                }
+                WideCore.this.references.clear();
+                WideCore.this.references.addAll(references);
+                WideCore.this.pool.clear();
+                WideCore.this.pool.addAll(pool);
+                System.arraycopy(layerLatest, 0, WideCore.this.layerLatest, 0, layerLatest.length);
+                building = null;
+                source = null;
+                sei = null;
+                committed = false;
+                frames.restore();
+                held = frames;
+                decoded.restore();
+                nal.clear();
+                WideCore.this.treeActive = treeActive;
+                WideCore.this.anchorQp = anchorQp;
+                WideCore.this.groupBits = groupBits;
+                WideCore.this.groupQp = groupQp;
+                WideCore.this.groupComplexity = groupComplexity;
+                WideCore.this.groupSeconds = groupSeconds;
+                WideCore.this.lastDisplayIndex = lastDisplayIndex;
+                WideCore.this.aqPlane = aqPlane;
+                WideCore.this.aqCount = aqCount;
+                WideCore.this.firstFieldBits = firstFieldBits;
+                WideCore.this.pairQp = pairQp;
+                WideCore.this.refreshColumn = refreshColumn;
+                WideCore.this.temporalLayer = temporalLayer;
+                WideCore.this.lastTemporalLayer = lastTemporalLayer;
+                WideCore.this.frameCount = frameCount;
+                WideCore.this.keyframeCount = keyframeCount;
+                WideCore.this.byteCount = byteCount;
+                WideCore.this.lastQp = lastQp;
+                WideCore.this.frameNum = frameNum;
+                WideCore.this.idrPicId = idrPicId;
+                WideCore.this.parametersFed = parametersFed;
+                WideCore.this.codedQp = codedQp;
+                WideCore.this.currentTopPoc = currentTopPoc;
+                WideCore.this.currentBottomPoc = currentBottomPoc;
+                if (ptsRing != null) {
+                    System.arraycopy(ptsRing, 0, WideCore.this.ptsRing, 0, ptsRing.length);
+                }
+                if (treeOffsets != null) {
+                    System.arraycopy(treeOffsets, 0, WideCore.this.treeOffsets, 0, treeOffsets.length);
+                }
+                if (treeCuts != null) {
+                    System.arraycopy(treeCuts, 0, WideCore.this.treeCuts, 0, treeCuts.length);
+                }
+                if (aqActivity != null) {
+                    System.arraycopy(aqActivity, 0, WideCore.this.aqActivity, 0, aqActivity.length);
+                }
+                if (aqBrightness != null) {
+                    System.arraycopy(aqBrightness, 0, WideCore.this.aqBrightness, 0, aqBrightness.length);
+                }
+                if (aqOffsets != null) {
+                    System.arraycopy(aqOffsets, 0, WideCore.this.aqOffsets, 0, aqOffsets.length);
+                }
+                for (var c = 0; c < aqSteps.length; c++) {
+                    if (aqSteps[c] != null) {
+                        System.arraycopy(aqSteps[c], 0, WideCore.this.aqSteps[c], 0, aqSteps[c].length);
+                    }
+                }
+                System.arraycopy(typeCounts, 0, writer.typeCounts, 0, typeCounts.length);
+                System.arraycopy(zeroedQuadrants, 0, coder.zeroedQuadrants, 0, zeroedQuadrants.length);
+                zeroWords.run();
+            }
+
+            @Override
+            public void release() {
+                decoded.release();
+                if (held == frames) {
+                    held = null;
+                }
+            }
+        };
+    }
+
+    /**
+     * The frames a whole-state checkpoint recorded: their fields at once, their samples when the encoder takes one to
+     * write into it again.
+     */
+    private static final class FrameHold {
+        private final IdentityHashMap<WideFrame, WideFrame.Saved> frames = new IdentityHashMap<>();
+
+        /**
+         * Records the fields of a frame, once.
+         *
+         * @param frame the frame, or {@code null}
+         */
+        void record(WideFrame frame) {
+            if (frame != null) {
+                frames.computeIfAbsent(frame, WideFrame.Saved::new);
+            }
+        }
+
+        /**
+         * Copies the samples of a recorded frame the encoder is about to write into, unless done already.
+         *
+         * @param frame the frame
+         */
+        void writing(WideFrame frame) {
+            var saved = frames.get(frame);
+            if (saved != null) {
+                saved.saveSamples();
+            }
+        }
+
+        /**
+         * Puts every recorded frame back.
+         */
+        void restore() {
+            for (var saved : frames.values()) {
+                saved.restore();
+            }
         }
     }
 
