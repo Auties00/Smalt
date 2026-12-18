@@ -67,4 +67,22 @@ final class SbrColumns {
         var i = im[index];
         return r * r + i * i;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var re = this.re == null ? null : this.re.clone();
+        var im = this.im == null ? null : this.im.clone();
+        return () -> {
+            if (re != null) {
+                System.arraycopy(re, 0, this.re, 0, re.length);
+            }
+            if (im != null) {
+                System.arraycopy(im, 0, this.im, 0, im.length);
+            }
+        };
+    }
 }

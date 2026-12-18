@@ -293,4 +293,24 @@ public final class EncoderMetadata {
             writer.write(value & 0xFF, 8);
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var lfe = this.lfe == null ? null : this.lfe.clone();
+        var lightGain = this.lightGain;
+        var heavyGain = this.heavyGain;
+        var frames = this.frames;
+        return () -> {
+            if (lfe != null) {
+                System.arraycopy(lfe, 0, this.lfe, 0, lfe.length);
+            }
+            this.lightGain = lightGain;
+            this.heavyGain = heavyGain;
+            this.frames = frames;
+        };
+    }
 }

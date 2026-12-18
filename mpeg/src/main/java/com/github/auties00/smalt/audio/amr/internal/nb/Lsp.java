@@ -111,4 +111,38 @@ final class Lsp {
         }
         return anapOffset;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var lspOld = this.lspOld == null ? null : this.lspOld.clone();
+        var lspOldQ = this.lspOldQ == null ? null : this.lspOldQ.clone();
+        var qSt = this.qSt == null ? null : this.qSt.undo();
+        var lspNewQ = this.lspNewQ == null ? null : this.lspNewQ.clone();
+        var lspMid = this.lspMid == null ? null : this.lspMid.clone();
+        var lspMidQ = this.lspMidQ == null ? null : this.lspMidQ.clone();
+        return () -> {
+            if (lspOld != null) {
+                System.arraycopy(lspOld, 0, this.lspOld, 0, lspOld.length);
+            }
+            if (lspOldQ != null) {
+                System.arraycopy(lspOldQ, 0, this.lspOldQ, 0, lspOldQ.length);
+            }
+            if (qSt != null) {
+                qSt.run();
+            }
+            if (lspNewQ != null) {
+                System.arraycopy(lspNewQ, 0, this.lspNewQ, 0, lspNewQ.length);
+            }
+            if (lspMid != null) {
+                System.arraycopy(lspMid, 0, this.lspMid, 0, lspMid.length);
+            }
+            if (lspMidQ != null) {
+                System.arraycopy(lspMidQ, 0, this.lspMidQ, 0, lspMidQ.length);
+            }
+        };
+    }
 }

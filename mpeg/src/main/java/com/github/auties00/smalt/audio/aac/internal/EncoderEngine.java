@@ -1386,4 +1386,134 @@ public final class EncoderEngine {
         }
         return -1;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var bitrate = this.bitrate;
+        var codingBitrate = this.codingBitrate;
+        var rateOrigin = this.rateOrigin;
+        var noiseFilling = this.noiseFilling;
+        var independent = this.independent;
+        var coded = new Runnable[this.coded.length];
+        for (var i = 0; i < coded.length; i++) {
+            coded[i] = this.coded[i] == null ? () -> { } : this.coded[i].undo();
+        }
+        var inputChannel = this.inputChannel == null ? null : this.inputChannel.clone();
+        var lfe = this.lfe == null ? null : this.lfe.clone();
+        var elementTypes = this.elementTypes == null ? null : this.elementTypes.clone();
+        var elementTags = this.elementTags == null ? null : this.elementTags.clone();
+        var buffers = this.buffers == null ? null : new float[this.buffers.length][];
+        if (buffers != null) {
+            for (var i = 0; i < buffers.length; i++) {
+                buffers[i] = this.buffers[i].clone();
+            }
+        }
+        var filled = this.filled;
+        var frames = this.frames;
+        var attacks = this.attacks == null ? null : this.attacks.clone();
+        var attackIndexes = this.attackIndexes == null ? null : this.attackIndexes.clone();
+        var attackEnergies = this.attackEnergies == null ? null : this.attackEnergies.clone();
+        var nextAttacks = this.nextAttacks == null ? null : this.nextAttacks.clone();
+        var nextIndexes = this.nextIndexes == null ? null : this.nextIndexes.clone();
+        var nextEnergies = this.nextEnergies == null ? null : this.nextEnergies.clone();
+        var previousSequences = this.previousSequences == null ? null : this.previousSequences.clone();
+        var msUsed = this.msUsed == null ? null : new boolean[this.msUsed.length][];
+        if (msUsed != null) {
+            for (var i = 0; i < msUsed.length; i++) {
+                msUsed[i] = this.msUsed[i].clone();
+            }
+        }
+        var msModes = this.msModes == null ? null : this.msModes.clone();
+        var reservoir = this.reservoir;
+        var reservoirSize = this.reservoirSize;
+        var peMin = this.peMin;
+        var peMax = this.peMax;
+        var vbrParameter = this.vbrParameter;
+        var lastParameter = this.lastParameter;
+        var intensityStereo = this.intensityStereo;
+        var metadataBits = this.metadataBits;
+        // the payloads are the caller's and are not changed: the slots are kept by reference
+        var extensions = this.extensions.clone();
+        var extensionBits = this.extensionBits == null ? null : this.extensionBits.clone();
+        var metadata = this.metadata;
+        var metadataUndo = metadata == null ? null : metadata.undo();
+        return () -> {
+            this.bitrate = bitrate;
+            this.codingBitrate = codingBitrate;
+            this.rateOrigin = rateOrigin;
+            this.noiseFilling = noiseFilling;
+            this.independent = independent;
+            for (var undo : coded) {
+                undo.run();
+            }
+            if (inputChannel != null) {
+                System.arraycopy(inputChannel, 0, this.inputChannel, 0, inputChannel.length);
+            }
+            if (lfe != null) {
+                System.arraycopy(lfe, 0, this.lfe, 0, lfe.length);
+            }
+            if (elementTypes != null) {
+                System.arraycopy(elementTypes, 0, this.elementTypes, 0, elementTypes.length);
+            }
+            if (elementTags != null) {
+                System.arraycopy(elementTags, 0, this.elementTags, 0, elementTags.length);
+            }
+            if (buffers != null) {
+                for (var i = 0; i < buffers.length; i++) {
+                    System.arraycopy(buffers[i], 0, this.buffers[i], 0, buffers[i].length);
+                }
+            }
+            this.filled = filled;
+            this.frames = frames;
+            if (attacks != null) {
+                System.arraycopy(attacks, 0, this.attacks, 0, attacks.length);
+            }
+            if (attackIndexes != null) {
+                System.arraycopy(attackIndexes, 0, this.attackIndexes, 0, attackIndexes.length);
+            }
+            if (attackEnergies != null) {
+                System.arraycopy(attackEnergies, 0, this.attackEnergies, 0, attackEnergies.length);
+            }
+            if (nextAttacks != null) {
+                System.arraycopy(nextAttacks, 0, this.nextAttacks, 0, nextAttacks.length);
+            }
+            if (nextIndexes != null) {
+                System.arraycopy(nextIndexes, 0, this.nextIndexes, 0, nextIndexes.length);
+            }
+            if (nextEnergies != null) {
+                System.arraycopy(nextEnergies, 0, this.nextEnergies, 0, nextEnergies.length);
+            }
+            if (previousSequences != null) {
+                System.arraycopy(previousSequences, 0, this.previousSequences, 0, previousSequences.length);
+            }
+            if (msUsed != null) {
+                for (var i = 0; i < msUsed.length; i++) {
+                    System.arraycopy(msUsed[i], 0, this.msUsed[i], 0, msUsed[i].length);
+                }
+            }
+            if (msModes != null) {
+                System.arraycopy(msModes, 0, this.msModes, 0, msModes.length);
+            }
+            this.reservoir = reservoir;
+            this.reservoirSize = reservoirSize;
+            this.peMin = peMin;
+            this.peMax = peMax;
+            this.vbrParameter = vbrParameter;
+            this.lastParameter = lastParameter;
+            this.intensityStereo = intensityStereo;
+            this.metadataBits = metadataBits;
+            System.arraycopy(extensions, 0, this.extensions, 0, extensions.length);
+            if (extensionBits != null) {
+                System.arraycopy(extensionBits, 0, this.extensionBits, 0, extensionBits.length);
+            }
+            this.metadata = metadata;
+            if (metadataUndo != null) {
+                metadataUndo.run();
+            }
+        };
+    }
 }

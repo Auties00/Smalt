@@ -569,4 +569,36 @@ final class ClosedLoopPitch {
         }
         return gain;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var work = this.work == null ? null : this.work.clone();
+        var t0PrevSubframe = this.t0PrevSubframe;
+        var corrV = this.corrV == null ? null : this.corrV.clone();
+        var excf = this.excf == null ? null : this.excf.clone();
+        var scaledExcf = this.scaledExcf == null ? null : this.scaledExcf.clone();
+        var lag = this.lag == null ? null : this.lag.clone();
+        return () -> {
+            if (work != null) {
+                System.arraycopy(work, 0, this.work, 0, work.length);
+            }
+            this.t0PrevSubframe = t0PrevSubframe;
+            if (corrV != null) {
+                System.arraycopy(corrV, 0, this.corrV, 0, corrV.length);
+            }
+            if (excf != null) {
+                System.arraycopy(excf, 0, this.excf, 0, excf.length);
+            }
+            if (scaledExcf != null) {
+                System.arraycopy(scaledExcf, 0, this.scaledExcf, 0, scaledExcf.length);
+            }
+            if (lag != null) {
+                System.arraycopy(lag, 0, this.lag, 0, lag.length);
+            }
+        };
+    }
 }

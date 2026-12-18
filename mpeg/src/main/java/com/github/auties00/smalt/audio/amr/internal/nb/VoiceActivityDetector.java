@@ -79,4 +79,11 @@ sealed interface VoiceActivityDetector permits Vad1, Vad2 {
      * @param overflow the saturation flag
      */
     void openLoopEnd(int mode, short[] tOp, Flag overflow);
+
+    /**
+     * Records the whole state the detector carries from frame to frame, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    Runnable undo();
 }

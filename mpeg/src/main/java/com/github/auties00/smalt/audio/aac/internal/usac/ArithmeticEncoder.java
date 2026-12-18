@@ -314,4 +314,52 @@ public final class ArithmeticEncoder {
             }
         }
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var context = this.context == null ? null : this.context.clone();
+        var previous = this.previous == null ? null : this.previous.clone();
+        var scratch = this.scratch == null ? null : this.scratch.clone();
+        var scratchPrevious = this.scratchPrevious == null ? null : this.scratchPrevious.clone();
+        var previousSize = this.previousSize;
+        var committedContext = this.committedContext == null ? null : this.committedContext.clone();
+        var committedPrevious = this.committedPrevious == null ? null : this.committedPrevious.clone();
+        var committedSize = this.committedSize;
+        var low = this.low;
+        var high = this.high;
+        var follow = this.follow;
+        var bits = this.bits;
+        var writer = this.writer;
+        return () -> {
+            if (context != null) {
+                System.arraycopy(context, 0, this.context, 0, context.length);
+            }
+            if (previous != null) {
+                System.arraycopy(previous, 0, this.previous, 0, previous.length);
+            }
+            if (scratch != null) {
+                System.arraycopy(scratch, 0, this.scratch, 0, scratch.length);
+            }
+            if (scratchPrevious != null) {
+                System.arraycopy(scratchPrevious, 0, this.scratchPrevious, 0, scratchPrevious.length);
+            }
+            this.previousSize = previousSize;
+            if (committedContext != null) {
+                System.arraycopy(committedContext, 0, this.committedContext, 0, committedContext.length);
+            }
+            if (committedPrevious != null) {
+                System.arraycopy(committedPrevious, 0, this.committedPrevious, 0, committedPrevious.length);
+            }
+            this.committedSize = committedSize;
+            this.low = low;
+            this.high = high;
+            this.follow = follow;
+            this.bits = bits;
+            this.writer = writer;
+        };
+    }
 }

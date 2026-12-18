@@ -171,4 +171,34 @@ public final class TransientDetector {
     public float peakEnergy() {
         return peakEnergy;
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var inverseRatio = this.inverseRatio;
+        var lastInput = this.lastInput;
+        var lastOutput = this.lastOutput;
+        var smoothed = this.smoothed;
+        var lastEnergy = this.lastEnergy;
+        var energies = this.energies == null ? null : this.energies.clone();
+        var attack = this.attack;
+        var attackIndex = this.attackIndex;
+        var peakEnergy = this.peakEnergy;
+        return () -> {
+            this.inverseRatio = inverseRatio;
+            this.lastInput = lastInput;
+            this.lastOutput = lastOutput;
+            this.smoothed = smoothed;
+            this.lastEnergy = lastEnergy;
+            if (energies != null) {
+                System.arraycopy(energies, 0, this.energies, 0, energies.length);
+            }
+            this.attack = attack;
+            this.attackIndex = attackIndex;
+            this.peakEnergy = peakEnergy;
+        };
+    }
 }

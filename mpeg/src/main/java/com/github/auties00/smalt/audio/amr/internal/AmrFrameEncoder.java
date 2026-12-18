@@ -43,4 +43,11 @@ public sealed interface AmrFrameEncoder permits NbEncoder, WbEncoder {
      * Resets the encoder to its home state.
      */
     void reset();
+
+    /**
+     * Records the whole state the encoder carries from frame to frame, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    Runnable undo();
 }

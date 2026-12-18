@@ -97,4 +97,22 @@ final class EncoderQmfAnalysis {
     void reset() {
         java.util.Arrays.fill(history, 0);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var history = this.history == null ? null : this.history.clone();
+        var sums = this.sums == null ? null : this.sums.clone();
+        return () -> {
+            if (history != null) {
+                System.arraycopy(history, 0, this.history, 0, history.length);
+            }
+            if (sums != null) {
+                System.arraycopy(sums, 0, this.sums, 0, sums.length);
+            }
+        };
+    }
 }

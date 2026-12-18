@@ -10,11 +10,13 @@ import com.github.auties00.smalt.audio.aac.internal.EncoderMetadata;
 import com.github.auties00.smalt.audio.aac.internal.drc.UniDrcWriter;
 import com.github.auties00.smalt.audio.aac.internal.sbr.SbrEncoder;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -75,6 +77,28 @@ import java.util.Optional;
  * <p>Instances are not thread-safe.
  */
 public final class AacEncoder implements AudioEncoder {
+    static {
+        EncoderCheckpoints.register(AacEncoder.class, encoder -> {
+            // the engine (or the SBR encoder around it) holds the input waiting for a frame, the look-ahead, the
+            // bit reservoir and the per-channel analysis; the encoder adds the counts, the packets not polled and
+            // the options a retarget replaces
+            var aac = (AacEncoder) encoder;
+            var core = aac.engine != null ? aac.engine.undo() : aac.sbr.undo();
+            var options = aac.options;
+            var received = aac.received;
+            var finished = aac.finished;
+            var packets = new ArrayList<>(aac.packets);
+            return () -> {
+                core.run();
+                aac.options = options;
+                aac.received = received;
+                aac.finished = finished;
+                aac.packets.clear();
+                aac.packets.addAll(packets);
+            };
+        });
+    }
+
     /**
      * The options in use: those the encoder was created with, with the bitrate of the last
      * {@link #setTargetBitrate(long)}.

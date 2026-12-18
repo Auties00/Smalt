@@ -3,7 +3,15 @@ package com.github.auties00.smalt.audio.behavior;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoder;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.audio.aac.AacBitrateMode;
+import com.github.auties00.smalt.audio.aac.AacDynamicRangeProfile;
+import com.github.auties00.smalt.audio.aac.AacEncoder;
+import com.github.auties00.smalt.audio.aac.AacEncoderOptions;
+import com.github.auties00.smalt.audio.aac.AacProfile;
 import com.github.auties00.smalt.audio.ac3.Ac3DynamicRangeProfile;
+import com.github.auties00.smalt.audio.amr.AmrEncoder;
+import com.github.auties00.smalt.audio.amr.AmrEncoderOptions;
+import com.github.auties00.smalt.audio.amr.AmrVad;
 import com.github.auties00.smalt.audio.ac3.Ac3Encoder;
 import com.github.auties00.smalt.audio.ac3.Ac3EncoderOptions;
 import com.github.auties00.smalt.audio.ac3.Ac3Metadata;
@@ -47,7 +55,32 @@ final class MpegAudioEncoderCheckpointTest {
                         () -> new Eac3Encoder(Eac3EncoderOptions.defaults().toBuilder().preNoiseProcessing(true).build())),
                 Arguments.of("E-AC-3 enhanced coupling", (Throwing.Supplier<AudioEncoder>)
                         () -> new Eac3Encoder(Eac3EncoderOptions.of(48_000, ChannelLayout.SURROUND_5_1).toBuilder()
-                                .enhancedCoupling(true).build())));
+                                .enhancedCoupling(true).build())),
+                Arguments.of("AAC-LC", (Throwing.Supplier<AudioEncoder>) () -> new AacEncoder(AacEncoderOptions.defaults())),
+                Arguments.of("AAC-LC VBR intensity stereo", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AacEncoder(AacEncoderOptions.defaults().toBuilder().bitrateMode(AacBitrateMode.VBR)
+                                .intensityStereo(true).noiseSubstitution(true).build())),
+                Arguments.of("AAC-LC 5.1 dynamic range", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AacEncoder(AacEncoderOptions.of(48_000, ChannelLayout.SURROUND_5_1, 320_000).toBuilder()
+                                .dynamicRangeProfile(AacDynamicRangeProfile.FILM_STANDARD).programLoudness(-23)
+                                .build())),
+                Arguments.of("HE-AAC", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AacEncoder(AacEncoderOptions.of(44_100, ChannelLayout.STEREO, 48_000).toBuilder()
+                                .profile(AacProfile.HE).build())),
+                Arguments.of("HE-AAC v2", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AacEncoder(AacEncoderOptions.of(44_100, ChannelLayout.STEREO, 32_000).toBuilder()
+                                .profile(AacProfile.HE_V2).build())),
+                Arguments.of("USAC", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AacEncoder(AacEncoderOptions.of(44_100, ChannelLayout.STEREO, 64_000).toBuilder()
+                                .profile(AacProfile.USAC).build())),
+                Arguments.of("AMR-NB", (Throwing.Supplier<AudioEncoder>) () -> new AmrEncoder(AmrEncoderOptions.narrowband())),
+                Arguments.of("AMR-NB DTX VAD1", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AmrEncoder(AmrEncoderOptions.narrowband().toBuilder().dtx(true).vad(AmrVad.OPTION_1).build())),
+                Arguments.of("AMR-NB DTX VAD2", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AmrEncoder(AmrEncoderOptions.narrowband().toBuilder().dtx(true).vad(AmrVad.OPTION_2).build())),
+                Arguments.of("AMR-WB", (Throwing.Supplier<AudioEncoder>) () -> new AmrEncoder(AmrEncoderOptions.wideband())),
+                Arguments.of("AMR-WB DTX", (Throwing.Supplier<AudioEncoder>)
+                        () -> new AmrEncoder(AmrEncoderOptions.wideband().toBuilder().dtx(true).build())));
     }
 
     @ParameterizedTest(name = "{0}")

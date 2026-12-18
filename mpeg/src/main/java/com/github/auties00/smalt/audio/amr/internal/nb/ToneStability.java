@@ -105,4 +105,20 @@ final class ToneStability {
         System.arraycopy(gp, 1, gp, 0, N_FRAME - 1);
         gp[N_FRAME - 1] = (short) (gPitch >> 3);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var count = this.count;
+        var gp = this.gp == null ? null : this.gp.clone();
+        return () -> {
+            this.count = count;
+            if (gp != null) {
+                System.arraycopy(gp, 0, this.gp, 0, gp.length);
+            }
+        };
+    }
 }

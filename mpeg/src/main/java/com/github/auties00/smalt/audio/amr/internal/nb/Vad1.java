@@ -655,4 +655,85 @@ final class Vad1 implements VoiceActivityDetector {
         filterBank(in, inOffset, overflow);
         return vadDecision(powSum, overflow);
     }
+
+    /**
+     * Records the whole state the object carries between calls, for an encoder checkpoint.
+     *
+     * @return puts the object back to this time; it may be run more than once
+     */
+    public Runnable undo() {
+        var bckrEst = this.bckrEst == null ? null : this.bckrEst.clone();
+        var aveLevel = this.aveLevel == null ? null : this.aveLevel.clone();
+        var oldLevel = this.oldLevel == null ? null : this.oldLevel.clone();
+        var subLevel = this.subLevel == null ? null : this.subLevel.clone();
+        var aData5 = this.aData5 == null ? null : new short[this.aData5.length][];
+        if (aData5 != null) {
+            for (var i = 0; i < aData5.length; i++) {
+                aData5[i] = this.aData5[i].clone();
+            }
+        }
+        var aData3 = this.aData3 == null ? null : this.aData3.clone();
+        var burstCount = this.burstCount;
+        var hangCount = this.hangCount;
+        var statCount = this.statCount;
+        var vadreg = this.vadreg;
+        var pitch = this.pitch;
+        var tone = this.tone;
+        var complexHigh = this.complexHigh;
+        var complexLow = this.complexLow;
+        var oldlagCount = this.oldlagCount;
+        var oldlag = this.oldlag;
+        var complexHangCount = this.complexHangCount;
+        var complexHangTimer = this.complexHangTimer;
+        var bestCorrHp = this.bestCorrHp;
+        var speechVadDecision = this.speechVadDecision;
+        var complexWarning = this.complexWarning;
+        var corrHpFast = this.corrHpFast;
+        var tmpBuf = this.tmpBuf == null ? null : this.tmpBuf.clone();
+        var level = this.level == null ? null : this.level.clone();
+        return () -> {
+            if (bckrEst != null) {
+                System.arraycopy(bckrEst, 0, this.bckrEst, 0, bckrEst.length);
+            }
+            if (aveLevel != null) {
+                System.arraycopy(aveLevel, 0, this.aveLevel, 0, aveLevel.length);
+            }
+            if (oldLevel != null) {
+                System.arraycopy(oldLevel, 0, this.oldLevel, 0, oldLevel.length);
+            }
+            if (subLevel != null) {
+                System.arraycopy(subLevel, 0, this.subLevel, 0, subLevel.length);
+            }
+            if (aData5 != null) {
+                for (var i = 0; i < aData5.length; i++) {
+                    System.arraycopy(aData5[i], 0, this.aData5[i], 0, aData5[i].length);
+                }
+            }
+            if (aData3 != null) {
+                System.arraycopy(aData3, 0, this.aData3, 0, aData3.length);
+            }
+            this.burstCount = burstCount;
+            this.hangCount = hangCount;
+            this.statCount = statCount;
+            this.vadreg = vadreg;
+            this.pitch = pitch;
+            this.tone = tone;
+            this.complexHigh = complexHigh;
+            this.complexLow = complexLow;
+            this.oldlagCount = oldlagCount;
+            this.oldlag = oldlag;
+            this.complexHangCount = complexHangCount;
+            this.complexHangTimer = complexHangTimer;
+            this.bestCorrHp = bestCorrHp;
+            this.speechVadDecision = speechVadDecision;
+            this.complexWarning = complexWarning;
+            this.corrHpFast = corrHpFast;
+            if (tmpBuf != null) {
+                System.arraycopy(tmpBuf, 0, this.tmpBuf, 0, tmpBuf.length);
+            }
+            if (level != null) {
+                System.arraycopy(level, 0, this.level, 0, level.length);
+            }
+        };
+    }
 }
