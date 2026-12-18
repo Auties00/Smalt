@@ -725,7 +725,8 @@ final class CoreAudioTap implements DeviceEngine {
     /**
      * Summarizes the I/O callbacks of a traced session so far: when they began after the stream was opened,
      * their periods, their gaps and the jumps of the input's sample time, and when the first block that is not
-     * silence arrived. For the tests only.
+     * silence arrived, and the first jumps with when they came after the start (the start's {@link System#nanoTime()}
+     * lines them up with a log of the JVM's pauses). For the tests only.
      *
      * @param session the traced session, which is running
      * @return the summary, or an empty string for a session not traced
@@ -753,6 +754,7 @@ final class CoreAudioTap implements DeviceEngine {
         var jumps = 0;
         var firstJump = -1;
         var firstJumpBy = 0L;
+        var jumpList = new StringBuilder();
         for (var i = 0; i < count; i++) {
             var at = i * TRACE_STRIDE;
             var blockFrames = (int) trace[at + 2];
@@ -777,6 +779,10 @@ final class CoreAudioTap implements DeviceEngine {
                         firstJump = i;
                         firstJumpBy = trace[at + 1] - expected;
                     }
+                    if (jumps <= 4) {
+                        jumpList.append(String.format(Locale.ROOT, "%s%d at %.1f ms by %d after a gap of %.1f ms",
+                                jumpList.isEmpty() ? "" : ", ", i, (trace[at] - started) / 1e6, trace[at + 1] - expected, gap / 1e6));
+                    }
                 }
             }
             frames += blockFrames;
@@ -793,7 +799,10 @@ final class CoreAudioTap implements DeviceEngine {
         if (firstJump >= 0) {
             text.append(String.format(Locale.ROOT, ", the first before callback %d by %d frames", firstJump, firstJumpBy));
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d", trace[1]));
+        if (!jumpList.isEmpty()) {
+            text.append(" (callbacks ").append(jumpList).append(')');
+        }
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d", trace[1], started));
         return text.toString();
     }
 
