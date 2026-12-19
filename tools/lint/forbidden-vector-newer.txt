@@ -1,0 +1,39 @@
+# Bans on the Vector API methods that feature releases after the one Smalt targets add, which
+# tools/lint/forbidden-vector.txt cannot list because its signatures must resolve on the target release. The build's
+# newer-jdk profile (smalt-parent pom) adds this file to the vector-api check on a newer JDK, where a row of a
+# release later than the running one does not resolve and is passed over; kernel-lint's ForbiddenSignaturesTest
+# fails on a newer JDK that declares a convenience or reinterpretAs* method neither file lists. When the target
+# release moves, the rows it declares move to forbidden-vector.txt.
+
+@defaultMessage [vector-convenience] the convenience method calls lanewise through a type profile every vector shape shares; call lanewise(VectorOperators.X, ...) directly
+# Java 28: Float16Vector
+jdk.incubator.vector.Float16Vector#abs(**)
+jdk.incubator.vector.Float16Vector#add(**)
+jdk.incubator.vector.Float16Vector#div(**)
+jdk.incubator.vector.Float16Vector#eq(**)
+jdk.incubator.vector.Float16Vector#fma(**)
+jdk.incubator.vector.Float16Vector#lt(**)
+jdk.incubator.vector.Float16Vector#max(**)
+jdk.incubator.vector.Float16Vector#min(**)
+jdk.incubator.vector.Float16Vector#mul(**)
+jdk.incubator.vector.Float16Vector#neg(**)
+jdk.incubator.vector.Float16Vector#pow(**)
+jdk.incubator.vector.Float16Vector#sqrt(**)
+jdk.incubator.vector.Float16Vector#sub(**)
+
+@defaultMessage [vector-reinterpret] reinterpretAs* dispatches through a profile every vector shape shares; use reinterpretShape(species, 0)
+# Java 28: reinterpretAsFloat16s, and Float16Vector
+jdk.incubator.vector.Vector#reinterpretAsFloat16s()
+jdk.incubator.vector.ByteVector#reinterpretAsFloat16s()
+jdk.incubator.vector.ShortVector#reinterpretAsFloat16s()
+jdk.incubator.vector.IntVector#reinterpretAsFloat16s()
+jdk.incubator.vector.LongVector#reinterpretAsFloat16s()
+jdk.incubator.vector.FloatVector#reinterpretAsFloat16s()
+jdk.incubator.vector.DoubleVector#reinterpretAsFloat16s()
+jdk.incubator.vector.Float16Vector#reinterpretAsBytes()
+jdk.incubator.vector.Float16Vector#reinterpretAsDoubles()
+jdk.incubator.vector.Float16Vector#reinterpretAsFloat16s()
+jdk.incubator.vector.Float16Vector#reinterpretAsFloats()
+jdk.incubator.vector.Float16Vector#reinterpretAsInts()
+jdk.incubator.vector.Float16Vector#reinterpretAsLongs()
+jdk.incubator.vector.Float16Vector#reinterpretAsShorts()

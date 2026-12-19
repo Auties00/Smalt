@@ -487,6 +487,38 @@ java.lang.Thread#interrupt()
             </properties>
         </profile>
         <!--
+            A JDK newer than the Java 26 that Smalt targets (the early-access job of nightly.yml): the vector-api check
+            also bans the methods later releases add (tools/lint/forbidden-vector-newer.txt), and passes over a
+            signature the running JDK does not declare, a method of Java 26 it removed or one of a release after it,
+            which kernel-lint's ForbiddenSignaturesTest checks against the running JDK instead.
+        -->
+        <profile>
+            <id>newer-jdk</id>
+            <activation>
+                <jdk>[27,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>de.thetaphi</groupId>
+                        <artifactId>forbiddenapis</artifactId>
+                        <executions>
+                            <execution>
+                                <id>vector-api</id>
+                                <configuration>
+                                    <failOnUnresolvableSignatures>false</failOnUnresolvableSignatures>
+                                    <signaturesFiles>
+                                        <signaturesFile>${maven.multiModuleProjectDirectory}/tools/lint/forbidden-vector.txt</signaturesFile>
+                                        <signaturesFile>${maven.multiModuleProjectDirectory}/tools/lint/forbidden-vector-newer.txt</signaturesFile>
+                                    </signaturesFiles>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--
             Javadoc lints, three runs of the javadoc tool (CLAUDE.md, Documentation section 11):
             - throws-agreement, bound to compile: kernel-lint's ThrowsDoclet on every member, private included; fails
               on a @throws tag that disagrees with the throws clause.

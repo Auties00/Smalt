@@ -1,8 +1,9 @@
 # Bans on Vector API methods in Smalt's main code, checked by forbidden-apis in verify (smalt-parent pom).
 # The custom kernel lint (smalt-kernel-lint) checks the rules that depend on arguments and data flow.
 # The rows list every public convenience and reinterpretAs* method the vector classes of jdk.incubator.vector
-# declare (kernel-lint's ForbiddenSignaturesTest compares them with the running JDK's, and a signature that does
-# not resolve fails the check, so API drift between JDK releases shows either way). Suppress with
+# declare in the Java release Smalt targets (kernel-lint's ForbiddenSignaturesTest compares them with that
+# release's, and a signature that does not resolve fails the check, so API drift between JDK releases shows either
+# way); those that later releases add are in forbidden-vector-newer.txt. Suppress with
 # @KernelLintSuppress(value = "<rule>", reason = "...") on the method.
 
 @defaultMessage [vector-convenience] the convenience method calls lanewise through a type profile every vector shape shares; call lanewise(VectorOperators.X, ...) directly

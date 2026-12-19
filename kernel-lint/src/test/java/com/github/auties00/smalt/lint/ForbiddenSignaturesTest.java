@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @DisplayName("forbidden-apis signatures")
 class ForbiddenSignaturesTest {
     private static final Path SIGNATURES = Path.of("..", "tools", "lint", "forbidden-vector.txt");
+    private static final Path NEWER_SIGNATURES = Path.of("..", "tools", "lint", "forbidden-vector-newer.txt");
     private static final Path MATH_SIGNATURES = Path.of("..", "tools", "lint", "forbidden-math.txt");
 
     @TempDir
@@ -162,30 +163,77 @@ class ForbiddenSignaturesTest {
     }
 
     @Test
-    @DisplayName("list exactly the convenience and reinterpretAs* methods the running JDK's Vector API declares")
+    @DisplayName("list exactly the convenience and reinterpretAs* methods of the target release's Vector API, and on a "
+            + "newer JDK every one it declares")
     void complete() throws Exception {
+        var declared = vectorMethods();
+        var target = signatureRows(SIGNATURES);
+        var newer = signatureRows(NEWER_SIGNATURES);
+        var feature = Runtime.version().feature();
+        var release = targetRelease();
+        if (feature == release) {
+            assertEquals(declared, target, "tools/lint/forbidden-vector.txt lists the Vector API of Java " + release);
+            var early = new TreeSet<>(newer);
+            early.retainAll(declared);
+            assertEquals(new TreeSet<String>(), early,
+                    "rows of tools/lint/forbidden-vector-newer.txt that Java " + release + " already declares");
+        } else {
+            // Java 26's rows a newer JDK no longer declares stay listed for the target release; the build's
+            // newer-jdk profile lets forbidden-apis pass over them
+            assertEquals(true, feature > release, "the build targets Java " + release + " and runs on " + feature);
+            var unlisted = new TreeSet<>(declared);
+            unlisted.removeAll(target);
+            unlisted.removeAll(newer);
+            assertEquals(new TreeSet<String>(), unlisted,
+                    "methods Java " + feature + " declares that tools/lint/forbidden-vector-newer.txt does not list");
+        }
+    }
+
+    /** {@return the banned methods the running JDK's vector classes declare, as signature rows} */
+    private static TreeSet<String> vectorMethods() throws Exception {
         var convenience = java.util.Set.of("abs", "add", "and", "div", "eq", "fma", "lt", "max", "min", "mul", "neg",
                 "not", "or", "pow", "sqrt", "sub");
-        var expected = new TreeSet<String>();
-        for (var name : List.of("Vector", "ByteVector", "ShortVector", "IntVector", "LongVector", "FloatVector",
-                "DoubleVector")) {
-            var type = Class.forName("jdk.incubator.vector." + name);
-            for (var method : type.getDeclaredMethods()) {
-                if (java.lang.reflect.Modifier.isPublic(method.getModifiers())
-                        && (convenience.contains(method.getName()) || method.getName().startsWith("reinterpretAs"))) {
-                    // reinterpretAs* takes no arguments; the convenience methods have several overloads
-                    expected.add(type.getName() + "#" + method.getName()
-                            + (method.getName().startsWith("reinterpretAs") ? "()" : "(**)"));
+        var vector = Class.forName("jdk.incubator.vector.Vector");
+        var found = new TreeSet<String>();
+        // every public vector class of the module, so that one a newer release adds (Float16Vector) shows too
+        var jrt = java.nio.file.FileSystems.getFileSystem(java.net.URI.create("jrt:/"));
+        try (var files = Files.list(jrt.getPath("/modules/jdk.incubator.vector/jdk/incubator/vector"))) {
+            for (var file : files.map(path -> path.getFileName().toString())
+                    .filter(name -> name.endsWith("Vector.class")).toList()) {
+                var type = Class.forName("jdk.incubator.vector." + file.substring(0, file.length() - ".class".length()));
+                if (!java.lang.reflect.Modifier.isPublic(type.getModifiers()) || !vector.isAssignableFrom(type)) {
+                    continue;
+                }
+                for (var method : type.getDeclaredMethods()) {
+                    if (java.lang.reflect.Modifier.isPublic(method.getModifiers())
+                            && (convenience.contains(method.getName()) || method.getName().startsWith("reinterpretAs"))) {
+                        // reinterpretAs* takes no arguments; the convenience methods have several overloads
+                        found.add(type.getName() + "#" + method.getName()
+                                + (method.getName().startsWith("reinterpretAs") ? "()" : "(**)"));
+                    }
                 }
             }
         }
-        var listed = new TreeSet<String>();
-        for (var line : Files.readAllLines(SIGNATURES)) {
+        return found;
+    }
+
+    /** {@return the signature rows of a signatures file} */
+    private static TreeSet<String> signatureRows(Path file) throws IOException {
+        var rows = new TreeSet<String>();
+        for (var line : Files.readAllLines(file)) {
             if (!line.isBlank() && !line.startsWith("#") && !line.startsWith("@")) {
-                listed.add(line.strip());
+                rows.add(line.strip());
             }
         }
-        assertEquals(expected, listed);
+        return rows;
+    }
+
+    /** {@return the Java feature release the build targets, the smalt-build pom's smalt.java.release} */
+    private static int targetRelease() throws IOException {
+        var pom = Files.readString(Path.of("..", "build", "pom.xml"));
+        var matcher = java.util.regex.Pattern.compile("<smalt.java.release>(\\d+)</smalt.java.release>").matcher(pom);
+        assertEquals(true, matcher.find(), "the smalt-build pom names no smalt.java.release");
+        return Integer.parseInt(matcher.group(1));
     }
 
     @Test
