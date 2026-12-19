@@ -151,7 +151,7 @@ final class CoreAudioTap implements DeviceEngine {
     /**
      * How a stream recovers once its tap reads ahead of the tap's writer; the internal property
      * {@code smalt.capture.tap.recover}, which only the tap soak sets: {@code io}, the aggregate's I/O stopped and
-     * started again; {@code none}, not at all.
+     * started again; {@code rebuild}, the tap and the aggregate built again; {@code none}, not at all.
      */
     private static final String RECOVER = System.getProperty("smalt.capture.tap.recover", "none");
 
@@ -770,8 +770,8 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Restarts the aggregate's I/O on a thread of its own, unless a restart is under way: a start aligns the tap's
-     * reader with its writer again. Called on the I/O thread.
+     * Restarts the aggregate's I/O, or builds the tap and the aggregate again, on a thread of its own unless a
+     * recovery is under way: a start aligns the tap's reader with its writer again. Called on the I/O thread.
      */
     private void recover() {
         if (!recovering.compareAndSet(false, true)) {
@@ -788,13 +788,55 @@ final class CoreAudioTap implements DeviceEngine {
                     nextSampleTime = -1;
                     startedCallbacks = 0;
                     zeroTailBlocks = 0;
-                    CoreAudio.startDevice(aggregate, ioProc);
+                    if ("rebuild".equals(RECOVER)) {
+                        rebuild();
+                    } else {
+                        CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
+                    }
                     recoveries++;
                 }
+            } catch (CaptureException failure) {
+                session.fail(failure);
             } finally {
                 recovering.set(false);
             }
         });
+    }
+
+    /**
+     * Destroys the stopped aggregate and the tap and creates and starts them again, with the I/O callback, the
+     * period and the rate listener of the first ones. Called under the stream's lock.
+     */
+    private void rebuild() throws CaptureException {
+        var period = CoreAudio.intProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, plan.periodFrames());
+        CoreAudio.destroyIoProc(aggregate, ioProc);
+        ioProc = MemorySegment.NULL;
+        if (!ObjC.isNull(rateAddress)) {
+            CoreAudio.removeListener(aggregate, rateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
+            rateAddress = MemorySegment.NULL;
+        }
+        CoreAudio.destroyAggregateDevice(aggregate);
+        aggregate = 0;
+        CoreAudio.destroyProcessTap(tap);
+        tap = 0;
+        var name = NAME_PREFIX + UUID.randomUUID();
+        var pool = ObjC.pushPool();
+        try {
+            createTap(name);
+            createAggregate(name);
+        } finally {
+            ObjC.popPool(pool);
+        }
+        CoreAudio.setIntProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, period);
+        rateChanged();
+        var nominal = CoreAudio.address(arena, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL);
+        if (CoreAudio.addListener(aggregate, nominal, RATE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+            rateAddress = nominal;
+        }
+        var slot = arena.allocate(ADDRESS);
+        CoreAudio.check(CoreAudio.createIoProc(aggregate, IO_PROC, MemorySegment.ofAddress(key), slot), "AudioDeviceCreateIOProcID");
+        ioProc = slot.get(ADDRESS, 0);
+        CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
     }
 
     /**
