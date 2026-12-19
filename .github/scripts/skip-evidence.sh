@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Downloads the test outcomes that "skips.py cover --evidence" reads. For a CI run (nightly, the default): those of
 # every completed nightly and capture run of the same commit, whatever jobs it was dispatched with, and those of the
-# newest completed full nightly of the branch (else of master). For a nightly (ci): those of the CI runs of the same
-# commit, also while some of their jobs still run, and those of the newest completed CI run of the branch (else of
-# master). A run that failed elsewhere still counts: an outcome row records a test that passed.
+# newest completed full nightly of the branch (else of master). For a nightly (ci): those of the most recent CI run
+# that ran to its end (succeeded or failed, not cancelled) on the same commit, else on the nearest ancestor commit that
+# has one, plus the finished jobs of a CI run of the same commit that still runs; a newer push cancels the CI run of a
+# commit, and a cancelled run uploads no outcomes for the jobs it stopped. A run that failed elsewhere still counts: an
+# outcome row records a test that passed. Each run used is named in an "evidence:" line.
 #
 # Usage: skip-evidence.sh <directory> <commit> <branch> [nightly|ci]
 # Needs GH_TOKEN with actions: read.
@@ -33,16 +35,33 @@ fetch() {
 # CI uploads the outcomes of a job with its skip report.
 if [ "$SOURCE" = ci ]; then
   ARTIFACTS='skips-*'
-  for run in $(runs ci.yml 3 --commit "$COMMIT"); do
-    if fetch "$run"; then echo "evidence: CI run $run of this commit"; fi
+  # A CI run of this commit that still runs, or was cancelled, counts with the jobs it finished.
+  for run in $(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$COMMIT" --limit 5 \
+      --json databaseId,conclusion --jq '.[] | select(.conclusion != "success" and .conclusion != "failure")
+      | .databaseId' 2>/dev/null | tr -d '\r' || true); do
+    if fetch "$run"; then echo "evidence: the finished jobs of CI run $run of this commit, unfinished or cancelled"; fi
   done
-  for branch in "$BRANCH" master; do
-    for run in $(runs ci.yml 1 --status completed --branch "$branch"); do
+  # The commit and its ancestors, nearest first, and the CI runs that ran to their end, newest first.
+  ancestors=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$COMMIT&per_page=100" --jq '.[].sha' 2>/dev/null \
+    | tr -d '\r' || true)
+  [ -n "$ancestors" ] || ancestors="$COMMIT"
+  completed=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --status completed --limit 300 \
+    --json databaseId,headSha,conclusion \
+    --jq '.[] | select(.conclusion == "success" or .conclusion == "failure") | "\(.headSha) \(.databaseId)"' \
+    2>/dev/null | tr -d '\r' || true)
+  distance=0
+  for sha in $ancestors; do
+    for run in $(awk -v sha="$sha" '$1 == sha {print $2}' <<<"$completed"); do
       if fetch "$run"; then
-        echo "evidence: CI run $run of $branch"
+        if [ "$distance" -eq 0 ]; then
+          echo "evidence: completed CI run $run of this commit ($sha)"
+        else
+          echo "evidence: completed CI run $run of $sha, the nearest ancestor commit with one ($distance commits back)"
+        fi
         break 2
       fi
     done
+    distance=$((distance + 1))
   done
   find "$DIRECTORY" -name 'outcomes-*.tsv' | sed 's/^/evidence: /'
   exit 0

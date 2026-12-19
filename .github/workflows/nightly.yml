@@ -818,9 +818,9 @@ jobs:
           retention-days: 14
 
   # Every skip of a nightly job must have passed in another job: the device, opt-in and data skips in another nightly
-  # job (the capture and opt-in jobs), the simd and platform skips in another nightly job, in the CI run of this commit
-  # or in the latest completed CI run of this branch (of master when the branch has none), whose scalar and Windows and
-  # macOS jobs run the scalar twins and each system's own tests.
+  # job (the capture and opt-in jobs), the simd and platform skips in another nightly job or in the latest CI run that
+  # ran to its end on this commit, else on its nearest ancestor commit with one (a newer push cancels the CI run of a
+  # commit), whose scalar and Windows and macOS jobs run the scalar twins and each system's own tests.
   skip-cover:
     name: skips run elsewhere
     needs: [full-conformance, arm64, kernel-jit, argon, opt-in, opt-in-windows, capture, weekly-full]
@@ -843,7 +843,8 @@ jobs:
           pattern: outcomes-*
           path: reports
 
-      # The CI run of this commit, whose finished jobs count while others still run, and the newest completed one.
+      # The latest CI run of this commit or of its nearest ancestor that ran to its end, and the finished jobs of an
+      # unfinished or cancelled CI run of this commit; the log names each run used.
       - name: Download the outcomes of the CI runs
         shell: bash
         env:
