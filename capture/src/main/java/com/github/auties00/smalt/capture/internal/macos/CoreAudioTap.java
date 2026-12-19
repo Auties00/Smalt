@@ -149,6 +149,24 @@ final class CoreAudioTap implements DeviceEngine {
     private static final int EXTRA_LATENCY = Integer.getInteger("smalt.capture.tap.latency", 0);
 
     /**
+     * How a stream recovers once its tap reads ahead of the tap's writer; the internal property
+     * {@code smalt.capture.tap.recover}, which only the tap soak sets: {@code io}, the aggregate's I/O stopped and
+     * started again; {@code none}, not at all.
+     */
+    private static final String RECOVER = System.getProperty("smalt.capture.tap.recover", "none");
+
+    /**
+     * The blocks in a row that end in zeros after sound before a stream recovers.
+     */
+    private static final int ZERO_TAIL_BLOCKS = 3;
+
+    /**
+     * The zero frames that end a block after sound for it to count among {@link #ZERO_TAIL_BLOCKS}; a single zero
+     * is a sample of the stream's own.
+     */
+    private static final int MIN_ZERO_TAIL = 2;
+
+    /**
      * Whether the I/O callbacks of each stream are recorded for {@link #trace(AudioCaptureSession)}; the
      * internal property {@code smalt.capture.tap.trace}, which only the tests set.
      */
@@ -290,6 +308,31 @@ final class CoreAudioTap implements DeviceEngine {
      * The aggregate's input buffers before the tap's.
      */
     private int leading;
+
+    /**
+     * The sample time the next block should have, or {@code -1} after a start; I/O thread only.
+     */
+    private long nextSampleTime = -1;
+
+    /**
+     * The callbacks since the aggregate's I/O last started, whose first may jump by a period; I/O thread only.
+     */
+    private int startedCallbacks;
+
+    /**
+     * The blocks in a row that ended in zeros after sound; I/O thread only.
+     */
+    private int zeroTailBlocks;
+
+    /**
+     * Whether a recovery was asked for and has not ended.
+     */
+    private final AtomicBoolean recovering = new AtomicBoolean();
+
+    /**
+     * The recoveries of this stream so far.
+     */
+    private volatile int recoveries;
 
     /**
      * What a block of tapped audio depends on at one rate of the aggregate.
@@ -617,9 +660,10 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Destroys what the stream created and ends the session; the callbacks no longer find the stream.
+     * Destroys what the stream created and ends the session; the callbacks no longer find the stream. Holds the
+     * stream's lock, so a recovery under way ends first.
      */
-    private void release() {
+    private synchronized void release() {
         if (session != null) {
             TRACED.remove(session);
         }
@@ -671,6 +715,9 @@ final class CoreAudioTap implements DeviceEngine {
         if (count == 0) {
             return;
         }
+        if (!"none".equals(RECOVER) && misread(time, count)) {
+            recover();
+        }
         var age = 0L;
         if (time.address() != 0) {
             var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
@@ -687,6 +734,67 @@ final class CoreAudioTap implements DeviceEngine {
             var produced = converter.convert(frames.output(), count);
             captureSession.deliver(converter.output(), produced, converter.outputNanos(captured));
         }
+    }
+
+    /**
+     * Returns whether the tap reads, or may read, ahead of the tap's writer: the input's sample time jumped
+     * (a late callback, after which the aggregate resynchronizes), or {@link #ZERO_TAIL_BLOCKS} blocks in a row
+     * ended in zeros after sound (frames the writer had not written when they were read; a stream's own silence
+     * does not end block after block). Called on the I/O thread.
+     *
+     * @param time the {@code AudioTimeStamp} of the input
+     * @param count the frames of the block in {@link TapFrames#output()}
+     * @return whether the stream should recover
+     */
+    private boolean misread(MemorySegment time, int count) {
+        startedCallbacks++;
+        var jumped = false;
+        if (time.address() != 0) {
+            var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
+            if ((stamp.get(JAVA_INT, TIMESTAMP_FLAGS) & SAMPLE_TIME_VALID) != 0) {
+                var sampleTime = (long) stamp.get(JAVA_DOUBLE, 0);
+                jumped = nextSampleTime >= 0 && sampleTime != nextSampleTime && startedCallbacks > 2;
+                nextSampleTime = sampleTime + count;
+            }
+        }
+        var samples = frames.output();
+        var channels = plan.channels();
+        var end = count * channels;
+        var last = end;
+        while (last > 0 && samples[last - 1] == 0f) {
+            last--;
+        }
+        var tail = last > 0 && last < end ? (end - last) / channels : 0;
+        zeroTailBlocks = tail >= MIN_ZERO_TAIL ? zeroTailBlocks + 1 : 0;
+        return jumped || zeroTailBlocks >= ZERO_TAIL_BLOCKS;
+    }
+
+    /**
+     * Restarts the aggregate's I/O on a thread of its own, unless a restart is under way: a start aligns the tap's
+     * reader with its writer again. Called on the I/O thread.
+     */
+    private void recover() {
+        if (!recovering.compareAndSet(false, true)) {
+            return;
+        }
+        Thread.ofVirtual().name("smalt-tap-recovery").start(() -> {
+            try {
+                synchronized (this) {
+                    if (stopped.get() || ObjC.isNull(ioProc)) {
+                        return;
+                    }
+                    CoreAudio.stopDevice(aggregate, ioProc);
+                    // the I/O thread does not run until the start
+                    nextSampleTime = -1;
+                    startedCallbacks = 0;
+                    zeroTailBlocks = 0;
+                    CoreAudio.startDevice(aggregate, ioProc);
+                    recoveries++;
+                }
+            } finally {
+                recovering.set(false);
+            }
+        });
     }
 
     /**
@@ -802,7 +910,8 @@ final class CoreAudioTap implements DeviceEngine {
         if (!jumpList.isEmpty()) {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d", trace[1], started));
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d recoveries (%s)",
+                trace[1], started, stream.recoveries, RECOVER));
         return text.toString();
     }
 
