@@ -26,8 +26,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
@@ -45,6 +47,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * session. The device's I/O buffer is set to the period. Callbacks reach their unit through a
  * key in a {@link CallbackRegistry} passed as the callback's reference constant, so a late
  * callback after {@link #stop()} finds nothing.
+ *
+ * <p>A playback unit whose output buffer's sample time jumps, after an I/O cycle that came late, stops and starts
+ * again from a thread of its own: the device may otherwise go on reading each buffer before the unit wrote all of
+ * it and play the rest as silence, as a device without a safety offset does for the rest of the stream.
  *
  * <p>Captured audio is stamped with the host time CoreAudio gives the callback, less the device's
  * latency and safety offset and, when the rate is converted, the converter's look-ahead; a playback
@@ -96,6 +102,32 @@ final class CoreAudioStream implements DeviceEngine {
      * The smallest number of frames the native buffer of a capture stream holds.
      */
     private static final int MIN_CAPACITY = 4_096;
+
+    /**
+     * The offset of {@code mFlags} in {@code AudioTimeStamp}.
+     */
+    private static final long TIMESTAMP_FLAGS = 56;
+
+    /**
+     * {@code kAudioTimeStampSampleTimeValid}.
+     */
+    private static final int SAMPLE_TIME_VALID = 1;
+
+    /**
+     * {@code kAudioTimeStampHostTimeValid}.
+     */
+    private static final int HOST_TIME_VALID = 2;
+
+    /**
+     * The shortest time between two restarts of a playback unit after a late output buffer, in nanoseconds, so a
+     * device whose buffers jump on their own does not keep the unit restarting.
+     */
+    private static final long MIN_RESTART_INTERVAL_NANOS = 1_000_000_000L;
+
+    /**
+     * The restarts of playback units after a late output buffer, of every stream; for {@link #restarts()}.
+     */
+    private static final AtomicLong RESTARTS = new AtomicLong();
 
     /**
      * {@code kAudioUnitRenderAction_OutputIsSilence}.
@@ -532,6 +564,31 @@ final class CoreAudioStream implements DeviceEngine {
         private long deviceLatencyNanos;
 
         /**
+         * The sample time the next output buffer should have, or {@code -1} after a start; I/O thread only.
+         */
+        private double nextSampleTime = -1;
+
+        /**
+         * The time of output the next output buffer should have, or {@code -1} after a start; I/O thread only.
+         */
+        private long nextHostNanos = -1;
+
+        /**
+         * The output buffers since the unit last started, whose first may jump by a period; I/O thread only.
+         */
+        private int rendered;
+
+        /**
+         * Whether a restart after a late output buffer was asked for and has not ended.
+         */
+        private final AtomicBoolean restarting = new AtomicBoolean();
+
+        /**
+         * When the unit last restarted after a late output buffer, from {@link System#nanoTime()}.
+         */
+        private volatile long restartedNanos = System.nanoTime() - MIN_RESTART_INTERVAL_NANOS;
+
+        /**
          * Creates a unit that {@link #configure()} builds.
          *
          * @param object the device's audio object
@@ -796,6 +853,9 @@ final class CoreAudioStream implements DeviceEngine {
             if (samples.length < count) {
                 samples = new float[count];
             }
+            if (late(timestamp, frames)) {
+                restart();
+            }
             session.render(samples, frames);
             var list = data.reinterpret(CoreAudio.BUFFER_LIST_SIZE);
             if (list.get(JAVA_INT, 0) < 1) {
@@ -808,6 +868,75 @@ final class CoreAudioStream implements DeviceEngine {
             var untilOutput = CoreAudio.hostToNanos(host) - CoreAudio.hostNanos();
             session.reportDeviceDelay(untilOutput + plan.nanos(frames) + deviceLatencyNanos);
         }
+
+        /**
+         * Returns whether the sample time of an output buffer jumped: the I/O cycle before it came late, and the
+         * device skipped ahead. Called on the I/O thread.
+         *
+         * @param timestamp the timestamp of the buffer
+         * @param frames the frames of the buffer
+         * @return whether the unit should start again
+         */
+        private boolean late(MemorySegment timestamp, int frames) {
+            rendered++;
+            var stamp = timestamp.reinterpret(CoreAudio.TIMESTAMP_SIZE);
+            var flags = stamp.get(JAVA_INT, TIMESTAMP_FLAGS);
+            var jumped = false;
+            if ((flags & SAMPLE_TIME_VALID) != 0) {
+                var sampleTime = stamp.get(JAVA_DOUBLE, 0);
+                jumped = nextSampleTime >= 0 && sampleTime != nextSampleTime;
+                nextSampleTime = sampleTime + frames;
+            } else if ((flags & HOST_TIME_VALID) != 0) {
+                // the buffer's time of output, which moves on by the buffer unless the device skipped ahead
+                var hostNanos = CoreAudio.hostToNanos(stamp.get(JAVA_LONG, CoreAudio.TIMESTAMP_HOST_TIME));
+                var duration = plan.nanos(frames);
+                jumped |= nextHostNanos >= 0 && Math.abs(hostNanos - nextHostNanos) > Math.max(2_000_000, duration / 2);
+                nextHostNanos = hostNanos + duration;
+            }
+            return jumped && rendered > 2 && System.nanoTime() - restartedNanos > MIN_RESTART_INTERVAL_NANOS;
+        }
+
+        /**
+         * Stops and starts the unit on a thread of its own, unless a restart is under way. After a late I/O cycle
+         * the device can go on reading each buffer before the unit wrote all of it, playing the rest as silence,
+         * which a device without a safety offset (BlackHole, which the macOS runners play to) does for the rest of
+         * the stream; a start aligns the unit with the device again. Called on the I/O thread.
+         */
+        private void restart() {
+            if (!restarting.compareAndSet(false, true)) {
+                return;
+            }
+            Thread.ofVirtual().name("smalt-coreaudio-restart").start(() -> {
+                try {
+                    synchronized (unitLock) {
+                        if (retired || unit != this || stopped.get()) {
+                            return;
+                        }
+                        CoreAudio.stop(handle);
+                        // the I/O thread does not run until the start
+                        nextSampleTime = -1;
+                        nextHostNanos = -1;
+                        rendered = 0;
+                        restartedNanos = System.nanoTime();
+                        start();
+                        RESTARTS.incrementAndGet();
+                    }
+                } catch (CaptureException failure) {
+                    fail(failure);
+                } finally {
+                    restarting.set(false);
+                }
+            });
+        }
+    }
+
+    /**
+     * Returns the restarts of playback units after a late output buffer, of every stream so far. For the tests only.
+     *
+     * @return the restarts
+     */
+    static long restarts() {
+        return RESTARTS.get();
     }
 
     /**

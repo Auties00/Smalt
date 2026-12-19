@@ -290,6 +290,7 @@ class CoreAudioTapLiveTest {
         var underrunsBefore = player.underruns();
         var written = WRITTEN.get(player);
         var takenBefore = written.get() - player.queued();
+        var restartsBefore = CoreAudioStream.restarts();
         var started = System.nanoTime();
         var settle = new float[rate * channels];
         assertEquals(rate, tap.read(settle, 0, rate));
@@ -324,8 +325,9 @@ class CoreAudioTapLiveTest {
                      + (window * windows.length + rate) * 1_000L / rate + " ms of stream read in " + readMillis
                      + " ms, while the playback took " + takenMillis + " ms of audio from its queue; tap overruns "
                      + overrunsBefore + " before the reads and " + overruns + " during them, playback underruns "
-                     + underrunsBefore + " before and " + underruns
-                     + " during; after the correlation latency " + tap.latencyMicros() + " us, delay "
+                     + underrunsBefore + " before and " + underruns + " during, playback restarts after a late buffer "
+                     + (CoreAudioStream.restarts() - restartsBefore) + " during the reads and " + restartsBefore
+                     + " before in this JVM; after the correlation latency " + tap.latencyMicros() + " us, delay "
                      + tap.delayMicros() + " us, overruns " + tap.overruns() + (trace.isEmpty() ? "" : "; " + trace);
         reports.accept(report);
         assertTrue(best >= 0.999, report);
