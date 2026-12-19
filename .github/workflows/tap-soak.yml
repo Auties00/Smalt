@@ -106,7 +106,7 @@ jobs:
             # shellcheck disable=SC2086 # each option its own argument
             "$RUNNER_TEMP/tap-reference" "BlackHole 2ch" "$SESSIONS" "${VARIANT%%-*}" ${configuration//,/ } >> "$RUNNER_TEMP/tap-soak-reference.txt"
           done
-          grep -v ': ok$' "$RUNNER_TEMP/tap-soak-reference.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -v -e ': ok$' -e '^loopback of session' "$RUNNER_TEMP/tap-soak-reference.txt" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Soak the taps
         id: soak

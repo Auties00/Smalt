@@ -15,7 +15,9 @@
 // places, lost, repeated, shifted or resampled frames break them). Per session it reports the first callback and the
 // first sound after the start, the silent callbacks and the zero frames after the first sound, the blocks part sound
 // and part zeros and whether their zeros end or start them, the breaks, the jumps of the input's sample time, the
-// longest gap, the restarts and the zero frames and silent callbacks since the last of them.
+// longest gap, the restarts and the zero frames and silent callbacks since the last of them. The player checks the
+// device's own loopback input the same way (BlackHole returns what it plays), which tells zeros in what is played
+// from zeros the tap adds; the device's latencies and safety offsets head the output.
 //
 // Usage: tap-reference <device name part> <sessions> <plain|clock|main> [aggregate=plain|clock|main] [drift=1|0]
 //        [stall=milliseconds] [playerstall=milliseconds] [period=frames] [latency=frames] [restart=none|io|rebuild]
@@ -105,6 +107,63 @@ final class Session: @unchecked Sendable {
     var restartsAfterTails = 0
     var zeroFramesSinceRestart = 0
     var silentSinceRestart = 0
+}
+
+/// What the device's own loopback input (BlackHole returns what it plays) showed the player: whether what is
+/// played has the zeros the tap delivers. Written on the player's I/O thread.
+final class Loopback: @unchecked Sendable {
+    var sound = false
+    var lastPosition: Int64 = -1
+    var sinceLoud: Int64 = 1
+    var zeroFrames = 0
+    var partialBlocks = 0
+    var zeroTails = 0
+    var silentBlocks = 0
+    var breaks = 0
+
+    func check(_ samples: UnsafeMutablePointer<Float>, _ frames: Int, _ channels: Int) {
+        var loud = false
+        var zeros = 0
+        let counting = sound
+        for frame in 0..<frames {
+            let value = samples[frame * channels]
+            if abs(value) < 0.001 {
+                zeros += 1
+                sinceLoud += 1
+                if counting || loud {
+                    zeroFrames += 1
+                }
+                continue
+            }
+            loud = true
+            let position = Int64(((Double(value) - 0.1) / 0.4 * Double(rampFrames)).rounded())
+            if position >= 0 && position < rampFrames && lastPosition >= 0
+                && position != (lastPosition + sinceLoud) % rampFrames {
+                breaks += 1
+            }
+            lastPosition = position
+            sinceLoud = 1
+        }
+        if frames > 0 && loud && zeros > 0 && (counting || abs(samples[0]) >= 0.001) {
+            partialBlocks += 1
+            if abs(samples[(frames - 1) * channels]) < 0.001 {
+                zeroTails += 1
+            }
+        } else if !loud && counting {
+            silentBlocks += 1
+        }
+        if loud {
+            sound = true
+        }
+    }
+}
+
+/// Returns a property of a device in a scope as an integer, or -1.
+func intProperty(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> Int {
+    var where_ = address(selector, scope)
+    var value = UInt32(0)
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    return AudioObjectGetPropertyData(object, &where_, 0, nil, &size, &value) == noErr ? Int(value) : -1
 }
 
 /// The tap, the aggregate and the I/O callback of one recorder.
@@ -295,9 +354,15 @@ func stopRecorder(_ recorder: Recorder) {
     recorder.proc = nil
 }
 
+print("device \(arguments[1]): output latency \(intProperty(output, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput)), "
+      + "output safety offset \(intProperty(output, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeOutput)), "
+      + "input latency \(intProperty(output, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeInput)), "
+      + "input safety offset \(intProperty(output, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeInput)), "
+      + "buffer frame size \(intProperty(output, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal))")
 var late = 0
 var silent = 0
 var dropouts = 0
+var loopbackBroken = 0
 var broken = 0
 var noCallback = 0
 var jumped = 0
@@ -306,9 +371,15 @@ var partial = 0
 var stillZero = 0
 for index in 1...sessions {
     let session = Session()
-    // the player: a HAL client of the device that plays the ramp on every channel
+    let loopback = Loopback()
+    // the player: a HAL client of the device that plays the ramp on every channel, and checks the device's loopback
     var player: AudioDeviceIOProcID?
-    check(AudioDeviceCreateIOProcIDWithBlock(&player, output, nil) { _, _, _, outputData, _ in
+    check(AudioDeviceCreateIOProcIDWithBlock(&player, output, nil) { _, inputData, _, outputData, _ in
+        if let input = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inputData)).first,
+           let data = input.mData, session.started != 0 {
+            let channels = max(1, Int(input.mNumberChannels))
+            loopback.check(data.assumingMemoryBound(to: Float.self), Int(input.mDataByteSize) / (4 * channels), channels)
+        }
         let buffers = UnsafeMutableAudioBufferListPointer(outputData)
         var frames = 0
         for buffer in buffers {
@@ -403,6 +474,13 @@ for index in 1...sessions {
     if session.offScale > 0 {
         verdict += " OFF SCALE"
     }
+    if loopback.zeroFrames > 0 || loopback.breaks > 0 {
+        loopbackBroken += 1
+        verdict += " LOOPBACK BROKEN"
+    }
+    print(String(format: "loopback of session %ld: %ld zero frames after sound in %ld partial blocks (%ld ending with zeros), "
+                 + "%ld silent blocks after sound, %ld breaks", index, loopback.zeroFrames, loopback.partialBlocks,
+                 loopback.zeroTails, loopback.silentBlocks, loopback.breaks))
     print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, "
                  + "%ld silent after the first sound, %ld zero frames after the first sound in %ld partial blocks (%ld ending, "
                  + "%ld starting with zeros), %ld breaks (the first in callback %ld), %ld frames off the ramp's scale, longest "
@@ -421,4 +499,4 @@ print("reference \(configuration): \(sessions) sessions, \(late) first sound ove
       + "\(silent) silent throughout, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first "
       + "sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps, \(unrecovered) silent at the end after "
       + "sound, \(partial) with blocks part sound, part zeros, \(stillZero) with zero frames after the last restart (or "
-      + "throughout without restarts)")
+      + "throughout without restarts), \(loopbackBroken) whose device loopback had zeros or breaks after sound")
