@@ -48,6 +48,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * audio is stamped with the host time of the input buffer, less the aggregate's latency and safety
  * offset and the converter's look-ahead. After a late I/O cycle the input's sample time jumps: the
  * frames between are lost, and the next block's stamp, from its own host time, moves on past them.
+ * After such a jump, or a restart of the tapped device, the tap can read each block ahead of the
+ * device for good, the rest of the block zeros, so the stream then stops and starts the aggregate's
+ * I/O, at most once a second.
  *
  * <p>The user grants tapping under System Audio Recording (the {@code kTCCServiceAudioCapture}
  * service), which the operating system asks for when the aggregate first starts; an application
@@ -138,6 +141,12 @@ final class CoreAudioTap implements DeviceEngine {
      * the device's rate, and its drift compensation resamples the tap's audio.
      */
     private static final String AGGREGATE = System.getProperty("smalt.capture.tap.aggregate", "plain");
+
+    /**
+     * The shortest time between two restarts of a stream's aggregate after a jump of its sample time, in
+     * nanoseconds, so a device whose time jumps on its own does not keep the aggregate restarting.
+     */
+    private static final long MIN_RESTART_INTERVAL_NANOS = 1_000_000_000L;
 
     /**
      * Whether the I/O callbacks of each stream are recorded for {@link #trace(AudioCaptureSession)}; the
@@ -281,6 +290,31 @@ final class CoreAudioTap implements DeviceEngine {
      * The aggregate's input buffers before the tap's.
      */
     private int leading;
+
+    /**
+     * The sample time the next block should have, or {@code -1} after a start; I/O thread only.
+     */
+    private long nextSampleTime = -1;
+
+    /**
+     * The callbacks since the aggregate's I/O last started, whose first may jump by a period; I/O thread only.
+     */
+    private int startedCallbacks;
+
+    /**
+     * Whether a restart after a jump of the sample time was asked for and has not ended.
+     */
+    private final AtomicBoolean restarting = new AtomicBoolean();
+
+    /**
+     * When the aggregate's I/O last restarted after a jump, from {@link System#nanoTime()}.
+     */
+    private volatile long restartedNanos = System.nanoTime() - MIN_RESTART_INTERVAL_NANOS;
+
+    /**
+     * The restarts of this stream after a jump of the sample time.
+     */
+    private volatile int restarts;
 
     /**
      * What a block of tapped audio depends on at one rate of the aggregate.
@@ -604,9 +638,10 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Destroys what the stream created and ends the session; the callbacks no longer find the stream.
+     * Destroys what the stream created and ends the session; the callbacks no longer find the stream. Holds the
+     * stream's lock, so a restart under way ends first.
      */
-    private void release() {
+    private synchronized void release() {
         if (session != null) {
             TRACED.remove(session);
         }
@@ -658,6 +693,9 @@ final class CoreAudioTap implements DeviceEngine {
         if (count == 0) {
             return;
         }
+        if (jumped(time, count)) {
+            restart();
+        }
         var age = 0L;
         if (time.address() != 0) {
             var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
@@ -674,6 +712,61 @@ final class CoreAudioTap implements DeviceEngine {
             var produced = converter.convert(frames.output(), count);
             captureSession.deliver(converter.output(), produced, converter.outputNanos(captured));
         }
+    }
+
+    /**
+     * Returns whether the input's sample time jumped: a late I/O cycle of the aggregate, or the tapped device
+     * stopping and starting again, after which the tap can go on reading each block ahead of the device, the rest
+     * of it zeros. Called on the I/O thread.
+     *
+     * @param time the {@code AudioTimeStamp} of the input
+     * @param count the frames of the block
+     * @return whether the aggregate should start again
+     */
+    private boolean jumped(MemorySegment time, int count) {
+        startedCallbacks++;
+        if (time.address() == 0) {
+            return false;
+        }
+        var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
+        if ((stamp.get(JAVA_INT, TIMESTAMP_FLAGS) & SAMPLE_TIME_VALID) == 0) {
+            return false;
+        }
+        var sampleTime = (long) stamp.get(JAVA_DOUBLE, 0);
+        var jumped = nextSampleTime >= 0 && sampleTime != nextSampleTime && startedCallbacks > 2;
+        nextSampleTime = sampleTime + count;
+        return jumped && System.nanoTime() - restartedNanos > MIN_RESTART_INTERVAL_NANOS;
+    }
+
+    /**
+     * Stops and starts the aggregate's I/O on a thread of its own, unless a restart is under way: a start aligns the
+     * tap's reading with the device again. The frames of the restart are lost, as those of the jump were. Called on
+     * the I/O thread.
+     */
+    private void restart() {
+        if (!restarting.compareAndSet(false, true)) {
+            return;
+        }
+        Thread.ofVirtual().name("smalt-tap-restart").start(() -> {
+            try {
+                synchronized (this) {
+                    if (stopped.get() || ObjC.isNull(ioProc)) {
+                        return;
+                    }
+                    CoreAudio.stopDevice(aggregate, ioProc);
+                    // the I/O thread does not run until the start
+                    nextSampleTime = -1;
+                    startedCallbacks = 0;
+                    restartedNanos = System.nanoTime();
+                    CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
+                    restarts++;
+                }
+            } catch (CaptureException failure) {
+                session.fail(failure);
+            } finally {
+                restarting.set(false);
+            }
+        });
     }
 
     /**
@@ -789,7 +882,8 @@ final class CoreAudioTap implements DeviceEngine {
         if (!jumpList.isEmpty()) {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d", trace[1], started));
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d restarts after a jump",
+                trace[1], started, stream.restarts));
         return text.toString();
     }
 

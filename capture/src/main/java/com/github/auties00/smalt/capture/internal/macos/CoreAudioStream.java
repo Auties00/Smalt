@@ -48,10 +48,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * key in a {@link CallbackRegistry} passed as the callback's reference constant, so a late
  * callback after {@link #stop()} finds nothing.
  *
- * <p>A playback unit whose output buffer's sample time jumps, after an I/O cycle that came late, is replaced by a new
- * one, which starts before it stops, or in the exclusive mode stops and starts again, from a thread of its own: the
- * device may otherwise go on reading each buffer before the unit wrote all of it and play the rest as silence, as a
- * device without a safety offset does for the rest of the stream.
+ * <p>A playback unit whose output buffer's sample time jumps, after an I/O cycle that came late, stops and starts
+ * again from a thread of its own: the device may otherwise go on reading each buffer before the unit wrote all of
+ * it and play the rest as silence, as a device without a safety offset does for the rest of the stream.
  *
  * <p>Captured audio is stamped with the host time CoreAudio gives the callback, less the device's
  * latency and safety offset and, when the rate is converted, the converter's look-ahead; a playback
@@ -898,13 +897,12 @@ final class CoreAudioStream implements DeviceEngine {
         }
 
         /**
-         * Starts the unit's playback again on a thread of its own, unless a restart is under way. After a late I/O
-         * cycle the device can go on reading each buffer before the unit wrote all of it, playing the rest as
-         * silence, which a device without a safety offset (BlackHole, which the macOS runners play to) does for the
-         * rest of the stream; a start aligns the unit with the device again. A shared stream starts a new unit before
-         * it releases this one, so the device keeps running and its timeline, which the taps of the device follow,
-         * goes on; an exclusive stream, the only client of its device, stops and starts this unit. Called on the I/O
-         * thread.
+         * Stops and starts the unit on a thread of its own, unless a restart is under way. After a late I/O cycle
+         * the device can go on reading each buffer before the unit wrote all of it, playing the rest as silence,
+         * which a device without a safety offset (BlackHole, which the macOS runners play to) does for the rest of
+         * the stream; a start aligns the unit with the device again. (A new unit started before this one stops
+         * instead, which keeps the device running, left 11 of 373 soak reports broken against 1 of 360.) Called on
+         * the I/O thread.
          */
         private void restart() {
             if (!restarting.compareAndSet(false, true)) {
@@ -916,24 +914,13 @@ final class CoreAudioStream implements DeviceEngine {
                         if (retired || unit != this || stopped.get()) {
                             return;
                         }
-                        if (exclusive) {
-                            CoreAudio.stop(handle);
-                            // the I/O thread does not run until the start
-                            nextSampleTime = -1;
-                            nextHostNanos = -1;
-                            rendered = 0;
-                            restartedNanos = System.nanoTime();
-                            start();
-                        } else {
-                            var next = replaceUnit();
-                            if (next == null) {
-                                // the device has no format now; this unit plays on
-                                retired = false;
-                                return;
-                            }
-                            next.restartedNanos = System.nanoTime();
-                            next.retired = false;
-                        }
+                        CoreAudio.stop(handle);
+                        // the I/O thread does not run until the start
+                        nextSampleTime = -1;
+                        nextHostNanos = -1;
+                        rendered = 0;
+                        restartedNanos = System.nanoTime();
+                        start();
                         RESTARTS.incrementAndGet();
                     }
                 } catch (CaptureException failure) {
