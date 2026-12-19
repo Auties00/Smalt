@@ -303,9 +303,10 @@ jobs:
           mvn -B -ntp -fae -Pjavadoc-check compile javadoc:javadoc-no-fork@doclint-all -DskipTests | tee doclint-all.log
           python tools/lint/doclint.py --javadoc-log doclint-all.log
 
-      # The jars Central receives: sources, and javadoc built with doclint on (all groups but missing).
+      # The jars Central receives: sources, and javadoc built with doclint on (all groups but missing). The same
+      # reactor as the release (mvn clean deploy -Psign), it and kernel-lint included.
       - name: Sources and javadoc jars
-        run: mvn -B -ntp -fae -Prelease -pl '!it' package -DskipTests
+        run: mvn -B -ntp -fae -Psign package
 
   lint:
     name: comment lint

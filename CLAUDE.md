@@ -13,7 +13,7 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   by side, as CI does with two (`it` and `capture` always use one), so a test helper that several test classes
   share writes its files under the test kit's `Scratch.directory` (one per fork) or through `Scratch.share`,
   never into a fixed path of `target` that another fork writes too.
-- Modules: `build` (`smalt-build`: metadata, plugin versions and the release profiles, inherited by
+- Modules: `build` (`smalt-build`: metadata, plugin versions and the sign profile, inherited by
   `smalt-parent` and `smalt-bom`), `bom`, `core`, `image`, `audio`, `video`, `mpeg`, `capture`,
   `desktop`, `aot`, `it` (JIT guard and cross-artifact tests, not published), `kernel-lint` (the kernel lint and
   the `@throws` doclet, build tools of this repository, not published). Parent of the code modules:
@@ -569,7 +569,7 @@ filter and write back in separate methods to stay under the JIT node budget.
   clause disagree: a checked exception of the clause without its tag (in the exported API, and in any comment that
   documents an exception), a tag of a checked exception the clause does not declare, or a tag without a condition
   (section 5). The profile first deletes the plugin's record of its previous run, which would otherwise skip a module
-  whose sources changed only in content. The release profile builds the javadoc jars with `all,-missing` and fails on
+  whose sources changed only in content. The sign profile builds the javadoc jars with `all,-missing` and fails on
   errors.
 - **Comment lint** (`tools/lint/doclint.py`, CI job `lint`), over every `*/src/main/java` file:
   - `@param x the x` (a parameter described by its own name);

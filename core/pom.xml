@@ -65,7 +65,7 @@
                 The test jar carries the test kit (oracles, fixtures, conformance vectors, quality metrics and
                 the shared test helpers) that the other modules' tests use, and registers its launcher session
                 listener (testkit.NativeCrashDumpsListener); core's own tests stay out of it. It is not published:
-                the release profile builds no test jar.
+                the sign profile builds no test jar.
             -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

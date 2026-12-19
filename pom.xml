@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     smalt-parent: the reactor and the parent of every code artifact (dependency versions, compiler, test and jar
-    configuration). Metadata, plugin versions and the release profiles come from smalt-build (build/pom.xml),
-    which smalt-bom inherits too. child.*.inherit.append.path="false" is repeated here because the flag applies
-    to the children of the pom that declares it.
+    configuration). Metadata, plugin versions and the sign profile (publishing) come from smalt-build
+    (build/pom.xml), which smalt-bom inherits too. child.*.inherit.append.path="false" is repeated here because the
+    flag applies to the children of the pom that declares it.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
          child.project.url.inherit.append.path="false">
@@ -96,7 +96,7 @@
             reads neither, so the check stays off there.
         -->
         <smalt.forbiddenapis.skip>true</smalt.forbiddenapis.skip>
-        <!-- A module whose tests no other module uses sets it. The release profile builds no test jar whatever it says -->
+        <!-- A module whose tests no other module uses sets it. The sign profile builds no test jar whatever it says -->
         <smalt.skipTestJar>false</smalt.skipTestJar>
     </properties>
 
@@ -638,15 +638,22 @@ java.lang.Thread#interrupt()
         </profile>
 
         <!--
-            The release profile itself is in smalt-build; here it keeps the tests out of the release. The upload takes
-            every jar attached to a module, so no test jar may be built, and without core's (the test kit) no module
-            can resolve its test dependencies. Maven resolves them for every bound goal that asks for them, skipped or
-            not, so this unbinds those goals: the compilation and the run of the tests, the test jars and the
-            forbidden-apis check of the test classes. The verify job of release.yml runs them all before, in the
-            ordinary build.
+            The sign profile itself is in smalt-build; here it keeps the tests out of the release, with the same
+            activation (-Psign or -DperformRelease=true). The upload takes every jar attached to a module, so no test
+            jar may be built, and without core's (the test kit) no module can resolve its test dependencies. Maven
+            resolves them for every bound goal that asks for them, skipped or not, so this unbinds those goals: the
+            compilation and the run of the tests, the test jars and the forbidden-apis check of the test classes.
+            it/pom.xml's sign profile unbinds its own. The release does not run the tests: CI on the release commit
+            runs them all, in the ordinary build.
         -->
         <profile>
-            <id>release</id>
+            <id>sign</id>
+            <activation>
+                <property>
+                    <name>performRelease</name>
+                    <value>true</value>
+                </property>
+            </activation>
             <build>
                 <plugins>
                     <plugin>

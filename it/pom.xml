@@ -199,6 +199,46 @@
 
     <profiles>
         <!--
+            Publishing (the sign profile of smalt-build, same activation): this module stays in the reactor, so that
+            mvn clean deploy -Psign runs from the root, and builds an empty jar. The goals that resolve the test
+            scope, the other modules' test jars included, which the profile does not build, are unbound: the artifact
+            paths and the kernel lint here, the tests in the root pom. The Central upload excludes the module.
+        -->
+        <profile>
+            <id>sign</id>
+            <activation>
+                <property>
+                    <name>performRelease</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>artifact-paths</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>kernel-lint</id>
+                                <phase>none</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
             The coverage of every artifact's tests and of these tests, together: target/site/jacoco-aggregate. The
             aggregate reads the classes of compile, runtime and provided dependencies only, so the profile declares
             the artifacts provided; they stay on the test class path.

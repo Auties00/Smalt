@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     smalt-build: the root of the inheritance tree, shared by smalt-parent (every code artifact) and smalt-bom. It
-    holds what both publish with (project metadata, plugin versions, the release and API-compatibility profiles)
+    holds what both publish with (project metadata, plugin versions, the sign and API-compatibility profiles)
     and no dependencyManagement, since an imported BOM carries its whole dependencyManagement to consumers. It is
     published with each release, because the poms that inherit it are.
     child.*.inherit.append.path="false" keeps the inherited url and scm coordinates pointing at the repository
@@ -15,7 +15,7 @@
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>${project.groupId}:${project.artifactId}</name>
-    <description>Smalt build configuration: the metadata, plugin versions and release profiles every Smalt pom inherits</description>
+    <description>Smalt build configuration: the metadata, plugin versions and profiles (publishing included) every Smalt pom inherits</description>
     <url>https://github.com/Auties00/Smalt</url>
 
     <developers>
@@ -117,7 +117,7 @@
                     <version>${forbiddenapis.plugin.version}</version>
                 </plugin>
                 <!--
-                    Shared by the javadoc-check profile (reference lint) and the release profile (javadoc jars):
+                    Shared by the javadoc-check profile (reference lint) and the sign profile (javadoc jars):
                     the JDK's own block tags, and the incubating Vector API the kernels compile against.
                 -->
                 <plugin>
@@ -178,21 +178,30 @@
     <profiles>
         <!--
             Publishing to Maven Central through the Central Portal: sources and javadoc jars (skipped for pom
-            artifacts), GPG signatures, and the upload by central-publishing-maven-plugin. Run by
-            .github/workflows/release.yml; by hand:
-                mvn -B -Prelease -pl !it,!kernel-lint deploy -DskipTests
-            The it module stays out: it needs the modules' test jars, which are not published. The upload takes every
+            artifacts), GPG signatures, and the upload by central-publishing-maven-plugin. Released by hand, from the
+            root of the repository (CONTRIBUTING.md, Releasing):
+                mvn clean deploy -Psign
+            -DperformRelease=true turns the profile on too. The command neither compiles nor runs the tests (the
+            profile of the same name in the root pom): CI on the release commit is the gate. The upload takes every
             jar attached to a module and ignores maven.deploy.skip: it has no switch for one jar, so this profile
-            builds no test jar, smalt-core's test kit included, and neither compiles nor runs the tests (the profile
-            of the same name in the root pom), and excludeArtifacts names the modules that must never be part of it.
-            Credentials: a server with id "central" (a Central Portal user token) in settings.xml, the signing
-            key in the local GPG keyring, and its passphrase in MAVEN_GPG_PASSPHRASE.
+            builds no test jar, smalt-core's test kit included, and excludeArtifacts keeps out the modules that are
+            never published. Of those, it has no main classes and builds an empty jar under this profile (its pom has a
+            sign profile too, which unbinds the goals that need the test jars), and kernel-lint builds as usual.
+            Credentials: a server with id "central" (a Central Portal user token) in settings.xml and the default
+            key of the local GPG keyring, whose passphrase GPG asks for; -Dgpg.keyname and -Dgpg.passphrase (the id
+            of a server in settings.xml that holds it) choose another key and passphrase.
             -Dcentral.autoPublish=false -Dcentral.waitUntil=validated uploads and validates without publishing;
             -DskipPublishing=true -Dgpg.skip stops at the bundle (bom/target/central-publishing/central-bundle.zip).
             Like install, the plugin's deploy also copies every artifact into the local repository.
         -->
         <profile>
-            <id>release</id>
+            <id>sign</id>
+            <activation>
+                <property>
+                    <name>performRelease</name>
+                    <value>true</value>
+                </property>
+            </activation>
             <build>
                 <plugins>
                     <plugin>
@@ -234,6 +243,8 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
+                                    <keyname>${gpg.keyname}</keyname>
+                                    <passphraseServerId>${gpg.passphrase}</passphraseServerId>
                                     <gpgArguments>
                                         <arg>--pinentry-mode</arg>
                                         <arg>loopback</arg>

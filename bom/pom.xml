@@ -2,7 +2,7 @@
 <!--
     The BOM inherits smalt-build, not smalt-parent: an imported BOM carries its whole dependencyManagement, and the
     parent's holds the test-only entries (JUnit, JMH, the test kit) that must not reach consumers. Metadata and the
-    release profile come from smalt-build; the versions below follow the BOM's own, which every Smalt artifact
+    sign profile come from smalt-build; the versions below follow the BOM's own, which every Smalt artifact
     shares.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">

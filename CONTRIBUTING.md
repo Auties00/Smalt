@@ -8,7 +8,8 @@ measurements on hardware we don't have are all welcome.
 
 **Contents:** [Before you start](#before-you-start) · [Your first pull request](#your-first-pull-request) ·
 [Build and test](#build-and-test) · [Rules for code](#rules-for-code) · [Licensing](#licensing) ·
-[Add a format](#add-a-format) · [AI contributions](#ai-contributions) · [Tool guides](#tool-guides)
+[Add a format](#add-a-format) · [AI contributions](#ai-contributions) · [Releasing](#releasing) ·
+[Tool guides](#tool-guides)
 
 ## Before you start
 
@@ -162,6 +163,17 @@ CI fails when the notices differ from what the scripts generate.
 - You are accountable for every line; it gets the same in-depth review as any change.
 - No AI-generated commit messages, issue bodies, PR descriptions or review comments.
 - Talk to people in your own words: confused human text beats polished LLM text.
+
+## Releasing
+
+Maintainers release from their machine; settings.xml holds the Central Portal token (server `central`) and GPG the signing key.
+
+1. Set the version of every pom: `mvn org.codehaus.mojo:versions-maven-plugin:2.19.1:set -f build/pom.xml "-DnewVersion=1.0.0" "-DprocessAllModules=true" "-DgenerateBackupPoms=false"`, then commit and push.
+2. Wait for CI to be green on that commit: the release itself runs no tests.
+3. Optionally, a dry run that uploads and validates without publishing: `mvn clean deploy -Psign "-Dcentral.autoPublish=false" "-Dcentral.waitUntil=validated"` (drop the deployment on the Portal after).
+4. Publish: `mvn clean deploy -Psign`, from the root; it waits until Central has published.
+5. Tag the published commit: `git tag v1.0.0`, then `git push origin v1.0.0`.
+6. Move to the next snapshot: step 1 with `"-DnewVersion=1.0.1-SNAPSHOT"`, then commit and push.
 
 ## Tool guides
 

@@ -15,11 +15,11 @@ common=("$@")
 run -Pcoverage verify -Dtest=SkipTest -Dsurefire.failIfNoSpecifiedTests=false
 # soak.yml
 run -Pjcstress -pl it -am verify -DskipTests -Dexec.skip=true
-# The javadoc job of ci.yml, and release.yml up to the deploy phase, whose plugins are resolved and not run.
+# The javadoc job of ci.yml (its jars with the sign profile), and the api-compat job, whose plugins are resolved and
+# not run.
 run -Pjavadoc-check compile javadoc:javadoc-no-fork -DskipTests
-run -Prelease -pl '!it' verify -DskipTests -Dgpg.skip=true
-run -Prelease,api-compat -pl '!it' org.apache.maven.plugins:maven-dependency-plugin:3.9.0:resolve-plugins
-run org.codehaus.mojo:versions-maven-plugin:2.19.1:help -N
+run -Psign package
+run -Psign,api-compat -pl '!it' org.apache.maven.plugins:maven-dependency-plugin:3.9.0:resolve-plugins
 # tools/bench/bench.py and tools/fuzz/fuzz.py
 run test-compile org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath \
   -Dmdep.outputFile=target/maven-cache-classpath.txt
