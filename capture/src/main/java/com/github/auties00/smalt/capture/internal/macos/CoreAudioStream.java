@@ -127,6 +127,12 @@ final class CoreAudioStream implements DeviceEngine {
     private static final long MIN_RESTART_INTERVAL_NANOS = 1_000_000_000L;
 
     /**
+     * How long after a change of the device's rate, channels or presence a playback unit does not restart, in
+     * nanoseconds: a restart while the device reconfigures can leave a process tap of the device without callbacks.
+     */
+    private static final long CHANGE_QUIET_NANOS = 1_000_000_000L;
+
+    /**
      * The restarts of playback units after a late output buffer, of every stream; for {@link #restarts()}.
      */
     private static final AtomicLong RESTARTS = new AtomicLong();
@@ -620,6 +626,11 @@ final class CoreAudioStream implements DeviceEngine {
         private volatile long restartedNanos = System.nanoTime() - MIN_RESTART_INTERVAL_NANOS;
 
         /**
+         * When the device last reported a change of a property the unit listens to, from {@link System#nanoTime()}.
+         */
+        private volatile long changedNanos = System.nanoTime() - CHANGE_QUIET_NANOS;
+
+        /**
          * Since when every output buffer held sound, no two frames in a row of exact zeros, from
          * {@link System#nanoTime()}; {@code -1} after a buffer that did not, and after a start.
          */
@@ -663,6 +674,7 @@ final class CoreAudioStream implements DeviceEngine {
          * Receives a change of a property of the device.
          */
         private void changed() {
+            changedNanos = System.nanoTime();
             deviceChanged(this);
         }
 
@@ -988,18 +1000,22 @@ final class CoreAudioStream implements DeviceEngine {
          * zeros, or nothing; the device itself plays the client's audio whole. A tap started again stays misaligned
          * (the reference recorder, .github/scripts/tap-reference.swift, with Apple's APIs only); a start of the
          * client aligns them again. (A new unit started before this one stops instead, which keeps the device
-         * running, left 11 of 373 soak reports broken against 1 of 360.) Called on an I/O thread.
+         * running, left 11 of 373 soak reports broken against 1 of 360.) A unit does not restart within
+         * {@link #CHANGE_QUIET_NANOS} of a change of its device, nor once the device has another format: a restart
+         * while the device changes its rate left a tap of it without callbacks (tap soak 50470094266). Called on an
+         * I/O thread.
          *
          * @return whether a restart was started
          */
         private boolean restart() {
-            if (!restarting.compareAndSet(false, true)) {
+            if (System.nanoTime() - changedNanos < CHANGE_QUIET_NANOS || !restarting.compareAndSet(false, true)) {
                 return false;
             }
             Thread.ofVirtual().name("smalt-coreaudio-restart").start(() -> {
                 try {
                     synchronized (unitLock) {
-                        if (retired || unit != this || stopped.get()) {
+                        if (retired || unit != this || stopped.get() || System.nanoTime() - changedNanos < CHANGE_QUIET_NANOS
+                            || outdated()) {
                             return;
                         }
                         CoreAudio.stop(handle);
