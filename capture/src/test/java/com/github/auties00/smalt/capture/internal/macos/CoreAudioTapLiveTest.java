@@ -30,6 +30,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -498,6 +499,7 @@ class CoreAudioTapLiveTest {
         var takenBefore = written.get() - player.queued();
         var restartsBefore = CoreAudioStream.restarts();
         var realignsBefore = CoreAudioStream.realigns();
+        var placeheldBefore = CoreAudioStream.placeheld();
         var started = System.nanoTime();
         var settle = new float[rate * channels];
         assertEquals(rate, tap.read(settle, 0, rate));
@@ -535,7 +537,8 @@ class CoreAudioTapLiveTest {
                      + overrunsBefore + " before the reads and " + overruns + " during them, playback underruns "
                      + underrunsBefore + " before and " + underruns + " during, playback restarts "
                      + (CoreAudioStream.restarts() - restartsBefore) + " during the reads and " + restartsBefore
-                     + " before in this JVM, of which a tap asked for " + (CoreAudioStream.realigns() - realignsBefore) + " during the reads"
+                     + " before in this JVM, of which a tap asked for " + (CoreAudioStream.realigns() - realignsBefore) + " during the reads and "
+                     + (CoreAudioStream.placeheld() - placeheldBefore) + " ran with a placeholder"
                      + "; after the correlation latency " + tap.latencyMicros() + " us, delay "
                      + tap.delayMicros() + " us, overruns " + tap.overruns() + (trace.isEmpty() ? "" : "; " + trace);
         reports.accept(report);
@@ -781,6 +784,32 @@ class CoreAudioTapLiveTest {
                 player.close();
                 writer.join(2_000);
             }
+        }
+    }
+
+    @Test
+    @DisplayName("a playback restart's placeholder plays only silence, and opens beside this process's exclusive playback")
+    void placeholder() throws CaptureException, InterruptedException {
+        var device = output();
+        var object = CoreAudioDevices.resolve(device.id());
+        try (var tap = AudioDevices.openLoopback(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build());
+             var placeholder = CoreAudioPlaceholder.open(object)) {
+            assertNotNull(placeholder, "the placeholder opens on an idle device");
+            // the placeholder alone runs the device, so the tap delivers what it plays
+            var frames = tap.sampleRate() / 2;
+            var captured = new float[frames * tap.channels()];
+            assertEquals(frames, tap.read(captured, 0, frames));
+            var peak = 0f;
+            for (var sample : captured) {
+                peak = Math.max(peak, Math.abs(sample));
+            }
+            assertEquals(0f, peak, "the placeholder plays exact silence");
+        }
+        var exclusive = AudioStreamOptions.builder().shareMode(AudioShareMode.EXCLUSIVE).bufferDuration(Duration.ofSeconds(1)).build();
+        try (var player = AudioDevices.openPlayback(device, exclusive);
+             var placeholder = CoreAudioPlaceholder.open(object)) {
+            assertTrue(player.sampleRate() > 0);
+            assertNotNull(placeholder, "the placeholder opens while this process holds the device exclusively");
         }
     }
 

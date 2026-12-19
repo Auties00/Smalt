@@ -38,6 +38,7 @@ FIELDS = {
     'breaks': re.compile(r'([0-9]+) breaks, [0-9]+ ms broken in all'),
     'asked': re.compile(r'of which a tap asked for ([0-9]+) during the reads'),
     'stalls': re.compile(r'([0-9]+) restarts after a stall'),
+    'placeheld': re.compile(r'([0-9]+) ran with a placeholder'),
 }
 BREAKS = [(50, '<=50 ms'), (100, '<=100 ms'), (200, '<=200 ms'), (500, '<=500 ms'), (1000, '<=1 s'),
           (float('inf'), '>1 s')]
@@ -154,8 +155,8 @@ def main(arguments):
             limits['bound'], limits['bound'], limits['idle'], limits['rate']))
         print()
         print('| tap | measured | failed | longest break: ' + ' | '.join(b for _, b in BREAKS)
-              + ' | exact signal from (ms): median | max | playback restarts a tap asked for |')
-        print('|---|---|---|' + '---|' * (len(BREAKS) + 3))
+              + ' | exact signal from (ms): median | max | playback restarts a tap asked for | restarts with a placeholder |')
+        print('|---|---|---|' + '---|' * (len(BREAKS) + 4))
         for label in labels + ['all']:
             rows = [r for r in measured if label == 'all' or r['label'] == label]
             if not rows:
@@ -168,11 +169,11 @@ def main(arguments):
                         counts[name] += 1
                         break
             starts = sorted(int(r['exact']) for r in rows if 'exact' in r)
-            print('| %s | %d | %d | %s | %s | %s | %d |' % (
+            print('| %s | %d | %d | %s | %s | %s | %d | %d |' % (
                 label, len(rows), sum(1 for r in rows if unrecovered(r, limits)),
                 ' | '.join(str(counts[b]) for _, b in BREAKS),
                 starts[len(starts) // 2] if starts else '-', starts[-1] if starts else '-',
-                sum(int(r.get('asked', 0)) for r in rows)))
+                sum(int(r.get('asked', 0)) for r in rows), sum(int(r.get('placeheld', 0)) for r in rows)))
         print()
         failing = [(r, unrecovered(r, limits)) for r in measured if unrecovered(r, limits)]
         if failing:

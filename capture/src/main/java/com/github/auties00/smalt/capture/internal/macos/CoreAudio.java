@@ -131,6 +131,11 @@ final class CoreAudio {
     static final int DEVICE_IS_RUNNING_SOMEWHERE = FourCc.of("gone");
 
     /**
+     * {@code kAudioDevicePropertyIOProcStreamUsage}.
+     */
+    static final int IO_PROC_STREAM_USAGE = FourCc.of("suse");
+
+    /**
      * {@code kAudioDevicePropertyTransportType}: how the device is connected.
      */
     static final int TRANSPORT_TYPE = FourCc.of("tran");
@@ -706,7 +711,21 @@ final class CoreAudio {
         try (var arena = Arena.ofConfined()) {
             var data = arena.allocate(JAVA_INT);
             data.set(JAVA_INT, 0, value);
-            return (int) SET_PROPERTY_DATA.invokeExact(object, address(arena, selector, scope), 0, MemorySegment.NULL, 4, data);
+            return setProperty(object, address(arena, selector, scope), data);
+        }
+    }
+
+    /**
+     * Writes a property's value.
+     *
+     * @param object the audio object
+     * @param address the property address
+     * @param value the value, whose size is the size written
+     * @return the status, {@code 0} on success
+     */
+    static int setProperty(int object, MemorySegment address, MemorySegment value) {
+        try {
+            return (int) SET_PROPERTY_DATA.invokeExact(object, address, 0, MemorySegment.NULL, (int) value.byteSize(), value);
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
@@ -725,9 +744,7 @@ final class CoreAudio {
         try (var arena = Arena.ofConfined()) {
             var data = arena.allocate(JAVA_DOUBLE);
             data.set(JAVA_DOUBLE, 0, value);
-            return (int) SET_PROPERTY_DATA.invokeExact(object, address(arena, selector, scope), 0, MemorySegment.NULL, 8, data);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
+            return setProperty(object, address(arena, selector, scope), data);
         }
     }
 
