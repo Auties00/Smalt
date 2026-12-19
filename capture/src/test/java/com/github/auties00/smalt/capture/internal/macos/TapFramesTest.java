@@ -49,6 +49,29 @@ class TapFramesTest {
     }
 
     @Test
+    @DisplayName("finds the last frame with sound in any channel, before a mix that cancels the channels out")
+    void lastSound() {
+        try (var arena = Arena.ofConfined()) {
+            var frames = new TapFrames(2, 1);
+            var samples = new float[200];
+            assertEquals(100, frames.convert(list(arena, new float[][]{samples}, new int[]{2})));
+            assertEquals(-1, frames.lastSound(100), "a block of zeros");
+            samples[2 * 60] = 0.5f;
+            samples[2 * 60 + 1] = -0.5f;
+            samples[2 * 97 + 1] = 0.25f;
+            frames.convert(list(arena, new float[][]{samples}, new int[]{2}));
+            assertEquals(97, frames.lastSound(100), "the second channel's last sound, 2 frames of zeros after it");
+            var left = new float[100];
+            var right = new float[100];
+            left[99] = 0.1f;
+            right[99] = -0.1f;
+            var planar = new TapFrames(2, 1);
+            planar.convert(list(arena, new float[][]{left, right}, new int[]{1, 1}));
+            assertEquals(99, planar.lastSound(100), "opposite channels that mix to zero still sound");
+        }
+    }
+
+    @Test
     @DisplayName("passes one interleaved stereo buffer through")
     void interleaved() {
         try (var arena = Arena.ofConfined()) {
