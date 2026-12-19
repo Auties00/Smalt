@@ -568,6 +568,7 @@ final class CoreAudioTap implements DeviceEngine {
         ioProc = slot.get(ADDRESS, 0);
         CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
         startedNanos = System.nanoTime();
+        calledNanos = startedNanos;
         Thread.ofVirtual().name("smalt-tap-watchdog").start(this::watchdog);
     }
 
@@ -861,24 +862,33 @@ final class CoreAudioTap implements DeviceEngine {
     /**
      * Watches the callbacks of a started stream from a virtual thread: after {@link #STALL_NANOS} without one while
      * the tapped device runs, stops and starts the aggregate's I/O, and fails the session after
-     * {@link #STALL_TRIES} restarts in a row that brought none. Before the first callback, which waits for the
-     * user's answer to the permission prompt, it does nothing.
+     * {@link #STALL_TRIES} restarts in a row that brought none. Before the first callback it counts from the start
+     * if the permission was granted, and otherwise does nothing, as the first callback waits for the user's answer
+     * to the permission prompt. The time counts from the last moment the device was idle, too, and a device whose
+     * running state cannot be read counts as running.
      */
     private void watchdog() {
+        // with the permission granted, a stream that never had a callback stalled too (tap soak 50490949984)
+        var granted = CoreAudio.tapPermission() == 0;
         var tries = 0;
         var restartedNanos = 0L;
+        // when the device was last seen idle: a tap starts some time after its device does
+        var idleNanos = 0L;
         while (!stopped.get()) {
             LockSupport.parkNanos(WATCHDOG_NANOS);
             var now = System.nanoTime();
             var last = calledNanos;
-            if (!called || stopped.get()) {
+            if (!(called || granted) || stopped.get()) {
+                continue;
+            }
+            if (CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 1) == 0) {
+                idleNanos = now;
                 continue;
             }
             if (last > restartedNanos) {
                 tries = 0;
             }
-            if (now - Math.max(last, restartedNanos) < STALL_NANOS
-                || CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 0) == 0) {
+            if (now - Math.max(Math.max(last, restartedNanos), idleNanos) < STALL_NANOS) {
                 continue;
             }
             if (tries >= STALL_TRIES) {
