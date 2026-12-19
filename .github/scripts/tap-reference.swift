@@ -17,11 +17,12 @@
 // and part zeros and whether their zeros end or start them, the breaks, the jumps of the input's sample time, the
 // longest gap, the restarts and the zero frames and silent callbacks since the last of them. The player checks the
 // device's own loopback input the same way (BlackHole returns what it plays), which tells zeros in what is played
-// from zeros the tap adds; the device's latencies and safety offsets head the output.
+// from zeros the tap adds; the device's latencies and safety offsets head the output. playerrecover=1 stops and starts
+// the player's I/O after a jump of its output's sample time, to see whether what is played comes back.
 //
 // Usage: tap-reference <device name part> <sessions> <plain|clock|main> [aggregate=plain|clock|main] [drift=1|0]
 //        [stall=milliseconds] [playerstall=milliseconds] [period=frames] [latency=frames] [restart=none|io|rebuild]
-//        [seconds=seconds]
+//        [seconds=seconds] [playerrecover=1|0]
 import AudioToolbox
 import CoreAudio
 import Foundation
@@ -94,6 +95,11 @@ final class Session: @unchecked Sendable {
     var firstBreakAt = -1
     var trailingSilent = 0
     var playerCallbacks = 0
+    var playerStartedCallbacks = 0
+    var playerNext: Double = -1
+    var playerJumps = 0
+    var playerRestartPending = false
+    var playerRestarts = 0
     var zeroFrames = 0
     var zeroTails = 0
     var zeroHeads = 0
@@ -116,6 +122,7 @@ final class Loopback: @unchecked Sendable {
     var lastPosition: Int64 = -1
     var sinceLoud: Int64 = 1
     var zeroFrames = 0
+    var zeroFramesSinceRestart = 0
     var partialBlocks = 0
     var zeroTails = 0
     var silentBlocks = 0
@@ -132,6 +139,7 @@ final class Loopback: @unchecked Sendable {
                 sinceLoud += 1
                 if counting || loud {
                     zeroFrames += 1
+                    zeroFramesSinceRestart += 1
                 }
                 continue
             }
@@ -189,6 +197,7 @@ var playerStallMillis = 0
 var restart = "none"
 var latencyFrames = 0
 var seconds = 3.0
+var playerRecover = false
 for option in arguments.dropFirst(4) {
     let parts = option.split(separator: "=", maxSplits: 1).map(String.init)
     guard parts.count == 2 else {
@@ -203,11 +212,12 @@ for option in arguments.dropFirst(4) {
     case "restart": restart = parts[1] == "1" ? "io" : (parts[1] == "0" ? "none" : parts[1])
     case "latency": latencyFrames = Int(parts[1]) ?? 0
     case "seconds": seconds = Double(parts[1]) ?? 3
+    case "playerrecover": playerRecover = parts[1] != "0"
     default: fail("unknown option \(option)")
     }
 }
 let configuration = "\(variant) drift=\(drift ? 1 : 0) stall=\(stallMillis) playerstall=\(playerStallMillis) "
-    + "period=\(periodFrames) latency=\(latencyFrames) restart=\(restart) seconds=\(seconds)"
+    + "period=\(periodFrames) latency=\(latencyFrames) restart=\(restart) seconds=\(seconds) playerrecover=\(playerRecover ? 1 : 0)"
 
 /// The recorder's I/O block: checks every frame of the tap's buffer against the ramp.
 func recorderBlock(_ session: Session) -> AudioDeviceIOBlock {
@@ -363,6 +373,7 @@ var late = 0
 var silent = 0
 var dropouts = 0
 var loopbackBroken = 0
+var loopbackStill = 0
 var broken = 0
 var noCallback = 0
 var jumped = 0
@@ -374,7 +385,18 @@ for index in 1...sessions {
     let loopback = Loopback()
     // the player: a HAL client of the device that plays the ramp on every channel, and checks the device's loopback
     var player: AudioDeviceIOProcID?
-    check(AudioDeviceCreateIOProcIDWithBlock(&player, output, nil) { _, inputData, _, outputData, _ in
+    check(AudioDeviceCreateIOProcIDWithBlock(&player, output, nil) { _, inputData, _, outputData, outputTime in
+        session.playerStartedCallbacks += 1
+        if outputTime.pointee.mFlags.contains(.sampleTimeValid) {
+            let sampleTime = outputTime.pointee.mSampleTime
+            if session.playerNext >= 0 && sampleTime != session.playerNext && session.playerStartedCallbacks > 2 {
+                session.playerJumps += 1
+                session.playerRestartPending = true
+            }
+            session.playerNext = sampleTime + Double(UnsafeMutableAudioBufferListPointer(outputData).first.map {
+                Int($0.mDataByteSize) / (4 * max(1, Int($0.mNumberChannels)))
+            } ?? 0)
+        }
         if let input = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inputData)).first,
            let data = input.mData, session.started != 0 {
             let channels = max(1, Int(input.mNumberChannels))
@@ -407,8 +429,27 @@ for index in 1...sessions {
     startRecorder(recorder, session, index)
     // the session's wall time, restarting the recorder when asked and needed
     let end = session.started + UInt64(seconds * 1e9)
+    // the loopback returns the gap of a player's restart a little later; its count since the restart starts after it
+    var loopbackResetAt: UInt64 = 0
     while nanos() < end {
         usleep(5_000)
+        if loopbackResetAt != 0 && nanos() > loopbackResetAt {
+            loopback.zeroFramesSinceRestart = 0
+            loopbackResetAt = 0
+        }
+        if session.playerRestartPending {
+            session.playerRestartPending = false
+            if playerRecover {
+                // the player starts again from its device's present
+                AudioDeviceStop(output, player)
+                session.playerNext = -1
+                session.playerStartedCallbacks = 0
+                loopback.zeroFramesSinceRestart = 0
+                session.playerRestarts += 1
+                check(AudioDeviceStart(output, player), "AudioDeviceStart(player) again")
+                loopbackResetAt = nanos() + 150_000_000
+            }
+        }
         if session.restartPending && restart != "none" {
             if restart == "rebuild" {
                 stopRecorder(recorder)
@@ -478,9 +519,14 @@ for index in 1...sessions {
         loopbackBroken += 1
         verdict += " LOOPBACK BROKEN"
     }
+    if playerRecover && loopback.zeroFramesSinceRestart > 0 {
+        loopbackStill += 1
+    }
     print(String(format: "loopback of session %ld: %ld zero frames after sound in %ld partial blocks (%ld ending with zeros), "
-                 + "%ld silent blocks after sound, %ld breaks", index, loopback.zeroFrames, loopback.partialBlocks,
-                 loopback.zeroTails, loopback.silentBlocks, loopback.breaks))
+                 + "%ld silent blocks after sound, %ld breaks; player sample time jumps %ld, player restarts %ld, %ld zero "
+                 + "frames since the last", index, loopback.zeroFrames, loopback.partialBlocks, loopback.zeroTails,
+                 loopback.silentBlocks, loopback.breaks, session.playerJumps, session.playerRestarts,
+                 loopback.zeroFramesSinceRestart))
     print(String(format: "reference session %ld (%@): first callback %.1f ms, first sound %.1f ms after the start, %ld callbacks, "
                  + "%ld silent after the first sound, %ld zero frames after the first sound in %ld partial blocks (%ld ending, "
                  + "%ld starting with zeros), %ld breaks (the first in callback %ld), %ld frames off the ramp's scale, longest "
@@ -499,4 +545,5 @@ print("reference \(configuration): \(sessions) sessions, \(late) first sound ove
       + "\(silent) silent throughout, \(noCallback) without a callback, \(dropouts) with silent callbacks after the first "
       + "sound, \(broken) with breaks in the ramp, \(jumped) with sample time jumps, \(unrecovered) silent at the end after "
       + "sound, \(partial) with blocks part sound, part zeros, \(stillZero) with zero frames after the last restart (or "
-      + "throughout without restarts), \(loopbackBroken) whose device loopback had zeros or breaks after sound")
+      + "throughout without restarts), \(loopbackBroken) whose device loopback had zeros or breaks after sound, \(loopbackStill) whose loopback had zeros after "
+      + "the player's last restart")
