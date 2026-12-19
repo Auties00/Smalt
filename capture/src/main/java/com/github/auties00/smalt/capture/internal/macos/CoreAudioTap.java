@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.locks.LockSupport;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
@@ -55,12 +54,15 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * device plays the client's audio whole. Starting the tap or its aggregate again does not align them; starting the
  * client does. So a stream that hears this process, while a playback of this process on the device plays sound
  * without a pause, and gets {@link #REALIGN_BLOCKS} blocks ending in zeros or silent within
- * {@link #REALIGN_WINDOW_NANOS}, has that playback start again ({@link CoreAudioStream#realign(int)}); the blocks of
- * the restart are lost, as those of a late cycle are. Another process's client is out of this process's reach.
+ * {@link #REALIGN_WINDOW_NANOS}, has that playback start again ({@link CoreAudioStream#realign(int)}); if broken blocks
+ * come back, or blocks of sound end in zeros while no playback of this process plays, it rebuilds the tap and the
+ * aggregate. The blocks of a restart or a rebuild are lost, as those of a late cycle are.
  *
- * <p>A stream whose callbacks stop for {@link #STALL_NANOS} while the tapped device runs stops and starts its
- * aggregate's I/O, and fails its session after {@link #STALL_TRIES} restarts that brought no callback, so a read
- * never waits for good on a stalled aggregate.
+ * <p>The tap's format is fixed when it is created, so a change of the tapped device's nominal rate rebuilds the tap
+ * and the aggregate too, and a stream whose callbacks stop for {@link #STALL_NANOS} while the tapped device runs
+ * rebuilds them and fails its session after {@link #STALL_TRIES} rebuilds that brought no callback, so a read never
+ * waits for good. Every rebuild runs on the control thread ({@link CoreAudioControl}), never on the I/O thread or a
+ * notification thread, which can hang the HAL.
  *
  * <p>The user grants tapping under System Audio Recording (the {@code kTCCServiceAudioCapture}
  * service), which the operating system asks for when the aggregate first starts; an application
@@ -205,13 +207,13 @@ final class CoreAudioTap implements DeviceEngine {
     private static final long ANSWERED_NANOS = 500_000_000L;
 
     /**
-     * How long without a callback, while the tapped device runs, makes a stream restart its aggregate's I/O, in
+     * How long without a callback, while the tapped device runs, makes a stream rebuild its tap, in
      * nanoseconds: longer than a change of the device's rate takes.
      */
     private static final long STALL_NANOS = 2_000_000_000L;
 
     /**
-     * The restarts of a stalled aggregate that brought no callback after which the session fails.
+     * The rebuilds of a stalled tap that brought no callback after which the session fails.
      */
     private static final int STALL_TRIES = 2;
 
@@ -219,6 +221,12 @@ final class CoreAudioTap implements DeviceEngine {
      * How often the watchdog of a stream looks at its callbacks, in nanoseconds.
      */
     private static final long WATCHDOG_NANOS = 500_000_000L;
+
+    /**
+     * How long after the last notification of the tapped device's rate the tap is rebuilt, in nanoseconds, so a
+     * change that notifies more than once rebuilds once.
+     */
+    private static final long REBUILD_SETTLE_NANOS = 200_000_000L;
 
     /**
      * The frames of exact zeros, in every channel, that end a block the tap read ahead of the client's audio;
@@ -309,7 +317,7 @@ final class CoreAudioTap implements DeviceEngine {
     /**
      * The aggregate device's audio object, or {@code 0}.
      */
-    private int aggregate;
+    private volatile int aggregate;
 
     /**
      * The I/O callback's identifier.
@@ -380,6 +388,11 @@ final class CoreAudioTap implements DeviceEngine {
     private final long[] broken = new long[REALIGN_BLOCKS];
 
     /**
+     * Whether each block of {@link #broken} had sound before its zeros, rather than none; I/O thread only.
+     */
+    private final boolean[] partial = new boolean[REALIGN_BLOCKS];
+
+    /**
      * The broken blocks the ring has seen since the last request; I/O thread only.
      */
     private int brokenCount;
@@ -395,9 +408,51 @@ final class CoreAudioTap implements DeviceEngine {
     private volatile long calledNanos;
 
     /**
-     * The restarts of the aggregate after its callbacks stalled.
+     * The rebuilds after the callbacks stalled.
      */
     private volatile int stallRestarts;
+
+    /**
+     * The rate of the tap's format when it was created, which the tap keeps whatever the device does.
+     */
+    private int tapRate;
+
+    /**
+     * The address of the tapped device's nominal rate property, while its listener is registered.
+     */
+    private MemorySegment deviceRateAddress = MemorySegment.NULL;
+
+    /**
+     * When the control thread should rebuild the tap and the aggregate, from {@link System#nanoTime()}, or {@code 0}.
+     */
+    private volatile long rebuildNanos;
+
+    /**
+     * Whether that rebuild happens whatever the device's rate, rather than only when the tap's format is out of date.
+     */
+    private volatile boolean rebuildAnyway;
+
+    /**
+     * The rebuilds after a change of the device's rate, and after blocks ending in zeros.
+     */
+    private volatile int rateRebuilds, tailRebuilds;
+
+    /**
+     * The task of this stream on the control thread.
+     */
+    private final Runnable control = this::control;
+
+    /**
+     * Whether the permission was granted when the stream started, so its first callback is not waiting for the
+     * user; control thread only after the start.
+     */
+    private boolean granted;
+
+    /**
+     * The watchdog's rebuilds since the last callback, its last rebuild, the last time it saw the device idle and
+     * its last look, from {@link System#nanoTime()}; control thread only.
+     */
+    private long watchTries, watchRebuiltNanos, watchIdleNanos, watchedNanos;
 
     /**
      * When the stream may ask for a restart again, from {@link System#nanoTime()}; I/O thread only.
@@ -519,6 +574,47 @@ final class CoreAudioTap implements DeviceEngine {
      */
     private void start(AudioStreamOptions options) throws CaptureException {
         openedNanos = System.nanoTime();
+        var format = build();
+        var rate = aggregateRate(format);
+        plan = StreamPlan.resolve(options, rate, format.channels());
+        var bufferFrames = configure(format, rate);
+        var captureSession = new RingCaptureSession(device, plan);
+        captureSession.attach(this, bufferFrames * 1_000_000_000L / Math.max(1, rate) + clock.latencyNanos());
+        session = captureSession;
+        if (TRACE) {
+            TRACED.put(captureSession, this);
+        }
+        var address = CoreAudio.address(arena, CoreAudio.DEVICE_IS_ALIVE, CoreAudio.SCOPE_GLOBAL);
+        if (CoreAudio.addListener(object, address, ALIVE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+            aliveAddress = address;
+        }
+        var deviceRate = CoreAudio.address(arena, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL);
+        if (CoreAudio.addListener(object, deviceRate, RATE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+            deviceRateAddress = deviceRate;
+        }
+        run();
+        startedNanos = System.nanoTime();
+        calledNanos = startedNanos;
+        granted = CoreAudio.tapPermission() == 0;
+        CoreAudioControl.add(control);
+    }
+
+    /**
+     * The format of a tap.
+     *
+     * @param rate the rate in hertz
+     * @param channels the channel count
+     * @param planar whether each channel has a buffer of its own
+     */
+    private record Format(int rate, int channels, boolean planar) {
+    }
+
+    /**
+     * Creates the tap and the aggregate and reads the tap's format, which must be 32-bit floats.
+     *
+     * @return the format
+     */
+    private Format build() throws CaptureException {
         var name = NAME_PREFIX + UUID.randomUUID();
         var pool = ObjC.pushPool();
         try {
@@ -538,27 +634,41 @@ final class CoreAudioTap implements DeviceEngine {
             || format.get(JAVA_INT, ASBD_BITS) != 32) {
             throw new CaptureException.Unsupported("loopback capture", "the tap of the audio device " + device.name() + " does not deliver 32-bit floats");
         }
-        var tapRate = (int) Math.round(format.get(JAVA_DOUBLE, 0));
-        var rate = (int) Math.round(CoreAudio.doubleProperty(aggregate, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, tapRate));
-        var tapChannels = Math.max(1, format.get(JAVA_INT, ASBD_CHANNELS));
-        plan = StreamPlan.resolve(options, rate, tapChannels);
+        tapRate = (int) Math.round(format.get(JAVA_DOUBLE, 0));
+        return new Format(tapRate, Math.max(1, format.get(JAVA_INT, ASBD_CHANNELS)),
+                (format.get(JAVA_INT, ASBD_FORMAT_FLAGS) & FLAG_NON_INTERLEAVED) != 0);
+    }
+
+    /**
+     * Returns the aggregate's rate, the tap's when it cannot be read.
+     *
+     * @param format the tap's format
+     * @return the rate in hertz
+     */
+    private int aggregateRate(Format format) {
+        return (int) Math.round(CoreAudio.doubleProperty(aggregate, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, format.rate()));
+    }
+
+    /**
+     * Asks the aggregate for an I/O buffer of one period and builds what the I/O thread converts with.
+     *
+     * @param format the tap's format
+     * @param rate the aggregate's rate in hertz
+     * @return the I/O buffer's frames, as granted
+     */
+    private int configure(Format format, int rate) {
         var periodFrames = (int) Math.max(1, (long) plan.periodFrames() * rate / plan.sampleRate());
         CoreAudio.setIntProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, periodFrames);
-        leading = leadingBuffers((format.get(JAVA_INT, ASBD_FORMAT_FLAGS) & FLAG_NON_INTERLEAVED) != 0 ? tapChannels : 1);
-        frames = new TapFrames(tapChannels, plan.channels(), leading);
-        var current = clockAt(rate);
-        clock = current;
-        var granted = CoreAudio.intProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, periodFrames);
-        var captureSession = new RingCaptureSession(device, plan);
-        captureSession.attach(this, granted * 1_000_000_000L / Math.max(1, rate) + current.latencyNanos());
-        session = captureSession;
-        if (TRACE) {
-            TRACED.put(captureSession, this);
-        }
-        var address = CoreAudio.address(arena, CoreAudio.DEVICE_IS_ALIVE, CoreAudio.SCOPE_GLOBAL);
-        if (CoreAudio.addListener(object, address, ALIVE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
-            aliveAddress = address;
-        }
+        leading = leadingBuffers(format.planar() ? format.channels() : 1);
+        frames = new TapFrames(format.channels(), plan.channels(), leading);
+        clock = clockAt(rate);
+        return CoreAudio.intProperty(aggregate, CoreAudio.BUFFER_FRAME_SIZE, CoreAudio.SCOPE_GLOBAL, periodFrames);
+    }
+
+    /**
+     * Listens to the aggregate's rate and starts its I/O callback.
+     */
+    private void run() throws CaptureException {
         var nominal = CoreAudio.address(arena, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL);
         if (CoreAudio.addListener(aggregate, nominal, RATE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
             rateAddress = nominal;
@@ -567,9 +677,87 @@ final class CoreAudioTap implements DeviceEngine {
         CoreAudio.check(CoreAudio.createIoProc(aggregate, IO_PROC, MemorySegment.ofAddress(key), slot), "AudioDeviceCreateIOProcID");
         ioProc = slot.get(ADDRESS, 0);
         CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
-        startedNanos = System.nanoTime();
-        calledNanos = startedNanos;
-        Thread.ofVirtual().name("smalt-tap-watchdog").start(this::watchdog);
+    }
+
+    /**
+     * Stops the I/O callback and destroys it, the aggregate and the tap.
+     */
+    private void teardown() {
+        if (!ObjC.isNull(rateAddress)) {
+            CoreAudio.removeListener(aggregate, rateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
+            rateAddress = MemorySegment.NULL;
+        }
+        if (!ObjC.isNull(ioProc)) {
+            CoreAudio.stopDevice(aggregate, ioProc);
+            CoreAudio.destroyIoProc(aggregate, ioProc);
+            ioProc = MemorySegment.NULL;
+        }
+        if (aggregate != 0) {
+            CoreAudio.destroyAggregateDevice(aggregate);
+            aggregate = 0;
+        }
+        if (tap != 0) {
+            CoreAudio.destroyProcessTap(tap);
+            tap = 0;
+        }
+    }
+
+    /**
+     * Destroys the tap, the aggregate and the I/O callback and creates them again, on the control thread: after a
+     * change of the device's rate, which the tap's format keeps from its creation, and after blocks that ended in
+     * zeros or a stall that a restart did not cure. Restarting the callback alone, or recreating the aggregate alone,
+     * does not recover such a tap. The frames meanwhile are lost; the session goes on at its format, converting from
+     * the new rate. A rebuild that fails fails the session.
+     *
+     * @param anyway whether to rebuild whatever the rates, rather than only when the device's rate is not the tap's
+     * @return whether it rebuilt
+     */
+    private synchronized boolean rebuild(boolean anyway) {
+        if (stopped.get() || ObjC.isNull(ioProc)) {
+            return false;
+        }
+        if (!anyway) {
+            var deviceRate = (int) Math.round(CoreAudio.doubleProperty(object, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 0));
+            if (deviceRate <= 0 || deviceRate == tapRate) {
+                return false;
+            }
+        }
+        teardown();
+        try {
+            var format = build();
+            configure(format, aggregateRate(format));
+            run();
+        } catch (CaptureException failure) {
+            session.fail(failure);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Runs on the control thread: the rebuild asked for once it is due, and the watchdog.
+     */
+    private void control() {
+        if (stopped.get()) {
+            return;
+        }
+        var now = System.nanoTime();
+        var due = rebuildNanos;
+        if (due != 0 && now - due >= 0) {
+            rebuildNanos = 0;
+            var anyway = rebuildAnyway;
+            if (rebuild(anyway)) {
+                if (anyway) {
+                    tailRebuilds++;
+                } else {
+                    rateRebuilds++;
+                }
+            }
+        }
+        if (now - watchedNanos >= WATCHDOG_NANOS) {
+            watchedNanos = now;
+            watchdog(now);
+        }
     }
 
     /**
@@ -601,6 +789,17 @@ final class CoreAudioTap implements DeviceEngine {
         var latency = Math.max(0, CoreAudio.intProperty(aggregate, CoreAudio.LATENCY, CoreAudio.SCOPE_INPUT, 0))
                       + Math.max(0, CoreAudio.intProperty(aggregate, CoreAudio.SAFETY_OFFSET, CoreAudio.SCOPE_INPUT, 0));
         return new Clock(rate, new RateConverter(rate, plan.sampleRate(), plan.channels()), latency * 1_000_000_000L / Math.max(1, rate));
+    }
+
+    /**
+     * Has the control thread rebuild the tap once the tapped device's rate settles; called on a notification thread.
+     */
+    private void deviceRateChanged() {
+        var now = System.nanoTime();
+        rateChangedNanos = now;
+        rebuildAnyway = false;
+        rebuildNanos = now + REBUILD_SETTLE_NANOS;
+        CoreAudioControl.wake();
     }
 
     /**
@@ -750,9 +949,10 @@ final class CoreAudioTap implements DeviceEngine {
 
     /**
      * Destroys what the stream created and ends the session; the callbacks no longer find the stream. Holds the
-     * stream's lock, so a restart of the watchdog under way ends first.
+     * stream's lock, so a rebuild under way ends first.
      */
     private synchronized void release() {
+        CoreAudioControl.remove(control);
         if (session != null) {
             TRACED.remove(session);
         }
@@ -760,23 +960,11 @@ final class CoreAudioTap implements DeviceEngine {
             CoreAudio.removeListener(object, aliveAddress, ALIVE_LISTENER, MemorySegment.ofAddress(key));
             aliveAddress = MemorySegment.NULL;
         }
-        if (!ObjC.isNull(rateAddress)) {
-            CoreAudio.removeListener(aggregate, rateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
-            rateAddress = MemorySegment.NULL;
+        if (!ObjC.isNull(deviceRateAddress)) {
+            CoreAudio.removeListener(object, deviceRateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
+            deviceRateAddress = MemorySegment.NULL;
         }
-        if (!ObjC.isNull(ioProc)) {
-            CoreAudio.stopDevice(aggregate, ioProc);
-            CoreAudio.destroyIoProc(aggregate, ioProc);
-            ioProc = MemorySegment.NULL;
-        }
-        if (aggregate != 0) {
-            CoreAudio.destroyAggregateDevice(aggregate);
-            aggregate = 0;
-        }
-        if (tap != 0) {
-            CoreAudio.destroyProcessTap(tap);
-            tap = 0;
-        }
+        teardown();
         if (session != null) {
             session.end();
         }
@@ -805,7 +993,7 @@ final class CoreAudioTap implements DeviceEngine {
         if (count == 0) {
             return;
         }
-        if (REALIGN && hearsSelf) {
+        if (REALIGN) {
             watch(count);
         }
         var age = 0L;
@@ -827,90 +1015,91 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Follows the blocks that end in zeros or are silent and asks a playback of this process on the device that
-     * plays sound meanwhile, which the tap must hear, to start again. Called on the I/O thread.
+     * Follows the blocks that end in zeros or are silent. When a playback of this process on the device plays sound
+     * meanwhile, which the tap must hear, it asks that playback to start again, and has the control thread rebuild
+     * the tap if broken blocks come back after that; when no such playback plays, only blocks of sound that end in
+     * zeros ask for a rebuild, as silence may be what is played. Requests wait {@link #REALIGN_WAIT_NANOS}, doubled
+     * each time, stop after {@link #REALIGN_TRIES} until the blocks are whole again, and never come within
+     * {@link #RATE_CHANGE_QUIET_NANOS} of a change of the rate. Called on the I/O thread; it neither allocates nor
+     * locks.
      *
      * @param count the frames of the block
      */
     private void watch(int count) {
         var now = System.nanoTime();
-        if (frames.lastSound(count) >= count - ZERO_TAIL) {
+        var last = frames.lastSound(count);
+        if (last >= count - ZERO_TAIL) {
             if (now - brokenNanos > ANSWERED_NANOS) {
                 unanswered = 0;
             }
             return;
         }
         brokenNanos = now;
-        broken[brokenCount++ % REALIGN_BLOCKS] = now;
+        var slot = brokenCount++ % REALIGN_BLOCKS;
+        broken[slot] = now;
+        partial[slot] = last >= 0;
         if (brokenCount < REALIGN_BLOCKS) {
             return;
         }
         // the oldest of the last broken blocks: the playback must have played sound since a little before it
         var first = broken[brokenCount % REALIGN_BLOCKS];
         if (now - first > REALIGN_WINDOW_NANOS || unanswered >= REALIGN_TRIES || now < realignAfterNanos
-            || now - rateChangedNanos < RATE_CHANGE_QUIET_NANOS || !CoreAudioStream.heard(object, first - REALIGN_HEARD_NANOS)) {
+            || now - rateChangedNanos < RATE_CHANGE_QUIET_NANOS) {
             return;
         }
-        if (CoreAudioStream.realign(object) > 0) {
+        var heard = hearsSelf && CoreAudioStream.heard(object, first - REALIGN_HEARD_NANOS);
+        if (heard && unanswered % 2 == 0) {
+            if (CoreAudioStream.realign(object) == 0) {
+                return;
+            }
             realigns++;
-            realignAfterNanos = now + (REALIGN_WAIT_NANOS << unanswered);
-            unanswered++;
-            brokenCount = 0;
+        } else if (heard || partial[0] && partial[1] && partial[2]) {
+            // a restart of the playback did not cure the tap, or what it misses is not this process's
+            rebuildAnyway = true;
+            rebuildNanos = now;
+            CoreAudioControl.wake();
+        } else {
+            return;
         }
+        realignAfterNanos = now + (REALIGN_WAIT_NANOS << unanswered);
+        unanswered++;
+        brokenCount = 0;
     }
 
     /**
-     * Watches the callbacks of a started stream from a virtual thread: after {@link #STALL_NANOS} without one while
-     * the tapped device runs, stops and starts the aggregate's I/O, and fails the session after
-     * {@link #STALL_TRIES} restarts in a row that brought none. Before the first callback it counts from the start
-     * if the permission was granted, and otherwise does nothing, as the first callback waits for the user's answer
-     * to the permission prompt. The time counts from the last moment the device was idle, too, and a device whose
-     * running state cannot be read counts as running.
+     * Watches the callbacks of a started stream, on the control thread: after {@link #STALL_NANOS} without one while
+     * the tapped device runs, rebuilds the tap, and fails the session after {@link #STALL_TRIES} rebuilds in a row
+     * that brought none, so a read never waits for good. Before the first callback it counts from the start if the
+     * permission was granted, and otherwise does nothing, as the first callback waits for the user's answer to the
+     * permission prompt. The time counts from the last moment the device was idle, too, and a device whose running
+     * state cannot be read counts as running.
+     *
+     * @param now the time, from {@link System#nanoTime()}
      */
-    private void watchdog() {
-        // with the permission granted, a stream that never had a callback stalled too (tap soak 50490949984)
-        var granted = CoreAudio.tapPermission() == 0;
-        var tries = 0;
-        var restartedNanos = 0L;
-        // when the device was last seen idle: a tap starts some time after its device does
-        var idleNanos = 0L;
-        while (!stopped.get()) {
-            LockSupport.parkNanos(WATCHDOG_NANOS);
-            var now = System.nanoTime();
-            var last = calledNanos;
-            if (!(called || granted) || stopped.get()) {
-                continue;
-            }
-            if (CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 1) == 0) {
-                idleNanos = now;
-                continue;
-            }
-            if (last > restartedNanos) {
-                tries = 0;
-            }
-            if (now - Math.max(Math.max(last, restartedNanos), idleNanos) < STALL_NANOS) {
-                continue;
-            }
-            if (tries >= STALL_TRIES) {
-                session.fail(new CaptureException.DeviceFailure("AudioDeviceStart", "the tap of the audio device "
-                        + device.name() + " delivers nothing while the device runs, after " + tries + " restarts"));
-                return;
-            }
-            synchronized (this) {
-                if (stopped.get() || ObjC.isNull(ioProc)) {
-                    return;
-                }
-                CoreAudio.stopDevice(aggregate, ioProc);
-                var status = CoreAudio.startDevice(aggregate, ioProc);
-                if (status != 0) {
-                    session.fail(new CaptureException.DeviceFailure("AudioDeviceStart", status,
-                            "cannot start the tap of the audio device " + device.name() + " again"));
-                    return;
-                }
-            }
-            tries++;
+    private void watchdog(long now) {
+        var last = calledNanos;
+        if (!(called || granted)) {
+            return;
+        }
+        if (CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 1) == 0) {
+            watchIdleNanos = now;
+            return;
+        }
+        if (last > watchRebuiltNanos) {
+            watchTries = 0;
+        }
+        if (now - Math.max(Math.max(last, watchRebuiltNanos), watchIdleNanos) < STALL_NANOS) {
+            return;
+        }
+        if (watchTries >= STALL_TRIES) {
+            session.fail(new CaptureException.DeviceFailure("AudioDeviceStart", "the tap of the audio device "
+                    + device.name() + " delivers nothing while the device runs, after " + watchTries + " rebuilds"));
+            return;
+        }
+        if (rebuild(true)) {
+            watchTries++;
             stallRestarts++;
-            restartedNanos = System.nanoTime();
+            watchRebuiltNanos = System.nanoTime();
         }
     }
 
@@ -1027,8 +1216,9 @@ final class CoreAudioTap implements DeviceEngine {
         if (!jumpList.isEmpty()) {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for, %d restarts after a stall",
-                trace[1], started, stream.realigns, stream.stallRestarts));
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for, %d rebuilds after a stall,"
+                + " %d after a rate change, %d after zero tails", trace[1], started, stream.realigns, stream.stallRestarts,
+                stream.rateRebuilds, stream.tailRebuilds));
         return text.toString();
     }
 
@@ -1097,7 +1287,9 @@ final class CoreAudioTap implements DeviceEngine {
     private static int onRateChanged(int object, int count, MemorySegment addresses, MemorySegment client) {
         try {
             var stream = REGISTRY.lookup(client.address(), CoreAudioTap.class);
-            if (stream != null) {
+            if (stream != null && object == stream.object) {
+                stream.deviceRateChanged();
+            } else if (stream != null) {
                 stream.rateChanged();
             }
         } catch (Throwable ignored) {

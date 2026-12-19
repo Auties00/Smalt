@@ -37,7 +37,8 @@ FIELDS = {
     'longestAt': re.compile(r'longest break [0-9]+ ms at ([0-9]+) ms'),
     'breaks': re.compile(r'([0-9]+) breaks, [0-9]+ ms broken in all'),
     'asked': re.compile(r'of which a tap asked for ([0-9]+) during the reads'),
-    'stalls': re.compile(r'([0-9]+) restarts after a stall'),
+    'stalls': re.compile(r'([0-9]+) rebuilds after a stall'),
+    'rebuilds': re.compile(r'([0-9]+) after a rate change, ([0-9]+) after zero tails'),
     'placeheld': re.compile(r'([0-9]+) ran with a placeholder'),
 }
 BREAKS = [(50, '<=50 ms'), (100, '<=100 ms'), (200, '<=200 ms'), (500, '<=500 ms'), (1000, '<=1 s'),
@@ -179,13 +180,14 @@ def main(arguments):
         if failing:
             print('### Reports that did not recover within the bound')
             print()
-            print('| round | session | tap | why | correlation | breaks | restarts asked | aggregate restarts after a stall '
-                  '| sample time jumps | longest gap ms |')
-            print('|' + '---|' * 10)
+            print('| round | session | tap | why | correlation | breaks | restarts asked | rebuilds after a stall '
+                  '| rebuilds after a rate change / zero tails | sample time jumps | longest gap ms |')
+            print('|' + '---|' * 11)
             for r, why in failing:
-                print('| %s | %s | %s | %s | %.4f | %s | %s | %s | %s | %s |' % (
+                print('| %s | %s | %s | %s | %.4f | %s | %s | %s | %s | %s | %s |' % (
                     r['round'], r['kind'], r['label'], why, float(r.get('correlation', 0)), r.get('breaks', '?'),
-                    r.get('asked', '?'), r.get('stalls', '?'), r.get('jumps', '?'), r.get('gap', '?')))
+                    r.get('asked', '?'), r.get('stalls', '?'), '/'.join(r.get('rebuilds', ('?', '?'))),
+                    r.get('jumps', '?'), r.get('gap', '?')))
             print()
     errors = [o for o in outcomes if o[1] == 'failed' and 'correlation' not in o[2]]
     if errors:

@@ -483,7 +483,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Loopback open and reads wait until the user answers the permission prompt; only the first output stream is tapped.
 - A process loopback taps the default output only, and only the processes of the tree that had opened audio when it opened.
 - After an app's audio cycle runs late, macOS may give a loopback that app's sound with every block cut short by zeros, or no sound at all, until the app restarts its output. The speaker still plays it whole. If the app is a playback session of this library on the tapped device, the loopback restarts that playback. The recording then has a short gap and goes on with the exact sound. The playback pauses for the same time. While it restarts, a silent placeholder of this process keeps the device running, so the gap is about 0.2 seconds. Another app's sound stays broken until that app restarts its output.
-- A loopback that gets nothing for 2 seconds while its device runs restarts its tap; when two restarts bring nothing, its reads throw `CaptureException`.
+- A loopback that gets nothing for 2 seconds while its device runs rebuilds its tap; when two rebuilds bring nothing, its reads throw `CaptureException`. A change of the device's rate rebuilds the tap too, losing a fraction of a second of sound.
 - Voice processing delivers mono from the voice processing unit; volume and mute exist only where the driver has the controls.
 - Exclusive mode (hog mode) uses the device's channel count; input and output of one device share a rate.
 - A shared capture stops delivering while its device runs at another rate, and resumes when the rate returns.

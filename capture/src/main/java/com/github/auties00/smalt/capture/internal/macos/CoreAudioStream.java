@@ -50,9 +50,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * callback after {@link #stop()} finds nothing.
  *
  * <p>A playback unit whose output buffer's sample time jumps, after an I/O cycle that came late, stops and starts
- * again from a thread of its own, and so does one that a process tap of its device hears nothing of, or each block's
- * end as zeros, while it plays sound ({@link #realign(int)}): after a late I/O cycle of a playing client, a process
- * tap may otherwise go on reading the client's audio ahead of what the client wrote, for as long as the client runs.
+ * again from the control thread ({@link CoreAudioControl}), and so does one that a process tap of its device hears
+ * nothing of, or each block's end as zeros, while it plays sound ({@link #realign(int)}): after a late I/O cycle of a
+ * playing client, a process tap may otherwise go on reading the client's audio ahead of what the client wrote, for as
+ * long as the client runs.
  *
  * <p>Captured audio is stamped with the host time CoreAudio gives the callback, less the device's
  * latency and safety offset and, when the rate is converted, the converter's look-ahead; a playback
@@ -265,6 +266,11 @@ final class CoreAudioStream implements DeviceEngine {
     private volatile RingPlaybackSession playbackSession;
 
     /**
+     * The task of a playback stream on the control thread, which runs the restarts its units ask for.
+     */
+    private final Runnable control = this::control;
+
+    /**
      * Creates a stream.
      *
      * @param playback whether the stream plays
@@ -352,7 +358,20 @@ final class CoreAudioStream implements DeviceEngine {
         }
         first.watch();
         first.start();
+        if (playback) {
+            CoreAudioControl.add(control);
+        }
         deviceChanged(first);
+    }
+
+    /**
+     * Runs the restart the current unit asked for, if any; called on the control thread.
+     */
+    private void control() {
+        var current = unit;
+        if (current != null && current.restarting.get()) {
+            current.restartNow();
+        }
     }
 
     private int scope() {
@@ -399,6 +418,7 @@ final class CoreAudioStream implements DeviceEngine {
             return;
         }
         stopping.countDown();
+        CoreAudioControl.remove(control);
         synchronized (unitLock) {
             var current = unit;
             if (current != null) {
@@ -1006,12 +1026,12 @@ final class CoreAudioStream implements DeviceEngine {
         }
 
         /**
-         * Stops and starts the unit on a thread of its own, unless a restart is under way. After a late I/O cycle
-         * of a playing client, a process tap of the device (CoreAudioTap) may go on reading the client's audio
-         * ahead of what the client wrote, for as long as the client runs, so the tap hears each buffer's end as
-         * zeros, or nothing; the device itself plays the client's audio whole. A tap started again stays misaligned
-         * (the reference recorder, .github/scripts/tap-reference.swift, with Apple's APIs only); a start of the
-         * client aligns them again. (A new unit started before this one stops instead, which keeps the device
+         * Asks the control thread ({@link CoreAudioControl}) to stop and start the unit, unless a restart is under way.
+         * After a late I/O cycle of a playing client, a process tap of the device (CoreAudioTap) may go on reading the
+         * client's audio ahead of what the client wrote, for as long as the client runs, so the tap hears each buffer's
+         * end as zeros, or nothing; the device itself plays the client's audio whole. A tap started again stays
+         * misaligned (the reference recorder, .github/scripts/tap-reference.swift, with Apple's APIs only); a start of
+         * the client aligns them again. (A new unit started before this one stops instead, which keeps the device
          * running, left 11 of 373 soak reports broken against 1 of 360: both units took the session's audio.) A
          * {@link CoreAudioPlaceholder} keeps the device running from before the stop until the unit fills a buffer
          * again, so the device does not stop and start with its only client. A unit does not restart within
@@ -1025,46 +1045,51 @@ final class CoreAudioStream implements DeviceEngine {
             if (System.nanoTime() - changedNanos < CHANGE_QUIET_NANOS || !restarting.compareAndSet(false, true)) {
                 return false;
             }
-            Thread.ofVirtual().name("smalt-coreaudio-restart").start(() -> {
-                try {
-                    synchronized (unitLock) {
-                        if (retired || unit != this || stopped.get() || System.nanoTime() - changedNanos < CHANGE_QUIET_NANOS
-                            || outdated()) {
-                            return;
+            CoreAudioControl.wake();
+            return true;
+        }
+
+        /**
+         * Runs a restart that {@link #restart()} asked for; called on the control thread ({@link CoreAudioControl}).
+         */
+        private void restartNow() {
+            try {
+                synchronized (unitLock) {
+                    if (retired || unit != this || stopped.get() || System.nanoTime() - changedNanos < CHANGE_QUIET_NANOS
+                        || outdated()) {
+                        return;
+                    }
+                    // keeps the device running, so it does not stop and start with this unit, its only client
+                    var placeholder = CoreAudioPlaceholder.open(object);
+                    try {
+                        CoreAudio.stop(handle);
+                        // the I/O thread does not run until the start
+                        nextSampleTime = -1;
+                        nextHostNanos = -1;
+                        rendered = 0;
+                        soundSinceNanos = -1;
+                        var restarted = System.nanoTime();
+                        restartedNanos = restarted;
+                        start();
+                        RESTARTS.incrementAndGet();
+                        if (placeholder != null) {
+                            PLACEHELD.incrementAndGet();
+                            var deadline = restarted + RESTART_RENDER_NANOS;
+                            while (renderedNanos < restarted && System.nanoTime() < deadline) {
+                                LockSupport.parkNanos(1_000_000L);
+                            }
                         }
-                        // keeps the device running, so it does not stop and start with this unit, its only client
-                        var placeholder = CoreAudioPlaceholder.open(object);
-                        try {
-                            CoreAudio.stop(handle);
-                            // the I/O thread does not run until the start
-                            nextSampleTime = -1;
-                            nextHostNanos = -1;
-                            rendered = 0;
-                            soundSinceNanos = -1;
-                            var restarted = System.nanoTime();
-                            restartedNanos = restarted;
-                            start();
-                            RESTARTS.incrementAndGet();
-                            if (placeholder != null) {
-                                PLACEHELD.incrementAndGet();
-                                var deadline = restarted + RESTART_RENDER_NANOS;
-                                while (renderedNanos < restarted && System.nanoTime() < deadline) {
-                                    LockSupport.parkNanos(1_000_000L);
-                                }
-                            }
-                        } finally {
-                            if (placeholder != null) {
-                                placeholder.close();
-                            }
+                    } finally {
+                        if (placeholder != null) {
+                            placeholder.close();
                         }
                     }
-                } catch (CaptureException failure) {
-                    fail(failure);
-                } finally {
-                    restarting.set(false);
                 }
-            });
-            return true;
+            } catch (CaptureException failure) {
+                fail(failure);
+            } finally {
+                restarting.set(false);
+            }
         }
     }
 
@@ -1118,7 +1143,7 @@ final class CoreAudioStream implements DeviceEngine {
     }
 
     /**
-     * Stops and starts, each from a thread of its own, the playback units of this process on a device that play
+     * Has the control thread stop and start the playback units of this process on a device that play
      * sound, unless one restarted less than {@link #MIN_RESTART_INTERVAL_NANOS} ago: a tap of the device hears
      * nothing of them, or each block's end as zeros. After an I/O cycle of a playing client that came late, a process
      * tap may go on reading that client's audio ahead of what the client wrote, for as long as the client runs; a
