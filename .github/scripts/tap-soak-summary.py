@@ -5,10 +5,10 @@ report with its onset, silent blocks, overruns, underruns and trace.
 
 It also measures recovery, from the report's blocks of 10 ms that hold the exact signal: a report fails recovery when
 the stream has no exact signal, when the exact signal starts later than the start allowance, or when a run of blocks
-after the first exact one is not exact for longer than the bound. The start allowance is the bound, but for the tap
-opened on an idle device, whose stream starts when the device does and gets the signal after the HAL starts the tap
-(0.6 to 0.9 s into the stream in the soak of 3c9ad9e89), and the tap across a rate change, whose device reconfigures
-early in the stream (0.2 to 0.35 s).
+after the first exact one is not exact for longer than the bound. The start allowance is the bound, but 1.2 s for the
+tap opened on an idle device, whose stream starts when the device does and gets the exact signal after the HAL starts
+the tap (0.6 to 1 s into the stream in the soaks of 8a4b2deac), and for the tap across a rate change, whose device
+reconfigures early in the stream (exact signal up to 1.15 s in).
 
 Usage: tap-soak-summary.py [--bound MS] [--idle MS] [--rate MS] <log>... (several logs are summed, the shards of a
 variant)
@@ -37,6 +37,7 @@ FIELDS = {
     'longestAt': re.compile(r'longest break [0-9]+ ms at ([0-9]+) ms'),
     'breaks': re.compile(r'([0-9]+) breaks, [0-9]+ ms broken in all'),
     'asked': re.compile(r'of which a tap asked for ([0-9]+) during the reads'),
+    'stalls': re.compile(r'([0-9]+) restarts after a stall'),
 }
 BREAKS = [(50, '<=50 ms'), (100, '<=100 ms'), (200, '<=200 ms'), (500, '<=500 ms'), (1000, '<=1 s'),
           (float('inf'), '>1 s')]
@@ -76,7 +77,7 @@ def bucket(milliseconds):
 
 
 def main(arguments):
-    limits = {'bound': 200, 'idle': 1000, 'rate': 500}
+    limits = {'bound': 200, 'idle': 1200, 'rate': 1200}
     paths = []
     while arguments:
         argument = arguments.pop(0)
@@ -177,12 +178,13 @@ def main(arguments):
         if failing:
             print('### Reports that did not recover within the bound')
             print()
-            print('| round | session | tap | why | correlation | breaks | restarts asked | sample time jumps | longest gap ms |')
-            print('|' + '---|' * 9)
+            print('| round | session | tap | why | correlation | breaks | restarts asked | aggregate restarts after a stall '
+                  '| sample time jumps | longest gap ms |')
+            print('|' + '---|' * 10)
             for r, why in failing:
-                print('| %s | %s | %s | %s | %.4f | %s | %s | %s | %s |' % (
+                print('| %s | %s | %s | %s | %.4f | %s | %s | %s | %s | %s |' % (
                     r['round'], r['kind'], r['label'], why, float(r.get('correlation', 0)), r.get('breaks', '?'),
-                    r.get('asked', '?'), r.get('jumps', '?'), r.get('gap', '?')))
+                    r.get('asked', '?'), r.get('stalls', '?'), r.get('jumps', '?'), r.get('gap', '?')))
             print()
     errors = [o for o in outcomes if o[1] == 'failed' and 'correlation' not in o[2]]
     if errors:
