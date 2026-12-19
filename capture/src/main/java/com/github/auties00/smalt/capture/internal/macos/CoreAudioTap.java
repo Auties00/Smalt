@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
@@ -53,9 +54,13 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * of what the client wrote, for as long as the client runs: each block then ends in zeros, or is silent, while the
  * device plays the client's audio whole. Starting the tap or its aggregate again does not align them; starting the
  * client does. So a stream that hears this process, while a playback of this process on the device plays sound
- * without a pause, and gets blocks ending in zeros or silent for {@link #REALIGN_BLOCKS} blocks in a row, has that
- * playback start again ({@link CoreAudioStream#realign(int)}); the blocks of the restart are lost, as those of a
- * late cycle are. Another process's client is out of this process's reach.
+ * without a pause, and gets {@link #REALIGN_BLOCKS} blocks ending in zeros or silent within
+ * {@link #REALIGN_WINDOW_NANOS}, has that playback start again ({@link CoreAudioStream#realign(int)}); the blocks of
+ * the restart are lost, as those of a late cycle are. Another process's client is out of this process's reach.
+ *
+ * <p>A stream whose callbacks stop for {@link #STALL_NANOS} while the tapped device runs stops and starts its
+ * aggregate's I/O, and fails its session after {@link #STALL_TRIES} restarts that brought no callback, so a read
+ * never waits for good on a stalled aggregate.
  *
  * <p>The user grants tapping under System Audio Recording (the {@code kTCCServiceAudioCapture}
  * service), which the operating system asks for when the aggregate first starts; an application
@@ -182,10 +187,38 @@ final class CoreAudioTap implements DeviceEngine {
     private static final boolean REALIGN = !"false".equals(System.getProperty("smalt.capture.tap.realign"));
 
     /**
-     * The blocks in a row, each ending in at least {@link #ZERO_TAIL} frames of zeros or silent, after which a
-     * stream asks the playback it should hear to start again.
+     * The blocks, each ending in at least {@link #ZERO_TAIL} frames of zeros or silent, within
+     * {@link #REALIGN_WINDOW_NANOS} after which a stream asks the playback it should hear to start again; not in a
+     * row, as a tap read ahead by less than a period may give such blocks between whole ones.
      */
     static final int REALIGN_BLOCKS = 3;
+
+    /**
+     * The time within which {@link #REALIGN_BLOCKS} broken blocks ask for a restart, in nanoseconds: about fifteen
+     * blocks at the shortest period.
+     */
+    private static final long REALIGN_WINDOW_NANOS = 150_000_000L;
+
+    /**
+     * How long without a broken block answers a request, in nanoseconds.
+     */
+    private static final long ANSWERED_NANOS = 500_000_000L;
+
+    /**
+     * How long without a callback, while the tapped device runs, makes a stream restart its aggregate's I/O, in
+     * nanoseconds: longer than a change of the device's rate takes.
+     */
+    private static final long STALL_NANOS = 2_000_000_000L;
+
+    /**
+     * The restarts of a stalled aggregate that brought no callback after which the session fails.
+     */
+    private static final int STALL_TRIES = 2;
+
+    /**
+     * How often the watchdog of a stream looks at its callbacks, in nanoseconds.
+     */
+    private static final long WATCHDOG_NANOS = 500_000_000L;
 
     /**
      * The frames of exact zeros, in every channel, that end a block the tap read ahead of the client's audio;
@@ -341,15 +374,30 @@ final class CoreAudioTap implements DeviceEngine {
     private final boolean hearsSelf;
 
     /**
-     * When the current run of blocks ending in zeros or silent began, from {@link System#nanoTime()}, or {@code -1}
-     * after a block of sound to its end; I/O thread only.
+     * When the last {@link #REALIGN_BLOCKS} blocks ending in zeros or silent came, from {@link System#nanoTime()}, a
+     * ring; I/O thread only.
      */
-    private long brokenNanos = -1;
+    private final long[] broken = new long[REALIGN_BLOCKS];
 
     /**
-     * The blocks of the current run; I/O thread only.
+     * The broken blocks the ring has seen since the last request; I/O thread only.
      */
-    private int brokenBlocks;
+    private int brokenCount;
+
+    /**
+     * When the last broken block came, from {@link System#nanoTime()}; I/O thread only.
+     */
+    private long brokenNanos;
+
+    /**
+     * When the last callback came, from {@link System#nanoTime()}.
+     */
+    private volatile long calledNanos;
+
+    /**
+     * The restarts of the aggregate after its callbacks stalled.
+     */
+    private volatile int stallRestarts;
 
     /**
      * When the stream may ask for a restart again, from {@link System#nanoTime()}; I/O thread only.
@@ -520,6 +568,7 @@ final class CoreAudioTap implements DeviceEngine {
         ioProc = slot.get(ADDRESS, 0);
         CoreAudio.check(CoreAudio.startDevice(aggregate, ioProc), "AudioDeviceStart");
         startedNanos = System.nanoTime();
+        Thread.ofVirtual().name("smalt-tap-watchdog").start(this::watchdog);
     }
 
     /**
@@ -699,9 +748,10 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Destroys what the stream created and ends the session; the callbacks no longer find the stream.
+     * Destroys what the stream created and ends the session; the callbacks no longer find the stream. Holds the
+     * stream's lock, so a restart of the watchdog under way ends first.
      */
-    private void release() {
+    private synchronized void release() {
         if (session != null) {
             TRACED.remove(session);
         }
@@ -739,6 +789,7 @@ final class CoreAudioTap implements DeviceEngine {
      * @param time the {@code AudioTimeStamp} of the input
      */
     private void input(MemorySegment data, MemorySegment time) {
+        calledNanos = System.nanoTime();
         if (!called) {
             called = true;
         }
@@ -782,26 +833,74 @@ final class CoreAudioTap implements DeviceEngine {
      */
     private void watch(int count) {
         var now = System.nanoTime();
-        if (frames.lastSound(count) < count - ZERO_TAIL) {
-            if (brokenNanos < 0) {
-                brokenNanos = now;
-                brokenBlocks = 0;
+        if (frames.lastSound(count) >= count - ZERO_TAIL) {
+            if (now - brokenNanos > ANSWERED_NANOS) {
+                unanswered = 0;
             }
-            brokenBlocks++;
-        } else {
-            brokenNanos = -1;
-            unanswered = 0;
             return;
         }
-        if (brokenBlocks < REALIGN_BLOCKS || unanswered >= REALIGN_TRIES || now < realignAfterNanos
-            || now - rateChangedNanos < RATE_CHANGE_QUIET_NANOS || !CoreAudioStream.heard(object, brokenNanos - REALIGN_HEARD_NANOS)) {
+        brokenNanos = now;
+        broken[brokenCount++ % REALIGN_BLOCKS] = now;
+        if (brokenCount < REALIGN_BLOCKS) {
+            return;
+        }
+        // the oldest of the last broken blocks: the playback must have played sound since a little before it
+        var first = broken[brokenCount % REALIGN_BLOCKS];
+        if (now - first > REALIGN_WINDOW_NANOS || unanswered >= REALIGN_TRIES || now < realignAfterNanos
+            || now - rateChangedNanos < RATE_CHANGE_QUIET_NANOS || !CoreAudioStream.heard(object, first - REALIGN_HEARD_NANOS)) {
             return;
         }
         if (CoreAudioStream.realign(object) > 0) {
             realigns++;
             realignAfterNanos = now + (REALIGN_WAIT_NANOS << unanswered);
             unanswered++;
-            brokenNanos = -1;
+            brokenCount = 0;
+        }
+    }
+
+    /**
+     * Watches the callbacks of a started stream from a virtual thread: after {@link #STALL_NANOS} without one while
+     * the tapped device runs, stops and starts the aggregate's I/O, and fails the session after
+     * {@link #STALL_TRIES} restarts in a row that brought none. Before the first callback, which waits for the
+     * user's answer to the permission prompt, it does nothing.
+     */
+    private void watchdog() {
+        var tries = 0;
+        var restartedNanos = 0L;
+        while (!stopped.get()) {
+            LockSupport.parkNanos(WATCHDOG_NANOS);
+            var now = System.nanoTime();
+            var last = calledNanos;
+            if (!called || stopped.get()) {
+                continue;
+            }
+            if (last > restartedNanos) {
+                tries = 0;
+            }
+            if (now - Math.max(last, restartedNanos) < STALL_NANOS
+                || CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 0) == 0) {
+                continue;
+            }
+            if (tries >= STALL_TRIES) {
+                session.fail(new CaptureException.DeviceFailure("AudioDeviceStart", "the tap of the audio device "
+                        + device.name() + " delivers nothing while the device runs, after " + tries + " restarts"));
+                return;
+            }
+            synchronized (this) {
+                if (stopped.get() || ObjC.isNull(ioProc)) {
+                    return;
+                }
+                CoreAudio.stopDevice(aggregate, ioProc);
+                var status = CoreAudio.startDevice(aggregate, ioProc);
+                if (status != 0) {
+                    session.fail(new CaptureException.DeviceFailure("AudioDeviceStart", status,
+                            "cannot start the tap of the audio device " + device.name() + " again"));
+                    return;
+                }
+            }
+            tries++;
+            stallRestarts++;
+            restartedNanos = System.nanoTime();
         }
     }
 
@@ -918,8 +1017,8 @@ final class CoreAudioTap implements DeviceEngine {
         if (!jumpList.isEmpty()) {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for",
-                trace[1], started, stream.realigns));
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for, %d restarts after a stall",
+                trace[1], started, stream.realigns, stream.stallRestarts));
         return text.toString();
     }
 
