@@ -6,6 +6,8 @@ import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -17,9 +19,22 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * frames in the session's format and the time the device captured its first frame, on the
  * {@link System#nanoTime()} clock. The session keeps the newest such anchor and derives the
  * capture time of any later frame from it at the session's rate, so the timestamps of the reads
- * follow the device's clock rather than the reader's scheduling.
+ * follow the device's clock rather than the reader's scheduling. The engine's side neither blocks nor allocates.
  */
 public final class RingCaptureSession implements AudioCaptureSession {
+    /**
+     * The handle of {@link #openNanos}.
+     */
+    private static final VarHandle OPEN_NANOS;
+
+    static {
+        try {
+            OPEN_NANOS = MethodHandles.lookup().findVarHandle(RingCaptureSession.class, "openNanos", long.class);
+        } catch (ReflectiveOperationException exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+    }
+
     /**
      * The captured device.
      */
@@ -49,9 +64,14 @@ public final class RingCaptureSession implements AudioCaptureSession {
 
     /**
      * Whether timestamp zero was {@linkplain #alignTo(long) aligned} to another stream's origin, which
-     * the first packet then leaves in place; guarded by {@code this}.
+     * the first packet then leaves in place.
      */
-    private boolean aligned;
+    private volatile boolean aligned;
+
+    /**
+     * Whether the engine delivered a packet.
+     */
+    private volatile boolean delivered;
 
     /**
      * Whether {@link #close()} was called.
@@ -79,19 +99,16 @@ public final class RingCaptureSession implements AudioCaptureSession {
     private volatile long latencyNanos;
 
     /**
-     * The newest capture anchor, or {@code null} before the first packet.
+     * Receives the newest capture anchor of the ring: a stream position and the capture time of that frame; used by
+     * the reader only.
      */
-    private volatile Anchor anchor;
+    private final long[] anchor = new long[2];
 
     /**
      * The capture time of the first frame of the last read, or {@link Long#MIN_VALUE}.
      */
     private volatile long lastCaptureNanos = Long.MIN_VALUE;
 
-    /**
-     * The frames dropped because the reader fell behind; written by the engine only.
-     */
-    private volatile long overruns;
 
     /**
      * Creates a session whose engine is attached later.
@@ -131,7 +148,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
      *
      * @param originNanos the {@link System#nanoTime()} reading at which timestamp zero falls
      */
-    public synchronized void alignTo(long originNanos) {
+    public void alignTo(long originNanos) {
         this.aligned = true;
         this.openNanos = originNanos;
     }
@@ -163,18 +180,15 @@ public final class RingCaptureSession implements AudioCaptureSession {
         if (frames <= 0) {
             return;
         }
-        if (anchor == null) {
-            synchronized (this) {
-                if (!aligned && captureNanos - openNanos < 0) {
-                    openNanos = captureNanos;
-                }
+        if (!delivered) {
+            delivered = true;
+            // moves timestamp zero back without a lock; an alignment meanwhile wins
+            var open = openNanos;
+            while (!aligned && captureNanos - open < 0 && !OPEN_NANOS.compareAndSet(this, open, captureNanos)) {
+                open = openNanos;
             }
         }
-        anchor = new Anchor(ring.head(), captureNanos);
-        var dropped = ring.append(samples, 0, frames);
-        if (dropped != 0) {
-            overruns += dropped;
-        }
+        ring.append(samples, 0, frames, captureNanos);
     }
 
     /**
@@ -297,7 +311,7 @@ public final class RingCaptureSession implements AudioCaptureSession {
 
     @Override
     public long overruns() {
-        return overruns;
+        return ring.dropped();
     }
 
     @Override
@@ -326,11 +340,8 @@ public final class RingCaptureSession implements AudioCaptureSession {
             scratch = new float[needed];
         }
         var count = ring.read(scratch, 0, frames);
-        if (count > 0) {
-            var current = anchor;
-            if (current != null) {
-                lastCaptureNanos = current.nanos() + plan.nanos(ring.readStart() - current.position());
-            }
+        if (count > 0 && ring.anchor(anchor)) {
+            lastCaptureNanos = anchor[1] + plan.nanos(ring.readStart() - anchor[0]);
         }
         return count;
     }
@@ -348,14 +359,5 @@ public final class RingCaptureSession implements AudioCaptureSession {
             throw new IndexOutOfBoundsException("negative frame count " + frames);
         }
         Objects.checkFromIndexSize(offset, (long) frames * plan.channels() > Integer.MAX_VALUE ? -1 : frames * plan.channels(), length);
-    }
-
-    /**
-     * Pairs a stream position with the time the device captured that frame.
-     *
-     * @param position the frame position in the stream
-     * @param nanos the capture time on the {@link System#nanoTime()} clock
-     */
-    private record Anchor(long position, long nanos) {
     }
 }

@@ -47,7 +47,7 @@ class AudioRingTest {
             var ring = new AudioRing(2, 10);
             var out = new float[14];
             for (var round = 0; round < 5; round++) {
-                assertEquals(0, ring.append(ramp(round * 7, 7, 2), 0, 7));
+                assertEquals(0, ring.append(ramp(round * 7, 7, 2), 0, 7, 0L));
                 assertEquals(7, ring.read(out, 0, 7));
                 assertArrayEquals(ramp(round * 7, 7, 2), out);
             }
@@ -59,20 +59,62 @@ class AudioRingTest {
         @DisplayName("drops the oldest frames when full and counts them")
         void overflow() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 8);
-            assertEquals(0, ring.append(ramp(0, 6, 1), 0, 6));
-            assertEquals(4, ring.append(ramp(6, 6, 1), 0, 6));
+            assertEquals(0, ring.append(ramp(0, 6, 1), 0, 6, 0L));
+            assertEquals(4, ring.append(ramp(6, 6, 1), 0, 6, 0L));
             var out = new float[8];
             assertEquals(8, ring.read(out, 0, 8));
             assertArrayEquals(ramp(4, 8, 1), out);
             assertEquals(4, ring.readStart());
+            assertEquals(4, ring.dropped());
+        }
+
+        @Test
+        @DisplayName("keeps the stamp of the newest block with the position of its first frame")
+        void anchor() {
+            var ring = new AudioRing(1, 4);
+            var anchor = new long[2];
+            assertFalse(ring.anchor(anchor));
+            ring.append(ramp(0, 3, 1), 0, 3, 100L);
+            ring.append(ramp(3, 6, 1), 0, 6, 200L);
+            assertTrue(ring.anchor(anchor));
+            assertEquals(5, anchor[0], "the first frame kept of the block larger than the ring");
+            assertEquals(200L, anchor[1]);
+        }
+
+        @Test
+        @DisplayName("a reader racing a producer that overruns it reads whole frames in order, never torn")
+        void racingOverrun() throws Exception {
+            var ring = new AudioRing(2, 64);
+            var total = 200_000;
+            var producer = Thread.ofPlatform().start(() -> {
+                for (var i = 0; i < total; i += 7) {
+                    ring.append(ramp(i, 7, 2), 0, 7, i);
+                }
+                ring.end();
+            });
+            var out = new float[2 * 16];
+            var last = -1f;
+            var frames = 0L;
+            for (var count = ring.read(out, 0, 16); count > 0; count = ring.read(out, 0, 16)) {
+                for (var f = 0; f < count; f++) {
+                    var value = out[2 * f];
+                    assertEquals(value + 0.5f, out[2 * f + 1], "a frame's channels come from one write");
+                    assertTrue(value > last, "frames stay in order: " + value + " after " + last);
+                    last = value;
+                }
+                frames += count;
+            }
+            producer.join();
+            var appended = (total + 6) / 7 * 7;
+            assertEquals(appended, frames + ring.dropped(), "every frame is read or counted as dropped");
         }
 
         @Test
         @DisplayName("keeps only the newest frames of a block larger than the ring")
         void hugeAppend() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 4);
-            ring.append(ramp(0, 2, 1), 0, 2);
-            assertEquals(2 + 6, ring.append(ramp(2, 10, 1), 0, 10));
+            ring.append(ramp(0, 2, 1), 0, 2, 0L);
+            assertEquals(2 + 6, ring.append(ramp(2, 10, 1), 0, 10, 0L));
             var out = new float[4];
             assertEquals(4, ring.read(out, 0, 4));
             assertArrayEquals(ramp(8, 4, 1), out);
@@ -89,7 +131,7 @@ class AudioRingTest {
                         while (ring.size() > 5) {
                             Thread.sleep(1);
                         }
-                        ring.append(ramp(i * 3, 3, 1), 0, 3);
+                        ring.append(ramp(i * 3, 3, 1), 0, 3, 0L);
                         Thread.sleep(5);
                     } catch (InterruptedException exception) {
                         return;
@@ -116,10 +158,10 @@ class AudioRingTest {
                     throw new AssertionError(exception);
                 }
             });
-            ring.append(ramp(0, 3, 1), 0, 3);
+            ring.append(ramp(0, 3, 1), 0, 3, 0L);
             Thread.sleep(50);
             assertTrue(reader.isAlive());
-            ring.append(ramp(3, 3, 1), 0, 3);
+            ring.append(ramp(3, 3, 1), 0, 3, 0L);
             reader.join(1_000);
             assertEquals(5, result.get());
             assertEquals(1, ring.size());
@@ -129,7 +171,7 @@ class AudioRingTest {
         @DisplayName("throws InterruptedException and consumes nothing when interrupted before any frame")
         void interrupt() throws InterruptedException {
             var ring = new AudioRing(1, 16);
-            ring.append(ramp(0, 2, 1), 0, 2);
+            ring.append(ramp(0, 2, 1), 0, 2, 0L);
             var failure = new AtomicReference<Throwable>();
             var reader = Thread.ofPlatform().start(() -> {
                 try {
@@ -149,7 +191,7 @@ class AudioRingTest {
         @DisplayName("delivers the frames queued before a failure, then the failure once, then the end")
         void failure() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 16);
-            ring.append(ramp(0, 3, 1), 0, 3);
+            ring.append(ramp(0, 3, 1), 0, 3, 0L);
             var exception = deviceGone();
             ring.fail(exception);
             assertTrue(ring.stopped());
@@ -157,14 +199,14 @@ class AudioRingTest {
             assertEquals(3, ring.read(out, 0, 5));
             assertSame(exception, assertThrows(CaptureException.DeviceUnavailable.class, () -> ring.read(out, 0, 5)));
             assertEquals(-1, ring.read(out, 0, 5));
-            assertEquals(0, ring.append(ramp(0, 3, 1), 0, 3), "appends after the end are discarded");
+            assertEquals(0, ring.append(ramp(0, 3, 1), 0, 3, 0L), "appends after the end are discarded");
         }
 
         @Test
         @DisplayName("returns the end at once after a close, even with frames queued")
         void close() throws CaptureException, InterruptedException {
             var ring = new AudioRing(1, 16);
-            ring.append(ramp(0, 3, 1), 0, 3);
+            ring.append(ramp(0, 3, 1), 0, 3, 0L);
             var result = new AtomicInteger(Integer.MIN_VALUE);
             var reader = Thread.ofPlatform().start(() -> {
                 try {

@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>The engine calls {@link #render(float[], int)} whenever the device wants audio and, after
  * handing it over, {@link #reportDeviceDelay(long)} with how long a frame handed over next would
  * wait before it is heard. {@link #delayMicros()} adds the session's queue to that report, aged
- * by the time elapsed since it was made.
+ * by the time elapsed since it was made. The engine's side neither blocks nor allocates.
  */
 public final class RingPlaybackSession implements AudioPlaybackSession {
     /**
@@ -71,9 +71,10 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
     private volatile long underruns;
 
     /**
-     * The engine's newest delay report, or {@code null} before the first.
+     * The engine's newest delay report: the delay of a frame handed to the device at the time of the report, and the
+     * {@link System#nanoTime()} of the report; empty before the first.
      */
-    private volatile DelayReport report;
+    private final StampCell report = new StampCell();
 
     /**
      * Creates a session whose engine is attached later.
@@ -140,7 +141,7 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
      * @param delayNanos the delay in nanoseconds, measured now
      */
     public void reportDeviceDelay(long delayNanos) {
-        report = new DelayReport(Math.max(0, delayNanos), System.nanoTime());
+        report.write(Math.max(0, delayNanos), System.nanoTime());
     }
 
     /**
@@ -161,7 +162,7 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
      */
     public void resume(long grantedNanos) {
         latencyNanos = grantedNanos;
-        report = null;
+        report.clear();
         ring.resume();
     }
 
@@ -310,11 +311,11 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
      * @return the delay in nanoseconds
      */
     private long deviceDelayNanos() {
-        var current = report;
-        if (current == null) {
+        var current = new long[2];
+        if (!report.read(current)) {
             return latencyNanos;
         }
-        return Math.max(0, current.delayNanos() - (System.nanoTime() - current.atNanos()));
+        return Math.max(0, current[0] - (System.nanoTime() - current[1]));
     }
 
     /**
@@ -344,14 +345,5 @@ public final class RingPlaybackSession implements AudioPlaybackSession {
             throw new IndexOutOfBoundsException("negative frame count " + frames);
         }
         Objects.checkFromIndexSize(offset, (long) frames * plan.channels() > Integer.MAX_VALUE ? -1 : frames * plan.channels(), length);
-    }
-
-    /**
-     * Records a delay report of the engine.
-     *
-     * @param delayNanos the delay of a frame handed to the device at the time of the report
-     * @param atNanos the {@link System#nanoTime()} of the report
-     */
-    private record DelayReport(long delayNanos, long atNanos) {
     }
 }

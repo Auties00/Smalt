@@ -339,7 +339,7 @@
                                         <argument>-m</argument>
                                         <argument>${jcstress.mode}</argument>
                                         <argument>-t</argument>
-                                        <argument>PendingStress|RowProgressStress|RowWavefrontStress|WavefrontStress</argument>
+                                        <argument>PendingStress|RowProgressStress|RowWavefrontStress|WavefrontStress|AudioRingStress</argument>
                                         <argument>-jvmArgsPrepend</argument>
                                         <argument>--add-modules=jdk.incubator.vector -Dsmalt.simd=true -Dsmalt.threads=1 ${smalt.test.cpuArgs}</argument>
                                         <argument>-r</argument>
