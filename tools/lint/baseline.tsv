@@ -84,7 +84,7 @@ catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/X11ScreenGrabber.java	1
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/X11WindowGrabber.java	1
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/X11Windowing.java	12
-catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/macos/CoreAudio.java	28
+catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/macos/CoreAudio.java	29
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/macos/CoreAudioBackend.java	1
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/macos/CoreAudioStream.java	5
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/macos/CoreAudioTap.java	4

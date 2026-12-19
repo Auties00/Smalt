@@ -144,18 +144,6 @@ final class CoreAudioStream implements DeviceEngine {
     private static final AtomicLong REALIGNS = new AtomicLong();
 
     /**
-     * The restarts of playback units during which a placeholder kept the device running, of every stream; for
-     * {@link #placeheld()}.
-     */
-    private static final AtomicLong PLACEHELD = new AtomicLong();
-
-    /**
-     * The longest wait of a restart, after the unit starts, for its first buffer before the placeholder goes, in
-     * nanoseconds.
-     */
-    private static final long RESTART_RENDER_NANOS = 300_000_000L;
-
-    /**
      * The longest time since a playback unit's last buffer for {@link #heard(int, long)} to count it as playing, in
      * nanoseconds: a few I/O cycles.
      */
@@ -1032,12 +1020,12 @@ final class CoreAudioStream implements DeviceEngine {
          * end as zeros, or nothing; the device itself plays the client's audio whole. A tap started again stays
          * misaligned (the reference recorder, .github/scripts/tap-reference.swift, with Apple's APIs only); a start of
          * the client aligns them again. (A new unit started before this one stops instead, which keeps the device
-         * running, left 11 of 373 soak reports broken against 1 of 360: both units took the session's audio.) A
-         * {@link CoreAudioPlaceholder} keeps the device running from before the stop until the unit fills a buffer
-         * again, so the device does not stop and start with its only client. A unit does not restart within
-         * {@link #CHANGE_QUIET_NANOS} of a change of its device, nor once the device has another format: a restart
-         * while the device changes its rate left a tap of it without callbacks (tap soak 50470094266). Called on an
-         * I/O thread.
+         * running, left 11 of 373 soak reports broken against 1 of 360: both units took the session's audio; a silent
+         * client of this process that kept the device running meanwhile left 20 of 740 broken against none, as the
+         * misalignment follows the process's I/O, which then never stops: tap soak 50505475230.) A unit does not
+         * restart within {@link #CHANGE_QUIET_NANOS} of a change of its device, nor once the device has another
+         * format: a restart while the device changes its rate left a tap of it without callbacks (tap soak
+         * 50470094266). Called on an I/O thread.
          *
          * @return whether a restart was started
          */
@@ -1059,31 +1047,15 @@ final class CoreAudioStream implements DeviceEngine {
                         || outdated()) {
                         return;
                     }
-                    // keeps the device running, so it does not stop and start with this unit, its only client
-                    var placeholder = CoreAudioPlaceholder.open(object);
-                    try {
-                        CoreAudio.stop(handle);
-                        // the I/O thread does not run until the start
-                        nextSampleTime = -1;
-                        nextHostNanos = -1;
-                        rendered = 0;
-                        soundSinceNanos = -1;
-                        var restarted = System.nanoTime();
-                        restartedNanos = restarted;
-                        start();
-                        RESTARTS.incrementAndGet();
-                        if (placeholder != null) {
-                            PLACEHELD.incrementAndGet();
-                            var deadline = restarted + RESTART_RENDER_NANOS;
-                            while (renderedNanos < restarted && System.nanoTime() < deadline) {
-                                LockSupport.parkNanos(1_000_000L);
-                            }
-                        }
-                    } finally {
-                        if (placeholder != null) {
-                            placeholder.close();
-                        }
-                    }
+                    CoreAudio.stop(handle);
+                    // the I/O thread does not run until the start
+                    nextSampleTime = -1;
+                    nextHostNanos = -1;
+                    rendered = 0;
+                    soundSinceNanos = -1;
+                    restartedNanos = System.nanoTime();
+                    start();
+                    RESTARTS.incrementAndGet();
                 }
             } catch (CaptureException failure) {
                 fail(failure);
@@ -1109,16 +1081,6 @@ final class CoreAudioStream implements DeviceEngine {
      */
     static long realigns() {
         return REALIGNS.get();
-    }
-
-    /**
-     * Returns the restarts of playback units during which a placeholder kept the device running, of every stream so
-     * far. For the tests only.
-     *
-     * @return the restarts
-     */
-    static long placeheld() {
-        return PLACEHELD.get();
     }
 
     /**
