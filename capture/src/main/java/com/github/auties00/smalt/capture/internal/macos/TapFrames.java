@@ -162,6 +162,26 @@ final class TapFrames {
     }
 
     /**
+     * Returns the last frame of the last block in which a channel of the tap is not exactly zero, before the
+     * channels are mixed, so that channels which cancel out in a mix still count.
+     *
+     * @param frames the frames of the last block, as {@link #convert(MemorySegment)} returned them
+     * @return the frame's index, or {@code -1} for a block of zeros
+     */
+    int lastSound(int frames) {
+        var last = -1;
+        for (var plane : source) {
+            for (var f = frames - 1; f > last; f--) {
+                if (plane[f] != 0f) {
+                    last = f;
+                    break;
+                }
+            }
+        }
+        return last;
+    }
+
+    /**
      * Returns the frames every buffer holds.
      *
      * @param list the list, with its buffers in bounds
