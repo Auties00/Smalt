@@ -49,6 +49,14 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * offset and the converter's look-ahead. After a late I/O cycle the input's sample time jumps: the
  * frames between are lost, and the next block's stamp, from its own host time, moves on past them.
  *
+ * <p>After a late I/O cycle of a client playing to the device, the tap may go on reading that client's audio ahead
+ * of what the client wrote, for as long as the client runs: each block then ends in zeros, or is silent, while the
+ * device plays the client's audio whole. Starting the tap or its aggregate again does not align them; starting the
+ * client does. So a stream that hears this process, while a playback of this process on the device plays sound
+ * without a pause, and gets blocks ending in zeros or silent for {@link #REALIGN_BLOCKS} blocks in a row, has that
+ * playback start again ({@link CoreAudioStream#realign(int)}); the blocks of the restart are lost, as those of a
+ * late cycle are. Another process's client is out of this process's reach.
+ *
  * <p>The user grants tapping under System Audio Recording (the {@code kTCCServiceAudioCapture}
  * service), which the operating system asks for when the aggregate first starts; an application
  * bundle declares {@code NSAudioCaptureUsageDescription}. No callback runs until the user answers,
@@ -167,6 +175,50 @@ final class CoreAudioTap implements DeviceEngine {
     private static final int FLAG_NON_INTERLEAVED = 0x20;
 
     /**
+     * Whether a stream has a playback of this process that it hears nothing of start again; the internal property
+     * {@code smalt.capture.tap.realign}, which only the tap soak (.github/workflows/tap-soak.yml) turns off, to
+     * compare.
+     */
+    private static final boolean REALIGN = !"false".equals(System.getProperty("smalt.capture.tap.realign"));
+
+    /**
+     * The blocks in a row, each ending in at least {@link #ZERO_TAIL} frames of zeros or silent, after which a
+     * stream asks the playback it should hear to start again.
+     */
+    static final int REALIGN_BLOCKS = 3;
+
+    /**
+     * The frames of exact zeros, in every channel, that end a block the tap read ahead of the client's audio;
+     * one zero frame is a waveform's crossing.
+     */
+    private static final int ZERO_TAIL = 2;
+
+    /**
+     * How long before the first of those blocks the playback must have played sound without a pause, in
+     * nanoseconds: more than the time its audio takes to reach the tap, a few I/O cycles.
+     */
+    private static final long REALIGN_HEARD_NANOS = 100_000_000L;
+
+    /**
+     * The shortest time between two requests of a stream, in nanoseconds; doubled after each request that no
+     * block of sound answered. A playback restart can take the device down for most of a second on the macOS
+     * runners, when the playback is the device's only client.
+     */
+    private static final long REALIGN_WAIT_NANOS = 1_000_000_000L;
+
+    /**
+     * The requests in a row that no block of sound answered after which a stream asks no more until one does: the
+     * tap of a muted device, say, may be silent for another reason.
+     */
+    private static final int REALIGN_TRIES = 3;
+
+    /**
+     * How long after a change of the aggregate's rate a stream asks for nothing, in nanoseconds: the device
+     * reconfigures and its clients' audio may pause meanwhile.
+     */
+    private static final long RATE_CHANGE_QUIET_NANOS = 1_000_000_000L;
+
+    /**
      * The traced streams by session, while they run.
      */
     private static final Map<AudioCaptureSession, CoreAudioTap> TRACED = new ConcurrentHashMap<>();
@@ -283,6 +335,43 @@ final class CoreAudioTap implements DeviceEngine {
     private int leading;
 
     /**
+     * Whether the tap hears this process: a device loopback, or a process loopback of a tree with it or of every
+     * process but a tree without it.
+     */
+    private final boolean hearsSelf;
+
+    /**
+     * When the current run of blocks ending in zeros or silent began, from {@link System#nanoTime()}, or {@code -1}
+     * after a block of sound to its end; I/O thread only.
+     */
+    private long brokenNanos = -1;
+
+    /**
+     * The blocks of the current run; I/O thread only.
+     */
+    private int brokenBlocks;
+
+    /**
+     * When the stream may ask for a restart again, from {@link System#nanoTime()}; I/O thread only.
+     */
+    private long realignAfterNanos;
+
+    /**
+     * The requests since the last block of sound; I/O thread only.
+     */
+    private int unanswered;
+
+    /**
+     * When the aggregate's rate last changed, from {@link System#nanoTime()}.
+     */
+    private volatile long rateChangedNanos = System.nanoTime() - RATE_CHANGE_QUIET_NANOS;
+
+    /**
+     * The playback restarts this stream asked for.
+     */
+    private volatile int realigns;
+
+    /**
      * What a block of tapped audio depends on at one rate of the aggregate.
      *
      * @param rate the aggregate's rate in hertz
@@ -307,6 +396,11 @@ final class CoreAudioTap implements DeviceEngine {
         this.uid = uid;
         this.processes = processes;
         this.include = include;
+        var self = false;
+        for (var process : processes) {
+            self |= CoreAudio.intProperty(process, CoreAudio.PROCESS_PID, CoreAudio.SCOPE_GLOBAL, -1) == ProcessHandle.current().pid();
+        }
+        this.hearsSelf = include == self;
         this.key = REGISTRY.register(this);
     }
 
@@ -463,6 +557,7 @@ final class CoreAudioTap implements DeviceEngine {
      * Follows a change of the aggregate's rate, which follows the tapped device's.
      */
     private void rateChanged() {
+        rateChangedNanos = System.nanoTime();
         var rate = (int) Math.round(CoreAudio.doubleProperty(aggregate, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL, 0));
         if (rate > 0 && rate != clock.rate()) {
             clock = clockAt(rate);
@@ -658,6 +753,9 @@ final class CoreAudioTap implements DeviceEngine {
         if (count == 0) {
             return;
         }
+        if (REALIGN && hearsSelf) {
+            watch(count);
+        }
         var age = 0L;
         if (time.address() != 0) {
             var stamp = time.reinterpret(CoreAudio.TIMESTAMP_SIZE);
@@ -673,6 +771,37 @@ final class CoreAudioTap implements DeviceEngine {
         } else {
             var produced = converter.convert(frames.output(), count);
             captureSession.deliver(converter.output(), produced, converter.outputNanos(captured));
+        }
+    }
+
+    /**
+     * Follows the blocks that end in zeros or are silent and asks a playback of this process on the device that
+     * plays sound meanwhile, which the tap must hear, to start again. Called on the I/O thread.
+     *
+     * @param count the frames of the block
+     */
+    private void watch(int count) {
+        var now = System.nanoTime();
+        if (frames.lastSound(count) < count - ZERO_TAIL) {
+            if (brokenNanos < 0) {
+                brokenNanos = now;
+                brokenBlocks = 0;
+            }
+            brokenBlocks++;
+        } else {
+            brokenNanos = -1;
+            unanswered = 0;
+            return;
+        }
+        if (brokenBlocks < REALIGN_BLOCKS || unanswered >= REALIGN_TRIES || now < realignAfterNanos
+            || now - rateChangedNanos < RATE_CHANGE_QUIET_NANOS || !CoreAudioStream.heard(object, brokenNanos - REALIGN_HEARD_NANOS)) {
+            return;
+        }
+        if (CoreAudioStream.realign(object) > 0) {
+            realigns++;
+            realignAfterNanos = now + (REALIGN_WAIT_NANOS << unanswered);
+            unanswered++;
+            brokenNanos = -1;
         }
     }
 
@@ -789,7 +918,8 @@ final class CoreAudioTap implements DeviceEngine {
         if (!jumpList.isEmpty()) {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
-        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d", trace[1], started));
+        text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for",
+                trace[1], started, stream.realigns));
         return text.toString();
     }
 

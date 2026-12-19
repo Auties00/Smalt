@@ -272,6 +272,212 @@ class CoreAudioTapLiveTest {
                + (firstOff < 0 ? "" : ", the first at " + Math.round(firstOff * milliseconds) + " ms");
     }
 
+    /** The frequencies of {@link #signal(double, int)} in hertz and their amplitudes. */
+    private static final double[][] TONES = {{317, 0.2}, {733, 0.15}, {1571, 0.1}, {3203, 0.05}};
+
+    /** The correlation with the signal at which a block of 10 ms counts as the exact signal. */
+    private static final double EXACT = 0.995;
+
+    /**
+     * Measures how the tap recovers, in blocks of 10 ms over the whole stream read (the settling second and the
+     * windows): a block is exact when it correlates with the signal at {@link #EXACT} or more at the offset of the
+     * exact block before it, at a window's offset, or at the offset its own phases give, so a block holding the signal
+     * at any lag counts, however many frames were lost before it. Tells when the first exact block came and the
+     * longest run of blocks after it that are not exact (lost, silent, ending in zeros or moved), which the tap soak
+     * bounds: a tap that recovers breaks briefly, one that does not breaks to the end.
+     */
+    private static String recovery(float[] settle, float[][] windows, Match[] matches, int rate) {
+        var block = rate / 100;
+        var stream = new float[settle.length + windows.length * windows[0].length];
+        System.arraycopy(settle, 0, stream, 0, settle.length);
+        for (var i = 0; i < windows.length; i++) {
+            System.arraycopy(windows[i], 0, stream, settle.length + i * windows[i].length, windows[i].length);
+        }
+        var candidates = new double[matches.length];
+        for (var i = 0; i < matches.length; i++) {
+            candidates[i] = matches[i].lag() - settle.length - (double) i * windows[0].length;
+        }
+        var offset = Double.NaN;
+        var first = -1;
+        var run = 0;
+        var runStart = -1;
+        var longest = 0;
+        var longestAt = -1;
+        var longestToEnd = false;
+        var breaks = 0;
+        var broken = 0;
+        for (var start = 0; start + block <= stream.length; start += block) {
+            var exact = !Double.isNaN(offset) && blockCorrelation(stream, start, block, offset, rate) >= EXACT;
+            for (var i = 0; !exact && i < candidates.length; i++) {
+                if (blockCorrelation(stream, start, block, candidates[i], rate) >= EXACT) {
+                    offset = candidates[i];
+                    exact = true;
+                }
+            }
+            if (!exact) {
+                var estimate = phaseOffset(stream, start, block, rate);
+                if (!Double.isNaN(estimate)) {
+                    var best = 0.0;
+                    var bestOffset = estimate;
+                    for (var step = -24; step <= 24; step++) {
+                        var correlation = blockCorrelation(stream, start, block, estimate + step / 16.0, rate);
+                        if (correlation > best) {
+                            best = correlation;
+                            bestOffset = estimate + step / 16.0;
+                        }
+                    }
+                    if (best >= EXACT) {
+                        offset = bestOffset;
+                        exact = true;
+                    }
+                }
+            }
+            if (exact) {
+                if (first < 0) {
+                    first = start;
+                }
+                if (run > 0) {
+                    breaks++;
+                    if (run > longest) {
+                        longest = run;
+                        longestAt = runStart;
+                        longestToEnd = false;
+                    }
+                }
+                run = 0;
+            } else if (first >= 0) {
+                if (run == 0) {
+                    runStart = start;
+                }
+                run++;
+                broken++;
+            }
+        }
+        if (run > 0) {
+            breaks++;
+            if (run > longest) {
+                longest = run;
+                longestAt = runStart;
+                longestToEnd = true;
+            }
+        }
+        var milliseconds = 1_000.0 / rate;
+        if (first < 0) {
+            return "no exact signal in " + Math.round(stream.length * milliseconds) + " ms of the stream";
+        }
+        return "exact signal from " + Math.round(first * milliseconds) + " ms of the stream, longest break " + longest * 10
+               + " ms" + (longestAt < 0 ? "" : " at " + Math.round(longestAt * milliseconds) + " ms" + (longestToEnd ? " to the end" : ""))
+               + ", " + breaks + " breaks, " + broken * 10 + " ms broken in all";
+    }
+
+    /** Returns the correlation of a block with the signal at an offset: the block's frame i against signal(offset + i). */
+    private static double blockCorrelation(float[] stream, int start, int length, double offset, int rate) {
+        var product = 0.0;
+        var energy = 0.0;
+        var reference = 0.0;
+        for (var i = start; i < start + length; i++) {
+            var value = signal(offset + i, rate);
+            product += stream[i] * value;
+            energy += stream[i] * stream[i];
+            reference += value * value;
+        }
+        return energy == 0 ? 0 : product / Math.sqrt(energy * reference);
+    }
+
+    /**
+     * Returns the offset into the signal at which a block's tones have the phases it shows, to a frame, from a least
+     * squares fit of a cosine and a sine of each tone over the block and a search of the second's offsets; or NaN for a
+     * silent block.
+     */
+    private static double phaseOffset(float[] stream, int start, int length, int rate) {
+        var size = TONES.length * 2;
+        var gram = new double[size][size + 1];
+        var basis = new double[size];
+        for (var i = start; i < start + length; i++) {
+            for (var k = 0; k < TONES.length; k++) {
+                var angle = 2 * Math.PI * TONES[k][0] * i / rate;
+                basis[2 * k] = Math.cos(angle);
+                basis[2 * k + 1] = Math.sin(angle);
+            }
+            for (var row = 0; row < size; row++) {
+                for (var column = 0; column < size; column++) {
+                    gram[row][column] += basis[row] * basis[column];
+                }
+                gram[row][size] += basis[row] * stream[i];
+            }
+        }
+        var fit = solve(gram);
+        if (fit == null) {
+            return Double.NaN;
+        }
+        // a tone a*sin(w(o + i)) fits as a*sin(wo) on the cosine and a*cos(wo) on the sine
+        var real = new double[TONES.length];
+        var imaginary = new double[TONES.length];
+        var stepReal = new double[TONES.length];
+        var stepImaginary = new double[TONES.length];
+        var level = 0.0;
+        for (var k = 0; k < TONES.length; k++) {
+            var phase = Math.atan2(fit[2 * k], fit[2 * k + 1]);
+            level += Math.hypot(fit[2 * k], fit[2 * k + 1]);
+            real[k] = Math.cos(phase);
+            imaginary[k] = Math.sin(phase);
+            var delta = 2 * Math.PI * TONES[k][0] / rate;
+            stepReal[k] = Math.cos(delta);
+            stepImaginary[k] = -Math.sin(delta);
+        }
+        if (level < 1e-4) {
+            return Double.NaN;
+        }
+        var best = Double.NEGATIVE_INFINITY;
+        var bestOffset = 0;
+        for (var candidate = 0; candidate < rate; candidate++) {
+            var score = 0.0;
+            for (var k = 0; k < TONES.length; k++) {
+                score += TONES[k][1] * real[k];
+                var nextReal = real[k] * stepReal[k] - imaginary[k] * stepImaginary[k];
+                imaginary[k] = real[k] * stepImaginary[k] + imaginary[k] * stepReal[k];
+                real[k] = nextReal;
+            }
+            if (score > best) {
+                best = score;
+                bestOffset = candidate;
+            }
+        }
+        return bestOffset;
+    }
+
+    /** Solves an augmented linear system by Gaussian elimination with partial pivoting, or returns null when singular. */
+    private static double[] solve(double[][] augmented) {
+        var size = augmented.length;
+        for (var column = 0; column < size; column++) {
+            var pivot = column;
+            for (var row = column + 1; row < size; row++) {
+                if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) {
+                    pivot = row;
+                }
+            }
+            if (Math.abs(augmented[pivot][column]) < 1e-12) {
+                return null;
+            }
+            var swap = augmented[pivot];
+            augmented[pivot] = augmented[column];
+            augmented[column] = swap;
+            for (var row = 0; row < size; row++) {
+                if (row != column) {
+                    var factor = augmented[row][column] / augmented[column][column];
+                    for (var k = column; k <= size; k++) {
+                        augmented[row][k] -= factor * augmented[column][k];
+                    }
+                }
+            }
+        }
+        var solution = new double[size];
+        for (var row = 0; row < size; row++) {
+            solution[row] = augmented[row][size] / augmented[row][row];
+        }
+        return solution;
+    }
+
     /**
      * Reads a settling second and then six windows of a quarter of a second, correlates them only then, so the
      * correlation of a cold JVM takes no time from the threads that play, and checks the tap's reports. A scheduling
@@ -291,6 +497,7 @@ class CoreAudioTapLiveTest {
         var written = WRITTEN.get(player);
         var takenBefore = written.get() - player.queued();
         var restartsBefore = CoreAudioStream.restarts();
+        var realignsBefore = CoreAudioStream.realigns();
         var started = System.nanoTime();
         var settle = new float[rate * channels];
         assertEquals(rate, tap.read(settle, 0, rate));
@@ -322,12 +529,14 @@ class CoreAudioTapLiveTest {
         var report = label + " of " + tap.device().name() + ": " + rate + " Hz, " + channels + " channels, correlation "
                      + best + ", rms " + loudest + "; windows (correlation/rms/lag) " + each + "; "
                      + whereBroken(mono(settle, channels), monoWindows, matches, rate) + "; "
+                     + recovery(mono(settle, channels), monoWindows, matches, rate) + "; "
                      + (window * windows.length + rate) * 1_000L / rate + " ms of stream read in " + readMillis
                      + " ms, while the playback took " + takenMillis + " ms of audio from its queue; tap overruns "
                      + overrunsBefore + " before the reads and " + overruns + " during them, playback underruns "
-                     + underrunsBefore + " before and " + underruns + " during, playback restarts after a late buffer "
+                     + underrunsBefore + " before and " + underruns + " during, playback restarts "
                      + (CoreAudioStream.restarts() - restartsBefore) + " during the reads and " + restartsBefore
-                     + " before in this JVM; after the correlation latency " + tap.latencyMicros() + " us, delay "
+                     + " before in this JVM, of which a tap asked for " + (CoreAudioStream.realigns() - realignsBefore) + " during the reads"
+                     + "; after the correlation latency " + tap.latencyMicros() + " us, delay "
                      + tap.delayMicros() + " us, overruns " + tap.overruns() + (trace.isEmpty() ? "" : "; " + trace);
         reports.accept(report);
         assertTrue(best >= 0.999, report);

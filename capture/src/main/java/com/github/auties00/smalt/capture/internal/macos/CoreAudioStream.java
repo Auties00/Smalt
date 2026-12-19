@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.LockSupport;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
@@ -49,8 +50,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * callback after {@link #stop()} finds nothing.
  *
  * <p>A playback unit whose output buffer's sample time jumps, after an I/O cycle that came late, stops and starts
- * again from a thread of its own: the device may otherwise go on reading each buffer before the unit wrote all of
- * it and play the rest as silence, as a device without a safety offset does for the rest of the stream.
+ * again from a thread of its own, and so does one that a process tap of its device hears nothing of, or each block's
+ * end as zeros, while it plays sound ({@link #realign(int)}): after a late I/O cycle of a playing client, a process
+ * tap may otherwise go on reading the client's audio ahead of what the client wrote, for as long as the client runs.
  *
  * <p>Captured audio is stamped with the host time CoreAudio gives the callback, less the device's
  * latency and safety offset and, when the rate is converted, the converter's look-ahead; a playback
@@ -128,6 +130,35 @@ final class CoreAudioStream implements DeviceEngine {
      * The restarts of playback units after a late output buffer, of every stream; for {@link #restarts()}.
      */
     private static final AtomicLong RESTARTS = new AtomicLong();
+
+    /**
+     * The restarts of playback units that a tap asked for, of every stream; for {@link #realigns()}.
+     */
+    private static final AtomicLong REALIGNS = new AtomicLong();
+
+    /**
+     * The longest time since a playback unit's last buffer for {@link #heard(int, long)} to count it as playing, in
+     * nanoseconds: a few I/O cycles.
+     */
+    private static final long PLAYING_NANOS = 100_000_000L;
+
+    /**
+     * The playback units of every stream, from their configuration to their release; replaced as a whole, so a tap's
+     * I/O thread reads it without a lock or an allocation.
+     */
+    private static volatile Unit[] playing = new Unit[0];
+
+    /**
+     * Guards the replacement of {@link #playing}.
+     */
+    private static final Object PLAYING_LOCK = new Object();
+
+    /**
+     * The output buffer of each playback unit that is held up and for how long, from the internal property
+     * {@code smalt.capture.playback.stall} ({@code buffer:milliseconds}, the buffer counted from 1 over the unit's
+     * life), which only the tap soak (.github/workflows/tap-soak.yml) sets to make a unit's I/O cycle late on purpose.
+     */
+    private static final long[] STALL = stall(System.getProperty("smalt.capture.playback.stall", ""));
 
     /**
      * {@code kAudioUnitRenderAction_OutputIsSilence}.
@@ -589,6 +620,22 @@ final class CoreAudioStream implements DeviceEngine {
         private volatile long restartedNanos = System.nanoTime() - MIN_RESTART_INTERVAL_NANOS;
 
         /**
+         * Since when every output buffer held sound, no two frames in a row of exact zeros, from
+         * {@link System#nanoTime()}; {@code -1} after a buffer that did not, and after a start.
+         */
+        private volatile long soundSinceNanos = -1;
+
+        /**
+         * When the last output buffer was filled, from {@link System#nanoTime()}.
+         */
+        private volatile long renderedNanos;
+
+        /**
+         * The output buffers over the unit's life, for {@link #STALL}; I/O thread only.
+         */
+        private long buffers;
+
+        /**
          * Creates a unit that {@link #configure()} builds.
          *
          * @param object the device's audio object
@@ -625,6 +672,7 @@ final class CoreAudioStream implements DeviceEngine {
         private void configure() throws CaptureException {
             if (playback) {
                 configureOutput();
+                playing(this, true);
             } else {
                 configureInput();
             }
@@ -782,6 +830,9 @@ final class CoreAudioStream implements DeviceEngine {
          */
         private void release() {
             retired = true;
+            if (playback) {
+                playing(this, false);
+            }
             REGISTRY.unregister(key);
             for (var address : listened) {
                 CoreAudio.removeListener(object, address, DEVICE_LISTENER, MemorySegment.ofAddress(key));
@@ -856,7 +907,11 @@ final class CoreAudioStream implements DeviceEngine {
             if (late(timestamp, frames)) {
                 restart();
             }
+            if (++buffers == STALL[0] && STALL[1] > 0) {
+                hold(STALL[1]);
+            }
             session.render(samples, frames);
+            heard(frames, channels);
             var list = data.reinterpret(CoreAudio.BUFFER_LIST_SIZE);
             if (list.get(JAVA_INT, 0) < 1) {
                 return;
@@ -867,6 +922,36 @@ final class CoreAudioStream implements DeviceEngine {
             var host = timestamp.reinterpret(CoreAudio.TIMESTAMP_SIZE).get(JAVA_LONG, CoreAudio.TIMESTAMP_HOST_TIME);
             var untilOutput = CoreAudio.hostToNanos(host) - CoreAudio.hostNanos();
             session.reportDeviceDelay(untilOutput + plan.nanos(frames) + deviceLatencyNanos);
+        }
+
+        /**
+         * Follows whether the output buffers hold sound: {@link #soundSinceNanos} and {@link #renderedNanos}. Called
+         * on the I/O thread.
+         *
+         * @param frames the frames of the buffer, in {@link #samples}
+         * @param channels the channels of a frame
+         */
+        private void heard(int frames, int channels) {
+            var zeros = 0;
+            var sound = frames > 0;
+            for (var f = 0; f < frames && sound; f++) {
+                var zero = true;
+                for (int c = 0, i = f * channels; c < channels; c++, i++) {
+                    if (samples[i] != 0f) {
+                        zero = false;
+                        break;
+                    }
+                }
+                zeros = zero ? zeros + 1 : 0;
+                sound = zeros < 2;
+            }
+            var now = System.nanoTime();
+            renderedNanos = now;
+            if (!sound) {
+                soundSinceNanos = -1;
+            } else if (soundSinceNanos < 0) {
+                soundSinceNanos = now;
+            }
         }
 
         /**
@@ -898,15 +983,18 @@ final class CoreAudioStream implements DeviceEngine {
 
         /**
          * Stops and starts the unit on a thread of its own, unless a restart is under way. After a late I/O cycle
-         * the device can go on reading each buffer before the unit wrote all of it, playing the rest as silence,
-         * which a device without a safety offset (BlackHole, which the macOS runners play to) does for the rest of
-         * the stream; a start aligns the unit with the device again. (A new unit started before this one stops
-         * instead, which keeps the device running, left 11 of 373 soak reports broken against 1 of 360.) Called on
-         * the I/O thread.
+         * of a playing client, a process tap of the device (CoreAudioTap) may go on reading the client's audio
+         * ahead of what the client wrote, for as long as the client runs, so the tap hears each buffer's end as
+         * zeros, or nothing; the device itself plays the client's audio whole. A tap started again stays misaligned
+         * (the reference recorder, .github/scripts/tap-reference.swift, with Apple's APIs only); a start of the
+         * client aligns them again. (A new unit started before this one stops instead, which keeps the device
+         * running, left 11 of 373 soak reports broken against 1 of 360.) Called on an I/O thread.
+         *
+         * @return whether a restart was started
          */
-        private void restart() {
+        private boolean restart() {
             if (!restarting.compareAndSet(false, true)) {
-                return;
+                return false;
             }
             Thread.ofVirtual().name("smalt-coreaudio-restart").start(() -> {
                 try {
@@ -919,6 +1007,7 @@ final class CoreAudioStream implements DeviceEngine {
                         nextSampleTime = -1;
                         nextHostNanos = -1;
                         rendered = 0;
+                        soundSinceNanos = -1;
                         restartedNanos = System.nanoTime();
                         start();
                         RESTARTS.incrementAndGet();
@@ -929,6 +1018,7 @@ final class CoreAudioStream implements DeviceEngine {
                     restarting.set(false);
                 }
             });
+            return true;
         }
     }
 
@@ -939,6 +1029,104 @@ final class CoreAudioStream implements DeviceEngine {
      */
     static long restarts() {
         return RESTARTS.get();
+    }
+
+    /**
+     * Returns the restarts of playback units that a tap asked for, of every stream so far. For the tests only.
+     *
+     * @return the restarts
+     */
+    static long realigns() {
+        return REALIGNS.get();
+    }
+
+    /**
+     * Returns whether a playback unit of this process on a device has played sound without a pause since a time and
+     * still plays: every buffer it filled since then had no two frames in a row of exact zeros. A tap of the device
+     * that hears this process must then hear sound all along too. Called on a tap's I/O thread; allocates nothing.
+     *
+     * @param object the device's audio object
+     * @param sinceNanos the time, from {@link System#nanoTime()}
+     * @return whether such a unit plays
+     */
+    static boolean heard(int object, long sinceNanos) {
+        var now = System.nanoTime();
+        for (var unit : playing) {
+            var since = unit.soundSinceNanos;
+            if (unit.object == object && !unit.retired && since >= 0 && since <= sinceNanos
+                && now - unit.renderedNanos < PLAYING_NANOS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Stops and starts, each from a thread of its own, the playback units of this process on a device that play
+     * sound, unless one restarted less than {@link #MIN_RESTART_INTERVAL_NANOS} ago: a tap of the device hears
+     * nothing of them, or each block's end as zeros. After an I/O cycle of a playing client that came late, a process
+     * tap may go on reading that client's audio ahead of what the client wrote, for as long as the client runs; a
+     * start of the client aligns them again, a start of the tap does not. Called on a tap's I/O thread.
+     *
+     * @param object the device's audio object
+     * @return the units asked to restart
+     */
+    static int realign(int object) {
+        var now = System.nanoTime();
+        var asked = 0;
+        for (var unit : playing) {
+            if (unit.object == object && !unit.retired && unit.soundSinceNanos >= 0
+                && now - unit.restartedNanos > MIN_RESTART_INTERVAL_NANOS && unit.restart()) {
+                REALIGNS.incrementAndGet();
+                asked++;
+            }
+        }
+        return asked;
+    }
+
+    /**
+     * Holds up the calling thread, for {@link #STALL}.
+     *
+     * @param millis the milliseconds
+     */
+    private static void hold(long millis) {
+        var end = System.nanoTime() + millis * 1_000_000L;
+        for (var left = millis * 1_000_000L; left > 0; left = end - System.nanoTime()) {
+            LockSupport.parkNanos(left);
+        }
+    }
+
+    /**
+     * Parses the value of {@code smalt.capture.playback.stall}.
+     *
+     * @param value {@code buffer:milliseconds}, or anything else for none
+     * @return the buffer and the milliseconds, both {@code 0} for none
+     */
+    private static long[] stall(String value) {
+        var parts = value.split(":");
+        try {
+            return parts.length == 2 ? new long[]{Long.parseLong(parts[0].strip()), Long.parseLong(parts[1].strip())} : new long[2];
+        } catch (NumberFormatException exception) {
+            return new long[2];
+        }
+    }
+
+    /**
+     * Adds a playback unit to {@link #playing}, or removes it.
+     *
+     * @param unit the playback unit to add or remove
+     * @param add whether to add it
+     */
+    private static void playing(Unit unit, boolean add) {
+        synchronized (PLAYING_LOCK) {
+            var units = new ArrayList<>(List.of(playing));
+            if (add) {
+                units.add(unit);
+            } else {
+                units.remove(unit);
+            }
+            playing = units.toArray(Unit[]::new);
+        }
     }
 
     /**
