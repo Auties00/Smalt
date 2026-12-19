@@ -3,7 +3,15 @@ reports, the failed ones (best window under 0.999) and the failed sessions, the 
 the tap's stream and of the first sound after the aggregate started (from the callback trace), and a row per failed
 report with its onset, silent blocks, overruns, underruns and trace.
 
-Usage: tap-soak-summary.py <log>... (several logs are summed, the shards of a variant)
+It also measures recovery, from the report's blocks of 10 ms that hold the exact signal: a report fails recovery when
+the stream has no exact signal, when the exact signal starts later than the start allowance, or when a run of blocks
+after the first exact one is not exact for longer than the bound. The start allowance is the bound, but for the tap
+opened on an idle device, whose stream starts when the device does and gets the signal after the HAL starts the tap
+(0.6 to 0.9 s into the stream in the soak of 3c9ad9e89), and the tap across a rate change, whose device reconfigures
+early in the stream (0.2 to 0.35 s).
+
+Usage: tap-soak-summary.py [--bound MS] [--idle MS] [--rate MS] <log>... (several logs are summed, the shards of a
+variant)
 """
 import re
 import sys
@@ -24,7 +32,15 @@ FIELDS = {
     'gap': re.compile(r'longest gap ' + NUMBER + ' ms'),
     'jumps': re.compile(r'([0-9]+) sample time jumps'),
     'aggregate': re.compile(r'tap trace \(aggregate ([a-z-]+)'),
+    'exact': re.compile(r'exact signal from ([0-9]+) ms of the stream'),
+    'longest': re.compile(r'longest break ([0-9]+) ms'),
+    'longestAt': re.compile(r'longest break [0-9]+ ms at ([0-9]+) ms'),
+    'breaks': re.compile(r'([0-9]+) breaks, [0-9]+ ms broken in all'),
+    'asked': re.compile(r'of which a tap asked for ([0-9]+) during the reads'),
 }
+BREAKS = [(50, '<=50 ms'), (100, '<=100 ms'), (200, '<=200 ms'), (500, '<=500 ms'), (1000, '<=1 s'),
+          (float('inf'), '>1 s')]
+START = {'tap opened idle': 'idle', 'tap across a rate change': 'rate'}
 BUCKETS = [(100, '<0.1 s'), (500, '0.1-0.5 s'), (1000, '0.5-1 s'), (2250, '1-2.25 s'), (float('inf'), '>2.25 s')]
 
 
@@ -35,7 +51,21 @@ def parse(report):
         if match:
             values[name] = match.groups() if len(match.groups()) > 1 else match.group(1)
     values['silence'] = 'no signal in' in report
+    values['inexact'] = 'no exact signal in' in report
+    values['toEnd'] = ' to the end,' in report
     return values
+
+
+def unrecovered(r, limits):
+    """Returns why a report fails recovery, or None."""
+    if 'exact' not in r:
+        return 'no exact signal' if r['inexact'] else None
+    allowance = limits[START.get(r['label'], 'bound')]
+    if int(r['exact']) > allowance:
+        return 'exact signal from %s ms' % r['exact']
+    if int(r.get('longest', 0)) > limits['bound']:
+        return 'break of %s ms at %s ms%s' % (r['longest'], r.get('longestAt', '?'), ' to the end' if r['toEnd'] else '')
+    return None
 
 
 def bucket(milliseconds):
@@ -45,7 +75,15 @@ def bucket(milliseconds):
     return BUCKETS[-1][1]
 
 
-def main(paths):
+def main(arguments):
+    limits = {'bound': 200, 'idle': 1000, 'rate': 500}
+    paths = []
+    while arguments:
+        argument = arguments.pop(0)
+        if argument in ('--bound', '--idle', '--rate'):
+            limits[argument[2:]] = int(arguments.pop(0))
+        else:
+            paths.append(argument)
     reports, outcomes = [], []
     for path in paths:
         session = ('?', '?')
@@ -109,6 +147,43 @@ def main(paths):
                 '/'.join(r.get('underruns', ('?', '?'))), r.get('first', '?'), r.get('sound', 'none'),
                 r.get('gap', '?'), r.get('jumps', '?')))
         print()
+    measured = [r for r in reports if 'exact' in r or r['inexact']]
+    if measured:
+        print('### Recovery: bound %d ms, start allowance %d ms (idle %d ms, rate change %d ms)' % (
+            limits['bound'], limits['bound'], limits['idle'], limits['rate']))
+        print()
+        print('| tap | measured | failed | longest break: ' + ' | '.join(b for _, b in BREAKS)
+              + ' | exact signal from (ms): median | max | playback restarts a tap asked for |')
+        print('|---|---|---|' + '---|' * (len(BREAKS) + 3))
+        for label in labels + ['all']:
+            rows = [r for r in measured if label == 'all' or r['label'] == label]
+            if not rows:
+                continue
+            counts = {b: 0 for _, b in BREAKS}
+            for r in rows:
+                longest = int(r.get('longest', 0))
+                for limit, name in BREAKS:
+                    if longest <= limit:
+                        counts[name] += 1
+                        break
+            starts = sorted(int(r['exact']) for r in rows if 'exact' in r)
+            print('| %s | %d | %d | %s | %s | %s | %d |' % (
+                label, len(rows), sum(1 for r in rows if unrecovered(r, limits)),
+                ' | '.join(str(counts[b]) for _, b in BREAKS),
+                starts[len(starts) // 2] if starts else '-', starts[-1] if starts else '-',
+                sum(int(r.get('asked', 0)) for r in rows)))
+        print()
+        failing = [(r, unrecovered(r, limits)) for r in measured if unrecovered(r, limits)]
+        if failing:
+            print('### Reports that did not recover within the bound')
+            print()
+            print('| round | session | tap | why | correlation | breaks | restarts asked | sample time jumps | longest gap ms |')
+            print('|' + '---|' * 9)
+            for r, why in failing:
+                print('| %s | %s | %s | %s | %.4f | %s | %s | %s | %s |' % (
+                    r['round'], r['kind'], r['label'], why, float(r.get('correlation', 0)), r.get('breaks', '?'),
+                    r.get('asked', '?'), r.get('jumps', '?'), r.get('gap', '?')))
+            print()
     errors = [o for o in outcomes if o[1] == 'failed' and 'correlation' not in o[2]]
     if errors:
         print('### Other failures')

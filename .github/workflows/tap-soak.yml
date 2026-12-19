@@ -5,11 +5,15 @@
 # runs the tests on ZGC) with the callback trace and a log of the JVM's pauses on, and uploads the log of every
 # session's report and outcome and a summary: per tap, the reports under a correlation of 0.999, where the signal starts
 # in the stream and after the aggregate started, and a row per failed report with its silent blocks, overruns,
-# underruns and trace. The shards of a variant run side by side to raise the sample.
+# underruns and trace, and how each tap recovered: the longest run of 10 ms blocks without the exact signal against a
+# bound. The shards of a variant run side by side to raise the sample. Extra system properties reach the soak's JVM, to
+# make a playback late on purpose (smalt.capture.playback.stall) or to turn the tap's recovery off
+# (smalt.capture.tap.realign=false).
 #
 # The reference recorder (.github/scripts/tap-reference.swift) does the same with Apple's APIs alone and checks what
-# BlackHole itself plays; it found the soak's broken sessions in what is played, after a late I/O cycle of the playing
-# client, not in the tap (see CoreAudioStream's restart of a playback unit).
+# BlackHole itself plays: after a late I/O cycle of the playing client, BlackHole plays the client's audio whole but
+# the tap reads it ahead of what the client wrote, ending each block in zeros or silent, until the client starts again
+# (see CoreAudioStream's restart of a playback unit and CoreAudioTap's request of one).
 name: Tap soak
 
 on:
@@ -30,6 +34,12 @@ on:
       kinds:
         description: Comma-separated sessions of a round (correlation, converted, processLoopback, startsIdle, beside, twoTaps, rateChange); empty for all
         default: ''
+      properties:
+        description: Extra system properties of the soak's JVM, space-separated, for example -Dsmalt.capture.playback.stall=2:30 -Dsmalt.capture.tap.realign=false
+        default: ''
+      bound:
+        description: Milliseconds without the exact signal after which a tap counts as not recovered, in the summary
+        default: '200'
       reference:
         description: Sessions of the reference recorder (.github/scripts/tap-reference.swift, Apple's APIs only, three seconds each) before the soak, with the job's variant; 0 for none
         default: '0'
@@ -118,6 +128,7 @@ jobs:
           SMALT_TEST_TAP_SOAK_KINDS: ${{ inputs.kinds }}
           SMALT_TEST_TAP_SOAK_LOG: ${{ runner.temp }}/tap-soak-${{ matrix.variant }}-${{ matrix.shard }}.log
           VARIANT: ${{ matrix.variant }}
+          PROPERTIES: ${{ inputs.properties }}
         run: |
           aggregate="${VARIANT%%-*}"
           gc=""
@@ -125,7 +136,7 @@ jobs:
           mvn -B -ntp -pl capture -am test -Dmaven.javadoc.skip=true \
             -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapSoakLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.test.failure.ignore=true \
-            "-Dsmalt.test.jvmArgs=$gc -Xlog:gc,safepoint:file=$RUNNER_TEMP/tap-soak-gc.txt:timenanos -Dsmalt.capture.tap.aggregate=$aggregate -Dsmalt.capture.tap.trace=true" \
+            "-Dsmalt.test.jvmArgs=$gc -Xlog:gc,safepoint:file=$RUNNER_TEMP/tap-soak-gc.txt:timenanos -Dsmalt.capture.tap.aggregate=$aggregate -Dsmalt.capture.tap.trace=true $PROPERTIES" \
             > "$RUNNER_TEMP/tap-soak-maven.log" 2>&1 || status=$?
           tail -n 60 "$RUNNER_TEMP/tap-soak-maven.log"
           exit "${status:-0}"
@@ -133,9 +144,11 @@ jobs:
       - name: Summarize
         if: always() && steps.soak.outcome != 'skipped'
         shell: bash
+        env:
+          BOUND: ${{ inputs.bound }}
         run: |
           ls "$RUNNER_TEMP"/tap-soak-*.log > /dev/null 2>&1 || exit 0
-          python3 .github/scripts/tap-soak-summary.py "$RUNNER_TEMP"/tap-soak-*.log | tee "$RUNNER_TEMP/tap-soak-summary.md" \
+          python3 .github/scripts/tap-soak-summary.py --bound "$BOUND" "$RUNNER_TEMP"/tap-soak-*.log | tee "$RUNNER_TEMP/tap-soak-summary.md" \
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the log and the summary
