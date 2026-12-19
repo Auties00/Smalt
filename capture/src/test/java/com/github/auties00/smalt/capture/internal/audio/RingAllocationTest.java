@@ -2,6 +2,7 @@ package com.github.auties00.smalt.capture.internal.audio;
 
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.testkit.Skip;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -9,7 +10,6 @@ import java.lang.management.ManagementFactory;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Checks that the device's side of the sessions allocates nothing once warm: the delivery of captured audio, which
@@ -73,10 +73,11 @@ class RingAllocationTest {
 
     private static com.sun.management.ThreadMXBean threadBean() {
         var bean = ManagementFactory.getThreadMXBean();
-        assumeTrue(bean instanceof com.sun.management.ThreadMXBean, "the JVM counts no allocated bytes per thread");
-        var counting = (com.sun.management.ThreadMXBean) bean;
-        assumeTrue(counting.isThreadAllocatedMemorySupported() && counting.isThreadAllocatedMemoryEnabled(),
+        Skip.unless(bean instanceof com.sun.management.ThreadMXBean, "env:allocation-counter",
                 "the JVM counts no allocated bytes per thread");
+        var counting = (com.sun.management.ThreadMXBean) bean;
+        Skip.unless(counting.isThreadAllocatedMemorySupported() && counting.isThreadAllocatedMemoryEnabled(),
+                "env:allocation-counter", "the JVM counts no allocated bytes per thread");
         return counting;
     }
 }
