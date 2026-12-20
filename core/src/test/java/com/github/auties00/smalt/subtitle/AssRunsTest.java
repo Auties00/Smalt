@@ -141,4 +141,34 @@ class AssRunsTest {
             assertTrue(spaces.height() > draw("{\\an5}AB\\NCD").height(), "a line of spaces keeps its height");
         }
     }
+
+    @Nested
+    @DisplayName("blurs and shadow offsets")
+    class Blurs {
+        @Test
+        @DisplayName("blur in one direction when the text is scaled flat, and box-blur many passes")
+        void blurs() throws Exception {
+            var plain = draw("{\\an5\\bord0\\shad0}Hamburg");
+            var flat = draw("{\\an5\\bord0\\shad0\\fscy1\\blur4}Hamburg");
+            assertNotNull(flat.box());
+            var wide = draw("{\\an5\\bord0\\shad0\\be12}Hamburg");
+            var few = draw("{\\an5\\bord0\\shad0\\be5}Hamburg");
+            assertTrue(wide.width() >= few.width() && few.width() >= plain.width(),
+                    wide.width() + " >= " + few.width() + " >= " + plain.width());
+            assertFalse(wide.same(few));
+        }
+
+        @Test
+        @DisplayName("move shadows by fractions of a pixel along one axis or both")
+        void fractionalShadows() throws Exception {
+            var whole = draw("{\\an5\\bord0\\xshad3\\yshad0}Hamburg");
+            var across = draw("{\\an5\\bord0\\xshad3.5\\yshad0}Hamburg");
+            var down = draw("{\\an5\\bord0\\xshad0\\yshad3.5}Hamburg");
+            var both = draw("{\\an5\\bord0\\xshad2.25\\yshad1.75}Hamburg");
+            assertFalse(across.same(whole));
+            assertTrue(down.box()[3] > whole.box()[3], "the shadow below the text");
+            assertTrue(across.box()[2] >= whole.box()[2], "half a pixel further right");
+            assertTrue(both.box()[2] > draw("{\\an5\\bord0\\shad0}Hamburg").box()[2]);
+        }
+    }
 }
