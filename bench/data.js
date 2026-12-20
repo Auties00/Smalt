@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797510106768,
+  "lastUpdate": 1797765902259,
   "repoUrl": "https://github.com/Auties00/Smalt",
   "entries": {
     "Smalt A/B head (hosted runner, ns per operation)": [
@@ -576,6 +576,298 @@ window.BENCHMARK_DATA = {
             "value": 1295973897.5,
             "unit": "ns/op",
             "extra": "runner: AMD EPYC 9V74 80-Core Processor\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -1.5%\n95% interval: -2.1% to -0.2%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "committer": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "id": "f92425ebc74214b8cebc27a6e2403b88d571f4b4",
+          "message": "Coverage (container/wav): the calling contract of the WAV muxer\n\nA track WAV cannot carry, a track without a sample rate or a layout, an unknown codec whose WAVEFORMATEX is\nshorter than 16 bytes and a second track are refused; a packet or a finish before the track, a packet of\nanother track, a track or tags after a packet and a packet after the finish are refused too, and a refused\npacket writes nothing. The options compare by their RF64 policy and encapsulation.\n\nCo-Authored-By: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T07:52:17Z",
+          "url": "https://github.com/Auties00/Smalt/commit/f92425ebc74214b8cebc27a6e2403b88d571f4b4"
+        },
+        "date": 1797765900877,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "com.github.auties00.smalt.audio.opus.internal.silk.SilkEncoderBenchmark.encode60s config=voiceNote",
+            "value": 531069019.312,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.7%\n95% interval: -2.1% to +1.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk",
+            "value": 76842.885,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.0%\n95% interval: -0.3% to +1.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk [-Dsmalt.simd=false]",
+            "value": 152801.538,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -6.4%\n95% interval: -6.5% to -5.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=far-end 250 ms [-Dsmalt.simd=false]",
+            "value": 153093.572,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -6.5%\n95% interval: -7.9% to -5.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.bgrx1080p kernel=vector",
+            "value": 1178153.346,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.2%\n95% interval: -0.8% to +0.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.nv12Chroma720p kernel=vector",
+            "value": 17228.847,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +4.6%\n95% interval: -2.2% to +6.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.yuy2720p kernel=vector",
+            "value": 111547.357,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.9%\n95% interval: -0.3% to +1.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=p3",
+            "value": 68420790.417,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.5%\n95% interval: -0.4% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=pq-16",
+            "value": 585973078.125,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.5%\n95% interval: -1.5% to +0.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=aacenc",
+            "value": 52412524.256,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.8%\n95% interval: -1.4% to +0.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=ac3",
+            "value": 37519882.764,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.1%\n95% interval: -0.5% to +0.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=alacenc",
+            "value": 35228794.845,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.1%\n95% interval: -0.2% to +0.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrnb",
+            "value": 28820338.505,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.4%\n95% interval: -0.8% to +1.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrwb",
+            "value": 67151087.721,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.7%\n95% interval: -2.0% to +3.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=av1enc:speed=FASTER:threads=1",
+            "value": 350741700.208,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -1.1%\n95% interval: -3.3% to +4.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=capture",
+            "value": 3714382.99,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.0%\n95% interval: -1.2% to +0.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=convert",
+            "value": 3498037.484,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.7%\n95% interval: -2.9% to +1.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=dvrec:threads=1",
+            "value": 71190460.042,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.3%\n95% interval: -0.7% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=effects",
+            "value": 16277414.882,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.3%\n95% interval: -3.6% to +2.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=flacenc",
+            "value": 9469343.346,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +1.5%\n95% interval: +0.8% to +2.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=gifdec",
+            "value": 6922742.706,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +28.1%\n95% interval: -2.2% to +34.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=1",
+            "value": 45064015.466,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.3%\n95% interval: -0.7% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=2",
+            "value": 28581947.339,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.3%\n95% interval: -1.1% to +1.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:rt=true:threads=2",
+            "value": 87431196.375,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.0%\n95% interval: -0.9% to +1.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=BALANCED:profile=main:threads=1",
+            "value": 220834380.725,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.6%\n95% interval: -0.5% to +1.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=FASTEST:profile=baseline:threads=1",
+            "value": 124381310.896,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.6%\n95% interval: -1.0% to +2.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaac",
+            "value": 7417533.192,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +7.6%\n95% interval: -0.0% to +8.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaacenc",
+            "value": 79387257.327,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.1%\n95% interval: -0.6% to +0.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=jpegsend",
+            "value": 20593975.08,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.8%\n95% interval: -0.4% to +2.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=mp3enc",
+            "value": 65844320.438,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.2%\n95% interval: -1.0% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opuscall",
+            "value": 93006036.273,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -1.0%\n95% interval: -2.7% to +4.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opusvoice",
+            "value": 81197186.956,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.4%\n95% interval: -5.0% to +7.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=pngdec",
+            "value": 40873421.805,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.4%\n95% interval: -1.1% to +1.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=resample",
+            "value": 6690494.784,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.4%\n95% interval: -2.2% to +2.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=voice",
+            "value": 46256880.693,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.1%\n95% interval: -1.6% to +0.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=6:threads=1",
+            "value": 112968140.028,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +4.0%\n95% interval: +2.6% to +5.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=8:threads=2:resilient=false",
+            "value": 79955429.894,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +3.5%\n95% interval: -0.1% to +6.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp9enc:speed=6:threads=1",
+            "value": 331905287.073,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.3%\n95% interval: -1.8% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpanim",
+            "value": 635344170.375,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +0.9%\n95% interval: -0.8% to +3.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpdec",
+            "value": 5962652.675,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): +1.9%\n95% interval: +0.9% to +2.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpenc",
+            "value": 225194916.675,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -0.1%\n95% interval: -1.5% to +2.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.h264.H264DecoderBenchmark.decode stream=720p-baseline-cavlc threads=1",
+            "value": 1127802028.25,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5\nchange against 1cedf5cc929e (last commit at least a week old): -2.6%\n95% interval: -5.1% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp8.Vp8RtEncodeBenchmark.encodeFrame clip=synthetic size=720 speed=6 threads=1",
+            "value": 11727979.554,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp9.internal.Vp9RtEncodeBenchmark.encodeFrame clip=synthetic size=720 speed=6 threads=1",
+            "value": 48803140.153,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp9.internal.Vp9RtEncodeBenchmark.encodeFrameScalar clip=synthetic size=720 speed=6 threads=1",
+            "value": 245193235.169,
+            "unit": "ns/op",
+            "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5"
           }
         ]
       }
