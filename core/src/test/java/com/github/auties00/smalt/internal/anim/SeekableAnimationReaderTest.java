@@ -32,6 +32,7 @@ class SeekableAnimationReaderTest {
         private int interruptAt = -1;
         private int reads;
         private int opens;
+        private int framesAfterReopen = -1;
 
         Script(int frames, int failAt) {
             this.frames = frames;
@@ -40,6 +41,7 @@ class SeekableAnimationReaderTest {
 
         AnimationReader open() {
             opens++;
+            var count = opens > 1 && framesAfterReopen >= 0 ? framesAfterReopen : frames;
             return new AnimationReader() {
                 private int next;
 
@@ -60,7 +62,7 @@ class SeekableAnimationReaderTest {
 
                 @Override
                 public int frameCount() {
-                    return frames;
+                    return count;
                 }
 
                 @Override
@@ -71,7 +73,7 @@ class SeekableAnimationReaderTest {
                     if (next == failAt) {
                         throw new MediaException.Malformed("frame " + next + " is damaged");
                     }
-                    if (next == frames) {
+                    if (next == count) {
                         return null;
                     }
                     var picture = RgbaPicture.allocate(1, 1, false);
@@ -255,6 +257,25 @@ class SeekableAnimationReaderTest {
             assertEquals(List.of(200_000L, 300_000L, 400_000L), drain(reader),
                     "the reader goes on from where it was before the composite reader's seek");
             assertEquals(2, script.opens, "it reopened its delegate to go back");
+        }
+
+        @Test
+        @DisplayName("a delegate that holds fewer frames when reopened, as a file cut short meanwhile, ends the"
+                + " catching up instead of looping")
+        void shrunk() throws Exception {
+            var script = new Script(5, -1);
+            script.framesAfterReopen = 2;
+            var reader = SeekableAnimationReader.of(script::open);
+            for (var index = 0; index < 4; index++) {
+                assertEquals(index * DURATION, reader.read().timestampMicros());
+            }
+            var outer = new ReaderCalls<>(ReaderState.None::new);
+            assertThrows(InterruptedException.class, () -> outer.seek(() -> {
+                reader.seek(0);
+                throw new InterruptedException("the composite reader's own step");
+            }));
+            assertNull(reader.read(), "the frames past the end of the shorter delegate are gone");
+            assertNull(reader.read());
         }
     }
 }
