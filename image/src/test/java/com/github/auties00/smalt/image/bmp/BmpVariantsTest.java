@@ -115,6 +115,112 @@ class BmpVariantsTest {
     }
 
     @Nested
+    @DisplayName("masks wider than 8 bits, decoded to 16 bits")
+    class WideMasks {
+        private static final ImageDecoderOptions WIDE = ImageDecoderOptions.builder().highBitDepth(true).build();
+
+        /**
+         * Red, green and blue of 10 bits and alpha of 2, the layout of a 10-bit display buffer.
+         */
+        private static final int[] MASKS = {0x3FF0_0000, 0x000F_FC00, 0x0000_03FF, 0xC000_0000};
+
+        private static int pack(int red, int green, int blue, int alpha) {
+            return alpha << 30 | red << 20 | green << 10 | blue;
+        }
+
+        private static int scale(int raw, int maximum) {
+            return (int) Math.round(raw * 65535.0 / maximum);
+        }
+
+        private static Rgba16Picture wide(byte[] data) throws IOException, MediaException, InterruptedException {
+            return assertInstanceOf(Rgba16Picture.class, BmpDecoder.decode(MediaSource.of(data), WIDE).picture());
+        }
+
+        private static int sample(Rgba16Picture picture, int x, int y, int channel) {
+            return picture.pixels()[(y * picture.width() + x) * 4 + channel] & 0xFFFF;
+        }
+
+        private static int[] values(int alpha) {
+            return new int[]{pack(1023, 0, 512, alpha), pack(1, 1022, 3, alpha), pack(700, 300, 0, alpha),
+                    pack(0, 0, 1023, alpha), pack(5, 6, 7, alpha), pack(1000, 999, 998, alpha)};
+        }
+
+        @Test
+        @DisplayName("scale each 10-bit channel and the 2-bit alpha to 16 bits")
+        void scaled() throws IOException, MediaException, InterruptedException {
+            var values = values(2);
+            values[3] = pack(0, 0, 1023, 1);
+            var data = BmpFiles.of(3, 2, 32).header(108).compression(3).masks(MASKS)
+                    .pixels(BmpFiles.rows(3, 2, 32, values, false)).bytes();
+            var picture = wide(data);
+            assertTrue(picture.hasAlpha());
+            for (var y = 0; y < 2; y++) {
+                for (var x = 0; x < 3; x++) {
+                    var value = values[y * 3 + x];
+                    assertEquals(scale(value >>> 20 & 0x3FF, 1023), sample(picture, x, y, 0));
+                    assertEquals(scale(value >>> 10 & 0x3FF, 1023), sample(picture, x, y, 1));
+                    assertEquals(scale(value & 0x3FF, 1023), sample(picture, x, y, 2));
+                    assertEquals(scale(value >>> 30, 3), sample(picture, x, y, 3));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("leave a picture opaque when its alpha mask is zero on every pixel")
+        void zeroAlpha() throws IOException, MediaException, InterruptedException {
+            var data = BmpFiles.of(3, 2, 32).header(108).compression(3).masks(MASKS)
+                    .pixels(BmpFiles.rows(3, 2, 32, values(0), false)).bytes();
+            var picture = wide(data);
+            assertFalse(picture.hasAlpha());
+            for (var y = 0; y < 2; y++) {
+                for (var x = 0; x < 3; x++) {
+                    assertEquals(0xFFFF, sample(picture, x, y, 3));
+                }
+            }
+        }
+
+        @Test
+        @DisplayName("keep the rows present when the pixel data is cut short, the rest transparent")
+        void cutShort() throws IOException, MediaException, InterruptedException {
+            var rows = BmpFiles.rows(3, 2, 32, values(0), false);
+            // the stored bottom row and two pixels of the top one
+            var data = BmpFiles.of(3, 2, 32).header(108).compression(3).masks(MASKS)
+                    .pixels(Arrays.copyOf(rows, 12 + 8)).bytes();
+            var picture = wide(data);
+            assertTrue(picture.hasAlpha(), "the missing pixel is transparent");
+            for (var x = 0; x < 3; x++) {
+                assertEquals(0xFFFF, sample(picture, x, 1, 3), "bottom row, pixel " + x);
+            }
+            assertEquals(0xFFFF, sample(picture, 1, 0, 3));
+            assertEquals(0, sample(picture, 2, 0, 3), "the pixel no data reached");
+            assertEquals(scale(1023, 1023), sample(picture, 0, 0, 0));
+        }
+
+        @Test
+        @DisplayName("reject a file whose pixel data starts past its end")
+        void missing() {
+            var data = BmpFiles.of(3, 2, 32).header(108).compression(3).masks(MASKS).offset(4096).bytes();
+            assertThrows(MediaException.Malformed.class, () -> BmpDecoder.decode(MediaSource.of(data), WIDE));
+        }
+
+        @Test
+        @DisplayName("scale a 16-bit pixel with a 10-bit red and no blue, which reads as zero")
+        void sixteen() throws IOException, MediaException, InterruptedException {
+            int[] values = {0xFFC0, 0x003F, 0x8000 | 0x0020};
+            var data = BmpFiles.of(3, 1, 16).header(56).compression(3).masks(0xFFC0, 0x003F, 0, 0)
+                    .pixels(BmpFiles.rows(3, 1, 16, values, false)).bytes();
+            var picture = wide(data);
+            assertFalse(picture.hasAlpha());
+            for (var x = 0; x < 3; x++) {
+                assertEquals(scale(values[x] >>> 6, 1023), sample(picture, x, 0, 0));
+                assertEquals(scale(values[x] & 0x3F, 63), sample(picture, x, 0, 1));
+                assertEquals(0, sample(picture, x, 0, 2), "a channel without a mask");
+                assertEquals(0xFFFF, sample(picture, x, 0, 3));
+            }
+        }
+    }
+
+    @Nested
     @DisplayName("OS/2 Huffman 1D")
     class Huffman {
         private static byte[] file(int width, int height, byte[] rows, boolean fillBits, int cut) {
