@@ -394,7 +394,10 @@ final class VectorTransformKernels extends TransformKernels {
                     .blend(differenceSwapped.lanewise(VectorOperators.SUB, doubled), POSITION_1)
                     .blend(sum.lanewise(VectorOperators.SUB, sumSwapped), POSITION_2)
                     .blend(doubled.lanewise(VectorOperators.ADD, differenceSwapped), POSITION_3);
-            var c = INTS_8.cast(w.convertShape(VectorOperators.S2I, I256, half));
+            // a constant part in each branch: JDK 28's C2 does not intrinsify the slice a variable part takes, and
+            // the half it falls back on keeps w on the heap
+            var c = INTS_8.cast(half == 0 ? w.convertShape(VectorOperators.S2I, I256, 0)
+                    : w.convertShape(VectorOperators.S2I, I256, 1));
             var sign = c.lanewise(VectorOperators.ASHR, 31);
             var raster = c.lanewise(VectorOperators.ABS)
                     .lanewise(VectorOperators.MUL, INTS_8.cast(IntVector.fromArray(I256, LANE_MULTIPLIERS, tableBase + frequency * 16 + half * 8)))
@@ -476,7 +479,10 @@ final class VectorTransformKernels extends TransformKernels {
                     .blend(sum.lanewise(VectorOperators.SUB, sumSwapped), POSITION_2)
                     .blend(doubled.lanewise(VectorOperators.ADD, differenceSwapped), POSITION_3);
             var keep = AC_LANES.lanewise(VectorOperators.OR, IntVector.broadcast(I256, frequency == 0 ? 0 : -1));
-            var c = INTS_8.cast(w.convertShape(VectorOperators.S2I, I256, half));
+            // a constant part in each branch: JDK 28's C2 does not intrinsify the slice a variable part takes, and
+            // the half it falls back on keeps w on the heap
+            var c = INTS_8.cast(half == 0 ? w.convertShape(VectorOperators.S2I, I256, 0)
+                    : w.convertShape(VectorOperators.S2I, I256, 1));
             var sign = c.lanewise(VectorOperators.ASHR, 31);
             var raster = c.lanewise(VectorOperators.ABS)
                     .lanewise(VectorOperators.MUL, INTS_8.cast(IntVector.fromArray(I256, LANE_MULTIPLIERS, tableBase + frequency * 16 + half * 8)))
