@@ -157,6 +157,11 @@ class CidKeyedCffTest {
         return cidKeyed(otf, fdSelect, fdCount, Map.of(), List.of());
     }
 
+    static byte[] cidKeyed(byte[] otf, byte[] fdSelect, int fdCount, Map<Integer, byte[]> replaced,
+                           List<byte[]> globals) {
+        return cidKeyed(otf, fdSelect, fdCount, replaced, globals, new byte[0]);
+    }
+
     /**
      * Rebuilds the CFF table of a font as a CID-keyed font with some charstrings replaced.
      *
@@ -165,10 +170,11 @@ class CidKeyedCffTest {
      * @param fdCount the number of font dictionaries
      * @param replaced the charstrings that replace those of some glyphs, by glyph
      * @param globals the global subroutines added after the font's own
+     * @param extraTop more entries of the top dictionary
      * @return the font file with the rebuilt table appended and its directory record pointed at it
      */
     static byte[] cidKeyed(byte[] otf, byte[] fdSelect, int fdCount, Map<Integer, byte[]> replaced,
-                           List<byte[]> globals) {
+                           List<byte[]> globals, byte[] extraTop) {
         var buffer = ByteBuffer.wrap(otf);
         var record = -1;
         for (var index = 0; index < (buffer.getShort(4) & 0xFFFF); index++) {
@@ -204,7 +210,7 @@ class CidKeyedCffTest {
         // the private dictionary holds only its Subrs, which follow it
         var privateSize = subrs == null ? 0 : entry(19, 0).length;
         var topSize = entry(12 << 8 | 30, 0, 0, 0).length + entry(17, 0).length + entry(12 << 8 | 36, 0).length
-                + (fdSelect == null ? 0 : entry(12 << 8 | 37, 0).length);
+                + (fdSelect == null ? 0 : entry(12 << 8 | 37, 0).length) + extraTop.length;
         var topIndexSize = index(List.of(new byte[topSize])).length;
         var fontDictSize = entry(18, 0, 0).length;
         var fdArraySize = index(java.util.Collections.nCopies(fdCount, new byte[fontDictSize])).length;
@@ -215,7 +221,8 @@ class CidKeyedCffTest {
         var privateBlock = privateSize + subrsBytes.length;
         var fdSelectAt = privatesAt + fdCount * privateBlock;
         var topDict = concat(entry(12 << 8 | 30, adobe, adobe + 1, 0), entry(17, charStringsAt),
-                entry(12 << 8 | 36, fdArrayAt), fdSelect == null ? new byte[0] : entry(12 << 8 | 37, fdSelectAt));
+                entry(12 << 8 | 36, fdArrayAt), fdSelect == null ? new byte[0] : entry(12 << 8 | 37, fdSelectAt),
+                extraTop);
         var fontDicts = new ArrayList<byte[]>();
         var privates = new ByteArrayOutputStream();
         for (var fd = 0; fd < fdCount; fd++) {
@@ -377,5 +384,73 @@ class CidKeyedCffTest {
             }
         }
         throw new AssertionError("no CFF table");
+    }
+
+    /** {@return a DICT real number operand, as Adobe Technical Note #5176 section 4 encodes it in nibbles} */
+    static byte[] real(String number) {
+        var nibbles = new ArrayList<Integer>();
+        for (var index = 0; index < number.length(); index++) {
+            var character = number.charAt(index);
+            if (character == '.') {
+                nibbles.add(10);
+            } else if (character == '-') {
+                nibbles.add(14);
+            } else if (character == 'E' && index + 1 < number.length() && number.charAt(index + 1) == '-') {
+                nibbles.add(12);
+                index++;
+            } else if (character == 'E') {
+                nibbles.add(11);
+            } else {
+                nibbles.add(character - '0');
+            }
+        }
+        nibbles.add(15);
+        if (nibbles.size() % 2 != 0) {
+            nibbles.add(15);
+        }
+        var out = new byte[1 + nibbles.size() / 2];
+        out[0] = 30;
+        for (var index = 0; index < nibbles.size(); index += 2) {
+            out[1 + index / 2] = (byte) (nibbles.get(index) << 4 | nibbles.get(index + 1));
+        }
+        return out;
+    }
+
+    static byte[] fontMatrix(String... values) {
+        var out = new ByteArrayOutputStream();
+        for (var value : values) {
+            out.writeBytes(real(value));
+        }
+        out.write(12);
+        out.write(7);
+        return out.toByteArray();
+    }
+
+    @Test
+    @DisplayName("maps charstring units to design units by a FontMatrix other than the units per em's")
+    void fontMatrices() throws Exception {
+        var data = Files.readAllBytes(Conformance.vector("smalt-cff.otf"));
+        var original = original();
+        var glyphs = original.glyphCount();
+        var glyph = original.glyph('A');
+        var doubled = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 1), 1, Map.of(), List.of(),
+                fontMatrix("0.0009765625", "0", "0", "9.765625E-4", "0", "0")), MediaLimits.DEFAULT);
+        var expected = new GlyphPath();
+        expected.append(original.path(glyph), 2, 0, 0, 2, 0, 0);
+        assertEquals(FontConformanceTest.canonical(expected), FontConformanceTest.canonical(doubled.path(glyph)));
+        var sheared = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 1), 1, Map.of(), List.of(),
+                fontMatrix(".00048828125", "0", "0.000244140625", "4.8828125E-4", "-0.048828125", "0")),
+                MediaLimits.DEFAULT);
+        var shear = new GlyphPath();
+        shear.append(original.path(glyph), 1, 0.5, 0, 1, -100, 0);
+        assertEquals(FontConformanceTest.canonical(shear), FontConformanceTest.canonical(sheared.path(glyph)));
+        var identity = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 1), 1, Map.of(), List.of(),
+                fontMatrix("0.00048828125", "0", "0", "0.00048828125", "0", "0")), MediaLimits.DEFAULT);
+        assertEquals(FontConformanceTest.canonical(original.path(glyph)),
+                FontConformanceTest.canonical(identity.path(glyph)));
+        var shortMatrix = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 1), 1, Map.of(), List.of(),
+                fontMatrix("0.001", "0", "0")), MediaLimits.DEFAULT);
+        assertEquals(FontConformanceTest.canonical(original.path(glyph)),
+                FontConformanceTest.canonical(shortMatrix.path(glyph)), "a matrix of three values is ignored");
     }
 }
