@@ -11,7 +11,8 @@ MIT-licensed HarfBuzz, 0.57.0) at the font's units per em, as font-references.py
 
 where patch is "-" or "<old>><new>": the font is shaped after the script tag <old> of its GSUB and GPOS script lists
 is renamed <new>, so that, for example, a font with both the new (dev2) and the old (deva) Indic script tags is shaped
-by the old specification, or one with only the new tag falls back to its default script. The new name keeps the
+by the old specification, one with only the new tag falls back to its default script, one whose new tag becomes
+dev3 goes to the Universal Shaping Engine, and a Myanmar font tagged mymr to the default shaper. The new name keeps the
 script records sorted by tag, as HarfBuzz's binary search needs. The glyphs are written as
 font-references.py writes them. The runs are drawn by a seeded generator, so the output is deterministic.
 
@@ -189,6 +190,10 @@ SETS = [
     ('noto-NotoSansMyanmar-Regular.ttf', '-', 'ltr', 'Mymr', 'syllables', 0, 100, 3),
     ('noto-NotoSansBalinese-Regular.ttf', '-', 'ltr', 'Bali', 'syllables', 0, 60, 3),
     ('noto-NotoSansJavanese-Regular.ttf', '-', 'ltr', 'Java', 'syllables', 0, 60, 3),
+    ('noto-NotoSansDevanagari-Regular.ttf', 'dev2>dev3', 'ltr', 'Deva', 'syllables', 0, 100, 3),
+    ('noto-NotoSansMyanmar-Regular.ttf', 'mym2>mymr', 'ltr', 'Mymr', 'syllables', 0, 40, 3),
+    ('dejavu-DejaVuSans.ttf', '-', 'rtl', 'Syrc', [0x710, 0x712, 0x715, 0x716, 0x72A, 0x72F, 0x730, 0x711, 0x308,
+                                                   0x200D], -1, 30, 5),
 ]
 
 # runs left out where Smalt and HarfBuzz differ:
