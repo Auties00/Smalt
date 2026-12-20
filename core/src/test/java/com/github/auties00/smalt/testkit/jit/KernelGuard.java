@@ -534,7 +534,10 @@ public final class KernelGuard {
                         + "\ntraining command:\n  " + String.join(" ", training.stream().map(KernelGuard::quote).toList()));
                 return new Result(family, scenario, List.copyOf(training), List.copyOf(problems), List.of(), directory);
             }
-            command.addAll(List.of("-XX:AOTCache=" + cache, "-XX:AOTMode=on", "-Xlog:aot:file=" + aotLog.getFileName()));
+            // fail rather than run without the cache: JDK 28 renamed the mode and deprecated the old name
+            command.addAll(List.of("-XX:AOTCache=" + cache,
+                    "-XX:AOTMode=" + (Runtime.version().feature() >= 28 ? "required" : "on"),
+                    "-Xlog:aot:file=" + aotLog.getFileName()));
         }
         command.addAll(List.of("-cp", childClassPath, KernelGuardChild.class.getName(), properties.toString()));
         var stdout = directory.resolve("stdout.log");

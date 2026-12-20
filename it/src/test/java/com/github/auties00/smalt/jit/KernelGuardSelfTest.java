@@ -74,6 +74,11 @@ class KernelGuardSelfTest {
     @Test
     @DisplayName("passes the clean kernel started from an AOT cache its training child recorded")
     void aot() throws Exception {
+        // 28-ea+29 faults in the VM (ClassLoader.findBootstrapClass, loading a BoundMethodHandle species) when the
+        // child starts from the cache with the guard's Java agent loaded; without the agent it runs
+        var version = Runtime.version();
+        Skip.when(version.feature() == 28 && version.pre().isPresent(), "env:jdk-ea-aot-agent-crash",
+                "JDK " + version + " crashes starting from an AOT cache with a Java agent loaded");
         var result = guard.run(family("VectorCleanKernel"), KernelGuard.Scenario.aot());
         assertTrue(result.passed(), result::describe);
         assertTrue(result.command().stream().anyMatch(flag -> flag.startsWith("-XX:AOTCache=")), result::describe);
