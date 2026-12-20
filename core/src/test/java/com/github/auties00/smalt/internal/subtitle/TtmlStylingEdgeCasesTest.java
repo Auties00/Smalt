@@ -231,19 +231,19 @@ class TtmlStylingEdgeCasesTest {
         @Test
         @DisplayName("decodes UTF-16 documents, both byte orders, and the encoding of the XML declaration")
         void encodings() throws Exception {
-            var text = "<tt " + NAMESPACES + "><body><div>" + p("", "été") + "</div></body></tt>";
+            var text = "<tt " + NAMESPACES + "><body><div>" + p("", "\u00E9t\u00E9") + "</div></body></tt>";
             for (var charset : List.of(StandardCharsets.UTF_16BE, StandardCharsets.UTF_16LE)) {
-                var bytes = ("﻿" + text).getBytes(charset);
+                var bytes = ("\uFEFF" + text).getBytes(charset);
                 assertEquals(bytes.length, TtmlDocument.documentLength(bytes));
-                assertEquals("été", TtmlDocument.parse(bytes, MediaLimits.DEFAULT).cues().getFirst().text()
+                assertEquals("\u00E9t\u00E9", TtmlDocument.parse(bytes, MediaLimits.DEFAULT).cues().getFirst().text()
                         .plain());
             }
             var latin = ("<?xml version='1.0' encoding='ISO-8859-1'?>" + text).getBytes(StandardCharsets.ISO_8859_1);
-            assertEquals("été", TtmlDocument.parse(latin, MediaLimits.DEFAULT).cues().getFirst().text()
+            assertEquals("\u00E9t\u00E9", TtmlDocument.parse(latin, MediaLimits.DEFAULT).cues().getFirst().text()
                     .plain());
             var unknown = ("<?xml version=\"1.0\" encoding=\"no-such-charset\"?>" + text)
                     .getBytes(StandardCharsets.UTF_8);
-            assertEquals("été", TtmlDocument.parse(unknown, MediaLimits.DEFAULT).cues().getFirst().text()
+            assertEquals("\u00E9t\u00E9", TtmlDocument.parse(unknown, MediaLimits.DEFAULT).cues().getFirst().text()
                     .plain());
             var mixed = ("<?xml version=\"1.0\" encoding='UTF-8'?>" + text).getBytes(StandardCharsets.UTF_8);
             assertEquals(1, TtmlDocument.parse(mixed, MediaLimits.DEFAULT).cues().size());
@@ -272,7 +272,7 @@ class TtmlStylingEdgeCasesTest {
             var bare = new String(TtmlMetadata.apply(("<tt " + NAMESPACES + "/>").getBytes(StandardCharsets.UTF_8),
                     values, MediaLimits.DEFAULT), StandardCharsets.UTF_8);
             assertEquals(values, TtmlDocument.parse(bare, MediaLimits.DEFAULT).metadata());
-            var bom = new String(TtmlMetadata.apply(("﻿<tt " + NAMESPACES + "><body/></tt>")
+            var bom = new String(TtmlMetadata.apply(("\uFEFF<tt " + NAMESPACES + "><body/></tt>")
                     .getBytes(StandardCharsets.UTF_8), values, MediaLimits.DEFAULT), StandardCharsets.UTF_8);
             assertEquals(values, TtmlDocument.parse(bom, MediaLimits.DEFAULT).metadata());
             var replaced = new String(TtmlMetadata.apply(("<tt " + NAMESPACES + "><head><metadata>"
@@ -282,9 +282,9 @@ class TtmlStylingEdgeCasesTest {
             assertFalse(replaced.contains("Old"), replaced);
             assertEquals(Map.of("title", "New"), TtmlDocument.parse(replaced, MediaLimits.DEFAULT).metadata());
             var latin = TtmlMetadata.apply(("<?xml version='1.0' encoding='ISO-8859-1'?><tt " + NAMESPACES
-                    + "><body/></tt>").getBytes(StandardCharsets.ISO_8859_1), Map.of("title", "é"),
+                    + "><body/></tt>").getBytes(StandardCharsets.ISO_8859_1), Map.of("title", "\u00E9"),
                     MediaLimits.DEFAULT);
-            assertEquals("é", TtmlDocument.parse(latin, MediaLimits.DEFAULT).title());
+            assertEquals("\u00E9", TtmlDocument.parse(latin, MediaLimits.DEFAULT).title());
             var images = ("<tt " + NAMESPACES + "><body/></tt>").getBytes(StandardCharsets.UTF_8);
             var withPng = new byte[images.length + 8];
             System.arraycopy(images, 0, withPng, 0, images.length);

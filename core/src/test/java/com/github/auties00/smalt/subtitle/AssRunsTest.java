@@ -96,7 +96,7 @@ class AssRunsTest {
         void degenerate() throws Exception {
             assertTrue(draw("{\\an5\\fscx0}Hamburg").blank() || draw("{\\an5\\fscx0}Hamburg").width() <= 2);
             assertTrue(draw("{\\an5\\fscy0}Hamburg").blank() || draw("{\\an5\\fscy0}Hamburg").height() <= 2);
-            var italic = draw("{\\an5\\i1}AB​{\\i0}CD");
+            var italic = draw("{\\an5\\i1}AB\u200B{\\i0}CD");
             assertNotNull(italic.box());
             var blurred = draw("{\\an5\\blur0.00001}Hamburg");
             assertTrue(blurred.same(draw("{\\an5}Hamburg")), "a blur too small to see changes nothing");
@@ -110,8 +110,8 @@ class AssRunsTest {
         @DisplayName("break paragraphs at every paragraph separator, each with its own direction")
         void paragraphs() throws Exception {
             var one = draw("{\\an5}AB");
-            for (var separator : new String[]{"\r", "\u001C", "\u001D", "\u001E", "\u0085", " "}) {
-                var frame = draw("{\\an5}אב" + separator + "AB");
+            for (var separator : new String[]{"\r", "\u001C", "\u001D", "\u001E", "\u0085", "\u2029"}) {
+                var frame = draw("{\\an5}\u05D0\u05D1" + separator + "AB");
                 assertNotNull(frame.box(), Integer.toHexString(separator.charAt(0)));
             }
             assertNotNull(one.box());

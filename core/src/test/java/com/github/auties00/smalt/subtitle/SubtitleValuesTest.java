@@ -83,7 +83,7 @@ class SubtitleValuesTest {
                     new byte[XdsPacket.MAX_DATA + 1]));
             assertThrows(IllegalArgumentException.class, () -> new XdsPacket(XdsPacket.Category.CURRENT, 1,
                     new byte[]{0x41, 0x1F}));
-            assertThrows(IllegalArgumentException.class, () -> XdsPacket.programName("café中"));
+            assertThrows(IllegalArgumentException.class, () -> XdsPacket.programName("caf\u00E9\u4E2D"));
             assertEquals(32, XdsPacket.networkName("N".repeat(32)).data().length);
         }
 

@@ -589,11 +589,11 @@ class AssOverrideTagsTest {
         @Test
         @DisplayName("draws right-to-left text, reordered by the bidirectional algorithm unless the encoding is set")
         void bidi() throws Exception {
-            var mixed = draw("{\\an5}AB אב CD");
+            var mixed = draw("{\\an5}AB \u05D0\u05D1 CD");
             assertNotNull(mixed.box());
-            var forced = draw("{\\an5\\fe1}AB אב CD");
+            var forced = draw("{\\an5\\fe1}AB \u05D0\u05D1 CD");
             assertNotNull(forced.box());
-            var arabic = draw("{\\an5}بلا 1 2\u000BAB CD");
+            var arabic = draw("{\\an5}\u0628\u0644\u0627 1 2\u000BAB\u2029CD");
             assertNotNull(arabic.box());
         }
 
