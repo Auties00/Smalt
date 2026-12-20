@@ -98,6 +98,13 @@ final class NalRecordsMergeTest {
         var version = record(1, List.of(SUBSET_SPS), List.of(), new byte[0]);
         version[0] = 2;
         assertSame(avc, NalRecords.mergeAvc(avc, Arrays.asList(version, new byte[3], null)));
+        var mvc = record(1, List.of(SUBSET_SPS), List.of(), new byte[0]);
+        var otherAvc = avc.clone();
+        otherAvc[0] = 2;
+        assertArrayEquals(record(0xE1, List.of(SUBSET_SPS), List.of(), new byte[0]),
+                NalRecords.mergeAvc(otherAvc, List.of(mvc)), "an avcC of another version counts as none");
+        assertArrayEquals(record(0xE1, List.of(SUBSET_SPS), List.of(), new byte[0]),
+                NalRecords.mergeAvc(new byte[4], List.of(mvc)), "nor does an avcC too short");
         var full = record(1, List.of(SUBSET_SPS), List.of(LAYER_PPS), new byte[0]);
         // cut inside the length of the picture parameter set, then inside the set itself, then before its count
         for (var cut : new int[]{full.length - LAYER_PPS.length - 1, full.length - 1,
