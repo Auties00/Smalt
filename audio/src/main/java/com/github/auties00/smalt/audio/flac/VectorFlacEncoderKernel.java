@@ -288,7 +288,8 @@ final class VectorFlacEncoderKernel implements FlacEncoderKernel {
             case 0 -> System.arraycopy(signal, 0, residual, 0, length);
             case 1 -> fixedResidual1(signal, length, residual);
             case 2 -> fixedResidual2(signal, length, residual);
-            default -> fixedResidual34(signal, length, order, residual);
+            case 3 -> fixedResidual3(signal, length, residual);
+            default -> fixedResidual4(signal, length, residual);
         }
     }
 
@@ -333,36 +334,55 @@ final class VectorFlacEncoderKernel implements FlacEncoderKernel {
     }
 
     /**
-     * Computes the third- or fourth-order fixed residual as repeated differences, which wrap to
-     * the same 32-bit values as the polynomial form.
+     * Computes the third-order fixed residual as repeated differences, which wrap to the same
+     * 32-bit values as the polynomial form.
      *
      * @param signal the samples
      * @param length the number of samples
-     * @param order the predictor order, 3 or 4
      * @param residual receives the residual
      */
-    private static void fixedResidual34(int[] signal, int length, int order, int[] residual) {
-        var i = order;
-        var fourth = order == 4 ? 1 : 0;
-        var mask = INT_VECTOR.cast(IntVector.broadcast(INTS, -fourth));
+    private static void fixedResidual3(int[] signal, int length, int[] residual) {
+        var i = 3;
         for (; i <= length - INT_LANES; i += INT_LANES) {
             var x0 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i));
             var x1 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 1));
             var x2 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 2));
             var x3 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 3));
-            var x4 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 3 - fourth));
+            var b1 = x1.lanewise(VectorOperators.SUB, x2);
+            var c2 = b1.lanewise(VectorOperators.SUB, x2.lanewise(VectorOperators.SUB, x3));
+            x0.lanewise(VectorOperators.SUB, x1).lanewise(VectorOperators.SUB, b1).lanewise(VectorOperators.SUB, c2)
+                    .intoArray(residual, i);
+        }
+        for (; i < length; i++) {
+            residual[i] = signal[i] - 3 * signal[i - 1] + 3 * signal[i - 2] - signal[i - 3];
+        }
+    }
+
+    /**
+     * Computes the fourth-order fixed residual as repeated differences, which wrap to the same
+     * 32-bit values as the polynomial form.
+     *
+     * @param signal the samples
+     * @param length the number of samples
+     * @param residual receives the residual
+     */
+    private static void fixedResidual4(int[] signal, int length, int[] residual) {
+        var i = 4;
+        for (; i <= length - INT_LANES; i += INT_LANES) {
+            var x0 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i));
+            var x1 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 1));
+            var x2 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 2));
+            var x3 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 3));
+            var x4 = INT_VECTOR.cast(IntVector.fromArray(INTS, signal, i - 4));
             var b1 = x1.lanewise(VectorOperators.SUB, x2);
             var b2 = x2.lanewise(VectorOperators.SUB, x3);
             var c2 = b1.lanewise(VectorOperators.SUB, b2);
             var d3 = x0.lanewise(VectorOperators.SUB, x1).lanewise(VectorOperators.SUB, b1).lanewise(VectorOperators.SUB, c2);
             var c3 = b2.lanewise(VectorOperators.SUB, x3.lanewise(VectorOperators.SUB, x4));
-            d3.lanewise(VectorOperators.SUB, c2.lanewise(VectorOperators.SUB, c3).lanewise(VectorOperators.AND, mask))
-                    .intoArray(residual, i);
+            d3.lanewise(VectorOperators.SUB, c2.lanewise(VectorOperators.SUB, c3)).intoArray(residual, i);
         }
         for (; i < length; i++) {
-            residual[i] = order == 3
-                    ? signal[i] - 3 * signal[i - 1] + 3 * signal[i - 2] - signal[i - 3]
-                    : signal[i] - 4 * signal[i - 1] + 6 * signal[i - 2] - 4 * signal[i - 3] + signal[i - 4];
+            residual[i] = signal[i] - 4 * signal[i - 1] + 6 * signal[i - 2] - 4 * signal[i - 3] + signal[i - 4];
         }
     }
 
