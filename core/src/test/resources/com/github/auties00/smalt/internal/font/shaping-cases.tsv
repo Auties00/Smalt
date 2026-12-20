@@ -1,0 +1,1401 @@
+# Reference shapings written by tools/testdata/fonts/shaping-cases.py; see its documentation.
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 963 939 903 906 93C	789@0:510,0,0,0 3@0:0,0,0,0 39@0:0,0,-9,-18 88@2:531,0,0,0 102@2:202,0,0,0 6@4:1022,0,0,0 104@4:0,0,-457,94
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	979 941 97C	96@0:743,0,0,0 673@0:0,0,-1,0 93@2:743,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93B 921	789@0:510,0,0,0 51@0:259,0,0,0 68@1:535,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 200C	3@0:260,0,0,0 3@1:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	922 908 942 927 903 972 972	69@0:563,0,0,0 7@1:491,0,0,0 506@1:0,0,2,0 35@1:0,0,0,0 74@3:615,0,0,0 102@3:202,0,0,0 19@5:764,0,0,0 19@6:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 977	3@0:0,0,0,0 26@1:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	906 923 965 928	6@0:1022,0,0,0 70@1:723,0,0,0 129@2:599,0,0,0 75@3:555,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 925 200D 905	3@0:0,0,0,0 72@1:639,0,0,0 3@1:0,0,0,0 5@3:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 200D 94E 25CC	3@0:260,0,0,0 54@0:273,0,0,0 789@0:510,0,0,0 3@0:0,0,0,0 789@3:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	948 978 96F 908 971	789@0:510,0,0,0 41@0:0,0,6,0 98@1:555,0,0,0 122@2:520,0,0,0 7@3:491,0,0,0 506@3:0,0,2,0 107@4:317,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 973 200C 92A	3@0:260,0,0,0 27@1:764,0,0,0 3@2:0,0,0,0 76@3:568,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	976 938	25@0:764,0,0,0 87@1:676,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 910 96E 93E	3@0:0,0,0,0 15@1:553,0,0,0 40@1:0,0,12,0 121@2:520,0,0,0 31@2:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97B 904 900 94D 922 918 918	92@0:564,0,0,0 22@1:764,0,0,0 112@1:0,0,0,0 789@1:510,0,0,0 103@1:0,0,-5,-21 69@4:563,0,0,0 59@5:591,0,0,0 59@6:591,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	957 920 93E 951 908 935	789@0:510,0,0,0 49@0:0,0,19,-33 67@1:581,0,0,0 31@1:259,0,0,0 108@1:0,0,0,0 7@4:491,0,0,0 506@4:0,0,2,0 84@5:556,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 20	789@0:510,0,0,0 3@1:260,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 25CC 97E	3@0:0,0,0,0 789@1:510,0,0,0 94@2:541,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 96A 91A 91F 916 915 93B	3@0:0,0,0,0 117@1:520,0,0,0 61@2:635,0,0,0 66@3:504,0,0,0 57@4:818,0,0,0 56@5:768,0,0,0 51@5:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	911 971 967	21@0:1023,0,0,0 107@1:317,0,0,0 114@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	94D 91E 97C 951 94B 916	789@0:510,0,0,0 103@0:0,0,-5,-21 65@1:742,0,0,0 93@2:743,0,0,0 108@2:0,0,-20,0 789@2:510,0,0,0 42@2:259,0,0,0 57@5:818,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	919 97C 200D 918 936 976	60@0:637,0,0,0 93@1:743,0,0,0 3@1:0,0,0,0 59@3:591,0,0,0 85@4:680,0,0,0 25@5:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96D 97A	120@0:520,0,0,0 97@1:581,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 943 955 920	3@0:260,0,0,0 789@0:510,0,0,0 36@0:0,0,-9,-18 55@0:0,0,10,0 67@3:581,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	971 94F 95C 932 940 96A	107@0:317,0,0,0 789@0:510,0,0,0 53@0:259,0,0,0 225@2:535,0,0,0 83@3:678,0,0,0 33@3:259,0,0,0 117@5:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	979 90B 97C	96@0:743,0,0,0 11@1:853,0,0,0 93@2:743,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	979 949 90E	96@0:743,0,0,0 45@0:259,0,0,0 23@2:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	945 93C 912 92B 951	789@0:510,0,0,0 44@0:0,0,10,0 104@0:0,0,-66,80 24@2:1023,0,0,0 77@3:771,0,0,0 108@3:0,0,-222,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 200C 96C 96E 92E	789@0:510,0,0,0 3@1:0,0,0,0 119@2:520,0,0,0 121@3:520,0,0,0 80@4:598,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 965	3@0:260,0,0,0 129@1:599,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	929 929 25CC 958 944	227@0:555,0,0,0 227@1:555,0,0,0 789@2:510,0,0,0 221@3:768,0,0,0 37@3:0,0,-221,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	91E 947 976 965 95B	65@0:742,0,0,0 40@0:0,0,0,0 25@2:764,0,0,0 129@3:599,0,0,0 224@4:742,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	918 91A	59@0:591,0,0,0 61@1:635,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	94F 25CC 90E	789@0:510,0,0,0 53@0:259,0,0,0 789@1:510,0,0,0 23@2:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	932 954 20 90B 941 914	83@0:678,0,0,0 111@0:0,0,0,0 3@2:260,0,0,0 11@3:853,0,0,0 34@3:0,0,0,0 18@5:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	92D 927 911	79@0:703,0,0,0 74@1:615,0,0,0 21@2:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	91C 939 97A 93B 924 964	63@0:742,0,0,0 88@1:531,0,0,0 97@2:581,0,0,0 51@2:259,0,0,0 71@4:570,0,0,0 128@5:379,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	917 951 909 20 918	58@0:563,0,0,0 108@0:0,0,0,0 9@2:548,0,0,0 3@3:260,0,0,0 59@4:591,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90C 91E 944 973	13@0:699,0,0,0 65@1:742,0,0,0 37@1:0,0,0,0 27@3:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	949 93D	789@0:510,0,0,0 45@0:259,0,0,0 105@1:467,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	95C 905 93F 955 949 200C 934	225@0:535,0,0,0 32@1:259,0,0,0 5@1:764,0,0,0 55@1:0,0,13,0 45@1:259,0,0,0 3@5:0,0,0,0 231@6:760,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	925 940 200C 96C 936 915 96F	72@0:639,0,0,0 33@0:259,0,0,0 3@2:0,0,0,0 119@3:520,0,0,0 85@4:680,0,0,0 56@5:768,0,0,0 122@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 92F 91E 976 915 97E	789@0:510,0,0,0 81@1:580,0,0,0 65@2:742,0,0,0 25@3:764,0,0,0 56@4:768,0,0,0 94@5:541,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	954 200C 200D 200C 963	789@0:510,0,0,0 3@0:0,0,0,0 111@0:0,0,0,0 789@1:510,0,0,0 3@1:0,0,0,0 3@1:0,0,0,0 39@1:0,0,-9,-18
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	939 200C 20 25CC	88@0:531,0,0,0 3@1:0,0,0,0 3@2:260,0,0,0 789@3:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 908 92D 91C 963 924 200C	3@0:0,0,0,0 7@1:491,0,0,0 506@1:0,0,2,0 79@2:703,0,0,0 63@3:742,0,0,0 39@3:0,0,0,0 71@5:570,0,0,0 3@6:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	913 900	17@0:1023,0,0,0 112@0:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	913 921 200D 96D	17@0:1023,0,0,0 68@1:535,0,0,0 3@1:0,0,0,0 120@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 975 959	3@0:0,0,0,0 30@1:1023,0,0,0 222@2:818,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	905 964 94D 96F 926 94D	5@0:764,0,0,0 128@1:379,0,0,0 789@1:510,0,0,0 103@1:0,0,-5,-21 122@3:520,0,0,0 73@4:531,0,0,0 103@4:0,0,-83,-45
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	94C 97D 92C 95E	789@0:510,0,0,0 43@0:259,0,0,0 106@1:469,0,0,0 78@2:571,0,0,0 228@3:771,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93C 96A 904	789@0:510,0,0,0 104@0:0,0,-66,80 117@1:520,0,0,0 22@2:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	915 93C 97E	221@0:768,0,0,0 94@2:541,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	971 92F 91E 942	107@0:317,0,0,0 81@1:580,0,0,0 65@2:742,0,0,0 35@2:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	94C 908 96E 200D 951 935 94F	789@0:510,0,0,0 43@0:259,0,0,0 7@1:491,0,0,0 506@1:0,0,2,0 121@2:520,0,0,0 3@2:0,0,0,0 789@2:510,0,0,0 108@2:0,0,-170,0 84@5:556,0,0,0 53@5:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	944 961 97D	789@0:510,0,0,0 37@0:0,0,-9,-18 14@1:699,0,0,0 106@2:469,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90D 95A 90F	20@0:553,0,0,0 223@1:563,0,0,0 15@2:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	933 904	89@0:760,0,0,0 22@1:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	931 200D 95F 95D	230@0:409,0,0,0 3@0:0,0,0,0 229@2:580,0,0,0 226@3:563,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	944 200D 95C 935 954	789@0:510,0,0,0 37@0:0,0,-9,-18 3@0:0,0,0,0 225@2:535,0,0,0 84@3:556,0,0,0 111@3:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	963 904 943 93C	789@0:510,0,0,0 39@0:0,0,-9,-18 22@1:764,0,0,0 36@1:0,0,0,0 104@1:0,0,-199,94
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	902 974 936 962 97D 200D	789@0:510,0,0,0 100@0:0,0,6,0 28@1:1023,0,0,0 85@2:680,0,0,0 38@2:0,0,0,0 106@4:469,0,0,0 3@4:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	95E 97E 943 945 949 912 968	228@0:771,0,0,0 94@1:541,0,0,0 36@1:0,0,-88,0 44@1:0,0,7,0 45@1:259,0,0,0 24@5:1023,0,0,0 115@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	910 905	15@0:553,0,0,0 40@0:0,0,12,0 5@1:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	934 200C 904 937	231@0:760,0,0,0 3@1:0,0,0,0 22@2:764,0,0,0 86@3:578,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93C 96B 200D 25CC	789@0:510,0,0,0 104@0:0,0,-66,80 118@1:520,0,0,0 3@1:0,0,0,0 789@3:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 930 976 960 933 97C	789@0:510,0,0,0 82@1:409,0,0,0 25@2:764,0,0,0 12@3:853,0,0,0 89@4:760,0,0,0 93@5:743,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	953 200D 970 200D 914 962	789@0:510,0,0,0 110@0:0,0,0,0 3@0:0,0,0,0 127@2:426,0,0,0 3@2:0,0,0,0 18@4:1023,0,0,0 38@4:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 970 942	3@0:0,0,0,0 127@1:426,0,0,0 789@1:510,0,0,0 35@1:0,0,-9,-18
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96D 960 902 903 904 902	120@0:520,0,0,0 12@1:853,0,0,0 100@1:0,0,-302,0 102@1:202,0,0,0 5@4:764,0,0,0 532@4:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90E 94D	23@0:553,0,0,0 103@0:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	909 948 96B	9@0:548,0,0,0 41@0:0,0,-75,0 118@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	904 90C 954 96C	22@0:764,0,0,0 13@1:699,0,0,0 111@1:0,0,0,0 119@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96B 928 96A 25CC	118@0:520,0,0,0 75@1:555,0,0,0 117@2:520,0,0,0 789@3:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93C 93A 962 948	789@0:510,0,0,0 104@0:0,0,-66,80 50@0:0,0,6,0 38@0:0,0,-9,-18 41@0:0,0,6,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	962 20 91F 94F 952 903 930	789@0:510,0,0,0 38@0:0,0,-9,-18 3@1:260,0,0,0 66@2:504,0,0,0 53@2:259,0,0,0 109@2:0,0,-1,0 789@2:510,0,0,0 102@2:202,0,0,0 82@6:409,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90E 20 912 974	23@0:553,0,0,0 3@1:260,0,0,0 24@2:1023,0,0,0 28@3:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90C 200D 908 94E	13@0:699,0,0,0 3@0:0,0,0,0 54@2:273,0,0,0 7@2:491,0,0,0 506@2:0,0,2,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	911 922 966	21@0:1023,0,0,0 69@1:563,0,0,0 113@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	906 91D 95E 925 915 200C	6@0:1022,0,0,0 64@1:756,0,0,0 228@2:771,0,0,0 72@3:639,0,0,0 56@4:768,0,0,0 3@5:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 950 93A	3@0:260,0,0,0 126@1:912,0,0,0 789@1:510,0,0,0 50@1:0,0,6,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	95D 912	226@0:563,0,0,0 24@1:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	92A 945 927 90E 90E 904 925	76@0:568,0,0,0 44@0:0,0,13,0 74@2:615,0,0,0 23@3:553,0,0,0 23@4:553,0,0,0 22@5:764,0,0,0 72@6:639,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	909 943 975	9@0:548,0,0,0 36@0:0,0,0,0 30@2:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90D 931 93B 25CC 200D 938	20@0:553,0,0,0 230@1:409,0,0,0 51@1:259,0,0,0 789@3:510,0,0,0 3@3:0,0,0,0 87@5:676,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93E 943 91A	789@0:510,0,0,0 31@0:259,0,0,0 36@0:0,0,0,0 61@2:635,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	955 96E	789@0:510,0,0,0 55@0:0,0,10,0 121@1:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97C 91F 931	93@0:743,0,0,0 66@1:504,0,0,0 230@2:409,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	902 911 96A 200D 946	789@0:510,0,0,0 100@0:0,0,6,0 21@1:1023,0,0,0 117@2:520,0,0,0 3@2:0,0,0,0 46@2:0,0,-126,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96A 913	117@0:520,0,0,0 17@1:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90E 915 977 978 92D 932	23@0:553,0,0,0 56@1:768,0,0,0 26@2:764,0,0,0 98@3:555,0,0,0 79@4:703,0,0,0 83@5:678,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	913 907 95A 95A 96D	17@0:1023,0,0,0 7@1:491,0,0,0 223@2:563,0,0,0 223@3:563,0,0,0 120@4:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	935 200C 200D 960 93C 200C	84@0:556,0,0,0 3@1:0,0,0,0 3@1:0,0,0,0 12@3:853,0,0,0 104@3:0,0,-333,66 3@5:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 973 200D 200D	3@0:260,0,0,0 27@1:764,0,0,0 3@1:0,0,0,0 3@1:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	975 925 970 970 948 200C 974	30@0:1023,0,0,0 72@1:639,0,0,0 127@2:426,0,0,0 127@3:426,0,0,0 789@3:510,0,0,0 41@3:0,0,6,0 3@5:0,0,0,0 28@6:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93C 92B 94A 90E	789@0:510,0,0,0 104@0:0,0,-66,80 77@1:771,0,0,0 47@1:259,0,0,0 23@3:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 95F 94B 93C 93C 200D 95E	3@0:0,0,0,0 229@1:580,0,0,0 42@1:259,0,0,0 104@1:0,0,0,0 789@1:510,0,0,0 104@1:0,0,-66,80 3@1:0,0,0,0 228@6:771,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	954 912	789@0:510,0,0,0 111@0:0,0,0,0 24@1:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93B 92F 93E 25CC 97E 959 93D	789@0:510,0,0,0 51@0:259,0,0,0 81@1:580,0,0,0 31@1:259,0,0,0 789@3:510,0,0,0 94@4:541,0,0,0 222@5:818,0,0,0 105@6:467,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	92E 973 906 913 200C 90E 91B	80@0:598,0,0,0 27@1:764,0,0,0 6@2:1022,0,0,0 17@3:1023,0,0,0 3@4:0,0,0,0 23@5:553,0,0,0 62@6:701,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	904 941	22@0:764,0,0,0 34@0:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97D 972 91A 951 911 930 96D	106@0:469,0,0,0 19@1:764,0,0,0 61@2:635,0,0,0 108@2:0,0,0,0 21@4:1023,0,0,0 82@5:409,0,0,0 120@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 945	789@0:510,0,0,0 44@0:0,0,10,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90A 200C 97B 951 903	10@0:785,0,0,0 3@1:0,0,0,0 92@2:564,0,0,0 108@2:0,0,-1,0 789@2:510,0,0,0 102@2:202,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	929 934	227@0:555,0,0,0 231@1:760,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	957 932 951 963 966 95D	789@0:510,0,0,0 49@0:0,0,19,-33 83@1:678,0,0,0 108@1:0,0,0,0 789@1:510,0,0,0 39@1:0,0,-9,-18 113@4:520,0,0,0 226@5:563,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	934 962 25CC	89@0:760,0,0,0 678@0:0,0,-55,34 789@2:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	909 91C 200C	9@0:548,0,0,0 63@1:742,0,0,0 3@2:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	935 952 940 92B 927 931 951	84@0:556,0,0,0 109@0:0,0,0,0 789@0:510,0,0,0 33@0:259,0,0,0 77@3:771,0,0,0 74@4:615,0,0,0 230@5:409,0,0,0 108@5:0,0,-15,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	91F 94F 96A	66@0:504,0,0,0 53@0:259,0,0,0 117@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	965 93E 952	129@0:599,0,0,0 789@0:510,0,0,0 31@0:259,0,0,0 109@0:0,0,-1,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	908 960 95C 934	7@0:491,0,0,0 506@0:0,0,2,0 12@1:853,0,0,0 225@2:535,0,0,0 231@3:760,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97F 97D 942	95@0:571,0,0,0 106@1:469,0,0,0 35@1:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	953 930 922 966 933	789@0:510,0,0,0 110@0:0,0,0,0 82@1:409,0,0,0 69@2:563,0,0,0 113@3:520,0,0,0 89@4:760,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97C 96C 96B 921	93@0:743,0,0,0 119@1:520,0,0,0 118@2:520,0,0,0 68@3:535,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	952 97A 97E 935 944 942	789@0:510,0,0,0 109@0:0,0,19,-33 97@1:581,0,0,0 94@2:541,0,0,0 84@3:556,0,0,0 37@3:0,0,1,0 35@3:0,0,1,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 92E 200C 975 969 949	789@0:510,0,0,0 80@1:598,0,0,0 3@2:0,0,0,0 30@3:1023,0,0,0 116@4:520,0,0,0 45@4:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	90F 951 972 923	15@0:553,0,0,0 108@0:0,0,12,0 19@2:764,0,0,0 70@3:723,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	964 968	128@0:379,0,0,0 115@1:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	943 930 912 904	789@0:510,0,0,0 36@0:0,0,-9,-18 82@1:409,0,0,0 24@2:1023,0,0,0 22@3:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96B 970 961 95D 94B	118@0:520,0,0,0 127@1:426,0,0,0 14@2:699,0,0,0 226@3:563,0,0,0 42@3:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 942 977 96E	789@0:510,0,0,0 35@0:0,0,-9,-18 26@2:764,0,0,0 121@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	963 95A 927 959 963	789@0:510,0,0,0 39@0:0,0,-9,-18 223@1:563,0,0,0 74@2:615,0,0,0 222@3:818,0,0,0 39@3:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	946 96B 931 90C	789@0:510,0,0,0 46@0:0,0,6,0 118@1:520,0,0,0 230@2:409,0,0,0 13@3:699,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	91B 974	62@0:701,0,0,0 28@1:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	904 94E 93B 930	54@0:273,0,0,0 22@0:764,0,0,0 51@0:259,0,0,0 82@3:409,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200D 200C 92E 949 949 955	3@0:0,0,0,0 3@1:0,0,0,0 80@2:598,0,0,0 45@2:259,0,0,0 45@2:259,0,0,0 55@2:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	931 923 951	230@0:409,0,0,0 70@1:723,0,0,0 108@1:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	949 937 90A	789@0:510,0,0,0 45@0:259,0,0,0 86@1:578,0,0,0 10@2:785,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	915 962 20	56@0:768,0,0,0 38@0:0,0,-221,0 3@2:260,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	20 905 968	3@0:260,0,0,0 5@1:764,0,0,0 115@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	902 94F 909 94F 932 936 90D	789@0:510,0,0,0 100@0:0,0,6,0 789@0:510,0,0,0 53@0:259,0,0,0 9@2:548,0,0,0 53@2:259,0,0,0 83@4:678,0,0,0 85@5:680,0,0,0 20@6:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	95A 91F	223@0:563,0,0,0 66@1:504,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	960 966 913 930	12@0:853,0,0,0 113@1:520,0,0,0 17@2:1023,0,0,0 82@3:409,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93D 940 97B 941 964 953 970	105@0:467,0,0,0 789@0:510,0,0,0 33@0:259,0,0,0 92@2:564,0,0,0 34@2:0,0,-1,0 128@4:379,0,0,0 789@4:510,0,0,0 110@4:0,0,0,0 127@6:426,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	904 911 93D 95F 958	22@0:764,0,0,0 21@1:1023,0,0,0 105@2:467,0,0,0 229@3:580,0,0,0 221@4:768,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	929 920 25CC	227@0:555,0,0,0 67@1:581,0,0,0 789@2:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	916 944 958 917 93F	57@0:818,0,0,0 37@0:0,0,0,0 221@2:768,0,0,0 545@3:259,0,0,0 58@3:563,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	908 200D	7@0:491,0,0,0 506@0:0,0,2,0 3@0:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	950 94B	126@0:912,0,0,0 789@0:510,0,0,0 42@0:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	927 95E 947 90C 25CC 200C 200C	74@0:615,0,0,0 228@1:771,0,0,0 40@1:0,0,-222,0 13@3:699,0,0,0 789@4:510,0,0,0 3@5:0,0,0,0 3@6:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	938 200D 915 92A 90A 948	87@0:676,0,0,0 3@0:0,0,0,0 56@2:768,0,0,0 76@3:568,0,0,0 10@4:785,0,0,0 41@4:0,0,-302,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	942 964 900	789@0:510,0,0,0 35@0:0,0,-9,-18 128@1:379,0,0,0 789@1:510,0,0,0 112@1:0,0,10,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	915 200D 97A 940 940	56@0:768,0,0,0 3@0:0,0,0,0 97@2:581,0,0,0 33@2:259,0,0,0 33@2:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	910 946 905	15@0:553,0,0,0 40@0:0,0,12,0 46@0:0,0,12,0 5@2:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	933 95F 95F 979 91B 20	89@0:760,0,0,0 229@1:580,0,0,0 229@2:580,0,0,0 96@3:743,0,0,0 62@4:701,0,0,0 3@5:260,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	933 94D 93F 944	89@0:760,0,0,0 103@0:0,0,-77,20 32@0:259,0,0,0 789@0:510,0,0,0 37@0:0,0,-9,-18
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	97C 924 945 97A 907 25CC 924	93@0:743,0,0,0 71@1:570,0,0,0 44@1:0,0,13,0 97@3:581,0,0,0 7@4:491,0,0,0 789@5:510,0,0,0 71@6:570,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	959 971 96A 921	222@0:818,0,0,0 107@1:317,0,0,0 117@2:520,0,0,0 68@3:535,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	948 95F 930 94D	789@0:510,0,0,0 41@0:0,0,6,0 229@1:580,0,0,0 82@2:409,0,0,0 103@2:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	25CC 25CC 907 969	789@0:510,0,0,0 789@1:510,0,0,0 7@2:491,0,0,0 116@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	93A 96E	789@0:510,0,0,0 50@0:0,0,6,0 121@1:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	963 25CC 907 200C 97D 979	789@0:510,0,0,0 39@0:0,0,-9,-18 789@1:510,0,0,0 7@2:491,0,0,0 3@3:0,0,0,0 106@4:469,0,0,0 96@5:743,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	96D 90E 96C 965 20 25CC 25CC	120@0:520,0,0,0 23@1:553,0,0,0 119@2:520,0,0,0 129@3:599,0,0,0 3@4:260,0,0,0 789@5:510,0,0,0 789@6:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	200C 923 92D 969 910 906	3@0:0,0,0,0 70@1:723,0,0,0 79@2:703,0,0,0 116@3:520,0,0,0 15@4:553,0,0,0 40@4:0,0,12,0 6@5:1022,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	959 200D 958 90F	222@0:818,0,0,0 3@0:0,0,0,0 221@2:768,0,0,0 15@3:553,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	933 25CC 935 93E 905	89@0:760,0,0,0 789@1:510,0,0,0 84@2:556,0,0,0 31@2:259,0,0,0 5@4:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	935 92F 936 200D 95E 953 93B	84@0:556,0,0,0 81@1:580,0,0,0 85@2:680,0,0,0 3@2:0,0,0,0 228@4:771,0,0,0 110@4:0,0,0,0 789@4:510,0,0,0 51@4:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	95E 920 941 962 950 946 97A	228@0:771,0,0,0 67@1:581,0,0,0 34@1:0,0,-89,0 38@1:0,0,-89,0 126@4:912,0,0,0 789@4:510,0,0,0 46@4:0,0,6,0 97@6:581,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	944 958 930 901 936 92D 93D	789@0:510,0,0,0 37@0:0,0,-9,-18 221@1:768,0,0,0 82@2:409,0,0,0 101@2:0,0,-2,0 85@4:680,0,0,0 79@5:703,0,0,0 105@6:467,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	dev2>dev1	ltr	Deva	906 947 940	6@0:1022,0,0,0 789@0:510,0,0,0 40@0:0,0,6,0 33@0:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	924 944 942 200C 91B	71@0:570,0,0,0 37@0:0,0,0,0 35@0:0,0,0,0 3@3:0,0,0,0 62@4:701,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	970 95D 918 92D 91B	127@0:426,0,0,0 226@1:563,0,0,0 59@2:591,0,0,0 79@3:703,0,0,0 62@4:701,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	965 939 96A	129@0:599,0,0,0 88@1:531,0,0,0 117@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	973 91E 96E	27@0:764,0,0,0 65@1:742,0,0,0 121@2:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	96D 926	120@0:520,0,0,0 73@1:531,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	95B 91A	224@0:742,0,0,0 61@1:635,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	905 94F 947 91F 953 91E	5@0:764,0,0,0 789@0:510,0,0,0 53@0:259,0,0,0 40@0:0,0,0,0 66@3:504,0,0,0 110@3:0,0,0,0 65@5:742,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	929 932 91E 96B	227@0:555,0,0,0 83@1:678,0,0,0 65@2:742,0,0,0 118@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	954 95D 976 90B 911 923 943	789@0:510,0,0,0 111@0:0,0,0,0 226@1:563,0,0,0 25@2:764,0,0,0 11@3:853,0,0,0 21@4:1023,0,0,0 70@5:723,0,0,0 36@5:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	964 90A 921 931 970 903	128@0:379,0,0,0 10@1:785,0,0,0 68@2:535,0,0,0 230@3:409,0,0,0 127@4:426,0,0,0 789@4:510,0,0,0 102@4:202,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	964 97F 913 25CC 976	128@0:379,0,0,0 95@1:571,0,0,0 17@2:1023,0,0,0 789@3:510,0,0,0 25@4:764,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	920 929 96D 96D 909 91B 90A	67@0:581,0,0,0 227@1:555,0,0,0 120@2:520,0,0,0 120@3:520,0,0,0 9@4:548,0,0,0 62@5:701,0,0,0 10@6:785,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	97A 955 97D 200C	97@0:581,0,0,0 55@0:0,0,12,0 106@2:469,0,0,0 3@3:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	935 909 91A	84@0:556,0,0,0 9@1:548,0,0,0 61@2:635,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	936 969 937	85@0:680,0,0,0 116@1:520,0,0,0 86@2:578,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	90E 200D 95D 92E 901 961	23@0:553,0,0,0 3@0:0,0,0,0 226@2:563,0,0,0 80@3:598,0,0,0 101@3:0,0,13,0 14@5:699,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	92E 95F 91B 92A 20 20	80@0:598,0,0,0 229@1:580,0,0,0 62@2:701,0,0,0 76@3:568,0,0,0 3@4:260,0,0,0 3@5:260,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	200D 976 200C 25CC 96F 93B 935	3@0:0,0,0,0 25@1:764,0,0,0 3@2:0,0,0,0 789@3:510,0,0,0 122@4:520,0,0,0 51@4:259,0,0,0 84@6:556,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	900 200D 946 953 921	789@0:510,0,0,0 112@0:0,0,10,0 789@0:510,0,0,0 3@0:0,0,0,0 46@0:0,0,6,0 110@0:0,0,0,0 68@4:535,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	97D 964 970 914 92C 93B	106@0:469,0,0,0 128@1:379,0,0,0 127@2:426,0,0,0 18@3:1023,0,0,0 78@4:571,0,0,0 51@4:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	92D 915 957 923	79@0:703,0,0,0 56@1:768,0,0,0 49@1:0,0,-85,0 70@3:723,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	934 963 959 943	89@0:760,0,0,0 679@0:0,0,-55,34 222@2:818,0,0,0 36@2:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	93B 200C	789@0:510,0,0,0 51@0:259,0,0,0 3@1:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	94B 200D 913 93E	789@0:510,0,0,0 42@0:259,0,0,0 3@0:0,0,0,0 17@2:1023,0,0,0 31@2:259,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	974 956	28@0:1023,0,0,0 48@0:0,0,-1,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	911 961 901 91D	21@0:1023,0,0,0 14@1:699,0,0,0 101@1:0,0,-46,0 64@3:756,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	929 963 200C 903	75@0:555,0,0,0 679@0:0,0,0,0 3@2:0,0,0,0 102@2:202,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	96A 916 956 92F	117@0:520,0,0,0 57@1:818,0,0,0 48@1:0,0,-1,0 81@3:580,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	938 25CC 956	87@0:676,0,0,0 789@1:510,0,0,0 48@1:0,0,19,-33
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	91B 958 904 928	62@0:701,0,0,0 221@1:768,0,0,0 22@2:764,0,0,0 75@3:555,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	956 951 20 200C	789@0:510,0,0,0 48@0:0,0,19,-33 108@0:0,0,-170,0 3@2:260,0,0,0 3@3:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	933 905 96E 95E 915 95C 93D	89@0:760,0,0,0 5@1:764,0,0,0 121@2:520,0,0,0 228@3:771,0,0,0 56@4:768,0,0,0 225@5:535,0,0,0 105@6:467,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	200D 943 92B 92A 200D	789@0:510,0,0,0 3@0:0,0,0,0 36@0:0,0,-9,-18 77@2:771,0,0,0 76@3:568,0,0,0 3@3:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	90B 961 953 968	11@0:853,0,0,0 14@1:699,0,0,0 110@1:0,0,0,0 115@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	90E 97D	23@0:553,0,0,0 106@1:469,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	96F 955 928 91E 974	122@0:520,0,0,0 55@0:0,0,0,0 75@2:555,0,0,0 65@3:742,0,0,0 28@4:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	913 97D	17@0:1023,0,0,0 106@1:469,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	94A 925 935	789@0:510,0,0,0 47@0:259,0,0,0 72@1:639,0,0,0 84@2:556,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	97B 947 91C	92@0:564,0,0,0 40@0:0,0,-1,0 63@2:742,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	958 90A 91C 902 950 25CC 96C	221@0:768,0,0,0 10@1:785,0,0,0 63@2:742,0,0,0 100@2:0,0,0,0 126@4:912,0,0,0 789@5:510,0,0,0 119@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	97F 20 970 946 94B 963 933	95@0:571,0,0,0 3@1:260,0,0,0 127@2:426,0,0,0 789@2:510,0,0,0 46@2:0,0,6,0 42@2:259,0,0,0 39@2:0,0,0,0 89@6:760,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	912 965 932 96A	24@0:1023,0,0,0 129@1:599,0,0,0 83@2:678,0,0,0 117@3:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	94D 958 922	789@0:510,0,0,0 103@0:0,0,-5,-21 221@1:768,0,0,0 69@2:563,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	91F 901 95B 952 929 25CC	66@0:504,0,0,0 101@0:0,0,-2,0 224@2:742,0,0,0 109@2:0,0,-1,0 227@4:555,0,0,0 789@5:510,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	937 92C 916 973 200C 90B	86@0:578,0,0,0 78@1:571,0,0,0 57@2:818,0,0,0 27@3:764,0,0,0 3@4:0,0,0,0 11@5:853,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	92E 911 90B 25CC 93C 95A	80@0:598,0,0,0 21@1:1023,0,0,0 11@2:853,0,0,0 789@3:510,0,0,0 104@3:0,0,-66,80 223@5:563,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	962 90C 950 970 927 965	789@0:510,0,0,0 38@0:0,0,-9,-18 13@1:699,0,0,0 126@2:912,0,0,0 127@3:426,0,0,0 74@4:615,0,0,0 129@5:599,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	941 927 20	789@0:510,0,0,0 34@0:0,0,-9,-18 74@1:615,0,0,0 3@2:260,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	92D 954 93C 91D 95B 200D	79@0:703,0,0,0 104@0:0,0,-148,155 111@0:0,0,0,0 64@3:756,0,0,0 224@4:742,0,0,0 3@4:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	908 94B 92B	7@0:491,0,0,0 506@0:0,0,2,0 42@0:259,0,0,0 77@2:771,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	903 93F 977 920 942	789@0:510,0,0,0 102@0:202,0,0,0 32@0:259,0,0,0 789@0:510,0,0,0 26@2:764,0,0,0 67@3:581,0,0,0 35@3:0,0,-89,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	200D 944 941 97F 200C 95B 930	789@0:510,0,0,0 3@0:0,0,0,0 37@0:0,0,-9,-18 34@0:0,0,-9,-18 95@3:571,0,0,0 3@4:0,0,0,0 224@5:742,0,0,0 82@6:409,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	931 966 924	230@0:409,0,0,0 113@1:520,0,0,0 71@2:570,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	939 945 92A 95D 941	88@0:531,0,0,0 44@0:0,0,13,0 76@2:568,0,0,0 69@3:563,0,0,0 672@3:0,0,8,0 702@3:0,0,-114,-180
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	979 936 907 954 200D 913	96@0:743,0,0,0 85@1:680,0,0,0 7@2:491,0,0,0 111@2:0,0,0,0 3@2:0,0,0,0 17@5:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	915 20 903 918 94D 95A 969	56@0:768,0,0,0 3@1:260,0,0,0 789@1:510,0,0,0 102@1:202,0,0,0 235@3:351,0,0,0 223@5:563,0,0,0 116@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	968 93A 945 913	115@0:520,0,0,0 50@0:0,0,-120,0 44@0:0,0,0,0 17@3:1023,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	932 918 96C 95F 920 93D 900	83@0:678,0,0,0 59@1:591,0,0,0 119@2:520,0,0,0 229@3:580,0,0,0 67@4:581,0,0,0 105@5:467,0,0,0 112@5:0,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	960 955 91A 913 93E 905 96D	12@0:853,0,0,0 55@0:0,0,-289,0 61@2:635,0,0,0 17@3:1023,0,0,0 31@3:259,0,0,0 5@5:764,0,0,0 120@6:520,0,0,0
+noto-NotoSansDevanagari-Regular.ttf	-	ltr	Deva	911 913 917 920 908	21@0:1023,0,0,0 17@1:1023,0,0,0 58@2:563,0,0,0 67@3:581,0,0,0 7@4:491,0,0,0 506@4:0,0,2,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE1 C8E CAE CA4 C94 CA6 CAF	82@0:706,0,0,0 17@1:787,0,0,0 47@2:1156,0,0,0 38@3:622,0,0,0 22@4:778,0,0,0 40@5:765,0,0,0 48@6:1336,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200D CE6 CC4 CD6 CEC C87	3@0:0,0,0,0 87@1:688,0,0,0 66@1:494,0,0,0 78@1:183,0,0,0 93@4:688,0,0,0 11@5:711,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA4 C8F	38@0:622,0,0,0 18@1:787,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C9A C9F C8A C98 C99 C9C	28@0:797,0,0,0 33@1:815,0,0,0 14@2:1597,0,0,0 26@3:996,0,0,0 27@4:775,0,0,0 30@5:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CCD CDD	76@0:313,0,0,0 100@1:599,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CCC CC0	75@0:0,0,0,0 62@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C9A C92 CEC CAA CCA CA2	28@0:797,0,0,0 20@1:775,0,0,0 93@2:688,0,0,0 43@3:792,0,0,0 73@3:0,0,0,0 36@5:768,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	25CC C9D CA1 25CC C9C 20 CE8	655@0:561,0,0,0 31@1:1379,0,0,0 35@2:768,0,0,0 655@3:561,0,0,0 30@4:775,0,0,0 3@5:288,0,0,0 89@6:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8C C95 CBF CA2 CAE	16@0:706,0,0,0 23@1:574,0,0,0 61@1:0,0,0,0 36@3:768,0,0,0 47@4:1156,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200C C8C CBD C96	3@0:0,0,0,0 16@1:706,0,0,0 59@2:446,0,0,0 24@3:849,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEF CB0 CE6 C9C	96@0:688,0,0,0 49@1:651,0,0,0 87@2:688,0,0,0 30@3:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200C CAF CEC CA5 C82 200C C80	3@0:0,0,0,0 48@1:1336,0,0,0 93@2:688,0,0,0 39@3:765,0,0,0 6@3:550,0,0,0 3@5:0,0,0,0 4@6:556,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C90 C8E CA5	19@0:807,0,0,0 17@1:787,0,0,0 39@2:765,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEF C99	96@0:688,0,0,0 27@1:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CBC CC1	58@0:0,0,0,0 63@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE8 200C C87 CD5 CCD	89@0:688,0,0,0 3@1:0,0,0,0 11@2:711,0,0,0 77@2:0,0,0,0 76@2:313,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CCD C9E CB2 CE8	76@0:313,0,0,0 32@1:966,0,0,0 51@2:759,0,0,0 89@3:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC2 CE7 C8B CD5 CAC 20	64@0:0,0,0,0 88@1:688,0,0,0 15@2:1191,0,0,0 77@2:0,0,0,0 45@4:800,0,0,0 3@5:288,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	25CC CE1 C94 C95 CB0 CF3	655@0:561,0,0,0 82@1:706,0,0,0 22@2:778,0,0,0 23@3:574,0,0,0 49@4:651,0,0,0 101@4:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC2 C99	64@0:0,0,0,0 27@1:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CDD CB9	100@0:599,0,0,0 57@1:801,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEF CB1 CC4	96@0:688,0,0,0 50@1:893,0,0,0 66@1:494,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C99 C86 CBE C88	27@0:775,0,0,0 10@1:841,0,0,0 60@1:0,0,0,0 12@3:1010,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC3 CC3 CA3 CE0	65@0:123,0,0,0 65@0:123,0,0,0 37@2:864,0,0,0 81@3:1570,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200C CDE 200C C84 C82 CC2	3@0:0,0,0,0 80@1:869,0,0,0 3@2:0,0,0,0 8@3:1044,0,0,0 6@3:550,0,0,0 64@3:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC7 CB1 CCD CB7 CEB CAC	70@0:408,0,0,0 50@1:893,0,0,0 76@1:313,0,0,0 55@3:801,0,0,0 92@4:688,0,0,0 45@5:800,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA5 CB1 CE6	39@0:765,0,0,0 50@1:893,0,0,0 87@2:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC8 25CC CF2 CE7 C83 CC1 C96	71@0:0,0,0,0 655@1:561,0,0,0 98@2:752,0,0,0 88@3:688,0,0,0 7@3:0,0,0,0 63@3:0,0,0,0 24@6:849,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CD6 CAA	78@0:183,0,0,0 43@1:792,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C9C CC8 C94 C8E	30@0:775,0,0,0 71@0:0,0,0,0 22@2:778,0,0,0 17@3:787,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC0 C8B C97 CC2 C94	62@0:0,0,0,0 15@1:1191,0,0,0 25@2:648,0,0,0 64@2:0,0,0,0 22@4:778,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEB C8E CA6	92@0:688,0,0,0 17@1:787,0,0,0 40@2:765,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC7 CE8	70@0:408,0,0,0 89@1:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CF2 CBC CF1 CAA CCA CB3 200C	98@0:752,0,0,0 58@0:0,0,0,0 97@2:531,0,0,0 43@3:792,0,0,0 73@3:0,0,0,0 52@5:710,0,0,0 3@6:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CD5 C80 C87 C88	77@0:0,0,0,0 4@1:556,0,0,0 11@2:711,0,0,0 12@3:1010,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8E C87 C83 CCC CBF C9B	17@0:787,0,0,0 11@1:711,0,0,0 7@1:0,0,0,0 75@1:0,0,0,0 61@1:0,0,0,0 29@5:843,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C92 200D CA2 CE8 CCA	20@0:775,0,0,0 3@0:0,0,0,0 36@2:768,0,0,0 89@3:688,0,0,0 73@3:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEB C98 C83 CAA CC6 CC4 CE6	92@0:688,0,0,0 26@1:996,0,0,0 7@1:0,0,0,0 43@3:792,0,0,0 69@3:0,0,0,0 66@3:494,0,0,0 87@6:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8B CA7 CB9 C9F	15@0:1191,0,0,0 41@1:765,0,0,0 57@2:801,0,0,0 33@3:815,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA7 CAD CB7 C9C CCB	41@0:765,0,0,0 46@1:805,0,0,0 55@2:801,0,0,0 30@3:775,0,0,0 74@3:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE9 20 CC4 CB8 C87	90@0:688,0,0,0 3@1:288,0,0,0 66@1:494,0,0,0 56@3:709,0,0,0 11@4:711,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC4 C84	66@0:494,0,0,0 8@1:1044,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8C CC8	16@0:706,0,0,0 71@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEB CD6 CA0 C82 CE7	92@0:688,0,0,0 78@0:183,0,0,0 34@2:651,0,0,0 6@2:550,0,0,0 88@4:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAA 20	43@0:792,0,0,0 3@1:288,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE8 CCD CEB CEC CEA C81	89@0:688,0,0,0 76@0:313,0,0,0 92@2:688,0,0,0 93@3:688,0,0,0 91@4:688,0,0,0 5@4:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA8 CE8 C8B C9A CA6 CCC	42@0:711,0,0,0 89@1:688,0,0,0 15@2:1191,0,0,0 28@3:797,0,0,0 40@4:765,0,0,0 75@4:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE8 200C CA4 C9B C98	89@0:688,0,0,0 3@1:0,0,0,0 38@2:622,0,0,0 29@3:843,0,0,0 26@4:996,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C96 CC3 CF3 CB0 C80	24@0:849,0,0,0 65@0:123,0,0,0 101@0:0,0,0,0 49@3:651,0,0,0 4@4:556,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE6 CF2 CBF 25CC CE1	87@0:688,0,0,0 98@1:752,0,0,0 61@1:0,0,0,0 655@3:561,0,0,0 82@4:706,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C99 C8E C8B CC2	27@0:775,0,0,0 17@1:787,0,0,0 15@2:1191,0,0,0 64@2:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA1 200C CBD CA6	35@0:768,0,0,0 3@1:0,0,0,0 59@2:446,0,0,0 40@3:765,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200D C84 C8E	3@0:0,0,0,0 8@1:1044,0,0,0 17@2:787,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC3 CB8 200C C9D	65@0:123,0,0,0 56@1:709,0,0,0 3@2:0,0,0,0 31@3:1379,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CBD C82 C9E C8F CCB	59@0:446,0,0,0 6@0:550,0,0,0 32@2:966,0,0,0 18@3:787,0,0,0 74@3:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CB1 CB6 CE9 CE9 C90 CAB	50@0:893,0,0,0 54@1:630,0,0,0 90@2:688,0,0,0 90@3:688,0,0,0 19@4:807,0,0,0 44@5:792,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA4 CE0 25CC CAA CC3 C88 CA8	38@0:622,0,0,0 81@1:1570,0,0,0 655@2:561,0,0,0 43@3:792,0,0,0 65@3:123,0,0,0 12@5:1010,0,0,0 42@6:711,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC3 CA1 C8B	65@0:123,0,0,0 35@1:768,0,0,0 15@2:1191,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CB1 CD5 C85 CAB C8A	50@0:893,0,0,0 77@0:0,0,0,0 9@2:863,0,0,0 44@3:792,0,0,0 14@4:1597,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC1 CAE C94 CE6	63@0:0,0,0,0 47@1:1156,0,0,0 22@2:778,0,0,0 87@3:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C84 C82 C97 C8A CAE CC8 CE6	8@0:1044,0,0,0 6@0:550,0,0,0 25@2:648,0,0,0 14@3:1597,0,0,0 47@4:1156,0,0,0 71@4:0,0,0,0 87@6:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C9F CA3 CAE C9B CE6	33@0:815,0,0,0 37@1:864,0,0,0 47@2:1156,0,0,0 29@3:843,0,0,0 87@4:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C94 CE7	22@0:778,0,0,0 88@1:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	20 C82 CE0 C9C C99 CAE	3@0:288,0,0,0 6@0:550,0,0,0 81@2:1570,0,0,0 30@3:775,0,0,0 27@4:775,0,0,0 47@5:1156,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C82 C93 25CC C8A CAA	6@0:550,0,0,0 21@1:775,0,0,0 655@2:561,0,0,0 14@3:1597,0,0,0 43@4:792,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAD CCC C8F CAE CAE CA1	46@0:805,0,0,0 75@0:0,0,0,0 18@2:787,0,0,0 47@3:1156,0,0,0 47@4:1156,0,0,0 35@5:768,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	200D C89 C9C CAB C9F	3@0:0,0,0,0 13@1:1222,0,0,0 30@2:775,0,0,0 44@3:792,0,0,0 33@4:815,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA5 CE8 CAC CE2 C82 CA5 CCA	39@0:765,0,0,0 89@1:688,0,0,0 45@2:800,0,0,0 83@2:73,0,0,0 6@2:550,0,0,0 39@5:765,0,0,0 73@5:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	20 CC6	3@0:288,0,0,0 69@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE8 200D C90 CB3 C86	89@0:688,0,0,0 3@0:0,0,0,0 19@2:807,0,0,0 52@3:710,0,0,0 10@4:841,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CD6 CC8 200C	78@0:183,0,0,0 71@0:0,0,0,0 3@2:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C89 C82 CA7 CCD	13@0:1222,0,0,0 6@0:550,0,0,0 41@2:765,0,0,0 76@2:313,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC3 CE0 CC6	65@0:123,0,0,0 81@1:1570,0,0,0 69@1:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAA C90 25CC 20 200C	43@0:792,0,0,0 19@1:807,0,0,0 655@2:561,0,0,0 3@3:288,0,0,0 3@4:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CEE C8A 200D CBC C99 CA5 CC6	95@0:688,0,0,0 14@1:1597,0,0,0 3@1:0,0,0,0 58@1:0,0,0,0 27@4:775,0,0,0 39@5:765,0,0,0 69@5:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAE CB2 20 200C CBD CF2 CF1	47@0:1156,0,0,0 51@1:759,0,0,0 3@2:288,0,0,0 3@3:0,0,0,0 59@4:446,0,0,0 98@5:752,0,0,0 97@6:531,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CB7 200C	55@0:801,0,0,0 3@1:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC7 CE3	70@0:408,0,0,0 84@0:73,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CCA C89 CA5 CBE 25CC CA8 CAD	73@0:0,0,0,0 13@1:1222,0,0,0 39@2:765,0,0,0 60@2:0,0,0,0 655@4:561,0,0,0 42@5:711,0,0,0 46@6:805,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC7 CB5	70@0:408,0,0,0 53@1:794,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C83 CBC CCB CB6 CB3	7@0:0,0,0,0 58@0:0,0,0,0 74@0:0,0,0,0 54@3:630,0,0,0 52@4:710,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C92 CF3	20@0:645,0,0,0 101@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CF2 CBF CB2 20 CE8 CE2	98@0:752,0,0,0 61@0:0,0,0,0 51@2:759,0,0,0 3@3:288,0,0,0 89@4:688,0,0,0 83@4:73,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAE C8F 200D CF2 CCC 200D 20	47@0:1156,0,0,0 18@1:787,0,0,0 3@1:0,0,0,0 98@3:752,0,0,0 75@3:0,0,0,0 3@3:0,0,0,0 3@6:288,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8B C82 CBE	15@0:1191,0,0,0 6@0:550,0,0,0 60@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C9A CAA CB7 CB3 CA0 200C	28@0:797,0,0,0 43@1:792,0,0,0 55@2:801,0,0,0 52@3:710,0,0,0 34@4:651,0,0,0 3@5:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C93 CAA C8C CDD 200C CED CF3	21@0:775,0,0,0 43@1:792,0,0,0 16@2:706,0,0,0 100@3:599,0,0,0 3@4:0,0,0,0 94@5:688,0,0,0 101@5:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CC6 CD5 C98 C85 CB9	70@0:408,0,0,0 26@2:996,0,0,0 9@3:863,0,0,0 57@4:801,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8F CC8 CB8 C82 CB6 C84	18@0:787,0,0,0 71@0:0,0,0,0 56@2:709,0,0,0 6@2:550,0,0,0 54@4:630,0,0,0 8@5:1044,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8F C87	18@0:787,0,0,0 11@1:711,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C86 CCC	10@0:841,0,0,0 75@0:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CE8 CE0 CC3 C9E C92	89@0:688,0,0,0 81@1:1570,0,0,0 65@1:123,0,0,0 32@3:966,0,0,0 20@4:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C8E 200C C8B CCA CA4	17@0:787,0,0,0 3@1:0,0,0,0 15@2:1191,0,0,0 73@2:0,0,0,0 38@4:622,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CCB CCD	74@0:0,0,0,0 76@0:313,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA1 C99 CE8 CED C92 CAA CEC	35@0:768,0,0,0 27@1:775,0,0,0 89@2:688,0,0,0 94@3:688,0,0,0 20@4:775,0,0,0 43@5:792,0,0,0 93@6:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C98 25CC C90 CD5	26@0:996,0,0,0 655@1:561,0,0,0 19@2:807,0,0,0 77@2:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C92 C99	20@0:775,0,0,0 27@1:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	C97 200D C88	25@0:648,0,0,0 3@0:0,0,0,0 12@2:1010,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CA0 CC0 25CC CCC	34@0:651,0,0,0 62@0:0,0,0,0 655@2:561,0,0,0 75@2:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	knd2>knd1	ltr	Knda	CAD CB7 CAE CC1	46@0:805,0,0,0 55@1:801,0,0,0 47@2:1156,0,0,0 63@2:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C84 CA1 C92 CE3	8@0:1044,0,0,0 35@1:768,0,0,0 20@2:775,0,0,0 84@2:73,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C93 C9D C85 CC6 CC0	21@0:775,0,0,0 31@1:1379,0,0,0 9@2:863,0,0,0 69@2:0,0,0,0 61@2:327,0,0,0 77@2:408,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CB2 CCD C8E C88 CC7 CB7 CEC	242@0:1091,0,0,0 17@2:787,0,0,0 12@3:1010,0,0,0 69@3:0,0,0,0 77@3:408,0,0,0 55@5:801,0,0,0 93@6:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	25CC C9F 200D C89 CCB	655@0:561,0,0,0 33@1:815,0,0,0 3@1:0,0,0,0 13@3:1222,0,0,0 69@3:0,0,0,0 64@3:746,0,0,0 77@3:408,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA4 CDE CEE CE3	38@0:622,0,0,0 80@1:869,0,0,0 95@2:688,0,0,0 84@2:73,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C85 CD6 C94 CC8	9@0:863,0,0,0 78@0:183,0,0,0 22@2:778,0,0,0 69@2:0,0,0,0 78@2:183,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C9B CA0 CA6 CE9 CC8 C97	29@0:843,0,0,0 34@1:651,0,0,0 40@2:765,0,0,0 90@3:688,0,0,0 69@3:0,0,0,0 78@3:183,0,0,0 25@5:648,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CC4 C95 CC0 CCA C9A	655@0:561,0,0,0 66@0:494,0,0,0 252@1:574,0,0,0 69@1:0,0,0,0 64@1:746,0,0,0 77@1:408,0,0,0 28@4:797,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CB2 CA7 C83	51@0:759,0,0,0 41@1:765,0,0,0 7@1:305,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CB0 CB6	49@0:651,0,0,0 54@1:630,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C96 CF3	24@0:779,0,0,0 101@0:312,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C95 CAE CD6 CBD CD6	23@0:574,0,0,0 47@1:1156,0,0,0 78@1:183,0,0,0 59@3:446,0,0,0 655@3:561,0,0,0 78@3:183,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA8 CE7 CEC C89 200C C8F	42@0:711,0,0,0 88@1:688,0,0,0 93@2:688,0,0,0 13@3:1222,0,0,0 3@4:0,0,0,0 18@5:787,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CE0 CE7 200C C96 CEB C84	81@0:1570,0,0,0 88@1:688,0,0,0 3@2:0,0,0,0 24@3:849,0,0,0 92@4:688,0,0,0 8@5:1044,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CAB 20 CEA	44@0:792,0,0,0 3@1:288,0,0,0 91@2:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CC2 CBF CA3	655@0:561,0,0,0 64@0:746,0,0,0 61@0:327,0,0,0 37@2:864,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CE2 C9F C86 C9C	655@0:561,0,0,0 83@0:73,0,0,0 33@1:815,0,0,0 10@2:841,0,0,0 30@3:775,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA7 CD5 CAC CBD CAC C9F 200C	41@0:765,0,0,0 77@0:408,0,0,0 45@2:800,0,0,0 59@3:446,0,0,0 45@4:800,0,0,0 33@5:815,0,0,0 3@6:0,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CF3 C94 CB8	655@0:561,0,0,0 101@0:312,0,0,0 22@1:778,0,0,0 56@2:709,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CE8 200D C87	89@0:688,0,0,0 3@0:0,0,0,0 11@2:711,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CC6 C9D C81 C82 CA7 CB0	655@0:561,0,0,0 69@0:0,0,0,0 31@1:1379,0,0,0 5@1:0,0,-509,235 6@1:550,0,0,0 41@4:765,0,0,0 49@5:651,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C84 C92 CC3 CCD CA7 CE8 CA6	8@0:1044,0,0,0 20@1:775,0,0,0 65@1:123,0,0,0 76@1:313,0,0,0 41@4:765,0,0,0 89@5:688,0,0,0 40@6:765,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	20 CE1 CEC	3@0:288,0,0,0 82@1:706,0,0,0 93@2:688,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA2 CD5 C89 CD6 25CC	36@0:768,0,0,0 77@0:408,0,0,0 13@2:1222,0,0,0 78@2:183,0,0,0 655@4:561,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C99 CAD CA0 CE7 CC3 CE3 CF2	27@0:775,0,0,0 46@1:805,0,0,0 34@2:651,0,0,0 88@3:688,0,0,0 84@3:73,0,0,0 419@3:430,0,0,0 98@6:752,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C98 CA7 C85	26@0:996,0,0,0 41@1:765,0,0,0 9@2:863,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CF2 CB5	98@0:752,0,0,0 53@1:794,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C9C CF2	30@0:775,0,0,0 98@1:752,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C89 CA4 CAF CC4 CA3 200D CC1	13@0:1222,0,0,0 38@1:622,0,0,0 48@2:1336,0,0,0 66@2:494,0,0,0 37@4:864,0,0,0 3@4:0,0,0,0 63@4:364,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CEB CC1 C8E 200C 25CC C85 CD5	92@0:688,0,0,0 63@0:364,0,0,0 17@2:787,0,0,0 3@3:0,0,0,0 655@4:561,0,0,0 9@5:863,0,0,0 77@5:408,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CB2 CAA CC7 CBF	51@0:759,0,0,0 304@1:792,0,0,0 61@1:327,0,0,0 77@1:408,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CE9 CE6 CC0 CA3 25CC	90@0:688,0,0,0 87@1:688,0,0,0 61@1:327,0,0,0 77@1:408,0,0,0 37@3:864,0,0,0 655@4:561,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CE6 CC2 20 CB3 CAE C9C CCB	87@0:688,0,0,0 64@0:746,0,0,0 3@2:288,0,0,0 52@3:710,0,0,0 47@4:1156,0,0,0 292@5:775,0,0,0 64@5:746,0,0,0 77@5:408,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CC7 C86 CB9 C94 CBE C81 CB5	655@0:561,0,0,0 69@0:0,0,0,0 77@0:408,0,0,0 10@1:841,0,0,0 57@2:801,0,0,0 22@3:778,0,0,0 60@3:449,0,0,0 5@3:0,0,-563,235 53@6:794,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C94 CAB C82	22@0:778,0,0,0 44@1:792,0,0,0 6@1:550,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA6 CC7 CD6 CEE CE9 CA8 CC4	301@0:765,0,0,0 77@0:408,0,0,0 78@0:183,0,0,0 95@3:688,0,0,0 90@4:688,0,0,0 42@5:711,0,0,0 66@5:494,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C81 C99 CA7	655@0:561,0,0,0 5@0:0,0,2,235 27@1:775,0,0,0 41@2:765,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CA5 C95	39@0:765,0,0,0 23@1:574,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	CB7 CEF CE3	55@0:801,0,0,0 96@1:688,0,0,0 84@1:73,0,0,0
+noto-NotoSansKannada-Regular.ttf	-	ltr	Knda	C80 CE3 25CC CF1 CA6 CE9 C9E	4@0:556,0,0,0 84@0:73,0,0,0 655@2:561,0,0,0 97@3:531,0,0,0 40@4:765,0,0,0 90@5:688,0,0,0 32@6:966,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D58 D37	84@0:1223,0,0,0 57@1:1149,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D36 D14 D0C D56	56@0:1040,0,0,0 22@1:1510,0,0,0 16@2:1167,0,0,0 82@3:725,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	200D D60 D43	3@0:0,0,0,0 92@1:871,0,0,0 69@1:243,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D14 D3B D0B D10 D08	22@0:1510,0,0,0 61@0:0,0,0,0 15@2:871,0,0,0 19@3:1988,0,0,0 12@4:1745,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D37 D6E D0A	57@0:1149,0,0,0 104@1:958,0,0,0 14@2:1451,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D41 D32 D19	363@0:562,0,0,0 67@0:332,0,0,0 52@1:859,0,0,0 27@2:1065,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	25CC D72 D2B D1D D2F D16	363@0:562,0,0,0 108@1:1411,0,0,0 45@2:1129,0,0,0 31@3:1655,0,0,0 49@4:1035,0,0,0 24@5:1000,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	200C D0F D63 D6B D1D	3@0:0,0,0,0 18@1:1272,0,0,0 95@1:0,0,0,0 101@3:971,0,0,0 31@4:1655,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 D73 D07 D36 D56	3@0:309,0,0,0 109@1:784,0,0,0 11@2:986,0,0,0 56@3:1040,0,0,0 82@4:725,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7C 20 D2D D5A D5F 20	118@0:736,0,0,0 3@1:309,0,0,0 47@2:654,0,0,0 86@3:1071,0,0,0 91@4:1341,0,0,0 3@5:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D0E D58 D2F D58 D4E D13 20	17@0:1273,0,0,0 84@1:1223,0,0,0 49@2:1035,0,0,0 84@3:1223,0,0,0 21@4:1259,0,0,0 78@4:0,0,-352,154 3@6:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3B D61 25CC D09 D40 D18 D30	363@0:562,0,0,0 61@0:0,0,0,0 93@1:1320,0,0,0 363@2:562,0,0,0 13@3:692,0,0,0 66@3:228,0,0,0 26@5:1325,0,0,0 50@6:736,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D23 D60	37@0:1368,0,0,0 92@1:871,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D19 D4B D4E D43 D5B	72@0:595,0,0,0 27@0:1065,0,0,0 64@0:504,0,0,0 363@2:562,0,0,0 78@2:0,0,0,0 69@2:243,0,0,0 87@4:958,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D31 D3D D3B D74	51@0:674,0,0,0 63@1:466,0,0,0 363@1:562,0,0,0 61@1:0,0,0,0 110@3:920,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D17 D3E D55	25@0:897,0,0,0 64@0:504,0,0,0 81@2:1033,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D13 D6A D6A D38	21@0:1259,0,0,0 100@1:797,0,0,0 100@2:797,0,0,0 58@3:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D58 D57 D7D D02 D1C D7E D68	84@0:1223,0,0,0 363@0:562,0,0,0 83@0:759,0,0,0 119@2:1198,0,0,0 6@2:453,0,0,0 30@4:939,0,0,0 120@5:1044,0,0,0 98@6:859,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D34 D43 D42 D25 25CC D2B	54@0:654,0,0,0 69@0:243,0,0,0 243@0:352,0,0,0 39@3:896,0,0,0 363@4:562,0,0,0 45@5:1129,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D58 D01 D54 D02	84@0:1223,0,0,0 363@0:562,0,0,0 5@0:0,0,0,0 80@2:646,0,0,0 6@2:453,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D54 D36 D21 D6B D0F	80@0:646,0,0,0 56@1:1040,0,0,0 35@2:1223,0,0,0 101@3:971,0,0,0 18@4:1272,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D2F D55 D69 D58	49@0:1035,0,0,0 81@1:1033,0,0,0 99@2:1083,0,0,0 84@3:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 D79 D38	3@0:309,0,0,0 115@1:1147,0,0,0 58@2:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D6F D34 D01 D58 D6A	105@0:1122,0,0,0 54@1:654,0,0,0 5@1:0,0,-49,26 84@3:1223,0,0,0 100@4:797,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D6D D1D D58 20 D75 D74 D1A	103@0:743,0,0,0 31@1:1655,0,0,0 84@2:1223,0,0,0 3@3:309,0,0,0 111@4:1233,0,0,0 110@5:920,0,0,0 28@6:933,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	200D D54 D05	3@0:0,0,0,0 80@1:646,0,0,0 9@2:1495,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D37 20	57@0:1149,0,0,0 3@1:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 D1B D35	3@0:309,0,0,0 29@1:1349,0,0,0 55@2:958,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D56 20	82@0:725,0,0,0 3@1:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D34 D1B D05 D18 D06	54@0:654,0,0,0 29@1:1349,0,0,0 9@2:1495,0,0,0 26@3:1325,0,0,0 10@4:1647,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D35 D17 D1D	55@0:958,0,0,0 25@1:897,0,0,0 31@2:1655,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	25CC D63 D6C D48	363@0:562,0,0,0 95@0:0,0,0,0 73@2:1430,0,0,0 102@2:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	200C D08 D08 D5D	3@0:0,0,0,0 12@1:1745,0,0,0 12@2:1745,0,0,0 89@3:2010,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D38 D27 D7D 200D D55 D1F	58@0:1223,0,0,0 41@1:911,0,0,0 119@2:1198,0,0,0 3@2:0,0,0,0 81@4:1033,0,0,0 33@5:563,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3F D4B D16 D6C	72@0:595,0,0,0 363@0:562,0,0,0 65@0:228,0,0,0 64@0:504,0,0,0 24@2:1000,0,0,0 102@3:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D60 20 20 D43 25CC D40 D12	92@0:871,0,0,0 3@1:309,0,0,0 3@2:309,0,0,0 363@2:562,0,0,0 69@2:243,0,0,0 363@4:562,0,0,0 66@4:228,0,0,0 20@6:757,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D0E D33 D29 D59	17@0:1273,0,0,0 53@1:724,0,0,0 43@2:1021,0,0,0 85@3:1131,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3C 25CC D38	363@0:562,0,0,0 62@0:0,0,0,0 363@1:562,0,0,0 58@2:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D06 D6E D57 D57 D2C	10@0:1647,0,0,0 104@1:958,0,0,0 83@1:759,0,0,0 83@1:759,0,0,0 46@4:1306,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	25CC D05 200D D5A 20	363@0:562,0,0,0 9@1:1495,0,0,0 3@1:0,0,0,0 86@3:1071,0,0,0 3@4:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4E D15 D54 200C D42 D09	23@0:1038,0,0,0 78@0:0,0,-241,154 80@2:646,0,0,0 3@2:0,0,0,0 68@2:332,0,0,0 13@5:692,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D57 D70 D4A D09	363@0:562,0,0,0 83@0:759,0,0,0 106@1:1084,0,0,0 71@1:715,0,0,0 363@1:562,0,0,0 64@1:504,0,0,0 13@3:692,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D2F D4F D02 D75 D19 D2F D7C	49@0:1035,0,0,0 79@1:1244,0,0,0 363@1:562,0,0,0 6@1:453,0,0,0 111@3:1233,0,0,0 27@4:1065,0,0,0 49@5:1035,0,0,0 118@6:736,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7F D7B D66 D2D	121@0:1206,0,0,0 117@1:1062,0,0,0 96@2:576,0,0,0 47@3:654,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D05 D12 D56 D58 D75 25CC D1A	9@0:1495,0,0,0 20@1:757,0,0,0 82@2:725,0,0,0 84@3:1223,0,0,0 111@4:1233,0,0,0 363@5:562,0,0,0 28@6:933,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D24 D07 D70 D27 D6B D2A	38@0:1014,0,0,0 11@1:986,0,0,0 106@2:1084,0,0,0 41@3:911,0,0,0 101@4:971,0,0,0 44@5:896,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D0E D6C D1C D21 D1D	17@0:1273,0,0,0 102@1:1223,0,0,0 30@2:939,0,0,0 35@3:1223,0,0,0 31@4:1655,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D78 20 D73 D1B D08 25CC	114@0:2178,0,0,0 3@1:309,0,0,0 109@2:784,0,0,0 29@3:1349,0,0,0 12@4:1745,0,0,0 363@5:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D09 D59 D77 D1B D37 D5F	13@0:692,0,0,0 85@1:1131,0,0,0 113@2:1713,0,0,0 29@3:1349,0,0,0 57@4:1149,0,0,0 91@5:1341,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D76 200D D32 D3F	112@0:1387,0,0,0 3@0:0,0,0,0 52@2:859,0,0,0 65@2:228,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4C D47 D01 D3A D04 D1C D56	72@0:595,0,0,0 71@0:715,0,0,0 363@0:562,0,0,0 5@0:0,0,0,0 83@0:759,0,0,0 60@3:773,0,0,0 8@4:583,0,0,0 30@5:939,0,0,0 82@6:725,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D18 200C D35 D7F D21 D1D	26@0:1325,0,0,0 3@1:0,0,0,0 55@2:958,0,0,0 121@3:1206,0,0,0 35@4:1223,0,0,0 31@5:1655,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D19 D78 D16 D2F D57 D38	27@0:1065,0,0,0 114@1:2178,0,0,0 24@2:1000,0,0,0 49@3:1035,0,0,0 83@3:759,0,0,0 58@5:1223,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D71 D7A	107@0:907,0,0,0 116@1:1519,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D27 D30 D4B	41@0:911,0,0,0 72@1:595,0,0,0 50@1:736,0,0,0 64@1:504,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D6D D19 D5E D58 D4E	103@0:743,0,0,0 27@1:1065,0,0,0 90@2:1375,0,0,0 84@3:1223,0,0,0 363@4:562,0,0,0 78@4:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4A D16 D56 D32 D7C D4E	71@0:715,0,0,0 363@0:562,0,0,0 64@0:504,0,0,0 24@1:1000,0,0,0 82@2:725,0,0,0 52@3:859,0,0,0 118@4:736,0,0,0 363@5:562,0,0,0 78@5:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D36 200C D2A D29 D0F	56@0:1040,0,0,0 3@1:0,0,0,0 44@2:896,0,0,0 43@3:1021,0,0,0 18@4:1272,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D18 D03	26@0:1325,0,0,0 7@0:336,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3E D3A D5B D68 D67 D5A	363@0:562,0,0,0 64@0:504,0,0,0 60@1:773,0,0,0 87@2:958,0,0,0 98@3:859,0,0,0 97@4:896,0,0,0 86@5:1071,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 D7B	3@0:309,0,0,0 117@1:1062,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D28 D38 D7D D47 D0F	42@0:911,0,0,0 58@1:1223,0,0,0 72@2:595,0,0,0 119@2:1198,0,0,0 18@4:1272,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7B D33	117@0:1062,0,0,0 53@1:724,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D28 20 D76 D48 D31 D02	42@0:911,0,0,0 3@1:309,0,0,0 112@2:1387,0,0,0 73@2:1430,0,0,0 363@2:562,0,0,0 51@4:674,0,0,0 6@4:453,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D41 D43 D69 D4E D00 D67 D57	363@0:562,0,0,0 67@0:332,0,0,0 69@0:243,0,0,0 99@2:1083,0,0,0 363@3:562,0,0,0 78@3:0,0,0,0 4@3:0,0,0,0 97@5:896,0,0,0 83@5:759,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D22 D42	36@0:1334,0,0,0 68@0:332,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D6F D73 D19 D10 D28 D55	105@0:1122,0,0,0 109@1:784,0,0,0 27@2:1065,0,0,0 19@3:1988,0,0,0 42@4:911,0,0,0 81@5:1033,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D14 D24 D54	22@0:1510,0,0,0 38@1:1014,0,0,0 80@2:646,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D07 D26	11@0:986,0,0,0 40@1:641,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D16 200C D68	24@0:1000,0,0,0 3@1:0,0,0,0 98@2:859,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7A 200C D79 20	116@0:1519,0,0,0 3@1:0,0,0,0 115@2:1147,0,0,0 3@3:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D06 D1C D7B D5B	10@0:1647,0,0,0 30@1:939,0,0,0 117@2:1062,0,0,0 87@3:958,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D5C 25CC	88@0:1518,0,0,0 363@1:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 200D	3@0:309,0,0,0 3@0:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D1C 25CC 20 D2A	30@0:939,0,0,0 363@1:562,0,0,0 3@2:309,0,0,0 44@3:896,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D6D D7C D40 D3A D55 D27 D05	103@0:743,0,0,0 118@1:736,0,0,0 240@1:266,0,0,0 60@3:773,0,0,0 81@4:1033,0,0,0 41@5:911,0,0,0 9@6:1495,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	200D D30 D02 D4D D28 200D	3@0:0,0,0,0 50@1:736,0,0,0 6@1:453,0,0,0 363@1:562,0,0,0 77@1:0,0,0,0 42@4:911,0,0,0 3@4:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D02 D0F D09 D16 D2E D6E	363@0:562,0,0,0 6@0:453,0,0,0 18@1:1272,0,0,0 13@2:692,0,0,0 24@3:1000,0,0,0 48@4:723,0,0,0 104@5:958,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D41 D2A D1C D60 D3D D04 D54	363@0:562,0,0,0 67@0:332,0,0,0 44@1:896,0,0,0 30@2:939,0,0,0 92@3:871,0,0,0 63@4:466,0,0,0 8@5:583,0,0,0 80@6:646,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D28 D15 D14 D09 D4A	42@0:911,0,0,0 23@1:1038,0,0,0 22@2:1510,0,0,0 71@3:715,0,0,0 13@3:692,0,0,0 64@3:504,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4B D20 D3A	72@0:595,0,0,0 363@0:562,0,0,0 64@0:504,0,0,0 34@1:655,0,0,0 60@2:773,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D71 D7A D34 D1D D57 D60	107@0:907,0,0,0 116@1:1519,0,0,0 54@2:654,0,0,0 31@3:1655,0,0,0 83@3:759,0,0,0 92@5:871,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3F D16 25CC D60 D60 20	363@0:562,0,0,0 65@0:228,0,0,0 24@1:1000,0,0,0 363@2:562,0,0,0 92@3:871,0,0,0 92@4:871,0,0,0 3@5:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D54 200D 25CC 200D D76 D38 D43	80@0:646,0,0,0 3@0:0,0,0,0 363@2:562,0,0,0 3@2:0,0,0,0 112@4:1387,0,0,0 58@5:1223,0,0,0 69@5:243,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3C D23	363@0:562,0,0,0 62@0:0,0,0,0 37@1:1368,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D35 D70 D6D	55@0:958,0,0,0 106@1:1084,0,0,0 103@2:743,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D57 D2A 20 D62 D70	363@0:562,0,0,0 83@0:759,0,0,0 44@1:896,0,0,0 3@2:309,0,0,0 363@2:562,0,0,0 94@2:0,0,0,0 106@4:1084,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D57 200C	363@0:562,0,0,0 83@0:759,0,0,0 3@1:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7B D43 D78 D6E D67	117@0:1062,0,0,0 69@0:243,0,0,0 114@2:2178,0,0,0 104@3:958,0,0,0 97@4:896,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D3C D3A D5E 25CC	363@0:562,0,0,0 62@0:0,0,0,0 60@1:773,0,0,0 90@2:1375,0,0,0 363@3:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4C D17 D03 D6A	71@0:715,0,0,0 363@0:562,0,0,0 83@0:759,0,0,0 25@1:897,0,0,0 7@1:336,0,0,0 100@3:797,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D02 D62 D07 D09 D3A D69	363@0:562,0,0,0 6@0:453,0,0,0 363@0:562,0,0,0 94@0:0,0,0,0 11@2:986,0,0,0 13@3:692,0,0,0 60@4:773,0,0,0 99@5:1083,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D16 D31 D10 200D D25	24@0:1000,0,0,0 51@1:674,0,0,0 19@2:1988,0,0,0 3@2:0,0,0,0 39@4:896,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D7F D73	121@0:1206,0,0,0 109@1:784,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	20 D1B D31	3@0:309,0,0,0 29@1:1349,0,0,0 51@2:674,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D2D D31 D6F D38 D67 25CC	47@0:654,0,0,0 51@1:674,0,0,0 105@2:1122,0,0,0 58@3:1223,0,0,0 97@4:896,0,0,0 363@5:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D01 D29 D7D	363@0:562,0,0,0 5@0:0,0,0,0 43@1:1021,0,0,0 119@2:1198,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4D D7D D36	363@0:562,0,0,0 77@0:0,0,0,0 119@1:1198,0,0,0 56@2:1040,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D4A D01 20 D16 200D	71@0:715,0,0,0 363@0:562,0,0,0 5@0:0,0,0,0 64@0:504,0,0,0 3@2:309,0,0,0 24@3:1000,0,0,0 3@3:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	mlm2>mlm1	ltr	Mlym	D55 D0A D79 D40 D5D 25CC 20	81@0:1033,0,0,0 14@1:1451,0,0,0 115@2:1147,0,0,0 363@2:562,0,0,0 66@2:228,0,0,0 89@4:2010,0,0,0 363@5:562,0,0,0 3@6:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D70 D16	106@0:1084,0,0,0 24@1:1000,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D12 200C	20@0:757,0,0,0 3@1:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	20 D5B D3C D21 D18 D16	3@0:309,0,0,0 87@1:958,0,0,0 363@1:562,0,0,0 62@1:0,0,0,0 35@3:1223,0,0,0 26@4:1325,0,0,0 24@5:1000,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D0C 20 D33	16@0:1167,0,0,0 3@1:309,0,0,0 53@2:724,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D2E D71 D3B D1F D60 D55 D4F	48@0:723,0,0,0 107@1:907,0,0,0 363@1:562,0,0,0 61@1:0,0,0,0 33@3:563,0,0,0 92@4:871,0,0,0 81@5:1033,0,0,0 79@6:1244,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D04 D5B D42 D10 D37 D4C D5E	8@0:583,0,0,0 87@1:958,0,0,0 363@1:562,0,0,0 68@1:332,0,0,0 19@3:1988,0,0,0 71@4:715,0,0,0 57@4:1149,0,0,0 83@4:759,0,0,0 90@6:1375,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D7E D7C	120@0:1044,0,0,0 118@1:736,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	200D D12 D22 D24 D7F D77 D1F	3@0:0,0,0,0 20@1:757,0,0,0 36@2:1334,0,0,0 38@3:1014,0,0,0 121@4:1206,0,0,0 113@5:1713,0,0,0 33@6:563,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D21 D3F D40 D04 D1B	35@0:1223,0,0,0 65@0:228,0,0,0 241@0:378,0,0,0 8@3:583,0,0,0 29@4:1349,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	200C D6A 200C D28 200D 20 D00	3@0:0,0,0,0 100@1:797,0,0,0 3@2:0,0,0,0 42@3:911,0,0,0 3@3:0,0,0,0 3@5:309,0,0,0 363@5:562,0,0,0 4@5:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D74 20 D3F D13 20 D56	110@0:920,0,0,0 3@1:309,0,0,0 363@1:562,0,0,0 65@1:228,0,0,0 21@3:1259,0,0,0 3@4:309,0,0,0 82@5:725,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D61 D38 D54 D04 D1D	93@0:1320,0,0,0 58@1:1223,0,0,0 80@2:646,0,0,0 8@3:583,0,0,0 31@4:1655,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D1F D4E D25 25CC D4A D56 D55	33@0:563,0,0,0 39@1:896,0,0,0 78@1:0,0,-170,154 71@3:715,0,0,0 363@3:562,0,0,0 64@3:504,0,0,0 82@5:725,0,0,0 81@6:1033,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	25CC 20 D62 200D D22 200D 20	363@0:562,0,0,0 3@1:309,0,0,0 363@1:562,0,0,0 94@1:0,0,0,0 3@1:0,0,0,0 36@4:1334,0,0,0 3@4:0,0,0,0 3@6:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D1F D38 D6F D5C D02 D33	33@0:563,0,0,0 58@1:1223,0,0,0 105@2:1122,0,0,0 88@3:1518,0,0,0 363@3:562,0,0,0 6@3:453,0,0,0 53@5:724,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D38 200C	58@0:1223,0,0,0 3@1:0,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D7D 25CC	119@0:1198,0,0,0 363@1:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D1D D4B D2C D23 D2D D56	72@0:595,0,0,0 31@0:1655,0,0,0 64@0:504,0,0,0 46@2:1306,0,0,0 37@3:1368,0,0,0 47@4:654,0,0,0 82@5:725,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D43 D4B D56 D7E D1B D41	72@0:595,0,0,0 363@0:562,0,0,0 69@0:243,0,0,0 64@0:504,0,0,0 82@2:725,0,0,0 120@3:1044,0,0,0 29@4:1349,0,0,0 67@4:332,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D58 D10 25CC D0E D6E D07	84@0:1223,0,0,0 19@1:1988,0,0,0 363@2:562,0,0,0 17@3:1273,0,0,0 104@4:958,0,0,0 11@5:986,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D06 D2F	10@0:1647,0,0,0 49@1:1035,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D54 D2D D31 D19 D13	80@0:646,0,0,0 47@1:654,0,0,0 51@2:674,0,0,0 27@3:1065,0,0,0 21@4:1259,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D2A D25 D5B	44@0:896,0,0,0 39@1:896,0,0,0 87@2:958,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D66 D18 D0B D0B D6B	96@0:576,0,0,0 26@1:1325,0,0,0 15@2:871,0,0,0 15@3:871,0,0,0 101@4:971,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D7A D7D D2B D18 D07	116@0:1519,0,0,0 119@1:1198,0,0,0 45@2:1129,0,0,0 26@3:1325,0,0,0 11@4:986,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D43 D14 D2C D27	363@0:562,0,0,0 69@0:243,0,0,0 22@1:1510,0,0,0 46@2:1306,0,0,0 41@3:911,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D6B D68 D42 D30 D00	101@0:971,0,0,0 98@1:859,0,0,0 68@1:332,0,0,0 50@3:736,0,0,0 4@3:0,0,-90,86
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D44 D13 D0B D09 D10	363@0:562,0,0,0 70@0:243,0,0,0 21@1:1259,0,0,0 15@2:871,0,0,0 13@3:692,0,0,0 19@4:1988,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D09 D15 D4A	13@0:692,0,0,0 71@1:715,0,0,0 23@1:1038,0,0,0 64@1:504,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D0F D34 D69 D1B	18@0:1272,0,0,0 54@1:654,0,0,0 99@2:1083,0,0,0 29@3:1349,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D63 D3C D1D D35 D72	363@0:562,0,0,0 62@0:0,0,0,0 95@0:0,0,0,0 31@2:1655,0,0,0 55@3:958,0,0,0 108@4:1411,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D70 200C D4E D28 D72 20	106@0:1084,0,0,0 3@1:0,0,0,0 42@2:911,0,0,0 78@2:0,0,-178,154 108@4:1411,0,0,0 3@5:309,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D1F D7D 25CC	33@0:563,0,0,0 119@1:1198,0,0,0 363@2:562,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D16 D3F D16 200D D0B D76	24@0:1000,0,0,0 65@0:228,0,0,0 24@2:1000,0,0,0 3@2:0,0,0,0 15@4:871,0,0,0 112@5:1387,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	200D D5F D04 D6B D7D	3@0:0,0,0,0 91@1:1341,0,0,0 8@2:583,0,0,0 101@3:971,0,0,0 119@4:1198,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	20 D6D 200C D02 D41 D7E	3@0:309,0,0,0 103@1:743,0,0,0 3@2:0,0,0,0 6@2:453,0,0,0 363@2:562,0,0,0 67@2:332,0,0,0 120@5:1044,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D20 D0E D43 D7F 200D D55	34@0:655,0,0,0 17@1:1273,0,0,0 69@1:243,0,0,0 121@3:1206,0,0,0 3@3:0,0,0,0 81@5:1033,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D19 D7E	27@0:1065,0,0,0 120@1:1044,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D7C 25CC D2E D31 D40 D35 D6D	118@0:736,0,0,0 363@1:562,0,0,0 48@2:723,0,0,0 51@3:674,0,0,0 66@3:228,0,0,0 55@5:958,0,0,0 103@6:743,0,0,0
+noto-NotoSansMalayalam-Regular.ttf	-	ltr	Mlym	D16 D30 D60 D00 D4E	24@0:1000,0,0,0 50@1:736,0,0,0 92@2:871,0,0,0 4@2:0,0,-158,86 363@4:562,0,0,0 78@4:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9E9 9D7 9C8 99F 9CB 994 9ED	403@0:361,0,0,0 83@0:592,0,0,0 72@0:266,0,0,0 66@3:361,0,0,0 35@3:547,0,0,0 59@3:266,0,0,0 24@5:874,0,0,0 87@6:592,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9BD 985 983 98A	58@0:530,0,0,0 13@1:893,0,0,0 12@1:438,0,0,0 18@3:800,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9C2 9E2 9C0	6@0:510,0,0,0 63@0:0,0,-255,0 78@0:0,0,-255,0 61@0:266,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	982 25CC 9A0 9EC	6@0:510,0,0,0 11@0:438,0,0,0 6@1:510,0,0,0 36@2:541,0,0,0 86@3:592,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F0 986 9BE 99F	90@0:596,0,0,0 14@1:1159,0,0,0 59@1:266,0,0,0 35@3:547,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F2 990 980	92@0:589,0,0,0 22@1:853,0,0,0 9@2:540,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F4 98B	94@0:589,0,0,0 19@1:846,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	98C 20 9AC 9E2 99C 982	20@0:609,0,0,0 7@1:260,0,0,0 47@2:596,0,0,0 78@2:0,0,-172,0 32@4:862,0,0,0 11@4:438,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9FD 25CC 9ED 98F 9B8	103@0:426,0,0,0 6@1:510,0,0,0 87@2:592,0,0,0 21@3:731,0,0,0 55@4:623,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9EA 9C8 99C	403@0:361,0,0,0 84@0:592,0,0,0 32@2:862,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	200D 9AF 99A 99E 9FD 9B8 9E1	7@0:0,0,0,0 50@1:626,0,0,0 30@2:538,0,0,0 34@3:993,0,0,0 103@4:426,0,0,0 55@5:623,0,0,0 77@6:692,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9CB 9FC 200C 99B 9ED	398@0:361,0,0,0 6@0:510,0,0,0 59@0:266,0,0,0 102@1:537,0,0,0 7@2:0,0,0,0 31@3:609,0,0,0 87@4:592,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F2 9CE	92@0:589,0,0,0 71@1:542,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9EF 9E9 200C 9C3 200D 99A	89@0:592,0,0,0 83@1:592,0,0,0 7@2:0,0,0,0 64@2:0,0,0,0 7@2:0,0,0,0 30@5:538,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9BF 981	60@0:266,0,0,0 6@0:510,0,0,0 10@0:0,0,-255,13
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9DD 99C 9B0 9FC 987 9E7	38@0:547,0,0,0 57@0:0,0,-284,0 32@1:862,0,0,0 51@2:596,0,0,0 102@3:537,0,0,0 15@4:534,0,0,0 81@5:592,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	200D 99F 9F9 9FD 9C2	7@0:0,0,0,0 35@1:547,0,0,0 99@2:483,0,0,0 103@3:426,0,0,0 6@3:510,0,0,0 63@3:0,0,-255,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9A8 9F5	44@0:602,0,0,0 95@1:602,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9B7 9B7	54@0:626,0,0,0 54@1:626,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	99D 25CC 9B2 99E 9C3	33@0:797,0,0,0 6@1:510,0,0,0 52@2:731,0,0,0 34@3:993,0,0,0 64@3:0,0,-429,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	980 98F 9EE 9E2	9@0:540,0,0,0 21@1:731,0,0,0 88@2:592,0,0,0 78@2:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9EB 9BC 9B9 9B8 998 995	85@0:592,0,0,0 57@0:0,0,0,0 56@2:534,0,0,0 55@3:623,0,0,0 28@4:621,0,0,0 25@5:807,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	994 9E9 997 98F 99C	24@0:874,0,0,0 83@1:592,0,0,0 27@2:646,0,0,0 21@3:731,0,0,0 32@4:862,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	998 9A1 999 9EE	28@0:621,0,0,0 37@1:712,0,0,0 29@2:715,0,0,0 88@3:592,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	99E 9A6 9FE 20	34@0:993,0,0,0 42@1:553,0,0,0 104@1:0,0,0,0 7@3:260,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9E7 995 988	81@0:592,0,0,0 25@1:807,0,0,0 16@2:689,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9EF 9BC	89@0:592,0,0,0 57@0:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	200D 9EE 200C 9CC	7@0:0,0,0,0 66@1:361,0,0,0 88@1:592,0,0,0 7@1:0,0,0,0 72@1:266,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F3 200C 9AE 990 9F1 200D	93@0:592,0,0,0 7@1:0,0,0,0 49@2:612,0,0,0 22@3:853,0,0,0 91@4:596,0,0,0 7@4:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	988 9DC 9DC 9D7 9CE 98A 9AB	16@0:689,0,0,0 37@1:712,0,0,0 57@1:0,0,-307,0 37@2:712,0,0,0 57@2:0,0,-307,0 72@2:266,0,0,0 71@4:542,0,0,0 18@5:800,0,0,0 46@6:833,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	99B 9B0 9E9 9F1 98C 9A1 9AE	31@0:609,0,0,0 51@1:596,0,0,0 83@2:592,0,0,0 91@3:596,0,0,0 20@4:609,0,0,0 37@5:712,0,0,0 49@6:612,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9AC 9F1 20 20	47@0:596,0,0,0 91@1:596,0,0,0 7@2:260,0,0,0 7@3:260,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9FB 9EC 98C 982 9A8 9F1	101@0:311,0,0,0 86@1:592,0,0,0 20@2:609,0,0,0 11@2:438,0,0,0 44@4:602,0,0,0 91@5:596,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	999 98F 9C7	29@0:715,0,0,0 66@1:361,0,0,0 21@1:731,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9AE 9F6	49@0:612,0,0,0 96@1:679,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9B6 9F2 9E3 9F3 9E9 200C	53@0:681,0,0,0 92@1:589,0,0,0 6@1:510,0,0,0 79@1:0,0,-255,0 93@3:592,0,0,0 83@4:592,0,0,0 7@5:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9DD 9A1 9C7 9A4 985	38@0:547,0,0,0 57@0:0,0,-284,0 66@1:361,0,0,0 37@1:712,0,0,0 40@3:707,0,0,0 13@4:893,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9FA 9F5 986 9C1 9E1 9C1 9F6	100@0:676,0,0,0 95@1:602,0,0,0 14@2:1159,0,0,0 62@2:0,0,0,0 77@4:692,0,0,0 62@4:0,0,0,0 96@6:679,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9E3 9FB 9DC 9B6 98C 99A	6@0:510,0,0,0 79@0:0,0,-255,0 101@1:311,0,0,0 37@2:712,0,0,0 57@2:0,0,-307,0 53@3:681,0,0,0 20@4:609,0,0,0 30@5:538,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9CE 25CC 9F1	71@0:542,0,0,0 6@1:510,0,0,0 91@2:596,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9BD 25CC 20 9C4 99B 9AC	58@0:530,0,0,0 6@1:510,0,0,0 7@2:260,0,0,0 6@2:510,0,0,0 65@2:0,0,-255,0 31@4:609,0,0,0 47@5:596,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9FC 9F1 9C8 9A1 9BF 993 9B6	102@0:537,0,0,0 67@1:361,0,0,0 91@1:596,0,0,0 354@3:266,0,0,0 37@3:712,0,0,0 23@5:738,0,0,0 53@6:681,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9C3 9E2 9E1	6@0:510,0,0,0 64@0:0,0,-255,0 78@0:0,0,-255,0 77@2:692,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F4 9AF 9A3 9B6 982 9FB	94@0:589,0,0,0 50@1:626,0,0,0 39@2:620,0,0,0 53@3:681,0,0,0 11@3:438,0,0,0 101@5:311,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F9 25CC	99@0:483,0,0,0 6@1:510,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9AD 99F	48@0:701,0,0,0 35@1:547,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9ED 98B 9F8 9F1 9AE	87@0:592,0,0,0 19@1:846,0,0,0 98@2:602,0,0,0 91@3:596,0,0,0 49@4:612,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9FA 9DF	100@0:676,0,0,0 50@1:626,0,0,0 57@1:0,0,-396,108
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	996 9E2 998 986 9FB 200D	26@0:661,0,0,0 78@0:0,0,-172,0 28@2:621,0,0,0 14@3:1159,0,0,0 101@4:311,0,0,0 7@4:0,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9B2 9E3 9BC 989 98F 98B	52@0:731,0,0,0 79@0:0,0,-172,0 57@0:0,0,-341,130 17@3:712,0,0,0 21@4:731,0,0,0 19@5:846,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9B2 9AE 99E 999 99F	52@0:731,0,0,0 49@1:612,0,0,0 34@2:993,0,0,0 29@3:715,0,0,0 35@4:547,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9B6 9D7 99B	53@0:681,0,0,0 72@0:266,0,0,0 31@2:609,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9AA 25CC 9AA 9F3 980	45@0:716,0,0,0 6@1:510,0,0,0 45@2:716,0,0,0 93@3:592,0,0,0 9@4:540,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	98A 20 9F4 9FD	18@0:800,0,0,0 7@1:260,0,0,0 94@2:589,0,0,0 103@3:426,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9EA 9A7 99D 99E 997 20	84@0:592,0,0,0 43@1:596,0,0,0 33@2:797,0,0,0 34@3:993,0,0,0 27@4:646,0,0,0 7@5:260,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9DF 9EF 9ED 988 9A3	50@0:626,0,0,0 57@0:0,0,-396,108 89@1:592,0,0,0 87@2:592,0,0,0 16@3:689,0,0,0 39@4:620,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9A1 9D7 9C3 9B8	37@0:712,0,0,0 64@0:0,0,-278,29 72@0:266,0,0,0 55@3:623,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	99B 25CC 25CC 9CC 9AC 9AF	31@0:609,0,0,0 6@1:510,0,0,0 398@2:361,0,0,0 6@2:510,0,0,0 72@2:266,0,0,0 47@4:596,0,0,0 50@5:626,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	98A 9EF 986	18@0:800,0,0,0 89@1:592,0,0,0 14@2:1159,0,0,0
+noto-NotoSansBengali-Regular.ttf	-	ltr	Beng	9F6 9C0 994	96@0:679,0,0,0 6@0:510,0,0,0 61@0:266,0,0,0 24@2:874,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C32 C38	51@0:709,0,0,0 57@1:702,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C32 C46 C42 C63 C67	51@0:709,0,0,0 69@0:0,0,0,0 64@0:0,0,0,0 86@0:0,0,0,0 90@4:665,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C60 C40 C47 C7B C5A	83@0:1764,0,0,0 62@0:0,0,0,0 70@0:0,0,0,0 103@3:693,0,0,0 82@4:716,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C0B C2E	15@0:1442,0,0,0 47@1:1058,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C3D C18 C40 C26 C19	59@0:590,0,0,0 26@1:1058,0,0,0 62@1:0,0,0,0 40@3:706,0,0,0 27@4:731,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C0E C79	17@0:711,0,0,0 101@1:273,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C03 C79 200D C05 C5D	7@0:296,0,0,0 101@1:273,0,0,0 3@1:0,0,0,0 9@3:800,0,0,0 108@4:611,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C24 C14 C77 C09 200C	38@0:778,0,0,0 22@1:731,0,0,0 99@2:1044,0,0,0 13@3:798,0,0,0 3@4:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C40 25CC C12 C0B C24 C2D C56	62@0:0,0,0,0 777@1:578,0,0,0 20@2:731,0,0,0 15@3:1442,0,0,0 38@4:778,0,0,0 46@5:750,0,0,0 78@5:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C63 C7C C79 C2F C0C C47	86@0:0,0,0,0 104@1:610,0,0,0 101@2:273,0,0,0 48@3:1286,0,0,0 16@4:882,0,0,0 70@4:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C04 C5D C1B C56	8@0:0,0,0,0 108@1:611,0,0,0 29@2:760,0,0,0 78@2:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C48 C19 C06 C7F	71@0:0,0,0,0 27@1:731,0,0,0 10@2:798,0,0,0 107@3:742,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C5D C7F C01 C0B C33 C5D	108@0:611,0,0,0 107@1:742,0,0,0 5@1:298,0,0,0 15@3:1442,0,0,0 52@4:645,0,0,0 108@5:611,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C05 C19 C2A C59 C5D C09	9@0:800,0,0,0 27@1:731,0,0,0 43@2:711,0,0,0 81@3:731,0,0,0 108@4:611,0,0,0 13@5:798,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C1C C6E C2E C62	30@0:731,0,0,0 97@1:803,0,0,0 47@2:1058,0,0,0 85@2:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C47 C36 C23 C39	70@0:0,0,0,0 55@1:550,0,0,0 37@2:826,0,0,0 58@3:1033,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C7F C7D 200C C36 C0B	107@0:742,0,0,0 105@1:598,0,0,0 3@2:0,0,0,0 55@3:550,0,0,0 15@4:1442,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C3C C09 C35 C5D C22 C34	109@0:0,0,0,0 13@1:798,0,0,0 54@2:711,0,0,0 108@3:611,0,0,0 36@4:740,0,0,0 53@5:812,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C7A C27 C26 C35 C00 C19	102@0:489,0,0,0 41@1:706,0,0,0 40@2:706,0,0,0 54@3:711,0,0,0 4@3:0,0,0,0 27@5:731,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C62 C3D 20	85@0:0,0,0,0 59@1:590,0,0,0 3@2:283,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C26 C44	40@0:679,0,0,0 66@0:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	25CC C01 C02 C6B C00	777@0:578,0,0,0 5@0:298,0,0,0 6@0:507,0,0,0 94@3:711,0,0,0 4@3:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C77 C43 C19 C10 C42 C39	99@0:1044,0,0,0 65@0:0,0,0,0 27@2:731,0,0,0 19@3:727,0,0,0 64@3:0,0,0,0 58@5:1033,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C34 C36 C59 C1D 200D C31 C44	53@0:812,0,0,0 55@1:550,0,0,0 81@2:731,0,0,0 31@3:1286,0,0,0 3@3:0,0,0,0 50@5:822,0,0,0 66@5:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C05 C2B C6C C09	9@0:800,0,0,0 44@1:711,0,0,0 95@2:698,0,0,0 13@3:798,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C0F C3F C56	18@0:711,0,0,0 61@0:0,0,0,0 78@0:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C6D C3F	96@0:573,0,0,0 61@0:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C5D C39 C03	108@0:611,0,0,0 58@1:1043,0,0,0 7@1:296,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	25CC C6F C61 C2C C16 C30 C19	777@0:578,0,0,0 98@1:698,0,0,0 84@2:1227,0,0,0 45@3:750,0,0,0 24@4:755,0,0,0 49@5:593,0,0,0 27@6:731,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C34 C09 C3C C35 C3E	53@0:812,0,0,0 13@1:798,0,0,0 109@1:0,0,0,0 54@3:711,0,0,0 60@3:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	25CC C41 C6A C09	777@0:578,0,0,0 63@0:0,0,0,0 93@2:686,0,0,0 13@3:798,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C7C C36 C7D C7B	104@0:610,0,0,0 55@1:550,0,0,0 105@2:598,0,0,0 103@3:693,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	20 C3D C06 20 C38 20 C42	3@0:283,0,0,0 59@1:590,0,0,0 10@2:798,0,0,0 3@3:283,0,0,0 57@4:702,0,0,0 3@5:283,0,0,0 64@5:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C23 20 C1D C78 C10	37@0:826,0,0,0 3@1:283,0,0,0 31@2:1286,0,0,0 100@3:622,0,0,0 19@4:727,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C37 C0C C79 C4D C28 C02	56@0:713,0,0,0 16@1:882,0,0,0 101@2:273,0,0,0 76@2:0,0,0,0 42@4:702,0,0,0 6@4:507,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C22 C2F C31 C18 C22 C2F	36@0:740,0,0,0 48@1:1286,0,0,0 50@2:822,0,0,0 26@3:1058,0,0,0 36@4:740,0,0,0 48@5:1286,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C2D 200C	46@0:750,0,0,0 3@1:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C1A C78 C39 200C C22 C6F C58	28@0:760,0,0,0 100@1:622,0,0,0 58@2:1033,0,0,0 3@3:0,0,0,0 36@4:740,0,0,0 98@5:698,0,0,0 80@6:760,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C6D C25	96@0:573,0,0,0 39@1:706,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C2F C61 20 C28	48@0:1286,0,0,0 84@1:1227,0,0,0 3@2:283,0,0,0 42@3:702,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C55 C12 C0E 200D C5A C78	77@0:0,0,0,0 20@1:731,0,0,0 17@2:711,0,0,0 3@2:0,0,0,0 82@4:716,0,0,0 100@5:622,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C6B C37 C24 C13 C1C C42	94@0:711,0,0,0 56@1:713,0,0,0 38@2:778,0,0,0 21@3:731,0,0,0 30@4:731,0,0,0 64@4:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C59 C56 C43 C09	81@0:731,0,0,0 78@0:0,0,0,0 65@0:0,0,0,0 13@3:798,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C30 C46 200D C05 C39	49@0:593,0,0,0 69@0:0,0,0,0 3@0:0,0,0,0 9@3:800,0,0,0 58@4:1033,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C14 200D C32 C60 C47	22@0:731,0,0,0 3@0:0,0,0,0 51@2:709,0,0,0 83@3:1764,0,0,0 70@3:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C2D 25CC C67 C42 C28 C7D C16	46@0:750,0,0,0 777@1:578,0,0,0 90@2:665,0,0,0 64@2:0,0,0,0 42@4:702,0,0,0 105@5:598,0,0,0 24@6:755,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C69 C5A C37 C7B C2A C43 C16	92@0:546,0,0,0 82@1:716,0,0,0 56@2:713,0,0,0 103@3:693,0,0,0 43@4:672,0,0,0 65@4:0,0,0,0 24@6:755,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C31 C6F C47 200D	50@0:822,0,0,0 98@1:698,0,0,0 70@1:0,0,0,0 3@1:0,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C59 C59 C24 C7D	81@0:731,0,0,0 81@1:731,0,0,0 38@2:778,0,0,0 105@3:598,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C34 C1D 200C C7E	53@0:812,0,0,0 31@1:1286,0,0,0 3@2:0,0,0,0 106@3:598,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C22 C69 C09	36@0:740,0,0,0 92@1:546,0,0,0 13@2:798,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C46 C3F C3F C1C C5D C18	69@0:0,0,0,0 61@0:0,0,0,0 61@0:0,0,0,0 30@3:731,0,0,0 108@4:611,0,0,0 26@5:1058,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C66 C02 C40 C21 C68 C5A C1A	89@0:675,0,0,0 6@0:507,0,0,0 62@0:0,0,0,0 35@3:740,0,0,0 91@4:773,0,0,0 82@5:716,0,0,0 28@6:760,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C0A 200C C06 C00 C34	14@0:1095,0,0,0 3@1:0,0,0,0 10@2:798,0,0,0 4@2:0,0,0,0 53@4:812,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C21 C58 C1C C07 C63 C68	35@0:740,0,0,0 80@1:760,0,0,0 30@2:731,0,0,0 11@3:689,0,0,0 86@3:0,0,0,0 91@5:773,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C41 C7B	63@0:0,0,0,0 103@1:693,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C1B C6F C7B C46 C25	29@0:760,0,0,0 98@1:698,0,0,0 103@2:693,0,0,0 69@2:0,0,0,0 39@4:706,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C18 C23	26@0:1058,0,0,0 37@1:826,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C40 C38 C2E C58	62@0:0,0,0,0 57@1:702,0,0,0 47@2:1058,0,0,0 80@3:760,0,0,0
+noto-NotoSansTelugu-Regular.ttf	tel2>tel1	ltr	Telu	C33 C16 C46 C37	52@0:645,0,0,0 24@1:755,0,0,0 69@1:0,0,0,0 56@3:713,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B89 20	10@0:1067,0,0,0 3@1:260,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BAA BF8 B93 BB6 BCB B83 B9F	28@0:778,0,0,0 73@1:1965,0,0,0 16@2:985,0,0,0 37@3:1172,0,0,0 50@3:1510,0,0,0 5@5:896,0,0,0 23@6:693,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BB0 B8F BE8 B89 BC1 BEE	31@0:609,0,0,0 13@1:801,0,0,0 57@2:1067,0,0,0 10@3:1067,0,0,0 44@3:0,0,0,0 63@5:1121,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BE7 200C BAF B8E B95 BEF BF0	56@0:825,0,0,0 3@1:0,0,0,0 30@2:963,0,0,0 12@3:756,0,0,0 18@4:825,0,0,0 64@5:1155,0,0,0 65@6:875,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF6 BEB BBF B88 BED B99	71@0:1027,0,0,0 60@1:1051,0,0,0 42@1:0,0,0,0 9@3:707,0,0,0 62@4:801,0,0,0 19@5:1044,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B95 BF1	18@0:825,0,0,0 66@1:887,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BEF BAF	64@0:1155,0,0,0 30@1:963,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B95 200D BF2 BCD BB1 BA9 BB8	18@0:825,0,0,0 3@0:0,0,0,0 67@2:965,0,0,0 52@2:0,0,0,0 32@4:869,0,0,0 27@5:1203,0,0,0 39@6:1285,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BA8 BF2	26@0:789,0,0,0 67@1:965,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF6 BE8 BF8 BE8	71@0:1027,0,0,0 57@1:1067,0,0,0 73@2:1965,0,0,0 57@3:1067,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BE6 B9A BBE B95	55@0:650,0,0,0 20@1:723,0,0,0 41@1:0,0,0,0 18@3:825,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B85 B9A BF7 BE9 B99 B8F	6@0:1121,0,0,0 20@1:723,0,0,0 72@2:1328,0,0,0 58@3:985,0,0,0 19@4:1044,0,0,0 13@5:801,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B9C BA8 BEB BC8 BCD	21@0:1022,0,0,0 26@1:789,0,0,0 60@2:1051,0,0,0 48@2:1160,0,0,0 52@2:0,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B88 200C BF4 B8F BCB B9F BB9	9@0:707,0,0,0 3@1:0,0,0,0 69@2:1268,0,0,0 13@3:801,0,0,0 50@3:1510,0,0,0 23@5:693,0,0,0 40@6:1619,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BBF BB7 BBE 25CC BAF B8A BE9	42@0:0,0,0,0 38@1:1345,0,0,0 41@1:0,0,0,0 243@3:562,0,0,0 30@4:963,0,0,0 11@5:1540,0,0,0 58@6:985,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BBE BF6 200C B9A BCB	41@0:0,0,0,0 71@1:1027,0,0,0 3@2:0,0,0,0 20@3:723,0,0,0 50@3:1510,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BBE BF7 BB8 BF7 BF2 B86	41@0:0,0,0,0 72@1:1328,0,0,0 39@2:1285,0,0,0 72@3:1328,0,0,0 67@4:965,0,0,0 7@5:1313,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	25CC B99 BAA B85 BCD BCB BE9	243@0:562,0,0,0 19@1:1044,0,0,0 28@2:778,0,0,0 6@3:1121,0,0,0 52@3:0,0,0,0 50@3:1510,0,0,0 58@6:985,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	200D BF9 BA4 200D BCB	3@0:0,0,0,0 74@1:1050,0,0,0 25@2:825,0,0,0 3@2:0,0,0,0 50@2:1510,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BB4 BD0 B93	35@0:858,0,0,0 53@1:1141,0,0,0 16@2:985,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BC7 BC1 B8E B89 BD0 BD7 BF7	47@0:720,0,0,0 44@0:0,0,0,0 12@2:801,0,0,0 10@3:1067,0,0,0 53@4:1141,0,0,0 54@4:0,0,0,0 72@6:1328,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BB1 200D B93 B8F B85 200D 200C	32@0:869,0,0,0 3@0:0,0,0,0 16@2:985,0,0,0 13@3:705,0,0,0 6@4:1121,0,0,0 3@4:0,0,0,0 3@6:0,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B9A BCA BA3 BCA	20@0:723,0,0,0 49@0:1707,0,0,0 24@2:1648,0,0,0 49@2:1707,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	25CC BB7 B92 200C B99	243@0:562,0,0,0 38@1:1345,0,0,0 15@2:985,0,0,0 3@3:0,0,0,0 19@4:1044,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B9F BF2 BF8 BF2 B94 B89	23@0:693,0,0,0 67@1:965,0,0,0 73@2:1965,0,0,0 67@3:965,0,0,0 17@4:2051,0,0,0 10@5:1067,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BEF B93 BF2 B92	64@0:1155,0,0,0 16@1:985,0,0,0 67@2:965,0,0,0 15@3:985,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	200C BF7	3@0:0,0,0,0 72@1:1328,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BE7 B89 BE6 BC2	56@0:825,0,0,0 10@1:1067,0,0,0 55@2:650,0,0,0 45@2:0,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B92 BED BF3	15@0:985,0,0,0 62@1:801,0,0,0 68@2:985,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF0 BB9	65@0:875,0,0,0 40@1:1619,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B92 25CC BB6 BE9 B82	15@0:985,0,0,0 243@1:562,0,0,0 37@2:1172,0,0,0 58@3:985,0,0,0 4@3:0,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF3 B9A BB9 BCD BCA	68@0:985,0,0,0 20@1:723,0,0,0 40@2:1619,0,0,0 52@2:0,0,0,0 49@2:1707,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BD7 B88 BB9	54@0:0,0,0,0 9@1:707,0,0,0 40@2:1619,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF5 BB4 BC2	70@0:2223,0,0,0 35@1:858,0,0,0 45@1:0,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BA8 B94 BF8 BB2	26@0:789,0,0,0 17@1:2051,0,0,0 73@2:1965,0,0,0 33@3:1013,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BB8 BAE	39@0:1285,0,0,0 29@1:858,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	25CC BCC B9F BC8 B85	243@0:562,0,0,0 51@0:2150,0,0,0 23@2:693,0,0,0 48@2:1131,0,0,0 6@4:1121,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	B9F BE9 BB4	23@0:693,0,0,0 58@1:985,0,0,0 35@2:858,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF8 BF6 B9A BED 200C B88	73@0:1965,0,0,0 71@1:1027,0,0,0 20@2:723,0,0,0 62@3:801,0,0,0 3@4:0,0,0,0 9@5:707,0,0,0
+noto-NotoSansTamil-Regular.ttf	tml2>tml1	ltr	Taml	BF3 20 BB4 B8F BF0	68@0:985,0,0,0 3@1:260,0,0,0 35@2:858,0,0,0 13@3:801,0,0,0 65@4:875,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A1A A41	22@0:657,0,0,0 54@0:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A24 A4B A67 A2F A6C A5E A6D	32@0:542,0,0,0 58@0:0,0,0,0 68@2:551,0,0,0 42@3:695,0,0,0 73@4:551,0,0,0 66@5:579,0,0,0 74@6:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	25CC A32 A68 A2C 200D A69	278@0:566,0,0,0 44@1:674,0,0,0 69@2:551,0,0,0 39@3:608,0,0,0 3@3:0,0,0,0 70@5:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A08 A2E A17	10@0:816,0,0,0 41@1:596,0,0,0 19@2:750,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	25CC A2E A30	278@0:566,0,0,0 41@1:596,0,0,0 43@2:579,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A59 A73 A25 A1B 20 200C	62@0:598,0,0,0 80@1:662,0,0,0 33@2:598,0,0,0 23@3:634,0,0,0 3@4:260,0,0,0 3@5:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A70 A4C	278@0:566,0,0,0 77@0:0,0,-154,0 278@0:566,0,0,0 59@0:0,0,-154,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A67 A5A A3C A20	68@0:551,0,0,0 63@1:750,0,0,0 50@1:0,0,0,0 28@3:660,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A14 A38 A2F A23 A2A	16@0:742,0,0,0 48@1:596,0,0,0 42@2:695,0,0,0 31@3:622,0,0,0 37@4:593,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A42 A73 A6A	278@0:566,0,0,0 55@0:0,0,22,0 80@1:662,0,0,0 71@2:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	200D A16 20 200C A40 A75 A42	3@0:0,0,0,0 18@1:598,0,0,0 3@2:260,0,0,0 278@3:566,0,0,0 3@3:0,0,0,0 53@3:259,0,0,0 278@3:566,0,0,0 129@3:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A5B A0F A6D	64@0:626,0,0,0 13@1:557,0,0,0 74@2:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A28 A18	36@0:648,0,0,0 20@1:757,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A0F A69 A6A A0A	13@0:557,0,0,0 70@1:551,0,0,0 71@2:551,0,0,0 12@3:662,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A19 A09 A01 200C A3C	21@0:579,0,0,0 11@1:662,0,0,0 3@1:0,0,0,0 4@1:0,0,0,0 278@3:566,0,0,0 50@3:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A6B A22 A73 A36 200D	72@0:551,0,0,0 30@1:646,0,0,0 80@2:662,0,0,0 47@3:603,0,0,0 3@3:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A48 A25	278@0:566,0,0,0 57@0:0,0,-154,0 33@1:598,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A1F A14 A16 A4C	27@0:575,0,0,0 16@1:742,0,0,0 18@2:598,0,0,0 59@2:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A0F A1E 200C A1C A5A A33 A28	13@0:557,0,0,0 26@1:567,0,0,0 3@2:0,0,0,0 24@3:612,0,0,0 63@4:750,0,0,0 45@5:674,0,0,0 36@6:648,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A48 A4B	278@0:566,0,0,0 57@0:0,0,-154,0 58@0:0,0,-154,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A5A A24 A30	63@0:750,0,0,0 32@1:542,0,0,0 43@2:579,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A2B A0A A24 A33 A71 A2D	38@0:579,0,0,0 12@1:662,0,0,0 32@2:542,0,0,0 45@3:674,0,0,0 78@3:0,0,0,0 40@5:577,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	20 A40 A35 A0A A3F A26 A51	3@0:260,0,0,0 278@0:566,0,0,0 53@0:259,0,0,0 46@2:567,0,0,0 52@3:259,0,0,0 12@3:662,0,0,0 34@5:617,0,0,0 61@5:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A40 A39	278@0:566,0,0,0 53@0:259,0,0,0 49@1:576,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A39 25CC	49@0:576,0,0,0 278@1:566,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A26 A36 A03 A20	34@0:617,0,0,0 47@1:603,0,0,0 6@1:405,0,0,0 28@3:660,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A1C A23 A74 A6B A25 20	24@0:612,0,0,0 31@1:622,0,0,0 81@2:1484,0,0,0 72@3:551,0,0,0 33@4:598,0,0,0 3@5:260,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A2B 20	38@0:579,0,0,0 3@1:260,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A42 A27 A30 A59 A23 A05	278@0:566,0,0,0 55@0:0,0,22,0 35@1:593,0,0,0 43@2:579,0,0,0 62@3:598,0,0,0 31@4:622,0,0,0 7@5:742,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A51 A1A A2C	278@0:566,0,0,0 61@0:0,0,-18,0 22@1:657,0,0,0 39@2:608,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A6D A07 A0A A1C A74	74@0:551,0,0,0 9@1:816,0,0,0 12@2:662,0,0,0 24@3:612,0,0,0 81@4:1484,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A1F A6D A19 A01 A69 A6E	27@0:575,0,0,0 74@1:551,0,0,0 21@2:579,0,0,0 4@2:0,0,0,0 70@4:551,0,0,0 75@5:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A68 A02 A6C A4C A4D	69@0:551,0,0,0 5@0:0,0,0,0 73@2:551,0,0,0 59@2:0,0,0,0 60@2:0,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A2C 200C A36	39@0:608,0,0,0 3@1:0,0,0,0 47@2:603,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	20 A6C A22	3@0:260,0,0,0 73@1:551,0,0,0 30@2:646,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A2B A24 A10 A19 A73 A69	38@0:579,0,0,0 32@1:542,0,0,0 14@2:742,0,0,0 21@3:579,0,0,0 80@4:662,0,0,0 70@5:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	25CC A70 A5E 200D A10	278@0:566,0,0,0 77@0:0,0,-154,0 66@2:579,0,0,0 3@2:0,0,0,0 14@4:742,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	20 A6C	3@0:260,0,0,0 73@1:551,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A36 A40 A22	47@0:603,0,0,0 53@0:259,0,0,0 30@2:646,0,0,0
+noto-NotoSansGurmukhi-Regular.ttf	-	ltr	Guru	A76 A3E 25CC	83@0:280,0,0,0 278@0:566,0,0,0 51@0:235,0,0,0 278@2:566,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	200C 25CC AC8 200C AFC AFB AFB	3@0:0,0,0,0 736@1:510,0,0,0 66@1:0,0,-4,0 3@3:0,0,0,0 736@3:510,0,0,0 91@3:0,0,20,0 736@3:510,0,0,0 90@3:0,0,0,0 90@3:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AE6 25CC 25CC AC3 AA4 AB0 AC3	76@0:551,0,0,0 736@1:510,0,0,0 736@2:510,0,0,0 62@2:0,0,-1,-2 36@4:572,0,0,0 47@5:445,0,0,0 62@5:0,0,-7,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A83 AE3 A90 AB8 ABE AF9 AB5	736@0:510,0,0,0 6@0:248,0,0,0 736@0:510,0,0,0 75@0:0,0,0,0 17@2:883,0,0,0 53@3:711,0,0,0 57@3:265,0,0,0 88@5:822,0,0,0 50@6:577,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A9F AC3 AAB	31@0:451,0,0,0 62@0:0,0,-9,0 42@2:511,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AD0 AFD AC4 AFB ABF AE7 AC8	71@0:890,0,0,0 421@0:265,0,0,0 736@0:510,0,0,0 753@0:0,0,0,0 63@0:0,0,-1,-2 77@5:551,0,0,0 66@5:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AA1 A89 AAC AA3 A8D	33@0:481,0,0,0 11@1:625,0,0,0 43@2:734,0,0,0 35@3:821,0,0,0 15@4:883,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A81 ABD A93	736@0:510,0,0,0 4@0:0,0,-4,0 56@1:471,0,0,0 19@2:1148,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AB3 AA3 A93 AC2 25CC 200C	49@0:750,0,0,0 35@1:821,0,0,0 19@2:1148,0,0,0 61@2:0,0,-552,0 736@4:510,0,0,0 3@5:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AC0 AB0 AE8 AA0 AF1	736@0:510,0,0,0 59@0:265,0,0,0 47@1:445,0,0,0 78@2:551,0,0,0 32@3:517,0,0,0 87@4:819,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	20 ABD AAC AC9 AC2	3@0:299,0,0,0 56@1:471,0,0,0 43@2:734,0,0,0 67@2:265,0,0,0 61@2:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A91 AE8	18@0:1148,0,0,0 78@1:551,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A8D AA1	15@0:883,0,0,0 33@1:481,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A86 200C AD0 AC0 200D	8@0:1148,0,0,0 3@1:0,0,0,0 71@2:890,0,0,0 736@2:510,0,0,0 59@2:265,0,0,0 3@2:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A96 AA0 ABC	22@0:746,0,0,0 106@1:517,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A8A AB8 AB6	12@0:888,0,0,0 53@1:711,0,0,0 51@2:677,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AC8 AB7 AA1 AA6 AE1 25CC A89	736@0:510,0,0,0 66@0:0,0,-4,0 52@1:578,0,0,0 33@2:481,0,0,0 38@3:467,0,0,0 73@4:697,0,0,0 736@5:510,0,0,0 11@6:625,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	ACB A97 AED A97 AAA A88 ACB	736@0:510,0,0,0 68@0:265,0,0,0 23@1:654,0,0,0 83@2:551,0,0,0 23@3:654,0,0,0 41@4:568,0,0,0 10@5:634,0,0,0 68@5:265,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AAE AE6 AB3 AA0 A8B A89 AE8	45@0:594,0,0,0 76@1:551,0,0,0 49@2:750,0,0,0 32@3:517,0,0,0 13@4:831,0,0,0 11@5:625,0,0,0 78@6:551,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AF1 AC7 AE6 200C AC0	87@0:819,0,0,0 736@0:510,0,0,0 65@0:0,0,-4,0 76@2:551,0,0,0 3@3:0,0,0,0 59@3:265,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A88 25CC 200C	10@0:634,0,0,0 736@1:510,0,0,0 3@2:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AA3 25CC AFD 200C 200D AC4	35@0:821,0,0,0 736@1:510,0,0,0 92@1:0,0,0,0 3@3:0,0,0,0 3@3:0,0,0,0 63@3:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A96 AEC AA1	22@0:746,0,0,0 82@1:551,0,0,0 33@2:481,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AFB AFB 200C A8D	736@0:510,0,0,0 90@0:0,0,0,0 90@0:0,0,0,0 3@2:0,0,0,0 15@3:883,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AAD AAA AFC A93 AC9	44@0:809,0,0,0 41@1:568,0,0,0 91@1:0,0,0,0 19@3:1148,0,0,0 67@3:265,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A94 AE6 ABE AB6 AB5	20@0:1148,0,0,0 76@1:551,0,0,0 57@1:265,0,0,0 51@3:677,0,0,0 50@4:577,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	25CC AD0 A81 AE1 AED AAC 25CC	736@0:510,0,0,0 71@1:890,0,0,0 736@1:510,0,0,0 4@1:0,0,-4,0 73@3:697,0,0,0 83@4:551,0,0,0 43@5:734,0,0,0 736@6:510,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AED AA3	83@0:551,0,0,0 35@1:821,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AA1 AEC AC2	33@0:481,0,0,0 82@1:551,0,0,0 61@1:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AC9 A88 A91 AED AEB	736@0:510,0,0,0 67@0:265,0,0,0 10@1:634,0,0,0 18@2:1148,0,0,0 83@3:551,0,0,0 81@4:551,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AC7 AC5 200C AB9 AA5 AC3	736@0:510,0,0,0 65@0:0,0,-4,0 64@0:0,0,-4,0 3@2:0,0,0,0 54@3:633,0,0,0 486@4:625,0,0,0 62@4:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AC3 AE0 AFF AA4	736@0:510,0,0,0 62@0:0,0,-1,-2 72@1:895,0,0,0 94@1:0,0,-294,0 36@3:572,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A9E A85 200C A96	30@0:692,0,0,0 7@1:883,0,0,0 3@2:0,0,0,0 22@3:746,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A94 AEC AE1 A83 A9F A8C AC1	20@0:1148,0,0,0 82@1:551,0,0,0 73@2:697,0,0,0 6@2:248,0,0,0 31@4:451,0,0,0 14@5:697,0,0,0 60@5:0,0,-213,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A8B AFB AC4	13@0:831,0,0,0 90@0:0,0,0,0 63@0:0,0,-200,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	A85 AC2 AEA AAB	7@0:883,0,0,0 61@0:0,0,-287,0 80@2:551,0,0,0 42@3:511,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AF0 AA0 AA4 AE0	86@0:383,0,0,0 32@1:517,0,0,0 36@2:572,0,0,0 72@3:895,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AD0 AE8 A86 ABF AC5 AE2	71@0:890,0,0,0 78@1:551,0,0,0 421@2:265,0,0,0 8@2:1148,0,0,0 64@2:0,0,0,0 74@2:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	200C AA3 ABE AB2 AC1 AFC	3@0:0,0,0,0 35@1:821,0,0,0 57@1:265,0,0,0 494@3:651,0,0,0 60@3:0,0,0,0 91@3:0,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	25CC ACB	736@0:510,0,0,0 68@0:265,0,0,0
+noto-NotoSansGujarati-Regular.ttf	-	ltr	Gujr	AA3 AA6 AE7	35@0:821,0,0,0 38@1:467,0,0,0 77@2:551,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B03 B66 B1A B0B B1F B61	105@0:800,0,0,0 7@0:451,0,0,0 86@1:563,0,0,0 25@2:698,0,0,0 14@3:809,0,0,0 30@4:701,0,0,0 56@5:590,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B5F B41 B2F B6C B62	78@0:848,0,0,0 63@0:0,0,-856,0 45@2:785,0,0,0 92@3:563,0,0,0 67@3:0,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B3E B17 B1E 20 B57	105@0:800,0,0,0 59@0:201,0,0,0 22@1:741,0,0,0 29@2:738,0,0,0 3@3:258,0,0,0 105@3:800,0,0,0 76@3:201,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B3D B1C B40 B0C B6B B3C	58@0:405,0,0,0 27@1:752,0,0,0 62@1:313,0,0,0 15@3:594,0,0,0 91@4:563,0,0,0 57@4:0,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B32 B57 25CC B40 B74 B67 B16	47@0:833,0,0,0 76@0:201,0,0,0 105@2:800,0,0,0 62@2:313,0,0,0 98@4:674,0,0,0 87@5:563,0,0,0 21@6:742,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B68 B1B 200C 200C B01 B25 B2E	88@0:569,0,0,0 26@1:717,0,0,0 3@2:0,0,0,0 105@3:800,0,0,0 3@3:0,0,0,0 5@3:0,0,-475,0 36@5:690,0,0,0 44@6:741,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B05 B25 B02 B6B 25CC B28 B73	8@0:694,0,0,0 36@1:690,0,0,0 6@1:304,0,0,0 91@3:563,0,0,0 105@4:800,0,0,0 39@5:712,0,0,0 97@6:478,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B4C B1E	69@0:534,0,0,0 105@0:800,0,0,0 76@0:201,0,0,0 29@1:738,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B69 B42 B16 200C B0F B24	89@0:761,0,0,0 64@0:0,0,0,0 21@2:742,0,0,0 3@3:0,0,0,0 16@4:689,0,0,0 35@5:734,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B6E 200C 25CC B5D B40	94@0:563,0,0,0 3@1:0,0,0,0 105@2:800,0,0,0 81@3:734,0,0,0 62@3:313,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B75 B6D B0F B33 B2D B38 B68	99@0:474,0,0,0 93@1:563,0,0,0 16@2:689,0,0,0 48@3:776,0,0,0 43@4:833,0,0,0 52@5:695,0,0,0 88@6:569,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B36 B67 B74	50@0:741,0,0,0 87@1:563,0,0,0 98@2:674,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B36 B68 B2A B0F B68 B02	50@0:741,0,0,0 88@1:569,0,0,0 40@2:741,0,0,0 16@3:689,0,0,0 88@4:569,0,0,0 6@4:304,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B48 25CC B25 B6F 20 20	69@0:534,0,0,0 105@0:800,0,0,0 73@0:0,0,-603,0 105@1:800,0,0,0 36@2:690,0,0,0 95@3:563,0,0,0 3@4:258,0,0,0 3@5:258,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B72 B07 B6D B32 B0A	96@0:218,0,0,0 10@1:796,0,0,0 93@2:563,0,0,0 47@3:833,0,0,0 13@4:849,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B01 B1F	105@0:800,0,0,0 5@0:0,0,-475,0 30@1:701,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B43 B16 B13 B40 B35 B5D	105@0:800,0,0,0 65@0:0,0,-564,73 21@1:742,0,0,0 18@2:700,0,0,0 62@2:313,0,0,0 49@4:718,0,0,0 81@5:734,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B35 B73 B06 B39 B48 B0F B72	49@0:718,0,0,0 97@1:478,0,0,0 9@2:894,0,0,0 69@3:534,0,0,0 53@3:703,0,0,0 75@3:0,0,-651,0 16@5:689,0,0,0 96@6:218,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B1B B32 B25 B06 B1C	26@0:717,0,0,0 47@1:833,0,0,0 36@2:690,0,0,0 9@3:894,0,0,0 27@4:752,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B3F B76 B2F B61 B6D	105@0:800,0,0,0 60@0:0,0,-683,1 100@1:549,0,0,0 45@2:785,0,0,0 56@3:590,0,0,0 93@4:563,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B5C B1C B32 B24 B41 200C B24	80@0:734,0,0,0 27@1:752,0,0,0 47@2:833,0,0,0 35@3:734,0,0,0 63@3:0,0,-787,0 3@5:0,0,0,0 35@6:734,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	200D 200D B1F B4C B18 B1C	3@0:0,0,0,0 3@0:0,0,0,0 69@2:534,0,0,0 30@2:701,0,0,0 76@2:201,0,0,0 23@4:741,0,0,0 27@5:752,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B30 B08 B62 25CC B3D	46@0:744,0,0,0 11@1:796,0,0,0 67@1:0,0,0,0 105@3:800,0,0,0 58@4:405,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B4C 20 B62 B43 B75 B4D 200C	69@0:534,0,0,0 105@0:800,0,0,0 76@0:201,0,0,0 3@1:258,0,0,0 105@1:800,0,0,0 67@1:0,0,-538,52 65@1:0,0,-564,73 99@4:474,0,0,0 105@4:800,0,0,0 77@4:0,0,-231,50 3@6:0,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	25CC B47 B60 B06 B42 B55	69@0:534,0,0,0 105@0:800,0,0,0 55@2:810,0,0,0 9@3:894,0,0,0 64@3:0,0,-818,-3 565@3:0,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B21 B55 B02 B72 25CC B44 B3D	32@0:734,0,0,0 565@0:0,0,-370,-69 6@0:304,0,0,0 96@3:218,0,0,0 105@4:800,0,0,0 66@4:0,0,-541,64 58@6:405,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B1B B23 B14	26@0:717,0,0,0 34@1:741,0,0,0 19@2:908,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B0B B18 B0A B41 B05	14@0:809,0,0,0 23@1:741,0,0,0 13@2:849,0,0,0 63@2:0,0,0,0 8@4:694,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B17 B67 B17 B1D B26 B32	22@0:741,0,0,0 87@1:563,0,0,0 22@2:741,0,0,0 28@3:698,0,0,0 37@4:752,0,0,0 47@5:833,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B33 25CC 25CC	48@0:776,0,0,0 105@1:800,0,0,0 105@2:800,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B2E B06 B01	44@0:741,0,0,0 9@1:894,0,0,0 5@1:0,0,-500,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B1E B55	29@0:738,0,0,0 565@0:0,0,-370,-69
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	25CC B73 B33 B27 B77 B73	105@0:800,0,0,0 97@1:478,0,0,0 48@2:776,0,0,0 38@3:691,0,0,0 101@4:650,0,0,0 97@5:478,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	200C B23 B15 B0F B17	3@0:0,0,0,0 34@1:741,0,0,0 20@2:752,0,0,0 16@3:689,0,0,0 22@4:741,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B6D B27 B74 B42 B0B 25CC B23	93@0:563,0,0,0 38@1:691,0,0,0 98@2:674,0,0,0 105@2:800,0,0,0 64@2:0,0,-589,50 14@4:809,0,0,0 105@5:800,0,0,0 34@6:741,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	25CC 200D B1A B37	105@0:800,0,0,0 3@0:0,0,0,0 25@2:698,0,0,0 51@3:741,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B60 20 B36 B08 B4B B6F B69	55@0:810,0,0,0 3@1:258,0,0,0 50@2:741,0,0,0 69@3:534,0,0,0 11@3:796,0,0,0 59@3:201,0,0,0 95@5:563,0,0,0 89@6:761,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B63 B43 B55 B33 B37 B37	105@0:800,0,0,0 68@0:0,0,-572,52 65@0:0,0,-564,73 565@0:0,0,-383,-68 48@3:776,0,0,0 51@4:741,0,0,0 51@5:741,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B37 B10 B39	51@0:741,0,0,0 17@1:889,0,0,0 53@2:703,0,0,0
+noto-NotoSansOriya-Regular.ttf	-	ltr	Orya	B2E 200D B23 B6F B1A	44@0:741,0,0,0 3@0:0,0,0,0 34@2:741,0,0,0 95@3:563,0,0,0 25@4:698,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DE9 200C 200D D87 D94 DD4	262@0:1503,0,0,0 3@1:0,0,0,0 3@1:0,0,0,0 7@3:1017,0,0,0 20@4:888,0,0,0 105@4:0,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DBA DB3 D85 DA3 D92 D83 D8A	54@0:877,0,0,0 47@1:737,0,0,0 5@2:720,0,0,0 32@3:1483,0,0,0 18@4:860,0,0,0 65@4:318,0,0,0 10@6:734,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DBD D88 25CC D88 DA6 20	56@0:852,0,0,0 8@1:1022,0,0,0 318@2:622,0,0,0 8@3:1022,0,0,0 35@4:953,0,0,0 3@5:390,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DD1 DAC D9D DA8 DBD	318@0:622,0,0,0 84@0:313,0,0,0 41@1:1027,0,0,0 26@2:898,0,0,0 37@3:853,0,0,0 56@4:852,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DF4 D92 25CC D8E	123@0:1806,0,0,0 18@1:860,0,0,0 318@2:622,0,0,0 14@3:1705,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DF2 DEE	318@0:622,0,0,0 121@0:890,0,0,0 267@1:702,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D8F DD3	15@0:1116,0,0,0 95@0:0,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D8E 20 200D	14@0:1705,0,0,0 3@1:390,0,0,0 3@1:0,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DE9 DF4 DC6 DB3 DDB DB7 D95	262@0:1503,0,0,0 123@1:1806,0,0,0 63@2:840,0,0,0 116@3:1262,0,0,0 47@3:737,0,0,0 51@5:974,0,0,0 21@6:888,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DAD D8B DBD DD8 DEE DF4	42@0:938,0,0,0 11@1:697,0,0,0 56@2:852,0,0,0 113@2:445,0,0,0 267@4:702,0,0,0 123@5:1806,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D90 D8B DD0 200D 20 D96	16@0:1602,0,0,0 11@1:697,0,0,0 83@1:309,0,0,0 3@1:0,0,0,0 3@4:390,0,0,0 22@5:1405,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	20 D91	3@0:390,0,0,0 17@1:815,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D8F 20 DA6 DEA	15@0:1116,0,0,0 3@1:390,0,0,0 35@2:953,0,0,0 263@3:790,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DB1 DC3 DA2 DBB DE9 DED	46@0:967,0,0,0 60@1:898,0,0,0 31@2:810,0,0,0 55@3:690,0,0,0 262@4:1503,0,0,0 266@5:398,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D8D DDB DB1 200D DED DC5	116@0:1262,0,0,0 13@0:1261,0,0,0 46@2:967,0,0,0 3@2:0,0,0,0 266@4:398,0,0,0 62@5:784,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA1 DC6 DED D93 200D DD8 D81	30@0:830,0,0,0 63@1:840,0,0,0 266@2:398,0,0,0 19@3:1436,0,0,0 3@3:0,0,0,0 113@3:445,0,0,0 136@3:0,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA5 DA8 DED	34@0:1177,0,0,0 37@1:853,0,0,0 266@2:398,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	20 DDE DD4 DCF DEB	114@0:631,0,0,0 3@0:390,0,0,0 120@0:523,0,0,0 318@0:622,0,0,0 105@0:0,0,-744,51 82@0:338,0,0,0 264@4:577,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DEC DEA DAE D8B 200D 25CC DDD	265@0:898,0,0,0 263@1:790,0,0,0 43@2:806,0,0,0 11@3:697,0,0,0 3@3:0,0,0,0 114@5:631,0,0,0 318@5:622,0,0,0 133@5:343,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DB6 DE6 D81 DAA DAC	50@0:887,0,0,0 259@1:325,0,0,0 136@1:0,0,0,0 39@3:862,0,0,0 41@4:1027,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DE7 200D D8E DC5	260@0:835,0,0,0 3@0:0,0,0,0 14@2:1705,0,0,0 62@3:784,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DDF DA8	318@0:622,0,0,0 120@0:523,0,0,0 37@1:853,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D83 200C D93 DB3 DA7	318@0:622,0,0,0 65@0:318,0,0,0 3@1:0,0,0,0 19@2:1436,0,0,0 47@3:737,0,0,0 36@4:838,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DD3 DB7 DD8 DED	318@0:622,0,0,0 95@0:0,0,-584,0 51@1:974,0,0,0 113@1:445,0,0,0 266@3:398,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA4 DB9 DED D8A DE8 DB8	33@0:1352,0,0,0 53@1:874,0,0,0 266@2:398,0,0,0 10@3:734,0,0,0 261@4:1190,0,0,0 52@5:863,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DEC D91 DAE DC5 DDF	265@0:898,0,0,0 17@1:815,0,0,0 43@2:806,0,0,0 62@3:784,0,0,0 120@3:523,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DCF D88 DBB DF2	318@0:622,0,0,0 82@0:338,0,0,0 8@1:1022,0,0,0 55@2:690,0,0,0 121@2:890,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA7 D9E DD4 DAE DDC 20	36@0:838,0,0,0 27@1:864,0,0,0 107@1:0,0,-807,0 114@3:631,0,0,0 43@3:806,0,0,0 82@3:338,0,0,0 3@5:390,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D91 DA4 D90	17@0:815,0,0,0 33@1:1352,0,0,0 16@2:1602,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DF3 D87	318@0:622,0,0,0 122@0:528,0,0,0 7@1:1017,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DAA DAE DDD D9F DF2 DA4 D96	39@0:862,0,0,0 114@1:631,0,0,0 43@1:806,0,0,0 133@1:343,0,0,0 28@3:1044,0,0,0 121@3:890,0,0,0 33@5:1352,0,0,0 22@6:1405,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DF2 DA8 20 DA2 DD8	318@0:622,0,0,0 121@0:890,0,0,0 37@1:853,0,0,0 3@2:390,0,0,0 31@3:810,0,0,0 113@3:445,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DCF DA6	318@0:622,0,0,0 82@0:338,0,0,0 35@1:953,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D8C DAC DD0	12@0:1221,0,0,0 41@1:1027,0,0,0 83@1:309,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DAE D88 DC6 DAF DB3 DA1 DEE	43@0:806,0,0,0 8@1:1022,0,0,0 63@2:840,0,0,0 44@3:592,0,0,0 47@4:737,0,0,0 30@5:830,0,0,0 267@6:702,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DE6 DB7	259@0:325,0,0,0 51@1:974,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	D90 DD8 D86 20 DA0	16@0:1602,0,0,0 113@0:445,0,0,0 6@2:1062,0,0,0 3@3:390,0,0,0 29@4:844,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DD3 DAF	318@0:622,0,0,0 95@0:0,0,-584,0 44@1:592,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA4 DB8 20 DA9 D89 200D	33@0:1352,0,0,0 52@1:863,0,0,0 3@2:390,0,0,0 38@3:871,0,0,0 9@4:763,0,0,0 3@4:0,0,0,0
+noto-NotoSansSinhala-Regular.ttf	-	ltr	Sinh	DA7 D91 DA2 DD9 DB4	36@0:838,0,0,0 17@1:815,0,0,0 114@2:631,0,0,0 31@2:810,0,0,0 48@4:830,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200D 105A	3@0:0,0,0,0 76@1:618,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200C 107C 109F 1035 1006	3@0:0,0,0,0 110@1:1129,0,0,0 145@2:954,0,0,0 388@2:594,0,0,0 376@2:0,0,9,-42 10@4:1127,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	101C 109E	32@0:1126,0,0,0 144@1:336,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	109B 200D 108B	388@0:594,0,0,0 141@0:347,0,0,0 3@0:0,0,0,0 388@0:594,0,0,0 125@0:346,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1063 1065 100F 107E	388@0:594,0,0,0 85@0:661,0,0,0 87@1:667,0,0,0 19@2:1255,0,0,0 112@3:1099,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1007 1091	11@0:684,0,0,0 131@1:646,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1039 1097 200C	388@0:594,0,0,0 380@0:0,0,20,-24 137@1:555,0,0,0 3@2:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1053 1016 25CC	69@0:661,0,0,0 26@1:675,0,0,0 388@2:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	100B 1092	15@0:666,0,0,0 132@1:678,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	108D 1046 1029 108F	388@0:594,0,0,0 127@0:0,0,41,0 56@1:720,0,0,0 45@2:1369,0,0,0 129@2:346,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200C 1002 1060 1060 108F	3@0:0,0,0,0 6@1:668,0,0,0 82@1:0,0,1,0 388@1:594,0,0,0 82@1:0,0,38,0 129@1:346,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1027 1006 109F 1038 1094	43@0:631,0,0,0 10@1:1127,0,0,0 145@2:954,0,0,0 388@2:594,0,0,0 379@2:346,0,0,0 134@4:734,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1077 25CC 1070 1028	105@0:674,0,0,0 388@1:594,0,0,0 98@2:1104,0,0,0 44@3:687,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	100F 1008 1094 1055 1017 1006 103F	19@0:1255,0,0,0 12@1:869,0,0,0 134@2:734,0,0,0 71@3:651,0,0,0 27@4:676,0,0,0 10@5:1127,0,0,0 49@6:1584,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	108E 106D 1094 1038	128@0:673,0,0,0 95@0:423,0,0,0 134@2:734,0,0,0 379@2:346,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1086 104A 1037 1031	388@0:594,0,0,0 120@0:0,0,9,-42 60@1:270,0,0,0 378@1:0,0,0,0 372@1:618,0,0,0 388@1:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	103D 1079	388@0:594,0,0,0 48@0:0,0,28,0 107@1:1126,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1031 1002 103A 102F 1084 101C	372@0:618,0,0,0 388@0:594,0,0,0 6@1:668,0,0,0 381@1:0,0,-30,0 209@1:0,0,-10,0 118@1:0,0,0,0 388@1:594,0,0,0 32@5:1126,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	104F 20 20	65@0:1137,0,0,0 3@1:260,0,0,0 3@2:260,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1042 1040	52@0:675,0,0,0 50@1:652,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1020 1089 107D 101E	36@0:666,0,0,0 123@0:346,0,0,0 111@2:1128,0,0,0 34@3:1127,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	107F 1074 1002 1074 100A	113@0:677,0,0,0 102@0:0,0,-29,0 6@2:668,0,0,0 102@2:0,0,-30,0 14@4:1109,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	104A 104E	60@0:270,0,0,0 64@1:659,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	103A 100B 1092 107F 1026 104B	388@0:594,0,0,0 381@0:0,0,9,-42 15@1:666,0,0,0 132@2:678,0,0,0 113@3:677,0,0,0 41@4:661,0,0,0 370@4:0,0,0,0 61@5:462,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	101C 1020 101D 1045 1026 1062 108A	32@0:1126,0,0,0 36@1:666,0,0,0 33@2:674,0,0,0 55@3:675,0,0,0 42@4:661,0,0,0 84@4:336,0,0,0 124@4:434,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1008 1064 1099 101B 1022 103A 1006	12@0:869,0,0,0 86@0:401,0,0,0 139@2:653,0,0,0 31@3:689,0,0,0 38@4:1123,0,0,0 381@4:0,0,-31,0 10@6:1127,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	104A 101D 20	60@0:270,0,0,0 33@1:674,0,0,0 3@2:260,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1040 1027 106E 1059	50@0:652,0,0,0 43@1:631,0,0,0 96@2:1253,0,0,0 75@2:0,0,40,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200D 106F 101B 106E 106D	3@0:0,0,0,0 97@1:1102,0,0,0 31@2:689,0,0,0 96@3:1253,0,0,0 95@3:423,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	100E 107C 1076 1044 101F 200D	18@0:677,0,0,0 110@1:1129,0,0,0 104@2:672,0,0,0 54@3:618,0,0,0 35@4:1124,0,0,0 3@4:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1099 1019 1010 1013 200D 1057	139@0:653,0,0,0 29@1:676,0,0,0 20@2:1124,0,0,0 23@3:674,0,0,0 3@3:0,0,0,0 388@3:594,0,0,0 73@3:373,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	105B 25CC 1099 106C 200C 1046	77@0:869,0,0,0 388@1:594,0,0,0 139@2:653,0,0,0 94@2:434,0,0,0 3@4:0,0,0,0 56@5:720,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	108F 1069 1078 25CC 1046	388@0:594,0,0,0 129@0:346,0,0,0 91@0:423,0,0,0 106@2:1125,0,0,0 388@3:594,0,0,0 56@4:720,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1044 1036	54@0:618,0,0,0 377@0:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1041 1048 1001 107D 1096 1058	51@0:623,0,0,0 58@1:652,0,0,0 5@2:676,0,0,0 111@3:1128,0,0,0 136@4:718,0,0,0 74@4:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1079 20 1039 107D	107@0:1126,0,0,0 3@1:260,0,0,0 598@1:100,0,0,0 388@1:594,0,0,0 346@1:0,0,23,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	105D 1097 1042 1074 1066	79@0:659,0,0,0 137@1:555,0,0,0 52@2:675,0,0,0 102@2:0,0,0,0 88@4:653,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1018 20 1011 1066	28@0:1124,0,0,0 3@1:260,0,0,0 21@2:1125,0,0,0 88@3:653,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1048 200D 1077 25CC	58@0:652,0,0,0 3@0:0,0,0,0 105@2:674,0,0,0 388@3:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	109B 1065 109F	388@0:594,0,0,0 141@0:347,0,0,0 87@1:667,0,0,0 145@2:954,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1082 1047 1078	388@0:594,0,0,0 116@0:0,0,-56,0 57@1:646,0,0,0 106@2:1125,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	107B 25CC 108D 103E	109@0:1126,0,0,0 388@1:594,0,0,0 127@1:0,0,41,0 388@1:594,0,0,0 384@1:0,0,20,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1006 1066 1064 1023 1067 1073 105D	10@0:1127,0,0,0 88@1:653,0,0,0 86@1:401,0,0,0 39@3:1100,0,0,0 89@3:434,0,0,0 101@3:0,0,0,0 79@6:659,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1052 1018 1072	68@0:661,0,0,0 28@1:1124,0,0,0 100@1:0,0,-37,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	102E 106F	388@0:594,0,0,0 370@0:0,0,9,-42 97@1:1102,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1032 1096 104F	388@0:594,0,0,0 373@0:0,0,9,-22 136@1:718,0,0,0 65@2:1137,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	109E 200D 1041	144@0:336,0,0,0 3@0:0,0,0,0 51@2:623,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1023 102F 200C 1052 1043	39@0:1100,0,0,0 210@0:261,0,0,0 610@0:0,0,0,0 3@2:0,0,0,0 68@3:661,0,0,0 53@4:618,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	106C 1006 200C 101E 1008	388@0:594,0,0,0 94@0:434,0,0,0 10@1:1127,0,0,0 3@2:0,0,0,0 34@3:1127,0,0,0 12@4:869,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1097 1061 1048 1095 1034 1032 1065	137@0:555,0,0,0 83@1:689,0,0,0 58@2:652,0,0,0 135@3:718,0,0,0 375@3:0,0,0,0 373@3:0,0,0,0 87@6:667,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1013 20 102F 1082 105B	23@0:674,0,0,0 3@1:260,0,0,0 388@1:594,0,0,0 209@1:0,0,27,0 388@1:594,0,0,0 116@1:0,0,-56,0 77@4:869,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1044 102C 103E	54@0:618,0,0,0 368@0:455,0,0,0 384@0:0,0,24,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	25CC 1094 106C 1020 1027	388@0:594,0,0,0 134@1:734,0,0,0 94@1:434,0,0,0 36@3:666,0,0,0 43@4:631,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1077 25CC 106B	105@0:674,0,0,0 388@1:594,0,0,0 93@1:434,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1077 1045 104E	105@0:674,0,0,0 55@1:675,0,0,0 64@2:659,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	105C 1086 102C 1034 105F 200D 1064	78@0:669,0,0,0 120@0:0,0,-26,0 368@0:455,0,0,0 375@0:0,0,-36,20 388@0:594,0,0,0 81@0:0,0,12,0 3@0:0,0,0,0 388@0:594,0,0,0 86@0:401,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1023 1074 106B 1000 1089 106D	39@0:1100,0,0,0 102@0:0,0,0,0 93@0:434,0,0,0 4@3:1124,0,0,0 123@3:346,0,0,0 95@3:423,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1031 1040 102F	372@0:618,0,0,0 388@0:594,0,0,0 50@1:652,0,0,0 209@1:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1033 1064 101E 1094 1015 109B	388@0:594,0,0,0 374@0:0,0,24,-42 86@0:401,0,0,0 34@2:1127,0,0,0 134@3:734,0,0,0 25@4:676,0,0,0 141@4:347,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1068 200C 106C	388@0:594,0,0,0 90@0:0,0,0,0 3@1:0,0,0,0 388@1:594,0,0,0 94@1:434,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1079 1027 1056 102D 1029 101A 1093	107@0:1126,0,0,0 43@1:631,0,0,0 72@1:369,0,0,0 369@1:0,0,0,0 45@4:1369,0,0,0 30@5:1126,0,0,0 133@6:720,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1025 200D 101E	41@0:661,0,0,0 3@0:0,0,0,0 34@2:1127,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1003 1063 1098 1021	7@0:1125,0,0,0 85@0:661,0,0,0 138@2:653,0,0,0 37@3:1068,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1074 1009 1044 200D	388@0:594,0,0,0 102@0:0,0,9,-42 13@1:661,0,0,0 54@2:618,0,0,0 3@2:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	103F 1015	49@0:1584,0,0,0 25@1:676,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1045 200C 106F 1014	55@0:675,0,0,0 3@1:0,0,0,0 97@2:1102,0,0,0 24@3:570,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1054 1024 1018 105B 1035 104C 105A	70@0:660,0,0,0 40@1:1343,0,0,0 28@2:1124,0,0,0 77@3:869,0,0,0 376@3:0,0,-226,0 62@5:666,0,0,0 76@6:618,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1054 1046 1066 1090 1072 1044	70@0:660,0,0,0 56@1:720,0,0,0 88@2:653,0,0,0 130@3:761,0,0,0 100@3:0,0,0,0 54@5:618,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1035 1033	388@0:594,0,0,0 376@0:0,0,9,-42 374@0:0,0,24,-42
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	106E 101D 109A 1023 1045	96@0:1253,0,0,0 33@1:674,0,0,0 140@1:346,0,0,0 39@3:1100,0,0,0 55@4:675,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	102E 25CC	388@0:594,0,0,0 370@0:0,0,9,-42 388@1:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1087 103E 1025 100B 200D	388@0:594,0,0,0 121@0:347,0,0,0 388@0:594,0,0,0 384@0:0,0,20,0 41@2:661,0,0,0 15@3:666,0,0,0 3@3:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	20 1022 25CC 1021 1091	3@0:260,0,0,0 38@1:1123,0,0,0 388@2:594,0,0,0 37@3:1068,0,0,0 131@4:646,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1033 1078 1081 1062 1019 1090	388@0:594,0,0,0 374@0:0,0,24,-42 106@1:1125,0,0,0 115@2:653,0,0,0 84@2:336,0,0,0 29@4:676,0,0,0 130@5:761,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1091 1055 25CC	131@0:646,0,0,0 71@1:651,0,0,0 388@2:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	107D 200C 1035 1054 105F 1056	111@0:1128,0,0,0 3@1:0,0,0,0 388@1:594,0,0,0 376@1:0,0,9,-42 70@3:660,0,0,0 81@3:0,0,-11,0 72@3:369,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1082 1055 104B 1075 1032 1086	388@0:594,0,0,0 116@0:0,0,-56,0 71@1:651,0,0,0 61@2:462,0,0,0 103@3:667,0,0,0 373@3:0,0,-30,20 388@3:594,0,0,0 120@3:0,0,9,-42
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1080 1071	114@0:1124,0,0,0 99@0:0,0,-18,-54
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	107E 103C	204@0:229,0,0,0 112@0:1099,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1036 1019	388@0:594,0,0,0 377@0:0,0,9,-42 29@1:676,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	101A 1058 109F	30@0:1126,0,0,0 74@0:0,0,-6,0 145@2:954,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	108A 101B 1086 1081	388@0:594,0,0,0 124@0:434,0,0,0 31@1:689,0,0,0 120@1:0,0,-61,0 115@3:653,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1037 109E 101C 1029 1028 1079 103D	388@0:594,0,0,0 378@0:0,0,30,0 598@1:100,0,0,0 144@1:336,0,0,0 32@2:1126,0,0,0 45@3:1369,0,0,0 44@4:687,0,0,0 107@5:1126,0,0,0 48@5:0,0,-2,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	101D 20 1054 1033 1090	33@0:674,0,0,0 3@1:260,0,0,0 70@2:660,0,0,0 374@2:0,0,2,0 130@4:761,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1011 101F 109C	21@0:1125,0,0,0 35@1:1124,0,0,0 142@1:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1072 104D 1005	388@0:594,0,0,0 100@0:0,0,9,-42 63@1:892,0,0,0 9@2:674,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	102E 102C 1054	388@0:594,0,0,0 370@0:0,0,9,-42 368@0:455,0,0,0 70@2:660,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	106C 1069 109B 25CC 108C 1090	388@0:594,0,0,0 94@0:434,0,0,0 91@0:423,0,0,0 141@0:347,0,0,0 388@3:594,0,0,0 126@3:654,0,0,0 130@5:761,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	109C 105D 200C 1005 108A 1016 1008	388@0:594,0,0,0 142@0:0,0,0,0 79@1:659,0,0,0 3@2:0,0,0,0 9@3:674,0,0,0 124@3:434,0,0,0 26@5:675,0,0,0 12@6:869,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1083 1087 107A 1003 107C 1008 104B	388@0:594,0,0,0 117@0:0,0,0,0 121@0:347,0,0,0 108@2:1104,0,0,0 7@3:1125,0,0,0 110@4:1129,0,0,0 12@5:869,0,0,0 61@6:462,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	105F 1055	388@0:594,0,0,0 81@0:0,0,12,0 71@1:651,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200D 1080 200C 20 100C	3@0:0,0,0,0 114@1:1124,0,0,0 3@2:0,0,0,0 3@3:260,0,0,0 16@4:659,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	200D 1079 1008 1007	3@0:0,0,0,0 107@1:1126,0,0,0 12@2:869,0,0,0 11@3:684,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1055 20 25CC	71@0:651,0,0,0 3@1:260,0,0,0 388@2:594,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	101C 101F 109C	32@0:1126,0,0,0 35@1:1124,0,0,0 142@1:0,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1067 200C 1087 1042 1054 1032	388@0:594,0,0,0 89@0:434,0,0,0 3@1:0,0,0,0 388@1:594,0,0,0 121@1:347,0,0,0 52@3:675,0,0,0 70@4:660,0,0,0 373@4:0,0,-13,20
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	20 1042 104D 1013 1019	3@0:260,0,0,0 52@1:675,0,0,0 63@2:892,0,0,0 23@3:674,0,0,0 29@4:676,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	100F 25CC 1031 1004 100A 1004	19@0:1255,0,0,0 372@1:618,0,0,0 388@1:594,0,0,0 8@3:650,0,0,0 14@4:1109,0,0,0 8@5:650,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	25CC 102A	388@0:594,0,0,0 46@1:2452,0,0,0
+noto-NotoSansMyanmar-Regular.ttf	-	ltr	Mymr	1071 104B 1086 103A	388@0:594,0,0,0 99@0:0,0,9,-96 61@1:462,0,0,0 120@1:0,0,0,0 388@1:594,0,0,0 381@1:0,0,9,-42
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	178B 17F7	37@0:635,0,0,0 323@1:568,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17C7 17B4 17D8 17F6 25CC 1787 1792	360@0:635,0,0,0 115@0:386,0,0,0 3@0:0,0,0,0 142@2:1960,0,0,0 322@3:269,0,0,0 360@4:635,0,0,0 32@5:635,0,0,0 44@6:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1788 17E4 17D9 1793 17B9 17C6 17C1	33@0:1251,0,0,0 153@1:635,0,0,0 143@2:732,0,0,0 45@3:635,0,0,0 87@3:0,0,-36,-29 113@3:0,0,-36,257 107@3:288,0,0,0 360@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17DC 1789 1793 17E8	146@0:733,0,0,0 34@1:952,0,0,0 45@2:635,0,0,0 157@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17CC 17F7 17A0 17B6 17B0	360@0:635,0,0,0 124@0:0,0,-19,-84 323@1:568,0,0,0 280@2:1216,0,0,0 76@4:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	178D 17F4	39@0:924,0,0,0 320@1:433,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17D6 1785 17A6	140@0:477,0,0,0 30@1:615,0,0,0 66@2:929,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B6 17F6 1793 17C0 200C 17D6	360@0:635,0,0,0 80@0:288,0,0,0 322@1:269,0,0,0 107@2:288,0,0,0 45@2:635,0,0,0 103@2:288,0,0,0 3@4:0,0,0,0 140@5:477,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	20 200C 17C5 17B2 17B8 17F3 17C6	3@0:260,0,0,0 3@1:0,0,0,0 107@1:288,0,0,0 360@1:635,0,0,0 112@1:288,0,0,0 78@3:580,0,0,0 85@3:0,0,0,0 319@5:715,0,0,0 360@5:635,0,0,0 113@5:0,0,-20,-84
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B6 17E2 17BE 17B4 17E0 17A1	360@0:635,0,0,0 80@0:288,0,0,0 107@1:288,0,0,0 151@1:752,0,0,0 85@1:0,0,0,0 3@1:0,0,0,0 149@4:635,0,0,0 61@5:846,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17E6 20	155@0:635,0,0,0 3@1:260,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	25CC 17D8	360@0:635,0,0,0 142@1:1960,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17DA 17E4	144@0:1399,0,0,0 153@1:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17BD 17E0 17F7 17C7 200C 1796	360@0:635,0,0,0 95@0:0,0,-20,-26 149@1:635,0,0,0 323@2:568,0,0,0 360@2:635,0,0,0 115@2:386,0,0,0 3@4:0,0,0,0 50@5:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1781 17C1	107@0:288,0,0,0 26@0:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17F7 17A6 1796 17F5	323@0:568,0,0,0 66@1:929,0,0,0 50@2:635,0,0,0 321@3:391,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17A2 17F2 200C 17C2 200D	62@0:635,0,0,0 318@1:166,0,0,0 3@2:0,0,0,0 108@2:288,0,0,0 360@2:635,0,0,0 3@2:0,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17AB 179C 25CC 17B1 17D5 17A7 1797	71@0:635,0,0,0 56@1:326,0,0,0 360@2:635,0,0,0 77@3:645,0,0,0 139@4:732,0,0,0 67@5:635,0,0,0 51@6:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17C3 179E 17C1 179A 179A	109@0:288,0,0,0 360@0:635,0,0,0 107@1:288,0,0,0 58@1:636,0,0,0 54@3:288,0,0,0 54@4:288,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	25CC 17C6	360@0:635,0,0,0 113@0:0,0,-20,-84
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17C0 17E1 17D9 25CC	107@0:288,0,0,0 360@0:635,0,0,0 103@0:288,0,0,0 150@1:635,0,0,0 143@2:732,0,0,0 360@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1798 17CA 17D6 17D1 20	52@0:635,0,0,0 120@0:0,0,-46,-29 140@2:477,0,0,0 360@2:635,0,0,0 133@2:0,0,-20,-74 3@4:260,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1781 17CA 17E5 17C0 17BC 1780 20	26@0:635,0,0,0 120@0:0,0,-20,-29 107@2:288,0,0,0 154@2:635,0,0,0 103@2:288,0,0,0 360@2:635,0,0,0 93@2:0,0,-20,-26 25@5:636,0,0,0 3@6:260,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1792 17F2 200C 25CC 17A2 17BC 17F7	44@0:635,0,0,0 318@1:166,0,0,0 3@2:0,0,0,0 360@3:635,0,0,0 62@4:635,0,0,0 93@4:0,0,-44,-26 323@6:568,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B9 1780 17D7 1782 17CE 200C	360@0:635,0,0,0 87@0:0,0,-20,-84 25@1:636,0,0,0 141@2:586,0,0,0 27@3:635,0,0,0 128@3:0,0,-20,-29 3@5:0,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17F5 17E4 200C 17CD 179F 178B 17B3	321@0:391,0,0,0 153@1:635,0,0,0 3@2:0,0,0,0 126@2:0,0,0,0 59@4:928,0,0,0 37@5:635,0,0,0 79@6:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1786 17F4	31@0:635,0,0,0 320@1:433,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1795 179E 17C1 200C 17E7 1792	49@0:635,0,0,0 107@1:288,0,0,0 58@1:636,0,0,0 3@3:0,0,0,0 156@4:781,0,0,0 44@5:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1784 178B 179E 1792	29@0:635,0,0,0 37@1:635,0,0,0 58@2:636,0,0,0 44@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1784 17D3 17AB 178B 179A	29@0:635,0,0,0 136@0:0,0,-46,30 71@2:635,0,0,0 37@3:635,0,0,0 54@4:288,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	200D 1783 1781	3@0:0,0,0,0 28@1:928,0,0,0 26@2:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17F9 200D 17F1 17B2 17C2 17F7	325@0:466,0,0,0 3@0:0,0,0,0 317@2:433,0,0,0 108@3:288,0,0,0 78@3:580,0,0,0 323@5:568,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	179E 17E7 1786	58@0:636,0,0,0 156@1:781,0,0,0 31@2:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17DA 17F1 17F0 17B3	144@0:1399,0,0,0 317@1:433,0,0,0 316@2:391,0,0,0 79@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B8 17BB 17F6 17AB 17CC 1786	360@0:635,0,0,0 85@0:0,0,-20,-84 360@0:635,0,0,0 91@0:0,0,-20,-26 322@2:269,0,0,0 71@3:635,0,0,0 124@3:0,0,-45,-29 31@5:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17E0 17B3 1798 17D0 200C 17A0 17B7	149@0:635,0,0,0 79@1:635,0,0,0 52@2:635,0,0,0 132@2:0,0,-46,-29 3@4:0,0,0,0 60@5:928,0,0,0 81@5:0,0,-10,-29
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	178D 1795 17B1 17BD	39@0:924,0,0,0 49@1:635,0,0,0 77@2:645,0,0,0 95@2:0,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17D1 17AB 17BB 17B0 179A 1798	360@0:635,0,0,0 133@0:0,0,-20,-74 71@1:635,0,0,0 91@1:0,0,0,0 76@3:635,0,0,0 54@4:288,0,0,0 52@5:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B5 200C 25CC 17E2 1782 17BF 17B8	3@0:0,0,0,0 3@1:0,0,0,0 360@2:635,0,0,0 151@3:752,0,0,0 107@4:288,0,0,0 27@4:635,0,0,0 99@4:288,0,0,0 360@4:635,0,0,0 85@4:0,0,-20,-84
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B7 1796	360@0:635,0,0,0 81@0:0,0,-20,-84 50@1:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B7 179C 178A 1785 17C9	360@0:635,0,0,0 81@0:0,0,-20,-84 56@1:326,0,0,0 36@2:635,0,0,0 30@3:615,0,0,0 117@3:0,0,-32,-29
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B1 17A1 17BC	77@0:645,0,0,0 61@1:846,0,0,0 93@1:0,0,-8,-255
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17AB 17E3 17B3 17B0	71@0:635,0,0,0 152@1:861,0,0,0 79@2:635,0,0,0 76@3:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17E8 1791 178D	157@0:635,0,0,0 43@1:599,0,0,0 39@2:924,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17B1 20 17DC 17E1 200C 17A9 17B4	77@0:645,0,0,0 3@1:260,0,0,0 146@2:733,0,0,0 150@3:635,0,0,0 3@4:0,0,0,0 69@5:734,0,0,0 3@5:0,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1783 17CF 17A8 20 17AA	28@0:928,0,0,0 130@0:0,0,-10,-29 68@2:635,0,0,0 3@3:260,0,0,0 70@4:636,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	200D 200D 1781	3@0:0,0,0,0 3@0:0,0,0,0 26@2:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17D7 17F9 17D6 1781 17DC	141@0:586,0,0,0 325@1:466,0,0,0 140@2:477,0,0,0 26@3:635,0,0,0 146@4:733,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17C2 200D 200D 179B 20	108@0:288,0,0,0 360@0:635,0,0,0 3@0:0,0,0,0 3@0:0,0,0,0 55@3:928,0,0,0 3@4:260,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17D3 17F0 1789 179D	360@0:635,0,0,0 136@0:0,0,-20,-84 316@1:391,0,0,0 34@2:952,0,0,0 57@3:636,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	179C 178D 17CA 17DB 17D0 1795 20	56@0:326,0,0,0 39@1:924,0,0,0 120@1:0,0,10,-29 145@3:332,0,0,0 360@3:635,0,0,0 132@3:0,0,-20,-84 49@5:635,0,0,0 3@6:260,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17A1 17C0 17E4 200C 17D3	107@0:288,0,0,0 61@0:846,0,0,0 105@0:288,0,0,0 153@2:635,0,0,0 3@3:0,0,0,0 360@3:635,0,0,0 136@3:0,0,-20,-84
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17A5 17D8 17B3	65@0:635,0,0,0 142@1:1960,0,0,0 79@2:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	200C 1794	3@0:0,0,0,0 46@1:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	200C 17C9 200D 17E7 17AD	3@0:0,0,0,0 360@0:635,0,0,0 117@0:0,0,-20,-84 3@0:0,0,0,0 156@3:781,0,0,0 73@4:636,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	1792 17CD 1787 1798 17F8	44@0:635,0,0,0 126@0:0,0,-46,-29 32@2:635,0,0,0 52@3:635,0,0,0 324@4:287,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17BF 17B4 1797 17D1 17E4 17CE 17F5	107@0:288,0,0,0 360@0:635,0,0,0 99@0:288,0,0,0 3@0:0,0,0,0 51@2:635,0,0,0 133@2:0,0,-23,-19 153@4:635,0,0,0 128@4:0,0,0,0 321@6:391,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17D4 17BB 17E6	138@0:586,0,0,0 360@0:635,0,0,0 91@0:0,0,-20,-26 155@2:635,0,0,0
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	17AA 17C6	70@0:636,0,0,0 113@0:0,0,-32,191
+noto-NotoSansKhmer-Regular.ttf	-	ltr	Khmr	25CC 17D8	360@0:635,0,0,0 142@1:1960,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	20 1B1E	2@0:260,0,0,0 35@1:858,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B77 200D 1B1E 1B05	120@0:605,0,0,0 2@0:0,0,0,0 35@2:858,0,0,0 9@3:1110,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	20 200D 1B13 1B11 1B54 1B04 1B77	2@0:260,0,0,0 2@0:0,0,0,0 23@2:1205,0,0,0 21@3:966,0,0,0 85@4:471,0,0,0 8@4:379,0,0,0 120@6:605,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B35 200C 25CC	131@0:594,0,0,0 58@0:552,0,0,0 2@1:0,0,0,0 131@2:594,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B45 1B40 25CC 1B4A 1B27	67@0:523,0,0,0 268@0:1464,0,0,0 131@2:594,0,0,0 79@3:985,0,0,0 44@4:862,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B42 1B30 1B0A 200C 1B04 1B62	131@0:594,0,0,0 71@0:0,0,21,98 53@1:1064,0,0,0 14@2:1252,0,0,0 2@3:0,0,0,0 8@3:379,0,0,0 99@5:523,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B09 1B4A 1B7B 25CC 1B57	13@0:770,0,0,0 79@1:985,0,0,0 124@2:605,0,0,0 131@3:594,0,0,0 88@4:1027,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B32 1B60 1B54 200D 1B23 1B10 25CC	55@0:982,0,0,0 97@1:449,0,0,0 85@2:471,0,0,0 2@2:0,0,0,0 40@4:871,0,0,0 20@5:1212,0,0,0 131@6:594,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B73 1B00 1B28	131@0:594,0,0,0 116@0:0,0,-31,133 131@0:594,0,0,0 4@0:0,0,71,97 45@2:830,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B60 1B13 1B1B	97@0:449,0,0,0 23@1:1205,0,0,0 32@2:1213,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B73 1B52 1B2D 1B78 1B1C	131@0:594,0,0,0 116@0:0,0,-31,133 83@1:953,0,0,0 50@2:882,0,0,0 121@3:605,0,0,0 33@4:1428,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B34 1B66 1B03 1B71	131@0:594,0,0,0 57@0:0,0,46,72 103@1:605,0,0,0 7@1:0,0,0,0 131@1:594,0,0,0 114@1:0,0,-9,128
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B37 1B56 1B13	131@0:594,0,0,0 60@0:0,0,65,90 87@1:781,0,0,0 23@2:1205,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B0E 1B64 1B11	18@0:967,0,0,0 101@1:605,0,0,0 21@2:966,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B01 1B47 1B10 25CC	131@0:594,0,0,0 5@0:0,0,-21,108 76@1:1068,0,0,0 20@2:1212,0,0,0 131@3:594,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B40 1B5E 1B34 1B3C	67@0:523,0,0,0 131@0:594,0,0,0 58@0:552,0,0,0 95@1:377,0,0,0 145@1:0,0,0,0 233@1:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B17 1B7C 200C	27@0:966,0,0,0 125@1:605,0,0,0 2@2:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B3B 1B17 1B27 1B2C 1B1A 1B72	131@0:594,0,0,0 63@0:0,0,0,0 58@0:552,0,0,0 27@1:966,0,0,0 44@2:862,0,0,0 49@3:1082,0,0,0 30@4:817,0,0,0 131@4:594,0,0,0 115@4:0,0,-5,134
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B59 1B60 1B34	90@0:949,0,0,0 97@1:449,0,0,0 57@1:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B4B 1B11 1B5F 1B4B	80@0:1805,0,0,0 21@1:966,0,0,0 96@2:568,0,0,0 80@3:1805,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B34 1B05 1B28	131@0:594,0,0,0 57@0:0,0,46,72 9@1:1110,0,0,0 45@2:830,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B4C 1B46 1B0C 25CC 1B5C 1B51	31@0:814,0,0,0 75@1:1789,0,0,0 16@2:1397,0,0,0 131@3:594,0,0,0 93@4:466,0,0,0 82@5:1202,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B6F 1B2E 1B10	131@0:594,0,0,0 112@0:0,0,-3,131 51@1:1214,0,0,0 20@2:1212,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B78 1B31 1B67 1B1F	121@0:605,0,0,0 54@1:852,0,0,0 104@2:605,0,0,0 36@3:972,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B33 1B1C 1B2C	56@0:1098,0,0,0 33@1:1428,0,0,0 49@2:1082,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B1E 1B1A 1B04 1B40	35@0:858,0,0,0 30@1:817,0,0,0 8@1:379,0,0,0 67@1:523,0,0,0 131@1:594,0,0,0 58@1:552,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	200D 25CC 1B41 1B70 1B1E 1B28 1B7E	2@0:0,0,0,0 68@1:558,0,0,0 131@1:594,0,0,0 58@1:552,0,0,0 131@1:594,0,0,0 113@1:0,0,-5,145 35@4:858,0,0,0 45@5:830,0,0,0 127@6:3273,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B3A 1B2F 25CC 1B02 1B3C 1B70 25CC	131@0:594,0,0,0 63@0:0,0,0,0 52@1:871,0,0,0 131@2:594,0,0,0 6@2:0,0,-70,100 131@2:594,0,0,0 233@2:0,0,0,0 71@2:0,0,21,98 131@2:594,0,0,0 113@2:0,0,-5,145 131@6:594,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B77 1B06 1B02 1B17	120@0:605,0,0,0 10@1:1352,0,0,0 6@1:0,0,-564,-12 27@3:966,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	20 1B74 1B5A 1B0D	2@0:260,0,0,0 117@1:606,0,0,0 91@2:1002,0,0,0 17@3:938,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B4B 1B6D 1B40 1B13 1B5F 1B51 1B74	80@0:1805,0,0,0 131@0:594,0,0,0 110@0:0,0,-6,145 67@0:523,0,0,0 131@0:594,0,0,0 58@0:552,0,0,0 23@3:1205,0,0,0 96@4:568,0,0,0 82@5:1202,0,0,0 117@6:606,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B75 1B57 1B2A 1B0C	118@0:605,0,0,0 88@1:1027,0,0,0 47@2:925,0,0,0 16@3:1397,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B79 1B00 1B66	122@0:605,0,0,0 4@0:0,0,0,0 103@2:605,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B7C 20 1B5D	125@0:605,0,0,0 2@1:260,0,0,0 94@2:259,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	200C 1B14 1B7E 1B64	131@0:594,0,0,0 2@0:0,0,0,0 24@1:1252,0,0,0 127@2:3273,0,0,0 101@3:605,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B20 1B34 20 1B44 1B7A	37@0:764,0,0,0 57@0:0,0,-115,-29 2@2:260,0,0,0 73@2:288,0,0,0 123@4:605,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B2E 1B53 1B3E 1B46	51@0:1214,0,0,0 67@1:523,0,0,0 84@1:965,0,0,0 75@3:1789,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B0E 1B1D 1B38 1B6A 1B4C 1B23 1B17	18@0:967,0,0,0 34@1:858,0,0,0 61@1:0,0,0,0 107@3:379,0,0,0 31@4:814,0,0,0 40@5:871,0,0,0 27@6:966,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B6C 1B2B 25CC 200C 1B71 1B3E	131@0:594,0,0,0 109@0:0,0,-127,-107 48@1:838,0,0,0 131@2:594,0,0,0 2@3:0,0,0,0 131@3:594,0,0,0 114@3:0,0,-9,128 67@3:523,0,0,0 131@3:594,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B68 1B1E 200C 20	105@0:605,0,0,0 35@1:858,0,0,0 2@2:0,0,0,0 2@3:260,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B2A 1B67 1B4B	47@0:925,0,0,0 104@1:605,0,0,0 80@2:1805,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B10 1B65	20@0:1212,0,0,0 102@1:605,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B52 1B0E 1B6C 1B72 1B07 200D	83@0:953,0,0,0 18@1:967,0,0,0 131@1:594,0,0,0 109@1:0,0,-127,-107 115@1:0,0,-5,134 11@4:943,0,0,0 2@4:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B0D 1B14	17@0:938,0,0,0 24@1:1252,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B27 25CC 200C 1B2F	44@0:862,0,0,0 131@1:594,0,0,0 2@2:0,0,0,0 52@3:871,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B7D 1B00 20 1B71	126@0:2970,0,0,0 4@0:0,0,0,0 2@2:260,0,0,0 114@2:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B08 1B31	12@0:1502,0,0,0 54@1:852,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	20 1B53	2@0:260,0,0,0 84@1:965,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B5F 1B26 1B3A 1B72 1B24 1B4B 1B2A	96@0:568,0,0,0 43@1:1001,0,0,0 164@1:0,0,0,0 131@1:594,0,0,0 115@1:0,0,-5,134 41@4:961,0,0,0 80@5:1805,0,0,0 47@6:925,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B45 1B73 25CC 200D 25CC 1B16 1B21	74@0:1205,0,0,0 131@0:594,0,0,0 116@0:0,0,-31,133 131@2:594,0,0,0 2@2:0,0,0,0 131@4:594,0,0,0 26@5:1336,0,0,0 38@6:1087,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B58 1B40 1B51 1B25 1B6B 1B55	67@0:523,0,0,0 89@0:612,0,0,0 58@0:552,0,0,0 82@2:1202,0,0,0 42@3:956,0,0,0 131@3:594,0,0,0 108@3:0,0,-99,159 86@5:761,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	200D 1B49	2@0:0,0,0,0 78@1:871,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B0C 1B2E	16@0:1397,0,0,0 51@1:1214,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B58 1B7D 1B63 1B3A 1B37 1B29 1B37	89@0:612,0,0,0 126@1:2970,0,0,0 100@2:491,0,0,0 63@2:0,0,0,0 131@2:594,0,0,0 60@2:0,0,65,90 46@5:1205,0,0,0 60@5:0,0,-332,-22
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B5B 1B22 1B3A 1B42	92@0:1461,0,0,0 39@1:1068,0,0,0 63@1:0,0,0,0 131@1:594,0,0,0 71@1:0,0,21,98
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B21 1B44 200D	38@0:1087,0,0,0 73@0:288,0,0,0 2@0:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B21 25CC 1B6A 1B14 1B2E	38@0:1087,0,0,0 131@1:594,0,0,0 107@2:379,0,0,0 24@3:1252,0,0,0 51@4:1214,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B7A 1B17 1B26 1B43 200C 1B0C 200C	123@0:605,0,0,0 27@1:966,0,0,0 256@2:1396,0,0,0 71@2:0,0,-751,-14 2@4:0,0,0,0 16@5:1397,0,0,0 2@6:0,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	1B08 1B0B	12@0:1502,0,0,0 15@1:845,0,0,0
+noto-NotoSansBalinese-Regular.ttf	-	ltr	Bali	20 1B31 1B21 1B38 1B0A 1B36	2@0:260,0,0,0 54@1:852,0,0,0 38@2:1087,0,0,0 61@2:0,0,0,0 14@4:1252,0,0,0 59@4:0,0,-390,-22
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9BB A99F	93@0:677,0,0,0 8@0:594,0,0,0 42@1:1198,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A7 A9C0	50@0:1207,0,0,0 112@0:391,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A996 A994 A9D6 A9D8	31@0:1479,0,0,0 29@1:976,0,0,0 133@2:781,0,0,0 135@3:1027,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D2 A998 A9C9	129@0:977,0,0,0 33@1:991,0,0,0 121@2:687,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A3 A9C7 A9A3	46@0:1027,0,0,0 119@1:269,0,0,0 46@2:1027,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A986 A9CF A98D	15@0:1207,0,0,0 126@1:437,0,0,0 22@2:781,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A989 A9B9 A98B A997 A9A1 A99D	18@0:963,0,0,0 90@0:0,0,0,0 20@2:977,0,0,0 32@3:991,0,0,0 44@4:967,0,0,0 40@5:1071,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	20 A982 A9B1 A98D A9B0 A9D7	3@0:260,0,0,0 11@0:0,0,0,0 60@2:1088,0,0,0 22@3:781,0,0,0 59@4:1012,0,0,0 134@5:1195,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A998 20 200C A9CF A98E A98D A98F	33@0:991,0,0,0 3@1:260,0,0,0 3@2:0,0,0,0 126@3:437,0,0,0 23@4:967,0,0,0 22@5:781,0,0,0 24@6:1221,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A991 A9C2 A9A9 A9B8 A9D2 A9D6	26@0:1289,0,0,0 114@1:1562,0,0,0 52@2:970,0,0,0 88@2:0,0,-1,0 129@4:977,0,0,0 133@5:781,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A986 A983 A98A	15@0:1207,0,0,0 12@0:353,0,0,0 19@2:977,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9CA A99B A9C7 A993 A9CC	122@0:244,0,0,0 38@1:976,0,0,0 119@2:269,0,0,0 28@3:1258,0,0,0 124@4:294,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A0 A98B A9B7 A9D9 A9A0 A9B1	43@0:1183,0,0,0 20@1:977,0,0,0 84@1:0,0,-14,10 136@3:1383,0,0,0 43@4:1183,0,0,0 60@5:1088,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D3 A9AC A998 A98B A9A6	130@0:1352,0,0,0 55@1:1293,0,0,0 33@2:991,0,0,0 20@3:977,0,0,0 49@4:1027,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A99F A9A1	42@0:1198,0,0,0 44@1:967,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9CB A9D0 A9A5 A9BA A9A7	123@0:439,0,0,0 127@1:605,0,0,0 92@2:677,0,0,0 48@2:963,0,0,0 50@4:1207,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B3 A9A5 A9D5 A9D8 A98B	8@0:594,0,0,0 62@0:0,0,47,10 48@1:963,0,0,0 132@2:741,0,0,0 135@3:1027,0,0,0 20@4:977,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A8 A9AF A985 25CC	51@0:879,0,0,0 58@1:938,0,0,0 14@2:976,0,0,0 8@3:594,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D8 A9BD 25CC	135@0:1027,0,0,0 98@0:0,0,0,0 8@2:594,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A989 A987 A9B6 200D 200D A9CF 200D	18@0:963,0,0,0 16@1:1207,0,0,0 80@1:0,0,-34,10 3@1:0,0,0,0 3@1:0,0,0,0 126@5:437,0,0,0 3@5:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A994 A9B5	29@0:976,0,0,0 79@0:439,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A982 A9A7 200D A9AC A9BA A9D2 200C	8@0:594,0,0,0 11@0:0,0,29,10 50@1:1207,0,0,0 3@1:0,0,0,0 92@3:677,0,0,0 55@3:1293,0,0,0 129@5:977,0,0,0 3@6:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D3 A9C3	130@0:1352,0,0,0 115@1:2012,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A4 A9A1 A9C2 A9A4 200D A9D5	47@0:989,0,0,0 44@1:967,0,0,0 114@2:1562,0,0,0 47@3:989,0,0,0 3@3:0,0,0,0 132@5:741,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A98E A9BF A9AC A9BA	109@0:238,0,0,0 23@0:967,0,0,0 92@2:677,0,0,0 55@2:1293,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9DE 20 A98E A9B4 A9C0	137@0:586,0,0,0 3@1:260,0,0,0 23@2:967,0,0,0 78@2:413,0,0,0 8@2:594,0,0,0 112@2:391,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D3 A98D A9DE A9AB A9AB A985 A980	130@0:1352,0,0,0 22@1:781,0,0,0 137@2:586,0,0,0 54@3:915,0,0,0 54@4:915,0,0,0 14@5:976,0,0,0 9@5:0,0,-9,10
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B2 A9AA A990 A9B0	61@0:1195,0,0,0 53@1:1383,0,0,0 25@2:1221,0,0,0 59@3:1012,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9AE A99B 25CC A993	57@0:967,0,0,0 38@1:976,0,0,0 8@2:594,0,0,0 28@3:1258,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	200C A9C0 A9A0 A9D9	3@0:0,0,0,0 8@0:594,0,0,0 275@0:0,0,1,0 136@3:1383,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	200D A9A7 A981 A9D8	3@0:0,0,0,0 50@1:1207,0,0,0 10@1:0,0,-275,10 135@3:1027,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A997 A9D9	32@0:991,0,0,0 136@1:1383,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B2 A98B A981 A9D9 200D 20 A9AA	61@0:1195,0,0,0 20@1:977,0,0,0 10@1:0,0,-324,10 136@3:1383,0,0,0 3@3:0,0,0,0 3@5:260,0,0,0 53@6:1383,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A992 A991 A9A9	27@0:938,0,0,0 26@1:1289,0,0,0 52@2:970,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B2 25CC	61@0:1195,0,0,0 8@1:594,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A992 A992	27@0:938,0,0,0 27@1:938,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B4 A990	8@0:594,0,0,0 78@0:413,0,0,0 25@1:1221,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D2 A9B3 A980 200D A98C A9B1	129@0:977,0,0,0 63@0:0,0,0,0 3@0:0,0,0,0 21@4:781,0,0,0 60@5:1088,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9AE A9C3 25CC A9CB A9BD	57@0:967,0,0,0 115@1:2012,0,0,0 8@2:594,0,0,0 123@3:439,0,0,0 98@3:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A98C A9C7 25CC A9CD 200C A98E	21@0:781,0,0,0 119@1:269,0,0,0 8@2:594,0,0,0 125@3:294,0,0,0 3@4:0,0,0,0 23@5:967,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9BA A9D0 A9B3 A9B6 A999 A988 20	92@0:677,0,0,0 8@0:594,0,0,0 127@1:605,0,0,0 66@1:0,0,0,0 34@4:1159,0,0,0 17@5:976,0,0,0 3@6:260,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9C8 A99D 25CC	120@0:470,0,0,0 40@1:1071,0,0,0 8@2:594,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B1 A989	60@0:1088,0,0,0 18@1:963,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9CA A9D5 200C A9B1 A9CB A9A3 200D	122@0:244,0,0,0 132@1:741,0,0,0 3@2:0,0,0,0 60@3:1088,0,0,0 123@4:439,0,0,0 46@5:1027,0,0,0 3@5:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D2 A9B0	129@0:977,0,0,0 59@1:1012,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A98B A9D3 A9B9 A98A	20@0:977,0,0,0 130@1:1352,0,0,0 90@1:0,0,0,0 19@3:977,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A990 A9BE A9D1 A9A7	25@0:1221,0,0,0 100@0:376,0,0,0 128@2:938,0,0,0 50@3:1207,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9CD A9A5 A9B5 A9DF	125@0:294,0,0,0 48@1:963,0,0,0 79@1:439,0,0,0 138@3:677,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A996 A9CA A9B7 A9D7	31@0:1479,0,0,0 122@1:244,0,0,0 84@1:0,0,0,0 134@3:1195,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9D3 A980	130@0:1352,0,0,0 9@0:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A98F A9C3 A988 A9C3 A986	24@0:1221,0,0,0 115@1:2012,0,0,0 17@2:976,0,0,0 115@3:2012,0,0,0 15@4:1207,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A99D A9BC A98B	40@0:1071,0,0,0 94@0:0,0,12,10 20@2:977,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9B3 A9A9 25CC A9A7	8@0:594,0,0,0 62@0:0,0,47,10 52@1:970,0,0,0 8@2:594,0,0,0 50@3:1207,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9C2 A9B3 A9B2 200C	114@0:1562,0,0,0 62@0:0,0,0,0 61@2:1195,0,0,0 3@3:0,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9BB A9A6 200D 200C A981	93@0:677,0,0,0 8@0:594,0,0,0 49@1:1027,0,0,0 3@1:0,0,0,0 3@3:0,0,0,0 10@3:0,0,-350,10
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A9 A985 A9C8 200C A992 A98C	52@0:970,0,0,0 14@1:976,0,0,0 120@2:470,0,0,0 3@3:0,0,0,0 27@4:938,0,0,0 21@5:781,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A8 A9B2 A99B	51@0:879,0,0,0 61@1:1195,0,0,0 38@2:976,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A981 A9D9 A995 A98A A99F	8@0:594,0,0,0 10@0:0,0,-22,10 136@1:1383,0,0,0 30@2:1043,0,0,0 19@3:977,0,0,0 42@4:1198,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A99E A990 A9D9 A9D9 A9C7	41@0:841,0,0,0 25@1:1221,0,0,0 136@2:1383,0,0,0 136@3:1383,0,0,0 119@4:269,0,0,0
+noto-NotoSansJavanese-Regular.ttf	-	ltr	Java	A9A4 A986 A9A1 A9BF A986 A9A6 A9AB	47@0:989,0,0,0 15@1:1207,0,0,0 175@2:1221,0,0,0 15@4:1207,0,0,0 49@5:1027,0,0,0 54@6:915,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E1D E41 E08	15@0:652,0,0,0 87@1:539,0,0,0 6@2:532,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E11 E49 E25	115@0:626,0,0,0 47@0:0,0,-1,0 33@2:571,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E47 E45 25CC	53@0:0,0,0,0 30@1:406,0,0,0 133@2:594,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E57 E13 E3A E34 E48 E4D	105@0:720,0,0,0 70@1:909,0,0,0 75@1:0,0,0,0 92@1:0,0,0,0 44@1:0,0,0,-59 59@1:0,0,0,414
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E30 E2B E5A E52 E35 E51	85@0:338,0,0,0 19@1:587,0,0,0 3@2:767,0,0,0 127@3:613,0,0,0 94@3:0,0,0,0 73@5:545,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E46 E3A E24 E4E E27	55@0:595,0,0,0 75@0:0,0,0,0 82@2:602,0,0,0 135@2:0,0,-9,0 134@4:492,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E44 E31 E43 E49 E4E	88@0:304,0,0,0 45@0:0,0,0,0 89@2:289,0,0,0 47@2:0,0,0,0 135@2:0,0,-103,309
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E14 E48 25CC E0A E40 E55	12@0:616,0,0,0 42@0:0,0,0,0 133@2:594,0,0,0 7@3:550,0,0,0 91@4:295,0,0,0 14@5:540,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E05 E41	24@0:621,0,0,0 87@1:568,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E55 E23 E34	14@0:540,0,0,0 81@1:488,0,0,0 92@1:0,0,49,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E16 E0A	121@0:602,0,0,0 7@1:550,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E0D E16 200D	137@0:909,0,0,0 121@1:602,0,0,0 111@1:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E1E E42 E0D	77@0:695,0,0,0 96@1:293,0,0,0 137@2:909,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	25CC E17	133@0:594,0,0,0 117@1:609,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E37 E39 200C E39 E2E	101@0:0,0,0,0 103@0:0,0,0,0 111@2:0,0,0,0 103@2:0,0,0,-265 20@4:560,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E50 E52	139@0:570,0,0,0 127@1:613,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E32 E49 E5A E09 E48 E47	86@0:406,0,0,0 47@0:0,0,0,0 3@2:767,0,0,0 8@3:604,0,0,0 42@3:0,0,-2,0 53@3:0,0,-2,309
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E1F E5A	16@0:682,0,0,0 3@1:767,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E35 E24 E5B	94@0:0,0,0,0 82@1:602,0,0,0 28@2:872,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E22 200C E3A E1D E25 E32	136@0:594,0,0,0 111@1:0,0,0,0 75@1:0,0,-14,0 15@3:652,0,0,0 33@4:571,0,0,0 86@5:406,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E0E E23 E21 E12	10@0:603,0,0,0 81@1:488,0,0,0 56@2:614,0,0,0 116@3:903,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E27 E11 E05 E4B	134@0:492,0,0,0 115@1:626,0,0,0 24@2:621,0,0,0 39@2:0,0,-4,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E50 E16 E22 200D E13 E36	139@0:570,0,0,0 121@1:602,0,0,0 136@2:594,0,0,0 111@2:0,0,0,0 70@4:909,0,0,0 99@4:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E21 E56 20 E4F	56@0:614,0,0,0 106@1:520,0,0,0 111@2:260,0,0,0 17@3:595,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E01 E29 E31 E2C 200C	29@0:600,0,0,0 107@1:640,0,0,0 45@1:0,0,-14,0 31@3:668,0,0,0 111@4:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E0D E4A	137@0:909,0,0,0 50@0:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E32 25CC E45 E34 E29 E41	86@0:406,0,0,0 133@1:594,0,0,0 30@2:406,0,0,0 92@2:0,0,0,0 107@4:640,0,0,0 87@5:568,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	200D E4F	111@0:0,0,0,0 17@1:595,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	25CC E21 E24 E1A	133@0:594,0,0,0 56@1:614,0,0,0 82@2:602,0,0,0 5@3:604,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E22 E02 E4A E09	136@0:594,0,0,0 23@1:547,0,0,0 50@1:0,0,7,0 8@3:604,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E44 200D	88@0:304,0,0,0 111@0:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E2F E45 E01 E44	74@0:519,0,0,0 30@1:406,0,0,0 29@2:600,0,0,0 88@3:304,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E17 E54	117@0:609,0,0,0 18@1:539,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E22 E19 E4C 200D	136@0:594,0,0,0 71@1:613,0,0,0 112@1:0,0,0,0 111@1:0,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E1C E28	78@0:648,0,0,0 108@1:628,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E09 E2D E10 E10 E0B	8@0:604,0,0,0 72@1:574,0,0,0 118@2:547,0,0,0 118@3:547,0,0,0 109@4:556,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E39 E2D E2B E1B E29	103@0:0,0,0,0 72@1:574,0,0,0 19@2:587,0,0,0 80@3:605,0,0,0 107@4:640,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E36 E05	99@0:0,0,0,0 24@1:621,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E42 200D E2C E1E E0B	96@0:289,0,0,0 111@0:0,0,0,0 31@2:668,0,0,0 77@3:695,0,0,0 109@4:556,0,0,0
+noto-NotoSansThai-Regular.ttf	-	ltr	Thai	E48 E32 E41 E2C E41 E0E	42@0:0,0,0,0 86@1:406,0,0,0 87@2:549,0,0,0 31@3:668,0,0,0 87@4:568,0,0,0 10@5:603,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E87 ED6 EA5 EB4 EAC	13@0:369,0,0,0 127@1:633,0,0,0 41@2:626,0,0,0 67@2:0,0,-582,0 46@4:594,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ED1 E9F E9B	122@0:586,0,0,0 36@1:734,0,0,0 32@2:616,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA0 EC2	37@0:760,0,0,0 83@1:280,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA1 EDF EB2 EB9	38@0:614,0,0,0 54@1:614,0,0,0 60@2:324,0,0,0 78@2:0,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EAE 200C	50@0:615,0,0,0 4@1:0,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC6 E8C E9D E8C	131@0:627,0,0,0 16@1:646,0,0,0 34@2:726,0,0,0 16@3:646,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E87 E8A EB4	13@0:369,0,0,0 23@1:615,0,0,0 67@1:0,0,-582,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ECD EDC 20 EBD E8E E90	86@0:0,0,0,0 51@1:967,0,0,0 4@2:260,0,0,0 55@3:574,0,0,0 17@4:946,0,0,0 19@5:614,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA2 E9C EDE E9D	39@0:619,0,0,0 33@1:726,0,0,0 53@2:614,0,0,0 34@3:726,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E89 EAF	15@0:595,0,0,0 132@1:578,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E90 ED2	19@0:614,0,0,0 123@1:583,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E96 200D 200C EC4 EC2 ECE	27@0:619,0,0,0 4@0:0,0,0,0 4@2:0,0,0,0 85@3:324,0,0,0 83@4:280,0,0,0 118@4:0,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA1 EB5 EAB E8E	38@0:614,0,0,0 69@0:0,0,-572,0 48@2:726,0,0,0 17@3:946,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC2 EB4 E8F	83@0:280,0,0,0 67@0:0,0,0,0 18@2:668,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E98 E82 E8E EAB EB3 ECD	29@0:644,0,0,0 10@1:615,0,0,0 17@2:946,0,0,0 48@3:726,0,0,0 88@3:0,0,-307,0 60@3:324,0,0,0 86@3:0,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EB8 ECD EC8 EB3	75@0:0,0,0,0 86@0:0,0,0,0 109@0:0,0,43,278 60@0:324,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC1 E8A EB3	82@0:515,0,0,0 23@1:615,0,0,0 88@1:0,0,-307,0 60@1:324,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA8 E8F EA2	43@0:614,0,0,0 18@1:668,0,0,0 39@2:619,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA8 25CC	43@0:614,0,0,0 3@1:594,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ECA E9C ECA EC2 E8A ED2	96@0:0,0,0,0 33@1:726,0,0,0 96@1:0,0,-501,0 83@3:280,0,0,0 23@4:615,0,0,0 123@5:583,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ECB EDE EC4 ED2 ECA ED1	99@0:0,0,0,0 53@1:614,0,0,0 85@2:324,0,0,0 123@3:583,0,0,0 96@3:0,0,0,0 122@5:586,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E81 ED2 ECC E90 E91	9@0:614,0,0,0 123@1:583,0,0,0 102@1:0,0,0,0 19@3:614,0,0,0 20@4:738,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ECD EAC	86@0:0,0,0,0 46@1:594,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E81 EC4 E90 200C EC1	9@0:614,0,0,0 85@1:324,0,0,0 19@2:614,0,0,0 4@3:0,0,0,0 82@4:515,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	20 EC2 EBD ED0 EAE	4@0:260,0,0,0 83@1:280,0,0,0 55@2:574,0,0,0 121@3:616,0,0,0 50@4:615,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC4 ECB EB3 EB2 EAD E9F	85@0:324,0,0,0 112@0:0,0,0,0 60@0:324,0,0,0 60@3:324,0,0,0 49@4:620,0,0,0 36@5:734,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EB6 ED1 E97 EDD E9A	71@0:0,0,0,0 122@1:586,0,0,0 28@2:726,0,0,0 52@3:988,0,0,0 31@4:614,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC4 ED1 EAF 200D	85@0:324,0,0,0 122@1:586,0,0,0 132@2:578,0,0,0 4@2:0,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	ECD EB1 E9A	86@0:0,0,0,0 61@0:0,0,-54,278 31@2:614,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EB6 25CC EC6 ED6	71@0:0,0,0,0 3@1:594,0,0,0 131@2:627,0,0,0 127@3:633,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC3 EC3 E8E	84@0:280,0,0,0 84@1:280,0,0,0 17@2:946,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EB9 ED3 E93 EC0	78@0:0,0,0,0 124@1:595,0,0,0 22@2:758,0,0,0 81@3:281,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E86 EBA EAE EB6	12@0:738,0,0,0 117@0:210,0,0,0 50@2:615,0,0,0 71@2:0,0,-582,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EAB ED8	48@0:726,0,0,0 129@1:637,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EA3 E8F ED1 E84	40@0:615,0,0,0 18@1:668,0,0,0 122@2:586,0,0,0 11@3:614,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	EC9 EB4 EB1 E8A ECC	93@0:0,0,0,0 67@0:0,0,-181,296 61@0:0,0,-53,619 23@3:615,0,0,0 102@3:0,0,-358,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E86 ED5 EBD	12@0:738,0,0,0 126@1:610,0,0,0 55@2:574,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E91 ED1 EDC 200D EA2	20@0:738,0,0,0 122@1:586,0,0,0 51@2:967,0,0,0 4@2:0,0,0,0 39@4:619,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E9E EBA E86 E9C EB3 ED9	35@0:732,0,0,0 117@0:210,0,0,0 12@2:738,0,0,0 33@3:726,0,0,0 88@3:0,0,-297,0 60@3:324,0,0,0 130@5:749,0,0,0
+noto-NotoSansLao-Regular.ttf	-	ltr	Laoo	E92 E89 25CC	21@0:973,0,0,0 15@1:595,0,0,0 3@2:594,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	62C 20 6B5 66A 25CC 6A7	1473@5:1589,0,0,0 3748@4:1787,0,0,0 1419@3:1100,0,0,0 1487@2:1488,0,0,0 3@1:651,0,0,0 1370@0:1322,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	634 636 6AD 6F9	1515@3:1100,0,0,0 5186@2:1726,0,0,0 5306@1:1776,0,0,0 5297@0:1716,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	666 683 633 651 6A5 20	3@5:651,0,0,0 6165@4:2120,0,0,0 1402@2:0,0,138,-300 5294@2:1827,0,0,0 5137@1:1266,0,0,0 1415@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	67A 607 60C 25CC 64C	1397@3:0,0,0,0 3748@3:1787,0,0,0 1355@2:661,0,0,0 1352@1:1305,0,0,0 1428@0:1928,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	640 64E 641 200C	3@3:0,0,0,0 5324@2:2120,0,0,0 5233@0:600,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	62B 67B 635	5300@2:2509,0,0,0 5102@1:618,0,0,0 5269@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6AD 6A3 647	5348@2:1098,0,0,0 6164@1:1036,0,0,0 5187@0:975,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	20 649	1394@1:1603,0,0,0 3@0:651,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	68E 6D5 639 200D	3@2:0,0,0,0 5317@2:1222,0,0,0 1505@1:1073,0,0,0 1448@0:912,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	660 25CC 68C 6BD 623	5246@4:624,0,0,0 6211@3:570,0,0,0 1446@2:912,0,0,0 3748@1:1787,0,0,0 1409@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	62F 67C 629	5262@2:1098,0,0,0 5952@1:570,0,0,0 1373@0:912,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	695 6AE 639	5316@2:1090,0,0,0 6184@1:975,0,0,0 1455@0:1250,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	67F 641	5324@1:2120,0,0,0 5117@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	624 649 6CC 66F 62D 64D	1398@4:0,0,300,-600 5276@4:1322,0,0,0 5947@3:1036,0,0,0 5206@2:618,0,0,0 5201@1:570,0,0,0 1362@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	647 62F 635 67B 696 6B4	1486@5:1833,0,0,0 6135@4:1130,0,0,0 5102@3:618,0,0,0 5301@2:1739,0,0,0 5284@1:1075,0,0,0 5349@0:1080,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	67D 6AC 60A	1354@2:2000,0,0,0 6180@1:1726,0,0,0 5955@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	640 680 200C 631 686 68A	6129@5:1075,0,0,0 5141@4:1266,0,0,0 1375@3:989,0,0,0 3@2:0,0,0,0 5108@1:2011,0,0,0 1385@0:600,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	665 200C 6AE	1480@2:1688,0,0,0 3@1:0,0,0,0 1414@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	64A 200D	3@0:0,0,0,0 5357@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6A3 66E 660 679	1427@3:1928,0,0,0 1409@2:1100,0,0,0 5939@1:2011,0,0,0 6163@0:979,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6F5 633 607 651	1402@2:0,0,0,0 1352@2:1305,0,0,0 1377@1:2500,0,0,0 1511@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	682 25CC 684 6A7 25CC	3748@4:1787,0,0,0 6168@3:1708,0,0,0 5133@2:1266,0,0,0 3748@1:1787,0,0,0 1436@0:1322,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	67D 628 6C8 624 622	1360@4:569,0,0,0 1362@3:989,0,0,0 5194@2:1058,0,0,0 5260@1:618,0,0,0 5955@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	200C 25CC 67E 6BF 6B8 6B3	5168@5:1833,0,0,0 6203@4:678,0,0,0 5968@3:1322,0,0,0 5105@2:570,0,0,0 3748@1:1787,0,0,0 3@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	69E 20 637	1381@2:1894,0,0,0 3@1:651,0,0,0 1464@0:2476,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	624 668 607 645 200D 663	1412@5:1100,0,0,0 3@3:0,0,0,0 5341@3:1097,0,0,0 1352@2:1305,0,0,0 1417@1:1100,0,0,0 1362@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	615 680	1434@1:1928,0,0,0 1356@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	66C 696 666 20 64E	5232@3:600,0,0,0 1415@2:1100,0,0,0 1456@1:1085,0,0,0 1421@0:651,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	674 200C 68B 642	1387@3:1589,0,0,0 1445@2:912,0,0,0 3@1:0,0,0,0 1426@0:598,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	681 683 621	1359@2:963,0,0,0 5136@1:1322,0,0,0 5958@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6A7 61B 64D 627 640	1385@4:600,0,0,0 1365@3:569,0,0,0 1398@1:0,0,0,0 1357@1:651,0,0,0 1473@0:1589,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	682 6AE 6B5 64A 657	1407@3:0,0,88,-450 5356@3:1707,0,0,0 6000@2:678,0,0,0 6185@1:1131,0,0,0 5961@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	607 200C 66B 6BC	1494@3:1504,0,0,0 1420@2:665,0,0,0 3@1:0,0,0,0 1352@0:1305,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6BA 6F5 64F 6AD	1479@3:1688,0,0,0 1400@1:0,0,0,0 1511@1:1100,0,0,0 1492@0:1504,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	668 6BA 666 638 200D 60A	1354@5:2000,0,0,0 3@3:0,0,0,0 5313@3:1630,0,0,0 1415@2:1100,0,0,0 1492@1:1504,0,0,0 1417@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6B4 694	6134@1:1130,0,0,0 6193@0:975,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	697 6A0 688 623 200C 20	3@5:651,0,0,0 3@4:0,0,0,0 1361@3:569,0,0,0 5154@2:1075,0,0,0 6157@1:1222,0,0,0 1457@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	69F 698 67E	1432@2:1928,0,0,0 5156@1:1130,0,0,0 6154@0:1630,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	20 6F4 6F3 6C7 69B 665	1414@5:1100,0,0,0 1461@4:2500,0,0,0 1499@3:989,0,0,0 1509@2:1100,0,0,0 1510@1:1100,0,0,0 3@0:651,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	60C 64E	1399@0:0,0,0,0 1355@0:661,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	60C 670	1425@0:0,0,0,0 1355@0:661,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	663 661 638 665	1414@3:1100,0,0,0 1382@2:1894,0,0,0 1410@1:1100,0,0,0 1412@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6F8 643 6C6	5192@2:1058,0,0,0 5333@1:975,0,0,0 1514@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6D5 60A 64B 644	1389@3:1488,0,0,0 1396@1:0,0,0,0 1354@1:2000,0,0,0 1505@0:1073,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	631 64F 625 62A 200C 20	3@5:651,0,0,0 3@4:0,0,0,0 1368@3:1928,0,0,0 1363@2:569,0,0,0 1400@0:0,0,188,-450 1375@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	683 64A 691	5158@2:1130,0,0,0 5358@1:618,0,0,0 5137@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	634 696 685 623	5246@3:624,0,0,0 5964@2:1266,0,0,0 6135@1:1130,0,0,0 5297@0:1716,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	654 200D 6AD	5186@2:1726,0,0,0 3@0:0,0,0,0 1405@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	67B 645 627	5256@2:624,0,0,0 5342@1:1184,0,0,0 5101@0:570,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	64B 64F 6B9 670 666 643	1388@5:1688,0,0,0 1415@4:1100,0,0,0 1425@2:0,0,138,-200 1491@2:1504,0,0,0 1400@0:0,0,0,500 1396@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	62E 6D5 689 699 6F8	1514@4:1100,0,0,0 1459@3:989,0,0,0 1443@2:912,0,0,0 6006@1:1098,0,0,0 5281@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	62E 67C 6AA 69C 628 636	5304@5:2509,0,0,0 5260@4:618,0,0,0 6146@3:1827,0,0,0 6176@2:1778,0,0,0 5953@1:618,0,0,0 5281@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	25CC 6AB 609 688 66E 69A	6138@5:2611,0,0,0 5940@4:570,0,0,0 1442@3:912,0,0,0 1353@2:1550,0,0,0 1477@1:1833,0,0,0 3748@0:1787,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6F5 6F4 687 20 663	1412@4:1100,0,0,0 3@3:651,0,0,0 1441@2:1322,0,0,0 1510@1:1100,0,0,0 1511@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	68C 6D0 6F7 6A2	1468@3:2123,0,0,0 1513@2:1100,0,0,0 1504@1:1603,0,0,0 1446@0:912,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	625 69B 693 69A	1460@3:2500,0,0,0 6133@2:1130,0,0,0 6142@1:1716,0,0,0 1363@0:569,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	698 200D 6A7	6168@2:1708,0,0,0 3@0:0,0,0,0 1458@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	699 634 639	5316@2:1090,0,0,0 5297@1:1716,0,0,0 1459@0:989,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	6BF 6A8 69A 67C	5951@3:2011,0,0,0 6140@2:1827,0,0,0 6173@1:1036,0,0,0 5967@0:1266,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Arab	667 67E 651 200D 6A3 647	5348@5:1098,0,0,0 6164@4:1036,0,0,0 3@1:0,0,0,0 1402@1:0,0,-213,-200 5105@1:570,0,0,0 1416@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D8 5C7 5F0 5D4	1323@3:1338,0,0,0 1346@2:964,0,0,0 1318@0:0,0,50,0 1327@0:1328,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5DA 5DF 5D9	1328@2:458,0,0,0 1334@1:558,0,0,0 1329@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5DF 5D5 5D9	1328@2:458,0,0,0 1324@1:558,0,0,0 1334@0:558,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B3 25CC 5F0 5D6 5E7	1342@4:1453,0,0,0 1325@3:709,0,0,0 1346@2:964,0,0,0 3748@1:1787,0,0,0 1300@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D3 5B6 5E9 5BC	1309@2:0,0,209,13 1344@2:1451,0,0,0 1303@0:0,0,105,0 1322@0:1118,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E1 5BB 5B8 5BC 5BB 5EA	1345@5:1346,0,0,0 1308@0:0,0,129,0 1308@0:0,0,129,0 1305@0:0,0,129,0 1309@0:0,0,18,0 1336@0:1329,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E5 5C6 5F3 5DA 5C0 5F4	1350@5:1320,0,0,0 1313@4:604,0,0,0 1329@3:1100,0,0,0 1349@2:851,0,0,0 1317@1:904,0,0,0 1340@0:1105,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5F0 5C0 5C6 5C6 20 5E1	1336@5:1329,0,0,0 3@4:651,0,0,0 1317@3:904,0,0,0 1317@2:904,0,0,0 1313@1:604,0,0,0 1346@0:964,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B7 5D2	1321@1:844,0,0,0 1304@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E9 5D4 5E5 5BA	1307@2:0,0,0,0 1340@2:1105,0,0,0 1323@1:1338,0,0,0 1344@0:1451,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5C1 200C 200D 5E7 5DF 5B6	1303@4:0,0,-599,0 1334@4:558,0,0,0 1342@3:1453,0,0,0 3@1:0,0,0,0 3@1:0,0,0,0 1314@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5F2 5E3 5DA 5B3 5E5	1340@4:1105,0,0,0 1300@2:0,0,-236,0 1329@2:1100,0,0,0 1338@1:1310,0,0,0 1348@0:677,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	20 5D9 200C 5B4 5F0 5C2	1315@4:0,0,0,0 1346@4:964,0,0,0 1301@2:0,0,-426,0 3@2:0,0,0,0 1328@1:458,0,0,0 3@0:651,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5BD 5B1 5B2 5B5 5F4	1350@4:1320,0,0,0 1310@0:0,0,0,0 1302@0:0,0,0,0 1299@0:0,0,0,0 1298@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5C7 5D2	1321@1:844,0,0,0 1318@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B3 5BF 5D8 5B6 25CC	3748@4:1787,0,0,0 1303@2:0,0,50,0 1327@2:1328,0,0,0 1300@0:0,0,0,0 1312@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E3 5BB 5D7 5E1 25CC 5E2	1337@5:1282,0,0,0 3748@4:1787,0,0,0 1336@3:1329,0,0,0 1326@2:1338,0,0,0 1308@0:0,0,11,0 1338@0:1310,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5F4 5C3 5DB 5BF 5DF 5C2	1315@4:0,0,0,0 1334@4:558,0,0,0 1312@2:0,0,-118,0 1330@2:1083,0,0,0 1316@1:604,0,0,0 1350@0:1320,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D7 20 5B0 5F0	1346@3:964,0,0,0 1297@1:0,0,0,0 3@1:651,0,0,0 1326@0:1338,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B6 200D 5F0 5C1 5E3	1338@4:1310,0,0,0 1314@2:0,0,0,0 1346@2:964,0,0,0 3@0:0,0,0,0 1303@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5DE 5BE 5BE	1311@2:739,0,0,0 1311@1:739,0,0,0 1333@0:1391,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B4 5E0 5D4 5BB	1308@2:0,0,28,0 1323@2:1338,0,0,0 1335@1:820,0,0,0 1301@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D8 5E7 5DA 5D1 5D7	1326@4:1338,0,0,0 1320@3:1184,0,0,0 1329@2:1100,0,0,0 1342@1:1453,0,0,0 1327@0:1328,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5DB 5DA	1329@1:1100,0,0,0 1330@0:1083,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B3 5BA 5DD	1332@2:1359,0,0,0 1300@0:0,0,0,0 1307@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D2 5E5 5B6 5D4 5C6 5D4	1323@5:1338,0,0,0 1317@4:904,0,0,0 1323@3:1338,0,0,0 1303@1:0,0,-401,0 1340@1:1105,0,0,0 1321@0:844,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E0 5D6 5D0 5BD 5D8	1327@4:1328,0,0,0 1310@2:0,0,79,0 1319@2:1369,0,0,0 1325@1:709,0,0,0 1335@0:820,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5C1 5EA 5E2 200C 5B4	1301@3:0,0,0,0 3@3:0,0,0,0 5056@2:1302,0,0,0 1345@1:1346,0,0,0 1314@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D3 200D 5E0	1335@2:820,0,0,0 3@0:0,0,0,0 1322@0:1118,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D4 5F3 5E0 5B0	1297@2:0,0,-230,0 1335@2:820,0,0,0 1349@1:851,0,0,0 1323@0:1338,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5E7 200C	3@1:0,0,0,0 1342@0:1453,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D2 5B9 200D	3@0:0,0,0,0 1306@0:0,0,0,0 1321@0:844,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5BE 5B9 5D3 5DF	1334@3:558,0,0,0 1322@2:1118,0,0,0 1306@0:0,0,0,0 1311@0:739,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5DA 5B7 5C3	1316@2:604,0,0,0 1304@0:0,0,-236,0 1329@0:1100,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5C3 5DF 5E3 5DE 5F1	1347@4:866,0,0,0 1333@3:1391,0,0,0 1338@2:1310,0,0,0 1334@1:558,0,0,0 1316@0:604,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D8 5BD 5E9	1344@2:1451,0,0,0 1310@0:0,0,50,0 1327@0:1328,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5D3 5E7 5E0	1335@2:820,0,0,0 1342@1:1453,0,0,0 1322@0:1118,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	20 5C2 5D8 5E5	1340@3:1105,0,0,0 1327@2:1328,0,0,0 1315@0:0,0,0,0 3@0:651,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	200C 5D0 5BB	1308@1:0,0,79,0 1319@1:1369,0,0,0 3@0:0,0,0,0
+dejavu-DejaVuSans.ttf	-	rtl	Hebr	5B2 5E2 5B0	1297@1:0,0,0,0 5056@1:1302,0,0,0 1299@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5E1 5E0 5BB 5E2	780@3:1282,0,0,0 751@1:0,0,-218,-93 778@1:820,0,0,0 779@0:1329,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5DB 5EA	788@1:1346,0,0,0 773@0:1083,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D5 5BA 5E3 5DD 5B1	741@3:0,0,145,-83 775@3:1359,0,0,0 781@2:1310,0,0,0 750@0:0,0,0,-16 767@0:558,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B8 25CC 5C2 5C7	761@1:0,0,238,-338 758@1:0,0,-197,167 979@1:1787,0,0,0 748@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5BF 5B8 5DF	777@2:558,0,0,0 748@0:0,0,0,0 755@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B6 5D1 5E2 5B6	746@2:0,0,-14,-273 780@2:1282,0,0,0 763@1:1184,0,0,0 746@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5DE 5C3	759@1:604,0,0,0 776@0:1391,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B6 5C0	756@1:604,0,0,0 746@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5E1 5BA 5C3	759@2:604,0,0,0 750@0:0,0,0,-16 779@0:1329,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D0 5BE 25CC 5F3	792@3:851,0,0,0 979@2:1787,0,0,0 754@1:739,0,0,0 762@0:1369,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5F0 5D0	762@1:1369,0,0,0 789@0:964,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5C6 5C0 5D6	768@2:709,0,0,0 756@1:604,0,0,0 760@0:904,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5F2 5DE 5BC 5DD	775@3:1359,0,0,0 1018@1:1391,0,0,0 791@0:677,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5C0 5BF	755@0:0,0,-353,40 756@0:604,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5E1 5B1	741@0:0,0,130,-112 779@0:1329,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5F2 5E2 5C1 5D1	763@3:1184,0,0,0 757@1:0,0,-173,-16 780@1:1282,0,0,0 791@0:677,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5F4 5E3 5BA	750@1:0,0,0,-16 781@1:1310,0,0,0 793@0:1320,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B7 5D1	763@1:1184,0,0,0 747@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5DC 5E2 5D2	764@2:844,0,0,0 780@1:1282,0,0,0 774@0:1164,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	25CC 5F4	793@1:1320,0,0,0 979@0:1787,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5BA 5B6	746@0:0,0,0,0 750@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5C7 5DA	772@1:1100,0,0,0 761@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	200D 5BF 200D 5F1	790@3:866,0,0,0 1@0:0,0,0,0 755@0:0,0,-41,164 1@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B7 200C 5F2 5C2	758@2:0,0,-197,-16 791@2:677,0,0,0 1@1:0,0,0,0 747@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B6 5BC 5BA 5F0 5D1	763@4:1184,0,0,0 789@3:964,0,0,0 746@0:0,0,0,0 750@0:0,0,0,0 752@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D9 5B6	746@0:0,0,-426,0 771@0:458,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5EA 5B0 5F3 5B0	740@2:0,0,-230,0 792@2:851,0,0,0 740@0:0,0,18,-91 788@0:1346,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5BC 5BF 5D1 5D9 5E5	783@4:1105,0,0,0 771@3:458,0,0,0 763@2:1184,0,0,0 755@0:0,0,0,0 752@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D5 5C1 5B7	747@0:0,0,-376,0 757@0:0,0,-897,-16 767@0:558,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B5 5D9 5D6 5EA	788@3:1346,0,0,0 768@2:709,0,0,0 771@1:458,0,0,0 745@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	200C 5E2	780@1:1282,0,0,0 1@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	25CC 5E4 5D9	771@2:458,0,0,0 782@1:1279,0,0,0 979@0:1787,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B1 5E9 5B5	745@1:0,0,70,0 787@1:1451,0,0,0 741@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B1 5E6 5BF	755@1:0,0,-48,-80 784@1:1215,0,0,0 741@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5BD 5E0 5C0 5E5	783@3:1105,0,0,0 756@2:604,0,0,0 778@1:820,0,0,0 753@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5B4 5D9	771@1:458,0,0,0 744@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D1 25CC 5E5	783@2:1105,0,0,0 979@1:1787,0,0,0 763@0:1184,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5D7 5E3 5C7	761@1:0,0,0,-509 781@1:1310,0,0,0 769@0:1338,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5BC 5E1 5D9 5BA 20	1@4:651,0,0,0 750@2:0,0,0,-16 771@2:458,0,0,0 779@1:1329,0,0,0 752@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Hebr	5E2 5E1 5C1	757@1:0,0,-126,-16 779@1:1329,0,0,0 780@0:1282,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	650 646 6BE 25CC	979@3:1787,0,0,0 1116@2:1294,0,0,0 1259@1:570,0,0,0 844@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6BA 6AF	1098@1:1833,0,0,0 935@0:1504,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	609 6F9 606 642	1241@3:1589,0,0,0 794@2:1305,0,0,0 958@1:1100,0,0,0 796@0:1550,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6A7 200C 6BD 6A1	910@3:2123,0,0,0 938@2:1504,0,0,0 1@1:0,0,0,0 916@0:1589,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	607 64C 20 66A	862@3:1100,0,0,0 1@2:651,0,0,0 840@0:0,0,140,751 795@0:1305,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	632 20 62A 6BE	1116@3:1294,0,0,0 1179@2:570,0,0,0 1@1:651,0,0,0 1203@0:989,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	696 694	897@1:1085,0,0,0 899@0:1085,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	66F 62B 68C	1084@2:1075,0,0,0 1184@1:618,0,0,0 867@0:1589,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	663 200D 637 6A2	911@3:2123,0,0,0 1224@2:1680,0,0,0 1@0:0,0,0,0 855@0:1100,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	688 6AD 6AE 682 631	1202@4:1130,0,0,0 879@3:1322,0,0,0 923@2:1688,0,0,0 1121@1:975,0,0,0 1087@0:912,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	62B 661	853@1:1100,0,0,0 1181@0:1928,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	68F 66C 6F5 646 200C	1@4:0,0,0,0 1257@3:1504,0,0,0 954@2:1100,0,0,0 864@1:651,0,0,0 892@0:912,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	674 668 674 648 696	899@4:1085,0,0,0 1265@3:989,0,0,0 869@2:598,0,0,0 860@1:1100,0,0,0 869@0:598,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	623 606 20 66A	862@3:1100,0,0,0 1@2:651,0,0,0 794@1:1305,0,0,0 1159@0:569,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	200C 6AF 662 25CC 6F2	951@4:1100,0,0,0 979@3:1787,0,0,0 854@2:1100,0,0,0 1097@1:1833,0,0,0 1@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6A2 6BF 651	845@1:0,0,149,101 940@1:1322,0,0,0 911@0:2123,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	682 6F7 6F1	950@2:1100,0,0,0 956@1:1100,0,0,0 879@0:1322,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	65A 674 62D	1189@2:1322,0,0,0 869@1:598,0,0,0 851@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	622 66A	862@1:1100,0,0,0 1157@0:569,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	667 62C	1185@1:1322,0,0,0 859@0:1100,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	642 661 20	1@2:651,0,0,0 853@1:1100,0,0,0 1241@0:1589,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	627 68A 66B 6CB	1129@3:989,0,0,0 863@2:665,0,0,0 887@1:912,0,0,0 1169@0:569,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	670 692 646	1257@2:1504,0,0,0 895@1:989,0,0,0 868@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	65A 651	851@0:0,0,0,0 845@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6AC 68F 662 69D 666	858@4:1100,0,0,0 906@3:2476,0,0,0 854@2:1100,0,0,0 892@1:912,0,0,0 921@0:1688,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	626 650 623 6C7	1123@3:989,0,0,0 1160@2:624,0,0,0 844@0:0,0,-227,-88 1167@0:570,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	200D 20	1@1:651,0,0,0 1@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	649 696 686 6C6 69A	903@4:2500,0,0,0 1126@3:1058,0,0,0 1075@2:1266,0,0,0 899@1:1085,0,0,0 1135@0:570,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6BA 68C	1084@1:1075,0,0,0 935@0:1504,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	647 664 6BC 6B3	1102@3:1833,0,0,0 937@2:1504,0,0,0 856@1:1100,0,0,0 1261@0:1073,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	625 648	1265@1:989,0,0,0 1163@0:569,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6B5 64C 664	856@2:1100,0,0,0 840@0:0,0,232,906 930@0:1488,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6F7 669	861@1:1100,0,0,0 956@0:1100,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	623 660	852@1:1100,0,0,0 1159@0:569,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6AE 6AA 25CC 606 25CC	979@4:1787,0,0,0 794@3:1305,0,0,0 979@2:1787,0,0,0 919@1:2158,0,0,0 923@0:1688,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	69A 67C 6B8 637	1222@3:1944,0,0,0 933@2:1488,0,0,0 873@1:1928,0,0,0 903@0:2500,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	655 642 668 6A9	1093@3:1833,0,0,0 860@2:1100,0,0,0 1241@1:1589,0,0,0 849@0:0,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6A3 64E 642	1242@2:1708,0,0,0 842@0:0,0,549,218 912@0:2123,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	6AD 640 6AC	921@2:1688,0,0,0 828@1:600,0,0,0 1121@0:975,0,0,0
+smalt-fallback.ttf	-	rtl	Arab	200D 66E	866@1:1928,0,0,0 1@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	35A 307 334	686@0:0,0,0,0 719@0:0,0,0,0 641@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	340 346 322	668@0:0,0,0,0 634@0:0,0,0,0 704@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	20 31B	1@0:651,0,0,0 661@0:0,0,-123,-438
+smalt-fallback.ttf	-	ltr	Latn	20 325	1@0:651,0,0,0 671@0:0,0,188,-62
+smalt-fallback.ttf	-	ltr	Latn	35E 319 25CC 351	659@0:0,0,0,0 722@0:0,0,0,0 979@2:1787,0,0,0 714@2:0,0,-382,198
+smalt-fallback.ttf	-	ltr	Latn	311 331 336 337 347	688@0:0,0,0,0 689@0:0,0,0,0 683@0:0,0,0,0 705@0:0,0,0,0 651@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	306 329 316	675@0:0,0,0,0 656@0:0,0,0,0 640@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	32B 34D 351	677@0:0,0,0,0 711@0:0,0,0,0 714@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	34F 334	1@0:0,0,0,0 686@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	323 20 31E	669@0:0,0,0,0 1@1:651,0,0,0 664@1:0,0,186,0
+smalt-fallback.ttf	-	ltr	Latn	325 349 200C	671@0:0,0,0,0 707@0:0,0,0,0 1@2:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	314 323 33B 308 34B	669@0:0,0,0,0 693@0:0,0,0,0 654@0:0,0,0,0 642@0:0,0,0,0 709@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	34D 33C 32E	711@0:0,0,0,0 694@0:0,0,0,0 680@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	307 33B 31E 33D	693@0:0,0,0,0 664@0:0,0,0,0 641@0:0,0,0,0 695@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	32A 342 312 315 30D	676@0:0,0,0,0 700@0:0,0,0,0 652@0:0,0,0,0 647@0:0,0,0,0 655@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	25CC 305 341 35A 34B	979@0:1787,0,0,0 719@0:0,0,-381,-318 639@0:0,0,-382,43 635@0:0,0,-478,571 709@0:0,0,-382,1176
+smalt-fallback.ttf	-	ltr	Latn	33F 20	697@0:0,0,0,0 1@1:651,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	360 35A	719@0:0,0,0,0 724@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	343 325 31F	671@0:0,0,0,0 665@0:0,0,0,0 653@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	353 30A 338 33A 20	690@0:0,0,0,0 716@0:0,0,0,0 692@0:0,0,0,0 644@0:0,0,0,0 1@4:651,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	31C 30D	662@0:0,0,0,0 647@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	301 309 322 357 362	668@0:0,0,0,0 635@0:0,0,0,0 643@0:0,0,0,0 717@0:0,0,0,0 726@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	334 302 300	686@0:0,0,0,0 636@0:0,0,0,0 634@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	200C 35F 327 349	1@0:0,0,0,0 673@0:0,0,1140,-362 707@0:0,0,1126,-448 723@0:0,0,1229,-318
+smalt-fallback.ttf	-	ltr	Latn	35A 311	719@0:0,0,0,0 651@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	35A 34E 33E 32A 315	719@0:0,0,0,0 712@0:0,0,0,0 676@0:0,0,0,0 696@0:0,0,0,0 655@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	331 31D 32E	683@0:0,0,0,0 663@0:0,0,0,0 680@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	345 340 326	672@0:0,0,0,0 634@0:0,0,0,0 703@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	30D 327 304 325	673@0:0,0,0,0 671@0:0,0,0,0 647@0:0,0,0,0 638@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	328 331	674@0:0,0,0,0 683@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	325 35F 35D 336	688@0:0,0,0,0 671@0:0,0,0,0 723@0:0,0,0,0 721@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	360 351 31E 200C	664@0:0,0,0,0 714@0:0,0,0,0 724@0:0,0,0,0 1@3:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	200D 335 31A 331 300	1@0:0,0,0,0 687@0:0,0,998,0 683@0:0,0,1122,-318 634@0:0,0,1231,425 660@0:0,0,1166,158
+smalt-fallback.ttf	-	ltr	Latn	33D 362 341 200C 329	695@0:0,0,0,0 635@0:0,0,0,0 726@0:0,0,0,0 1@3:0,0,0,0 675@3:0,0,1126,-394
+smalt-fallback.ttf	-	ltr	Latn	30A 325 323	671@0:0,0,0,0 669@0:0,0,0,0 644@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	325 311 323 31A	671@0:0,0,0,0 669@0:0,0,0,0 651@0:0,0,0,0 660@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	35C 200D	720@0:0,0,0,0 1@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	20 35D	1@0:651,0,0,0 721@0:0,0,0,-758
+smalt-fallback.ttf	-	ltr	Latn	30A 342 32B 317	677@0:0,0,0,0 657@0:0,0,0,0 644@0:0,0,0,0 700@0:0,0,0,0
+smalt-fallback.ttf	-	ltr	Latn	328 348 335 313 25CC	687@0:0,0,0,0 674@0:0,0,0,0 706@0:0,0,0,0 653@0:0,0,0,0 979@4:1787,0,0,0
