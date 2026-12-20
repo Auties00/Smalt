@@ -17,6 +17,9 @@ dev3 goes to the Universal Shaping Engine, and a Myanmar font tagged mymr to the
 the script records sorted by tag, as HarfBuzz's binary search needs. The glyphs are written as
 font-references.py writes them. The runs are drawn by a seeded generator, so the output is deterministic.
 
+The script also writes smalt-lookups.ttf next to the output: a font whose GSUB and GPOS hold the lookups the hosted
+fonts lack (see LOOKUP_FEATURES), whose runs are shaped like the others.
+
 Usage: shaping-cases.py <directory of the hosted fonts> <output.tsv>
 """
 import os
@@ -25,6 +28,94 @@ import struct
 import sys
 
 import uharfbuzz as hb
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+# the lookups of smalt-lookups.ttf, which the hosted fonts lack: a deletion and other multiple substitutions, the
+# components of a ligature that marks attach to, marks on marks within and across ligatures, and a ligature that
+# takes a mark in its middle
+LOOKUP_FEATURES = """
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+markClass [acutecomb gravecomb] <anchor 0 600> @TOP;
+markClass [dotbelowcomb] <anchor 0 -50> @BOTTOM;
+feature ccmp {
+    sub x by NULL;
+    sub y by y y;
+    sub z by a b c;
+    sub w by w;
+} ccmp;
+feature liga {
+    lookupflag IgnoreMarks;
+    sub f f i by f_f_i;
+    sub f i by f_i;
+    sub a e by a_e;
+} liga;
+feature kern {
+    pos f i -40;
+    pos a e -30;
+} kern;
+feature mark {
+    pos base [a b c e f i w y] <anchor 250 520> mark @TOP <anchor 250 -60> mark @BOTTOM;
+    pos ligature f_i <anchor 150 520> mark @TOP <anchor 150 -60> mark @BOTTOM ligComponent
+        <anchor 450 520> mark @TOP <anchor 450 -60> mark @BOTTOM;
+    pos ligature f_f_i <anchor 100 520> mark @TOP ligComponent <anchor 300 520> mark @TOP ligComponent
+        <anchor 500 520> mark @TOP <anchor 500 -60> mark @BOTTOM;
+    pos ligature a_e <anchor 150 520> mark @TOP ligComponent <anchor NULL> mark @TOP;
+} mark;
+feature mkmk {
+    pos mark [acutecomb gravecomb] <anchor 0 800> mark @TOP;
+} mkmk;
+"""
+
+
+def lookup_font(path):
+    """Writes smalt-lookups.ttf: the letters a b c e f i w x y z, the ligatures f_i, f_f_i and a_e, and the marks
+    acute, grave and dot below, with LOOKUP_FEATURES."""
+    letters = list('abcefiwxyz')
+    ligatures = ['f_i', 'f_f_i', 'a_e']
+    marks = ['acutecomb', 'gravecomb', 'dotbelowcomb']
+    order = ['.notdef', 'space'] + letters + ligatures + marks
+    cmap = {0x20: 'space', 0x301: 'acutecomb', 0x300: 'gravecomb', 0x323: 'dotbelowcomb'}
+    for letter in letters:
+        cmap[ord(letter)] = letter
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(cmap)
+    glyphs = {}
+    metrics = {}
+    for index, name in enumerate(order):
+        pen = TTGlyphPen(None)
+        if name == 'space':
+            width = 300
+        elif name in marks:
+            base = -150 if 'below' in name else 620
+            pen.moveTo((-60, base))
+            pen.lineTo((60, base))
+            pen.lineTo((0, base + 120))
+            pen.closePath()
+            width = 0
+        else:
+            width = 600 if '_' in name else 300 + (index * 47) % 400
+            pen.moveTo((40, 0))
+            pen.lineTo((40, 500))
+            pen.lineTo((width - 40, 500))
+            pen.lineTo((width - 40, 0))
+            pen.closePath()
+        glyphs[name] = pen.glyph()
+        metrics[name] = (width, 40 if width else -60)
+    fb.setupGlyf(glyphs)
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=900, descent=-300)
+    fb.setupNameTable({'familyName': 'Smalt Lookups', 'styleName': 'Regular', 'psName': 'SmaltLookups-Regular'})
+    fb.setupOS2(sTypoAscender=900, sTypoDescender=-300, usWinAscent=900, usWinDescent=300, achVendID='SMLT')
+    fb.setupPost()
+    gdef = 'table GDEF { GlyphClassDef [%s], [%s], [%s], ; } GDEF;\n' % (
+        ' '.join(['space'] + letters), ' '.join(ligatures), ' '.join(marks))
+    addOpenTypeFeaturesFromString(fb.font, gdef + LOOKUP_FEATURES)
+    fb.font['head'].created = fb.font['head'].modified = 0
+    fb.save(path)
 
 JOINERS = [0x200C, 0x200D, 0x25CC, 0x20]
 
@@ -208,6 +299,7 @@ SETS = [
     ('smalt-jamo.ttf', '-', 'ltr', 'Latn', HANGUL, -1, 40, 5),
     ('noto-NotoSansMalayalam-Regular.ttf', 'mlm2>mlm3', 'ltr', 'Mlym', MALAYALAM_REPH, -1, 60, 5),
     ('noto-NotoSansMalayalam-Regular.ttf', '-', 'ltr', 'Mlym', MALAYALAM_REPH, -1, 40, 5),
+    ('smalt-lookups.ttf', '-', 'ltr', 'Latn', [ord(c) for c in 'abcefiwxyz '] + [0x301, 0x300, 0x323], -1, 150, 7),
     ('smalt-shaping.ttf', '-', 'ltr', 'Latn', 0x20, 0x36F, 200, 8),
     ('smalt-shaping.ttf', '-', 'rtl', 'Arab', 0x600, 0x6FF, 150, 7),
     ('smalt-shaping.ttf', '-', 'rtl', 'Hebr', 0x591, 0x5F4, 60, 6),
@@ -255,11 +347,13 @@ def patched(data, patch):
 
 def main():
     directory, output = sys.argv[1], sys.argv[2]
+    lookups = os.path.join(os.path.dirname(output), 'smalt-lookups.ttf')
+    lookup_font(lookups)
     generator = random.Random(20261220)
     with open(output, 'w', encoding='utf-8', newline='\n') as out:
         out.write('# Reference shapings written by tools/testdata/fonts/shaping-cases.py; see its documentation.\n')
         for name, patch, direction, script, first, last, cases, longest in SETS:
-            with open(os.path.join(directory, name), 'rb') as handle:
+            with open(lookups if name == 'smalt-lookups.ttf' else os.path.join(directory, name), 'rb') as handle:
                 data = patched(handle.read(), patch)
             face = hb.Face(data)
             font = hb.Font(face)

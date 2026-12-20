@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the references): runs drawn from the blocks of the Indic, Myanmar, Khmer, Universal Shaping Engine, Thai, Lao,
  * Arabic and Hebrew scripts, with joiners, dotted circles and spaces between them, in the Noto fonts and DejaVu
  * Sans, and in fonts whose new Indic script tag is renamed so that they are shaped by the old specification (or by
- * their default script); and runs of marks in the fallback font, which has no mark positioning, placed by their
- * combining classes.
+ * their default script); runs of marks in the fallback font, which has no mark positioning, placed by their
+ * combining classes; and runs of a font the reference script writes with the lookups the hosted fonts lack.
  */
 @DisplayName("shaping of generated syllables against HarfBuzz")
 class ShapingCasesTest {
@@ -63,7 +63,16 @@ class ShapingCasesTest {
         var key = name + " " + patch;
         var font = FONTS.get(key);
         if (font == null) {
-            font = TrueTypeFont.read(patched(Files.readAllBytes(Conformance.vector(name)), patch), MediaLimits.DEFAULT);
+            byte[] data;
+            if (name.equals("smalt-lookups.ttf")) {
+                // written by the reference script next to the references
+                try (var stream = Objects.requireNonNull(ShapingCasesTest.class.getResourceAsStream(name))) {
+                    data = stream.readAllBytes();
+                }
+            } else {
+                data = Files.readAllBytes(Conformance.vector(name));
+            }
+            font = TrueTypeFont.read(patched(data, patch), MediaLimits.DEFAULT);
             FONTS.put(key, font);
         }
         return font;
@@ -113,7 +122,7 @@ class ShapingCasesTest {
     @DisplayName("shapes every generated run as HarfBuzz does")
     void matches() throws Exception {
         var rows = rows();
-        assertTrue(rows.size() >= 3400, "rows: " + rows.size());
+        assertTrue(rows.size() >= 4800, "rows: " + rows.size());
         var failures = new ArrayList<String>();
         var checked = new HashMap<String, Integer>();
         for (var row : rows) {
