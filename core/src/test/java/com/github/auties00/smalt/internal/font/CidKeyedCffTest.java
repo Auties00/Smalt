@@ -154,6 +154,21 @@ class CidKeyedCffTest {
      * @return the font file with the rebuilt table appended and its directory record pointed at it
      */
     static byte[] cidKeyed(byte[] otf, byte[] fdSelect, int fdCount) {
+        return cidKeyed(otf, fdSelect, fdCount, Map.of(), List.of());
+    }
+
+    /**
+     * Rebuilds the CFF table of a font as a CID-keyed font with some charstrings replaced.
+     *
+     * @param otf the font file
+     * @param fdSelect the FDSelect table, or {@code null} for none
+     * @param fdCount the number of font dictionaries
+     * @param replaced the charstrings that replace those of some glyphs, by glyph
+     * @param globals the global subroutines added after the font's own
+     * @return the font file with the rebuilt table appended and its directory record pointed at it
+     */
+    static byte[] cidKeyed(byte[] otf, byte[] fdSelect, int fdCount, Map<Integer, byte[]> replaced,
+                           List<byte[]> globals) {
         var buffer = ByteBuffer.wrap(otf);
         var record = -1;
         for (var index = 0; index < (buffer.getShort(4) & 0xFFFF); index++) {
@@ -165,7 +180,6 @@ class CidKeyedCffTest {
         var names = Index.read(otf, cff + (otf[cff + 2] & 0xFF));
         var tops = Index.read(otf, names.end());
         var strings = Index.read(otf, tops.end());
-        var globals = Index.read(otf, strings.end());
         var top = dict(otf, tops.starts()[0], tops.starts()[1]);
         var charStrings = Index.read(otf, cff + top.get(17).getFirst());
         var privateOperands = top.get(18);
@@ -180,8 +194,12 @@ class CidKeyedCffTest {
         stringObjects.add("Identity".getBytes(StandardCharsets.US_ASCII));
         var namesBytes = index(objects(otf, names));
         var stringsBytes = index(stringObjects);
-        var globalsBytes = index(objects(otf, globals));
-        var charStringsBytes = index(objects(otf, charStrings));
+        var globalObjects = objects(otf, Index.read(otf, strings.end()));
+        globalObjects.addAll(globals);
+        var globalsBytes = index(globalObjects);
+        var charStringObjects = objects(otf, charStrings);
+        replaced.forEach(charStringObjects::set);
+        var charStringsBytes = index(charStringObjects);
         var subrsBytes = subrs == null ? new byte[0] : index(objects(otf, subrs));
         // the private dictionary holds only its Subrs, which follow it
         var privateSize = subrs == null ? 0 : entry(19, 0).length;
@@ -233,6 +251,19 @@ class CidKeyedCffTest {
         }
         out.putShort((short) glyphs);
         return out.array();
+    }
+
+    /** {@return the Type 2 encoding of an integer from -107 to 107} */
+    static int n(int value) {
+        return value + 139;
+    }
+
+    static byte[] charString(int... bytes) {
+        var result = new byte[bytes.length];
+        for (var index = 0; index < bytes.length; index++) {
+            result[index] = (byte) bytes[index];
+        }
+        return result;
     }
 
     static TrueTypeFont original() throws Exception {
@@ -289,5 +320,62 @@ class CidKeyedCffTest {
                 MediaLimits.DEFAULT));
         assertThrows(MediaException.Malformed.class, () -> TrueTypeFont.read(cidKeyed(data, format0(glyphs, 1), 0),
                 MediaLimits.DEFAULT));
+    }
+
+    @Test
+    @DisplayName("runs the logical, division, storage and conditional operators as the Type 2 specification defines")
+    void operators() throws Exception {
+        var data = Files.readAllBytes(Conformance.vector("smalt-cff.otf"));
+        var glyphs = original().glyphCount();
+        var program = charString(n(0), n(0), 21,
+                // 1 and 1 is 1, times 100; 0 or 0 is 0
+                n(1), n(1), 12, 3, n(100), 12, 24, n(0), n(0), 12, 4, 5,
+                // 1 and 0 is 0; 0 or 1 is 1, times 100
+                n(1), n(0), 12, 3, n(0), n(1), 12, 4, n(100), 12, 24, 5,
+                // 7 divided by 0 is 0; -50 stored at 3 and read back, a store at -1 and a read at 40 doing nothing
+                n(7), n(0), 12, 12, n(9), n(-1), 12, 20, n(-50), n(3), 12, 20, n(3), 12, 21, n(40), 12, 21, 12, 10, 5,
+                // ifelse: -100 since 1 <= 2, then -50 since 3 > 2
+                n(-100), n(7), n(1), n(2), 12, 22, n(9), n(-50), n(3), n(2), 12, 22, 5,
+                14);
+        var font = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 2), 2, Map.of(1, program), List.of()),
+                MediaLimits.DEFAULT);
+        assertEquals("M 0 0 L 100 0 L 100 100 L 100 50 Z", FontConformanceTest.canonical(font.path(1)));
+    }
+
+    @Test
+    @DisplayName("rejects a charstring that overflows the operand stack or recurses past the nesting limit")
+    void limits() throws Exception {
+        var data = Files.readAllBytes(Conformance.vector("smalt-cff.otf"));
+        var glyphs = original().glyphCount();
+        var overflow = new int[50];
+        java.util.Arrays.fill(overflow, n(1));
+        var pushes = java.util.stream.IntStream.concat(java.util.Arrays.stream(overflow),
+                java.util.stream.IntStream.of(14)).toArray();
+        var globalCount = globalSubrCount(data);
+        var recursive = charString(n(globalCount - 107), 29, 11);
+        var calls = charString(n(globalCount - 107), 29, 14);
+        var font = TrueTypeFont.read(cidKeyed(data, format0(glyphs, 2), 2,
+                Map.of(1, charString(pushes), 2, calls), List.of(recursive)), MediaLimits.DEFAULT);
+        assertThrows(MediaException.Malformed.class, () -> font.path(1));
+        assertThrows(MediaException.Malformed.class, () -> font.path(2));
+        assertThrows(MediaException.Malformed.class, () -> font.path(glyphs));
+        assertThrows(MediaException.Malformed.class, () -> font.path(-1));
+        assertEquals(FontConformanceTest.canonical(original().path(3)), FontConformanceTest.canonical(font.path(3)),
+                "the other glyphs draw");
+    }
+
+    /** {@return the number of global subroutines of the font's CFF table} */
+    static int globalSubrCount(byte[] otf) {
+        var buffer = ByteBuffer.wrap(otf);
+        for (var index = 0; index < (buffer.getShort(4) & 0xFFFF); index++) {
+            if (new String(otf, 12 + 16 * index, 4, StandardCharsets.US_ASCII).equals("CFF ")) {
+                var cff = buffer.getInt(12 + 16 * index + 8);
+                var names = Index.read(otf, cff + (otf[cff + 2] & 0xFF));
+                var tops = Index.read(otf, names.end());
+                var strings = Index.read(otf, tops.end());
+                return Index.read(otf, strings.end()).count();
+            }
+        }
+        throw new AssertionError("no CFF table");
     }
 }
