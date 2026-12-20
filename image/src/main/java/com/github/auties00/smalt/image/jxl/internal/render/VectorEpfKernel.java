@@ -16,6 +16,10 @@ import jdk.incubator.vector.VectorSpecies;
  * one) are computed in straight-line code, and the running sums of the taps live in the scratch
  * array between taps, so no vector is carried across a loop iteration; other distance shapes and
  * the samples left over at the end of a row go through the scalar kernel.
+ *
+ * @implNote The five-difference distance of each channel is computed in a method of its own and
+ * passed through the scratch array, which keeps {@code rowPlus} within the virtual registers of C1
+ * (JDK 28 bails out of compiling it in one piece).
  */
 final class VectorEpfKernel implements EpfKernel {
     /**
@@ -96,7 +100,7 @@ final class VectorEpfKernel implements EpfKernel {
      * @param scale0 the distance weight of X
      * @param scale1 the distance weight of Y
      * @param scale2 the distance weight of B
-     * @param scratch the running sums
+     * @param scratch the running sums, and the channel distances after them
      * @param d0 the offset of the first distance sample
      * @param d1 the offset of the second distance sample
      * @param d2 the offset of the third distance sample
@@ -118,66 +122,12 @@ final class VectorEpfKernel implements EpfKernel {
             FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center)).intoArray(scratch, 3 * LANES);
             for (var kernelOffset : kernelOffsets) {
                 var tap = center + kernelOffset;
-                var acc0 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, tap + d0))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, center + d0)))
-                        .lanewise(VectorOperators.ABS)
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, tap + d1))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, center + d1)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, tap + d2))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, center + d2)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, tap + d3))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, center + d3)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, tap + d4))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in0, center + d4)))
-                        .lanewise(VectorOperators.ABS));
-                var acc1 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, tap + d0))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, center + d0)))
-                        .lanewise(VectorOperators.ABS)
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, tap + d1))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, center + d1)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, tap + d2))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, center + d2)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, tap + d3))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, center + d3)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, tap + d4))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in1, center + d4)))
-                        .lanewise(VectorOperators.ABS));
-                var acc2 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, tap + d0))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center + d0)))
-                        .lanewise(VectorOperators.ABS)
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, tap + d1))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center + d1)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, tap + d2))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center + d2)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, tap + d3))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center + d3)))
-                        .lanewise(VectorOperators.ABS))
-                        .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, tap + d4))
-                        .lanewise(VectorOperators.SUB,
-                                FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center + d4)))
-                        .lanewise(VectorOperators.ABS));
+                channelDistance(in0, tap, center, d0, d1, d2, d3, d4, scratch, 4 * LANES);
+                channelDistance(in1, tap, center, d0, d1, d2, d3, d4, scratch, 5 * LANES);
+                channelDistance(in2, tap, center, d0, d1, d2, d3, d4, scratch, 6 * LANES);
+                var acc0 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, scratch, 4 * LANES));
+                var acc1 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, scratch, 5 * LANES));
+                var acc2 = FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, scratch, 6 * LANES));
                 var distance = ZERO.lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(sc0).lanewise(VectorOperators.MUL, acc0))
                         .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(sc1).lanewise(VectorOperators.MUL, acc1))
                         .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(sc2).lanewise(VectorOperators.MUL, acc2));
@@ -208,6 +158,41 @@ final class VectorEpfKernel implements EpfKernel {
             FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, scratch, 3 * LANES)).lanewise(VectorOperators.DIV, weights)
                     .blend(FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in2, center)), skip).intoArray(out2, o);
         }
+    }
+
+    /**
+     * Stores the distance of one channel between the samples around a tap and those around the
+     * center, the sum of five absolute differences in the order of {@link ScalarEpfKernel}.
+     *
+     * @param in the padded plane
+     * @param tap the index of the tap
+     * @param center the index of the center sample
+     * @param d0 the offset of the first distance sample
+     * @param d1 the offset of the second distance sample
+     * @param d2 the offset of the third distance sample
+     * @param d3 the offset of the fourth distance sample
+     * @param d4 the offset of the fifth distance sample
+     * @param scratch receives the distances
+     * @param at the index of the first distance in {@code scratch}
+     */
+    private static void channelDistance(float[] in, int tap, int center, int d0, int d1, int d2, int d3, int d4,
+                                        float[] scratch, int at) {
+        FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, tap + d0))
+                .lanewise(VectorOperators.SUB, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, center + d0)))
+                .lanewise(VectorOperators.ABS)
+                .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, tap + d1))
+                        .lanewise(VectorOperators.SUB, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, center + d1)))
+                        .lanewise(VectorOperators.ABS))
+                .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, tap + d2))
+                        .lanewise(VectorOperators.SUB, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, center + d2)))
+                        .lanewise(VectorOperators.ABS))
+                .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, tap + d3))
+                        .lanewise(VectorOperators.SUB, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, center + d3)))
+                        .lanewise(VectorOperators.ABS))
+                .lanewise(VectorOperators.ADD, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, tap + d4))
+                        .lanewise(VectorOperators.SUB, FLOAT_VECTOR.cast(FloatVector.fromArray(FLOATS, in, center + d4)))
+                        .lanewise(VectorOperators.ABS))
+                .intoArray(scratch, at);
     }
 
     /**

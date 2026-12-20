@@ -839,7 +839,8 @@ public final class VectorVp8Dsp extends Vp8Dsp {
      * <p>Column {@code j} of the window is stored as 32 bytes at {@code tOff + 32 * j}: luma rows 0 to
      * 15, then the 8 rows of {@code u}, then the 8 rows of {@code v}. Each 64-bit lane of the vectors
      * holds one 8x8 block, and the transpose runs on all four blocks at once with three rounds of
-     * masked shifts and exclusive ors.
+     * masked shifts and exclusive ors, on the rows stored in place ({@link #transposeRoundWide}),
+     * so that C1 can compile each piece (JDK 28 runs out of virtual registers in one).
      *
      * @param y        the luma plane
      * @param yOff     the index of the window's top-left luma pixel
@@ -853,83 +854,16 @@ public final class VectorVp8Dsp extends Vp8Dsp {
      */
     private static void transposeInWide(byte[] y, int yOff, int yStride, byte[] u, byte[] v, int uvOff, int uvStride,
             byte[] t, int tOff) {
-        var r0 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff)))
-                .withLane(1, (long) LONG.get(y, yOff + 8 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff))
-                .withLane(3, (long) LONG.get(v, uvOff));
-        var r1 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 1 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 9 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 1 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 1 * uvStride));
-        var r2 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 2 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 10 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 2 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 2 * uvStride));
-        var r3 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 3 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 11 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 3 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 3 * uvStride));
-        var r4 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 4 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 12 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 4 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 4 * uvStride));
-        var r5 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 5 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 13 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 5 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 5 * uvStride));
-        var r6 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 6 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 14 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 6 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 6 * uvStride));
-        var r7 = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + 7 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 15 * yStride))
-                .withLane(2, (long) LONG.get(u, uvOff + 7 * uvStride))
-                .withLane(3, (long) LONG.get(v, uvOff + 7 * uvStride));
-        LongVector x;
-        x = r0.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r1).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00FF00FF00FF00FFL)));
-        r1 = r1.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r2.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00FF00FF00FF00FFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r4.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00FF00FF00FF00FFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r6.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00FF00FF00FF00FFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r6 = r6.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r0.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r2).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x0000FFFF0000FFFFL)));
-        r2 = r2.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r1.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x0000FFFF0000FFFFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r4.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x0000FFFF0000FFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r5.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x0000FFFF0000FFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r5 = r5.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r0.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r4).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00000000FFFFFFFFL)));
-        r4 = r4.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r1.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00000000FFFFFFFFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r2.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00000000FFFFFFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r3.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L256, (long) (0x00000000FFFFFFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r3 = r3.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        BYTES_32.cast(r0.reinterpretShape(B256, 0)).intoArray(t, tOff + 0);
-        BYTES_32.cast(r1.reinterpretShape(B256, 0)).intoArray(t, tOff + 32);
-        BYTES_32.cast(r2.reinterpretShape(B256, 0)).intoArray(t, tOff + 64);
-        BYTES_32.cast(r3.reinterpretShape(B256, 0)).intoArray(t, tOff + 96);
-        BYTES_32.cast(r4.reinterpretShape(B256, 0)).intoArray(t, tOff + 128);
-        BYTES_32.cast(r5.reinterpretShape(B256, 0)).intoArray(t, tOff + 160);
-        BYTES_32.cast(r6.reinterpretShape(B256, 0)).intoArray(t, tOff + 192);
-        BYTES_32.cast(r7.reinterpretShape(B256, 0)).intoArray(t, tOff + 224);
+        for (var r = 0; r < 8; r++) {
+            var row = LONGS_4.cast(LongVector.broadcast(L256, (long) LONG.get(y, yOff + r * yStride)))
+                    .withLane(1, (long) LONG.get(y, yOff + (r + 8) * yStride))
+                    .withLane(2, (long) LONG.get(u, uvOff + r * uvStride))
+                    .withLane(3, (long) LONG.get(v, uvOff + r * uvStride));
+            BYTES_32.cast(row.reinterpretShape(B256, 0)).intoArray(t, tOff + 32 * r);
+        }
+        transposeRoundWide(t, tOff, 1, 8, 0x00FF00FF00FF00FFL);
+        transposeRoundWide(t, tOff, 2, 16, 0x0000FFFF0000FFFFL);
+        transposeRoundWide(t, tOff, 4, 32, 0x00000000FFFFFFFFL);
     }
 
     /**
@@ -937,7 +871,7 @@ public final class VectorVp8Dsp extends Vp8Dsp {
      * memory.
      *
      * <p>Column {@code j} of the window is stored as the first 16 bytes at {@code tOff + 32 * j}, the
-     * layout of {@link #transposeInWide} without the chroma rows.
+     * layout of {@link #transposeInWide} without the chroma rows, and transposed in place the same way.
      *
      * @param y       the luma plane
      * @param yOff    the index of the window's top-left pixel
@@ -946,71 +880,22 @@ public final class VectorVp8Dsp extends Vp8Dsp {
      * @param tOff    the index of the first transposed column
      */
     private static void transposeInLuma(byte[] y, int yOff, int yStride, byte[] t, int tOff) {
-        var r0 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff)))
-                .withLane(1, (long) LONG.get(y, yOff + 8 * yStride));
-        var r1 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 1 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 9 * yStride));
-        var r2 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 2 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 10 * yStride));
-        var r3 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 3 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 11 * yStride));
-        var r4 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 4 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 12 * yStride));
-        var r5 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 5 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 13 * yStride));
-        var r6 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 6 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 14 * yStride));
-        var r7 = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + 7 * yStride)))
-                .withLane(1, (long) LONG.get(y, yOff + 15 * yStride));
-        LongVector x;
-        x = r0.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r1).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r1 = r1.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r2.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r4.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r6.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r6 = r6.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r0.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r2).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r2 = r2.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r1.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r4.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r5.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r5 = r5.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r0.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r4).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r4 = r4.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r1.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r2.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r3.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r3 = r3.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        BYTES_16.cast(r0.reinterpretShape(B128, 0)).intoArray(t, tOff + 0);
-        BYTES_16.cast(r1.reinterpretShape(B128, 0)).intoArray(t, tOff + 32);
-        BYTES_16.cast(r2.reinterpretShape(B128, 0)).intoArray(t, tOff + 64);
-        BYTES_16.cast(r3.reinterpretShape(B128, 0)).intoArray(t, tOff + 96);
-        BYTES_16.cast(r4.reinterpretShape(B128, 0)).intoArray(t, tOff + 128);
-        BYTES_16.cast(r5.reinterpretShape(B128, 0)).intoArray(t, tOff + 160);
-        BYTES_16.cast(r6.reinterpretShape(B128, 0)).intoArray(t, tOff + 192);
-        BYTES_16.cast(r7.reinterpretShape(B128, 0)).intoArray(t, tOff + 224);
+        for (var r = 0; r < 8; r++) {
+            var row = LONGS_2.cast(LongVector.broadcast(L128, (long) LONG.get(y, yOff + r * yStride)))
+                    .withLane(1, (long) LONG.get(y, yOff + (r + 8) * yStride));
+            BYTES_16.cast(row.reinterpretShape(B128, 0)).intoArray(t, tOff + 32 * r);
+        }
+        transposeRound(t, tOff, 1, 8, 0x00FF00FF00FF00FFL);
+        transposeRound(t, tOff, 2, 16, 0x0000FFFF0000FFFFL);
+        transposeRound(t, tOff, 4, 32, 0x00000000FFFFFFFFL);
     }
 
     /**
      * Writes 8 column vectors produced by {@link #transposeInLuma} back to the luma plane.
+     *
+     * <p>The window is transposed in place first, so the scratch array holds the rows afterwards;
+     * the rounds and the row copies are separate loops so that C1 can compile the method (JDK 28
+     * runs out of virtual registers in the straight-line form).
      *
      * @param t       the scratch array
      * @param tOff    the index of the first transposed column
@@ -1019,67 +904,70 @@ public final class VectorVp8Dsp extends Vp8Dsp {
      * @param yStride the luma row stride
      */
     private static void transposeOutLuma(byte[] t, int tOff, byte[] y, int yOff, int yStride) {
-        var r0 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 0)).reinterpretShape(L128, 0));
-        var r1 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 32)).reinterpretShape(L128, 0));
-        var r2 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 64)).reinterpretShape(L128, 0));
-        var r3 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 96)).reinterpretShape(L128, 0));
-        var r4 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 128)).reinterpretShape(L128, 0));
-        var r5 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 160)).reinterpretShape(L128, 0));
-        var r6 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 192)).reinterpretShape(L128, 0));
-        var r7 = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, tOff + 224)).reinterpretShape(L128, 0));
-        LongVector x;
-        x = r0.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r1).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r1 = r1.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r2.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r4.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r6.lanewise(VectorOperators.LSHR, 8).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00FF00FF00FF00FFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r6 = r6.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 8));
-        x = r0.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r2).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r2 = r2.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r1.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r3).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r3 = r3.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r4.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r4 = r4.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r5.lanewise(VectorOperators.LSHR, 16).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x0000FFFF0000FFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r5 = r5.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 16));
-        x = r0.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r4).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r4 = r4.lanewise(VectorOperators.XOR, x);
-        r0 = r0.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r1.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r5).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r5 = r5.lanewise(VectorOperators.XOR, x);
-        r1 = r1.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r2.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r6).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r6 = r6.lanewise(VectorOperators.XOR, x);
-        r2 = r2.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        x = r3.lanewise(VectorOperators.LSHR, 32).lanewise(VectorOperators.XOR, r7).lanewise(VectorOperators.AND, LongVector.broadcast(L128, (long) (0x00000000FFFFFFFFL)));
-        r7 = r7.lanewise(VectorOperators.XOR, x);
-        r3 = r3.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, 32));
-        LONG.set(y, yOff, r0.lane(0));
-        LONG.set(y, yOff + 8 * yStride, r0.lane(1));
-        LONG.set(y, yOff + 1 * yStride, r1.lane(0));
-        LONG.set(y, yOff + 9 * yStride, r1.lane(1));
-        LONG.set(y, yOff + 2 * yStride, r2.lane(0));
-        LONG.set(y, yOff + 10 * yStride, r2.lane(1));
-        LONG.set(y, yOff + 3 * yStride, r3.lane(0));
-        LONG.set(y, yOff + 11 * yStride, r3.lane(1));
-        LONG.set(y, yOff + 4 * yStride, r4.lane(0));
-        LONG.set(y, yOff + 12 * yStride, r4.lane(1));
-        LONG.set(y, yOff + 5 * yStride, r5.lane(0));
-        LONG.set(y, yOff + 13 * yStride, r5.lane(1));
-        LONG.set(y, yOff + 6 * yStride, r6.lane(0));
-        LONG.set(y, yOff + 14 * yStride, r6.lane(1));
-        LONG.set(y, yOff + 7 * yStride, r7.lane(0));
-        LONG.set(y, yOff + 15 * yStride, r7.lane(1));
+        transposeRound(t, tOff, 1, 8, 0x00FF00FF00FF00FFL);
+        transposeRound(t, tOff, 2, 16, 0x0000FFFF0000FFFFL);
+        transposeRound(t, tOff, 4, 32, 0x00000000FFFFFFFFL);
+        for (var r = 0; r < 8; r++) {
+            LONG.set(y, yOff + r * yStride, (long) LONG.get(t, tOff + 32 * r));
+            LONG.set(y, yOff + (r + 8) * yStride, (long) LONG.get(t, tOff + 32 * r + 8));
+        }
+    }
+
+    /**
+     * Runs one round of the 8x8 transpose on the 32-byte column vectors of a window, in place: for
+     * each vector {@code a} whose index lacks the bit {@code distance}, vectors {@code a} and
+     * {@code a + distance} exchange the fields {@code mask} selects, {@code shift} bits apart.
+     *
+     * @param t        the scratch array
+     * @param tOff     the index of the window's first column vector
+     * @param distance the index distance of the vectors that exchange fields: 1, 2 or 4
+     * @param shift    the bit distance of the exchanged fields: 8, 16 or 32
+     * @param mask     the low field of every pair in each 64-bit lane
+     */
+    private static void transposeRoundWide(byte[] t, int tOff, int distance, int shift, long mask) {
+        var fields = LONGS_4.cast(LongVector.broadcast(L256, mask));
+        for (var a = 0; a < 8; a++) {
+            if ((a & distance) != 0) {
+                continue;
+            }
+            var pa = tOff + 32 * a;
+            var pb = pa + 32 * distance;
+            var ra = LONGS_4.cast(BYTES_32.cast(ByteVector.fromArray(B256, t, pa)).reinterpretShape(L256, 0));
+            var rb = LONGS_4.cast(BYTES_32.cast(ByteVector.fromArray(B256, t, pb)).reinterpretShape(L256, 0));
+            var x = ra.lanewise(VectorOperators.LSHR, shift).lanewise(VectorOperators.XOR, rb)
+                    .lanewise(VectorOperators.AND, LONGS_4.cast(fields));
+            BYTES_32.cast(rb.lanewise(VectorOperators.XOR, x).reinterpretShape(B256, 0)).intoArray(t, pb);
+            BYTES_32.cast(ra.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, shift))
+                    .reinterpretShape(B256, 0)).intoArray(t, pa);
+        }
+    }
+
+    /**
+     * Runs one round of the 8x8 transpose on the first 16 bytes of the column vectors of a window,
+     * in place, as {@link #transposeRoundWide} does on all 32.
+     *
+     * @param t        the scratch array
+     * @param tOff     the index of the window's first column vector
+     * @param distance the index distance of the vectors that exchange fields: 1, 2 or 4
+     * @param shift    the bit distance of the exchanged fields: 8, 16 or 32
+     * @param mask     the low field of every pair in each 64-bit lane
+     */
+    private static void transposeRound(byte[] t, int tOff, int distance, int shift, long mask) {
+        var fields = LONGS_2.cast(LongVector.broadcast(L128, mask));
+        for (var a = 0; a < 8; a++) {
+            if ((a & distance) != 0) {
+                continue;
+            }
+            var pa = tOff + 32 * a;
+            var pb = pa + 32 * distance;
+            var ra = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, pa)).reinterpretShape(L128, 0));
+            var rb = LONGS_2.cast(BYTES_16.cast(ByteVector.fromArray(B128, t, pb)).reinterpretShape(L128, 0));
+            var x = ra.lanewise(VectorOperators.LSHR, shift).lanewise(VectorOperators.XOR, rb)
+                    .lanewise(VectorOperators.AND, LONGS_2.cast(fields));
+            BYTES_16.cast(rb.lanewise(VectorOperators.XOR, x).reinterpretShape(B128, 0)).intoArray(t, pb);
+            BYTES_16.cast(ra.lanewise(VectorOperators.XOR, x.lanewise(VectorOperators.LSHL, shift))
+                    .reinterpretShape(B128, 0)).intoArray(t, pa);
+        }
     }
 
     /**

@@ -662,38 +662,22 @@ public final class VectorRtDsp extends RtDsp {
     @Override
     public void groupMacroblock(byte[] y, int yOff, int yStride, byte[] u, byte[] v, int uvOff, int uvStride,
                                 byte[] groups) {
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 0 * yStride)).intoArray(groups, 0);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 4 * yStride)).intoArray(groups, 16);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 1 * yStride)).intoArray(groups, 32);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 5 * yStride)).intoArray(groups, 48);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 2 * yStride)).intoArray(groups, 64);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 6 * yStride)).intoArray(groups, 80);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 3 * yStride)).intoArray(groups, 96);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 7 * yStride)).intoArray(groups, 112);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 8 * yStride)).intoArray(groups, 128);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 12 * yStride)).intoArray(groups, 144);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 9 * yStride)).intoArray(groups, 160);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 13 * yStride)).intoArray(groups, 176);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 10 * yStride)).intoArray(groups, 192);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 14 * yStride)).intoArray(groups, 208);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 11 * yStride)).intoArray(groups, 224);
-        BYTES_16.cast(ByteVector.fromArray(B128, y, yOff + 15 * yStride)).intoArray(groups, 240);
-        LONG.set(groups, 256, (long) LONG.get(u, uvOff + 0 * uvStride));
-        LONG.set(groups, 264, (long) LONG.get(u, uvOff + 4 * uvStride));
-        LONG.set(groups, 272, (long) LONG.get(v, uvOff + 0 * uvStride));
-        LONG.set(groups, 280, (long) LONG.get(v, uvOff + 4 * uvStride));
-        LONG.set(groups, 288, (long) LONG.get(u, uvOff + 1 * uvStride));
-        LONG.set(groups, 296, (long) LONG.get(u, uvOff + 5 * uvStride));
-        LONG.set(groups, 304, (long) LONG.get(v, uvOff + 1 * uvStride));
-        LONG.set(groups, 312, (long) LONG.get(v, uvOff + 5 * uvStride));
-        LONG.set(groups, 320, (long) LONG.get(u, uvOff + 2 * uvStride));
-        LONG.set(groups, 328, (long) LONG.get(u, uvOff + 6 * uvStride));
-        LONG.set(groups, 336, (long) LONG.get(v, uvOff + 2 * uvStride));
-        LONG.set(groups, 344, (long) LONG.get(v, uvOff + 6 * uvStride));
-        LONG.set(groups, 352, (long) LONG.get(u, uvOff + 3 * uvStride));
-        LONG.set(groups, 360, (long) LONG.get(u, uvOff + 7 * uvStride));
-        LONG.set(groups, 368, (long) LONG.get(v, uvOff + 3 * uvStride));
-        LONG.set(groups, 376, (long) LONG.get(v, uvOff + 7 * uvStride));
+        // luma rows 8h + r and 8h + r + 4 at 32 * (4h + r), as one loop so that C1 can compile it (JDK 28 runs out of
+        // virtual registers in the straight-line form)
+        for (var i = 0; i < 8; i++) {
+            var upper = yOff + (8 * (i >> 2) + (i & 3)) * yStride;
+            BYTES_16.cast(ByteVector.fromArray(B128, y, upper)).intoArray(groups, 32 * i);
+            BYTES_16.cast(ByteVector.fromArray(B128, y, upper + 4 * yStride)).intoArray(groups, 32 * i + 16);
+        }
+        for (var r = 0; r < 4; r++) {
+            var upper = uvOff + r * uvStride;
+            var lower = upper + 4 * uvStride;
+            var g = 2 * GROUP + 32 * r;
+            LONG.set(groups, g, (long) LONG.get(u, upper));
+            LONG.set(groups, g + 8, (long) LONG.get(u, lower));
+            LONG.set(groups, g + 16, (long) LONG.get(v, upper));
+            LONG.set(groups, g + 24, (long) LONG.get(v, lower));
+        }
     }
 
     @Override
