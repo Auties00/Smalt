@@ -82,6 +82,32 @@ class TextFilesTest {
         assertEquals(StandardCharsets.UTF_16LE, TextFiles.detect(ascii16));
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"GBK, SIMPLIFIED", "Big5, TRADITIONAL", "x-windows-949, KOREAN", "Shift_JIS, JAPANESE",
+            "EUC-JP, JAPANESE"})
+    @DisplayName("detects the double-byte encoding of a file longer than the inspected bytes, whose end splits a"
+            + " character")
+    void splitCharacter(String charset, String sample) {
+        var encoding = Charset.forName(charset);
+        var cue = text(sample).getBytes(encoding);
+        // whole cues up to just before the 64 KiB inspected, then filler that puts a character's first byte last
+        var data = new java.io.ByteArrayOutputStream();
+        while (data.size() + cue.length < 64 * 1024 - 64) {
+            data.writeBytes(cue);
+        }
+        var character = text(sample).substring(text(sample).lastIndexOf('\n', text(sample).length() - 2) + 1)
+                .getBytes(encoding);
+        while (data.size() < 64 * 1024 - 1) {
+            data.write('a');
+        }
+        data.writeBytes(character);
+        data.writeBytes(cue);
+        var bytes = data.toByteArray();
+        var detected = TextFiles.detect(bytes);
+        assertEquals(text(sample), new String(cue, detected), detected.name());
+        assertEquals((bytes[64 * 1024 - 1] & 0x80) != 0, true, "the last inspected byte starts a character");
+    }
+
     private static String text(String name) {
         return switch (name) {
             case "RUSSIAN" -> RUSSIAN;

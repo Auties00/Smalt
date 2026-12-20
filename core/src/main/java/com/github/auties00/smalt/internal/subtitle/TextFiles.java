@@ -154,25 +154,19 @@ public final class TextFiles {
         if (validUtf8(data, length)) {
             return StandardCharsets.UTF_8;
         }
-        var cut = length;
-        if (length < data.length) {
-            while (cut > 0 && length - cut < 4 && (data[cut - 1] & 0x80) != 0) {
-                cut--;
-            }
-        }
-        var japanese = japanese(data, cut);
+        var japanese = japanese(data, length);
         if (japanese != null) {
             return japanese;
         }
         var korean = charset("x-windows-949", charset("EUC-KR", null));
-        var decoded = korean == null ? null : strict(korean, data, cut);
+        var decoded = korean == null ? null : strict(korean, data, length);
         if (decoded != null && ratio(decoded, 0xAC00, 0xD7A3) >= 0.9) {
             return korean;
         }
         var gbk = charset("GBK", null);
         var big5 = charset("Big5", null);
-        var simplified = gbk == null ? null : strict(gbk, data, cut);
-        var traditional = big5 == null ? null : strict(big5, data, cut);
+        var simplified = gbk == null ? null : strict(gbk, data, length);
+        var traditional = big5 == null ? null : strict(big5, data, length);
         if (simplified != null || traditional != null) {
             var simplifiedScore = simplified == null ? -1 : frequent(simplified, SIMPLIFIED);
             var traditionalScore = traditional == null ? -1 : frequent(traditional, TRADITIONAL);
@@ -236,7 +230,7 @@ public final class TextFiles {
      * Recognizes Japanese text in Shift_JIS or EUC-JP.
      *
      * @param data the bytes
-     * @param length the number of leading bytes to inspect, ending at a character boundary
+     * @param length the number of leading bytes to inspect; a character cut by the end is accepted
      * @return the encoding, or {@code null}
      */
     private static Charset japanese(byte[] data, int length) {
@@ -296,18 +290,22 @@ public final class TextFiles {
      *
      * @param charset the encoding
      * @param data the bytes
-     * @param length the number of leading bytes
-     * @return the text, or {@code null} when a byte does not decode
+     * @param length the number of leading bytes; when fewer than all the bytes, a character cut by the end is
+     * accepted
+     * @return the text, without a character cut by the end, or {@code null} when a byte does not decode
      */
     private static String strict(Charset charset, byte[] data, int length) {
-        try {
-            return charset.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(data, 0, length)).toString();
-        } catch (CharacterCodingException exception) {
+        var decoder = charset.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        var complete = length == data.length;
+        // every character of the encodings tried takes at least one byte
+        var output = CharBuffer.allocate(length + 1);
+        if (decoder.decode(ByteBuffer.wrap(data, 0, length), output, complete).isError()
+                || complete && decoder.flush(output).isError()) {
             return null;
         }
+        return output.flip().toString();
     }
 
     /**
