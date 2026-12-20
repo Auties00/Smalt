@@ -111,6 +111,33 @@ class TrueTypeMetricsTest {
         }
 
         @Test
+        @DisplayName("ignores vertical metrics without long metrics or with a vmtx too short, and synthesizes advances")
+        void verticalMetrics() throws Exception {
+            var vertical = Files.readAllBytes(Conformance.vector("smalt-vertical.ttf"));
+            var font = read(vertical);
+            var glyph = font.glyph(0x3042);
+            var none = withShort(vertical, "vhea", 34, 0);
+            var shortTable = vertical.clone();
+            ByteBuffer.wrap(shortTable).putInt(record(shortTable, "vmtx") + 12, 2);
+            var plain = read(Files.readAllBytes(Conformance.vector("smalt-vertical-plain.ttf")));
+            var buffer = ByteBuffer.wrap(vertical);
+            var os2 = table(vertical, "OS/2");
+            var hhea = table(vertical, "hhea");
+            var typoSpan = buffer.getShort(os2 + 68) - buffer.getShort(os2 + 70);
+            var hheaSpan = buffer.getShort(hhea + 4) - buffer.getShort(hhea + 6);
+            for (var data : new byte[][]{none, shortTable}) {
+                assertEquals(typoSpan, read(data).verticalAdvance(glyph), "the typographic span");
+                var noTypo = withShort(withShort(data, "OS/2", 68, 0), "OS/2", 70, 0);
+                assertEquals(hheaSpan, read(noTypo).verticalAdvance(glyph), "the hhea span");
+            }
+            var vmtx = table(vertical, "vmtx");
+            var metrics = buffer.getShort(table(vertical, "vhea") + 34) & 0xFFFF;
+            assertEquals(buffer.getShort(vmtx + 4 * Math.min(glyph, metrics - 1)) & 0xFFFF,
+                    font.verticalAdvance(glyph), "the vmtx advance");
+            assertTrue(plain.verticalAdvance(plain.glyph(0x3042)) > 0);
+        }
+
+        @Test
         @DisplayName("falls back from the Windows metrics to hhea, the typographic metrics and the glyph bounds")
         void windowsMetrics() throws Exception {
             var noWindows = withShort(withShort(font(), "OS/2", 74, 0), "OS/2", 76, 0);
@@ -156,6 +183,27 @@ class TrueTypeMetricsTest {
             var empty = font();
             ByteBuffer.wrap(empty).putInt(record(empty, "name") + 12, 4);
             assertEquals(List.of(), read(empty).familyNames(), "a name table shorter than its header");
+        }
+
+        @Test
+        @DisplayName("takes a Unicode-platform family when no Windows one is left, and skips empty names")
+        void unicodeNames() throws Exception {
+            var data = font();
+            var name = table(data, "name");
+            var buffer = ByteBuffer.wrap(data);
+            var count = buffer.getShort(name + 2) & 0xFFFF;
+            for (var index = 0; index < count; index++) {
+                var at = name + 6 + 12 * index;
+                if (buffer.getShort(at) == 3) {
+                    buffer.putShort(at, (short) 0);
+                } else if (buffer.getShort(at) == 1) {
+                    // the Macintosh names become empty
+                    buffer.putShort(at + 8, (short) 0);
+                }
+            }
+            var read = read(data);
+            assertEquals(List.of("Smalt Render"), read.familyNames());
+            assertEquals(List.of(), read.fullNames());
         }
 
         @Test
