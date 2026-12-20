@@ -4,6 +4,8 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationFrame;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -229,6 +231,30 @@ class SeekableAnimationReaderTest {
             script.interruptAt = script.reads;
             assertThrows(InterruptedException.class, reader::read);
             assertThrows(MediaException.Malformed.class, reader::read);
+        }
+    }
+
+    @Nested
+    @DisplayName("driven by a composite reader")
+    class Driven {
+        @Test
+        @DisplayName("a seek inside a composite reader's seek that is interrupted afterwards is taken back with it")
+        void takenBack() throws Exception {
+            var script = new Script(5, -1);
+            var reader = SeekableAnimationReader.of(script::open);
+            assertEquals(0L, reader.read().timestampMicros());
+            assertEquals(100_000L, reader.read().timestampMicros());
+            var outer = new ReaderCalls<>(ReaderState.None::new);
+            assertThrows(InterruptedException.class, () -> outer.seek(() -> {
+                reader.seek(350_000);
+                throw new InterruptedException("the composite reader's own step");
+            }));
+            assertEquals(1, script.opens, "the seek forward did not reopen");
+            // the inner seek kept the frame it found, but the state the composite reader put back names the
+            // position before it, so the reader catches up from there
+            assertEquals(List.of(200_000L, 300_000L, 400_000L), drain(reader),
+                    "the reader goes on from where it was before the composite reader's seek");
+            assertEquals(2, script.opens, "it reopened its delegate to go back");
         }
     }
 }
