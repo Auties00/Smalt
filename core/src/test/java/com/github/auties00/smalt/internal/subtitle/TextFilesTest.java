@@ -90,17 +90,20 @@ class TextFilesTest {
     void splitCharacter(String charset, String sample) {
         var encoding = Charset.forName(charset);
         var cue = text(sample).getBytes(encoding);
-        // whole cues up to just before the 64 KiB inspected, then filler that puts a character's first byte last
+        // whole cues up to just before the 64 KiB inspected, then filler and four whole characters, so that the
+        // first byte of a fifth character is the last byte inspected and the bytes before it are all above 127
         var data = new java.io.ByteArrayOutputStream();
         while (data.size() + cue.length < 64 * 1024 - 64) {
             data.writeBytes(cue);
         }
-        var character = text(sample).substring(text(sample).lastIndexOf('\n', text(sample).length() - 2) + 1)
-                .getBytes(encoding);
-        while (data.size() < 64 * 1024 - 1) {
+        var characters = text(sample).replaceAll("[\\x00-\\x7F]", "").substring(0, 5);
+        var whole = characters.substring(0, 4).getBytes(encoding);
+        assertEquals(8, whole.length, "double-byte characters");
+        while (data.size() < 64 * 1024 - 1 - whole.length) {
             data.write('a');
         }
-        data.writeBytes(character);
+        data.writeBytes(whole);
+        data.writeBytes(characters.substring(4).getBytes(encoding));
         data.writeBytes(cue);
         var bytes = data.toByteArray();
         var detected = TextFiles.detect(bytes);
