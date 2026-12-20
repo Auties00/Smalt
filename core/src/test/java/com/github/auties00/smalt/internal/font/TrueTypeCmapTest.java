@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.font;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.testkit.Conformance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -9,9 +10,13 @@ import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Reads character maps of the forms the synthetic fonts do not hold (OpenType {@code cmap}, formats 4, 6 and 12):
@@ -161,5 +166,89 @@ class TrueTypeCmapTest {
             out.writeBytes(part);
         }
         return out.toByteArray();
+    }
+
+    /** {@return a format 14 subtable of records given as selector, default ranges and mappings each} */
+    static byte[] format14(int[][] defaults, int[][] mappings, int[] selectors) {
+        var records = selectors.length;
+        var out = new ByteArrayOutputStream();
+        var tables = new ByteArrayOutputStream();
+        var base = 10 + 11 * records;
+        var recordBytes = ByteBuffer.allocate(11 * records);
+        for (var index = 0; index < records; index++) {
+            recordBytes.put((byte) (selectors[index] >> 16)).putShort((short) selectors[index]);
+            if (defaults[index] == null) {
+                recordBytes.putInt(0);
+            } else {
+                recordBytes.putInt(base + tables.size());
+                var ranges = ByteBuffer.allocate(4 + 4 * (defaults[index].length / 2));
+                ranges.putInt(defaults[index].length / 2);
+                for (var range = 0; range < defaults[index].length; range += 2) {
+                    ranges.put((byte) (defaults[index][range] >> 16)).putShort((short) defaults[index][range])
+                            .put((byte) defaults[index][range + 1]);
+                }
+                tables.writeBytes(ranges.array());
+            }
+            if (mappings[index] == null) {
+                recordBytes.putInt(0);
+            } else {
+                recordBytes.putInt(base + tables.size());
+                var entries = ByteBuffer.allocate(4 + 5 * (mappings[index].length / 2));
+                entries.putInt(mappings[index].length / 2);
+                for (var mapping = 0; mapping < mappings[index].length; mapping += 2) {
+                    entries.put((byte) (mappings[index][mapping] >> 16)).putShort((short) mappings[index][mapping])
+                            .putShort((short) mappings[index][mapping + 1]);
+                }
+                tables.writeBytes(entries.array());
+            }
+        }
+        var length = base + tables.size();
+        out.writeBytes(ByteBuffer.allocate(10).putShort((short) 14).putInt(length).putInt(records).array());
+        out.writeBytes(recordBytes.array());
+        out.writeBytes(tables.toByteArray());
+        return out.toByteArray();
+    }
+
+    @Test
+    @DisplayName("looks variation sequences up in default ranges and mappings, and finds nothing in damaged tables")
+    void variations() throws Exception {
+        var original = TrueTypeFont.read(font(), MediaLimits.DEFAULT);
+        var a = original.glyph('A');
+        var b = original.glyph('B');
+        var map = format4(new int[][]{{0x41, 0x43, (a - 0x41) & 0xFFFF}, {0xFFFF, 0xFFFF, 1}},
+                new int[][]{null, null});
+        var sequences = format14(new int[][]{{0x41, 2, 0x50, 0}, null, null, {0x41, 0}},
+                new int[][]{null, {0x41, b, 0x42, 60000}, null, {0x43, b}},
+                new int[]{0xFE00, 0xFE01, 0xFE02, 0xE0100});
+        var font = withCmap(List.of(new Subtable(0, 5, sequences), new Subtable(3, 1, map)), 0);
+        assertEquals(font.glyph('B'), font.variationGlyph('B', 0xFE00), "a default sequence is the plain glyph");
+        assertEquals(0, font.variationGlyph('P', 0xFE00), "a default sequence of an unmapped character");
+        assertEquals(0, font.variationGlyph('D', 0xFE00));
+        assertEquals(b, font.variationGlyph('A', 0xFE01));
+        assertEquals(0, font.variationGlyph('B', 0xFE01), "a glyph past the font maps nothing");
+        assertEquals(0, font.variationGlyph('C', 0xFE01));
+        assertEquals(0, font.variationGlyph('A', 0xFE02), "a record without tables");
+        assertEquals(b, font.variationGlyph('C', 0xE0100));
+        assertEquals(font.glyph('A'), font.variationGlyph('A', 0xE0100));
+        assertEquals(0, font.variationGlyph('A', 0xFE0F), "an unlisted selector");
+        var cut = withCmap(List.of(new Subtable(3, 1, map), new Subtable(0, 5, sequences)), 20);
+        assertEquals(0, cut.variationGlyph('C', 0xE0100), "tables cut by the end of the cmap");
+        var counted = sequences.clone();
+        ByteBuffer.wrap(counted).putInt(6, 1000);
+        var lying = withCmap(List.of(new Subtable(0, 5, counted), new Subtable(3, 1, map)), 0);
+        assertEquals(0, lying.variationGlyph('A', 0xFE01), "a record count past the table");
+        var noVariations = withCmap(List.of(new Subtable(3, 1, map)), 0);
+        assertEquals(0, noVariations.variationGlyph('A', 0xFE00));
+    }
+
+    @Test
+    @DisplayName("gives empty extents to glyphs without contours and rejects glyphs outside the font")
+    void extents() throws Exception {
+        var font = TrueTypeFont.read(font(), MediaLimits.DEFAULT);
+        assertArrayEquals(new int[4], font.extents(font.glyph(' ')));
+        var box = font.extents(font.glyph('A'));
+        assertTrue(box[2] > 0 && box[3] < 0, Arrays.toString(box));
+        assertThrows(MediaException.Malformed.class, () -> font.extents(-1));
+        assertThrows(MediaException.Malformed.class, () -> font.extents(font.glyphCount()));
     }
 }
