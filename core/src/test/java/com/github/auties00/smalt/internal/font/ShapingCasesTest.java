@@ -112,7 +112,7 @@ class ShapingCasesTest {
     @DisplayName("shapes every generated run as HarfBuzz does")
     void matches() throws Exception {
         var rows = rows();
-        assertTrue(rows.size() >= 1799, "rows: " + rows.size());
+        assertTrue(rows.size() >= 3400, "rows: " + rows.size());
         var failures = new ArrayList<String>();
         var checked = new HashMap<String, Integer>();
         for (var row : rows) {
@@ -130,6 +130,6 @@ class ShapingCasesTest {
             checked.merge(row[0] + " " + row[1], 1, Integer::sum);
         }
         assertTrue(failures.isEmpty(), failures.size() + " shapings differ:\n" + String.join("\n", failures));
-        assertEquals(160, checked.get("noto-NotoSansDevanagari-Regular.ttf dev2>dev1"));
+        assertEquals(280, checked.get("noto-NotoSansDevanagari-Regular.ttf dev2>dev1"));
     }
 }
