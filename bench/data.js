@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797765902259,
+  "lastUpdate": 1797771833585,
   "repoUrl": "https://github.com/Auties00/Smalt",
   "entries": {
     "Smalt A/B head (hosted runner, ns per operation)": [
@@ -868,6 +868,298 @@ window.BENCHMARK_DATA = {
             "value": 245193235.169,
             "unit": "ns/op",
             "extra": "runner: AMD EPYC 7763 64-Core Processor\nforks: 5"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "committer": {
+            "name": "Alessandro Autiero",
+            "username": "Auties00",
+            "email": "alautiero@gmail.com"
+          },
+          "id": "f92425ebc74214b8cebc27a6e2403b88d571f4b4",
+          "message": "Coverage (container/wav): the calling contract of the WAV muxer\n\nA track WAV cannot carry, a track without a sample rate or a layout, an unknown codec whose WAVEFORMATEX is\nshorter than 16 bytes and a second track are refused; a packet or a finish before the track, a packet of\nanother track, a track or tags after a packet and a packet after the finish are refused too, and a refused\npacket writes nothing. The options compare by their RF64 policy and encapsulation.\n\nCo-Authored-By: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-20T07:52:17Z",
+          "url": "https://github.com/Auties00/Smalt/commit/f92425ebc74214b8cebc27a6e2403b88d571f4b4"
+        },
+        "date": 1797771832462,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "com.github.auties00.smalt.audio.opus.internal.silk.SilkEncoderBenchmark.encode60s config=voiceNote",
+            "value": 392286048.083,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.4% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk",
+            "value": 55403.262,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.7%\n95% interval: -1.2% to +1.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=double talk [-Dsmalt.simd=false]",
+            "value": 124678.346,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.6% to +1.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.audio.voice.VoiceProcessorBenchmark.frame kernels=vector scenario=far-end 250 ms [-Dsmalt.simd=false]",
+            "value": 126170.822,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.4%\n95% interval: -0.8% to +3.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.bgrx1080p kernel=vector",
+            "value": 998368.08,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.0%\n95% interval: -0.1% to +0.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.nv12Chroma720p kernel=vector",
+            "value": 14176.457,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +9.2%\n95% interval: -3.1% to +19.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.capture.internal.convert.ConversionBenchmark.yuy2720p kernel=vector",
+            "value": 115798.672,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.2%\n95% interval: -1.5% to +3.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=p3",
+            "value": 49212880.076,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.8%\n95% interval: -0.4% to +1.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.image.color.ColorTransformBenchmark.transform transform=pq-16",
+            "value": 580868795.438,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.6%\n95% interval: -1.3% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=aacenc",
+            "value": 40477161.71,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.3% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=ac3",
+            "value": 28978024.879,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -0.6% to +0.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=alacenc",
+            "value": 23481020.866,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.3% to +0.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrnb",
+            "value": 19302116.624,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.4%\n95% interval: -0.2% to +0.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=amrwb",
+            "value": 47087323.004,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.3%\n95% interval: -0.5% to +1.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=av1enc:speed=FASTER:threads=1",
+            "value": 250767167.469,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -4.0% to +5.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=capture",
+            "value": 3011676.205,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -4.0%\n95% interval: -4.6% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=convert",
+            "value": 3578236.558,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -1.0% to +0.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=dvrec:threads=1",
+            "value": 58410096.999,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.2% to +0.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=effects",
+            "value": 12812431.91,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.8%\n95% interval: -3.4% to +1.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=flacenc",
+            "value": 6865280.003,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.6%\n95% interval: -2.6% to +0.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=gifdec",
+            "value": 4630263.772,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -3.7% to +26.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=1",
+            "value": 32615561.476,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.4%\n95% interval: -0.6% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264dec:threads=2",
+            "value": 19419046.81,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.3%\n95% interval: -0.4% to +0.7%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:rt=true:threads=2",
+            "value": 56627252.889,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.0%\n95% interval: -2.0% to +1.0%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=BALANCED:profile=main:threads=1",
+            "value": 151690013,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.3%\n95% interval: -0.2% to +1.1%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=h264enc:speed=FASTEST:profile=baseline:threads=1",
+            "value": 87383214.552,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.2%\n95% interval: -0.3% to +0.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaac",
+            "value": 5595626.608,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.6%\n95% interval: -1.0% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=heaacenc",
+            "value": 50772557.138,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.1%\n95% interval: -0.6% to +0.5%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=jpegsend",
+            "value": 17068882.991,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -1.6%\n95% interval: -3.1% to +1.6%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=mp3enc",
+            "value": 49096083.363,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.5%\n95% interval: -1.1% to +0.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opuscall",
+            "value": 66313377.241,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.1%\n95% interval: -1.2% to +1.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=opusvoice",
+            "value": 58515780.444,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.5%\n95% interval: -0.5% to +0.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=pngdec",
+            "value": 33065576.57,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.2%\n95% interval: -1.4% to +1.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=resample",
+            "value": 4230491.908,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +2.4%\n95% interval: -0.6% to +5.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=voice",
+            "value": 33090841.327,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.6%\n95% interval: -1.5% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=6:threads=1",
+            "value": 79675778.99,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +2.4%\n95% interval: +1.6% to +3.4%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp8enc:speed=8:threads=2:resilient=false",
+            "value": 62273126.816,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +2.4%\n95% interval: -1.7% to +4.9%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=vp9enc:speed=6:threads=1",
+            "value": 218684737.4,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.8%\n95% interval: -1.1% to +0.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpanim",
+            "value": 459145597.083,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +1.0%\n95% interval: +0.0% to +2.2%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpdec",
+            "value": 4750010.279,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): -0.0%\n95% interval: -1.4% to +1.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.jit.JitEndToEndBenchmark.round spec=webpenc",
+            "value": 168357020.479,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.7%\n95% interval: -1.9% to +6.3%"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.h264.H264DecoderBenchmark.decode stream=720p-baseline-cavlc threads=1",
+            "value": 834018986.75,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5\nchange against 60a41a30d14a (60a41a30d): +0.4%\n95% interval: -1.1% to +0.8%"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp8.Vp8RtEncodeBenchmark.encodeFrame clip=synthetic size=720 speed=6 threads=1",
+            "value": 7940773.807,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp9.internal.Vp9RtEncodeBenchmark.encodeFrame clip=synthetic size=720 speed=6 threads=1",
+            "value": 28110159.414,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5"
+          },
+          {
+            "name": "com.github.auties00.smalt.video.vp9.internal.Vp9RtEncodeBenchmark.encodeFrameScalar clip=synthetic size=720 speed=6 threads=1",
+            "value": 162853882.586,
+            "unit": "ns/op",
+            "extra": "runner: Intel(R) Xeon(R) 6975P-C\nforks: 5"
           }
         ]
       }
