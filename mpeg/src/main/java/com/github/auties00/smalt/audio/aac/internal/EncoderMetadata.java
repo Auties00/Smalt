@@ -300,14 +300,12 @@ public final class EncoderMetadata {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var lfe = this.lfe == null ? null : this.lfe.clone();
+        var lfe = this.lfe.clone();
         var lightGain = this.lightGain;
         var heavyGain = this.heavyGain;
         var frames = this.frames;
         return () -> {
-            if (lfe != null) {
-                System.arraycopy(lfe, 0, this.lfe, 0, lfe.length);
-            }
+            System.arraycopy(lfe, 0, this.lfe, 0, lfe.length);
             this.lightGain = lightGain;
             this.heavyGain = heavyGain;
             this.frames = frames;

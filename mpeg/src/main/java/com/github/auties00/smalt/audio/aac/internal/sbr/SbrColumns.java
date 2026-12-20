@@ -74,15 +74,11 @@ final class SbrColumns {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var re = this.re == null ? null : this.re.clone();
-        var im = this.im == null ? null : this.im.clone();
+        var re = this.re.clone();
+        var im = this.im.clone();
         return () -> {
-            if (re != null) {
-                System.arraycopy(re, 0, this.re, 0, re.length);
-            }
-            if (im != null) {
-                System.arraycopy(im, 0, this.im, 0, im.length);
-            }
+            System.arraycopy(re, 0, this.re, 0, re.length);
+            System.arraycopy(im, 0, this.im, 0, im.length);
         };
     }
 }

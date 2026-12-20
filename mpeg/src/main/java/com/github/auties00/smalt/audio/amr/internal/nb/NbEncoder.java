@@ -292,26 +292,18 @@ public final class NbEncoder implements AmrFrameEncoder {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var core = this.core == null ? null : this.core.undo();
-        var speech = this.speech == null ? null : this.speech.clone();
-        var prm = this.prm == null ? null : this.prm.clone();
-        var bits = this.bits == null ? null : this.bits.clone();
+        var core = this.core.undo();
+        var speech = this.speech.clone();
+        var prm = this.prm.clone();
+        var bits = this.bits.clone();
         var sidUpdateCounter = this.sidUpdateCounter;
         var sidHandoverDebt = this.sidHandoverDebt;
         var prevFt = this.prevFt;
         return () -> {
-            if (core != null) {
-                core.run();
-            }
-            if (speech != null) {
-                System.arraycopy(speech, 0, this.speech, 0, speech.length);
-            }
-            if (prm != null) {
-                System.arraycopy(prm, 0, this.prm, 0, prm.length);
-            }
-            if (bits != null) {
-                System.arraycopy(bits, 0, this.bits, 0, bits.length);
-            }
+            core.run();
+            System.arraycopy(speech, 0, this.speech, 0, speech.length);
+            System.arraycopy(prm, 0, this.prm, 0, prm.length);
+            System.arraycopy(bits, 0, this.bits, 0, bits.length);
             this.sidUpdateCounter = sidUpdateCounter;
             this.sidHandoverDebt = sidHandoverDebt;
             this.prevFt = prevFt;

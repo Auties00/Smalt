@@ -415,49 +415,33 @@ final class WbDtx {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var isfHist = this.isfHist == null ? null : this.isfHist.clone();
-        var logEnHist = this.logEnHist == null ? null : this.logEnHist.clone();
+        var isfHist = this.isfHist.clone();
+        var logEnHist = this.logEnHist.clone();
         var histPtr = this.histPtr;
         var logEnIndex = this.logEnIndex;
         var cngSeed = this.cngSeed;
         var dtxHangoverCount = this.dtxHangoverCount;
         var decAnaElapsedCount = this.decAnaElapsedCount;
-        var d = this.d == null ? null : this.d.clone();
-        var sumD = this.sumD == null ? null : this.sumD.clone();
-        var isfAverage = this.isfAverage == null ? null : this.isfAverage.clone();
-        var isfOrder = this.isfOrder == null ? null : this.isfOrder.clone();
-        var isfTmp = this.isfTmp == null ? null : this.isfTmp.clone();
-        var indices = this.indices == null ? null : this.indices.clone();
+        var d = this.d.clone();
+        var sumD = this.sumD.clone();
+        var isfAverage = this.isfAverage.clone();
+        var isfOrder = this.isfOrder.clone();
+        var isfTmp = this.isfTmp.clone();
+        var indices = this.indices.clone();
         return () -> {
-            if (isfHist != null) {
-                System.arraycopy(isfHist, 0, this.isfHist, 0, isfHist.length);
-            }
-            if (logEnHist != null) {
-                System.arraycopy(logEnHist, 0, this.logEnHist, 0, logEnHist.length);
-            }
+            System.arraycopy(isfHist, 0, this.isfHist, 0, isfHist.length);
+            System.arraycopy(logEnHist, 0, this.logEnHist, 0, logEnHist.length);
             this.histPtr = histPtr;
             this.logEnIndex = logEnIndex;
             this.cngSeed = cngSeed;
             this.dtxHangoverCount = dtxHangoverCount;
             this.decAnaElapsedCount = decAnaElapsedCount;
-            if (d != null) {
-                System.arraycopy(d, 0, this.d, 0, d.length);
-            }
-            if (sumD != null) {
-                System.arraycopy(sumD, 0, this.sumD, 0, sumD.length);
-            }
-            if (isfAverage != null) {
-                System.arraycopy(isfAverage, 0, this.isfAverage, 0, isfAverage.length);
-            }
-            if (isfOrder != null) {
-                System.arraycopy(isfOrder, 0, this.isfOrder, 0, isfOrder.length);
-            }
-            if (isfTmp != null) {
-                System.arraycopy(isfTmp, 0, this.isfTmp, 0, isfTmp.length);
-            }
-            if (indices != null) {
-                System.arraycopy(indices, 0, this.indices, 0, indices.length);
-            }
+            System.arraycopy(d, 0, this.d, 0, d.length);
+            System.arraycopy(sumD, 0, this.sumD, 0, sumD.length);
+            System.arraycopy(isfAverage, 0, this.isfAverage, 0, isfAverage.length);
+            System.arraycopy(isfOrder, 0, this.isfOrder, 0, isfOrder.length);
+            System.arraycopy(isfTmp, 0, this.isfTmp, 0, isfTmp.length);
+            System.arraycopy(indices, 0, this.indices, 0, indices.length);
         };
     }
 }

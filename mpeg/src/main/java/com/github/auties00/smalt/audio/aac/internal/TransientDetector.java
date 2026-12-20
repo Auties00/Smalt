@@ -183,7 +183,7 @@ public final class TransientDetector {
         var lastOutput = this.lastOutput;
         var smoothed = this.smoothed;
         var lastEnergy = this.lastEnergy;
-        var energies = this.energies == null ? null : this.energies.clone();
+        var energies = this.energies.clone();
         var attack = this.attack;
         var attackIndex = this.attackIndex;
         var peakEnergy = this.peakEnergy;
@@ -193,9 +193,7 @@ public final class TransientDetector {
             this.lastOutput = lastOutput;
             this.smoothed = smoothed;
             this.lastEnergy = lastEnergy;
-            if (energies != null) {
-                System.arraycopy(energies, 0, this.energies, 0, energies.length);
-            }
+            System.arraycopy(energies, 0, this.energies, 0, energies.length);
             this.attack = attack;
             this.attackIndex = attackIndex;
             this.peakEnergy = peakEnergy;

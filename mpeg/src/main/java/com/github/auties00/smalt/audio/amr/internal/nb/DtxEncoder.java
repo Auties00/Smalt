@@ -256,45 +256,31 @@ final class DtxEncoder {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var lspHist = this.lspHist == null ? null : this.lspHist.clone();
-        var logEnHist = this.logEnHist == null ? null : this.logEnHist.clone();
+        var lspHist = this.lspHist.clone();
+        var logEnHist = this.logEnHist.clone();
         var histPtr = this.histPtr;
         var logEnIndex = this.logEnIndex;
         var initLsfVqIndex = this.initLsfVqIndex;
-        var lspIndex = this.lspIndex == null ? null : this.lspIndex.clone();
+        var lspIndex = this.lspIndex.clone();
         var dtxHangoverCount = this.dtxHangoverCount;
         var decAnaElapsedCount = this.decAnaElapsedCount;
-        var lsp = this.lsp == null ? null : this.lsp.clone();
-        var lsf = this.lsf == null ? null : this.lsf.clone();
-        var lspQ = this.lspQ == null ? null : this.lspQ.clone();
-        var lLsp = this.lLsp == null ? null : this.lLsp.clone();
+        var lsp = this.lsp.clone();
+        var lsf = this.lsf.clone();
+        var lspQ = this.lspQ.clone();
+        var lLsp = this.lLsp.clone();
         return () -> {
-            if (lspHist != null) {
-                System.arraycopy(lspHist, 0, this.lspHist, 0, lspHist.length);
-            }
-            if (logEnHist != null) {
-                System.arraycopy(logEnHist, 0, this.logEnHist, 0, logEnHist.length);
-            }
+            System.arraycopy(lspHist, 0, this.lspHist, 0, lspHist.length);
+            System.arraycopy(logEnHist, 0, this.logEnHist, 0, logEnHist.length);
             this.histPtr = histPtr;
             this.logEnIndex = logEnIndex;
             this.initLsfVqIndex = initLsfVqIndex;
-            if (lspIndex != null) {
-                System.arraycopy(lspIndex, 0, this.lspIndex, 0, lspIndex.length);
-            }
+            System.arraycopy(lspIndex, 0, this.lspIndex, 0, lspIndex.length);
             this.dtxHangoverCount = dtxHangoverCount;
             this.decAnaElapsedCount = decAnaElapsedCount;
-            if (lsp != null) {
-                System.arraycopy(lsp, 0, this.lsp, 0, lsp.length);
-            }
-            if (lsf != null) {
-                System.arraycopy(lsf, 0, this.lsf, 0, lsf.length);
-            }
-            if (lspQ != null) {
-                System.arraycopy(lspQ, 0, this.lspQ, 0, lspQ.length);
-            }
-            if (lLsp != null) {
-                System.arraycopy(lLsp, 0, this.lLsp, 0, lLsp.length);
-            }
+            System.arraycopy(lsp, 0, this.lsp, 0, lsp.length);
+            System.arraycopy(lsf, 0, this.lsf, 0, lsf.length);
+            System.arraycopy(lspQ, 0, this.lspQ, 0, lspQ.length);
+            System.arraycopy(lLsp, 0, this.lLsp, 0, lLsp.length);
         };
     }
 }

@@ -710,19 +710,19 @@ final class EncoderCore {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var work = this.work == null ? null : this.work.clone();
-        var overflow = this.overflow == null ? null : this.overflow.undo();
-        var oldSpeech = this.oldSpeech == null ? null : this.oldSpeech.clone();
-        var oldWsp = this.oldWsp == null ? null : this.oldWsp.clone();
-        var oldLags = this.oldLags == null ? null : this.oldLags.clone();
-        var olGainFlg = this.olGainFlg == null ? null : this.olGainFlg.clone();
-        var oldExc = this.oldExc == null ? null : this.oldExc.clone();
-        var aiZero = this.aiZero == null ? null : this.aiZero.clone();
-        var hvec = this.hvec == null ? null : this.hvec.clone();
-        var memSyn = this.memSyn == null ? null : this.memSyn.clone();
-        var memW0 = this.memW0 == null ? null : this.memW0.clone();
-        var memW = this.memW == null ? null : this.memW.clone();
-        var memErr = this.memErr == null ? null : this.memErr.clone();
+        var work = this.work.clone();
+        var overflow = this.overflow.undo();
+        var oldSpeech = this.oldSpeech.clone();
+        var oldWsp = this.oldWsp.clone();
+        var oldLags = this.oldLags.clone();
+        var olGainFlg = this.olGainFlg.clone();
+        var oldExc = this.oldExc.clone();
+        var aiZero = this.aiZero.clone();
+        var hvec = this.hvec.clone();
+        var memSyn = this.memSyn.clone();
+        var memW0 = this.memW0.clone();
+        var memW = this.memW.clone();
+        var memErr = this.memErr.clone();
         var sharp = this.sharp;
         var y2Hi = this.y2Hi;
         var y2Lo = this.y2Lo;
@@ -730,78 +730,52 @@ final class EncoderCore {
         var y1Lo = this.y1Lo;
         var x0 = this.x0;
         var x1 = this.x1;
-        var lpcSt = this.lpcSt == null ? null : this.lpcSt.undo();
-        var lspSt = this.lspSt == null ? null : this.lspSt.undo();
-        var clLtpSt = this.clLtpSt == null ? null : this.clLtpSt.undo();
-        var gainQuantSt = this.gainQuantSt == null ? null : this.gainQuantSt.undo();
-        var pitchOlSt = this.pitchOlSt == null ? null : this.pitchOlSt.undo();
-        var tonStabSt = this.tonStabSt == null ? null : this.tonStabSt.undo();
-        var vadSt = this.vadSt == null ? null : this.vadSt.undo();
-        var dtxEncSt = this.dtxEncSt == null ? null : this.dtxEncSt.undo();
-        var aT = this.aT == null ? null : this.aT.clone();
-        var aqT = this.aqT == null ? null : this.aqT.clone();
-        var lspNew = this.lspNew == null ? null : this.lspNew.clone();
-        var xn = this.xn == null ? null : this.xn.clone();
-        var xn2 = this.xn2 == null ? null : this.xn2.clone();
-        var code = this.code == null ? null : this.code.clone();
-        var y1 = this.y1 == null ? null : this.y1.clone();
-        var y2 = this.y2 == null ? null : this.y2.clone();
-        var gCoeff = this.gCoeff == null ? null : this.gCoeff.clone();
-        var res = this.res == null ? null : this.res.clone();
-        var res2 = this.res2 == null ? null : this.res2.clone();
-        var xnSf0 = this.xnSf0 == null ? null : this.xnSf0.clone();
-        var y2Sf0 = this.y2Sf0 == null ? null : this.y2Sf0.clone();
-        var codeSf0 = this.codeSf0 == null ? null : this.codeSf0.clone();
-        var h1Sf0 = this.h1Sf0 == null ? null : this.h1Sf0.clone();
-        var memSynSave = this.memSynSave == null ? null : this.memSynSave.clone();
-        var memW0Save = this.memW0Save == null ? null : this.memW0Save.clone();
-        var memErrSave = this.memErrSave == null ? null : this.memErrSave.clone();
-        var tOp = this.tOp == null ? null : this.tOp.clone();
-        var ltp = this.ltp == null ? null : this.ltp.clone();
-        var gains = this.gains == null ? null : this.gains.clone();
-        var ap1 = this.ap1 == null ? null : this.ap1.clone();
-        var ap2 = this.ap2 == null ? null : this.ap2.clone();
-        var synth = this.synth == null ? null : this.synth.clone();
+        var lpcSt = this.lpcSt.undo();
+        var lspSt = this.lspSt.undo();
+        var clLtpSt = this.clLtpSt.undo();
+        var gainQuantSt = this.gainQuantSt.undo();
+        var pitchOlSt = this.pitchOlSt.undo();
+        var tonStabSt = this.tonStabSt.undo();
+        var vadSt = this.vadSt.undo();
+        var dtxEncSt = this.dtxEncSt.undo();
+        var aT = this.aT.clone();
+        var aqT = this.aqT.clone();
+        var lspNew = this.lspNew.clone();
+        var xn = this.xn.clone();
+        var xn2 = this.xn2.clone();
+        var code = this.code.clone();
+        var y1 = this.y1.clone();
+        var y2 = this.y2.clone();
+        var gCoeff = this.gCoeff.clone();
+        var res = this.res.clone();
+        var res2 = this.res2.clone();
+        var xnSf0 = this.xnSf0.clone();
+        var y2Sf0 = this.y2Sf0.clone();
+        var codeSf0 = this.codeSf0.clone();
+        var h1Sf0 = this.h1Sf0.clone();
+        var memSynSave = this.memSynSave.clone();
+        var memW0Save = this.memW0Save.clone();
+        var memErrSave = this.memErrSave.clone();
+        var tOp = this.tOp.clone();
+        var ltp = this.ltp.clone();
+        var gains = this.gains.clone();
+        var ap1 = this.ap1.clone();
+        var ap2 = this.ap2.clone();
+        var synth = this.synth.clone();
         return () -> {
-            if (work != null) {
-                System.arraycopy(work, 0, this.work, 0, work.length);
-            }
-            if (overflow != null) {
-                overflow.run();
-            }
-            if (oldSpeech != null) {
-                System.arraycopy(oldSpeech, 0, this.oldSpeech, 0, oldSpeech.length);
-            }
-            if (oldWsp != null) {
-                System.arraycopy(oldWsp, 0, this.oldWsp, 0, oldWsp.length);
-            }
-            if (oldLags != null) {
-                System.arraycopy(oldLags, 0, this.oldLags, 0, oldLags.length);
-            }
-            if (olGainFlg != null) {
-                System.arraycopy(olGainFlg, 0, this.olGainFlg, 0, olGainFlg.length);
-            }
-            if (oldExc != null) {
-                System.arraycopy(oldExc, 0, this.oldExc, 0, oldExc.length);
-            }
-            if (aiZero != null) {
-                System.arraycopy(aiZero, 0, this.aiZero, 0, aiZero.length);
-            }
-            if (hvec != null) {
-                System.arraycopy(hvec, 0, this.hvec, 0, hvec.length);
-            }
-            if (memSyn != null) {
-                System.arraycopy(memSyn, 0, this.memSyn, 0, memSyn.length);
-            }
-            if (memW0 != null) {
-                System.arraycopy(memW0, 0, this.memW0, 0, memW0.length);
-            }
-            if (memW != null) {
-                System.arraycopy(memW, 0, this.memW, 0, memW.length);
-            }
-            if (memErr != null) {
-                System.arraycopy(memErr, 0, this.memErr, 0, memErr.length);
-            }
+            System.arraycopy(work, 0, this.work, 0, work.length);
+            overflow.run();
+            System.arraycopy(oldSpeech, 0, this.oldSpeech, 0, oldSpeech.length);
+            System.arraycopy(oldWsp, 0, this.oldWsp, 0, oldWsp.length);
+            System.arraycopy(oldLags, 0, this.oldLags, 0, oldLags.length);
+            System.arraycopy(olGainFlg, 0, this.olGainFlg, 0, olGainFlg.length);
+            System.arraycopy(oldExc, 0, this.oldExc, 0, oldExc.length);
+            System.arraycopy(aiZero, 0, this.aiZero, 0, aiZero.length);
+            System.arraycopy(hvec, 0, this.hvec, 0, hvec.length);
+            System.arraycopy(memSyn, 0, this.memSyn, 0, memSyn.length);
+            System.arraycopy(memW0, 0, this.memW0, 0, memW0.length);
+            System.arraycopy(memW, 0, this.memW, 0, memW.length);
+            System.arraycopy(memErr, 0, this.memErr, 0, memErr.length);
             this.sharp = sharp;
             this.y2Hi = y2Hi;
             this.y2Lo = y2Lo;
@@ -809,102 +783,38 @@ final class EncoderCore {
             this.y1Lo = y1Lo;
             this.x0 = x0;
             this.x1 = x1;
-            if (lpcSt != null) {
-                lpcSt.run();
-            }
-            if (lspSt != null) {
-                lspSt.run();
-            }
-            if (clLtpSt != null) {
-                clLtpSt.run();
-            }
-            if (gainQuantSt != null) {
-                gainQuantSt.run();
-            }
-            if (pitchOlSt != null) {
-                pitchOlSt.run();
-            }
-            if (tonStabSt != null) {
-                tonStabSt.run();
-            }
-            if (vadSt != null) {
-                vadSt.run();
-            }
-            if (dtxEncSt != null) {
-                dtxEncSt.run();
-            }
-            if (aT != null) {
-                System.arraycopy(aT, 0, this.aT, 0, aT.length);
-            }
-            if (aqT != null) {
-                System.arraycopy(aqT, 0, this.aqT, 0, aqT.length);
-            }
-            if (lspNew != null) {
-                System.arraycopy(lspNew, 0, this.lspNew, 0, lspNew.length);
-            }
-            if (xn != null) {
-                System.arraycopy(xn, 0, this.xn, 0, xn.length);
-            }
-            if (xn2 != null) {
-                System.arraycopy(xn2, 0, this.xn2, 0, xn2.length);
-            }
-            if (code != null) {
-                System.arraycopy(code, 0, this.code, 0, code.length);
-            }
-            if (y1 != null) {
-                System.arraycopy(y1, 0, this.y1, 0, y1.length);
-            }
-            if (y2 != null) {
-                System.arraycopy(y2, 0, this.y2, 0, y2.length);
-            }
-            if (gCoeff != null) {
-                System.arraycopy(gCoeff, 0, this.gCoeff, 0, gCoeff.length);
-            }
-            if (res != null) {
-                System.arraycopy(res, 0, this.res, 0, res.length);
-            }
-            if (res2 != null) {
-                System.arraycopy(res2, 0, this.res2, 0, res2.length);
-            }
-            if (xnSf0 != null) {
-                System.arraycopy(xnSf0, 0, this.xnSf0, 0, xnSf0.length);
-            }
-            if (y2Sf0 != null) {
-                System.arraycopy(y2Sf0, 0, this.y2Sf0, 0, y2Sf0.length);
-            }
-            if (codeSf0 != null) {
-                System.arraycopy(codeSf0, 0, this.codeSf0, 0, codeSf0.length);
-            }
-            if (h1Sf0 != null) {
-                System.arraycopy(h1Sf0, 0, this.h1Sf0, 0, h1Sf0.length);
-            }
-            if (memSynSave != null) {
-                System.arraycopy(memSynSave, 0, this.memSynSave, 0, memSynSave.length);
-            }
-            if (memW0Save != null) {
-                System.arraycopy(memW0Save, 0, this.memW0Save, 0, memW0Save.length);
-            }
-            if (memErrSave != null) {
-                System.arraycopy(memErrSave, 0, this.memErrSave, 0, memErrSave.length);
-            }
-            if (tOp != null) {
-                System.arraycopy(tOp, 0, this.tOp, 0, tOp.length);
-            }
-            if (ltp != null) {
-                System.arraycopy(ltp, 0, this.ltp, 0, ltp.length);
-            }
-            if (gains != null) {
-                System.arraycopy(gains, 0, this.gains, 0, gains.length);
-            }
-            if (ap1 != null) {
-                System.arraycopy(ap1, 0, this.ap1, 0, ap1.length);
-            }
-            if (ap2 != null) {
-                System.arraycopy(ap2, 0, this.ap2, 0, ap2.length);
-            }
-            if (synth != null) {
-                System.arraycopy(synth, 0, this.synth, 0, synth.length);
-            }
+            lpcSt.run();
+            lspSt.run();
+            clLtpSt.run();
+            gainQuantSt.run();
+            pitchOlSt.run();
+            tonStabSt.run();
+            vadSt.run();
+            dtxEncSt.run();
+            System.arraycopy(aT, 0, this.aT, 0, aT.length);
+            System.arraycopy(aqT, 0, this.aqT, 0, aqT.length);
+            System.arraycopy(lspNew, 0, this.lspNew, 0, lspNew.length);
+            System.arraycopy(xn, 0, this.xn, 0, xn.length);
+            System.arraycopy(xn2, 0, this.xn2, 0, xn2.length);
+            System.arraycopy(code, 0, this.code, 0, code.length);
+            System.arraycopy(y1, 0, this.y1, 0, y1.length);
+            System.arraycopy(y2, 0, this.y2, 0, y2.length);
+            System.arraycopy(gCoeff, 0, this.gCoeff, 0, gCoeff.length);
+            System.arraycopy(res, 0, this.res, 0, res.length);
+            System.arraycopy(res2, 0, this.res2, 0, res2.length);
+            System.arraycopy(xnSf0, 0, this.xnSf0, 0, xnSf0.length);
+            System.arraycopy(y2Sf0, 0, this.y2Sf0, 0, y2Sf0.length);
+            System.arraycopy(codeSf0, 0, this.codeSf0, 0, codeSf0.length);
+            System.arraycopy(h1Sf0, 0, this.h1Sf0, 0, h1Sf0.length);
+            System.arraycopy(memSynSave, 0, this.memSynSave, 0, memSynSave.length);
+            System.arraycopy(memW0Save, 0, this.memW0Save, 0, memW0Save.length);
+            System.arraycopy(memErrSave, 0, this.memErrSave, 0, memErrSave.length);
+            System.arraycopy(tOp, 0, this.tOp, 0, tOp.length);
+            System.arraycopy(ltp, 0, this.ltp, 0, ltp.length);
+            System.arraycopy(gains, 0, this.gains, 0, gains.length);
+            System.arraycopy(ap1, 0, this.ap1, 0, ap1.length);
+            System.arraycopy(ap2, 0, this.ap2, 0, ap2.length);
+            System.arraycopy(synth, 0, this.synth, 0, synth.length);
         };
     }
 }

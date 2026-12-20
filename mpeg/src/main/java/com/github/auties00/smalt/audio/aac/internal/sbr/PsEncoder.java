@@ -422,73 +422,43 @@ final class PsEncoder {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var iid = this.iid == null ? null : new int[this.iid.length][];
-        if (iid != null) {
-            for (var i = 0; i < iid.length; i++) {
-                iid[i] = this.iid[i].clone();
-            }
+        var iid = new int[this.iid.length][];
+        for (var i = 0; i < iid.length; i++) {
+            iid[i] = this.iid[i].clone();
         }
-        var icc = this.icc == null ? null : new int[this.icc.length][];
-        if (icc != null) {
-            for (var i = 0; i < icc.length; i++) {
-                icc[i] = this.icc[i].clone();
-            }
+        var icc = new int[this.icc.length][];
+        for (var i = 0; i < icc.length; i++) {
+            icc[i] = this.icc[i].clone();
         }
-        var previousIid = this.previousIid == null ? null : this.previousIid.clone();
-        var previousIcc = this.previousIcc == null ? null : this.previousIcc.clone();
-        var powerLeft = this.powerLeft == null ? null : this.powerLeft.clone();
-        var powerRight = this.powerRight == null ? null : this.powerRight.clone();
-        var cross = this.cross == null ? null : this.cross.clone();
-        var hybridLeftRe = this.hybridLeftRe == null ? null : this.hybridLeftRe.clone();
-        var hybridLeftIm = this.hybridLeftIm == null ? null : this.hybridLeftIm.clone();
-        var hybridRightRe = this.hybridRightRe == null ? null : this.hybridRightRe.clone();
-        var hybridRightIm = this.hybridRightIm == null ? null : this.hybridRightIm.clone();
-        var filterRe = this.filterRe == null ? null : this.filterRe.clone();
-        var filterIm = this.filterIm == null ? null : this.filterIm.clone();
+        var previousIid = this.previousIid.clone();
+        var previousIcc = this.previousIcc.clone();
+        var powerLeft = this.powerLeft.clone();
+        var powerRight = this.powerRight.clone();
+        var cross = this.cross.clone();
+        var hybridLeftRe = this.hybridLeftRe.clone();
+        var hybridLeftIm = this.hybridLeftIm.clone();
+        var hybridRightRe = this.hybridRightRe.clone();
+        var hybridRightIm = this.hybridRightIm.clone();
+        var filterRe = this.filterRe.clone();
+        var filterIm = this.filterIm.clone();
         return () -> {
-            if (iid != null) {
-                for (var i = 0; i < iid.length; i++) {
-                    System.arraycopy(iid[i], 0, this.iid[i], 0, iid[i].length);
-                }
+            for (var i = 0; i < iid.length; i++) {
+                System.arraycopy(iid[i], 0, this.iid[i], 0, iid[i].length);
             }
-            if (icc != null) {
-                for (var i = 0; i < icc.length; i++) {
-                    System.arraycopy(icc[i], 0, this.icc[i], 0, icc[i].length);
-                }
+            for (var i = 0; i < icc.length; i++) {
+                System.arraycopy(icc[i], 0, this.icc[i], 0, icc[i].length);
             }
-            if (previousIid != null) {
-                System.arraycopy(previousIid, 0, this.previousIid, 0, previousIid.length);
-            }
-            if (previousIcc != null) {
-                System.arraycopy(previousIcc, 0, this.previousIcc, 0, previousIcc.length);
-            }
-            if (powerLeft != null) {
-                System.arraycopy(powerLeft, 0, this.powerLeft, 0, powerLeft.length);
-            }
-            if (powerRight != null) {
-                System.arraycopy(powerRight, 0, this.powerRight, 0, powerRight.length);
-            }
-            if (cross != null) {
-                System.arraycopy(cross, 0, this.cross, 0, cross.length);
-            }
-            if (hybridLeftRe != null) {
-                System.arraycopy(hybridLeftRe, 0, this.hybridLeftRe, 0, hybridLeftRe.length);
-            }
-            if (hybridLeftIm != null) {
-                System.arraycopy(hybridLeftIm, 0, this.hybridLeftIm, 0, hybridLeftIm.length);
-            }
-            if (hybridRightRe != null) {
-                System.arraycopy(hybridRightRe, 0, this.hybridRightRe, 0, hybridRightRe.length);
-            }
-            if (hybridRightIm != null) {
-                System.arraycopy(hybridRightIm, 0, this.hybridRightIm, 0, hybridRightIm.length);
-            }
-            if (filterRe != null) {
-                System.arraycopy(filterRe, 0, this.filterRe, 0, filterRe.length);
-            }
-            if (filterIm != null) {
-                System.arraycopy(filterIm, 0, this.filterIm, 0, filterIm.length);
-            }
+            System.arraycopy(previousIid, 0, this.previousIid, 0, previousIid.length);
+            System.arraycopy(previousIcc, 0, this.previousIcc, 0, previousIcc.length);
+            System.arraycopy(powerLeft, 0, this.powerLeft, 0, powerLeft.length);
+            System.arraycopy(powerRight, 0, this.powerRight, 0, powerRight.length);
+            System.arraycopy(cross, 0, this.cross, 0, cross.length);
+            System.arraycopy(hybridLeftRe, 0, this.hybridLeftRe, 0, hybridLeftRe.length);
+            System.arraycopy(hybridLeftIm, 0, this.hybridLeftIm, 0, hybridLeftIm.length);
+            System.arraycopy(hybridRightRe, 0, this.hybridRightRe, 0, hybridRightRe.length);
+            System.arraycopy(hybridRightIm, 0, this.hybridRightIm, 0, hybridRightIm.length);
+            System.arraycopy(filterRe, 0, this.filterRe, 0, filterRe.length);
+            System.arraycopy(filterIm, 0, this.filterIm, 0, filterIm.length);
         };
     }
 }

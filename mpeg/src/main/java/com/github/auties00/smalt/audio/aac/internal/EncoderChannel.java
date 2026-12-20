@@ -2110,67 +2110,67 @@ public final class EncoderChannel {
         var shortLayout = this.shortLayout;
         var longTns = this.longTns;
         var shortTns = this.shortTns;
-        var detector = this.detector == null ? null : this.detector.undo();
+        var detector = this.detector.undo();
         var sequence = this.sequence;
         var shape = this.shape;
         var previousShape = this.previousShape;
         var started = this.started;
         var groupCount = this.groupCount;
-        var groupLengths = this.groupLengths == null ? null : this.groupLengths.clone();
+        var groupLengths = this.groupLengths.clone();
         var layout = this.layout;
-        var spectrum = this.spectrum == null ? null : this.spectrum.clone();
-        var grouped = this.grouped == null ? null : this.grouped.clone();
-        var magnitude = this.magnitude == null ? null : this.magnitude.clone();
-        var power34 = this.power34 == null ? null : this.power34.clone();
-        var quant = this.quant == null ? null : this.quant.clone();
-        var scratch = this.scratch == null ? null : this.scratch.clone();
-        var bandStart = this.bandStart == null ? null : this.bandStart.clone();
-        var bandEnd = this.bandEnd == null ? null : this.bandEnd.clone();
-        var energy = this.energy == null ? null : this.energy.clone();
-        var threshold = this.threshold == null ? null : this.threshold.clone();
-        var minSnr = this.minSnr == null ? null : this.minSnr.clone();
-        var thresholdRoot = this.thresholdRoot == null ? null : this.thresholdRoot.clone();
-        var formFactor = this.formFactor == null ? null : this.formFactor.clone();
-        var minScalefactor = this.minScalefactor == null ? null : this.minScalefactor.clone();
-        var scalefactors = this.scalefactors == null ? null : this.scalefactors.clone();
-        var maxQuant = this.maxQuant == null ? null : this.maxQuant.clone();
-        var books = this.books == null ? null : this.books.clone();
-        var costs = this.costs == null ? null : this.costs.clone();
-        var windowEnergy = this.windowEnergy == null ? null : this.windowEnergy.clone();
-        var windowThreshold = this.windowThreshold == null ? null : this.windowThreshold.clone();
-        var previousLong = this.previousLong == null ? null : this.previousLong.clone();
+        var spectrum = this.spectrum.clone();
+        var grouped = this.grouped.clone();
+        var magnitude = this.magnitude.clone();
+        var power34 = this.power34.clone();
+        var quant = this.quant.clone();
+        var scratch = this.scratch.clone();
+        var bandStart = this.bandStart.clone();
+        var bandEnd = this.bandEnd.clone();
+        var energy = this.energy.clone();
+        var threshold = this.threshold.clone();
+        var minSnr = this.minSnr.clone();
+        var thresholdRoot = this.thresholdRoot.clone();
+        var formFactor = this.formFactor.clone();
+        var minScalefactor = this.minScalefactor.clone();
+        var scalefactors = this.scalefactors.clone();
+        var maxQuant = this.maxQuant.clone();
+        var books = this.books.clone();
+        var costs = this.costs.clone();
+        var windowEnergy = this.windowEnergy.clone();
+        var windowThreshold = this.windowThreshold.clone();
+        var previousLong = this.previousLong.clone();
         var previousLongValid = this.previousLongValid;
-        var previousShort = this.previousShort == null ? null : this.previousShort.clone();
+        var previousShort = this.previousShort.clone();
         var previousShortValid = this.previousShortValid;
-        var tnsOrders = this.tnsOrders == null ? null : this.tnsOrders.clone();
-        var tnsIndexes = this.tnsIndexes == null ? null : this.tnsIndexes.clone();
+        var tnsOrders = this.tnsOrders.clone();
+        var tnsIndexes = this.tnsIndexes.clone();
         var tnsActive = this.tnsActive;
         var maxBands = this.maxBands;
         var globalGain = this.globalGain;
-        var distortionMemo = this.distortionMemo == null ? null : this.distortionMemo.clone();
-        var memoStamp = this.memoStamp == null ? null : this.memoStamp.clone();
+        var distortionMemo = this.distortionMemo.clone();
+        var memoStamp = this.memoStamp.clone();
         var frameStamp = this.frameStamp;
-        var quantScalefactor = this.quantScalefactor == null ? null : this.quantScalefactor.clone();
-        var quantStamp = this.quantStamp == null ? null : this.quantStamp.clone();
-        var quantPeak = this.quantPeak == null ? null : this.quantPeak.clone();
-        var costMemo = this.costMemo == null ? null : this.costMemo.clone();
-        var costStamp = this.costStamp == null ? null : this.costStamp.clone();
-        var costScalefactor = this.costScalefactor == null ? null : this.costScalefactor.clone();
-        var costExhaustive = this.costExhaustive == null ? null : this.costExhaustive.clone();
-        var tnsScratch = this.tnsScratch == null ? null : this.tnsScratch.clone();
-        var bookScratch = this.bookScratch == null ? null : this.bookScratch.clone();
-        var segmentCosts = this.segmentCosts == null ? null : this.segmentCosts.clone();
+        var quantScalefactor = this.quantScalefactor.clone();
+        var quantStamp = this.quantStamp.clone();
+        var quantPeak = this.quantPeak.clone();
+        var costMemo = this.costMemo.clone();
+        var costStamp = this.costStamp.clone();
+        var costScalefactor = this.costScalefactor.clone();
+        var costExhaustive = this.costExhaustive.clone();
+        var tnsScratch = this.tnsScratch.clone();
+        var bookScratch = this.bookScratch.clone();
+        var segmentCosts = this.segmentCosts.clone();
         var sampleRate = this.sampleRate;
         var channelBitrate = this.channelBitrate;
         var noiseSubstitution = this.noiseSubstitution;
         var intensityStereo = this.intensityStereo;
-        var specialBooks = this.specialBooks == null ? null : this.specialBooks.clone();
-        var specialValues = this.specialValues == null ? null : this.specialValues.clone();
-        var codedValues = this.codedValues == null ? null : this.codedValues.clone();
-        var noiseLike = this.noiseLike == null ? null : this.noiseLike.clone();
+        var specialBooks = this.specialBooks.clone();
+        var specialValues = this.specialValues.clone();
+        var codedValues = this.codedValues.clone();
+        var noiseLike = this.noiseLike.clone();
         var windowLines = this.windowLines == null ? null : this.windowLines.clone();
         var noiseLevel = this.noiseLevel;
-        var noiseRatios = this.noiseRatios == null ? null : this.noiseRatios.clone();
+        var noiseRatios = this.noiseRatios.clone();
         var arithmeticReset = this.arithmeticReset;
         var arithmetic = this.arithmetic;
         var arithmeticUndo = arithmetic == null ? null : arithmetic.undo();
@@ -2180,153 +2180,67 @@ public final class EncoderChannel {
             this.shortLayout = shortLayout;
             this.longTns = longTns;
             this.shortTns = shortTns;
-            if (detector != null) {
-                detector.run();
-            }
+            detector.run();
             this.sequence = sequence;
             this.shape = shape;
             this.previousShape = previousShape;
             this.started = started;
             this.groupCount = groupCount;
-            if (groupLengths != null) {
-                System.arraycopy(groupLengths, 0, this.groupLengths, 0, groupLengths.length);
-            }
+            System.arraycopy(groupLengths, 0, this.groupLengths, 0, groupLengths.length);
             this.layout = layout;
-            if (spectrum != null) {
-                System.arraycopy(spectrum, 0, this.spectrum, 0, spectrum.length);
-            }
-            if (grouped != null) {
-                System.arraycopy(grouped, 0, this.grouped, 0, grouped.length);
-            }
-            if (magnitude != null) {
-                System.arraycopy(magnitude, 0, this.magnitude, 0, magnitude.length);
-            }
-            if (power34 != null) {
-                System.arraycopy(power34, 0, this.power34, 0, power34.length);
-            }
-            if (quant != null) {
-                System.arraycopy(quant, 0, this.quant, 0, quant.length);
-            }
-            if (scratch != null) {
-                System.arraycopy(scratch, 0, this.scratch, 0, scratch.length);
-            }
-            if (bandStart != null) {
-                System.arraycopy(bandStart, 0, this.bandStart, 0, bandStart.length);
-            }
-            if (bandEnd != null) {
-                System.arraycopy(bandEnd, 0, this.bandEnd, 0, bandEnd.length);
-            }
-            if (energy != null) {
-                System.arraycopy(energy, 0, this.energy, 0, energy.length);
-            }
-            if (threshold != null) {
-                System.arraycopy(threshold, 0, this.threshold, 0, threshold.length);
-            }
-            if (minSnr != null) {
-                System.arraycopy(minSnr, 0, this.minSnr, 0, minSnr.length);
-            }
-            if (thresholdRoot != null) {
-                System.arraycopy(thresholdRoot, 0, this.thresholdRoot, 0, thresholdRoot.length);
-            }
-            if (formFactor != null) {
-                System.arraycopy(formFactor, 0, this.formFactor, 0, formFactor.length);
-            }
-            if (minScalefactor != null) {
-                System.arraycopy(minScalefactor, 0, this.minScalefactor, 0, minScalefactor.length);
-            }
-            if (scalefactors != null) {
-                System.arraycopy(scalefactors, 0, this.scalefactors, 0, scalefactors.length);
-            }
-            if (maxQuant != null) {
-                System.arraycopy(maxQuant, 0, this.maxQuant, 0, maxQuant.length);
-            }
-            if (books != null) {
-                System.arraycopy(books, 0, this.books, 0, books.length);
-            }
-            if (costs != null) {
-                System.arraycopy(costs, 0, this.costs, 0, costs.length);
-            }
-            if (windowEnergy != null) {
-                System.arraycopy(windowEnergy, 0, this.windowEnergy, 0, windowEnergy.length);
-            }
-            if (windowThreshold != null) {
-                System.arraycopy(windowThreshold, 0, this.windowThreshold, 0, windowThreshold.length);
-            }
-            if (previousLong != null) {
-                System.arraycopy(previousLong, 0, this.previousLong, 0, previousLong.length);
-            }
+            System.arraycopy(spectrum, 0, this.spectrum, 0, spectrum.length);
+            System.arraycopy(grouped, 0, this.grouped, 0, grouped.length);
+            System.arraycopy(magnitude, 0, this.magnitude, 0, magnitude.length);
+            System.arraycopy(power34, 0, this.power34, 0, power34.length);
+            System.arraycopy(quant, 0, this.quant, 0, quant.length);
+            System.arraycopy(scratch, 0, this.scratch, 0, scratch.length);
+            System.arraycopy(bandStart, 0, this.bandStart, 0, bandStart.length);
+            System.arraycopy(bandEnd, 0, this.bandEnd, 0, bandEnd.length);
+            System.arraycopy(energy, 0, this.energy, 0, energy.length);
+            System.arraycopy(threshold, 0, this.threshold, 0, threshold.length);
+            System.arraycopy(minSnr, 0, this.minSnr, 0, minSnr.length);
+            System.arraycopy(thresholdRoot, 0, this.thresholdRoot, 0, thresholdRoot.length);
+            System.arraycopy(formFactor, 0, this.formFactor, 0, formFactor.length);
+            System.arraycopy(minScalefactor, 0, this.minScalefactor, 0, minScalefactor.length);
+            System.arraycopy(scalefactors, 0, this.scalefactors, 0, scalefactors.length);
+            System.arraycopy(maxQuant, 0, this.maxQuant, 0, maxQuant.length);
+            System.arraycopy(books, 0, this.books, 0, books.length);
+            System.arraycopy(costs, 0, this.costs, 0, costs.length);
+            System.arraycopy(windowEnergy, 0, this.windowEnergy, 0, windowEnergy.length);
+            System.arraycopy(windowThreshold, 0, this.windowThreshold, 0, windowThreshold.length);
+            System.arraycopy(previousLong, 0, this.previousLong, 0, previousLong.length);
             this.previousLongValid = previousLongValid;
-            if (previousShort != null) {
-                System.arraycopy(previousShort, 0, this.previousShort, 0, previousShort.length);
-            }
+            System.arraycopy(previousShort, 0, this.previousShort, 0, previousShort.length);
             this.previousShortValid = previousShortValid;
-            if (tnsOrders != null) {
-                System.arraycopy(tnsOrders, 0, this.tnsOrders, 0, tnsOrders.length);
-            }
-            if (tnsIndexes != null) {
-                System.arraycopy(tnsIndexes, 0, this.tnsIndexes, 0, tnsIndexes.length);
-            }
+            System.arraycopy(tnsOrders, 0, this.tnsOrders, 0, tnsOrders.length);
+            System.arraycopy(tnsIndexes, 0, this.tnsIndexes, 0, tnsIndexes.length);
             this.tnsActive = tnsActive;
             this.maxBands = maxBands;
             this.globalGain = globalGain;
-            if (distortionMemo != null) {
-                System.arraycopy(distortionMemo, 0, this.distortionMemo, 0, distortionMemo.length);
-            }
-            if (memoStamp != null) {
-                System.arraycopy(memoStamp, 0, this.memoStamp, 0, memoStamp.length);
-            }
+            System.arraycopy(distortionMemo, 0, this.distortionMemo, 0, distortionMemo.length);
+            System.arraycopy(memoStamp, 0, this.memoStamp, 0, memoStamp.length);
             this.frameStamp = frameStamp;
-            if (quantScalefactor != null) {
-                System.arraycopy(quantScalefactor, 0, this.quantScalefactor, 0, quantScalefactor.length);
-            }
-            if (quantStamp != null) {
-                System.arraycopy(quantStamp, 0, this.quantStamp, 0, quantStamp.length);
-            }
-            if (quantPeak != null) {
-                System.arraycopy(quantPeak, 0, this.quantPeak, 0, quantPeak.length);
-            }
-            if (costMemo != null) {
-                System.arraycopy(costMemo, 0, this.costMemo, 0, costMemo.length);
-            }
-            if (costStamp != null) {
-                System.arraycopy(costStamp, 0, this.costStamp, 0, costStamp.length);
-            }
-            if (costScalefactor != null) {
-                System.arraycopy(costScalefactor, 0, this.costScalefactor, 0, costScalefactor.length);
-            }
-            if (costExhaustive != null) {
-                System.arraycopy(costExhaustive, 0, this.costExhaustive, 0, costExhaustive.length);
-            }
-            if (tnsScratch != null) {
-                System.arraycopy(tnsScratch, 0, this.tnsScratch, 0, tnsScratch.length);
-            }
-            if (bookScratch != null) {
-                System.arraycopy(bookScratch, 0, this.bookScratch, 0, bookScratch.length);
-            }
-            if (segmentCosts != null) {
-                System.arraycopy(segmentCosts, 0, this.segmentCosts, 0, segmentCosts.length);
-            }
+            System.arraycopy(quantScalefactor, 0, this.quantScalefactor, 0, quantScalefactor.length);
+            System.arraycopy(quantStamp, 0, this.quantStamp, 0, quantStamp.length);
+            System.arraycopy(quantPeak, 0, this.quantPeak, 0, quantPeak.length);
+            System.arraycopy(costMemo, 0, this.costMemo, 0, costMemo.length);
+            System.arraycopy(costStamp, 0, this.costStamp, 0, costStamp.length);
+            System.arraycopy(costScalefactor, 0, this.costScalefactor, 0, costScalefactor.length);
+            System.arraycopy(costExhaustive, 0, this.costExhaustive, 0, costExhaustive.length);
+            System.arraycopy(tnsScratch, 0, this.tnsScratch, 0, tnsScratch.length);
+            System.arraycopy(bookScratch, 0, this.bookScratch, 0, bookScratch.length);
+            System.arraycopy(segmentCosts, 0, this.segmentCosts, 0, segmentCosts.length);
             this.sampleRate = sampleRate;
             this.channelBitrate = channelBitrate;
             this.noiseSubstitution = noiseSubstitution;
             this.intensityStereo = intensityStereo;
-            if (specialBooks != null) {
-                System.arraycopy(specialBooks, 0, this.specialBooks, 0, specialBooks.length);
-            }
-            if (specialValues != null) {
-                System.arraycopy(specialValues, 0, this.specialValues, 0, specialValues.length);
-            }
-            if (codedValues != null) {
-                System.arraycopy(codedValues, 0, this.codedValues, 0, codedValues.length);
-            }
-            if (noiseLike != null) {
-                System.arraycopy(noiseLike, 0, this.noiseLike, 0, noiseLike.length);
-            }
+            System.arraycopy(specialBooks, 0, this.specialBooks, 0, specialBooks.length);
+            System.arraycopy(specialValues, 0, this.specialValues, 0, specialValues.length);
+            System.arraycopy(codedValues, 0, this.codedValues, 0, codedValues.length);
+            System.arraycopy(noiseLike, 0, this.noiseLike, 0, noiseLike.length);
             this.windowLines = windowLines == null ? null : windowLines.clone();
             this.noiseLevel = noiseLevel;
-            if (noiseRatios != null) {
-                System.arraycopy(noiseRatios, 0, this.noiseRatios, 0, noiseRatios.length);
-            }
+            System.arraycopy(noiseRatios, 0, this.noiseRatios, 0, noiseRatios.length);
             this.arithmeticReset = arithmeticReset;
             this.arithmetic = arithmetic;
             if (arithmeticUndo != null) {

@@ -461,55 +461,31 @@ final class QPlsf {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var pastRq = this.pastRq == null ? null : this.pastRq.clone();
-        var lsf1 = this.lsf1 == null ? null : this.lsf1.clone();
-        var lsf2 = this.lsf2 == null ? null : this.lsf2.clone();
-        var wf1 = this.wf1 == null ? null : this.wf1.clone();
-        var wf2 = this.wf2 == null ? null : this.wf2.clone();
-        var lsfP = this.lsfP == null ? null : this.lsfP.clone();
-        var lsfR1 = this.lsfR1 == null ? null : this.lsfR1.clone();
-        var lsfR2 = this.lsfR2 == null ? null : this.lsfR2.clone();
-        var lsf1Q = this.lsf1Q == null ? null : this.lsf1Q.clone();
-        var lsf2Q = this.lsf2Q == null ? null : this.lsf2Q.clone();
-        var tempR1 = this.tempR1 == null ? null : this.tempR1.clone();
-        var tempP = this.tempP == null ? null : this.tempP.clone();
+        var pastRq = this.pastRq.clone();
+        var lsf1 = this.lsf1.clone();
+        var lsf2 = this.lsf2.clone();
+        var wf1 = this.wf1.clone();
+        var wf2 = this.wf2.clone();
+        var lsfP = this.lsfP.clone();
+        var lsfR1 = this.lsfR1.clone();
+        var lsfR2 = this.lsfR2.clone();
+        var lsf1Q = this.lsf1Q.clone();
+        var lsf2Q = this.lsf2Q.clone();
+        var tempR1 = this.tempR1.clone();
+        var tempP = this.tempP.clone();
         return () -> {
-            if (pastRq != null) {
-                System.arraycopy(pastRq, 0, this.pastRq, 0, pastRq.length);
-            }
-            if (lsf1 != null) {
-                System.arraycopy(lsf1, 0, this.lsf1, 0, lsf1.length);
-            }
-            if (lsf2 != null) {
-                System.arraycopy(lsf2, 0, this.lsf2, 0, lsf2.length);
-            }
-            if (wf1 != null) {
-                System.arraycopy(wf1, 0, this.wf1, 0, wf1.length);
-            }
-            if (wf2 != null) {
-                System.arraycopy(wf2, 0, this.wf2, 0, wf2.length);
-            }
-            if (lsfP != null) {
-                System.arraycopy(lsfP, 0, this.lsfP, 0, lsfP.length);
-            }
-            if (lsfR1 != null) {
-                System.arraycopy(lsfR1, 0, this.lsfR1, 0, lsfR1.length);
-            }
-            if (lsfR2 != null) {
-                System.arraycopy(lsfR2, 0, this.lsfR2, 0, lsfR2.length);
-            }
-            if (lsf1Q != null) {
-                System.arraycopy(lsf1Q, 0, this.lsf1Q, 0, lsf1Q.length);
-            }
-            if (lsf2Q != null) {
-                System.arraycopy(lsf2Q, 0, this.lsf2Q, 0, lsf2Q.length);
-            }
-            if (tempR1 != null) {
-                System.arraycopy(tempR1, 0, this.tempR1, 0, tempR1.length);
-            }
-            if (tempP != null) {
-                System.arraycopy(tempP, 0, this.tempP, 0, tempP.length);
-            }
+            System.arraycopy(pastRq, 0, this.pastRq, 0, pastRq.length);
+            System.arraycopy(lsf1, 0, this.lsf1, 0, lsf1.length);
+            System.arraycopy(lsf2, 0, this.lsf2, 0, lsf2.length);
+            System.arraycopy(wf1, 0, this.wf1, 0, wf1.length);
+            System.arraycopy(wf2, 0, this.wf2, 0, wf2.length);
+            System.arraycopy(lsfP, 0, this.lsfP, 0, lsfP.length);
+            System.arraycopy(lsfR1, 0, this.lsfR1, 0, lsfR1.length);
+            System.arraycopy(lsfR2, 0, this.lsfR2, 0, lsfR2.length);
+            System.arraycopy(lsf1Q, 0, this.lsf1Q, 0, lsf1Q.length);
+            System.arraycopy(lsf2Q, 0, this.lsf2Q, 0, lsf2Q.length);
+            System.arraycopy(tempR1, 0, this.tempR1, 0, tempR1.length);
+            System.arraycopy(tempP, 0, this.tempP, 0, tempP.length);
         };
     }
 }

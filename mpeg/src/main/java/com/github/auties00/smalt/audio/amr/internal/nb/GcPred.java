@@ -249,15 +249,11 @@ final class GcPred {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var pastQuaEn = this.pastQuaEn == null ? null : this.pastQuaEn.clone();
-        var pastQuaEnMR122 = this.pastQuaEnMR122 == null ? null : this.pastQuaEnMR122.clone();
+        var pastQuaEn = this.pastQuaEn.clone();
+        var pastQuaEnMR122 = this.pastQuaEnMR122.clone();
         return () -> {
-            if (pastQuaEn != null) {
-                System.arraycopy(pastQuaEn, 0, this.pastQuaEn, 0, pastQuaEn.length);
-            }
-            if (pastQuaEnMR122 != null) {
-                System.arraycopy(pastQuaEnMR122, 0, this.pastQuaEnMR122, 0, pastQuaEnMR122.length);
-            }
+            System.arraycopy(pastQuaEn, 0, this.pastQuaEn, 0, pastQuaEn.length);
+            System.arraycopy(pastQuaEnMR122, 0, this.pastQuaEnMR122, 0, pastQuaEnMR122.length);
         };
     }
 }

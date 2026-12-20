@@ -4950,7 +4950,7 @@ public final class FrameEncoder {
     public Runnable undo() {
         var spx = this.spx == null ? null : this.spx.undo();
         var preNoise = this.preNoise == null ? null : this.preNoise.undo();
-        var dynamicRange = this.dynamicRange == null ? null : this.dynamicRange.clone();
+        var dynamicRange = this.dynamicRange.clone();
         var compression = this.compression;
         var preNoiseFlagBit = this.preNoiseFlagBit;
         var preNoiseDataBit = this.preNoiseDataBit;
@@ -4978,265 +4978,201 @@ public final class FrameEncoder {
                 ditherPower[i] = this.ditherPower[i].clone();
             }
         }
-        var couplingStructure = this.couplingStructure == null ? null : this.couplingStructure.clone();
-        var couplingBandStart = this.couplingBandStart == null ? null : this.couplingBandStart.clone();
+        var couplingStructure = this.couplingStructure.clone();
+        var couplingBandStart = this.couplingBandStart.clone();
         var paddingDebt = this.paddingDebt;
         var blockCount = this.blockCount;
         var referenceOffset = this.referenceOffset;
-        var quantizedCodes = this.quantizedCodes == null ? null : new short[this.quantizedCodes.length][][][];
-        if (quantizedCodes != null) {
-            for (var i = 0; i < this.quantizedCodes.length; i++) {
-                quantizedCodes[i] = new short[this.quantizedCodes[i].length][][];
-                for (var j = 0; j < this.quantizedCodes[i].length; j++) {
-                    quantizedCodes[i][j] = new short[this.quantizedCodes[i][j].length][];
-                    for (var k = 0; k < this.quantizedCodes[i][j].length; k++) {
-                        quantizedCodes[i][j][k] = this.quantizedCodes[i][j][k].clone();
-                    }
+        var quantizedCodes = new short[this.quantizedCodes.length][][][];
+        for (var i = 0; i < this.quantizedCodes.length; i++) {
+            quantizedCodes[i] = new short[this.quantizedCodes[i].length][][];
+            for (var j = 0; j < this.quantizedCodes[i].length; j++) {
+                quantizedCodes[i][j] = new short[this.quantizedCodes[i][j].length][];
+                for (var k = 0; k < this.quantizedCodes[i][j].length; k++) {
+                    quantizedCodes[i][j][k] = this.quantizedCodes[i][j][k].clone();
                 }
             }
         }
-        var quantizedOffset = this.quantizedOffset == null ? null : this.quantizedOffset.clone();
+        var quantizedOffset = this.quantizedOffset.clone();
         var reuseCode = this.reuseCode;
         var appliedCode = this.appliedCode;
-        var chainKeys = this.chainKeys == null ? null : new long[this.chainKeys.length][];
-        if (chainKeys != null) {
-            for (var i = 0; i < chainKeys.length; i++) {
-                chainKeys[i] = this.chainKeys[i].clone();
-            }
+        var chainKeys = new long[this.chainKeys.length][];
+        for (var i = 0; i < chainKeys.length; i++) {
+            chainKeys[i] = this.chainKeys[i].clone();
         }
-        var transform = this.transform == null ? null : this.transform.undo();
-        var allocation = this.allocation == null ? null : this.allocation.undo();
+        var transform = this.transform.undo();
+        var allocation = this.allocation.undo();
         var parameters = new BitAllocation.Parameters();
         parameters.copyFrom(this.parameters);
         var codeFrom = this.codeFrom;
         var codeTo = this.codeTo;
         var preferredCode = this.preferredCode;
         var dbPerBitCode = this.dbPerBitCode;
-        var history = this.history == null ? null : new float[this.history.length][];
-        if (history != null) {
-            for (var i = 0; i < history.length; i++) {
-                history[i] = this.history[i].clone();
+        var history = new float[this.history.length][];
+        for (var i = 0; i < history.length; i++) {
+            history[i] = this.history[i].clone();
+        }
+        var filterState = new float[this.filterState.length][];
+        for (var i = 0; i < filterState.length; i++) {
+            filterState[i] = this.filterState[i].clone();
+        }
+        var lastPeaks = new float[this.lastPeaks.length][];
+        for (var i = 0; i < lastPeaks.length; i++) {
+            lastPeaks[i] = this.lastPeaks[i].clone();
+        }
+        var previousShort = this.previousShort.clone();
+        var coefficients = new float[this.coefficients.length][][];
+        for (var i = 0; i < coefficients.length; i++) {
+            coefficients[i] = new float[this.coefficients[i].length][];
+            for (var j = 0; j < coefficients[i].length; j++) {
+                coefficients[i][j] = this.coefficients[i][j].clone();
             }
         }
-        var filterState = this.filterState == null ? null : new float[this.filterState.length][];
-        if (filterState != null) {
-            for (var i = 0; i < filterState.length; i++) {
-                filterState[i] = this.filterState[i].clone();
+        var savedHistory = new float[this.savedHistory.length][];
+        for (var i = 0; i < savedHistory.length; i++) {
+            savedHistory[i] = this.savedHistory[i].clone();
+        }
+        var savedFilterState = new float[this.savedFilterState.length][];
+        for (var i = 0; i < savedFilterState.length; i++) {
+            savedFilterState[i] = this.savedFilterState[i].clone();
+        }
+        var savedPeaks = new float[this.savedPeaks.length][];
+        for (var i = 0; i < savedPeaks.length; i++) {
+            savedPeaks[i] = this.savedPeaks[i].clone();
+        }
+        var savedPreviousShort = this.savedPreviousShort.clone();
+        var shortBlocks = new boolean[this.shortBlocks.length][];
+        for (var i = 0; i < shortBlocks.length; i++) {
+            shortBlocks[i] = this.shortBlocks[i].clone();
+        }
+        var ditherFlags = new boolean[this.ditherFlags.length][];
+        for (var i = 0; i < ditherFlags.length; i++) {
+            ditherFlags[i] = this.ditherFlags[i].clone();
+        }
+        var couplingInUse = this.couplingInUse.clone();
+        var couplingStrategy = this.couplingStrategy.clone();
+        var coupled = new boolean[this.coupled.length][];
+        for (var i = 0; i < coupled.length; i++) {
+            coupled[i] = this.coupled[i].clone();
+        }
+        var coordinatesSent = new boolean[this.coordinatesSent.length][];
+        for (var i = 0; i < coordinatesSent.length; i++) {
+            coordinatesSent[i] = this.coordinatesSent[i].clone();
+        }
+        var coordinateMaster = new int[this.coordinateMaster.length][];
+        for (var i = 0; i < coordinateMaster.length; i++) {
+            coordinateMaster[i] = this.coordinateMaster[i].clone();
+        }
+        var coordinateExponents = new int[this.coordinateExponents.length][][];
+        for (var i = 0; i < coordinateExponents.length; i++) {
+            coordinateExponents[i] = new int[this.coordinateExponents[i].length][];
+            for (var j = 0; j < coordinateExponents[i].length; j++) {
+                coordinateExponents[i][j] = this.coordinateExponents[i][j].clone();
             }
         }
-        var lastPeaks = this.lastPeaks == null ? null : new float[this.lastPeaks.length][];
-        if (lastPeaks != null) {
-            for (var i = 0; i < lastPeaks.length; i++) {
-                lastPeaks[i] = this.lastPeaks[i].clone();
+        var coordinateMantissas = new int[this.coordinateMantissas.length][][];
+        for (var i = 0; i < coordinateMantissas.length; i++) {
+            coordinateMantissas[i] = new int[this.coordinateMantissas[i].length][];
+            for (var j = 0; j < coordinateMantissas[i].length; j++) {
+                coordinateMantissas[i][j] = this.coordinateMantissas[i][j].clone();
             }
         }
-        var previousShort = this.previousShort == null ? null : this.previousShort.clone();
-        var coefficients = this.coefficients == null ? null : new float[this.coefficients.length][][];
-        if (coefficients != null) {
-            for (var i = 0; i < coefficients.length; i++) {
-                coefficients[i] = new float[this.coefficients[i].length][];
-                for (var j = 0; j < coefficients[i].length; j++) {
-                    coefficients[i][j] = this.coefficients[i][j].clone();
-                }
+        var phaseFlags = new boolean[this.phaseFlags.length][];
+        for (var i = 0; i < phaseFlags.length; i++) {
+            phaseFlags[i] = this.phaseFlags[i].clone();
+        }
+        var currentPhase = this.currentPhase.clone();
+        var candidatePhase = this.candidatePhase.clone();
+        var currentCoordinates = new float[this.currentCoordinates.length][];
+        for (var i = 0; i < currentCoordinates.length; i++) {
+            currentCoordinates[i] = this.currentCoordinates[i].clone();
+        }
+        var blockCoordinates = new float[this.blockCoordinates.length][][];
+        for (var i = 0; i < blockCoordinates.length; i++) {
+            blockCoordinates[i] = new float[this.blockCoordinates[i].length][];
+            for (var j = 0; j < blockCoordinates[i].length; j++) {
+                blockCoordinates[i][j] = this.blockCoordinates[i][j].clone();
             }
         }
-        var savedHistory = this.savedHistory == null ? null : new float[this.savedHistory.length][];
-        if (savedHistory != null) {
-            for (var i = 0; i < savedHistory.length; i++) {
-                savedHistory[i] = this.savedHistory[i].clone();
+        var eligible = this.eligible.clone();
+        var memberEnergy = this.memberEnergy.clone();
+        var memberError = this.memberError.clone();
+        var slotNoise = this.slotNoise.clone();
+        var previousNoise = this.previousNoise.clone();
+        var bandEnergy = new double[this.bandEnergy.length][];
+        for (var i = 0; i < bandEnergy.length; i++) {
+            bandEnergy[i] = this.bandEnergy[i].clone();
+        }
+        var candidates = new float[this.candidates.length][];
+        for (var i = 0; i < candidates.length; i++) {
+            candidates[i] = this.candidates[i].clone();
+        }
+        var endMantissa = new int[this.endMantissa.length][];
+        for (var i = 0; i < endMantissa.length; i++) {
+            endMantissa[i] = this.endMantissa[i].clone();
+        }
+        var rawExponents = new int[this.rawExponents.length][][];
+        for (var i = 0; i < rawExponents.length; i++) {
+            rawExponents[i] = new int[this.rawExponents[i].length][];
+            for (var j = 0; j < rawExponents[i].length; j++) {
+                rawExponents[i][j] = this.rawExponents[i][j].clone();
             }
         }
-        var savedFilterState = this.savedFilterState == null ? null : new float[this.savedFilterState.length][];
-        if (savedFilterState != null) {
-            for (var i = 0; i < savedFilterState.length; i++) {
-                savedFilterState[i] = this.savedFilterState[i].clone();
+        var exponents = new int[this.exponents.length][][];
+        for (var i = 0; i < exponents.length; i++) {
+            exponents[i] = new int[this.exponents[i].length][];
+            for (var j = 0; j < exponents[i].length; j++) {
+                exponents[i][j] = this.exponents[i][j].clone();
             }
         }
-        var savedPeaks = this.savedPeaks == null ? null : new float[this.savedPeaks.length][];
-        if (savedPeaks != null) {
-            for (var i = 0; i < savedPeaks.length; i++) {
-                savedPeaks[i] = this.savedPeaks[i].clone();
+        var strategies = new int[this.strategies.length][];
+        for (var i = 0; i < strategies.length; i++) {
+            strategies[i] = this.strategies[i].clone();
+        }
+        var exponentCodes = new int[this.exponentCodes.length][][];
+        for (var i = 0; i < exponentCodes.length; i++) {
+            exponentCodes[i] = new int[this.exponentCodes[i].length][];
+            for (var j = 0; j < exponentCodes[i].length; j++) {
+                exponentCodes[i][j] = this.exponentCodes[i][j].clone();
             }
         }
-        var savedPreviousShort = this.savedPreviousShort == null ? null : this.savedPreviousShort.clone();
-        var shortBlocks = this.shortBlocks == null ? null : new boolean[this.shortBlocks.length][];
-        if (shortBlocks != null) {
-            for (var i = 0; i < shortBlocks.length; i++) {
-                shortBlocks[i] = this.shortBlocks[i].clone();
+        var exponentCodeCount = new int[this.exponentCodeCount.length][];
+        for (var i = 0; i < exponentCodeCount.length; i++) {
+            exponentCodeCount[i] = this.exponentCodeCount[i].clone();
+        }
+        var masks = new int[this.masks.length][][];
+        for (var i = 0; i < masks.length; i++) {
+            masks[i] = new int[this.masks[i].length][];
+            for (var j = 0; j < masks[i].length; j++) {
+                masks[i][j] = this.masks[i][j].clone();
             }
         }
-        var ditherFlags = this.ditherFlags == null ? null : new boolean[this.ditherFlags.length][];
-        if (ditherFlags != null) {
-            for (var i = 0; i < ditherFlags.length; i++) {
-                ditherFlags[i] = this.ditherFlags[i].clone();
+        var pointers = new int[this.pointers.length][][];
+        for (var i = 0; i < pointers.length; i++) {
+            pointers[i] = new int[this.pointers[i].length][];
+            for (var j = 0; j < pointers[i].length; j++) {
+                pointers[i][j] = this.pointers[i][j].clone();
             }
         }
-        var couplingInUse = this.couplingInUse == null ? null : this.couplingInUse.clone();
-        var couplingStrategy = this.couplingStrategy == null ? null : this.couplingStrategy.clone();
-        var coupled = this.coupled == null ? null : new boolean[this.coupled.length][];
-        if (coupled != null) {
-            for (var i = 0; i < coupled.length; i++) {
-                coupled[i] = this.coupled[i].clone();
-            }
+        var maskOrigin = new int[this.maskOrigin.length][];
+        for (var i = 0; i < maskOrigin.length; i++) {
+            maskOrigin[i] = this.maskOrigin[i].clone();
         }
-        var coordinatesSent = this.coordinatesSent == null ? null : new boolean[this.coordinatesSent.length][];
-        if (coordinatesSent != null) {
-            for (var i = 0; i < coordinatesSent.length; i++) {
-                coordinatesSent[i] = this.coordinatesSent[i].clone();
-            }
+        var slotTally = this.slotTally.clone();
+        var rematrix = new boolean[this.rematrix.length][];
+        for (var i = 0; i < rematrix.length; i++) {
+            rematrix[i] = this.rematrix[i].clone();
         }
-        var coordinateMaster = this.coordinateMaster == null ? null : new int[this.coordinateMaster.length][];
-        if (coordinateMaster != null) {
-            for (var i = 0; i < coordinateMaster.length; i++) {
-                coordinateMaster[i] = this.coordinateMaster[i].clone();
-            }
-        }
-        var coordinateExponents = this.coordinateExponents == null ? null : new int[this.coordinateExponents.length][][];
-        if (coordinateExponents != null) {
-            for (var i = 0; i < coordinateExponents.length; i++) {
-                coordinateExponents[i] = new int[this.coordinateExponents[i].length][];
-                for (var j = 0; j < coordinateExponents[i].length; j++) {
-                    coordinateExponents[i][j] = this.coordinateExponents[i][j].clone();
-                }
-            }
-        }
-        var coordinateMantissas = this.coordinateMantissas == null ? null : new int[this.coordinateMantissas.length][][];
-        if (coordinateMantissas != null) {
-            for (var i = 0; i < coordinateMantissas.length; i++) {
-                coordinateMantissas[i] = new int[this.coordinateMantissas[i].length][];
-                for (var j = 0; j < coordinateMantissas[i].length; j++) {
-                    coordinateMantissas[i][j] = this.coordinateMantissas[i][j].clone();
-                }
-            }
-        }
-        var phaseFlags = this.phaseFlags == null ? null : new boolean[this.phaseFlags.length][];
-        if (phaseFlags != null) {
-            for (var i = 0; i < phaseFlags.length; i++) {
-                phaseFlags[i] = this.phaseFlags[i].clone();
-            }
-        }
-        var currentPhase = this.currentPhase == null ? null : this.currentPhase.clone();
-        var candidatePhase = this.candidatePhase == null ? null : this.candidatePhase.clone();
-        var currentCoordinates = this.currentCoordinates == null ? null : new float[this.currentCoordinates.length][];
-        if (currentCoordinates != null) {
-            for (var i = 0; i < currentCoordinates.length; i++) {
-                currentCoordinates[i] = this.currentCoordinates[i].clone();
-            }
-        }
-        var blockCoordinates = this.blockCoordinates == null ? null : new float[this.blockCoordinates.length][][];
-        if (blockCoordinates != null) {
-            for (var i = 0; i < blockCoordinates.length; i++) {
-                blockCoordinates[i] = new float[this.blockCoordinates[i].length][];
-                for (var j = 0; j < blockCoordinates[i].length; j++) {
-                    blockCoordinates[i][j] = this.blockCoordinates[i][j].clone();
-                }
-            }
-        }
-        var eligible = this.eligible == null ? null : this.eligible.clone();
-        var memberEnergy = this.memberEnergy == null ? null : this.memberEnergy.clone();
-        var memberError = this.memberError == null ? null : this.memberError.clone();
-        var slotNoise = this.slotNoise == null ? null : this.slotNoise.clone();
-        var previousNoise = this.previousNoise == null ? null : this.previousNoise.clone();
-        var bandEnergy = this.bandEnergy == null ? null : new double[this.bandEnergy.length][];
-        if (bandEnergy != null) {
-            for (var i = 0; i < bandEnergy.length; i++) {
-                bandEnergy[i] = this.bandEnergy[i].clone();
-            }
-        }
-        var candidates = this.candidates == null ? null : new float[this.candidates.length][];
-        if (candidates != null) {
-            for (var i = 0; i < candidates.length; i++) {
-                candidates[i] = this.candidates[i].clone();
-            }
-        }
-        var endMantissa = this.endMantissa == null ? null : new int[this.endMantissa.length][];
-        if (endMantissa != null) {
-            for (var i = 0; i < endMantissa.length; i++) {
-                endMantissa[i] = this.endMantissa[i].clone();
-            }
-        }
-        var rawExponents = this.rawExponents == null ? null : new int[this.rawExponents.length][][];
-        if (rawExponents != null) {
-            for (var i = 0; i < rawExponents.length; i++) {
-                rawExponents[i] = new int[this.rawExponents[i].length][];
-                for (var j = 0; j < rawExponents[i].length; j++) {
-                    rawExponents[i][j] = this.rawExponents[i][j].clone();
-                }
-            }
-        }
-        var exponents = this.exponents == null ? null : new int[this.exponents.length][][];
-        if (exponents != null) {
-            for (var i = 0; i < exponents.length; i++) {
-                exponents[i] = new int[this.exponents[i].length][];
-                for (var j = 0; j < exponents[i].length; j++) {
-                    exponents[i][j] = this.exponents[i][j].clone();
-                }
-            }
-        }
-        var strategies = this.strategies == null ? null : new int[this.strategies.length][];
-        if (strategies != null) {
-            for (var i = 0; i < strategies.length; i++) {
-                strategies[i] = this.strategies[i].clone();
-            }
-        }
-        var exponentCodes = this.exponentCodes == null ? null : new int[this.exponentCodes.length][][];
-        if (exponentCodes != null) {
-            for (var i = 0; i < exponentCodes.length; i++) {
-                exponentCodes[i] = new int[this.exponentCodes[i].length][];
-                for (var j = 0; j < exponentCodes[i].length; j++) {
-                    exponentCodes[i][j] = this.exponentCodes[i][j].clone();
-                }
-            }
-        }
-        var exponentCodeCount = this.exponentCodeCount == null ? null : new int[this.exponentCodeCount.length][];
-        if (exponentCodeCount != null) {
-            for (var i = 0; i < exponentCodeCount.length; i++) {
-                exponentCodeCount[i] = this.exponentCodeCount[i].clone();
-            }
-        }
-        var masks = this.masks == null ? null : new int[this.masks.length][][];
-        if (masks != null) {
-            for (var i = 0; i < masks.length; i++) {
-                masks[i] = new int[this.masks[i].length][];
-                for (var j = 0; j < masks[i].length; j++) {
-                    masks[i][j] = this.masks[i][j].clone();
-                }
-            }
-        }
-        var pointers = this.pointers == null ? null : new int[this.pointers.length][][];
-        if (pointers != null) {
-            for (var i = 0; i < pointers.length; i++) {
-                pointers[i] = new int[this.pointers[i].length][];
-                for (var j = 0; j < pointers[i].length; j++) {
-                    pointers[i][j] = this.pointers[i][j].clone();
-                }
-            }
-        }
-        var maskOrigin = this.maskOrigin == null ? null : new int[this.maskOrigin.length][];
-        if (maskOrigin != null) {
-            for (var i = 0; i < maskOrigin.length; i++) {
-                maskOrigin[i] = this.maskOrigin[i].clone();
-            }
-        }
-        var slotTally = this.slotTally == null ? null : this.slotTally.clone();
-        var rematrix = this.rematrix == null ? null : new boolean[this.rematrix.length][];
-        if (rematrix != null) {
-            for (var i = 0; i < rematrix.length; i++) {
-                rematrix[i] = this.rematrix[i].clone();
-            }
-        }
-        var rematrixBands = this.rematrixBands == null ? null : this.rematrixBands.clone();
+        var rematrixBands = this.rematrixBands.clone();
         var frameStrategies = this.frameStrategies;
-        var frameStrategyCodes = this.frameStrategyCodes == null ? null : new int[this.frameStrategyCodes.length][];
-        if (frameStrategyCodes != null) {
-            for (var i = 0; i < frameStrategyCodes.length; i++) {
-                frameStrategyCodes[i] = this.frameStrategyCodes[i].clone();
-            }
+        var frameStrategyCodes = new int[this.frameStrategyCodes.length][];
+        for (var i = 0; i < frameStrategyCodes.length; i++) {
+            frameStrategyCodes[i] = this.frameStrategyCodes[i].clone();
         }
-        var appliedFrameStrategyCodes = this.appliedFrameStrategyCodes == null ? null : this.appliedFrameStrategyCodes.clone();
-        var tokenValues = this.tokenValues == null ? null : this.tokenValues.clone();
-        var tokenBits = this.tokenBits == null ? null : this.tokenBits.clone();
-        var hybridSlots = this.hybridSlots == null ? null : this.hybridSlots.clone();
+        var appliedFrameStrategyCodes = this.appliedFrameStrategyCodes.clone();
+        var tokenValues = this.tokenValues.clone();
+        var tokenBits = this.tokenBits.clone();
+        var hybridSlots = this.hybridSlots.clone();
         var hybridFrame = this.hybridFrame;
         var ahtEncoder = this.ahtEncoder == null ? null : this.ahtEncoder.undo();
         var hybridValues = this.hybridValues == null ? null : new float[this.hybridValues.length][];
@@ -5245,128 +5181,106 @@ public final class FrameEncoder {
                 hybridValues[i] = this.hybridValues[i].clone();
             }
         }
-        var gaqMode = this.gaqMode == null ? null : this.gaqMode.clone();
+        var gaqMode = this.gaqMode.clone();
         var gaqGain = this.gaqGain == null ? null : new int[this.gaqGain.length][];
         if (gaqGain != null) {
             for (var i = 0; i < gaqGain.length; i++) {
                 gaqGain[i] = this.gaqGain[i].clone();
             }
         }
-        var firstDither = this.firstDither == null ? null : this.firstDither.clone();
-        var hybridPlainNoise = this.hybridPlainNoise == null ? null : this.hybridPlainNoise.clone();
-        var hybridPointers = this.hybridPointers == null ? null : this.hybridPointers.clone();
-        var hybridIn = this.hybridIn == null ? null : this.hybridIn.clone();
-        var hybridOut = this.hybridOut == null ? null : this.hybridOut.clone();
-        var hybridBin = this.hybridBin == null ? null : this.hybridBin.clone();
-        var gaqCodes = this.gaqCodes == null ? null : this.gaqCodes.clone();
-        var gaqWidths = this.gaqWidths == null ? null : this.gaqWidths.clone();
-        var windowed = this.windowed == null ? null : this.windowed.clone();
-        var filteredGroup = this.filteredGroup == null ? null : new float[this.filteredGroup.length][];
-        if (filteredGroup != null) {
-            for (var i = 0; i < filteredGroup.length; i++) {
-                filteredGroup[i] = this.filteredGroup[i].clone();
-            }
+        var firstDither = this.firstDither.clone();
+        var hybridPlainNoise = this.hybridPlainNoise.clone();
+        var hybridPointers = this.hybridPointers.clone();
+        var hybridIn = this.hybridIn.clone();
+        var hybridOut = this.hybridOut.clone();
+        var hybridBin = this.hybridBin.clone();
+        var gaqCodes = this.gaqCodes.clone();
+        var gaqWidths = this.gaqWidths.clone();
+        var windowed = this.windowed.clone();
+        var filteredGroup = new float[this.filteredGroup.length][];
+        for (var i = 0; i < filteredGroup.length; i++) {
+            filteredGroup[i] = this.filteredGroup[i].clone();
         }
-        var paddingState = this.paddingState == null ? null : this.paddingState.clone();
-        var transients = this.transients == null ? null : new boolean[this.transients.length][];
-        if (transients != null) {
-            for (var i = 0; i < transients.length; i++) {
-                transients[i] = this.transients[i].clone();
-            }
+        var paddingState = this.paddingState.clone();
+        var transients = new boolean[this.transients.length][];
+        for (var i = 0; i < transients.length; i++) {
+            transients[i] = this.transients[i].clone();
         }
-        var segmentPeaks = this.segmentPeaks == null ? null : this.segmentPeaks.clone();
-        var groupShared = this.groupShared == null ? null : this.groupShared.clone();
-        var limitUp = this.limitUp == null ? null : this.limitUp.clone();
-        var limitDown = this.limitDown == null ? null : this.limitDown.clone();
-        var groupMinimum = this.groupMinimum == null ? null : this.groupMinimum.clone();
-        var runMinimum = this.runMinimum == null ? null : this.runMinimum.clone();
-        var candidateExponents = this.candidateExponents == null ? null : this.candidateExponents.clone();
-        var pairSums = this.pairSums == null ? null : this.pairSums.clone();
-        var candidateMasks = this.candidateMasks == null ? null : new int[this.candidateMasks.length][];
-        if (candidateMasks != null) {
-            for (var i = 0; i < candidateMasks.length; i++) {
-                candidateMasks[i] = this.candidateMasks[i].clone();
-            }
+        var segmentPeaks = this.segmentPeaks.clone();
+        var groupShared = this.groupShared.clone();
+        var limitUp = this.limitUp.clone();
+        var limitDown = this.limitDown.clone();
+        var groupMinimum = this.groupMinimum.clone();
+        var runMinimum = this.runMinimum.clone();
+        var candidateExponents = this.candidateExponents.clone();
+        var pairSums = this.pairSums.clone();
+        var candidateMasks = new int[this.candidateMasks.length][];
+        for (var i = 0; i < candidateMasks.length; i++) {
+            candidateMasks[i] = this.candidateMasks[i].clone();
         }
         var candidateParameters = new BitAllocation.Parameters[this.candidateParameters.length];
         for (var i = 0; i < candidateParameters.length; i++) {
             candidateParameters[i] = new BitAllocation.Parameters();
             candidateParameters[i].copyFrom(this.candidateParameters[i]);
         }
-        var runCost = this.runCost == null ? null : new long[this.runCost.length][][][];
-        if (runCost != null) {
-            for (var i = 0; i < this.runCost.length; i++) {
-                runCost[i] = new long[this.runCost[i].length][][];
-                for (var j = 0; j < this.runCost[i].length; j++) {
-                    runCost[i][j] = new long[this.runCost[i][j].length][];
-                    for (var k = 0; k < this.runCost[i][j].length; k++) {
-                        runCost[i][j][k] = this.runCost[i][j][k].clone();
-                    }
+        var runCost = new long[this.runCost.length][][][];
+        for (var i = 0; i < this.runCost.length; i++) {
+            runCost[i] = new long[this.runCost[i].length][][];
+            for (var j = 0; j < this.runCost[i].length; j++) {
+                runCost[i][j] = new long[this.runCost[i][j].length][];
+                for (var k = 0; k < this.runCost[i][j].length; k++) {
+                    runCost[i][j][k] = this.runCost[i][j][k].clone();
                 }
             }
         }
-        var bestCost = this.bestCost == null ? null : new long[this.bestCost.length][];
-        if (bestCost != null) {
-            for (var i = 0; i < bestCost.length; i++) {
-                bestCost[i] = this.bestCost[i].clone();
+        var bestCost = new long[this.bestCost.length][];
+        for (var i = 0; i < bestCost.length; i++) {
+            bestCost[i] = this.bestCost[i].clone();
+        }
+        var bestFirst = new int[this.bestFirst.length][][];
+        for (var i = 0; i < bestFirst.length; i++) {
+            bestFirst[i] = new int[this.bestFirst[i].length][];
+            for (var j = 0; j < bestFirst[i].length; j++) {
+                bestFirst[i][j] = this.bestFirst[i][j].clone();
             }
         }
-        var bestFirst = this.bestFirst == null ? null : new int[this.bestFirst.length][][];
-        if (bestFirst != null) {
-            for (var i = 0; i < bestFirst.length; i++) {
-                bestFirst[i] = new int[this.bestFirst[i].length][];
-                for (var j = 0; j < bestFirst[i].length; j++) {
-                    bestFirst[i][j] = this.bestFirst[i][j].clone();
-                }
+        var bestStrategy = new int[this.bestStrategy.length][][];
+        for (var i = 0; i < bestStrategy.length; i++) {
+            bestStrategy[i] = new int[this.bestStrategy[i].length][];
+            for (var j = 0; j < bestStrategy[i].length; j++) {
+                bestStrategy[i][j] = this.bestStrategy[i][j].clone();
             }
         }
-        var bestStrategy = this.bestStrategy == null ? null : new int[this.bestStrategy.length][][];
-        if (bestStrategy != null) {
-            for (var i = 0; i < bestStrategy.length; i++) {
-                bestStrategy[i] = new int[this.bestStrategy[i].length][];
-                for (var j = 0; j < bestStrategy[i].length; j++) {
-                    bestStrategy[i][j] = this.bestStrategy[i][j].clone();
-                }
-            }
+        var costedStrategies = new int[this.costedStrategies.length][];
+        for (var i = 0; i < costedStrategies.length; i++) {
+            costedStrategies[i] = this.costedStrategies[i].clone();
         }
-        var costedStrategies = this.costedStrategies == null ? null : new int[this.costedStrategies.length][];
-        if (costedStrategies != null) {
-            for (var i = 0; i < costedStrategies.length; i++) {
-                costedStrategies[i] = this.costedStrategies[i].clone();
-            }
+        var splitFirstCost = new long[this.splitFirstCost.length][];
+        for (var i = 0; i < splitFirstCost.length; i++) {
+            splitFirstCost[i] = this.splitFirstCost[i].clone();
         }
-        var splitFirstCost = this.splitFirstCost == null ? null : new long[this.splitFirstCost.length][];
-        if (splitFirstCost != null) {
-            for (var i = 0; i < splitFirstCost.length; i++) {
-                splitFirstCost[i] = this.splitFirstCost[i].clone();
-            }
+        var splitLastCost = new long[this.splitLastCost.length][];
+        for (var i = 0; i < splitLastCost.length; i++) {
+            splitLastCost[i] = this.splitLastCost[i].clone();
         }
-        var splitLastCost = this.splitLastCost == null ? null : new long[this.splitLastCost.length][];
-        if (splitLastCost != null) {
-            for (var i = 0; i < splitLastCost.length; i++) {
-                splitLastCost[i] = this.splitLastCost[i].clone();
-            }
+        var chainRuns = this.chainRuns.clone();
+        var splitMinimum = this.splitMinimum.clone();
+        var splitPenalty = this.splitPenalty.clone();
+        var splitBits = this.splitBits.clone();
+        var strategySyntaxCost = new long[this.strategySyntaxCost.length][];
+        for (var i = 0; i < strategySyntaxCost.length; i++) {
+            strategySyntaxCost[i] = this.strategySyntaxCost[i].clone();
         }
-        var chainRuns = this.chainRuns == null ? null : this.chainRuns.clone();
-        var splitMinimum = this.splitMinimum == null ? null : this.splitMinimum.clone();
-        var splitPenalty = this.splitPenalty == null ? null : this.splitPenalty.clone();
-        var splitBits = this.splitBits == null ? null : this.splitBits.clone();
-        var strategySyntaxCost = this.strategySyntaxCost == null ? null : new long[this.strategySyntaxCost.length][];
-        if (strategySyntaxCost != null) {
-            for (var i = 0; i < strategySyntaxCost.length; i++) {
-                strategySyntaxCost[i] = this.strategySyntaxCost[i].clone();
-            }
-        }
-        var useFrameStrategies = this.useFrameStrategies == null ? null : this.useFrameStrategies.clone();
-        var grouping = this.grouping == null ? null : this.grouping.clone();
-        var syntax = this.syntax == null ? null : this.syntax.undo();
-        var highPass = this.highPass == null ? null : this.highPass.clone();
+        var useFrameStrategies = this.useFrameStrategies.clone();
+        var grouping = this.grouping.clone();
+        var syntax = this.syntax.undo();
+        var highPass = this.highPass.clone();
         var heldFrames = new ArrayList<>(this.heldFrames);
         var runs = new Runnable[this.runs.length][];
         for (var i = 0; i < runs.length; i++) {
             runs[i] = new Runnable[this.runs[i].length];
             for (var j = 0; j < runs[i].length; j++) {
-                runs[i][j] = this.runs[i][j] == null ? null : this.runs[i][j].undo();
+                runs[i][j] = this.runs[i][j].undo();
             }
         }
         return () -> {
@@ -5376,9 +5290,7 @@ public final class FrameEncoder {
             if (preNoise != null) {
                 preNoise.run();
             }
-            if (dynamicRange != null) {
-                System.arraycopy(dynamicRange, 0, this.dynamicRange, 0, dynamicRange.length);
-            }
+            System.arraycopy(dynamicRange, 0, this.dynamicRange, 0, dynamicRange.length);
             this.compression = compression;
             this.preNoiseFlagBit = preNoiseFlagBit;
             this.preNoiseDataBit = preNoiseDataBit;
@@ -5402,265 +5314,157 @@ public final class FrameEncoder {
                     System.arraycopy(ditherPower[i], 0, this.ditherPower[i], 0, ditherPower[i].length);
                 }
             }
-            if (couplingStructure != null) {
-                System.arraycopy(couplingStructure, 0, this.couplingStructure, 0, couplingStructure.length);
-            }
-            if (couplingBandStart != null) {
-                System.arraycopy(couplingBandStart, 0, this.couplingBandStart, 0, couplingBandStart.length);
-            }
+            System.arraycopy(couplingStructure, 0, this.couplingStructure, 0, couplingStructure.length);
+            System.arraycopy(couplingBandStart, 0, this.couplingBandStart, 0, couplingBandStart.length);
             this.paddingDebt = paddingDebt;
             this.blockCount = blockCount;
             this.referenceOffset = referenceOffset;
-            if (quantizedCodes != null) {
-                for (var i = 0; i < quantizedCodes.length; i++) {
-                    for (var j = 0; j < quantizedCodes[i].length; j++) {
-                        for (var k = 0; k < quantizedCodes[i][j].length; k++) {
-                            System.arraycopy(quantizedCodes[i][j][k], 0, this.quantizedCodes[i][j][k], 0, quantizedCodes[i][j][k].length);
-                        }
+            for (var i = 0; i < quantizedCodes.length; i++) {
+                for (var j = 0; j < quantizedCodes[i].length; j++) {
+                    for (var k = 0; k < quantizedCodes[i][j].length; k++) {
+                        System.arraycopy(quantizedCodes[i][j][k], 0, this.quantizedCodes[i][j][k], 0, quantizedCodes[i][j][k].length);
                     }
                 }
             }
-            if (quantizedOffset != null) {
-                System.arraycopy(quantizedOffset, 0, this.quantizedOffset, 0, quantizedOffset.length);
-            }
+            System.arraycopy(quantizedOffset, 0, this.quantizedOffset, 0, quantizedOffset.length);
             this.reuseCode = reuseCode;
             this.appliedCode = appliedCode;
-            if (chainKeys != null) {
-                for (var i = 0; i < chainKeys.length; i++) {
-                    System.arraycopy(chainKeys[i], 0, this.chainKeys[i], 0, chainKeys[i].length);
-                }
+            for (var i = 0; i < chainKeys.length; i++) {
+                System.arraycopy(chainKeys[i], 0, this.chainKeys[i], 0, chainKeys[i].length);
             }
-            if (transform != null) {
-                transform.run();
-            }
-            if (allocation != null) {
-                allocation.run();
-            }
+            transform.run();
+            allocation.run();
             this.parameters.copyFrom(parameters);
             this.codeFrom = codeFrom;
             this.codeTo = codeTo;
             this.preferredCode = preferredCode;
             this.dbPerBitCode = dbPerBitCode;
-            if (history != null) {
-                for (var i = 0; i < history.length; i++) {
-                    System.arraycopy(history[i], 0, this.history[i], 0, history[i].length);
+            for (var i = 0; i < history.length; i++) {
+                System.arraycopy(history[i], 0, this.history[i], 0, history[i].length);
+            }
+            for (var i = 0; i < filterState.length; i++) {
+                System.arraycopy(filterState[i], 0, this.filterState[i], 0, filterState[i].length);
+            }
+            for (var i = 0; i < lastPeaks.length; i++) {
+                System.arraycopy(lastPeaks[i], 0, this.lastPeaks[i], 0, lastPeaks[i].length);
+            }
+            System.arraycopy(previousShort, 0, this.previousShort, 0, previousShort.length);
+            for (var i = 0; i < coefficients.length; i++) {
+                for (var j = 0; j < coefficients[i].length; j++) {
+                    System.arraycopy(coefficients[i][j], 0, this.coefficients[i][j], 0, coefficients[i][j].length);
                 }
             }
-            if (filterState != null) {
-                for (var i = 0; i < filterState.length; i++) {
-                    System.arraycopy(filterState[i], 0, this.filterState[i], 0, filterState[i].length);
+            for (var i = 0; i < savedHistory.length; i++) {
+                System.arraycopy(savedHistory[i], 0, this.savedHistory[i], 0, savedHistory[i].length);
+            }
+            for (var i = 0; i < savedFilterState.length; i++) {
+                System.arraycopy(savedFilterState[i], 0, this.savedFilterState[i], 0, savedFilterState[i].length);
+            }
+            for (var i = 0; i < savedPeaks.length; i++) {
+                System.arraycopy(savedPeaks[i], 0, this.savedPeaks[i], 0, savedPeaks[i].length);
+            }
+            System.arraycopy(savedPreviousShort, 0, this.savedPreviousShort, 0, savedPreviousShort.length);
+            for (var i = 0; i < shortBlocks.length; i++) {
+                System.arraycopy(shortBlocks[i], 0, this.shortBlocks[i], 0, shortBlocks[i].length);
+            }
+            for (var i = 0; i < ditherFlags.length; i++) {
+                System.arraycopy(ditherFlags[i], 0, this.ditherFlags[i], 0, ditherFlags[i].length);
+            }
+            System.arraycopy(couplingInUse, 0, this.couplingInUse, 0, couplingInUse.length);
+            System.arraycopy(couplingStrategy, 0, this.couplingStrategy, 0, couplingStrategy.length);
+            for (var i = 0; i < coupled.length; i++) {
+                System.arraycopy(coupled[i], 0, this.coupled[i], 0, coupled[i].length);
+            }
+            for (var i = 0; i < coordinatesSent.length; i++) {
+                System.arraycopy(coordinatesSent[i], 0, this.coordinatesSent[i], 0, coordinatesSent[i].length);
+            }
+            for (var i = 0; i < coordinateMaster.length; i++) {
+                System.arraycopy(coordinateMaster[i], 0, this.coordinateMaster[i], 0, coordinateMaster[i].length);
+            }
+            for (var i = 0; i < coordinateExponents.length; i++) {
+                for (var j = 0; j < coordinateExponents[i].length; j++) {
+                    System.arraycopy(coordinateExponents[i][j], 0, this.coordinateExponents[i][j], 0, coordinateExponents[i][j].length);
                 }
             }
-            if (lastPeaks != null) {
-                for (var i = 0; i < lastPeaks.length; i++) {
-                    System.arraycopy(lastPeaks[i], 0, this.lastPeaks[i], 0, lastPeaks[i].length);
+            for (var i = 0; i < coordinateMantissas.length; i++) {
+                for (var j = 0; j < coordinateMantissas[i].length; j++) {
+                    System.arraycopy(coordinateMantissas[i][j], 0, this.coordinateMantissas[i][j], 0, coordinateMantissas[i][j].length);
                 }
             }
-            if (previousShort != null) {
-                System.arraycopy(previousShort, 0, this.previousShort, 0, previousShort.length);
+            for (var i = 0; i < phaseFlags.length; i++) {
+                System.arraycopy(phaseFlags[i], 0, this.phaseFlags[i], 0, phaseFlags[i].length);
             }
-            if (coefficients != null) {
-                for (var i = 0; i < coefficients.length; i++) {
-                    for (var j = 0; j < coefficients[i].length; j++) {
-                        System.arraycopy(coefficients[i][j], 0, this.coefficients[i][j], 0, coefficients[i][j].length);
-                    }
+            System.arraycopy(currentPhase, 0, this.currentPhase, 0, currentPhase.length);
+            System.arraycopy(candidatePhase, 0, this.candidatePhase, 0, candidatePhase.length);
+            for (var i = 0; i < currentCoordinates.length; i++) {
+                System.arraycopy(currentCoordinates[i], 0, this.currentCoordinates[i], 0, currentCoordinates[i].length);
+            }
+            for (var i = 0; i < blockCoordinates.length; i++) {
+                for (var j = 0; j < blockCoordinates[i].length; j++) {
+                    System.arraycopy(blockCoordinates[i][j], 0, this.blockCoordinates[i][j], 0, blockCoordinates[i][j].length);
                 }
             }
-            if (savedHistory != null) {
-                for (var i = 0; i < savedHistory.length; i++) {
-                    System.arraycopy(savedHistory[i], 0, this.savedHistory[i], 0, savedHistory[i].length);
+            System.arraycopy(eligible, 0, this.eligible, 0, eligible.length);
+            System.arraycopy(memberEnergy, 0, this.memberEnergy, 0, memberEnergy.length);
+            System.arraycopy(memberError, 0, this.memberError, 0, memberError.length);
+            System.arraycopy(slotNoise, 0, this.slotNoise, 0, slotNoise.length);
+            System.arraycopy(previousNoise, 0, this.previousNoise, 0, previousNoise.length);
+            for (var i = 0; i < bandEnergy.length; i++) {
+                System.arraycopy(bandEnergy[i], 0, this.bandEnergy[i], 0, bandEnergy[i].length);
+            }
+            for (var i = 0; i < candidates.length; i++) {
+                System.arraycopy(candidates[i], 0, this.candidates[i], 0, candidates[i].length);
+            }
+            for (var i = 0; i < endMantissa.length; i++) {
+                System.arraycopy(endMantissa[i], 0, this.endMantissa[i], 0, endMantissa[i].length);
+            }
+            for (var i = 0; i < rawExponents.length; i++) {
+                for (var j = 0; j < rawExponents[i].length; j++) {
+                    System.arraycopy(rawExponents[i][j], 0, this.rawExponents[i][j], 0, rawExponents[i][j].length);
                 }
             }
-            if (savedFilterState != null) {
-                for (var i = 0; i < savedFilterState.length; i++) {
-                    System.arraycopy(savedFilterState[i], 0, this.savedFilterState[i], 0, savedFilterState[i].length);
+            for (var i = 0; i < exponents.length; i++) {
+                for (var j = 0; j < exponents[i].length; j++) {
+                    System.arraycopy(exponents[i][j], 0, this.exponents[i][j], 0, exponents[i][j].length);
                 }
             }
-            if (savedPeaks != null) {
-                for (var i = 0; i < savedPeaks.length; i++) {
-                    System.arraycopy(savedPeaks[i], 0, this.savedPeaks[i], 0, savedPeaks[i].length);
+            for (var i = 0; i < strategies.length; i++) {
+                System.arraycopy(strategies[i], 0, this.strategies[i], 0, strategies[i].length);
+            }
+            for (var i = 0; i < exponentCodes.length; i++) {
+                for (var j = 0; j < exponentCodes[i].length; j++) {
+                    System.arraycopy(exponentCodes[i][j], 0, this.exponentCodes[i][j], 0, exponentCodes[i][j].length);
                 }
             }
-            if (savedPreviousShort != null) {
-                System.arraycopy(savedPreviousShort, 0, this.savedPreviousShort, 0, savedPreviousShort.length);
+            for (var i = 0; i < exponentCodeCount.length; i++) {
+                System.arraycopy(exponentCodeCount[i], 0, this.exponentCodeCount[i], 0, exponentCodeCount[i].length);
             }
-            if (shortBlocks != null) {
-                for (var i = 0; i < shortBlocks.length; i++) {
-                    System.arraycopy(shortBlocks[i], 0, this.shortBlocks[i], 0, shortBlocks[i].length);
+            for (var i = 0; i < masks.length; i++) {
+                for (var j = 0; j < masks[i].length; j++) {
+                    System.arraycopy(masks[i][j], 0, this.masks[i][j], 0, masks[i][j].length);
                 }
             }
-            if (ditherFlags != null) {
-                for (var i = 0; i < ditherFlags.length; i++) {
-                    System.arraycopy(ditherFlags[i], 0, this.ditherFlags[i], 0, ditherFlags[i].length);
+            for (var i = 0; i < pointers.length; i++) {
+                for (var j = 0; j < pointers[i].length; j++) {
+                    System.arraycopy(pointers[i][j], 0, this.pointers[i][j], 0, pointers[i][j].length);
                 }
             }
-            if (couplingInUse != null) {
-                System.arraycopy(couplingInUse, 0, this.couplingInUse, 0, couplingInUse.length);
+            for (var i = 0; i < maskOrigin.length; i++) {
+                System.arraycopy(maskOrigin[i], 0, this.maskOrigin[i], 0, maskOrigin[i].length);
             }
-            if (couplingStrategy != null) {
-                System.arraycopy(couplingStrategy, 0, this.couplingStrategy, 0, couplingStrategy.length);
+            System.arraycopy(slotTally, 0, this.slotTally, 0, slotTally.length);
+            for (var i = 0; i < rematrix.length; i++) {
+                System.arraycopy(rematrix[i], 0, this.rematrix[i], 0, rematrix[i].length);
             }
-            if (coupled != null) {
-                for (var i = 0; i < coupled.length; i++) {
-                    System.arraycopy(coupled[i], 0, this.coupled[i], 0, coupled[i].length);
-                }
-            }
-            if (coordinatesSent != null) {
-                for (var i = 0; i < coordinatesSent.length; i++) {
-                    System.arraycopy(coordinatesSent[i], 0, this.coordinatesSent[i], 0, coordinatesSent[i].length);
-                }
-            }
-            if (coordinateMaster != null) {
-                for (var i = 0; i < coordinateMaster.length; i++) {
-                    System.arraycopy(coordinateMaster[i], 0, this.coordinateMaster[i], 0, coordinateMaster[i].length);
-                }
-            }
-            if (coordinateExponents != null) {
-                for (var i = 0; i < coordinateExponents.length; i++) {
-                    for (var j = 0; j < coordinateExponents[i].length; j++) {
-                        System.arraycopy(coordinateExponents[i][j], 0, this.coordinateExponents[i][j], 0, coordinateExponents[i][j].length);
-                    }
-                }
-            }
-            if (coordinateMantissas != null) {
-                for (var i = 0; i < coordinateMantissas.length; i++) {
-                    for (var j = 0; j < coordinateMantissas[i].length; j++) {
-                        System.arraycopy(coordinateMantissas[i][j], 0, this.coordinateMantissas[i][j], 0, coordinateMantissas[i][j].length);
-                    }
-                }
-            }
-            if (phaseFlags != null) {
-                for (var i = 0; i < phaseFlags.length; i++) {
-                    System.arraycopy(phaseFlags[i], 0, this.phaseFlags[i], 0, phaseFlags[i].length);
-                }
-            }
-            if (currentPhase != null) {
-                System.arraycopy(currentPhase, 0, this.currentPhase, 0, currentPhase.length);
-            }
-            if (candidatePhase != null) {
-                System.arraycopy(candidatePhase, 0, this.candidatePhase, 0, candidatePhase.length);
-            }
-            if (currentCoordinates != null) {
-                for (var i = 0; i < currentCoordinates.length; i++) {
-                    System.arraycopy(currentCoordinates[i], 0, this.currentCoordinates[i], 0, currentCoordinates[i].length);
-                }
-            }
-            if (blockCoordinates != null) {
-                for (var i = 0; i < blockCoordinates.length; i++) {
-                    for (var j = 0; j < blockCoordinates[i].length; j++) {
-                        System.arraycopy(blockCoordinates[i][j], 0, this.blockCoordinates[i][j], 0, blockCoordinates[i][j].length);
-                    }
-                }
-            }
-            if (eligible != null) {
-                System.arraycopy(eligible, 0, this.eligible, 0, eligible.length);
-            }
-            if (memberEnergy != null) {
-                System.arraycopy(memberEnergy, 0, this.memberEnergy, 0, memberEnergy.length);
-            }
-            if (memberError != null) {
-                System.arraycopy(memberError, 0, this.memberError, 0, memberError.length);
-            }
-            if (slotNoise != null) {
-                System.arraycopy(slotNoise, 0, this.slotNoise, 0, slotNoise.length);
-            }
-            if (previousNoise != null) {
-                System.arraycopy(previousNoise, 0, this.previousNoise, 0, previousNoise.length);
-            }
-            if (bandEnergy != null) {
-                for (var i = 0; i < bandEnergy.length; i++) {
-                    System.arraycopy(bandEnergy[i], 0, this.bandEnergy[i], 0, bandEnergy[i].length);
-                }
-            }
-            if (candidates != null) {
-                for (var i = 0; i < candidates.length; i++) {
-                    System.arraycopy(candidates[i], 0, this.candidates[i], 0, candidates[i].length);
-                }
-            }
-            if (endMantissa != null) {
-                for (var i = 0; i < endMantissa.length; i++) {
-                    System.arraycopy(endMantissa[i], 0, this.endMantissa[i], 0, endMantissa[i].length);
-                }
-            }
-            if (rawExponents != null) {
-                for (var i = 0; i < rawExponents.length; i++) {
-                    for (var j = 0; j < rawExponents[i].length; j++) {
-                        System.arraycopy(rawExponents[i][j], 0, this.rawExponents[i][j], 0, rawExponents[i][j].length);
-                    }
-                }
-            }
-            if (exponents != null) {
-                for (var i = 0; i < exponents.length; i++) {
-                    for (var j = 0; j < exponents[i].length; j++) {
-                        System.arraycopy(exponents[i][j], 0, this.exponents[i][j], 0, exponents[i][j].length);
-                    }
-                }
-            }
-            if (strategies != null) {
-                for (var i = 0; i < strategies.length; i++) {
-                    System.arraycopy(strategies[i], 0, this.strategies[i], 0, strategies[i].length);
-                }
-            }
-            if (exponentCodes != null) {
-                for (var i = 0; i < exponentCodes.length; i++) {
-                    for (var j = 0; j < exponentCodes[i].length; j++) {
-                        System.arraycopy(exponentCodes[i][j], 0, this.exponentCodes[i][j], 0, exponentCodes[i][j].length);
-                    }
-                }
-            }
-            if (exponentCodeCount != null) {
-                for (var i = 0; i < exponentCodeCount.length; i++) {
-                    System.arraycopy(exponentCodeCount[i], 0, this.exponentCodeCount[i], 0, exponentCodeCount[i].length);
-                }
-            }
-            if (masks != null) {
-                for (var i = 0; i < masks.length; i++) {
-                    for (var j = 0; j < masks[i].length; j++) {
-                        System.arraycopy(masks[i][j], 0, this.masks[i][j], 0, masks[i][j].length);
-                    }
-                }
-            }
-            if (pointers != null) {
-                for (var i = 0; i < pointers.length; i++) {
-                    for (var j = 0; j < pointers[i].length; j++) {
-                        System.arraycopy(pointers[i][j], 0, this.pointers[i][j], 0, pointers[i][j].length);
-                    }
-                }
-            }
-            if (maskOrigin != null) {
-                for (var i = 0; i < maskOrigin.length; i++) {
-                    System.arraycopy(maskOrigin[i], 0, this.maskOrigin[i], 0, maskOrigin[i].length);
-                }
-            }
-            if (slotTally != null) {
-                System.arraycopy(slotTally, 0, this.slotTally, 0, slotTally.length);
-            }
-            if (rematrix != null) {
-                for (var i = 0; i < rematrix.length; i++) {
-                    System.arraycopy(rematrix[i], 0, this.rematrix[i], 0, rematrix[i].length);
-                }
-            }
-            if (rematrixBands != null) {
-                System.arraycopy(rematrixBands, 0, this.rematrixBands, 0, rematrixBands.length);
-            }
+            System.arraycopy(rematrixBands, 0, this.rematrixBands, 0, rematrixBands.length);
             this.frameStrategies = frameStrategies;
-            if (frameStrategyCodes != null) {
-                for (var i = 0; i < frameStrategyCodes.length; i++) {
-                    System.arraycopy(frameStrategyCodes[i], 0, this.frameStrategyCodes[i], 0, frameStrategyCodes[i].length);
-                }
+            for (var i = 0; i < frameStrategyCodes.length; i++) {
+                System.arraycopy(frameStrategyCodes[i], 0, this.frameStrategyCodes[i], 0, frameStrategyCodes[i].length);
             }
-            if (appliedFrameStrategyCodes != null) {
-                System.arraycopy(appliedFrameStrategyCodes, 0, this.appliedFrameStrategyCodes, 0, appliedFrameStrategyCodes.length);
-            }
-            if (tokenValues != null) {
-                System.arraycopy(tokenValues, 0, this.tokenValues, 0, tokenValues.length);
-            }
-            if (tokenBits != null) {
-                System.arraycopy(tokenBits, 0, this.tokenBits, 0, tokenBits.length);
-            }
-            if (hybridSlots != null) {
-                System.arraycopy(hybridSlots, 0, this.hybridSlots, 0, hybridSlots.length);
-            }
+            System.arraycopy(appliedFrameStrategyCodes, 0, this.appliedFrameStrategyCodes, 0, appliedFrameStrategyCodes.length);
+            System.arraycopy(tokenValues, 0, this.tokenValues, 0, tokenValues.length);
+            System.arraycopy(tokenBits, 0, this.tokenBits, 0, tokenBits.length);
+            System.arraycopy(hybridSlots, 0, this.hybridSlots, 0, hybridSlots.length);
             this.hybridFrame = hybridFrame;
             if (ahtEncoder != null) {
                 ahtEncoder.run();
@@ -5670,165 +5474,87 @@ public final class FrameEncoder {
                     System.arraycopy(hybridValues[i], 0, this.hybridValues[i], 0, hybridValues[i].length);
                 }
             }
-            if (gaqMode != null) {
-                System.arraycopy(gaqMode, 0, this.gaqMode, 0, gaqMode.length);
-            }
+            System.arraycopy(gaqMode, 0, this.gaqMode, 0, gaqMode.length);
             if (gaqGain != null) {
                 for (var i = 0; i < gaqGain.length; i++) {
                     System.arraycopy(gaqGain[i], 0, this.gaqGain[i], 0, gaqGain[i].length);
                 }
             }
-            if (firstDither != null) {
-                System.arraycopy(firstDither, 0, this.firstDither, 0, firstDither.length);
+            System.arraycopy(firstDither, 0, this.firstDither, 0, firstDither.length);
+            System.arraycopy(hybridPlainNoise, 0, this.hybridPlainNoise, 0, hybridPlainNoise.length);
+            System.arraycopy(hybridPointers, 0, this.hybridPointers, 0, hybridPointers.length);
+            System.arraycopy(hybridIn, 0, this.hybridIn, 0, hybridIn.length);
+            System.arraycopy(hybridOut, 0, this.hybridOut, 0, hybridOut.length);
+            System.arraycopy(hybridBin, 0, this.hybridBin, 0, hybridBin.length);
+            System.arraycopy(gaqCodes, 0, this.gaqCodes, 0, gaqCodes.length);
+            System.arraycopy(gaqWidths, 0, this.gaqWidths, 0, gaqWidths.length);
+            System.arraycopy(windowed, 0, this.windowed, 0, windowed.length);
+            for (var i = 0; i < filteredGroup.length; i++) {
+                System.arraycopy(filteredGroup[i], 0, this.filteredGroup[i], 0, filteredGroup[i].length);
             }
-            if (hybridPlainNoise != null) {
-                System.arraycopy(hybridPlainNoise, 0, this.hybridPlainNoise, 0, hybridPlainNoise.length);
+            System.arraycopy(paddingState, 0, this.paddingState, 0, paddingState.length);
+            for (var i = 0; i < transients.length; i++) {
+                System.arraycopy(transients[i], 0, this.transients[i], 0, transients[i].length);
             }
-            if (hybridPointers != null) {
-                System.arraycopy(hybridPointers, 0, this.hybridPointers, 0, hybridPointers.length);
-            }
-            if (hybridIn != null) {
-                System.arraycopy(hybridIn, 0, this.hybridIn, 0, hybridIn.length);
-            }
-            if (hybridOut != null) {
-                System.arraycopy(hybridOut, 0, this.hybridOut, 0, hybridOut.length);
-            }
-            if (hybridBin != null) {
-                System.arraycopy(hybridBin, 0, this.hybridBin, 0, hybridBin.length);
-            }
-            if (gaqCodes != null) {
-                System.arraycopy(gaqCodes, 0, this.gaqCodes, 0, gaqCodes.length);
-            }
-            if (gaqWidths != null) {
-                System.arraycopy(gaqWidths, 0, this.gaqWidths, 0, gaqWidths.length);
-            }
-            if (windowed != null) {
-                System.arraycopy(windowed, 0, this.windowed, 0, windowed.length);
-            }
-            if (filteredGroup != null) {
-                for (var i = 0; i < filteredGroup.length; i++) {
-                    System.arraycopy(filteredGroup[i], 0, this.filteredGroup[i], 0, filteredGroup[i].length);
-                }
-            }
-            if (paddingState != null) {
-                System.arraycopy(paddingState, 0, this.paddingState, 0, paddingState.length);
-            }
-            if (transients != null) {
-                for (var i = 0; i < transients.length; i++) {
-                    System.arraycopy(transients[i], 0, this.transients[i], 0, transients[i].length);
-                }
-            }
-            if (segmentPeaks != null) {
-                System.arraycopy(segmentPeaks, 0, this.segmentPeaks, 0, segmentPeaks.length);
-            }
-            if (groupShared != null) {
-                System.arraycopy(groupShared, 0, this.groupShared, 0, groupShared.length);
-            }
-            if (limitUp != null) {
-                System.arraycopy(limitUp, 0, this.limitUp, 0, limitUp.length);
-            }
-            if (limitDown != null) {
-                System.arraycopy(limitDown, 0, this.limitDown, 0, limitDown.length);
-            }
-            if (groupMinimum != null) {
-                System.arraycopy(groupMinimum, 0, this.groupMinimum, 0, groupMinimum.length);
-            }
-            if (runMinimum != null) {
-                System.arraycopy(runMinimum, 0, this.runMinimum, 0, runMinimum.length);
-            }
-            if (candidateExponents != null) {
-                System.arraycopy(candidateExponents, 0, this.candidateExponents, 0, candidateExponents.length);
-            }
-            if (pairSums != null) {
-                System.arraycopy(pairSums, 0, this.pairSums, 0, pairSums.length);
-            }
-            if (candidateMasks != null) {
-                for (var i = 0; i < candidateMasks.length; i++) {
-                    System.arraycopy(candidateMasks[i], 0, this.candidateMasks[i], 0, candidateMasks[i].length);
-                }
+            System.arraycopy(segmentPeaks, 0, this.segmentPeaks, 0, segmentPeaks.length);
+            System.arraycopy(groupShared, 0, this.groupShared, 0, groupShared.length);
+            System.arraycopy(limitUp, 0, this.limitUp, 0, limitUp.length);
+            System.arraycopy(limitDown, 0, this.limitDown, 0, limitDown.length);
+            System.arraycopy(groupMinimum, 0, this.groupMinimum, 0, groupMinimum.length);
+            System.arraycopy(runMinimum, 0, this.runMinimum, 0, runMinimum.length);
+            System.arraycopy(candidateExponents, 0, this.candidateExponents, 0, candidateExponents.length);
+            System.arraycopy(pairSums, 0, this.pairSums, 0, pairSums.length);
+            for (var i = 0; i < candidateMasks.length; i++) {
+                System.arraycopy(candidateMasks[i], 0, this.candidateMasks[i], 0, candidateMasks[i].length);
             }
             for (var i = 0; i < candidateParameters.length; i++) {
                 this.candidateParameters[i].copyFrom(candidateParameters[i]);
             }
-            if (runCost != null) {
-                for (var i = 0; i < runCost.length; i++) {
-                    for (var j = 0; j < runCost[i].length; j++) {
-                        for (var k = 0; k < runCost[i][j].length; k++) {
-                            System.arraycopy(runCost[i][j][k], 0, this.runCost[i][j][k], 0, runCost[i][j][k].length);
-                        }
+            for (var i = 0; i < runCost.length; i++) {
+                for (var j = 0; j < runCost[i].length; j++) {
+                    for (var k = 0; k < runCost[i][j].length; k++) {
+                        System.arraycopy(runCost[i][j][k], 0, this.runCost[i][j][k], 0, runCost[i][j][k].length);
                     }
                 }
             }
-            if (bestCost != null) {
-                for (var i = 0; i < bestCost.length; i++) {
-                    System.arraycopy(bestCost[i], 0, this.bestCost[i], 0, bestCost[i].length);
+            for (var i = 0; i < bestCost.length; i++) {
+                System.arraycopy(bestCost[i], 0, this.bestCost[i], 0, bestCost[i].length);
+            }
+            for (var i = 0; i < bestFirst.length; i++) {
+                for (var j = 0; j < bestFirst[i].length; j++) {
+                    System.arraycopy(bestFirst[i][j], 0, this.bestFirst[i][j], 0, bestFirst[i][j].length);
                 }
             }
-            if (bestFirst != null) {
-                for (var i = 0; i < bestFirst.length; i++) {
-                    for (var j = 0; j < bestFirst[i].length; j++) {
-                        System.arraycopy(bestFirst[i][j], 0, this.bestFirst[i][j], 0, bestFirst[i][j].length);
-                    }
+            for (var i = 0; i < bestStrategy.length; i++) {
+                for (var j = 0; j < bestStrategy[i].length; j++) {
+                    System.arraycopy(bestStrategy[i][j], 0, this.bestStrategy[i][j], 0, bestStrategy[i][j].length);
                 }
             }
-            if (bestStrategy != null) {
-                for (var i = 0; i < bestStrategy.length; i++) {
-                    for (var j = 0; j < bestStrategy[i].length; j++) {
-                        System.arraycopy(bestStrategy[i][j], 0, this.bestStrategy[i][j], 0, bestStrategy[i][j].length);
-                    }
-                }
+            for (var i = 0; i < costedStrategies.length; i++) {
+                System.arraycopy(costedStrategies[i], 0, this.costedStrategies[i], 0, costedStrategies[i].length);
             }
-            if (costedStrategies != null) {
-                for (var i = 0; i < costedStrategies.length; i++) {
-                    System.arraycopy(costedStrategies[i], 0, this.costedStrategies[i], 0, costedStrategies[i].length);
-                }
+            for (var i = 0; i < splitFirstCost.length; i++) {
+                System.arraycopy(splitFirstCost[i], 0, this.splitFirstCost[i], 0, splitFirstCost[i].length);
             }
-            if (splitFirstCost != null) {
-                for (var i = 0; i < splitFirstCost.length; i++) {
-                    System.arraycopy(splitFirstCost[i], 0, this.splitFirstCost[i], 0, splitFirstCost[i].length);
-                }
+            for (var i = 0; i < splitLastCost.length; i++) {
+                System.arraycopy(splitLastCost[i], 0, this.splitLastCost[i], 0, splitLastCost[i].length);
             }
-            if (splitLastCost != null) {
-                for (var i = 0; i < splitLastCost.length; i++) {
-                    System.arraycopy(splitLastCost[i], 0, this.splitLastCost[i], 0, splitLastCost[i].length);
-                }
+            System.arraycopy(chainRuns, 0, this.chainRuns, 0, chainRuns.length);
+            System.arraycopy(splitMinimum, 0, this.splitMinimum, 0, splitMinimum.length);
+            System.arraycopy(splitPenalty, 0, this.splitPenalty, 0, splitPenalty.length);
+            System.arraycopy(splitBits, 0, this.splitBits, 0, splitBits.length);
+            for (var i = 0; i < strategySyntaxCost.length; i++) {
+                System.arraycopy(strategySyntaxCost[i], 0, this.strategySyntaxCost[i], 0, strategySyntaxCost[i].length);
             }
-            if (chainRuns != null) {
-                System.arraycopy(chainRuns, 0, this.chainRuns, 0, chainRuns.length);
-            }
-            if (splitMinimum != null) {
-                System.arraycopy(splitMinimum, 0, this.splitMinimum, 0, splitMinimum.length);
-            }
-            if (splitPenalty != null) {
-                System.arraycopy(splitPenalty, 0, this.splitPenalty, 0, splitPenalty.length);
-            }
-            if (splitBits != null) {
-                System.arraycopy(splitBits, 0, this.splitBits, 0, splitBits.length);
-            }
-            if (strategySyntaxCost != null) {
-                for (var i = 0; i < strategySyntaxCost.length; i++) {
-                    System.arraycopy(strategySyntaxCost[i], 0, this.strategySyntaxCost[i], 0, strategySyntaxCost[i].length);
-                }
-            }
-            if (useFrameStrategies != null) {
-                System.arraycopy(useFrameStrategies, 0, this.useFrameStrategies, 0, useFrameStrategies.length);
-            }
-            if (grouping != null) {
-                System.arraycopy(grouping, 0, this.grouping, 0, grouping.length);
-            }
-            if (syntax != null) {
-                syntax.run();
-            }
-            if (highPass != null) {
-                System.arraycopy(highPass, 0, this.highPass, 0, highPass.length);
-            }
+            System.arraycopy(useFrameStrategies, 0, this.useFrameStrategies, 0, useFrameStrategies.length);
+            System.arraycopy(grouping, 0, this.grouping, 0, grouping.length);
+            syntax.run();
+            System.arraycopy(highPass, 0, this.highPass, 0, highPass.length);
             this.heldFrames.clear();
             this.heldFrames.addAll(heldFrames);
             for (var row : runs) {
                 for (var undo : row) {
-                    if (undo != null) {
-                        undo.run();
-                    }
+                    undo.run();
                 }
             }
         };

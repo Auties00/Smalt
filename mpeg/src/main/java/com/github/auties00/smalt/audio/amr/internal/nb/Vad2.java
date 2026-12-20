@@ -862,10 +862,10 @@ final class Vad2 implements VoiceActivityDetector {
         var updateCnt = this.updateCnt;
         var hysterCnt = this.hysterCnt;
         var lastUpdateCnt = this.lastUpdateCnt;
-        var chEnrgLongDb = this.chEnrgLongDb == null ? null : this.chEnrgLongDb.clone();
+        var chEnrgLongDb = this.chEnrgLongDb.clone();
         var lframeCnt = this.lframeCnt;
-        var lchEnrg = this.lchEnrg == null ? null : this.lchEnrg.clone();
-        var lchNoise = this.lchNoise == null ? null : this.lchNoise.clone();
+        var lchEnrg = this.lchEnrg.clone();
+        var lchNoise = this.lchNoise.clone();
         var lastNormbShift = this.lastNormbShift;
         var tsnr = this.tsnr;
         var hangover = this.hangover;
@@ -877,25 +877,19 @@ final class Vad2 implements VoiceActivityDetector {
         var lR0 = this.lR0;
         var lRmax = this.lRmax;
         var ltpFlag = this.ltpFlag;
-        var inputBuffer = this.inputBuffer == null ? null : this.inputBuffer.clone();
-        var dataBuffer = this.dataBuffer == null ? null : this.dataBuffer.clone();
-        var chSnr = this.chSnr == null ? null : this.chSnr.clone();
-        var chEnrgDb = this.chEnrgDb == null ? null : this.chEnrgDb.clone();
+        var inputBuffer = this.inputBuffer.clone();
+        var dataBuffer = this.dataBuffer.clone();
+        var chSnr = this.chSnr.clone();
+        var chEnrgDb = this.chEnrgDb.clone();
         return () -> {
             this.preEmpMem = preEmpMem;
             this.updateCnt = updateCnt;
             this.hysterCnt = hysterCnt;
             this.lastUpdateCnt = lastUpdateCnt;
-            if (chEnrgLongDb != null) {
-                System.arraycopy(chEnrgLongDb, 0, this.chEnrgLongDb, 0, chEnrgLongDb.length);
-            }
+            System.arraycopy(chEnrgLongDb, 0, this.chEnrgLongDb, 0, chEnrgLongDb.length);
             this.lframeCnt = lframeCnt;
-            if (lchEnrg != null) {
-                System.arraycopy(lchEnrg, 0, this.lchEnrg, 0, lchEnrg.length);
-            }
-            if (lchNoise != null) {
-                System.arraycopy(lchNoise, 0, this.lchNoise, 0, lchNoise.length);
-            }
+            System.arraycopy(lchEnrg, 0, this.lchEnrg, 0, lchEnrg.length);
+            System.arraycopy(lchNoise, 0, this.lchNoise, 0, lchNoise.length);
             this.lastNormbShift = lastNormbShift;
             this.tsnr = tsnr;
             this.hangover = hangover;
@@ -907,18 +901,10 @@ final class Vad2 implements VoiceActivityDetector {
             this.lR0 = lR0;
             this.lRmax = lRmax;
             this.ltpFlag = ltpFlag;
-            if (inputBuffer != null) {
-                System.arraycopy(inputBuffer, 0, this.inputBuffer, 0, inputBuffer.length);
-            }
-            if (dataBuffer != null) {
-                System.arraycopy(dataBuffer, 0, this.dataBuffer, 0, dataBuffer.length);
-            }
-            if (chSnr != null) {
-                System.arraycopy(chSnr, 0, this.chSnr, 0, chSnr.length);
-            }
-            if (chEnrgDb != null) {
-                System.arraycopy(chEnrgDb, 0, this.chEnrgDb, 0, chEnrgDb.length);
-            }
+            System.arraycopy(inputBuffer, 0, this.inputBuffer, 0, inputBuffer.length);
+            System.arraycopy(dataBuffer, 0, this.dataBuffer, 0, dataBuffer.length);
+            System.arraycopy(chSnr, 0, this.chSnr, 0, chSnr.length);
+            System.arraycopy(chEnrgDb, 0, this.chEnrgDb, 0, chEnrgDb.length);
         };
     }
 }

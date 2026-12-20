@@ -396,13 +396,11 @@ public final class EncoderSession {
         for (var i = 0; i < engines.length; i++) {
             engines[i] = this.engines[i] == null ? () -> { } : this.engines[i].undo();
         }
-        var pending = this.pending == null ? null : new float[this.pending.length][][];
-        if (pending != null) {
-            for (var i = 0; i < pending.length; i++) {
-                pending[i] = new float[this.pending[i].length][];
-                for (var j = 0; j < pending[i].length; j++) {
-                    pending[i][j] = this.pending[i][j].clone();
-                }
+        var pending = new float[this.pending.length][][];
+        for (var i = 0; i < pending.length; i++) {
+            pending[i] = new float[this.pending[i].length][];
+            for (var j = 0; j < pending[i].length; j++) {
+                pending[i][j] = this.pending[i][j].clone();
             }
         }
         var input = this.input == null ? null : new float[this.input.length][];
@@ -411,7 +409,7 @@ public final class EncoderSession {
                 input[i] = this.input[i].clone();
             }
         }
-        var measured = this.measured == null ? null : this.measured.clone();
+        var measured = this.measured.clone();
         var dynamicRange = this.dynamicRange == null ? null : this.dynamicRange.undo();
         var buffered = this.buffered;
         var received = this.received;
@@ -423,11 +421,9 @@ public final class EncoderSession {
             for (var undo : engines) {
                 undo.run();
             }
-            if (pending != null) {
-                for (var i = 0; i < pending.length; i++) {
-                    for (var j = 0; j < pending[i].length; j++) {
-                        System.arraycopy(pending[i][j], 0, this.pending[i][j], 0, pending[i][j].length);
-                    }
+            for (var i = 0; i < pending.length; i++) {
+                for (var j = 0; j < pending[i].length; j++) {
+                    System.arraycopy(pending[i][j], 0, this.pending[i][j], 0, pending[i][j].length);
                 }
             }
             if (input != null) {
@@ -435,9 +431,7 @@ public final class EncoderSession {
                     System.arraycopy(input[i], 0, this.input[i], 0, input[i].length);
                 }
             }
-            if (measured != null) {
-                System.arraycopy(measured, 0, this.measured, 0, measured.length);
-            }
+            System.arraycopy(measured, 0, this.measured, 0, measured.length);
             if (dynamicRange != null) {
                 dynamicRange.run();
             }

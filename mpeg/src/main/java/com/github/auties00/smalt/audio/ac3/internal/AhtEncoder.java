@@ -205,11 +205,9 @@ final class AhtEncoder {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var vector = this.vector == null ? null : this.vector.clone();
+        var vector = this.vector.clone();
         return () -> {
-            if (vector != null) {
-                System.arraycopy(vector, 0, this.vector, 0, vector.length);
-            }
+            System.arraycopy(vector, 0, this.vector, 0, vector.length);
         };
     }
 }

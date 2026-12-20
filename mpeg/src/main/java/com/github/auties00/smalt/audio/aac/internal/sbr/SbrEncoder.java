@@ -642,13 +642,13 @@ public final class SbrEncoder {
         for (var i = 0; i < columns.length; i++) {
             columns[i] = this.columns[i] == null ? () -> { } : this.columns[i].undo();
         }
-        var analyzedInput = this.analyzedInput == null ? null : this.analyzedInput.clone();
+        var analyzedInput = this.analyzedInput.clone();
         var coreColumns = new Runnable[this.coreColumns.length];
         for (var i = 0; i < coreColumns.length; i++) {
             coreColumns[i] = this.coreColumns[i] == null ? () -> { } : this.coreColumns[i].undo();
         }
-        var corePlane = this.corePlane == null ? null : this.corePlane.clone();
-        var coreCrossover = this.coreCrossover == null ? null : this.coreCrossover.clone();
+        var corePlane = this.corePlane.clone();
+        var coreCrossover = this.coreCrossover.clone();
         var synthesis = new Runnable[this.synthesis.length];
         for (var i = 0; i < synthesis.length; i++) {
             synthesis[i] = this.synthesis[i] == null ? () -> { } : this.synthesis[i].undo();
@@ -658,22 +658,18 @@ public final class SbrEncoder {
             elements[i] = this.elements[i] == null ? () -> { } : this.elements[i].undo();
         }
         var parametricStereo = this.parametricStereo == null ? null : this.parametricStereo.undo();
-        var pending = this.pending == null ? null : new float[this.pending.length][];
-        if (pending != null) {
-            for (var i = 0; i < pending.length; i++) {
-                pending[i] = this.pending[i].clone();
-            }
+        var pending = new float[this.pending.length][];
+        for (var i = 0; i < pending.length; i++) {
+            pending[i] = this.pending[i].clone();
         }
         var filled = this.filled;
         var analyzed = this.analyzed;
-        var corePlanes = this.corePlanes == null ? null : new float[this.corePlanes.length][];
-        if (corePlanes != null) {
-            for (var i = 0; i < corePlanes.length; i++) {
-                corePlanes[i] = this.corePlanes[i].clone();
-            }
+        var corePlanes = new float[this.corePlanes.length][];
+        for (var i = 0; i < corePlanes.length; i++) {
+            corePlanes[i] = this.corePlanes[i].clone();
         }
-        var frameRe = this.frameRe == null ? null : this.frameRe.clone();
-        var frameIm = this.frameIm == null ? null : this.frameIm.clone();
+        var frameRe = this.frameRe.clone();
+        var frameIm = this.frameIm.clone();
         return () -> {
             if (engine != null) {
                 engine.run();
@@ -684,18 +680,12 @@ public final class SbrEncoder {
             for (var undo : columns) {
                 undo.run();
             }
-            if (analyzedInput != null) {
-                System.arraycopy(analyzedInput, 0, this.analyzedInput, 0, analyzedInput.length);
-            }
+            System.arraycopy(analyzedInput, 0, this.analyzedInput, 0, analyzedInput.length);
             for (var undo : coreColumns) {
                 undo.run();
             }
-            if (corePlane != null) {
-                System.arraycopy(corePlane, 0, this.corePlane, 0, corePlane.length);
-            }
-            if (coreCrossover != null) {
-                System.arraycopy(coreCrossover, 0, this.coreCrossover, 0, coreCrossover.length);
-            }
+            System.arraycopy(corePlane, 0, this.corePlane, 0, corePlane.length);
+            System.arraycopy(coreCrossover, 0, this.coreCrossover, 0, coreCrossover.length);
             for (var undo : synthesis) {
                 undo.run();
             }
@@ -705,24 +695,16 @@ public final class SbrEncoder {
             if (parametricStereo != null) {
                 parametricStereo.run();
             }
-            if (pending != null) {
-                for (var i = 0; i < pending.length; i++) {
-                    System.arraycopy(pending[i], 0, this.pending[i], 0, pending[i].length);
-                }
+            for (var i = 0; i < pending.length; i++) {
+                System.arraycopy(pending[i], 0, this.pending[i], 0, pending[i].length);
             }
             this.filled = filled;
             this.analyzed = analyzed;
-            if (corePlanes != null) {
-                for (var i = 0; i < corePlanes.length; i++) {
-                    System.arraycopy(corePlanes[i], 0, this.corePlanes[i], 0, corePlanes[i].length);
-                }
+            for (var i = 0; i < corePlanes.length; i++) {
+                System.arraycopy(corePlanes[i], 0, this.corePlanes[i], 0, corePlanes[i].length);
             }
-            if (frameRe != null) {
-                System.arraycopy(frameRe, 0, this.frameRe, 0, frameRe.length);
-            }
-            if (frameIm != null) {
-                System.arraycopy(frameIm, 0, this.frameIm, 0, frameIm.length);
-            }
+            System.arraycopy(frameRe, 0, this.frameRe, 0, frameRe.length);
+            System.arraycopy(frameIm, 0, this.frameIm, 0, frameIm.length);
         };
     }
 }

@@ -113,12 +113,10 @@ final class ToneStability {
      */
     public Runnable undo() {
         var count = this.count;
-        var gp = this.gp == null ? null : this.gp.clone();
+        var gp = this.gp.clone();
         return () -> {
             this.count = count;
-            if (gp != null) {
-                System.arraycopy(gp, 0, this.gp, 0, gp.length);
-            }
+            System.arraycopy(gp, 0, this.gp, 0, gp.length);
         };
     }
 }

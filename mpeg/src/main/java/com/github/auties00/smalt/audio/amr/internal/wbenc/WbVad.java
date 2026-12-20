@@ -746,12 +746,12 @@ final class WbVad {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var bckrEst = this.bckrEst == null ? null : this.bckrEst.clone();
-        var aveLevel = this.aveLevel == null ? null : this.aveLevel.clone();
-        var oldLevel = this.oldLevel == null ? null : this.oldLevel.clone();
-        var subLevel = this.subLevel == null ? null : this.subLevel.clone();
-        var aData5 = this.aData5 == null ? null : this.aData5.clone();
-        var aData3 = this.aData3 == null ? null : this.aData3.clone();
+        var bckrEst = this.bckrEst.clone();
+        var aveLevel = this.aveLevel.clone();
+        var oldLevel = this.oldLevel.clone();
+        var subLevel = this.subLevel.clone();
+        var aData5 = this.aData5.clone();
+        var aData3 = this.aData3.clone();
         var burstCount = this.burstCount;
         var hangCount = this.hangCount;
         var statCount = this.statCount;
@@ -762,27 +762,15 @@ final class WbVad {
         var spMaxCnt = this.spMaxCnt;
         var speechLevel = this.speechLevel;
         var prevPowSum = this.prevPowSum;
-        var level = this.level == null ? null : this.level.clone();
-        var bankBuffer = this.bankBuffer == null ? null : this.bankBuffer.clone();
+        var level = this.level.clone();
+        var bankBuffer = this.bankBuffer.clone();
         return () -> {
-            if (bckrEst != null) {
-                System.arraycopy(bckrEst, 0, this.bckrEst, 0, bckrEst.length);
-            }
-            if (aveLevel != null) {
-                System.arraycopy(aveLevel, 0, this.aveLevel, 0, aveLevel.length);
-            }
-            if (oldLevel != null) {
-                System.arraycopy(oldLevel, 0, this.oldLevel, 0, oldLevel.length);
-            }
-            if (subLevel != null) {
-                System.arraycopy(subLevel, 0, this.subLevel, 0, subLevel.length);
-            }
-            if (aData5 != null) {
-                System.arraycopy(aData5, 0, this.aData5, 0, aData5.length);
-            }
-            if (aData3 != null) {
-                System.arraycopy(aData3, 0, this.aData3, 0, aData3.length);
-            }
+            System.arraycopy(bckrEst, 0, this.bckrEst, 0, bckrEst.length);
+            System.arraycopy(aveLevel, 0, this.aveLevel, 0, aveLevel.length);
+            System.arraycopy(oldLevel, 0, this.oldLevel, 0, oldLevel.length);
+            System.arraycopy(subLevel, 0, this.subLevel, 0, subLevel.length);
+            System.arraycopy(aData5, 0, this.aData5, 0, aData5.length);
+            System.arraycopy(aData3, 0, this.aData3, 0, aData3.length);
             this.burstCount = burstCount;
             this.hangCount = hangCount;
             this.statCount = statCount;
@@ -793,12 +781,8 @@ final class WbVad {
             this.spMaxCnt = spMaxCnt;
             this.speechLevel = speechLevel;
             this.prevPowSum = prevPowSum;
-            if (level != null) {
-                System.arraycopy(level, 0, this.level, 0, level.length);
-            }
-            if (bankBuffer != null) {
-                System.arraycopy(bankBuffer, 0, this.bankBuffer, 0, bankBuffer.length);
-            }
+            System.arraycopy(level, 0, this.level, 0, level.length);
+            System.arraycopy(bankBuffer, 0, this.bankBuffer, 0, bankBuffer.length);
         };
     }
 }

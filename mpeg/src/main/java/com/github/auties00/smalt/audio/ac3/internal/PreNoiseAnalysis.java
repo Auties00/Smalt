@@ -422,64 +422,42 @@ final class PreNoiseAnalysis {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var input = this.input == null ? null : new float[this.input.length][];
-        if (input != null) {
-            for (var i = 0; i < input.length; i++) {
-                input[i] = this.input[i].clone();
-            }
+        var input = new float[this.input.length][];
+        for (var i = 0; i < input.length; i++) {
+            input[i] = this.input[i].clone();
         }
-        var error = this.error == null ? null : new float[this.error.length][];
-        if (error != null) {
-            for (var i = 0; i < error.length; i++) {
-                error[i] = this.error[i].clone();
-            }
+        var error = new float[this.error.length][];
+        for (var i = 0; i < error.length; i++) {
+            error[i] = this.error[i].clone();
         }
-        var tail = this.tail == null ? null : new float[this.tail.length][];
-        if (tail != null) {
-            for (var i = 0; i < tail.length; i++) {
-                tail[i] = this.tail[i].clone();
-            }
+        var tail = new float[this.tail.length][];
+        for (var i = 0; i < tail.length; i++) {
+            tail[i] = this.tail[i].clone();
         }
-        var filtered = this.filtered == null ? null : this.filtered.clone();
-        var windowed = this.windowed == null ? null : this.windowed.clone();
+        var filtered = this.filtered.clone();
+        var windowed = this.windowed.clone();
         var held = this.held;
         var origin = this.origin;
-        var lastTransient = this.lastTransient == null ? null : this.lastTransient.clone();
-        var location = this.location == null ? null : this.location.clone();
-        var length = this.length == null ? null : this.length.clone();
+        var lastTransient = this.lastTransient.clone();
+        var location = this.location.clone();
+        var length = this.length.clone();
         return () -> {
-            if (input != null) {
-                for (var i = 0; i < input.length; i++) {
-                    System.arraycopy(input[i], 0, this.input[i], 0, input[i].length);
-                }
+            for (var i = 0; i < input.length; i++) {
+                System.arraycopy(input[i], 0, this.input[i], 0, input[i].length);
             }
-            if (error != null) {
-                for (var i = 0; i < error.length; i++) {
-                    System.arraycopy(error[i], 0, this.error[i], 0, error[i].length);
-                }
+            for (var i = 0; i < error.length; i++) {
+                System.arraycopy(error[i], 0, this.error[i], 0, error[i].length);
             }
-            if (tail != null) {
-                for (var i = 0; i < tail.length; i++) {
-                    System.arraycopy(tail[i], 0, this.tail[i], 0, tail[i].length);
-                }
+            for (var i = 0; i < tail.length; i++) {
+                System.arraycopy(tail[i], 0, this.tail[i], 0, tail[i].length);
             }
-            if (filtered != null) {
-                System.arraycopy(filtered, 0, this.filtered, 0, filtered.length);
-            }
-            if (windowed != null) {
-                System.arraycopy(windowed, 0, this.windowed, 0, windowed.length);
-            }
+            System.arraycopy(filtered, 0, this.filtered, 0, filtered.length);
+            System.arraycopy(windowed, 0, this.windowed, 0, windowed.length);
             this.held = held;
             this.origin = origin;
-            if (lastTransient != null) {
-                System.arraycopy(lastTransient, 0, this.lastTransient, 0, lastTransient.length);
-            }
-            if (location != null) {
-                System.arraycopy(location, 0, this.location, 0, location.length);
-            }
-            if (length != null) {
-                System.arraycopy(length, 0, this.length, 0, length.length);
-            }
+            System.arraycopy(lastTransient, 0, this.lastTransient, 0, lastTransient.length);
+            System.arraycopy(location, 0, this.location, 0, location.length);
+            System.arraycopy(length, 0, this.length, 0, length.length);
         };
     }
 }

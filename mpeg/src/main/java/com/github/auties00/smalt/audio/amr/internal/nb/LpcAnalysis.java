@@ -289,43 +289,25 @@ final class LpcAnalysis {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var oldA = this.oldA == null ? null : this.oldA.clone();
-        var y = this.y == null ? null : this.y.clone();
-        var rHigh = this.rHigh == null ? null : this.rHigh.clone();
-        var rLow = this.rLow == null ? null : this.rLow.clone();
-        var rc = this.rc == null ? null : this.rc.clone();
-        var ah = this.ah == null ? null : this.ah.clone();
-        var al = this.al == null ? null : this.al.clone();
-        var anh = this.anh == null ? null : this.anh.clone();
-        var anl = this.anl == null ? null : this.anl.clone();
+        var oldA = this.oldA.clone();
+        var y = this.y.clone();
+        var rHigh = this.rHigh.clone();
+        var rLow = this.rLow.clone();
+        var rc = this.rc.clone();
+        var ah = this.ah.clone();
+        var al = this.al.clone();
+        var anh = this.anh.clone();
+        var anl = this.anl.clone();
         return () -> {
-            if (oldA != null) {
-                System.arraycopy(oldA, 0, this.oldA, 0, oldA.length);
-            }
-            if (y != null) {
-                System.arraycopy(y, 0, this.y, 0, y.length);
-            }
-            if (rHigh != null) {
-                System.arraycopy(rHigh, 0, this.rHigh, 0, rHigh.length);
-            }
-            if (rLow != null) {
-                System.arraycopy(rLow, 0, this.rLow, 0, rLow.length);
-            }
-            if (rc != null) {
-                System.arraycopy(rc, 0, this.rc, 0, rc.length);
-            }
-            if (ah != null) {
-                System.arraycopy(ah, 0, this.ah, 0, ah.length);
-            }
-            if (al != null) {
-                System.arraycopy(al, 0, this.al, 0, al.length);
-            }
-            if (anh != null) {
-                System.arraycopy(anh, 0, this.anh, 0, anh.length);
-            }
-            if (anl != null) {
-                System.arraycopy(anl, 0, this.anl, 0, anl.length);
-            }
+            System.arraycopy(oldA, 0, this.oldA, 0, oldA.length);
+            System.arraycopy(y, 0, this.y, 0, y.length);
+            System.arraycopy(rHigh, 0, this.rHigh, 0, rHigh.length);
+            System.arraycopy(rLow, 0, this.rLow, 0, rLow.length);
+            System.arraycopy(rc, 0, this.rc, 0, rc.length);
+            System.arraycopy(ah, 0, this.ah, 0, ah.length);
+            System.arraycopy(al, 0, this.al, 0, al.length);
+            System.arraycopy(anh, 0, this.anh, 0, anh.length);
+            System.arraycopy(anl, 0, this.anl, 0, anl.length);
         };
     }
 }

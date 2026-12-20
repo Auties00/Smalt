@@ -208,14 +208,12 @@ public final class DynamicRangeAnalysis {
     public Runnable undo() {
         var gain = this.gain;
         var started = this.started;
-        var words = this.words == null ? null : this.words.clone();
+        var words = this.words.clone();
         var compression = this.compression;
         return () -> {
             this.gain = gain;
             this.started = started;
-            if (words != null) {
-                System.arraycopy(words, 0, this.words, 0, words.length);
-            }
+            System.arraycopy(words, 0, this.words, 0, words.length);
             this.compression = compression;
         };
     }

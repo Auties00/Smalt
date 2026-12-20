@@ -1645,221 +1645,145 @@ final class SbrEncoderElement {
          * @return puts the object back to this time; it may be run more than once
          */
         public Runnable undo() {
-            var slots = this.slots == null ? null : this.slots.clone();
-            var bandEnergy = this.bandEnergy == null ? null : this.bandEnergy.clone();
-            var thresholds = this.thresholds == null ? null : this.thresholds.clone();
-            var detection = this.detection == null ? null : this.detection.clone();
+            var slots = this.slots.clone();
+            var bandEnergy = this.bandEnergy.clone();
+            var thresholds = this.thresholds.clone();
+            var detection = this.detection.clone();
             var attack = this.attack;
             var split = this.split;
             var start = this.start;
             var previousLowEnergy = this.previousLowEnergy;
-            var bandScratch = this.bandScratch == null ? null : this.bandScratch.clone();
-            var bandScratch2 = this.bandScratch2 == null ? null : this.bandScratch2.clone();
+            var bandScratch = this.bandScratch.clone();
+            var bandScratch2 = this.bandScratch2.clone();
             var frameAmp = this.frameAmp;
-            var quota = this.quota == null ? null : new double[this.quota.length][];
-            if (quota != null) {
-                for (var i = 0; i < quota.length; i++) {
-                    quota[i] = this.quota[i].clone();
-                }
+            var quota = new double[this.quota.length][];
+            for (var i = 0; i < quota.length; i++) {
+                quota[i] = this.quota[i].clone();
             }
-            var estimateEnergy = this.estimateEnergy == null ? null : this.estimateEnergy.clone();
-            var originalTonality = this.originalTonality == null ? null : new double[this.originalTonality.length][];
-            if (originalTonality != null) {
-                for (var i = 0; i < originalTonality.length; i++) {
-                    originalTonality[i] = this.originalTonality[i].clone();
-                }
+            var estimateEnergy = this.estimateEnergy.clone();
+            var originalTonality = new double[this.originalTonality.length][];
+            for (var i = 0; i < originalTonality.length; i++) {
+                originalTonality[i] = this.originalTonality[i].clone();
             }
-            var patchedTonality = this.patchedTonality == null ? null : new double[this.patchedTonality.length][];
-            if (patchedTonality != null) {
-                for (var i = 0; i < patchedTonality.length; i++) {
-                    patchedTonality[i] = this.patchedTonality[i].clone();
-                }
+            var patchedTonality = new double[this.patchedTonality.length][];
+            for (var i = 0; i < patchedTonality.length; i++) {
+                patchedTonality[i] = this.patchedTonality[i].clone();
             }
-            var previousPatchedRegion = this.previousPatchedRegion == null ? null : this.previousPatchedRegion.clone();
-            var previousOriginalRegion = this.previousOriginalRegion == null ? null : this.previousOriginalRegion.clone();
-            var inverseFiltering = this.inverseFiltering == null ? null : this.inverseFiltering.clone();
-            var previousInverseFiltering = this.previousInverseFiltering == null ? null : this.previousInverseFiltering.clone();
-            var noiseRatio = this.noiseRatio == null ? null : new double[this.noiseRatio.length][];
-            if (noiseRatio != null) {
-                for (var i = 0; i < noiseRatio.length; i++) {
-                    noiseRatio[i] = this.noiseRatio[i].clone();
-                }
+            var previousPatchedRegion = this.previousPatchedRegion.clone();
+            var previousOriginalRegion = this.previousOriginalRegion.clone();
+            var inverseFiltering = this.inverseFiltering.clone();
+            var previousInverseFiltering = this.previousInverseFiltering.clone();
+            var noiseRatio = new double[this.noiseRatio.length][];
+            for (var i = 0; i < noiseRatio.length; i++) {
+                noiseRatio[i] = this.noiseRatio[i].clone();
             }
-            var noiseLevel = this.noiseLevel == null ? null : new double[this.noiseLevel.length][];
-            if (noiseLevel != null) {
-                for (var i = 0; i < noiseLevel.length; i++) {
-                    noiseLevel[i] = this.noiseLevel[i].clone();
-                }
+            var noiseLevel = new double[this.noiseLevel.length][];
+            for (var i = 0; i < noiseLevel.length; i++) {
+                noiseLevel[i] = this.noiseLevel[i].clone();
             }
-            var noiseHistory = this.noiseHistory == null ? null : new double[this.noiseHistory.length][];
-            if (noiseHistory != null) {
-                for (var i = 0; i < noiseHistory.length; i++) {
-                    noiseHistory[i] = this.noiseHistory[i].clone();
-                }
+            var noiseHistory = new double[this.noiseHistory.length][];
+            for (var i = 0; i < noiseHistory.length; i++) {
+                noiseHistory[i] = this.noiseHistory[i].clone();
             }
-            var noise = this.noise == null ? null : new int[this.noise.length][];
-            if (noise != null) {
-                for (var i = 0; i < noise.length; i++) {
-                    noise[i] = this.noise[i].clone();
-                }
+            var noise = new int[this.noise.length][];
+            for (var i = 0; i < noise.length; i++) {
+                noise[i] = this.noise[i].clone();
             }
             var harmonics = this.harmonics;
-            var harmonic = this.harmonic == null ? null : this.harmonic.clone();
-            var previousHarmonic = this.previousHarmonic == null ? null : this.previousHarmonic.clone();
-            var harmonicPeak = this.harmonicPeak == null ? null : this.harmonicPeak.clone();
+            var harmonic = this.harmonic.clone();
+            var previousHarmonic = this.previousHarmonic.clone();
+            var harmonicPeak = this.harmonicPeak.clone();
             var energy = this.energy == null ? null : new double[this.energy.length][];
             if (energy != null) {
                 for (var i = 0; i < energy.length; i++) {
                     energy[i] = this.energy[i].clone();
                 }
             }
-            var envelope = this.envelope == null ? null : new int[this.envelope.length][];
-            if (envelope != null) {
-                for (var i = 0; i < envelope.length; i++) {
-                    envelope[i] = this.envelope[i].clone();
-                }
+            var envelope = new int[this.envelope.length][];
+            for (var i = 0; i < envelope.length; i++) {
+                envelope[i] = this.envelope[i].clone();
             }
-            var codedEnvelope = this.codedEnvelope == null ? null : new int[this.codedEnvelope.length][];
-            if (codedEnvelope != null) {
-                for (var i = 0; i < codedEnvelope.length; i++) {
-                    codedEnvelope[i] = this.codedEnvelope[i].clone();
-                }
+            var codedEnvelope = new int[this.codedEnvelope.length][];
+            for (var i = 0; i < codedEnvelope.length; i++) {
+                codedEnvelope[i] = this.codedEnvelope[i].clone();
             }
-            var codedNoise = this.codedNoise == null ? null : new int[this.codedNoise.length][];
-            if (codedNoise != null) {
-                for (var i = 0; i < codedNoise.length; i++) {
-                    codedNoise[i] = this.codedNoise[i].clone();
-                }
+            var codedNoise = new int[this.codedNoise.length][];
+            for (var i = 0; i < codedNoise.length; i++) {
+                codedNoise[i] = this.codedNoise[i].clone();
             }
-            var envelopeTime = this.envelopeTime == null ? null : this.envelopeTime.clone();
-            var noiseTime = this.noiseTime == null ? null : this.noiseTime.clone();
-            var previousEnvelope = this.previousEnvelope == null ? null : this.previousEnvelope.clone();
+            var envelopeTime = this.envelopeTime.clone();
+            var noiseTime = this.noiseTime.clone();
+            var previousEnvelope = this.previousEnvelope.clone();
             var previousResolution = this.previousResolution;
             var previousAmp = this.previousAmp;
-            var previousNoise = this.previousNoise == null ? null : this.previousNoise.clone();
+            var previousNoise = this.previousNoise.clone();
             var previousValid = this.previousValid;
             var columns = this.columns;
             var base = this.base;
             var grid = new SbrGrid();
             grid.copy(this.grid);
             return () -> {
-                if (slots != null) {
-                    System.arraycopy(slots, 0, this.slots, 0, slots.length);
-                }
-                if (bandEnergy != null) {
-                    System.arraycopy(bandEnergy, 0, this.bandEnergy, 0, bandEnergy.length);
-                }
-                if (thresholds != null) {
-                    System.arraycopy(thresholds, 0, this.thresholds, 0, thresholds.length);
-                }
-                if (detection != null) {
-                    System.arraycopy(detection, 0, this.detection, 0, detection.length);
-                }
+                System.arraycopy(slots, 0, this.slots, 0, slots.length);
+                System.arraycopy(bandEnergy, 0, this.bandEnergy, 0, bandEnergy.length);
+                System.arraycopy(thresholds, 0, this.thresholds, 0, thresholds.length);
+                System.arraycopy(detection, 0, this.detection, 0, detection.length);
                 this.attack = attack;
                 this.split = split;
                 this.start = start;
                 this.previousLowEnergy = previousLowEnergy;
-                if (bandScratch != null) {
-                    System.arraycopy(bandScratch, 0, this.bandScratch, 0, bandScratch.length);
-                }
-                if (bandScratch2 != null) {
-                    System.arraycopy(bandScratch2, 0, this.bandScratch2, 0, bandScratch2.length);
-                }
+                System.arraycopy(bandScratch, 0, this.bandScratch, 0, bandScratch.length);
+                System.arraycopy(bandScratch2, 0, this.bandScratch2, 0, bandScratch2.length);
                 this.frameAmp = frameAmp;
-                if (quota != null) {
-                    for (var i = 0; i < quota.length; i++) {
-                        System.arraycopy(quota[i], 0, this.quota[i], 0, quota[i].length);
-                    }
+                for (var i = 0; i < quota.length; i++) {
+                    System.arraycopy(quota[i], 0, this.quota[i], 0, quota[i].length);
                 }
-                if (estimateEnergy != null) {
-                    System.arraycopy(estimateEnergy, 0, this.estimateEnergy, 0, estimateEnergy.length);
+                System.arraycopy(estimateEnergy, 0, this.estimateEnergy, 0, estimateEnergy.length);
+                for (var i = 0; i < originalTonality.length; i++) {
+                    System.arraycopy(originalTonality[i], 0, this.originalTonality[i], 0, originalTonality[i].length);
                 }
-                if (originalTonality != null) {
-                    for (var i = 0; i < originalTonality.length; i++) {
-                        System.arraycopy(originalTonality[i], 0, this.originalTonality[i], 0, originalTonality[i].length);
-                    }
+                for (var i = 0; i < patchedTonality.length; i++) {
+                    System.arraycopy(patchedTonality[i], 0, this.patchedTonality[i], 0, patchedTonality[i].length);
                 }
-                if (patchedTonality != null) {
-                    for (var i = 0; i < patchedTonality.length; i++) {
-                        System.arraycopy(patchedTonality[i], 0, this.patchedTonality[i], 0, patchedTonality[i].length);
-                    }
+                System.arraycopy(previousPatchedRegion, 0, this.previousPatchedRegion, 0, previousPatchedRegion.length);
+                System.arraycopy(previousOriginalRegion, 0, this.previousOriginalRegion, 0, previousOriginalRegion.length);
+                System.arraycopy(inverseFiltering, 0, this.inverseFiltering, 0, inverseFiltering.length);
+                System.arraycopy(previousInverseFiltering, 0, this.previousInverseFiltering, 0, previousInverseFiltering.length);
+                for (var i = 0; i < noiseRatio.length; i++) {
+                    System.arraycopy(noiseRatio[i], 0, this.noiseRatio[i], 0, noiseRatio[i].length);
                 }
-                if (previousPatchedRegion != null) {
-                    System.arraycopy(previousPatchedRegion, 0, this.previousPatchedRegion, 0, previousPatchedRegion.length);
+                for (var i = 0; i < noiseLevel.length; i++) {
+                    System.arraycopy(noiseLevel[i], 0, this.noiseLevel[i], 0, noiseLevel[i].length);
                 }
-                if (previousOriginalRegion != null) {
-                    System.arraycopy(previousOriginalRegion, 0, this.previousOriginalRegion, 0, previousOriginalRegion.length);
+                for (var i = 0; i < noiseHistory.length; i++) {
+                    System.arraycopy(noiseHistory[i], 0, this.noiseHistory[i], 0, noiseHistory[i].length);
                 }
-                if (inverseFiltering != null) {
-                    System.arraycopy(inverseFiltering, 0, this.inverseFiltering, 0, inverseFiltering.length);
-                }
-                if (previousInverseFiltering != null) {
-                    System.arraycopy(previousInverseFiltering, 0, this.previousInverseFiltering, 0, previousInverseFiltering.length);
-                }
-                if (noiseRatio != null) {
-                    for (var i = 0; i < noiseRatio.length; i++) {
-                        System.arraycopy(noiseRatio[i], 0, this.noiseRatio[i], 0, noiseRatio[i].length);
-                    }
-                }
-                if (noiseLevel != null) {
-                    for (var i = 0; i < noiseLevel.length; i++) {
-                        System.arraycopy(noiseLevel[i], 0, this.noiseLevel[i], 0, noiseLevel[i].length);
-                    }
-                }
-                if (noiseHistory != null) {
-                    for (var i = 0; i < noiseHistory.length; i++) {
-                        System.arraycopy(noiseHistory[i], 0, this.noiseHistory[i], 0, noiseHistory[i].length);
-                    }
-                }
-                if (noise != null) {
-                    for (var i = 0; i < noise.length; i++) {
-                        System.arraycopy(noise[i], 0, this.noise[i], 0, noise[i].length);
-                    }
+                for (var i = 0; i < noise.length; i++) {
+                    System.arraycopy(noise[i], 0, this.noise[i], 0, noise[i].length);
                 }
                 this.harmonics = harmonics;
-                if (harmonic != null) {
-                    System.arraycopy(harmonic, 0, this.harmonic, 0, harmonic.length);
-                }
-                if (previousHarmonic != null) {
-                    System.arraycopy(previousHarmonic, 0, this.previousHarmonic, 0, previousHarmonic.length);
-                }
-                if (harmonicPeak != null) {
-                    System.arraycopy(harmonicPeak, 0, this.harmonicPeak, 0, harmonicPeak.length);
-                }
+                System.arraycopy(harmonic, 0, this.harmonic, 0, harmonic.length);
+                System.arraycopy(previousHarmonic, 0, this.previousHarmonic, 0, previousHarmonic.length);
+                System.arraycopy(harmonicPeak, 0, this.harmonicPeak, 0, harmonicPeak.length);
                 if (energy != null) {
                     for (var i = 0; i < energy.length; i++) {
                         System.arraycopy(energy[i], 0, this.energy[i], 0, energy[i].length);
                     }
                 }
-                if (envelope != null) {
-                    for (var i = 0; i < envelope.length; i++) {
-                        System.arraycopy(envelope[i], 0, this.envelope[i], 0, envelope[i].length);
-                    }
+                for (var i = 0; i < envelope.length; i++) {
+                    System.arraycopy(envelope[i], 0, this.envelope[i], 0, envelope[i].length);
                 }
-                if (codedEnvelope != null) {
-                    for (var i = 0; i < codedEnvelope.length; i++) {
-                        System.arraycopy(codedEnvelope[i], 0, this.codedEnvelope[i], 0, codedEnvelope[i].length);
-                    }
+                for (var i = 0; i < codedEnvelope.length; i++) {
+                    System.arraycopy(codedEnvelope[i], 0, this.codedEnvelope[i], 0, codedEnvelope[i].length);
                 }
-                if (codedNoise != null) {
-                    for (var i = 0; i < codedNoise.length; i++) {
-                        System.arraycopy(codedNoise[i], 0, this.codedNoise[i], 0, codedNoise[i].length);
-                    }
+                for (var i = 0; i < codedNoise.length; i++) {
+                    System.arraycopy(codedNoise[i], 0, this.codedNoise[i], 0, codedNoise[i].length);
                 }
-                if (envelopeTime != null) {
-                    System.arraycopy(envelopeTime, 0, this.envelopeTime, 0, envelopeTime.length);
-                }
-                if (noiseTime != null) {
-                    System.arraycopy(noiseTime, 0, this.noiseTime, 0, noiseTime.length);
-                }
-                if (previousEnvelope != null) {
-                    System.arraycopy(previousEnvelope, 0, this.previousEnvelope, 0, previousEnvelope.length);
-                }
+                System.arraycopy(envelopeTime, 0, this.envelopeTime, 0, envelopeTime.length);
+                System.arraycopy(noiseTime, 0, this.noiseTime, 0, noiseTime.length);
+                System.arraycopy(previousEnvelope, 0, this.previousEnvelope, 0, previousEnvelope.length);
                 this.previousResolution = previousResolution;
                 this.previousAmp = previousAmp;
-                if (previousNoise != null) {
-                    System.arraycopy(previousNoise, 0, this.previousNoise, 0, previousNoise.length);
-                }
+                System.arraycopy(previousNoise, 0, this.previousNoise, 0, previousNoise.length);
                 this.previousValid = previousValid;
                 this.columns = columns;
                 this.base = base;
@@ -1874,8 +1798,8 @@ final class SbrEncoderElement {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var sourceBand = this.sourceBand == null ? null : this.sourceBand.clone();
-        var noiseTable = this.noiseTable == null ? null : this.noiseTable.clone();
+        var sourceBand = this.sourceBand.clone();
+        var noiseTable = this.noiseTable.clone();
         var channels = new Runnable[this.channels.length];
         for (var i = 0; i < channels.length; i++) {
             channels[i] = this.channels[i] == null ? () -> { } : this.channels[i].undo();
@@ -1884,37 +1808,25 @@ final class SbrEncoderElement {
         var frames = this.frames;
         var parametricStereoBits = this.parametricStereoBits;
         var payloadLimit = this.payloadLimit;
-        var coupledLevel = this.coupledLevel == null ? null : new int[this.coupledLevel.length][];
-        if (coupledLevel != null) {
-            for (var i = 0; i < coupledLevel.length; i++) {
-                coupledLevel[i] = this.coupledLevel[i].clone();
-            }
+        var coupledLevel = new int[this.coupledLevel.length][];
+        for (var i = 0; i < coupledLevel.length; i++) {
+            coupledLevel[i] = this.coupledLevel[i].clone();
         }
-        var coupledBalance = this.coupledBalance == null ? null : new int[this.coupledBalance.length][];
-        if (coupledBalance != null) {
-            for (var i = 0; i < coupledBalance.length; i++) {
-                coupledBalance[i] = this.coupledBalance[i].clone();
-            }
+        var coupledBalance = new int[this.coupledBalance.length][];
+        for (var i = 0; i < coupledBalance.length; i++) {
+            coupledBalance[i] = this.coupledBalance[i].clone();
         }
-        var coupledNoiseLevel = this.coupledNoiseLevel == null ? null : new int[this.coupledNoiseLevel.length][];
-        if (coupledNoiseLevel != null) {
-            for (var i = 0; i < coupledNoiseLevel.length; i++) {
-                coupledNoiseLevel[i] = this.coupledNoiseLevel[i].clone();
-            }
+        var coupledNoiseLevel = new int[this.coupledNoiseLevel.length][];
+        for (var i = 0; i < coupledNoiseLevel.length; i++) {
+            coupledNoiseLevel[i] = this.coupledNoiseLevel[i].clone();
         }
-        var coupledNoiseBalance = this.coupledNoiseBalance == null ? null : new int[this.coupledNoiseBalance.length][];
-        if (coupledNoiseBalance != null) {
-            for (var i = 0; i < coupledNoiseBalance.length; i++) {
-                coupledNoiseBalance[i] = this.coupledNoiseBalance[i].clone();
-            }
+        var coupledNoiseBalance = new int[this.coupledNoiseBalance.length][];
+        for (var i = 0; i < coupledNoiseBalance.length; i++) {
+            coupledNoiseBalance[i] = this.coupledNoiseBalance[i].clone();
         }
         return () -> {
-            if (sourceBand != null) {
-                System.arraycopy(sourceBand, 0, this.sourceBand, 0, sourceBand.length);
-            }
-            if (noiseTable != null) {
-                System.arraycopy(noiseTable, 0, this.noiseTable, 0, noiseTable.length);
-            }
+            System.arraycopy(sourceBand, 0, this.sourceBand, 0, sourceBand.length);
+            System.arraycopy(noiseTable, 0, this.noiseTable, 0, noiseTable.length);
             for (var undo : channels) {
                 undo.run();
             }
@@ -1922,25 +1834,17 @@ final class SbrEncoderElement {
             this.frames = frames;
             this.parametricStereoBits = parametricStereoBits;
             this.payloadLimit = payloadLimit;
-            if (coupledLevel != null) {
-                for (var i = 0; i < coupledLevel.length; i++) {
-                    System.arraycopy(coupledLevel[i], 0, this.coupledLevel[i], 0, coupledLevel[i].length);
-                }
+            for (var i = 0; i < coupledLevel.length; i++) {
+                System.arraycopy(coupledLevel[i], 0, this.coupledLevel[i], 0, coupledLevel[i].length);
             }
-            if (coupledBalance != null) {
-                for (var i = 0; i < coupledBalance.length; i++) {
-                    System.arraycopy(coupledBalance[i], 0, this.coupledBalance[i], 0, coupledBalance[i].length);
-                }
+            for (var i = 0; i < coupledBalance.length; i++) {
+                System.arraycopy(coupledBalance[i], 0, this.coupledBalance[i], 0, coupledBalance[i].length);
             }
-            if (coupledNoiseLevel != null) {
-                for (var i = 0; i < coupledNoiseLevel.length; i++) {
-                    System.arraycopy(coupledNoiseLevel[i], 0, this.coupledNoiseLevel[i], 0, coupledNoiseLevel[i].length);
-                }
+            for (var i = 0; i < coupledNoiseLevel.length; i++) {
+                System.arraycopy(coupledNoiseLevel[i], 0, this.coupledNoiseLevel[i], 0, coupledNoiseLevel[i].length);
             }
-            if (coupledNoiseBalance != null) {
-                for (var i = 0; i < coupledNoiseBalance.length; i++) {
-                    System.arraycopy(coupledNoiseBalance[i], 0, this.coupledNoiseBalance[i], 0, coupledNoiseBalance[i].length);
-                }
+            for (var i = 0; i < coupledNoiseBalance.length; i++) {
+                System.arraycopy(coupledNoiseBalance[i], 0, this.coupledNoiseBalance[i], 0, coupledNoiseBalance[i].length);
             }
         };
     }

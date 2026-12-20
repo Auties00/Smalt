@@ -483,21 +483,15 @@ public final class BitAllocation {
      * @return puts the object back to this time; it may be run more than once
      */
     public Runnable undo() {
-        var bandPsd = this.bandPsd == null ? null : this.bandPsd.clone();
-        var excite = this.excite == null ? null : this.excite.clone();
-        var mask = this.mask == null ? null : this.mask.clone();
+        var bandPsd = this.bandPsd.clone();
+        var excite = this.excite.clone();
+        var mask = this.mask.clone();
         var spreadStart = this.spreadStart;
         var spreadEnd = this.spreadEnd;
         return () -> {
-            if (bandPsd != null) {
-                System.arraycopy(bandPsd, 0, this.bandPsd, 0, bandPsd.length);
-            }
-            if (excite != null) {
-                System.arraycopy(excite, 0, this.excite, 0, excite.length);
-            }
-            if (mask != null) {
-                System.arraycopy(mask, 0, this.mask, 0, mask.length);
-            }
+            System.arraycopy(bandPsd, 0, this.bandPsd, 0, bandPsd.length);
+            System.arraycopy(excite, 0, this.excite, 0, excite.length);
+            System.arraycopy(mask, 0, this.mask, 0, mask.length);
             this.spreadStart = spreadStart;
             this.spreadEnd = spreadEnd;
         };
