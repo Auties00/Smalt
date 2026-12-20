@@ -17,9 +17,9 @@ import jdk.incubator.vector.VectorSpecies;
  * array between taps, so no vector is carried across a loop iteration; other distance shapes and
  * the samples left over at the end of a row go through the scalar kernel.
  *
- * @implNote The five-difference distance of each channel is computed in a method of its own and
- * passed through the scratch array, which keeps {@code rowPlus} within the virtual registers of C1
- * (JDK 28 bails out of compiling it in one piece).
+ * @implNote This implementation computes the five-difference distance of each channel in a method
+ * of its own and passes it through the scratch array, which keeps {@code rowPlus} within the
+ * virtual registers of C1 (JDK 28 bails out of compiling it in one piece).
  */
 final class VectorEpfKernel implements EpfKernel {
     /**
