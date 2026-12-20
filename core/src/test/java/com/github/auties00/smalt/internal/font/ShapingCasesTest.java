@@ -31,19 +31,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ShapingCasesTest {
     private static final Map<String, TrueTypeFont> FONTS = new HashMap<>();
 
-    /** Renames a script tag of a font's GSUB and GPOS script lists, as the reference script does. */
+    /** Renames a script tag of the GSUB and GPOS script lists, or of the one named, as the reference script does. */
     static byte[] patched(byte[] data, String patch) {
         if (patch.equals("-")) {
             return data;
         }
         var old = patch.substring(0, 4).getBytes(StandardCharsets.US_ASCII);
-        var renamed = patch.substring(5).getBytes(StandardCharsets.US_ASCII);
+        var renamed = patch.substring(5, 9).getBytes(StandardCharsets.US_ASCII);
+        var only = patch.length() > 10 ? patch.substring(10) : null;
         var copy = data.clone();
         var buffer = ByteBuffer.wrap(copy);
         for (var index = 0; index < (buffer.getShort(4) & 0xFFFF); index++) {
             var record = 12 + 16 * index;
             var tag = new String(copy, record, 4, StandardCharsets.US_ASCII);
-            if (!tag.equals("GSUB") && !tag.equals("GPOS")) {
+            if (only != null ? !tag.equals(only) : !tag.equals("GSUB") && !tag.equals("GPOS")) {
                 continue;
             }
             var table = buffer.getInt(record + 8);

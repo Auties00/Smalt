@@ -9,11 +9,12 @@ MIT-licensed HarfBuzz, 0.57.0) at the font's units per em, as font-references.py
 
     <font>  <patch>  <direction>  <script>  <text as hexadecimal code points>  <glyphs>
 
-where patch is "-" or "<old>><new>": the font is shaped after the script tag <old> of its GSUB and GPOS script lists
-is renamed <new>, so that, for example, a font with both the new (dev2) and the old (deva) Indic script tags is shaped
+where patch is "-" or "<old>><new>", optionally followed by ":<table>": the font is shaped after the script tag
+<old> of its GSUB and GPOS script lists (or of the one table named) is renamed <new>, so that, for example, a font
+with both the new (dev2) and the old (deva) Indic script tags, or one whose GSUB tag becomes the old one, is shaped
 by the old specification, one with only the new tag falls back to its default script, one whose new tag becomes
-dev3 goes to the Universal Shaping Engine, and a Myanmar font tagged mymr to the default shaper. The new name keeps the
-script records sorted by tag, as HarfBuzz's binary search needs. The glyphs are written as
+dev3 goes to the Universal Shaping Engine, and a Myanmar font tagged mymr to the default shaper. The new name keeps
+the script records sorted by tag, as HarfBuzz's binary search needs. The glyphs are written as
 font-references.py writes them. The runs are drawn by a seeded generator, so the output is deterministic.
 
 Usage: shaping-cases.py <directory of the hosted fonts> <output.tsv>
@@ -192,6 +193,10 @@ SETS = [
     ('noto-NotoSansJavanese-Regular.ttf', '-', 'ltr', 'Java', 'syllables', 0, 60, 3),
     ('noto-NotoSansDevanagari-Regular.ttf', 'dev2>dev3', 'ltr', 'Deva', 'syllables', 0, 100, 3),
     ('noto-NotoSansMyanmar-Regular.ttf', 'mym2>mymr', 'ltr', 'Mymr', 'syllables', 0, 40, 3),
+    ('noto-NotoSansKannada-Regular.ttf', 'knd2>knda:GSUB', 'ltr', 'Knda', 'syllables', 0, 100, 3),
+    ('noto-NotoSansBengali-Regular.ttf', 'bng2>beng:GSUB', 'ltr', 'Beng', 'syllables', 0, 60, 3),
+    ('noto-NotoSansTelugu-Regular.ttf', 'tel2>telu:GSUB', 'ltr', 'Telu', 'syllables', 0, 60, 3),
+    ('noto-NotoSansTamil-Regular.ttf', 'tml2>taml:GSUB', 'ltr', 'Taml', 'syllables', 0, 40, 3),
     ('dejavu-DejaVuSans.ttf', '-', 'rtl', 'Syrc', [0x710, 0x712, 0x715, 0x716, 0x72A, 0x72F, 0x730, 0x711, 0x308,
                                                    0x200D], -1, 30, 5),
     ('smalt-shaping.ttf', '-', 'ltr', 'Latn', 0x20, 0x36F, 200, 8),
@@ -207,21 +212,29 @@ SETS = [
 # - HarfBuzz attaches the Lao niggahita after a tone mark and the vowel sign i to the base, Smalt to the vowel sign;
 # - Smalt hides the shorthand format controls U+1BCA0 to U+1BCA3, which Unicode makes default ignorable and
 #   HarfBuzz does not.
-DIVERGENCES = {('smalt-shaping.ttf', (0x627, 0x650, 0x628, 0x628, 0x650)),
-               ('smalt-shaping.ttf', (0x627, 0x650, 0x628, 0x628, 0x650, 0x64E, 0x20)),
-               ('smalt-shaping.ttf', (0x627, 0x640, 0x628, 0x628, 0x64E)),
-               ('smalt-render-regular.ttf', (0x56, 0x31B, 0x41)),
+DIVERGENCES = {('smalt-render-regular.ttf', (0x56, 0x31B, 0x41)),
                ('noto-NotoSansLao-Regular.ttf', (0xEC8, 0xEB4, 0xECD, 0x200C, 0xEB8))}
+
+
+def cursive_mark(text):
+    """Whether a run of the synthetic shaping font has two joined behs followed by a mark, which the final beh may
+    take after its cursive attachment moved it (the first divergence above)."""
+    for index in range(len(text) - 2):
+        if text[index] == 0x628 and text[index + 1] == 0x628:
+            return any(0x64B <= code <= 0x652 for code in text[index + 2:])
+    return False
 
 
 def patched(data, patch):
     if patch == '-':
         return data
+    patch, _, only = patch.partition(':')
     old, new = patch.split('>')
+    tables = (only.encode('ascii'),) if only else (b'GSUB', b'GPOS')
     data = bytearray(data)
     for index in range(struct.unpack('>H', data[4:6])[0]):
         record = 12 + 16 * index
-        if bytes(data[record:record + 4]) in (b'GSUB', b'GPOS'):
+        if bytes(data[record:record + 4]) in tables:
             table = struct.unpack('>I', data[record + 8:record + 12])[0]
             scripts = table + struct.unpack('>H', data[table + 4:table + 6])[0]
             for entry in range(struct.unpack('>H', data[scripts:scripts + 2])[0]):
@@ -264,7 +277,8 @@ def main():
                             text.append(generator.choice(JOINERS))
                         else:
                             text.append(generator.choice(mapped))
-                if (name, tuple(text)) in DIVERGENCES or any(0x1BCA0 <= code <= 0x1BCA3 for code in text):
+                if (name, tuple(text)) in DIVERGENCES or any(0x1BCA0 <= code <= 0x1BCA3 for code in text) \
+                        or name == 'smalt-shaping.ttf' and script == 'Arab' and cursive_mark(text):
                     continue
                 buffer = hb.Buffer()
                 buffer.add_codepoints(text)
