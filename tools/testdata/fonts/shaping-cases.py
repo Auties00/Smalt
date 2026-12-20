@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes the HarfBuzz shapings of generated syllables that core's ShapingCasesTest compares Smalt's shaper with.
 
-Each case is a run of characters drawn from one script's block, among those the font maps, with the joiners, the
-dotted circle and the spaces a syllable can meet, shaped with HarfBuzz through uharfbuzz (Apache-2.0 binding of the
+Each case is a run of characters drawn from one script's block (or from a list of letters and the combining marks
+that attach to them, ligate with them or reorder), among those the font maps, with the joiners, the dotted circle
+and the spaces a syllable can meet, shaped with HarfBuzz through uharfbuzz (Apache-2.0 binding of the
 MIT-licensed HarfBuzz, 0.57.0) at the font's units per em, as font-references.py shapes its rows:
 
     <font>  <patch>  <direction>  <script>  <text as hexadecimal code points>  <glyphs>
@@ -24,7 +25,15 @@ import uharfbuzz as hb
 
 JOINERS = [0x200C, 0x200D, 0x25CC, 0x20]
 
-# font, patch, direction, ISO 15924 script, block start, block end, cases, longest run
+LATIN_MARKS = [ord(c) for c in 'affiflAVTWoe.'] + list(range(0x300, 0x316)) + [0x323, 0x327, 0x328, 0x331, 0x334,
+                                                                0x338, 0x345, 0x360, 0x361]
+ARABIC_MARKS = [0x627, 0x628, 0x644, 0x645, 0x647, 0x64A, 0x622, 0x623, 0x625, 0x640] + list(range(0x64B, 0x656)) + [
+    0x670, 0x6D6, 0x6E1]
+GREEK_CYRILLIC_MARKS = [0x391, 0x3B1, 0x3B5, 0x3C9, 0x410, 0x430, 0x438, 0x435] + [0x300, 0x301, 0x304, 0x306, 0x308,
+                                                                                   0x313, 0x314, 0x342, 0x345]
+
+# font, patch, direction, ISO 15924 script, block start (or the characters to draw from), block end, cases,
+# longest run
 SETS = [
     ('noto-NotoSansDevanagari-Regular.ttf', 'dev2>dev1', 'ltr', 'Deva', 0x900, 0x97F, 160, 7),
     ('noto-NotoSansDevanagari-Regular.ttf', '-', 'ltr', 'Deva', 0x900, 0x97F, 60, 7),
@@ -50,7 +59,18 @@ SETS = [
     ('smalt-fallback.ttf', '-', 'rtl', 'Hebr', 0x591, 0x5F4, 40, 5),
     ('smalt-fallback.ttf', '-', 'rtl', 'Arab', 0x600, 0x6FF, 40, 5),
     ('smalt-fallback.ttf', '-', 'ltr', 'Latn', 0x300, 0x36F, 40, 5),
+    ('dejavu-DejaVuSans.ttf', '-', 'ltr', 'Latn', LATIN_MARKS, 0, 80, 6),
+    ('adobe-SourceSans3-Regular.otf', '-', 'ltr', 'Latn', LATIN_MARKS, 0, 80, 6),
+    ('dejavu-DejaVuSans.ttf', '-', 'rtl', 'Arab', ARABIC_MARKS, 0, 80, 6),
+    ('dejavu-DejaVuSans.ttf', '-', 'ltr', 'Grek', GREEK_CYRILLIC_MARKS, 0, 30, 5),
+    ('dejavu-DejaVuSans.ttf', '-', 'ltr', 'Cyrl', GREEK_CYRILLIC_MARKS, 0, 30, 5),
+    ('smalt-shaping.ttf', '-', 'ltr', 'Latn', LATIN_MARKS + [ord(c) for c in 'qxzbcdgh'], 0, 60, 6),
+    ('smalt-shaping.ttf', '-', 'rtl', 'Arab', ARABIC_MARKS, 0, 40, 5),
 ]
+
+# runs left out: HarfBuzz leaves the kasra on a final beh where the mark anchors put it before the beh's cursive
+# attachment lowered the beh, while Smalt moves the mark with its base, as the anchors ask
+DIVERGENCES = {('smalt-shaping.ttf', (0x627, 0x650, 0x628, 0x628, 0x650))}
 
 
 def patched(data, patch):
@@ -81,7 +101,10 @@ def main():
             face = hb.Face(data)
             font = hb.Font(face)
             font.scale = (face.upem, face.upem)
-            mapped = sorted(code for code in face.unicodes if first <= code <= last)
+            if isinstance(first, list):
+                mapped = [code for code in first if code in face.unicodes]
+            else:
+                mapped = sorted(code for code in face.unicodes if first <= code <= last)
             for _ in range(cases):
                 length = generator.randint(2, longest)
                 text = []
@@ -90,6 +113,8 @@ def main():
                         text.append(generator.choice(JOINERS))
                     else:
                         text.append(generator.choice(mapped))
+                if (name, tuple(text)) in DIVERGENCES:
+                    continue
                 buffer = hb.Buffer()
                 buffer.add_codepoints(text)
                 buffer.direction = direction

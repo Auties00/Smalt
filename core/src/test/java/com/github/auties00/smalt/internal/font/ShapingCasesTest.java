@@ -112,7 +112,7 @@ class ShapingCasesTest {
     @DisplayName("shapes every generated run as HarfBuzz does")
     void matches() throws Exception {
         var rows = rows();
-        assertTrue(rows.size() >= 1400, "rows: " + rows.size());
+        assertTrue(rows.size() >= 1799, "rows: " + rows.size());
         var failures = new ArrayList<String>();
         var checked = new HashMap<String, Integer>();
         for (var row : rows) {
