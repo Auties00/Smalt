@@ -194,17 +194,22 @@ SETS = [
     ('noto-NotoSansMyanmar-Regular.ttf', 'mym2>mymr', 'ltr', 'Mymr', 'syllables', 0, 40, 3),
     ('dejavu-DejaVuSans.ttf', '-', 'rtl', 'Syrc', [0x710, 0x712, 0x715, 0x716, 0x72A, 0x72F, 0x730, 0x711, 0x308,
                                                    0x200D], -1, 30, 5),
+    ('smalt-shaping.ttf', '-', 'ltr', 'Latn', 0x20, 0x36F, 200, 8),
+    ('smalt-shaping.ttf', '-', 'rtl', 'Arab', 0x600, 0x6FF, 150, 7),
+    ('smalt-shaping.ttf', '-', 'rtl', 'Hebr', 0x591, 0x5F4, 60, 6),
 ]
 
 # runs left out where Smalt and HarfBuzz differ:
-# - HarfBuzz leaves the kasra on a final beh where the mark anchors put it before the beh's cursive attachment
-#   lowered the beh, while Smalt moves the mark with its base, as the anchors ask;
+# - HarfBuzz leaves a mark on a final beh where the mark anchors put it before the beh's cursive attachment moved
+#   the beh up or down, while Smalt moves the mark with its base, as the anchors ask;
 # - HarfBuzz splits a kern table's pair value between the two glyphs (half on the first advance, half on the second
 #   advance and offset), while Smalt puts it on the first advance; the glyphs land at the same places;
 # - HarfBuzz attaches the Lao niggahita after a tone mark and the vowel sign i to the base, Smalt to the vowel sign;
 # - Smalt hides the shorthand format controls U+1BCA0 to U+1BCA3, which Unicode makes default ignorable and
 #   HarfBuzz does not.
 DIVERGENCES = {('smalt-shaping.ttf', (0x627, 0x650, 0x628, 0x628, 0x650)),
+               ('smalt-shaping.ttf', (0x627, 0x650, 0x628, 0x628, 0x650, 0x64E, 0x20)),
+               ('smalt-shaping.ttf', (0x627, 0x640, 0x628, 0x628, 0x64E)),
                ('smalt-render-regular.ttf', (0x56, 0x31B, 0x41)),
                ('noto-NotoSansLao-Regular.ttf', (0xEC8, 0xEB4, 0xECD, 0x200C, 0xEB8))}
 
