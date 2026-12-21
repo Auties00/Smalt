@@ -121,8 +121,9 @@ import java.util.Set;
  * Streaming" defines them, the codec named by the {@code com.apple.streaming.audioDescription} frame of their ID3
  * tag) are decrypted with the same keys and vectors; the first AC-3 or E-AC-3 syncframe a key decrypts must pass its
  * CRC check. The audio setup information of the first segment gives the track's skipped samples (its priming) and,
- * for HE-AAC over the core the ADTS headers describe, its configuration. WebVTT segments encrypted with {@code AES-128} are decrypted; under a {@code SAMPLE-AES} key they are
- * read as they are, since sample encryption covers the samples of audio and video codecs only.
+ * for HE-AAC over the core the ADTS headers describe, its configuration. WebVTT segments encrypted with {@code AES-128}
+ * are decrypted; under a {@code SAMPLE-AES} key they are read as they are, since sample encryption covers the samples
+ * of audio and video codecs only.
  *
  * <p>A live playlist, without {@code EXT-X-ENDLIST} and not of {@code EXT-X-PLAYLIST-TYPE:VOD}, is read as far as it
  * lists, the partial segments ({@code EXT-X-PART}) of the segment being made included when the options

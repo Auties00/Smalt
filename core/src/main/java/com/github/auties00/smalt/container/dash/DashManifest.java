@@ -702,7 +702,8 @@ final class DashManifest {
      * event's {@code contentEncoding}, which earlier editions of ISO/IEC 23009-1 define, is {@code base64}; the
      * SCTE-35 splice information of a {@code urn:scte:scte35:2014:xml+bin} event's {@code Signal}/{@code Binary}
      * element is decoded from base64 and reported under the scheme of event message boxes,
-     * {@code urn:scte:scte35:2013:bin}, as it would arrive in band. An event whose numbers are out of range, or whose binary is not base64, is skipped, as players skip it.
+     * {@code urn:scte:scte35:2013:bin}, as it would arrive in band. An event whose numbers are out of range, or whose
+     * binary is not base64, is skipped, as players skip it.
      *
      * @param stream the event stream
      * @param periodStart the start of its period, in microseconds

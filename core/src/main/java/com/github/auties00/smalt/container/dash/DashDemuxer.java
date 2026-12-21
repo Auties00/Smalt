@@ -424,7 +424,7 @@ public final class DashDemuxer implements Demuxer {
      * {@code http-xsdate} or {@code http-iso} scheme returns. An element whose URL cannot be read or whose time is
      * malformed is passed over, and the other schemes are not read.
      *
-     * @param manifest the manifest
+     * @param manifest the manifest whose {@code UTCTiming} elements are read
      * @param uri the location of the manifest, against which a URL resolves
      * @param resolver opens a URL
      * @param options the limits of a read

@@ -174,7 +174,7 @@ public final class FileEdits {
      * Gives the temporary file that replaces an original the original's POSIX permissions, and its owner and group
      * where the process may set them.
      *
-     * @param original the original
+     * @param original the file being replaced
      * @param temporary the file that replaces it
      * @throws IOException if the attributes cannot be read or the permissions set
      */

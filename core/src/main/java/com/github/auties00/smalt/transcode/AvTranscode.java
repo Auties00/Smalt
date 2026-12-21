@@ -1042,7 +1042,7 @@ final class AvTranscode {
      * {@return whether a handler is a Matroska codec identifier the Matroska muxer writes a data track under: a
      * capital letter other than {@code V} and {@code A}, an underscore and printable ASCII}
      *
-     * @param handler the handler
+     * @param handler the handler of a data track
      */
     private static boolean isMatroskaCodecId(String handler) {
         if (handler.length() < 3 || handler.charAt(1) != '_') {

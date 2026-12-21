@@ -121,8 +121,8 @@ final class Manifests {
      * Returns the target duration the playlists of a stream declare (see {@link PackagingOptions#targetDuration()}):
      * with HLS playlists, the options' target; otherwise the longest segment rounded to whole seconds, which for an
      * event or live presentation with HLS playlists is taken once, from the segments of the first call that has
-     * any, at least the segment duration plus the longest interval between key frames met so far, and kept. Without HLS playlists, the value only sizes the live window of the DASH manifest, so the
-     * declared target is ignored.
+     * any, at least the segment duration plus the longest interval between key frames met so far, and kept. Without HLS
+     * playlists, the value only sizes the live window of the DASH manifest, so the declared target is ignored.
      *
      * @param presentation the packaged presentation, its options and streams
      * @param stream the segmented stream
@@ -1547,7 +1547,7 @@ final class Manifests {
      * Returns the Dolby Vision layer a stream's video supplements its base layer with, in the form of
      * {@link CodecStrings#supplemental}.
      *
-     * @param stream the stream
+     * @param stream the stream whose video is described
      * @return the codec string and brand, or {@code null} when the stream has no such layer
      */
     private static String supplemental(SegmentedStream stream) {

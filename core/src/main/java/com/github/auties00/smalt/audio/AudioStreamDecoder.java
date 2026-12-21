@@ -56,7 +56,8 @@ import java.util.Optional;
  * edit longer than the media it presents, a packet the codec rejected, a discarded packet or discard
  * start that keeps its time, a gap in the source. The silence counts toward the declared duration and
  * is converted like decoded samples, but the converted silence is queued as its length, not its samples; a gap whose
- * silence would take more bytes as samples than {@link AudioStreamDecoderOptions#limits()} allow is refused. A gap is filled only when it exceeds what the rounding of the
+ * silence would take more bytes as samples than {@link AudioStreamDecoderOptions#limits()} allow is refused. A gap is
+ * filled only when it exceeds what the rounding of the
  * timestamps explains and the timestamps were shown to follow the codec's samples (an earlier packet
  * started where the one before it ended, or the previous packet presented its declared duration). The
  * rounding is that of the time base (nothing when a tick is one sample, otherwise under two ticks

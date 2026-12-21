@@ -817,10 +817,11 @@ final class Presentation implements AutoCloseable {
 
     /**
      * Checks that transport stream segments can carry an event in band: SCTE-35 splice information
-     * ({@code urn:scte:scte35:2013:bin}) as an SCTE 35 stream, or ID3 timed metadata ({@code https://aomedia.org/emsg/ID3}
-     * or {@code https://developer.apple.com/streaming/emsg-id3}) as an ID3 timed metadata stream.
+     * ({@code urn:scte:scte35:2013:bin}) as an SCTE 35 stream, or ID3 timed metadata ({@code
+     * https://aomedia.org/emsg/ID3} or {@code https://developer.apple.com/streaming/emsg-id3}) as an ID3 timed metadata
+     * stream.
      *
-     * @param event the event
+     * @param event the event to carry
      * @throws IllegalArgumentException if the event is of another scheme
      */
     static void checkTransportEvent(EventMessage event) {
@@ -835,7 +836,7 @@ final class Presentation implements AutoCloseable {
      * {@return the index of the data track of a transport stream that carries an event, 0 for SCTE-35 splice
      * information and 1 for ID3 timed metadata, or -1 for an event of another scheme}
      *
-     * @param event the event
+     * @param event the event to carry
      */
     private static int transportEventTrack(EventMessage event) {
         return switch (event.schemeIdUri()) {

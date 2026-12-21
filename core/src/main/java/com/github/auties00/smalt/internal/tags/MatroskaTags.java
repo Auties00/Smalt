@@ -758,7 +758,7 @@ public final class MatroskaTags {
      * Returns the language of an entry.
      *
      * @param languages the languages of the entries a file held
-     * @param entry the entry
+     * @param entry the entry whose language is wanted
      * @return its language, {@link Language#UNDETERMINED} for an entry the file did not hold
      */
     private static Language languageOf(Map<MediaTags.Entry, Language> languages, MediaTags.Entry entry) {
@@ -769,8 +769,8 @@ public final class MatroskaTags {
      * Returns the language of an entry given by its key and value.
      *
      * @param languages the languages of the entries a file held
-     * @param key the key
-     * @param value the value
+     * @param key the key of the entry
+     * @param value the value of the entry
      * @return its language, {@link Language#UNDETERMINED} for an entry the file did not hold
      */
     private static Language languageOf(Map<MediaTags.Entry, Language> languages, String key, String value) {

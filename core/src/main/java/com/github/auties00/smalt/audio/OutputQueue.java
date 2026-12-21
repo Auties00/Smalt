@@ -162,7 +162,7 @@ final class OutputQueue {
     /**
      * Returns whether a slice of planes holds silence only, every sample a positive zero.
      *
-     * @param planes the planes
+     * @param planes the samples, one plane per channel
      * @param offset the index of the first frame
      * @param frames the number of frames
      * @return {@code true} when every sample is zero
