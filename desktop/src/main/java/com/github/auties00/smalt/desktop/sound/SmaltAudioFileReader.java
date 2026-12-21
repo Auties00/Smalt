@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.desktop.internal.Interruptions;
@@ -53,9 +54,9 @@ import java.util.Set;
  *     // pcm is 16-bit little-endian PCM at the file's rate and channel count
  * }
  * }
- * A track whose codec is PCM is returned as PCM directly: integer samples at their stored size (8-bit
- * unsigned samples as {@link AudioFormat.Encoding#PCM_UNSIGNED}, 64-bit ones at 32 bits) and float samples at
- * 32 bits.
+ * A track whose codec is PCM is returned as PCM directly: integer samples at their stored size, every bit kept
+ * (8-bit unsigned samples as {@link AudioFormat.Encoding#PCM_UNSIGNED}, 64-bit ones rounded to 32 bits with
+ * 24 significant bits), and float samples at 32 bits.
  *
  * <p>This class is thread-safe.
  *
@@ -200,7 +201,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
             var fileFormat = fileFormat(source, reader);
             var format = fileFormat.getFormat();
             if (reader.track().codec().isPcm()) {
-                var decoded = new DecodingInputStream(reader, format, source::close);
+                var decoded = new DecodingInputStream(reader, format, source::close)
+                        .exactly(source, AudioReaderOptions.defaults());
                 reader = null;
                 return new AudioInputStream(decoded, format, AudioSystem.NOT_SPECIFIED);
             }

@@ -32,6 +32,9 @@ import java.util.Optional;
  * ({@link AudioFormat.Encoding#PCM_FLOAT}: 32-bit; {@link AudioFormat.Encoding#PCM_UNSIGNED} and the G.711
  * encodings: 8-bit) at the stream's rate and channel count. A conversion to a full format may also change
  * the sample rate and the channel count: Smalt's {@link AudioReader} resamples and remixes while decoding.
+ * Samples pass through floats, which hold 24 significant bits, except that the integer samples of FLAC, ALAC and
+ * 24- or 32-bit PCM converted to integer PCM of more than 24 bits, at their own rate and channel count, keep
+ * every bit.
  * The decoded stream's length is {@link AudioSystem#NOT_SPECIFIED}: it ends when the decoder does.
  *
  * <p>Encoding: the source encodings are the PCM and G.711 encodings {@link SampledAudio} reads, at a
@@ -205,8 +208,8 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
         if (sourceStream instanceof EncodedAudioInputStream encoded) {
             var reader = encoded.takeReader();
             if (reader != null && !resample && !remix) {
-                return new AudioInputStream(new DecodingInputStream(reader, target, sourceStream), target,
-                        AudioSystem.NOT_SPECIFIED);
+                return new AudioInputStream(new DecodingInputStream(reader, target, sourceStream)
+                        .exactly(encoded.source(), options), target, AudioSystem.NOT_SPECIFIED);
             }
             if (reader != null) {
                 reader.close();

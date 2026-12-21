@@ -2,6 +2,7 @@ package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
@@ -246,6 +247,41 @@ public final class SampledAudio {
                         store(raw << padding, target, at, bytes, bigEndian);
                     }
                 }
+            }
+        }
+        return frames * frameSize;
+    }
+
+    /**
+     * Writes integer samples as interleaved integer PCM bytes, every bit kept when the format's samples are at least
+     * as wide as the buffer's; narrower samples are rounded to nearest and clamped.
+     *
+     * @param buffer the samples
+     * @param format a supported {@link AudioFormat.Encoding#PCM_SIGNED} or {@link AudioFormat.Encoding#PCM_UNSIGNED}
+     * format of the buffer's channel count
+     * @param target the destination array, written from its start
+     * @return the number of bytes written
+     */
+    static int writeIntegers(IntegerAudioBuffer buffer, AudioFormat format, byte[] target) {
+        var channels = format.getChannels();
+        var bits = format.getSampleSizeInBits();
+        var bytes = containerBytes(bits);
+        var frameSize = channels * bytes;
+        var frames = buffer.frames();
+        Objects.checkFromIndexSize(0, frames * frameSize, target.length);
+        var shift = bits - buffer.bitsPerSample();
+        var limit = 1L << (bits - 1);
+        var offset = AudioFormat.Encoding.PCM_UNSIGNED.equals(format.getEncoding()) ? limit : 0;
+        var bigEndian = format.isBigEndian();
+        var padding = bytes * 8 - bits;
+        for (var c = 0; c < channels; c++) {
+            var plane = buffer.plane(c);
+            var at = c * bytes;
+            for (var i = 0; i < frames; i++, at += frameSize) {
+                long sample = plane[i];
+                sample = shift >= 0 ? sample << shift
+                        : Math.clamp((sample + (1L << (-shift - 1))) >> -shift, -limit, limit - 1);
+                store((sample + offset) << padding, target, at, bytes, bigEndian);
             }
         }
         return frames * frameSize;

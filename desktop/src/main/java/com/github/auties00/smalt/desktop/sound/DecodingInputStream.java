@@ -1,24 +1,37 @@
 package com.github.auties00.smalt.desktop.sound;
 
 import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.audio.AudioReaderOptions;
+import com.github.auties00.smalt.audio.SampleFormat;
 import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.track.Codec;
 
 import javax.sound.sampled.AudioFormat;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Streams the samples an {@link AudioReader} decodes as interleaved PCM bytes of one
  * {@link AudioFormat}.
  *
  * <p>Bytes are produced one decoded block at a time and always in whole frames. A decoding failure
- * surfaces as an {@link IOException} whose cause is the {@link MediaException}.
+ * surfaces as an {@link IOException} whose cause is the {@link MediaException}. The samples of a reader of
+ * {@link SampleFormat#INTEGER} are written as integers, every bit kept ({@link #exact}).
  */
 final class DecodingInputStream extends InputStream {
+    /**
+     * The codecs whose integer samples can have more bits than a float holds exactly.
+     */
+    private static final Set<Codec> WIDE_INTEGER_CODECS = EnumSet.of(Codec.FLAC, Codec.ALAC, Codec.PCM_S24LE,
+            Codec.PCM_S24BE, Codec.PCM_S32LE, Codec.PCM_S32BE);
+
     /**
      * Opens the reader on the first read, or {@code null} once it is open.
      */
@@ -65,6 +78,16 @@ final class DecodingInputStream extends InputStream {
     private boolean closed;
 
     /**
+     * The source of the reader to replace through {@link #exact} on the first read, or {@code null}.
+     */
+    private MediaSource exactSource;
+
+    /**
+     * The options the reader to replace was opened with.
+     */
+    private AudioReaderOptions exactOptions;
+
+    /**
      * Constructs the stream.
      *
      * @param reader the reader; closed with this stream
@@ -105,6 +128,47 @@ final class DecodingInputStream extends InputStream {
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         AudioReader open() throws IOException, MediaException, InterruptedException;
+    }
+
+    /**
+     * Makes the first read replace the reader through {@link #exact}.
+     *
+     * @param source the source the reader reads
+     * @param options the options the reader was opened with
+     * @return this stream
+     */
+    DecodingInputStream exactly(MediaSource source, AudioReaderOptions options) {
+        this.exactSource = Objects.requireNonNull(source, "source");
+        this.exactOptions = Objects.requireNonNull(options, "options");
+        return this;
+    }
+
+    /**
+     * Returns the reader a stream of integer PCM bytes reads: a reader of the codec's integer samples in place of
+     * a float reader when the bytes hold more bits than a float does, so that the samples keep their low bits.
+     *
+     * @param reader the float reader, positioned at the start; closed when replaced, and left open when this method
+     * fails
+     * @param source the source the reader reads
+     * @param options the options the reader was opened with
+     * @param format the format of the bytes
+     * @return {@code reader}, or an integer reader of the same track
+     * @throws IOException if reading the source fails
+     * @throws MediaException if the source cannot be decoded
+     * @throws InterruptedException if the thread is interrupted
+     */
+    static AudioReader exact(AudioReader reader, MediaSource source, AudioReaderOptions options, AudioFormat format)
+            throws IOException, MediaException, InterruptedException {
+        var encoding = format.getEncoding();
+        if (format.getSampleSizeInBits() <= 24 || options.sampleRate().isPresent() || options.layout().isPresent()
+                || !(AudioFormat.Encoding.PCM_SIGNED.equals(encoding)
+                || AudioFormat.Encoding.PCM_UNSIGNED.equals(encoding))
+                || !WIDE_INTEGER_CODECS.contains(reader.track().codec())) {
+            return reader;
+        }
+        var integers = AudioReader.open(source, options.toBuilder().sampleFormat(SampleFormat.INTEGER).build());
+        reader.close();
+        return integers;
     }
 
     @Override
@@ -184,16 +248,28 @@ final class DecodingInputStream extends InputStream {
                         reader = opener.open();
                         opener = null;
                     }
-                    var decoded = reader.read();
-                    if (decoded == null) {
-                        ended = true;
-                        return false;
+                    if (exactSource != null) {
+                        reader = exact(reader, exactSource, exactOptions, format);
+                        exactSource = null;
+                        exactOptions = null;
                     }
-                    var size = decoded.frames() * SampledAudio.frameSize(format);
-                    if (block.length < size) {
-                        block = new byte[size];
+                    if (reader.sampleFormat() == SampleFormat.INTEGER) {
+                        var decoded = reader.readIntegers();
+                        if (decoded == null) {
+                            ended = true;
+                            return false;
+                        }
+                        reserve(decoded.frames());
+                        limit = SampledAudio.writeIntegers(decoded, format, block);
+                    } else {
+                        var decoded = reader.read();
+                        if (decoded == null) {
+                            ended = true;
+                            return false;
+                        }
+                        reserve(decoded.frames());
+                        limit = SampledAudio.write(decoded, format, block, 0);
                     }
-                    limit = SampledAudio.write(decoded, format, block, 0);
                     position = 0;
                 } catch (MediaException exception) {
                     throw new IOException("cannot decode the audio: " + exception.getMessage(), exception);
@@ -203,6 +279,18 @@ final class DecodingInputStream extends InputStream {
         } catch (InterruptedException exception) {
             // the reader is where it was: the next read goes on
             throw Interruptions.restore(exception);
+        }
+    }
+
+    /**
+     * Grows {@link #block} to hold a number of frames.
+     *
+     * @param frames the number of frames
+     */
+    private void reserve(int frames) {
+        var size = frames * SampledAudio.frameSize(format);
+        if (block.length < size) {
+            block = new byte[size];
         }
     }
 }
