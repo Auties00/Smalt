@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.aot;
 
 import com.github.auties00.smalt.aot.internal.CompilationWatch;
+import com.github.auties00.smalt.aot.internal.WorkloadFactory;
 import com.github.auties00.smalt.aot.internal.Workloads;
 import com.github.auties00.smalt.MediaRuntime;
 
@@ -133,39 +134,56 @@ public final class SmaltTraining {
      * after a cycle, at least the third, in which no further method of a class in
      * {@link TrainingOptions#trackedPackages()} was compiled at the highest tier, or once
      * {@link TrainingOptions#maxDuration()} has passed since the cycles began, after the setup; without the Flight
-     * Recorder, which reports the compilations, it ends after the eighth cycle. A workload whose round
-     * throws is reported as skipped and not run again; the run goes on. A name that two workloads
-     * share is reported with a {@code #2}, {@code #3}, ... suffix for the later ones.
+     * Recorder, which reports the compilations, or while no method has been compiled at the highest tier (a JVM
+     * without its top-tier compiler, for example under {@code -XX:TieredStopAtLevel=1}), it ends after the eighth
+     * cycle and does not report convergence. A workload whose creation or round throws an exception, a
+     * {@link LinkageError} or an {@link AssertionError} is reported as skipped and not run again; the run goes on, and
+     * any other error ends it. A name that two workloads share is reported with a {@code #2}, {@code #3}, ... suffix
+     * for the later ones.
+     *
+     * <p>Before the workloads are created, the run warns on the standard error stream when the JVM is not recording
+     * an AOT cache, does not resolve {@code jdk.incubator.vector}, or resolves it on Windows without
+     * {@code -Dsmalt.simd=true}: a cache recorded without the Vector API kernels does not match a vectorized
+     * production run.
      *
      * @param options the families, modes, application workloads, tracked packages and time limit of the run
      * @return what the run did
-     * @throws IllegalArgumentException if the options select no family and no workload
+     * @throws IllegalArgumentException if the options select no workload: no application workload, and no family
+     * or only families with no workload in the selected modes
      */
     public static TrainingReport train(TrainingOptions options) {
         Objects.requireNonNull(options, "options cannot be null");
         if (options.families().isEmpty() && options.workloads().isEmpty()) {
             throw new IllegalArgumentException("the options select no family and no workload");
         }
+        var selected = new ArrayList<WorkloadFactory>();
+        for (var family : options.families()) {
+            for (var factory : Workloads.of(family)) {
+                if (options.modes().contains(factory.mode())) {
+                    selected.add(factory);
+                }
+            }
+        }
+        if (selected.isEmpty() && options.workloads().isEmpty()) {
+            throw new IllegalArgumentException("the families " + options.families() + " have no workload in the modes "
+                    + options.modes() + ", and the options add no workload");
+        }
+        warn();
         var start = System.nanoTime();
         var workloads = new ArrayList<TrainingWorkload>();
         var skipped = new ArrayList<String>();
-        for (var family : options.families()) {
-            for (var factory : Workloads.of(family)) {
-                if (!options.modes().contains(factory.mode())) {
-                    continue;
-                }
-                try {
-                    workloads.add(factory.create());
-                } catch (Exception | LinkageError exception) {
-                    skipped.add(factory.name() + ": " + exception);
-                }
+        for (var factory : selected) {
+            try {
+                workloads.add(factory.create());
+            } catch (Exception | LinkageError | AssertionError exception) {
+                skipped.add(factory.name() + ": " + exception);
             }
         }
         for (var workload : options.workloads()) {
             if (workload instanceof DeferredTrainingWorkload deferred) {
                 try {
                     deferred.create();
-                } catch (Exception | LinkageError exception) {
+                } catch (Exception | LinkageError | AssertionError exception) {
                     skipped.add(deferred.name() + ": " + exception);
                     continue;
                 }
@@ -183,12 +201,15 @@ public final class SmaltTraining {
         } catch (RuntimeException | LinkageError exception) {
             watch = null;
         }
-        // the limit counts from the first cycle: starting the recording can itself take longer than a short limit
-        var deadline = System.nanoTime() + options.maxDuration().toNanos();
+        // the limit counts from the first cycle: starting the recording can itself take longer than a short limit;
+        // a limit beyond the nanoseconds a long counts is no limit
+        var limit = options.maxDuration().compareTo(Duration.ofNanos(Long.MAX_VALUE)) >= 0 ? Long.MAX_VALUE
+                : options.maxDuration().toNanos();
+        var cyclesStart = System.nanoTime();
         var cycles = 0;
         var converged = false;
         try {
-            while (System.nanoTime() < deadline) {
+            while (System.nanoTime() - cyclesStart < limit) {
                 var before = watch == null ? 0 : watch.count();
                 for (var i = 0; i < workloads.size(); i++) {
                     if (failed[i]) {
@@ -197,20 +218,24 @@ public final class SmaltTraining {
                     try {
                         workloads.get(i).round();
                         rounds[i]++;
-                    } catch (Exception | LinkageError exception) {
+                    } catch (Exception | LinkageError | AssertionError exception) {
                         skipped.add(names.get(i) + ": " + exception);
                         failed[i] = true;
                     }
                 }
                 cycles++;
                 awaitCompilerQuiet(CYCLE_QUIET_NANOS);
-                if (watch == null) {
+                if (watch != null) {
+                    watch.sync();
+                }
+                // without the Flight Recorder, or before the first top-tier compilation (a JVM without C2 makes
+                // none), compilations cannot tell convergence
+                if (watch == null || watch.count() == 0) {
                     if (cycles >= FALLBACK_CYCLES) {
                         break;
                     }
                     continue;
                 }
-                watch.sync();
                 if (cycles >= MIN_CYCLES && watch.count() == before) {
                     converged = true;
                     break;
@@ -230,6 +255,25 @@ public final class SmaltTraining {
         awaitCompilerQuiet(QUIET_NANOS);
         return new TrainingReport(Duration.ofNanos(System.nanoTime() - start), setup, roundsByName, skipped, cycles,
                 converged);
+    }
+
+    /**
+     * Warns on the standard error stream when the JVM is not recording an AOT cache, does not resolve
+     * {@code jdk.incubator.vector}, or resolves it on Windows without {@code -Dsmalt.simd=true}.
+     */
+    private static void warn() {
+        var arguments = ManagementFactory.getRuntimeMXBean().getInputArguments();
+        if (arguments.stream().noneMatch(argument -> argument.startsWith("-XX:AOTCacheOutput")
+                || argument.startsWith("-XX:AOTMode=record") || argument.startsWith("-XX:AOTConfiguration"))) {
+            System.err.println("smalt-aot: this JVM is not recording an AOT cache; add -XX:AOTCacheOutput=<file>.aot");
+        }
+        if (ModuleLayer.boot().findModule("jdk.incubator.vector").isEmpty()) {
+            System.err.println("smalt-aot: jdk.incubator.vector is not resolved; train with the --add-modules option production uses");
+        } else if (!MediaRuntime.isVectorized() && System.getProperty("os.name", "").startsWith("Windows")
+                && System.getProperty("smalt.simd") == null) {
+            System.err.println("smalt-aot: training the scalar kernels, the Windows default; a production run with"
+                    + " -Dsmalt.simd=true needs a training run with it");
+        }
     }
 
     /**
@@ -301,10 +345,8 @@ public final class SmaltTraining {
      *     application.</li>
      * </ul>
      *
-     * <p>The run prints a one-line summary to the standard error stream, and warns there when the
-     * JVM is not recording an AOT cache, does not resolve {@code jdk.incubator.vector}, or resolves
-     * it on Windows without {@code -Dsmalt.simd=true}: a cache recorded without the Vector API
-     * kernels does not match a vectorized production run.
+     * <p>The run prints a one-line summary to the standard error stream, after the warnings of
+     * {@link #train(TrainingOptions)}.
      *
      * @param args the command-line arguments
      * @throws IllegalArgumentException if an option is unknown, is missing its value, or names no
@@ -340,18 +382,6 @@ public final class SmaltTraining {
                 }
                 default -> throw new IllegalArgumentException("unknown option " + args[i]);
             }
-        }
-        var arguments = ManagementFactory.getRuntimeMXBean().getInputArguments();
-        if (arguments.stream().noneMatch(argument -> argument.startsWith("-XX:AOTCacheOutput")
-                || argument.startsWith("-XX:AOTMode=record") || argument.startsWith("-XX:AOTConfiguration"))) {
-            System.err.println("smalt-aot: this JVM is not recording an AOT cache; add -XX:AOTCacheOutput=<file>.aot");
-        }
-        if (ModuleLayer.boot().findModule("jdk.incubator.vector").isEmpty()) {
-            System.err.println("smalt-aot: jdk.incubator.vector is not resolved; train with the --add-modules option production uses");
-        } else if (!MediaRuntime.isVectorized() && System.getProperty("os.name", "").startsWith("Windows")
-                && System.getProperty("smalt.simd") == null) {
-            System.err.println("smalt-aot: training the scalar kernels, the Windows default; a production run with"
-                    + " -Dsmalt.simd=true needs a training run with it");
         }
         var report = train(builder.build());
         System.err.println("smalt-aot: " + report.summary());

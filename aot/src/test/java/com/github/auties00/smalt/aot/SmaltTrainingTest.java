@@ -56,6 +56,37 @@ class SmaltTrainingTest {
     }
 
     @Test
+    @DisplayName("a workload whose round fails an assertion is reported as skipped, and the others go on")
+    void assertionFailure() {
+        var runs = new int[1];
+        var report = SmaltTraining.train(applicationOnly(List.of(
+                TrainingWorkload.of("asserting", () -> {
+                    throw new AssertionError("invariant");
+                }),
+                TrainingWorkload.of("healthy", () -> runs[0]++))));
+        assertEquals(report.cycles(), runs[0]);
+        assertEquals(List.of("asserting: java.lang.AssertionError: invariant"), report.skipped());
+    }
+
+    @Test
+    @DisplayName("a run that sees no compilation at the highest tier goes through the fixed cycles without converging")
+    void noTopTierCompilation() {
+        // a tracked package that holds no class stands for a JVM without its top-tier compiler: no compilation counts
+        var report = SmaltTraining.train(applicationOnly(List.of(TrainingWorkload.of("idle", () -> {
+        }))).toBuilder().trackedPackages(List.of("com.example.absent")).build());
+        assertFalse(report.converged(), report.summary());
+        assertEquals(8, report.cycles(), report.summary());
+    }
+
+    @Test
+    @DisplayName("a time limit beyond what nanoseconds count bounds nothing")
+    void unboundedLimit() {
+        var report = SmaltTraining.train(applicationOnly(List.of(TrainingWorkload.of("idle", () -> {
+        }))).toBuilder().maxDuration(Duration.ofSeconds(Long.MAX_VALUE)).build());
+        assertTrue(report.cycles() >= 3, report.summary());
+    }
+
+    @Test
     @DisplayName("deferred workloads are set up before the first cycle and a failed setup is reported as skipped")
     void deferred() {
         var setups = new int[2];
@@ -107,10 +138,12 @@ class SmaltTrainingTest {
     }
 
     @Test
-    @DisplayName("a run that selects nothing is rejected")
+    @DisplayName("a run that selects nothing is rejected, also when its families have no workload in its modes")
     void empty() {
         assertThrows(IllegalArgumentException.class,
                 () -> SmaltTraining.train(TrainingOptions.builder().families(Set.of()).build()));
+        assertThrows(IllegalArgumentException.class, () -> SmaltTraining.train(TrainingOptions.builder()
+                .families(Set.of(TrainingFamily.CAPTURE)).modes(Set.of(TrainingMode.FILE)).build()));
         assertThrows(NullPointerException.class, () -> SmaltTraining.train(null));
     }
 

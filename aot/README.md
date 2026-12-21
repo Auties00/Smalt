@@ -211,7 +211,7 @@ Also trained: the voice processor in several layouts.
 
 ### The cache
 
-- A cache matches one JDK build, class or module path, `--add-modules` and `--enable-native-access`. Train with the options production uses.
+- A cache matches one JDK build, class or module path, `--add-modules` and `--enable-native-access`. Train with the options production uses. A jar rebuilt at the same path invalidates the cache too: the JDK checks the size and modification time of every jar.
 - A missing or rejected cache is safe: production runs correctly, with the slower start of a fresh JVM.
 - **Vector API on stock JDK 26 to 28:** the cache keeps parsed classes only (no linking, profiles or compiled code).
 - Vector kernels then run uncompiled, and slowly, for the first seconds; `-Xlog:aot` prints `Using AOT-linked classes: false`.
@@ -222,10 +222,10 @@ Also trained: the voice processor in several layouts.
 
 - A run ends after a cycle (at least the 3rd) with no new top-tier (C2) compilation in a tracked package.
 - Your code counts only if you add its package with `addTrackedPackages`. Otherwise the run can stop before your code is compiled.
-- Without the Flight Recorder (JFR) the run cannot see compilations: it does at most 8 cycles and reports `converged` as false.
-- The default limit is 15 minutes, counted after setup and checked between cycles; the cycle running at the limit still finishes.
-- After each cycle and at the end, the run waits up to 20 s more for queued compilations.
-- A workload that cannot be created, or whose round throws, is skipped and the run goes on.
+- Without the Flight Recorder (JFR) the run cannot see compilations: it does at most 8 cycles and reports `converged` as false. So does a run that sees no top-tier compilation at all, as on a JVM without C2 (`-XX:TieredStopAtLevel` below 4, or `-Xint`).
+- The default limit is 15 minutes, counted after setup and checked between cycles; the cycle running at the limit still finishes, and a round that hangs is never interrupted. A limit beyond about 292 years bounds nothing.
+- After each cycle and at the end, the run waits up to 20 s more for queued compilations, and each cycle up to 5 s for the Flight Recorder to deliver them; a JVM that does not report compilation time is not waited for.
+- A workload that cannot be created, or whose round throws an exception, a `LinkageError` or an `AssertionError`, is skipped and the run goes on; any other error (an `OutOfMemoryError`, for example) ends the run.
 - Duplicate workload names get a `#2`, `#3` suffix.
 
 ### Your workloads
@@ -234,7 +234,8 @@ Also trained: the voice processor in several layouts.
 - Keep one `round()` between a few milliseconds and a few hundred milliseconds.
 - `round()` is called from one thread.
 - `build()` throws `IllegalArgumentException` for a non-positive duration, empty modes or a blank package name.
-- `train` throws `IllegalArgumentException` when there are no families and no workloads.
+- `train` throws `IllegalArgumentException` when it would run no workload: no workloads of yours, and no families or only families without a workload in the selected modes (`--families capture --modes file`, for example).
+- `train()` prints its warnings (no AOT cache recorded, `jdk.incubator.vector` not resolved, the Windows `-Dsmalt.simd` setting) to the standard error stream, also when the command line does not run it.
 
 ## Training commands
 
