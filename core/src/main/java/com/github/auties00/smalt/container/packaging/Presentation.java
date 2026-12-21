@@ -1032,11 +1032,12 @@ final class Presentation implements AutoCloseable {
         setTags(muxer, member, tracks);
         for (var track : tracks) {
             route(member, track, packet -> {
-                if (track == carrier && target.eventTracks != null) {
-                    var stamp = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
-                    if (stamp != Packet.NO_TIMESTAMP) {
-                        writeEvents(target, track.timeBase().toMicros(stamp));
-                    }
+                var stamp = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
+                var reached = track == carrier && target.eventTracks != null && stamp != Packet.NO_TIMESTAMP
+                        ? track.timeBase().toMicros(stamp) : Long.MIN_VALUE;
+                if (reached != Long.MIN_VALUE) {
+                    // the events before the packet, which may open the next segment, stay in the segment it ends
+                    writeEvents(target, reached - 1);
                 }
                 if (track instanceof VideoTrack) {
                     target.samples++;
@@ -1055,6 +1056,10 @@ final class Presentation implements AutoCloseable {
                     }
                 }
                 writeTo(muxer, packet);
+                if (reached != Long.MIN_VALUE) {
+                    // an event at the packet's time goes with it, into the segment the packet opens
+                    writeEvents(target, reached);
+                }
             });
         }
         return target;
