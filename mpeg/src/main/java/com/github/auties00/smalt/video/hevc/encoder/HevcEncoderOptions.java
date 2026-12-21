@@ -652,8 +652,8 @@ public final class HevcEncoderOptions {
      * rounded and kept within six steps either way and within the {@linkplain #minQuantizer() quantizer window}
      * (unless the picture's quantizer lies outside it): flat areas, where coding noise shows, get finer quantizers
      * and busy areas, which hide it, coarser ones. The coding units of a coding tree unit before its first
-     * coefficients take the quantizer the stream predicts for it, which only their deblocking uses. A {@linkplain #lossless() lossless} stream bypasses
-     * quantization and ignores the strength.
+     * coefficients take the quantizer the stream predicts for it, which only their deblocking uses. A
+     * {@linkplain #lossless() lossless} stream bypasses quantization and ignores the strength.
      */
     public double adaptiveQuantizationStrength() {
         return adaptiveQuantizationStrength;
