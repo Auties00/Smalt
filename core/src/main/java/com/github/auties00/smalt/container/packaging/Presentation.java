@@ -97,6 +97,22 @@ final class Presentation implements AutoCloseable {
     static final long TS_ZERO = TsMuxerOptions.defaults().delayMicros() * 9 / 100;
 
     /**
+     * The scheme of SCTE-35 splice information in an event message.
+     */
+    static final String SCTE35_SCHEME = "urn:scte:scte35:2013:bin";
+
+    /**
+     * The scheme of ID3 timed metadata in an event message (AOM, "Carriage of ID3 Timed Metadata in the Common Media
+     * Application Format").
+     */
+    static final String ID3_SCHEME = "https://aomedia.org/emsg/ID3";
+
+    /**
+     * Apple's scheme of ID3 timed metadata in an event message.
+     */
+    static final String APPLE_ID3_SCHEME = "https://developer.apple.com/streaming/emsg-id3";
+
+    /**
      * Enumerates the kinds of streams written.
      */
     enum Role {
@@ -335,6 +351,23 @@ final class Presentation implements AutoCloseable {
         int boundary;
 
         /**
+         * The data tracks of a transport stream that carries the events delivered in band, SCTE-35 splice information
+         * first and ID3 timed metadata second, or {@code null}.
+         */
+        DataTrack[] eventTracks;
+
+        /**
+         * The events delivered in band that a transport stream has yet to carry, in presentation order.
+         */
+        final List<EventMessage> pendingEvents = new ArrayList<>();
+
+        /**
+         * The time of the last packet written on each of {@link #eventTracks}, in its time base, or
+         * {@link Long#MIN_VALUE} before the first; {@code null} without them.
+         */
+        long[] lastEventTimes;
+
+        /**
          * The index of the first segment of the period each boundary starts, by boundary, or -1 while the stream
          * has not passed it.
          */
@@ -379,6 +412,10 @@ final class Presentation implements AutoCloseable {
             var lastStep = this.lastStep;
             var held = List.copyOf(this.held);
             var boundary = this.boundary;
+            var eventTracks = this.eventTracks;
+            var pendingEvents = List.copyOf(this.pendingEvents);
+            var lastEventTimes = this.lastEventTimes;
+            var lastEventTimesCopy = lastEventTimes == null ? null : lastEventTimes.clone();
             var firstSegment = this.firstSegment;
             var firstSegments = firstSegment.clone();
             return () -> {
@@ -404,6 +441,13 @@ final class Presentation implements AutoCloseable {
                 this.held.clear();
                 this.held.addAll(held);
                 this.boundary = boundary;
+                this.eventTracks = eventTracks;
+                this.pendingEvents.clear();
+                this.pendingEvents.addAll(pendingEvents);
+                if (lastEventTimes != null) {
+                    System.arraycopy(lastEventTimesCopy, 0, lastEventTimes, 0, lastEventTimes.length);
+                }
+                this.lastEventTimes = lastEventTimes;
                 System.arraycopy(firstSegments, 0, firstSegment, 0, firstSegments.length);
                 this.firstSegment = firstSegment;
             };
@@ -725,10 +769,11 @@ final class Presentation implements AutoCloseable {
      * or, without video, the audio streams.
      *
      * @param event the event message, timed on the presentation timeline
-     * @throws IllegalArgumentException if the DASH manifest cannot hold the event's message data, or an HLS date
-     * range its scheme or value
+     * @throws IllegalArgumentException if the DASH manifest cannot hold the event's message data, an HLS date
+     * range its scheme or value, or transport stream segments its scheme
      * @throws IllegalStateException if the presentation has neither a DASH manifest nor HLS playlists with a program
-     * date and time for an event delivered in the manifests, or no CMAF segments for one delivered in band
+     * date and time for an event delivered in the manifests, or neither CMAF nor transport stream segments for one
+     * delivered in band
      */
     void addEvent(EventMessage event) {
         if (options.eventDelivery() == PackagingOptions.EventDelivery.MANIFEST) {
@@ -745,14 +790,82 @@ final class Presentation implements AutoCloseable {
             events.add(event);
             return;
         }
+        if (options.segmentFormat() == PackagingOptions.SegmentFormat.MPEG_TS) {
+            checkTransportEvent(event);
+            for (var candidate : outputs) {
+                if (candidate.eventTracks != null) {
+                    var index = 0;
+                    while (index < candidate.pendingEvents.size()
+                            && candidate.pendingEvents.get(index).presentationMicros() <= event.presentationMicros()) {
+                        index++;
+                    }
+                    candidate.pendingEvents.add(index, event);
+                }
+            }
+            return;
+        }
         if (options.segmentFormat() != PackagingOptions.SegmentFormat.CMAF) {
-            throw new IllegalStateException("events delivered in band need CMAF segments");
+            throw new IllegalStateException("events delivered in band need CMAF or MPEG-TS segments");
         }
         inbandSchemes.add(List.of(event.schemeIdUri(), event.value()));
         for (var candidate : outputs) {
             if (carriesEvents(candidate) && candidate.muxer instanceof FragmentedMp4Muxer muxer) {
                 muxer.addEventMessage(event);
             }
+        }
+    }
+
+    /**
+     * Checks that transport stream segments can carry an event in band: SCTE-35 splice information
+     * ({@code urn:scte:scte35:2013:bin}) as an SCTE 35 stream, or ID3 timed metadata ({@code https://aomedia.org/emsg/ID3}
+     * or {@code https://developer.apple.com/streaming/emsg-id3}) as an ID3 timed metadata stream.
+     *
+     * @param event the event
+     * @throws IllegalArgumentException if the event is of another scheme
+     */
+    static void checkTransportEvent(EventMessage event) {
+        if (transportEventTrack(event) < 0) {
+            throw new IllegalArgumentException("transport stream segments carry SCTE-35 splice information ("
+                    + SCTE35_SCHEME + ") and ID3 timed metadata (" + ID3_SCHEME + ") in band, not events of "
+                    + event.schemeIdUri());
+        }
+    }
+
+    /**
+     * {@return the index of the data track of a transport stream that carries an event, 0 for SCTE-35 splice
+     * information and 1 for ID3 timed metadata, or -1 for an event of another scheme}
+     *
+     * @param event the event
+     */
+    private static int transportEventTrack(EventMessage event) {
+        return switch (event.schemeIdUri()) {
+            case SCTE35_SCHEME -> 0;
+            case ID3_SCHEME, APPLE_ID3_SCHEME -> 1;
+            default -> -1;
+        };
+    }
+
+    /**
+     * Writes the pending events of a transport stream that carries events in band whose presentation time is at most
+     * a time, each as a packet of its data track at its presentation time.
+     *
+     * @param target the output
+     * @param time the presentation time reached, in microseconds; {@link Long#MAX_VALUE} for every event
+     */
+    private void writeEvents(Output target, long time) throws IOException, MediaException.Malformed,
+            MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
+            InterruptedException {
+        while (!target.pendingEvents.isEmpty() && target.pendingEvents.getFirst().presentationMicros() <= time) {
+            var event = target.pendingEvents.removeFirst();
+            var index = transportEventTrack(event);
+            var track = target.eventTracks[index];
+            // an event whose time has passed goes with the next packet, after those already written
+            var pts = Math.max(target.lastEventTimes[index],
+                    Rational.MICROSECONDS.rescale(Math.max(0, event.presentationMicros()), track.timeBase()));
+            target.lastEventTimes[index] = pts;
+            var duration = event.duration() == EventMessage.UNKNOWN_DURATION ? Packet.UNKNOWN_DURATION
+                    : Rational.timeBaseOf(event.timescale()).rescale(event.duration(), track.timeBase());
+            writeTo(target.muxer, new Packet(track.id(), event.messageData(), pts, pts, duration, true));
         }
     }
 
@@ -898,9 +1011,32 @@ final class Presentation implements AutoCloseable {
         for (var track : tracks) {
             declare(muxer, track, member.name);
         }
+        var carrier = tracks.getFirst();
+        if (options.eventDelivery() == PackagingOptions.EventDelivery.IN_BAND
+                && options.segmentFormat() == PackagingOptions.SegmentFormat.MPEG_TS
+                && (carrier instanceof VideoTrack || members.stream().noneMatch(other -> other.video != null))) {
+            // SCTE-35 splice information and ID3 timed metadata, on identifiers after the media tracks'
+            var id = 0;
+            for (var track : tracks) {
+                id = Math.max(id, track.id());
+            }
+            target.eventTracks = new DataTrack[]{
+                    DataTrack.builder().id(id + 1).timeBase(Rational.timeBaseOf(90_000)).handler("scte35").build(),
+                    DataTrack.builder().id(id + 2).timeBase(Rational.timeBaseOf(90_000)).handler("id3").build()};
+            target.lastEventTimes = new long[]{Long.MIN_VALUE, Long.MIN_VALUE};
+            for (var track : target.eventTracks) {
+                muxer.addTrack(track);
+            }
+        }
         setTags(muxer, member, tracks);
         for (var track : tracks) {
             route(member, track, packet -> {
+                if (track == carrier && target.eventTracks != null) {
+                    var stamp = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
+                    if (stamp != Packet.NO_TIMESTAMP) {
+                        writeEvents(target, track.timeBase().toMicros(stamp));
+                    }
+                }
                 if (track instanceof VideoTrack) {
                     target.samples++;
                 }
@@ -1759,6 +1895,9 @@ final class Presentation implements AutoCloseable {
             drain.run();
         }
         for (var candidate : outputs) {
+            if (candidate.eventTracks != null) {
+                writeEvents(candidate, Long.MAX_VALUE);
+            }
             if (candidate.muxer != null) {
                 candidate.muxer.finish();
             }

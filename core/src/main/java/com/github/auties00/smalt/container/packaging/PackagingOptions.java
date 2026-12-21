@@ -112,7 +112,11 @@ public final class PackagingOptions {
          * In the segments: a version 1 {@code emsg} box (ISO/IEC 23009-1 clause 5.10.3.3, ISO/IEC 23000-19 clause
          * 7.4.5) before the {@code moof} of the CMAF segment each event falls in, in every video stream (every audio
          * stream when there is no video), whose DASH adaptation sets declare the scheme in an
-         * {@code InbandEventStream}.
+         * {@code InbandEventStream}. Transport stream segments carry SCTE-35 splice information
+         * ({@code urn:scte:scte35:2013:bin}) in an SCTE 35 stream ({@code stream_type 0x86}) and ID3 timed metadata
+         * ({@code https://aomedia.org/emsg/ID3} or {@code https://developer.apple.com/streaming/emsg-id3}) in an ID3
+         * timed metadata stream ({@code stream_type 0x15}) of the same streams, each event before the first packet
+         * whose decoding time reaches its presentation time; they carry no other scheme.
          */
         IN_BAND
     }
@@ -528,7 +532,7 @@ public final class PackagingOptions {
      * the order given; empty by default}
      *
      * <p>Each event's presentation time counts on the media timeline of the renditions, where their first packets
-     * start; {@link #eventDelivery()} chooses whether the manifests list them or the CMAF segments carry them.
+     * start; {@link #eventDelivery()} chooses whether the manifests list them or the segments carry them.
      * A {@link PackageWriter} adds events as the presentation goes, with {@link PackageWriter#writeEvent}. In the
      * manifest, an {@code Event} carries the message as its text, which needs message data that is UTF-8 text an
      * XML document can hold; SCTE-35 splice information ({@code urn:scte:scte35:2013:bin}, binary) is instead
@@ -1111,7 +1115,8 @@ public final class PackagingOptions {
          * target duration is not positive, or, with HLS, below the segment duration rounded to whole seconds, which
          * every segment but the last lasts at least; or if events are delivered in the manifest without DASH or with
          * message data a DASH manifest cannot hold (see {@link PackagingOptions#events()}), with a scheme or value an
-         * HLS date range cannot hold (a double quote or a line break), or in band without CMAF
+         * HLS date range cannot hold (a double quote or a line break), or in band without CMAF or MPEG-TS segments or
+         * with a scheme MPEG-TS segments do not carry
          * segments; or if period starts are given without DASH or with a single segment index, or are not positive and
          * increasing; or if preselections are given without DASH or two share an identifier; or if low latency is
          * asked of a presentation on demand, of segments other than CMAF, or with a part duration that is not
@@ -1193,8 +1198,12 @@ public final class PackagingOptions {
                             Manifests.checkDateRange(event);
                         }
                     }
+                } else if (segmentFormat == SegmentFormat.MPEG_TS) {
+                    for (var event : events) {
+                        com.github.auties00.smalt.container.packaging.Presentation.checkTransportEvent(event);
+                    }
                 } else if (segmentFormat != SegmentFormat.CMAF) {
-                    throw new IllegalArgumentException("events delivered in band need CMAF segments");
+                    throw new IllegalArgumentException("events delivered in band need CMAF or MPEG-TS segments");
                 }
             }
             if (!periodStarts.isEmpty()) {

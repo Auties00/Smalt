@@ -416,7 +416,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 
 - `AES_128` is HLS only: not with DASH, `segmentIndex` or trick play.
 - `SAMPLE_AES_CTR` is CMAF and WebM only (WebM encryption, AES-CTR); `SAMPLE_AES` is not for WebM. SAMPLE-AES in MPEG-TS carries H.264, AAC, AC-3 and E-AC-3 only, and in packed audio AAC, AC-3 and E-AC-3.
-- Packed audio and WebM segments carry no event messages in band; the subtitle renditions of a WebM presentation are CMAF text tracks.
+- Packed audio and WebM segments carry no event messages in band, and MPEG-TS segments only SCTE-35 splice information and ID3 timed metadata; the subtitle renditions of a WebM presentation are CMAF text tracks.
 - Subtitle renditions take text codecs only, and are never encrypted.
 - Next to audio renditions, a variant must have video, and it carries video only.
 - HLS: SAMPLE-AES packed audio is decrypted for ADTS, AC-3 and E-AC-3 (Apple defines no SAMPLE-AES for MPEG audio, which is refused); its audio setup information gives the codec, the priming and the HE-AAC configuration. WebVTT segments under a SAMPLE-AES key are read as they are, since sample encryption covers no text; AES-128 WebVTT segments are decrypted.

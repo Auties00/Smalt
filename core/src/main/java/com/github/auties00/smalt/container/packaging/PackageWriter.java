@@ -103,14 +103,16 @@ public final class PackageWriter implements AutoCloseable {
      * Adds a timed event to the presentation, delivered as {@link PackagingOptions#eventDelivery()} chooses: listed
      * by the DASH manifest and the HLS media playlists (as an {@code EXT-X-DATERANGE}) from their next version on, or
      * carried by the first CMAF segment written from now on whose media reaches the event's presentation time (the
-     * next one, for an event whose time has passed).
+     * next one, for an event whose time has passed), or before the first packet of a transport stream segment whose
+     * decoding time reaches it (see {@link PackagingOptions.EventDelivery#IN_BAND}).
      *
      * @param event the event, its presentation time on the media timeline of the renditions
      * @throws IllegalArgumentException if the event is delivered in a DASH manifest and its message data is not text
-     * the manifest can hold (see {@link PackagingOptions#events()})
+     * the manifest can hold (see {@link PackagingOptions#events()}), in an HLS date range whose attributes cannot
+     * hold its scheme or value, or in transport stream segments that do not carry its scheme
      * @throws IllegalStateException if the writer is finished or closed, or neither delivery applies: no DASH
      * manifest and no HLS program date and time for {@link PackagingOptions.EventDelivery#MANIFEST}, segments
-     * other than CMAF for {@link PackagingOptions.EventDelivery#IN_BAND}
+     * other than CMAF and MPEG-TS for {@link PackagingOptions.EventDelivery#IN_BAND}
      */
     public void writeEvent(EventMessage event) {
         Objects.requireNonNull(event, "event");

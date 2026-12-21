@@ -176,6 +176,58 @@ class PackagerSignallingTest {
     }
 
     @Test
+    @DisplayName("carry SCTE-35 and ID3 events in band in SCTE 35 and ID3 streams of transport stream segments")
+    void transportStreamEvents() throws IOException, MediaException, InterruptedException {
+        var input = Presentations.video("320x240", "400k", 30, 6);
+        var directory = Presentations.directory("signalling-ts-events");
+        var splice = HexFormat.of().parseHex("fc302500000000000000fff014056b0737427fefff18d29320fe000dbba0000000000000"
+                + "630264f0");
+        var id3 = new byte[]{'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0};
+        var events = List.of(EventMessage.of("urn:scte:scte35:2013:bin", "", 90_000, 90_000 * 3, 90_000 * 30, 7,
+                        splice),
+                EventMessage.of("https://aomedia.org/emsg/ID3", "", 1000, 1500, EventMessage.UNKNOWN_DURATION, 8, id3));
+        var options = PackagingOptions.hls().toBuilder().segmentMicros(2_000_000)
+                .eventDelivery(PackagingOptions.EventDelivery.IN_BAND).events(events).build();
+        try (var source = MediaSource.of(input)) {
+            Packager.pack(List.of(Rendition.of("v", source)), PackageOutput.directory(directory), options);
+        }
+        Validators.assertValidHls(directory.resolve("master.m3u8"));
+        var joined = new ByteArrayOutputStream();
+        try (var files = Files.list(directory)) {
+            for (var file : files.map(Path::getFileName).map(Path::toString).filter(name -> name.endsWith(".ts"))
+                    .sorted().toList()) {
+                joined.writeBytes(Files.readAllBytes(directory.resolve(file)));
+            }
+        }
+        try (var demuxer = new com.github.auties00.smalt.container.ts.TsDemuxer(MediaSource.of(
+                joined.toByteArray()))) {
+            var video = demuxer.tracks().stream().filter(track -> track.kind() == TrackKind.VIDEO).findFirst()
+                    .orElseThrow();
+            var data = demuxer.tracks().stream().filter(track -> track.kind() == TrackKind.DATA)
+                    .map(track -> (com.github.auties00.smalt.track.DataTrack) track).toList();
+            assertEquals(List.of("scte35", "id3"), data.stream().map(track -> track.handler().orElseThrow()).toList());
+            var packets = new java.util.HashMap<Integer, List<com.github.auties00.smalt.track.Packet>>();
+            for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                packets.computeIfAbsent(packet.trackId(), _ -> new ArrayList<>()).add(packet);
+            }
+            var first = packets.get(video.id()).stream().mapToLong(com.github.auties00.smalt.track.Packet::pts).min()
+                    .orElseThrow();
+            var cues = packets.get(data.get(0).id());
+            assertEquals(1, cues.size(), "the splice information");
+            assertEquals(0xFC, cues.getFirst().data()[0] & 0xFF, "a splice_info_section");
+            var tags = packets.get(data.get(1).id());
+            assertEquals(1, tags.size(), "the ID3 tag");
+            assertArrayEquals(id3, tags.getFirst().data());
+            // the tag is presented at 1.5 seconds of the media timeline, which starts with the first video frame
+            assertEquals(135_000, data.get(1).timeBase().rescale(tags.getFirst().pts(), video.timeBase()) - first);
+        }
+        // the other schemes have no transport stream carriage
+        assertThrows(IllegalArgumentException.class, () -> PackagingOptions.hls().toBuilder()
+                .eventDelivery(PackagingOptions.EventDelivery.IN_BAND)
+                .events(List.of(EventMessage.of("urn:example", "", 1000, 0, 0, 0, new byte[]{1}))).build());
+    }
+
+    @Test
     @DisplayName("drop the date ranges a live window no longer reaches, and reject what date ranges cannot carry")
     void liveDateRanges() throws IOException, MediaException, InterruptedException {
         var input = Presentations.video("320x240", "400k", 30, 8);
