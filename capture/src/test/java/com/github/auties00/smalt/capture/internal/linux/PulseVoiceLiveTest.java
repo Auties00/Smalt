@@ -195,7 +195,10 @@ class PulseVoiceLiveTest {
                     assertNull(canceller(PulseLiveTest.snapshot()), "an echo canceller on top of the user's");
                 }
                 PulseLiveTest.pactl("set-default-source", CANCELLER);
-                try (var session = AudioDevices.openCapture(AudioDevices.defaultInput().orElseThrow(), options)) {
+                // the ALSA default device follows the server's default source, and its stream may move; the default
+                // input AudioDevices lists is the named source, whose session ends when it is moved
+                var following = AudioDevices.input(AlsaDevices.DEFAULT).orElseThrow();
+                try (var session = AudioDevices.openCapture(following, options)) {
                     var source = settled(session);
                     assertTrue(source.equals(CANCELLER) || source.equals(CANCELLER + ".echo-cancel"), source);
                     PulseLiveTest.pactl("move-source-output", String.valueOf(output().index()), MONITOR);
