@@ -290,7 +290,7 @@ final class JpegSecondaries {
     /**
      * {@return whether a top-level property of the primary image's XMP describes the images or the data after it}
      *
-     * @param property the property
+     * @param property a top-level property of the packet
      */
     private static boolean describesSecondaries(XmpProperty property) {
         return switch (property.namespace()) {
