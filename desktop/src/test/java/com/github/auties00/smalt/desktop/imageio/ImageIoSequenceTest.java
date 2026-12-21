@@ -180,6 +180,113 @@ class ImageIoSequenceTest {
         assertEquals(2, loopCount(webp));
     }
 
+    /** {@return a frame of one color, opaque} */
+    private static BufferedImage solid(int width, int height, Color color) {
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        graphics.setColor(color);
+        graphics.fillRect(0, 0, width, height);
+        graphics.dispose();
+        return image;
+    }
+
+    @Test
+    @DisplayName("composites the sub-frames of a GIF the JDK reads at their offsets, honoring their disposal")
+    void gifSubFrames() throws IOException, MediaException, InterruptedException {
+        // the frames, their positions and their disposal methods
+        var frames = List.of(solid(40, 30, new Color(10, 120, 200)), solid(10, 8, Color.RED), solid(12, 6, Color.GREEN),
+                solid(6, 6, Color.BLUE));
+        int[][] positions = {{0, 0}, {5, 4}, {20, 15}, {0, 0}};
+        var disposals = List.of("none", "restoreToBackgroundColor", "restoreToPrevious", "none");
+        var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
+        var gif = new ByteArrayOutputStream();
+        try (var output = ImageIO.createImageOutputStream(gif)) {
+            gifWriter.setOutput(output);
+            gifWriter.prepareWriteSequence(null);
+            for (var i = 0; i < frames.size(); i++) {
+                var frame = frames.get(i);
+                var metadata = gifWriter.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(frame), null);
+                var root = (IIOMetadataNode) metadata.getAsTree(GIF_FORMAT);
+                var descriptor = (IIOMetadataNode) root.getElementsByTagName("ImageDescriptor").item(0);
+                descriptor.setAttribute("imageLeftPosition", Integer.toString(positions[i][0]));
+                descriptor.setAttribute("imageTopPosition", Integer.toString(positions[i][1]));
+                var control = (IIOMetadataNode) root.getElementsByTagName("GraphicControlExtension").item(0);
+                control.setAttribute("disposalMethod", disposals.get(i));
+                metadata.setFromTree(GIF_FORMAT, root);
+                gifWriter.writeToSequence(new IIOImage(frame, null, metadata), null);
+            }
+            gifWriter.endWriteSequence();
+        } finally {
+            gifWriter.dispose();
+        }
+        var images = new ArrayList<IIOImage>();
+        javax.imageio.metadata.IIOMetadata stream;
+        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(gif.toByteArray()))) {
+            var reader = ImageIO.getImageReaders(input).next();
+            reader.setInput(input);
+            stream = reader.getStreamMetadata();
+            for (var i = 0; i < reader.getNumImages(true); i++) {
+                images.add(reader.readAll(i, null));
+            }
+            reader.dispose();
+        }
+        assertEquals(10, images.get(1).getRenderedImage().getWidth(), "the JDK reader returns the sub-frame");
+        // the canvases a viewer shows, background transparent
+        var canvas = new int[40 * 30];
+        var expected = new ArrayList<int[]>();
+        int[] previous = null;
+        for (var i = 0; i < frames.size(); i++) {
+            if (i > 0 && disposals.get(i - 1).equals("restoreToBackgroundColor")) {
+                var last = images.get(i - 1).getRenderedImage();
+                for (var y = 0; y < last.getHeight(); y++) {
+                    for (var x = 0; x < last.getWidth(); x++) {
+                        canvas[(positions[i - 1][1] + y) * 40 + positions[i - 1][0] + x] = 0;
+                    }
+                }
+            } else if (i > 0 && disposals.get(i - 1).equals("restoreToPrevious")) {
+                canvas = previous.clone();
+            }
+            previous = canvas.clone();
+            var image = (BufferedImage) images.get(i).getRenderedImage();
+            for (var y = 0; y < image.getHeight(); y++) {
+                for (var x = 0; x < image.getWidth(); x++) {
+                    canvas[(positions[i][1] + y) * 40 + positions[i][0] + x] = image.getRGB(x, y);
+                }
+            }
+            expected.add(canvas.clone());
+        }
+        var writer = webpWriter();
+        var bytes = new ByteArrayOutputStream();
+        try (var output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            writer.prepareWriteSequence(stream);
+            for (var image : images) {
+                writer.writeToSequence(image, lossless(writer));
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+        try (var reader = Images.openAnimation(MediaSource.of(bytes.toByteArray()))) {
+            for (var i = 0; i < frames.size(); i++) {
+                var frame = BufferedImages.toBufferedImage(reader.read().picture());
+                assertEquals(40, frame.getWidth());
+                assertEquals(30, frame.getHeight());
+                for (var y = 0; y < 30; y++) {
+                    for (var x = 0; x < 40; x++) {
+                        var want = expected.get(i)[y * 40 + x];
+                        var got = frame.getRGB(x, y);
+                        var where = "frame " + i + " at " + x + "," + y;
+                        assertEquals(want >>> 24, got >>> 24, where);
+                        if (want >>> 24 != 0) {
+                            assertEquals(want, got, where);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test
     @DisplayName("rejects misuse of the sequence calls")
     void misuse() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {

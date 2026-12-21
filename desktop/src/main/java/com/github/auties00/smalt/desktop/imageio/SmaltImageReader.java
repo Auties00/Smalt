@@ -59,7 +59,7 @@ import java.util.Optional;
  * or RGBA samples in the sRGB or linear gray color space, the layout the JDK's PNG reader gives a 16-bit
  * PNG. A deep picture is gray when it has no chroma or its three color samples are equal in every pixel.
  * The frames of an animation read as {@link BufferedImage#TYPE_INT_ARGB}, or, for the animations whose decoder
- * keeps more than 8 bits (10 and 12-bit AVIF and HEIC), as interleaved {@link DataBuffer#TYPE_USHORT} RGBA
+ * keeps more than 8 bits (10 and 12-bit AVIF and HEIC, 16-bit APNG), as interleaved {@link DataBuffer#TYPE_USHORT} RGBA
  * images in the sRGB color space, with the 8-bit types offered after it.
  * Other images read as {@link BufferedImage#TYPE_INT_ARGB} when they have alpha,
  * {@link BufferedImage#TYPE_BYTE_GRAY} when they are monochrome and {@link BufferedImage#TYPE_INT_RGB}

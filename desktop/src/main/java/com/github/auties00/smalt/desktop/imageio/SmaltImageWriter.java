@@ -10,6 +10,7 @@ import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.PageWriter;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.io.ByteArrayMediaSink;
 import com.github.auties00.smalt.io.MediaSink;
@@ -73,8 +74,12 @@ import java.util.Optional;
  * true for WebP, APNG and GIF), the writer also writes sequences: every image written between
  * {@link #prepareWriteSequence(IIOMetadata)} and {@link #endWriteSequence()} becomes a frame of one
  * animation, encoded with {@link Images#openAnimationWriter(ImageFormat, int, int, ImageEncoderOptions,
- * MediaSink)} under the options and metadata of the first frame. The first frame fixes the canvas size,
- * and every later frame must have it. A frame is shown for the delay its image metadata carries: the
+ * MediaSink)} under the options and metadata of the first frame. A frame with the JDK GIF reader's metadata is
+ * drawn at the position its image descriptor gives, over the frames before it as their disposal methods leave
+ * them, on a transparent canvas the size of the logical screen of the GIF stream metadata passed to
+ * {@link #prepareWriteSequence(IIOMetadata)}, or else reaching from the top left corner to the far corner of the
+ * first frame. Any other first frame fixes the canvas size, and every later one must have it. A frame is shown for
+ * the delay its image metadata carries: the
  * {@code delayMillis} of a {@link SmaltImageMetadata}, or the {@code delayTime} of the JDK GIF reader's
  * metadata; an image without either is shown for {@value #DEFAULT_DELAY_MILLIS} milliseconds. The animation
  * plays as many times as the stream metadata passed to {@link #prepareWriteSequence(IIOMetadata)} says (the
@@ -106,6 +111,11 @@ public final class SmaltImageWriter extends ImageWriter {
      * The name of the JDK GIF reader's image metadata format.
      */
     private static final String GIF_IMAGE_FORMAT = "javax_imageio_gif_image_1.0";
+
+    /**
+     * The native stream metadata format of the JDK GIF reader and writer.
+     */
+    private static final String GIF_STREAM_FORMAT = "javax_imageio_gif_stream_1.0";
 
     /**
      * The name of the JDK JPEG plug-in's image metadata format.
@@ -161,6 +171,17 @@ public final class SmaltImageWriter extends ImageWriter {
      * The pages of the sequence being written, or {@code null} before its first page or for animations.
      */
     private PageWriter pageSequence;
+
+    /**
+     * The logical screen of the GIF stream metadata of the sequence being written, width then height, or zeros.
+     */
+    private final int[] sequenceScreen = new int[2];
+
+    /**
+     * The canvas the GIF frames of the sequence being written are composited on, or {@code null} before the first
+     * one.
+     */
+    private GifCanvas gifCanvas;
 
     /**
      * Constructs a writer.
@@ -454,6 +475,10 @@ public final class SmaltImageWriter extends ImageWriter {
         }
         sequenceLoopCount = streamMetadata == null ? -1
                 : ((SmaltStreamMetadata) convertStreamMetadata(streamMetadata, null)).loopCount().orElse(-1);
+        var screen = gifScreen(streamMetadata);
+        sequenceScreen[0] = screen == null ? 0 : intAttribute(screen, "logicalScreenWidth");
+        sequenceScreen[1] = screen == null ? 0 : intAttribute(screen, "logicalScreenHeight");
+        gifCanvas = null;
         sequenceSink = MediaSink.memory();
         sequence = null;
         pageSequence = null;
@@ -466,7 +491,8 @@ public final class SmaltImageWriter extends ImageWriter {
      * next page of the file.
      *
      * @throws IllegalArgumentException if the source region selects no pixel, a raster is not one the class
-     * documents, the frame size differs from the first frame's, or the format cannot hold the page
+     * documents, the frame size differs from the canvas size and its metadata is not the JDK GIF reader's, or the
+     * format cannot hold the page
      * @throws IllegalStateException if no sequence is being written
      * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
      * @throws IOException if writing the sink fails
@@ -492,14 +518,15 @@ public final class SmaltImageWriter extends ImageWriter {
             }
             try {
                 if (Images.isAnimationEncodable(format)) {
+                    var frame = composite(BufferedImages.toEightBitRgba(picture), image.getMetadata());
                     if (sequence == null) {
                         var loops = sequenceLoopCount >= 0 ? sequenceLoopCount : loopCount(image.getMetadata());
                         var options = withMetadata(SmaltImageWriteParam.toOptions(param), metadata, false).toBuilder()
                                 .loopCount(loops).build();
-                        sequence = Images.openAnimationWriter(format, picture.width(), picture.height(), options,
+                        sequence = Images.openAnimationWriter(format, frame.width(), frame.height(), options,
                                 sequenceSink);
                     }
-                    sequence.write(BufferedImages.toEightBitRgba(picture), delayMillis(image.getMetadata()) * 1000L);
+                    sequence.write(frame, delayMillis(image.getMetadata()) * 1000L);
                 } else {
                     if (pageSequence == null) {
                         pageSequence = Images.openPageWriter(format, SmaltImageWriteParam.toOptions(param), sequenceSink);
@@ -556,6 +583,7 @@ public final class SmaltImageWriter extends ImageWriter {
                     sequence = null;
                     pageSequence = null;
                     sequenceSink = null;
+                    gifCanvas = null;
                     if (animation != null) {
                         animation.close();
                     } else {
@@ -602,6 +630,7 @@ public final class SmaltImageWriter extends ImageWriter {
         sequence = null;
         pageSequence = null;
         sequenceSink = null;
+        gifCanvas = null;
     }
 
     /**
@@ -936,6 +965,66 @@ public final class SmaltImageWriter extends ImageWriter {
             }
         }
         return 0;
+    }
+
+    /**
+     * Returns the frame an animation shows for an image of a sequence: a GIF frame of the JDK GIF reader, whose
+     * metadata places it on the logical screen, composited there over the frames before it; any other image as it is.
+     *
+     * @param frame the image's pixels
+     * @param metadata the image metadata, or {@code null}
+     * @return the frame
+     */
+    private RgbaPicture composite(RgbaPicture frame, IIOMetadata metadata) {
+        var descriptor = gifNode(metadata, "ImageDescriptor");
+        if (descriptor == null) {
+            return frame;
+        }
+        var left = intAttribute(descriptor, "imageLeftPosition");
+        var top = intAttribute(descriptor, "imageTopPosition");
+        if (gifCanvas == null) {
+            var width = sequenceScreen[0] > 0 ? sequenceScreen[0] : left + frame.width();
+            var height = sequenceScreen[1] > 0 ? sequenceScreen[1] : top + frame.height();
+            gifCanvas = new GifCanvas(width, height);
+        }
+        var control = gifNode(metadata, "GraphicControlExtension");
+        return gifCanvas.draw(frame, left, top, control == null ? "none" : control.getAttribute("disposalMethod"));
+    }
+
+    /**
+     * Returns the logical screen of the JDK GIF writer's and reader's stream metadata.
+     *
+     * @param metadata the stream metadata, or {@code null}
+     * @return the {@code LogicalScreenDescriptor} node, or {@code null} when the metadata is not GIF metadata or
+     * lacks it
+     */
+    private static IIOMetadataNode gifScreen(IIOMetadata metadata) {
+        if (metadata == null || metadata.getMetadataFormatNames() == null
+                || !Arrays.asList(metadata.getMetadataFormatNames()).contains(GIF_STREAM_FORMAT)) {
+            return null;
+        }
+        var root = metadata.getAsTree(GIF_STREAM_FORMAT);
+        for (var child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if ("LogicalScreenDescriptor".equals(child.getNodeName()) && child instanceof IIOMetadataNode node) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns a non-negative integer attribute of a GIF metadata node.
+     *
+     * @param node the node
+     * @param name the attribute name
+     * @return the value, or 0 when it is missing or not a non-negative integer
+     */
+    private static int intAttribute(IIOMetadataNode node, String name) {
+        var value = node.getAttribute(name);
+        if (value.isEmpty() || value.length() > 5 || !value.chars().allMatch(Character::isDigit)) {
+            return 0;
+        }
+        return Integer.parseInt(value);
     }
 
     /**

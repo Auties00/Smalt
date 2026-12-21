@@ -198,7 +198,7 @@ Every name also matches in upper case. smalt-image encodes JPEG through its own 
 
 - Detects the format from the content (the first 64 KiB), never from the file name.
 - Reads stills deeper than 8 bits as 16-bit images, and also offers 8-bit image types.
-- Reads the frames of 10 and 12-bit AVIF and HEIC animations as 16-bit RGBA images; other animations read as 8-bit RGBA.
+- Reads the frames of 10 and 12-bit AVIF and HEIC animations and of 16-bit APNG animations as 16-bit RGBA images; other animations read as 8-bit RGBA.
 - Describes the file in stream metadata (`SmaltStreamMetadata`): format, size, still, animation or pages, image count and loop count.
 - Honors source region, subsampling, destination offset, image and type, and source and destination bands.
 - Supports `readRaster`.
@@ -311,7 +311,8 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - **No codec artifact, no format.** ImageIO providers deregister, and Java Sound declines the file, when no artifact handles the format.
 - **Put the codec artifacts on the path at startup.** ImageIO fixes each provider's format list when it registers the plug-ins.
 - **`ImageIO.read` on a TIFF or BMP** uses only the JDK reader and throws if it fails; ask for `SmaltImageIo.TIFF` or `.BMP` by name.
-- **Animated images read as 8-bit** except AVIF and HEIC, and all frames written to an animation must match the first frame's size.
+- **Animated JPEG XL reads as 8-bit**, and frames written to an animation must match the first frame's size, except
+  GIF frames of the JDK's reader, which are drawn at their positions on the logical screen.
 - **Java Sound reads only the first audio track** of a file.
 - **AC-3 and E-AC-3** cannot be written through Java Sound, and ALAC only as a CAF file, not as an encoded stream.
 
