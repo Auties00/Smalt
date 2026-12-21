@@ -324,7 +324,7 @@ internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/audio/ac3/
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/audio/ac3/internal/SpxAnalysis.java	1
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/audio/amr/internal/nb/NbEncoder.java	1
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/audio/amr/internal/wbenc/WbEncoder.java	1
-internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/image/heic/internal/HeicAnimationWriter.java	6
+internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/image/heic/internal/HeicAnimationWriter.java	5
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/EncoderConfig.java	3
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/EncoderCore.java	4
 internal-unchecked-throw	mpeg/src/main/java/com/github/auties00/smalt/video/h264/encoder/internal/EncoderSettings.java	2
