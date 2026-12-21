@@ -362,8 +362,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private boolean timestampsExact = true;
 
     /**
-     * The greatest common divisor of the numbers of samples the producing packets of a decode from the start
-     * produced, so that every packet starts on a multiple of it; 0 before the second producing packet.
+     * The number of samples every producing packet of a decode from the start produced, 0 before the second
+     * producing packet, or -1 once two packets produced different numbers.
      */
     private long lattice;
 
@@ -1085,21 +1085,27 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Returns the multiple of samples the packets of a decode from the start started on, when the timestamps that
-     * disagreed with {@link #origin} did so by no more than their rounding, which is less than half of it: the
-     * rounding of the time base, and of millisecond timestamps, which containers that store time use whatever time
-     * base they report.
+     * Returns the number of samples every packet of a codec of fixed frames produces (AAC, MP3, AC-3, E-AC-3), when
+     * the packets of a decode from the start all produced it and the timestamps that disagreed with {@link #origin}
+     * did so by no more than their rounding, which is less than half of it: the rounding of the time base, and of
+     * millisecond timestamps, which containers that store time use whatever time base they report. Every packet then
+     * starts on a multiple of it, which a rounded timestamp names. Codecs whose packets may change length (PCM, FLAC,
+     * Vorbis, Opus) have none.
      *
      * @return the multiple, or 0 when rounded timestamps cannot name the packet
      */
     private long roundedLattice() {
+        var fixedFrames = switch (track.codec()) {
+            case AAC, MP3, AC3, EAC3 -> true;
+            default -> false;
+        };
         var rate = decoder.sampleRate();
         var timeBase = track.timeBase();
         var rounding = (long) Math.ceil(Math.max((double) rate * timeBase.numerator() / timeBase.denominator(),
                 rate / 1000.0));
-        // a few packets do not show that every packet keeps to the multiple: a short track is decoded from its start
-        return producingPackets >= MIN_LATTICE_PACKETS && lattice > 2 * rounding + 2 && deviation <= rounding
-                ? lattice : 0;
+        // a short track is decoded from its start
+        return fixedFrames && producingPackets >= MIN_LATTICE_PACKETS && lattice > 2 * rounding + 2
+                && deviation <= rounding ? lattice : 0;
     }
 
     /**
@@ -1111,22 +1117,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     private long snapped(long index) {
         return restartLattice == 0 ? index : Math.round((double) index / restartLattice) * restartLattice;
-    }
-
-    /**
-     * Returns the greatest common divisor of two non-negative numbers.
-     *
-     * @param a the first number
-     * @param b the second number
-     * @return the divisor, {@code b} when {@code a} is 0
-     */
-    private static long gcd(long a, long b) {
-        while (b != 0) {
-            var next = a % b;
-            a = b;
-            b = next;
-        }
-        return a;
     }
 
     /**
@@ -1154,8 +1144,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
         }
         var index = track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate()));
         if (!restarted) {
-            if (lastPacketStart != UNKNOWN) {
-                lattice = gcd(lattice, produced - lastPacketStart);
+            if (lastPacketStart != UNKNOWN && lattice >= 0) {
+                var length = produced - lastPacketStart;
+                lattice = lattice == 0 || lattice == length ? length : -1;
             }
             lastPacketStart = produced;
         }
@@ -2210,11 +2201,10 @@ public final class AudioStreamDecoder implements AutoCloseable {
          * in Ogg, MP4, FLAC, MPEG audio, ADTS and PCM files, and in Matroska files whose packet
          * durations are whole multiples of the {@code TimestampScale} (20 ms Opus packets at the
          * default millisecond scale). It also holds when the container rounds timestamps by less than
-         * half the number of samples every packet starts on a multiple of, so that a rounded timestamp
-         * still names its packet: Matroska at the default millisecond scale with AAC (1024 or 2048
-         * samples) or MP3, or with Vorbis whose short blocks are 512 samples or longer. It fails
-         * otherwise, such as Matroska with Vorbis of 256-sample short blocks at 44.1 or 48 kHz, where no
-         * number of packets pins the sample down.
+         * half the number of samples of a frame of a codec whose frames are all as long, so that a rounded
+         * timestamp still names its frame: Matroska at the default millisecond scale with AAC, MP3, AC-3
+         * or E-AC-3. It fails otherwise, such as Matroska with Vorbis at 44.1 or 48 kHz, where no number
+         * of packets pins the sample down.
          *
          * @return {@code true} when the timestamps are sample-accurate
          */

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.ByteBuffer;
@@ -156,38 +157,39 @@ class ReaderSeekTest {
             }
         }
 
-        @Test
-        @DisplayName("seeks near the target in Matroska whose millisecond timestamps still name the packet")
-        void roundedMatroska() throws IOException, MediaException, InterruptedException {
-            // 1024-sample packets at 44.1 kHz: the rounding to milliseconds, 44 samples, is far below half a packet
+        @ParameterizedTest(name = "packets of {0} then {1} samples")
+        @CsvSource({"1024, 1024", "1024, 1000"})
+        @DisplayName("seeks PCM in Matroska, whose millisecond timestamps it cannot place, from the start")
+        void roundedMatroska(int first, int later) throws IOException, MediaException, InterruptedException {
+            // PCM packets may change length, so rounded timestamps never name the packet, whatever the first ones
             var rate = 44_100;
             var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(rate))
                     .sampleRate(rate).layout(ChannelLayout.MONO).bitsPerSample(16).build();
             var sink = MediaSink.memory();
-            var packets = 400;
+            var position = 0L;
             try (var muxer = new MatroskaMuxer(sink)) {
                 muxer.addTrack(track);
-                for (var index = 0; index < packets; index++) {
-                    var data = ByteBuffer.allocate(1024 * 2).order(ByteOrder.LITTLE_ENDIAN);
-                    for (var i = 0; i < 1024; i++) {
-                        data.putShort((short) ((index * 1024 + i) % 30_000 - 15_000));
+                for (var index = 0; index < 400; index++) {
+                    var frames = index < 100 ? first : later;
+                    var data = ByteBuffer.allocate(frames * 2).order(ByteOrder.LITTLE_ENDIAN);
+                    for (var i = 0; i < frames; i++) {
+                        data.putShort((short) ((position + i) % 30_000 - 15_000));
                     }
-                    muxer.writePacket(new Packet(1, data.array(), index * 1024L, index * 1024L, 1024, true));
+                    muxer.writePacket(new Packet(1, data.array(), position, position, frames, true));
+                    position += frames;
                 }
                 muxer.finish();
             }
             var bytes = sink.toByteArray();
             try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
                 var read = (AudioTrack) demuxer.tracks().getFirst();
-                var timing = AudioStreamDecoder.measure(demuxer, read, AudioStreamDecoderOptions.defaults());
-                assertTrue(timing.isExact());
-                assertTrue(timing.seekMicros(8_000_000) > 7_000_000, "seeks near the target, not to the start");
+                assertFalse(AudioStreamDecoder.measure(demuxer, read, AudioStreamDecoderOptions.defaults()).isExact());
             }
             float[] whole;
             try (var reader = AudioReader.open(MediaSource.of(bytes))) {
                 whole = drainAll(reader);
             }
-            for (var target : new long[]{1_000_000, 4_321_000, 8_000_000, 9_200_000}) {
+            for (var target : new long[]{1_000_000, 4_321_000, 8_000_000}) {
                 try (var reader = AudioReader.open(MediaSource.of(bytes))) {
                     reader.seek(target);
                     var start = (int) Math.round(target * (double) rate / 1_000_000);
