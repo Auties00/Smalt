@@ -88,6 +88,28 @@ class SampleAesDecryptionTest {
         }
     }
 
+    /**
+     * {@return the dump of a stream written clear, its audio tracks with the priming of the input, which only the
+     * audio setup information of an encrypted stream carries}
+     */
+    private static Dump primed(Dump clear) throws Exception {
+        var skips = new java.util.HashMap<Codec, Long>();
+        try (var source = MediaSource.of(INPUT); var demuxer = com.github.auties00.smalt.container.Containers
+                .openDemuxer(source)) {
+            for (var track : demuxer.tracks()) {
+                if (track instanceof AudioTrack audio) {
+                    skips.put(audio.codec(), audio.skipSamples());
+                }
+            }
+        }
+        var tracks = new ArrayList<Track>();
+        for (var track : clear.tracks()) {
+            tracks.add(track instanceof AudioTrack audio ? audio.toBuilder().skipSamples(skips.get(audio.codec()))
+                    .build() : track);
+        }
+        return new Dump(tracks, clear.packets());
+    }
+
     private static List<Codec> codecs(Dump dump) {
         return dump.tracks().stream().map(Track::codec).toList();
     }
@@ -99,7 +121,7 @@ class SampleAesDecryptionTest {
         var encrypted = mux(TsMuxerOptions.builder().sampleAes(KEY, IV).build());
         assertEquals(List.of(Codec.H264, Codec.AAC, Codec.AC3, Codec.EAC3), codecs(clear));
         assertTrue(clear.packets().size() > 40, clear.packets().size() + " packets");
-        assertSame(clear, dump(encrypted, keys(KEY, IV)));
+        assertSame(primed(clear), dump(encrypted, keys(KEY, IV)));
     }
 
     @Test
@@ -176,7 +198,7 @@ class SampleAesDecryptionTest {
         System.arraycopy(ts, 0, clearJoined, 0, ts.length);
         System.arraycopy(ts, 0, clearJoined, ts.length, ts.length);
         var options = TsDemuxerOptions.builder().sampleAesKeys(schedule).build();
-        assertSame(dump(clearJoined, TsDemuxerOptions.defaults()), dump(joined, options));
+        assertSame(primed(dump(clearJoined, TsDemuxerOptions.defaults())), dump(joined, options));
         // the second key alone fails on the first part's AC-3 syncframes
         assertThrows(MediaException.Malformed.class, () -> dump(joined, keys(otherKey, otherIv)));
     }

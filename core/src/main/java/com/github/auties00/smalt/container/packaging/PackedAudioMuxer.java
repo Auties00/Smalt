@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.codec.Ac3Configs;
+import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.header.AdtsHeader;
 import com.github.auties00.smalt.internal.io.CallOutput;
 import com.github.auties00.smalt.io.MediaSink;
@@ -238,7 +239,15 @@ final class PackedAudioMuxer implements Muxer {
             case AC3 -> "zac3";
             default -> "zec3";
         };
-        var priming = (int) Math.min(0xFFFF, Math.max(0, audio.skipSamples()));
+        var skip = Math.max(0, audio.skipSamples());
+        if (audio.codec() == Codec.AAC && data.length >= 2 && (data[0] & 0xFF) >>> 3 != 31 && audio.sampleRate() > 0) {
+            // the priming counts samples of the core rate, which an output rate of HE-AAC doubles
+            var core = AacRates.rate((data[0] & 0x07) << 1 | (data[1] & 0xFF) >>> 7);
+            if (core > 0 && core < audio.sampleRate()) {
+                skip = skip * core / audio.sampleRate();
+            }
+        }
+        var priming = (int) Math.min(0xFFFF, skip);
         var out = new ByteArrayOutputStream(8 + data.length);
         out.writeBytes(type.getBytes(StandardCharsets.US_ASCII));
         out.write(priming >> 8);

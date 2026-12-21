@@ -7,8 +7,10 @@ package com.github.auties00.smalt.container.ts;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
+import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.io.ByteWriter;
 import com.github.auties00.smalt.internal.nal.NalUnits;
+import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 
 
@@ -81,9 +83,10 @@ final class SampleAesEncryptor {
      * @param codec the stream's codec
      * @param config the codec configuration: the {@code AudioSpecificConfig} of AAC, the {@code dac3} or
      * {@code dec3} payload of AC-3 and E-AC-3
+     * @param priming the samples of encoder delay of an audio stream, in samples of the AAC core rate
      * @throws IllegalArgumentException if the configuration of an audio stream is missing or longer than 255 bytes
      */
-    static void descriptors(ByteWriter descriptors, Codec codec, byte[] config) {
+    static void descriptors(ByteWriter descriptors, Codec codec, byte[] config, int priming) {
         descriptors.u8(0x0F);
         descriptors.u8(4);
         descriptors.fourCc(switch (codec) {
@@ -112,10 +115,32 @@ final class SampleAesEncryptor {
         descriptors.u8(4 + 4 + 2 + 1 + 1 + config.length);
         descriptors.fourCc("apad");
         descriptors.fourCc(type);
-        descriptors.u16be(0);
+        descriptors.u16be(priming);
         descriptors.u8(1);
         descriptors.u8(config.length);
         descriptors.bytes(config);
+    }
+
+    /**
+     * Returns the priming of an audio track's setup information: its skipped samples, counted at the core rate of an
+     * HE-AAC configuration.
+     *
+     * @param track the audio track
+     * @param config its codec configuration, or {@code null}
+     * @return the priming, at most 65535
+     */
+    static int priming(AudioTrack track, byte[] config) {
+        var skip = Math.max(0, track.skipSamples());
+        var rate = track.sampleRate();
+        if (track.codec() == Codec.AAC && config != null && config.length >= 2 && (config[0] & 0xFF) >>> 3 != 31
+                && rate > 0) {
+            var index = (config[0] & 0x07) << 1 | (config[1] & 0xFF) >>> 7;
+            var core = AacRates.rate(index);
+            if (core > 0 && core < rate) {
+                skip = skip * core / rate;
+            }
+        }
+        return (int) Math.min(0xFFFF, skip);
     }
 
     /**

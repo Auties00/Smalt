@@ -1044,7 +1044,8 @@ public final class TsMuxer implements Muxer {
                 setup = Ac3Configs.declared(track.codec() == Codec.EAC3, audioTrack.sampleRate(),
                         audioTrack.layout().orElse(null));
             }
-            SampleAesEncryptor.descriptors(descriptors, track.codec(), setup);
+            SampleAesEncryptor.descriptors(descriptors, track.codec(), setup,
+                    track instanceof AudioTrack sound ? SampleAesEncryptor.priming(sound, setup) : 0);
             stream.sampleAes = new SampleAesEncryptor(key, options.sampleAesInitializationVector().orElseThrow());
         }
         stream.descriptors = descriptors.toByteArray();

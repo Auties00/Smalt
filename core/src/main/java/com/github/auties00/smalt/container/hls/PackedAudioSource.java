@@ -114,6 +114,11 @@ final class PackedAudioSource implements MediaSource {
     private final Long origin;
 
     /**
+     * The audio setup information of the first segment, or {@code null} when it has none.
+     */
+    private final Setup setup;
+
+    /**
      * The index of the segment held in {@link #decrypted}, or -1.
      */
     private int decryptedSegment = -1;
@@ -174,6 +179,7 @@ final class PackedAudioSource implements MediaSource {
             starts[index + 1] = starts[index] + (end - start - tag);
         }
         this.origin = first;
+        this.setup = count > 0 && this.keys[0] != null ? setupOf(0) : null;
         this.framings = new Framing[count];
         var verified = new HashSet<SampleAesKey>();
         for (var index = 0; index < count; index++) {
@@ -199,6 +205,45 @@ final class PackedAudioSource implements MediaSource {
      */
     Long origin() {
         return origin;
+    }
+
+    /**
+     * The audio setup information of an encrypted segment ("MPEG-2 Stream Encryption Format for HTTP Live
+     * Streaming", Audio Setup Information).
+     *
+     * @param audioType the audio type, such as {@code zach}
+     * @param priming the samples of encoder delay at the start of the stream, in samples of the AAC core rate
+     * @param data the setup data: the {@code AudioSpecificConfig}, or the {@code dac3} or {@code dec3} payload
+     */
+    record Setup(String audioType, int priming, byte[] data) {
+    }
+
+    /**
+     * {@return the audio setup information of the first segment, or {@code null} when it is clear or has none or
+     * a truncated one}
+     */
+    Setup setup() {
+        return setup;
+    }
+
+    /**
+     * Reads the audio setup information of a segment.
+     *
+     * @param index the index of the segment
+     * @return the setup information, or {@code null} when its tag has none or a truncated one
+     * @throws IOException if reading the source fails
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private Setup setupOf(int index) throws IOException, InterruptedException {
+        var start = joined.start(index);
+        var tag = payloads[index] - start;
+        var frames = tag > 0 ? tag(start, tag) : null;
+        var data = frames == null ? null : frames.privateFrame(SETUP_OWNER);
+        if (data == null || data.length < 8 || data.length < 8 + (data[7] & 0xFF)) {
+            return null;
+        }
+        return new Setup(new String(data, 0, 4, StandardCharsets.ISO_8859_1), (data[4] & 0xFF) << 8 | data[5] & 0xFF,
+                Arrays.copyOfRange(data, 8, 8 + (data[7] & 0xFF)));
     }
 
     @Override

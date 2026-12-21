@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.container.packaging;
 
+import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EncryptedFixtures;
@@ -12,6 +13,8 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Packets;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.validate.Validators;
+import com.github.auties00.smalt.track.AudioTrack;
+import com.github.auties00.smalt.track.Track;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -178,7 +181,26 @@ class PackagerEncryptionTest {
         // Smalt's demuxer decrypts every packet, the last ones included
         try (var plainDemuxer = HlsDemuxer.open(clear.resolve("r0.m3u8"));
              var demuxer = HlsDemuxer.open(encrypted.resolve("r0.m3u8"))) {
-            assertEquals(plainDemuxer.tracks(), demuxer.tracks());
+            // the audio setup information carries the priming, which clear transport streams have no place for
+            var priming = 0L;
+            try (var source = MediaSource.of(file); var demuxer2 = Containers.openDemuxer(source)) {
+                for (var track : demuxer2.tracks()) {
+                    if (track instanceof AudioTrack sound) {
+                        priming = sound.skipSamples();
+                    }
+                }
+            }
+            assertTrue(priming > 0 || !audio.equals("aac"), "the AAC encoder's priming");
+            var tracks = new ArrayList<Track>();
+            for (var track : demuxer.tracks()) {
+                if (track instanceof AudioTrack sound) {
+                    assertEquals(priming, sound.skipSamples());
+                    tracks.add(sound.toBuilder().skipSamples(0).build());
+                } else {
+                    tracks.add(track);
+                }
+            }
+            assertEquals(plainDemuxer.tracks(), tracks);
             var plainPackets = Packets.readAll(plainDemuxer);
             var packets = Packets.readAll(demuxer);
             assertEquals(plainPackets.size(), packets.size());

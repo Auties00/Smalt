@@ -120,7 +120,8 @@ import java.util.Set;
  * {@code SAMPLE-AES} (ADTS, AC-3 and E-AC-3 frames, as Apple's "MPEG-2 Stream Encryption Format for HTTP Live
  * Streaming" defines them, the codec named by the {@code com.apple.streaming.audioDescription} frame of their ID3
  * tag) are decrypted with the same keys and vectors; the first AC-3 or E-AC-3 syncframe a key decrypts must pass its
- * CRC check. WebVTT segments encrypted with {@code AES-128} are decrypted; under a {@code SAMPLE-AES} key they are
+ * CRC check. The audio setup information of the first segment gives the track's skipped samples (its priming) and,
+ * for HE-AAC over the core the ADTS headers describe, its configuration. WebVTT segments encrypted with {@code AES-128} are decrypted; under a {@code SAMPLE-AES} key they are
  * read as they are, since sample encryption covers the samples of audio and video codecs only.
  *
  * <p>A live playlist, without {@code EXT-X-ENDLIST} and not of {@code EXT-X-PLAYLIST-TYPE:VOD}, is read as far as it
@@ -1176,8 +1177,8 @@ public final class HlsDemuxer implements Demuxer {
                     var packed = new PackedAudioSource(source, uris, tsKeys, inner.limits());
                     source = null;
                     try {
-                        demuxer = format != null ? Containers.openDemuxer(packed, inner)
-                                : new Ac3FramesDemuxer(packed, inner);
+                        demuxer = SetupDemuxer.of(format != null ? Containers.openDemuxer(packed, inner)
+                                : new Ac3FramesDemuxer(packed, inner), packed.setup());
                     } catch (Throwable exception) {
                         packed.close();
                         throw exception;

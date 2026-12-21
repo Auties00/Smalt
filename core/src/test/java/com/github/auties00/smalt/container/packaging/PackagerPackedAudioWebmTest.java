@@ -12,6 +12,7 @@ import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.validate.Validators;
+import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Track;
@@ -432,6 +433,12 @@ class PackagerPackedAudioWebmTest {
             try (var reference = new HlsDemuxer(MediaSource.of(clearDirectory.resolve(clear.masterPlaylist()
                     .orElseThrow())), options(clearDirectory, null));
                  var demuxer = new HlsDemuxer(MediaSource.of(master), options(directory, null))) {
+                if (mode.startsWith("sample-aes")) {
+                    // the audio setup information carries the priming, which clear packed audio has no place for
+                    var priming = skipSamples(input);
+                    assertTrue(priming > 0 || mode.endsWith("ac3"), "the AAC encoder's priming");
+                    assertEquals(priming, ((AudioTrack) demuxer.tracks().getFirst()).skipSamples(), mode);
+                }
                 var want = packets(reference);
                 var got = packets(demuxer);
                 var codec = want.keySet().iterator().next();
@@ -445,6 +452,13 @@ class PackagerPackedAudioWebmTest {
             assertNoNewWarnings(master, input);
             assertEquals(ffmpegPackets(clearDirectory.resolve(clear.masterPlaylist().orElseThrow()), "0:a:0"),
                     ffmpegPackets(master, "0:a:0"));
+        }
+
+        /** {@return the skipped samples of the audio track of a file} */
+        private static long skipSamples(Path input) throws IOException, MediaException, InterruptedException {
+            try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source)) {
+                return ((AudioTrack) demuxer.tracks().getFirst()).skipSamples();
+            }
         }
 
         @Test
