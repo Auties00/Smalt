@@ -911,8 +911,10 @@ final class Presentation implements AutoCloseable {
                     if (stream.keyFrame == null) {
                         stream.keyFrame = packet.data();
                     }
+                    var time = track.timeBase().toMicros(presentationTime(packet));
+                    stream.keyFrameAt(time);
                     if (target.iFrames) {
-                        stream.pendingKeyTimes.add(track.timeBase().toMicros(presentationTime(packet)));
+                        stream.pendingKeyTimes.add(time);
                     }
                 }
                 writeTo(muxer, packet);
@@ -1073,8 +1075,11 @@ final class Presentation implements AutoCloseable {
                 if (track instanceof AudioTrack) {
                     stream.audioFrames.putIfAbsent(track.id(), packet.data());
                 }
-                if (stream.keyFrame == null && track instanceof VideoTrack && packet.keyframe()) {
-                    stream.keyFrame = packet.data();
+                if (track instanceof VideoTrack && packet.keyframe()) {
+                    if (stream.keyFrame == null) {
+                        stream.keyFrame = packet.data();
+                    }
+                    stream.keyFrameAt(track.timeBase().toMicros(presentationTime(packet)));
                 }
                 admit(target, track, packet);
             });

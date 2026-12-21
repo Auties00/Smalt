@@ -121,7 +121,7 @@ final class Manifests {
      * Returns the target duration the playlists of a stream declare (see {@link PackagingOptions#targetDuration()}):
      * with HLS playlists, the options' target; otherwise the longest segment rounded to whole seconds, which for an
      * event or live presentation with HLS playlists is taken once, from the segments of the first call that has
-     * any, and kept. Without HLS playlists, the value only sizes the live window of the DASH manifest, so the
+     * any, at least the segment duration plus the longest interval between key frames met so far, and kept. Without HLS playlists, the value only sizes the live window of the DASH manifest, so the
      * declared target is ignored.
      *
      * @param presentation the packaged presentation, its options and streams
@@ -139,9 +139,12 @@ final class Manifests {
             return target(durations);
         }
         if (stream.targetSeconds == 0) {
-            // a low-latency playlist is first written with parts only: its target is the segment duration
-            stream.targetSeconds = durations.length > 0 ? target(durations)
-                    : Math.max(1, (presentation.options.segmentMicros() + 500_000) / 1_000_000);
+            // a segment ends at the first key frame after the segment duration, so it runs longer by less than the
+            // interval between key frames; a low-latency playlist is first written with parts only
+            var micros = Math.min(presentation.options.segmentMicros(), Long.MAX_VALUE / 4)
+                    + Math.min(stream.longestKeyInterval, Long.MAX_VALUE / 4);
+            var headroom = Math.max(1, (micros + 500_000) / 1_000_000);
+            stream.targetSeconds = durations.length > 0 ? Math.max(headroom, target(durations)) : headroom;
         }
         return stream.targetSeconds;
     }

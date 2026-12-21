@@ -406,7 +406,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 ### Streaming
 
 - `Packager` never re-encodes. It cuts video segments only at key frames.
-- With a declared target duration, or in an event or live playlist, an HLS segment that runs longer fails with `MediaException.Unsupported`.
+- An HLS segment that runs longer than the playlist's target duration fails with `MediaException.Unsupported`. An event or live playlist without a declared target takes the segment duration plus the longest interval between key frames met before its first version, which a segment exceeds only when key frames are later further apart.
 - DASH needs CMAF or WebM segments: MPEG-TS and packed audio segments are HLS only, WebM segments DASH only.
 - Encryption uses clear keys. DRM key servers and the data of their `pssh` boxes are up to you.
 - Reading a remote presentation needs `DataReferenceResolver.http`. A live playlist or dynamic manifest is read as far as it is listed unless `HlsDemuxerOptions.followLive` or `DashDemuxerOptions.followLive` follows it; a followed presentation cannot seek.

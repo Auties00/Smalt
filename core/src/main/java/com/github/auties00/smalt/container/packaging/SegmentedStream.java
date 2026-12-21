@@ -147,6 +147,17 @@ final class SegmentedStream {
     long targetSeconds;
 
     /**
+     * The presentation time of the last key frame of the stream's video, in microseconds, or
+     * {@link Long#MIN_VALUE} before the first.
+     */
+    long lastKeyMicros = Long.MIN_VALUE;
+
+    /**
+     * The longest interval between two key frames of the stream's video so far, in microseconds.
+     */
+    long longestKeyInterval;
+
+    /**
      * The first key frame of the video track, or the first packet of a text track, kept for codec strings that
      * need it.
      */
@@ -890,6 +901,18 @@ final class SegmentedStream {
     }
 
     /**
+     * Receives a key frame of the stream's video, so that the longest interval between key frames is known.
+     *
+     * @param micros its presentation time, in microseconds
+     */
+    void keyFrameAt(long micros) {
+        if (lastKeyMicros != Long.MIN_VALUE && micros > lastKeyMicros) {
+            longestKeyInterval = Math.max(longestKeyInterval, micros - lastKeyMicros);
+        }
+        lastKeyMicros = micros;
+    }
+
+    /**
      * Records the whole state of the stream between two calls of a presentation, for a finish that is taken back:
      * unlike a {@link Mark}, putting it back makes no file operation, since the presentation takes back the operations
      * made since itself.
@@ -902,6 +925,8 @@ final class SegmentedStream {
         var init = this.init;
         var segments = List.copyOf(this.segments);
         var targetSeconds = this.targetSeconds;
+        var lastKeyMicros = this.lastKeyMicros;
+        var longestKeyInterval = this.longestKeyInterval;
         var keyFrame = this.keyFrame;
         var audioFrames = new HashMap<>(this.audioFrames);
         var keyFrames = List.copyOf(this.keyFrames);
@@ -946,6 +971,8 @@ final class SegmentedStream {
             this.segments.clear();
             this.segments.addAll(segments);
             this.targetSeconds = targetSeconds;
+            this.lastKeyMicros = lastKeyMicros;
+            this.longestKeyInterval = longestKeyInterval;
             this.keyFrame = keyFrame;
             this.audioFrames.clear();
             this.audioFrames.putAll(audioFrames);

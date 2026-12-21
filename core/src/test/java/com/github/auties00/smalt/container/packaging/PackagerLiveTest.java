@@ -153,7 +153,7 @@ class PackagerLiveTest {
             recorded[0] = output;
             var result = pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).removeExpiredSegments(true)
-                    .build(), Presentations.video("320x240", "400k", 30, 12));
+                    .targetDuration(1).build(), Presentations.video("320x240", "400k", 30, 12));
             var versions = output.texts("v0.m3u8");
             assertEquals(13, versions.size());
             for (var index = 0; index < versions.size(); index++) {
@@ -186,7 +186,7 @@ class PackagerLiveTest {
             var output = recording(directory);
             pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).removeExpiredSegments(true)
-                    .trickPlay(true).build(), Presentations.video("320x240", "400k", 30, 12));
+                    .targetDuration(1).trickPlay(true).build(), Presentations.video("320x240", "400k", 30, 12));
             var iFrames = output.texts("v0_iframes.m3u8");
             assertEquals(13, iFrames.size());
             for (var version : iFrames) {
@@ -296,24 +296,44 @@ class PackagerLiveTest {
         }
 
         @Test
-        @DisplayName("fix an automatic target with the first version and reject the longer segment that follows")
-        void automatic() throws IOException {
+        @DisplayName("fix an automatic target of the segment duration and the key frame interval, which a later, longer "
+                + "segment fits")
+        void automatic() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("target-automatic");
             var output = recording(directory);
+            pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
+                    .presentation(PackagingOptions.Presentation.EVENT).build(), irregular());
+            var versions = output.texts("v0.m3u8");
+            assertTrue(versions.size() >= 9, versions.size() + " versions");
+            assertEquals(List.of(2), targets(versions).stream().distinct().toList());
+            var last = versions.getLast();
+            assertTrue(last.contains("#EXTINF:2.000000,\nv0_00004.ts\n"), last);
+        }
+
+        @Test
+        @DisplayName("reject a segment longer than the automatic target, when key frames are further apart than before")
+        void automaticExceeded() throws IOException {
+            var directory = Presentations.directory("target-automatic-exceeded");
+            var output = recording(directory);
+            // key frames at 0 to 3 seconds and from 6 seconds on: the segment from 3 seconds lasts three
+            var sparse = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=10"),
+                    List.of("-c:v", "libx264", "-b:v", "150k", "-g", "300", "-keyint_min", "300", "-sc_threshold", "0",
+                            "-bf", "0", "-force_key_frames", "0,1,2,3,6,7,8,9"));
             var failure = assertThrows(MediaException.Unsupported.class, () -> pack(output, PackagingOptions.hls()
                     .toBuilder().segmentMicros(1_000_000).presentation(PackagingOptions.Presentation.EVENT).build(),
-                    irregular()));
+                    sparse));
             assertTrue(failure.getMessage().contains("segment 4 of stream v0"), failure.getMessage());
             var versions = output.texts("v0.m3u8");
             assertEquals(3, versions.size(), "the versions listing the one-second segments");
-            assertEquals(List.of(1, 1, 1), targets(versions));
+            assertEquals(List.of(2, 2, 2), targets(versions));
             for (var version : versions) {
                 assertFalse(version.contains("v0_00004.ts"), version);
             }
         }
 
         @Test
-        @DisplayName("keep an automatic target that every segment fits, in media and I-frame playlists")
+        @DisplayName("keep an automatic target of the segment duration and the key frame interval, in media and I-frame "
+                + "playlists")
         void automaticRegular() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("target-automatic-regular");
             var output = recording(directory);
@@ -323,7 +343,8 @@ class PackagerLiveTest {
             for (var name : List.of("v0_video.m3u8", "v0_video_iframes.m3u8")) {
                 var targets = targets(output.texts(name));
                 assertTrue(targets.size() >= 4, name);
-                assertEquals(List.of(2), targets.stream().distinct().toList(), name);
+                // two-second segments of one-second groups of pictures
+                assertEquals(List.of(3), targets.stream().distinct().toList(), name);
             }
         }
 
