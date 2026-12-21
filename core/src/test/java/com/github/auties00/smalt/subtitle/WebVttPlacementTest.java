@@ -96,6 +96,31 @@ class WebVttPlacementTest {
     }
 
     @Test
+    @DisplayName("lays a vertical cue out in columns from the right or the left edge")
+    void vertical() throws Exception {
+        var horizontal = place("", "Hamburg");
+        var rl = place("vertical:rl", "Hamburg");
+        var lr = place("vertical:lr", "Hamburg");
+        // seven letters stacked: a column taller than wide, against the right edge or the left one
+        assertTrue(rl[3] - rl[1] > 2 * (rl[2] - rl[0]), "a column: " + java.util.Arrays.toString(rl));
+        assertTrue(horizontal[2] - horizontal[0] > horizontal[3] - horizontal[1], "a line");
+        assertTrue(centerX(rl) > WIDTH * 3 / 4, "rl starts at the right edge");
+        assertTrue(centerX(lr) < WIDTH / 4, "lr starts at the left edge");
+        // a second line is a second column: to the left of the first for rl, to the right for lr
+        var rlTwo = place("vertical:rl", "Ham\nburg");
+        var lrTwo = place("vertical:lr", "Ham\nburg");
+        assertTrue(rlTwo[2] - rlTwo[0] > rl[2] - rl[0], "two columns are wider than one");
+        assertEquals(rl[2], rlTwo[2], 2, "rl grows to the left");
+        assertEquals(lr[0], lrTwo[0], 2, "lr grows to the right");
+        // position places the columns along the height, line across the width
+        var top = place("vertical:rl position:0% align:start", "Hamburg");
+        var bottom = place("vertical:rl position:100% align:end", "Hamburg");
+        assertTrue(top[1] < bottom[1], "position moves the column down");
+        var middle = place("vertical:rl line:50%,center", "Hamburg");
+        assertTrue(Math.abs(centerX(middle) - WIDTH / 2) <= 3, "line centers the column across the width");
+    }
+
+    @Test
     @DisplayName("draws tabs and carriage returns as spaces, other controls as nothing, and other spaces as spaces")
     void characters() throws Exception {
         var plain = place("", "Ham burg");

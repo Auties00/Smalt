@@ -73,8 +73,11 @@ import java.util.Optional;
  * in a region form a column at the region's bottom, in the order they start, and the lines that rise
  * above the region are hidden (a scroll region is drawn as its scrolling ends, without the transition).
  * The {@code ::cue} rules with {@code :past} and {@code :future} style the text before and after the time
- * the cues are drawn at, by the cue's timestamp tags. The {@code vertical} setting is not applied: such
- * cues are laid out horizontally. Cues drawn together are stacked away from the edge their row is aligned
+ * the cues are drawn at, by the cue's timestamp tags. A cue whose {@code vertical} setting is {@code rl} or
+ * {@code lr} is laid out in columns, from the right edge or the left, each glyph upright in a cell as tall as it is
+ * wide and without underline or strikeout; {@code line} places its first column across the width and
+ * {@code position}, {@code size} and {@code align} its columns along the height, and it is neither placed in a
+ * region nor stacked. Cues drawn together are stacked away from the edge their row is aligned
  * to, in the order they start.
  *
  * <h2>Text</h2>
@@ -549,7 +552,8 @@ public final class SubtitleRenderer {
         var context = Markup.Context.of(cue).withWebVtt(webVtt).withNow(now);
         if (markup == SubtitleMarkup.WEBVTT) {
             placement.webVtt(cue.settings());
-            if (!webVtt.regions().isEmpty()) {
+            // a vertical cue is in no region (W3C WebVTT, "parse the WebVTT cue settings")
+            if (!webVtt.regions().isEmpty() && placement.vertical == 0) {
                 region = WebVttRegion.of(webVtt.regions(), cue.settings());
             }
         } else {
@@ -572,7 +576,10 @@ public final class SubtitleRenderer {
                 placement.anchorY = placed.y();
             }
         }
-        var maxWidth = placement.boxWidth(width, style.marginX());
+        // a vertical cue lays its lines out as columns, whose length the picture's height bounds
+        var vertical = placement.vertical != 0;
+        var maxWidth = vertical ? placement.columnLength(height, style.marginY())
+                : placement.boxWidth(width, style.marginX());
         var lines = layout(styled.runs(), fonts, style, em, height, maxWidth);
         var visible = false;
         var widest = 0.0;
@@ -602,8 +609,9 @@ public final class SubtitleRenderer {
         var padX = (int) Math.ceil(outline + bold + 1 + ITALIC_SHEAR * reach);
         var linesHeight = lines.size() * lineHeight;
         // text past four picture sizes is clipped by the target anyway, so the block is bounded
-        var blockWidth = (int) Math.ceil(Math.min(widest, 4.0 * width)) + 2 * padX;
-        var blockHeight = (int) Math.ceil(Math.min(linesHeight, 4.0 * height)) + padTop + padBottom;
+        var blockWidth = (int) Math.ceil(Math.min(vertical ? linesHeight : widest, 4.0 * width)) + 2 * padX;
+        var blockHeight = (int) Math.ceil(Math.min(vertical ? widest : linesHeight, 4.0 * height)) + padTop
+                + padBottom;
         LimitChecks.checkArea(limits, blockWidth, blockHeight, "a subtitle block");
         var groups = new LinkedHashMap<Integer, Rasterizer[]>();
         var backgrounds = new LinkedHashMap<Long, Rasterizer>();
@@ -612,14 +620,27 @@ public final class SubtitleRenderer {
             var line = lines.get(row);
             var top = padTop + row * lineHeight;
             var baseline = top + (lineHeight - (ascent + descent)) / 2 + ascent;
-            var left = padX + switch (placement.textColumn) {
+            var lead = switch (placement.textColumn) {
                 case 0 -> 0.0;
                 case 2 -> widest - line.width;
                 default -> (widest - line.width) / 2;
             };
+            var left = padX + lead;
+            // a column of a vertical cue: the first one at the right of an rl cue, at the left of an lr one
+            var columnLeft = padX + (placement.vertical == 1 ? lines.size() - 1 - row : row) * lineHeight;
             for (var glyph : line.glyphs) {
                 var x = left + glyph.position;
-                if (glyph.background != StyledText.NO_COLOR) {
+                if (vertical) {
+                    // the glyph stands upright in its cell of the column, as tall as it is wide
+                    var cellTop = padTop + lead + glyph.position;
+                    x = columnLeft + (lineHeight - glyph.advance) / 2;
+                    baseline = cellTop + (glyph.advance - (ascent + descent)) / 2 + ascent;
+                    if (glyph.background != StyledText.NO_COLOR) {
+                        var target = backgrounds.computeIfAbsent(glyph.background,
+                                key -> new Rasterizer(blockWidth, blockHeight));
+                        rectangle(target, columnLeft, cellTop, lineHeight, glyph.advance);
+                    }
+                } else if (glyph.background != StyledText.NO_COLOR) {
                     var target = backgrounds.computeIfAbsent(glyph.background,
                             key -> new Rasterizer(blockWidth, blockHeight));
                     rectangle(target, x, top, glyph.advance, lineHeight);
@@ -636,6 +657,10 @@ public final class SubtitleRenderer {
                 }
                 var font = glyph.face.font();
                 var emScale = glyph.scale * font.unitsPerEm() / em;
+                if (vertical) {
+                    // the decorations of horizontal text do not apply to a column
+                    continue;
+                }
                 if ((glyph.style & StyledText.UNDERLINE) != 0) {
                     var thickness = Math.max(1, font.underlineThickness() > 0 ? font.underlineThickness() * glyph.scale
                             : UNDERLINE_THICKNESS * em * emScale);
@@ -682,6 +707,15 @@ public final class SubtitleRenderer {
         }
         var marginX = style.marginX() * width;
         var marginY = style.marginY() * height;
+        if (vertical) {
+            var columns = linesHeight;
+            var x = placement.columnsX(width, marginX, columns, lineHeight) - padX;
+            var y = placement.columnY(height, marginY, widest) - padTop;
+            var bitmap = new SubtitleBitmap(picture, (int) Math.round(x), (int) Math.round(y));
+            var margin = (int) Math.ceil(outline) + 1;
+            // vertical cues are not stacked
+            return new Drawn(bitmap, 1, Math.max(0, blockHeight - 2 * margin), null, widest);
+        }
         var x = placement.blockX(width, marginX, widest, blockWidth, padX);
         double y;
         if (!Double.isNaN(placement.anchorY)) {
@@ -1171,6 +1205,12 @@ public final class SubtitleRenderer {
         private double size = 100;
 
         /**
+         * The WebVTT writing direction: 0 horizontal, 1 vertical growing to the left ({@code rl}), 2 vertical growing
+         * to the right ({@code lr}).
+         */
+        private int vertical;
+
+        /**
          * The anchor of a region placement, as fractions of the picture, or {@code NaN}.
          */
         private double anchorX = Double.NaN;
@@ -1258,6 +1298,11 @@ public final class SubtitleRenderer {
                             default -> positionAlign;
                         };
                     }
+                    case "vertical" -> vertical = switch (value) {
+                        case "rl" -> 1;
+                        case "lr" -> 2;
+                        default -> vertical;
+                    };
                     case "size" -> {
                         if (number.endsWith("%")) {
                             try {
@@ -1351,6 +1396,75 @@ public final class SubtitleRenderer {
                 case 2 -> width - marginX - blockWidth + padX;
                 default -> (width - blockWidth) / 2.0;
             };
+        }
+
+        /**
+         * {@return the longest a column of a vertical cue may be: the height between the margins, or the size of the
+         * cue's box when it sets one}
+         *
+         * @param height the picture height
+         * @param marginY the vertical margin, as a fraction of the height
+         */
+        double columnLength(int height, double marginY) {
+            var available = height * (1 - 2 * marginY);
+            var maximum = switch (computedPositionAlign()) {
+                case 0 -> 100 - computedPosition();
+                case 2 -> computedPosition();
+                default -> computedPosition() <= 50 ? computedPosition() * 2 : (100 - computedPosition()) * 2;
+            };
+            return Math.min(available, Math.min(size, maximum) / 100 * height);
+        }
+
+        /**
+         * {@return the left edge of the columns of a vertical cue: at the right edge of the picture for {@code rl}
+         * and at its left for {@code lr}, or where the {@code line} setting places the first column}
+         *
+         * @param width the picture width
+         * @param marginX the horizontal margin, in pixels
+         * @param columns the width of the columns
+         * @param columnWidth the width of one column
+         */
+        double columnsX(int width, double marginX, double columns, double columnWidth) {
+            double left;
+            if (linePercent >= 0) {
+                var anchor = linePercent / 100 * width;
+                left = switch (lineAlign) {
+                    case 1 -> anchor - columns / 2;
+                    case 2 -> vertical == 1 ? anchor : anchor - columns;
+                    default -> vertical == 1 ? anchor - columns : anchor;
+                };
+            } else if (lineNumber != Integer.MIN_VALUE) {
+                var offset = (lineNumber >= 0 ? lineNumber : -lineNumber - 1) * columnWidth;
+                var fromRight = (vertical == 1) == (lineNumber >= 0);
+                left = fromRight ? width - offset - columns : offset;
+            } else {
+                left = vertical == 1 ? width - marginX - columns : marginX;
+            }
+            return Math.clamp(left, 0, Math.max(0, width - columns));
+        }
+
+        /**
+         * {@return the top edge of the columns of a vertical cue: the box the {@code position}, its alignment and the
+         * size place along the height, the columns aligned in it as the text alignment says}
+         *
+         * @param height the picture height
+         * @param marginY the vertical margin, in pixels
+         * @param longest the length of the longest column
+         */
+        double columnY(int height, double marginY, double longest) {
+            var box = columnLength(height, 0);
+            var position = computedPosition() / 100 * height;
+            var boxTop = switch (computedPositionAlign()) {
+                case 0 -> position;
+                case 2 -> position - box;
+                default -> position - box / 2;
+            };
+            var inBox = switch (textColumn) {
+                case 0 -> 0.0;
+                case 2 -> box - longest;
+                default -> (box - longest) / 2;
+            };
+            return Math.clamp(boxTop + inBox, marginY, Math.max(marginY, height - marginY - longest));
         }
 
         /**
