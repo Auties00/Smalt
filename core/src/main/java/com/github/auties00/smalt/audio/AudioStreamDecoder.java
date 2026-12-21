@@ -1,6 +1,5 @@
 package com.github.auties00.smalt.audio;
 
-import com.github.auties00.smalt.audio.process.AudioFifo;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.ChannelMixerOptions;
 import com.github.auties00.smalt.audio.process.Resampler;
@@ -56,7 +55,8 @@ import java.util.Optional;
  * the gap is filled with silence: an MP4 empty edit or audio dwell edit after a media edit, a media
  * edit longer than the media it presents, a packet the codec rejected, a discarded packet or discard
  * start that keeps its time, a gap in the source. The silence counts toward the declared duration and
- * is converted like decoded samples. A gap is filled only when it exceeds what the rounding of the
+ * is converted like decoded samples, but the converted silence is queued as its length, not its samples; a gap whose
+ * silence would take more bytes as samples than {@link AudioStreamDecoderOptions#limits()} allow is refused. A gap is filled only when it exceeds what the rounding of the
  * timestamps explains and the timestamps were shown to follow the codec's samples (an earlier packet
  * started where the one before it ended, or the previous packet presented its declared duration). The
  * rounding is that of the time base (nothing when a tick is one sample, otherwise under two ticks
@@ -173,19 +173,20 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private final ChannelLayout codecLayout;
 
     /**
-     * The converted samples not yet read, or {@code null} unless the output is float.
-     */
-    private final AudioFifo fifo;
-
-    /**
      * The representation of the output samples.
      */
     private final SampleFormat format;
 
     /**
-     * The integer or double samples not yet read, or {@code null} when the output is float.
+     * The converted samples not yet read, the silence of a gap held as its length.
      */
-    private final SampleFifo exact;
+    private final OutputQueue queued;
+
+    /**
+     * Whether the samples being queued come from the silence filling a gap, so that those that stay silent are
+     * queued as a length.
+     */
+    private boolean silencing;
 
     /**
      * The sample size of the integer output, 0 until known or when the output is not integer.
@@ -545,9 +546,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             }
             requireIntegers(decoder);
         }
-        this.fifo = format == SampleFormat.FLOAT ? new AudioFifo(outputLayout.channels()) : null;
-        this.exact = format == SampleFormat.FLOAT ? null
-                : new SampleFifo(format == SampleFormat.INTEGER ? int.class : double.class, outputLayout.channels());
+        this.queued = new OutputQueue(format, outputLayout.channels());
         this.outputBits = format == SampleFormat.INTEGER ? decoder.bitsPerSample() : 0;
         var decoderRate = decoder.sampleRate();
         var trackRate = track.sampleRate() > 0 ? track.sampleRate() : decoderRate;
@@ -931,7 +930,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @return the number of samples per channel
      */
     public int available() {
-        return fifo != null ? fifo.size() : exact.size();
+        return queued.size();
     }
 
     /**
@@ -1176,10 +1175,10 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @throws IllegalStateException if the output is not {@link SampleFormat#FLOAT}
      */
     public int read(float[][] planes, int offset, int frames) {
-        if (fifo == null) {
+        if (format != SampleFormat.FLOAT) {
             throw new IllegalStateException("the output is " + format + ", not FLOAT");
         }
-        return fifo.read(planes, offset, Math.min(frames, fifo.size()));
+        return queued.read(planes, offset, Math.min(frames, queued.size()));
     }
 
     /**
@@ -1205,7 +1204,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         for (var plane : planes) {
             Objects.checkFromIndexSize(offset, count, Objects.requireNonNull(plane, "plane").length);
         }
-        return exact.read(planes, offset, count);
+        return queued.read(planes, offset, count);
     }
 
     /**
@@ -1230,7 +1229,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         for (var plane : planes) {
             Objects.checkFromIndexSize(offset, count, Objects.requireNonNull(plane, "plane").length);
         }
-        return exact.read(planes, offset, count);
+        return queued.read(planes, offset, count);
     }
 
     /**
@@ -1248,7 +1247,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (frames < 0) {
             throw new IllegalArgumentException("negative frame count " + frames);
         }
-        return Math.min(frames, exact.size());
+        return Math.min(frames, queued.size());
     }
 
     /**
@@ -1584,16 +1583,16 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * <p>The samples the trimming drops anyway (the rest of the declared duration exhausted) are only
      * counted. The rest goes through {@link #trim(Object, boolean)} in blocks of {@value #SILENCE_FRAMES}
      * samples, so it is held while aligning after a seek and dropped while the priming or the samples
-     * before a seek target are skipped.
+     * before a seek target are skipped; what stays silent once converted is queued as its length.
      *
      * @param like a decoded block whose form, rate and layout the silence takes
      * @param frames the number of samples per channel at the codec rate
      * @throws MediaException.LimitExceeded if the silence the output queues exceeds the byte limit
      */
     private void fillSilence(Object like, long frames) throws MediaException.LimitExceeded {
-        var queued = aligning || keepRemaining == Long.MAX_VALUE ? frames
+        var queuedFrames = aligning || keepRemaining == Long.MAX_VALUE ? frames
                 : Math.min(frames, Math.max(0, skipRemaining) + keepRemaining);
-        var outputFrames = (double) queued * outputRate / decoder.sampleRate();
+        var outputFrames = (double) queuedFrames * outputRate / decoder.sampleRate();
         var bytes = outputFrames * outputLayout.channels() * (format == SampleFormat.DOUBLE ? Double.BYTES : Float.BYTES);
         var limit = decoderOptions.limits().maxBytes();
         if (bytes > limit) {
@@ -1601,19 +1600,22 @@ public final class AudioStreamDecoder implements AutoCloseable {
                     limit, "a gap of " + frames + " samples between audio packets needs "
                     + (long) bytes + " bytes of silence, above the limit of " + limit);
         }
-        // TODO: produce the silence as the output is read instead of queueing all of it at once, so that a
-        // long gap does not hold its converted samples in memory (up to the byte limit)
         var block = silentBlock(like);
-        for (var remaining = queued; remaining > 0; ) {
-            var count = (int) Math.min(remaining, SILENCE_FRAMES);
-            switch (block) {
-                case AudioBuffer silent -> silent.setFrames(count);
-                case IntegerAudioBuffer silent -> silent.setFrames(count);
-                case DoubleAudioBuffer silent -> silent.setFrames(count);
-                default -> throw new IllegalStateException("not a sample block: " + block);
+        silencing = true;
+        try {
+            for (var remaining = queuedFrames; remaining > 0; ) {
+                var count = (int) Math.min(remaining, SILENCE_FRAMES);
+                switch (block) {
+                    case AudioBuffer silent -> silent.setFrames(count);
+                    case IntegerAudioBuffer silent -> silent.setFrames(count);
+                    case DoubleAudioBuffer silent -> silent.setFrames(count);
+                    default -> throw new IllegalStateException("not a sample block: " + block);
+                }
+                trim(block, false);
+                remaining -= count;
             }
-            trim(block, false);
-            remaining -= count;
+        } finally {
+            silencing = false;
         }
         produced += frames;
     }
@@ -1726,7 +1728,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
                     convert(relabel(block.layout()), block.sampleRate(), block.planes(), 0, offset, frames);
                 } else {
                     flushResampler();
-                    exact.write(block.planes(), offset, frames);
+                    put(block.planes(), offset, frames);
                 }
             }
             default -> throw new IllegalStateException("not a sample block: " + buffer);
@@ -1831,7 +1833,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             outputBits = bits;
         }
         if (bits == outputBits) {
-            exact.write(block.planes(), offset, frames);
+            put(block.planes(), offset, frames);
             return;
         }
         var channels = block.channels();
@@ -1855,7 +1857,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 }
             }
         }
-        exact.write(rescaled, 0, frames);
+        put(rescaled, 0, frames);
     }
 
     /**
@@ -1930,8 +1932,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (offset >= frames) {
             return;
         }
-        if (fifo != null) {
-            fifo.write(planes, offset, frames - offset);
+        if (format == SampleFormat.FLOAT) {
+            put(planes, offset, frames - offset);
             return;
         }
         var count = frames - offset;
@@ -1963,7 +1965,22 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 }
             }
         }
-        exact.write(quantized, 0, count);
+        put(quantized, 0, count);
+    }
+
+    /**
+     * Queues converted samples, as a length when they are silence filling a gap.
+     *
+     * @param planes the samples, one plane per output channel
+     * @param offset the index of the first sample
+     * @param frames the number of samples
+     */
+    private void put(Object planes, int offset, int frames) {
+        if (silencing && queued.silent(planes, offset, frames)) {
+            queued.writeSilence(frames);
+        } else {
+            queued.write(planes, offset, frames);
+        }
     }
 
     /**

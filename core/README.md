@@ -448,7 +448,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - `SampleFormat.INTEGER` and `DOUBLE` keep the codec's rate and layout: only `FLOAT` output is resampled and remixed.
 - PCM dither works only through `new PcmEncoder(options)`. PCM from `AudioEncoders` and `AudioWriter` is undithered.
 - `ChannelMixer` renders ambisonics from the first-order components only, with no binaural output.
-- `AudioStreamDecoder` holds the silence of a gap in memory: a gap past `MediaLimits` fails with `MediaException.LimitExceeded`.
+- `AudioStreamDecoder` queues the silence of a gap as its length, not its samples; a gap whose silence would take more bytes than the `MediaLimits` buffer size fails with `MediaException.LimitExceeded`.
 
 ### Images, color and video
 

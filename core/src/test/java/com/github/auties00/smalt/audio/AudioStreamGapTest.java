@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Gaps between the timestamps of audio packets on synthetic 16-bit PCM packets at 8 or 44.1 kHz, every
@@ -286,5 +287,69 @@ class AudioStreamGapTest {
         var huge = List.of(packet(1, 1000, 0, 1000), packet(2, 1000, 1000, 1000),
                 packet(3, 1000, 1L << 40, 1000));
         assertThrows(MediaException.LimitExceeded.class, () -> decode(track, options, huge));
+    }
+
+    @Test
+    @DisplayName("holds no samples for the silence of a long gap, in every sample format")
+    void silenceNotHeld() throws Exception {
+        var threads = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean")
+                .invoke(null);
+        var allocated = Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes");
+        // ten minutes of 48 kHz stereo between two packets: 230 MB of float samples
+        var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(48_000))
+                .sampleRate(48_000).layout(ChannelLayout.STEREO).bitsPerSample(16).build();
+        var gap = 48_000L * 600;
+        var packets = List.of(stereo(1, 1000, 0), stereo(2, 1000, 1000), stereo(3, 1000, 2000 + gap));
+        for (var format : SampleFormat.values()) {
+            try (var decoder = AudioStreamDecoder.create(track, AudioStreamDecoderOptions.builder().sampleFormat(format)
+                    .build())) {
+                var before = (long) allocated.invoke(threads);
+                for (var packet : packets) {
+                    decoder.decode(packet);
+                }
+                decoder.finish();
+                var bytes = (long) allocated.invoke(threads) - before;
+                assertTrue(bytes < 16 << 20, format + ": allocated " + bytes + " bytes");
+                assertEquals(3000 + gap, decoder.available(), format.toString());
+                // the samples come out in order: the packets around the silence, which reads as zeros
+                var read = 0L;
+                var block = 1 << 16;
+                var planes = new double[2][block];
+                var floats = new float[2][block];
+                var integers = new int[2][block];
+                var nonZero = 0L;
+                while (decoder.available() > 0) {
+                    var count = switch (format) {
+                        case FLOAT -> decoder.read(floats, 0, block);
+                        case INTEGER -> decoder.readIntegers(integers, 0, block);
+                        case DOUBLE -> decoder.readDoubles(planes, 0, block);
+                    };
+                    for (var index = 0; index < count; index++) {
+                        var value = switch (format) {
+                            case FLOAT -> floats[1][index];
+                            case INTEGER -> integers[1][index];
+                            case DOUBLE -> planes[1][index];
+                        };
+                        var at = read + index;
+                        if (value != 0) {
+                            nonZero++;
+                            assertTrue(at < 3000 || at >= 2000 + gap, format + ": sample " + at);
+                        }
+                    }
+                    read += count;
+                }
+                assertEquals(3000 + gap, read, format.toString());
+                assertEquals(3000, nonZero, format.toString());
+            }
+        }
+    }
+
+    /** A stereo packet of {@code frames} samples of value {@code value}. */
+    private static Packet stereo(int value, int frames, long pts) {
+        var data = ByteBuffer.allocate(frames * 4).order(ByteOrder.LITTLE_ENDIAN);
+        for (var index = 0; index < 2 * frames; index++) {
+            data.putShort((short) value);
+        }
+        return new Packet(1, data.array(), pts, pts, frames, true);
     }
 }
