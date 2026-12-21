@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 
 /**
@@ -56,7 +57,9 @@ import java.util.function.Function;
  *       a variant added while reading ({@code tracks added while reading over READ_ONCE_UNKNOWN_LENGTH: 1 2});</li>
  *   <li>a full demux over every {@link IoVariant}: identical packets, and an identical header except
  *       that a source of unknown length may change durations, in which case the golden dump records
- *       the other header;</li>
+ *       the other header, and that a stream read once may leave out every packet of tracks it does not
+ *       know (a stream a later transport stream program map adds), which the golden dump records
+ *       ({@code tracks left out over READ_ONCE_UNKNOWN_LENGTH: 3});</li>
  *   <li>re-opening: a second demuxer over the same source gives the same result, and closing a demuxer
  *       never closes its source;</li>
  *   <li>injected faults: a demux over a source that fails once at read index {@code k}, for every
@@ -247,6 +250,12 @@ public final class DemuxerAsserts {
         private final Map<Integer, TrackInfo> trackInfos = new HashMap<>();
         private final Map<String, List<IoVariant>> headerNotes = new LinkedHashMap<>();
         private final Set<IoVariant> refused = EnumSet.noneOf(IoVariant.class);
+
+        /**
+         * The tracks of the reference that a stream read once left out, by variant: a stream a transport stream adds
+         * after the tracks a source read once declared.
+         */
+        private final Map<IoVariant, Set<Integer>> leftOut = new EnumMap<>(IoVariant.class);
         private final Map<IoVariant, String> variantHeaders = new EnumMap<>(IoVariant.class);
         private long[] perTrackPosition;
         private final StringBuilder dump = new StringBuilder();
@@ -405,6 +414,35 @@ public final class DemuxerAsserts {
             comparePackets(behavior, referenceLines, DemuxDump.lines(outcome.packets()));
         }
 
+        /**
+         * {@return the reference packets a variant must give: all of them but those of the tracks it left out}
+         *
+         * @param variant the variant
+         */
+        private List<String> expectedLines(IoVariant variant) {
+            return without(referenceLines, leftOut.getOrDefault(variant, Set.of()));
+        }
+
+        /**
+         * {@return the dump lines of packets but those of some tracks}
+         *
+         * @param lines the dump lines, each starting with {@code t} and the track identifier
+         * @param tracks the identifiers of the tracks left out
+         */
+        private static List<String> without(List<String> lines, Set<Integer> tracks) {
+            if (tracks.isEmpty()) {
+                return lines;
+            }
+            var kept = new ArrayList<String>(lines.size());
+            for (var line : lines) {
+                var id = Integer.parseInt(line.substring(1, line.indexOf(' ')));
+                if (!tracks.contains(id)) {
+                    kept.add(line);
+                }
+            }
+            return kept;
+        }
+
         private static void comparePackets(String behavior, List<String> expected, List<String> actual) {
             if (expected.equals(actual)) {
                 return;
@@ -447,7 +485,28 @@ public final class DemuxerAsserts {
                     note("refused over " + variant + " after " + lines.size() + " packets\n");
                     return;
                 }
-                compare(variant.name(), outcome, exact);
+                if (variant.isReadOnce() && outcome.failure() == null) {
+                    var kept = new HashSet<Integer>();
+                    for (var packet : outcome.packets()) {
+                        kept.add(packet.trackId());
+                    }
+                    var dropped = new TreeSet<Integer>();
+                    for (var packet : reference) {
+                        if (!kept.contains(packet.trackId())) {
+                            dropped.add(packet.trackId());
+                        }
+                    }
+                    if (!dropped.isEmpty() && !outcome.packets().isEmpty()) {
+                        leftOut.put(variant, dropped);
+                        note("tracks left out over " + variant + ": " + String.join(" ",
+                                dropped.stream().map(String::valueOf).toList()) + "\n");
+                    }
+                }
+                if (leftOut.containsKey(variant)) {
+                    comparePackets(variant.name(), expectedLines(variant), DemuxDump.lines(outcome.packets()));
+                } else {
+                    compare(variant.name(), outcome, exact);
+                }
                 noteAdded(variant, outcome);
                 variantHeaders.put(variant, outcome.header());
                 if (!exact && !referenceHeader.equals(outcome.header())) {
@@ -971,7 +1030,7 @@ public final class DemuxerAsserts {
                         var all = new ArrayList<>(lead);
                         all.addAll(DemuxDump.lines(readAll(demuxer)));
                         comparePackets(variant + " after a refused seek to " + target
-                                + " (the demuxer must stay where it was)", referenceLines, all);
+                                + " (the demuxer must stay where it was)", expectedLines(variant), all);
                         note(seekable ? "seek refused over " + variant + ": " + target + "\n"
                                 : "not seekable over " + variant + "\n");
                         continue;
@@ -979,8 +1038,8 @@ public final class DemuxerAsserts {
                     if (!seekable) {
                         note("seeks forward only over " + variant + "\n");
                     }
-                    comparePackets(variant + " seek to " + target, expected.get(target),
-                            DemuxDump.lines(readAll(demuxer)));
+                    comparePackets(variant + " seek to " + target, without(expected.get(target),
+                            leftOut.getOrDefault(variant, Set.of())), DemuxDump.lines(readAll(demuxer)));
                 }
             }
         }

@@ -196,5 +196,16 @@ header over UNKNOWN_LENGTH, UNKNOWN_LENGTH_ONE_BYTE:
     audio rate=48000 bits=0 skip=0 layout=[FRONT_CENTER]
   track 514 AUDIO MP2 timebase=1/48000 duration=? config=none
     audio rate=48000 bits=0 skip=0 layout=[FRONT_CENTER]
-refused over READ_ONCE_UNKNOWN_LENGTH after 60 packets
+header over READ_ONCE_UNKNOWN_LENGTH:
+  format MPEG_TS
+  duration -1
+  seekable false
+  metadata publisher="FFmpeg"
+  metadata title="Service01"
+  track 256 VIDEO H264 timebase=1/90000 duration=? config=40:a59e7e8a
+    video 160x120 orientation=NORMAL rate=15/1 sar=1/1
+  track 257 AUDIO AAC timebase=1/48000 duration=? config=2:f1633afd
+    audio rate=48000 bits=0 skip=0 layout=[FRONT_CENTER]
+tracks left out over READ_ONCE_UNKNOWN_LENGTH: 514
 not seekable over UNKNOWN_LENGTH
+not seekable over READ_ONCE_UNKNOWN_LENGTH
