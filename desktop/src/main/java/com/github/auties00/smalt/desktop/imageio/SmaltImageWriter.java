@@ -91,7 +91,8 @@ import java.util.Optional;
  * ({@link Images#isPageEncodable(ImageFormat)}, true for TIFF and ICO), every image of a sequence becomes a
  * page, encoded with {@link Images#openPageWriter(ImageFormat, ImageEncoderOptions, MediaSink)} under the
  * compression of the first page's parameters: each page may have its own size and type and keeps its own
- * metadata, its pixel density included. Either way the file is written to the output when the sequence
+ * metadata, its pixel density included where the format records one (TIFF; ICO records none, and drops it
+ * without a warning, as an animation does). Either way the file is written to the output when the sequence
  * ends.
  *
  * <p>Instances are not thread-safe.
@@ -111,6 +112,11 @@ public final class SmaltImageWriter extends ImageWriter {
      * The name of the JDK GIF reader's image metadata format.
      */
     private static final String GIF_IMAGE_FORMAT = "javax_imageio_gif_image_1.0";
+
+    /**
+     * The most pixels of the canvas GIF frames are composited on: an RGBA picture of it fits one array.
+     */
+    private static final long MAX_CANVAS_PIXELS = (Integer.MAX_VALUE - 8) / 4;
 
     /**
      * The native stream metadata format of the JDK GIF reader and writer.
@@ -494,7 +500,8 @@ public final class SmaltImageWriter extends ImageWriter {
      * documents, the frame size differs from the canvas size and its metadata is not the JDK GIF reader's, or the
      * format cannot hold the page
      * @throws IllegalStateException if no sequence is being written
-     * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, or encoding fails
+     * @throws IIOException if the metadata's ICC profile or EXIF block is invalid, a GIF frame's logical screen is too
+     * large to composite on, or encoding fails
      * @throws IOException if writing the sink fails
      */
     @Override
@@ -974,8 +981,10 @@ public final class SmaltImageWriter extends ImageWriter {
      * @param frame the image's pixels
      * @param metadata the image metadata, or {@code null}
      * @return the frame
+     * @throws IIOException if the canvas, the logical screen grown to hold the first frame, is too large for one
+     * array
      */
-    private RgbaPicture composite(RgbaPicture frame, IIOMetadata metadata) {
+    private RgbaPicture composite(RgbaPicture frame, IIOMetadata metadata) throws IIOException {
         var descriptor = gifNode(metadata, "ImageDescriptor");
         if (descriptor == null) {
             return frame;
@@ -983,8 +992,12 @@ public final class SmaltImageWriter extends ImageWriter {
         var left = intAttribute(descriptor, "imageLeftPosition");
         var top = intAttribute(descriptor, "imageTopPosition");
         if (gifCanvas == null) {
-            var width = sequenceScreen[0] > 0 ? sequenceScreen[0] : left + frame.width();
-            var height = sequenceScreen[1] > 0 ? sequenceScreen[1] : top + frame.height();
+            // the logical screen is file data: it grows to hold the first frame, and is refused when too large
+            var width = Math.max(sequenceScreen[0], left + frame.width());
+            var height = Math.max(sequenceScreen[1], top + frame.height());
+            if ((long) width * height > MAX_CANVAS_PIXELS) {
+                throw new IIOException("the GIF logical screen of " + width + "x" + height + " is too large");
+            }
             gifCanvas = new GifCanvas(width, height);
         }
         var control = gifNode(metadata, "GraphicControlExtension");

@@ -333,7 +333,8 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
   APIs (`TiffEncoderOptions`, `PngEncoderOptions`, `JxlEncoderOptions`) and the JDK's PNG and TIFF writers have them.
 - Only TIFF images report a tile grid when read; every other image reads as one tile, and a TIFF page always decodes whole.
 - Thumbnails are written only into the EXIF block of single images; HEIF thumbnail items are never written.
-- Pixel density is written only to TIFF images and pages; the other writers drop it with a warning to the listeners.
+- Pixel density is written only to TIFF images and pages; a single image of another format drops it with a warning
+  to the listeners, and ICO pages and animation frames drop it without one.
 - Writers reject rasters with 0 or more than 4 bands, and signed 16-bit samples.
 - An APNG whose `acTL` chunk lies past the first 64 KiB (behind large `iCCP`, `eXIf` or text chunks) is taken for a
   still PNG and read by the JDK's PNG reader.
@@ -348,10 +349,12 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 
 - An `InputStream` without `markSupported()` is declined.
 - An `InputStream`, or a URL other than a file, is read front to back as it decodes: it cannot seek back, and its
-  file format has a duration only when the container declares one.
+  file format has a duration only when the container declares one. A given `InputStream` keeps, under its mark,
+  what the reader reads while it opens the file: all of an MP4 whose `moov` box comes last.
 - A stream with an ID3v2 tag larger than 64 MiB is declined.
-- Encoded streams, and decoded streams other than PCM and FLAC at their own rate, have length `NOT_SPECIFIED`; the
-  JDK's WAVE and AIFF writers refuse those on an `OutputStream` (a `File` works).
+- Decoded streams have a length only when the container declares the sample count (PCM files, a FLAC file decoded
+  at its own rate); the others, and encoded streams, have length `NOT_SPECIFIED`, which the JDK's WAVE and AIFF
+  writers refuse on an `OutputStream` (a `File` works).
 - FLAC from a conversion stream, or written to an `OutputStream`, has no sample count or MD5 in STREAMINFO.
 - Encoder delay and padding (gapless info) are recorded only in Ogg, M4A, Matroska, WebM, CAF, and MP3 written to a
   `File`.

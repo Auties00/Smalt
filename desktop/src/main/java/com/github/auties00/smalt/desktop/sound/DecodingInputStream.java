@@ -144,7 +144,8 @@ final class DecodingInputStream extends InputStream {
         var codec = track.codec();
         var rate = track.sampleRate();
         if (!codec.isPcm() && codec != Codec.FLAC || track.duration() < 0 || track.skipSamples() != 0 || rate <= 0
-                || reader.sampleRate() != rate || !track.timeBase().reduce().equals(Rational.timeBaseOf(rate).reduce())) {
+                || reader.sampleRate() != rate
+                || !track.timeBase().reduce().equals(Rational.timeBaseOf(rate).reduce())) {
             return AudioSystem.NOT_SPECIFIED;
         }
         return track.duration();

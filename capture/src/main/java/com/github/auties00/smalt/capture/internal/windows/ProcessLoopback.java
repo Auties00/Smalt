@@ -31,7 +31,7 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT;
  * {@code IActivateAudioInterfaceCompletionHandler} of this class; the handler is agile
  * ({@code IAgileObject}), as the activation requires. The activated client has no mix format, so it is
  * initialized in the format the caller chooses, converted by the audio engine. Process loopbacks exist from
- * Windows 10 build 20348.
+ * Windows build 20348 (Windows 11, Windows Server 2022).
  */
 final class ProcessLoopback {
     /**
@@ -201,8 +201,8 @@ final class ProcessLoopback {
      */
     private static CaptureException.Unsupported unsupported(String reason) {
         return new CaptureException.Unsupported("process sound capture",
-                "capturing the sound of one process needs the process loopback of Windows 11 (build 20348) or later: "
-                + reason);
+                "capturing the sound of one process needs the process loopback of Windows build 20348 "
+                + "(Windows 11, Windows Server 2022) or later: " + reason);
     }
 
     /**

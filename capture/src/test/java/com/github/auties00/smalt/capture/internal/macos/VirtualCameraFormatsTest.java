@@ -25,6 +25,8 @@ class VirtualCameraFormatsTest {
     @DisplayName("the current format is kept when it has the size and a filled pixel format")
     void keepsCurrent() {
         assertEquals(UYVY_720, SinkFormat.choose(List.of(NV12_720, UYVY_720), UYVY_720, 1280, 720));
+        assertEquals(UYVY_720, SinkFormat.choose(List.of(BGRA_720, UYVY_720), BGRA_720, 1280, 720),
+                "a current BGRA format gives way to a Y'CbCr one");
     }
 
     @Test

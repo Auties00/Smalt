@@ -55,7 +55,8 @@ import java.util.Set;
  * }
  * A track whose codec is PCM is returned as PCM directly: integer samples at their stored size, every bit kept
  * (8-bit unsigned samples as {@link AudioFormat.Encoding#PCM_UNSIGNED}, 64-bit ones rounded to 32 bits with
- * 24 significant bits), and float samples at 32 bits; its length is the track's declared sample count.
+ * 24 significant bits), and float samples at 32 bits; its length is the sample count the container declares, or
+ * {@link AudioSystem#NOT_SPECIFIED}.
  *
  * <p>This class is thread-safe.
  *
@@ -64,8 +65,10 @@ import java.util.Set;
  * stream cannot seek back, and its {@link AudioFileFormat} has the {@code "duration"} property only when the
  * container declares it. Reading the encoded bytes of a stream from {@link #getAudioInputStream(InputStream)} after
  * a decoding of it has passed them fails with an {@link IOException}. An {@link InputStream} without
- * {@link InputStream#markSupported()} is declined as unsupported, so the other providers still see it unread; the
- * returned stream reads the given one, which is not reset afterwards.
+ * {@link InputStream#markSupported()} is declined as unsupported, so the other providers still see it unread. The
+ * given stream keeps, under its mark, the bytes read while the file is recognized and opened, so that a declined
+ * stream can be reset: all of a file whose index follows its media, such as an MP4 file whose {@code moov} box
+ * comes last. The returned stream reads the given one, which is not reset afterwards.
  */
 public final class SmaltAudioFileReader extends AudioFileReader {
     /**

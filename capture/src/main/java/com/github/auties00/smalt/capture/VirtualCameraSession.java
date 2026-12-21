@@ -15,8 +15,7 @@ import com.github.auties00.smalt.track.Rational;
  * interpret them as the device's format describes (Video4Linux2's default color space on Linux, the
  * defaults of the sink's pixel format on macOS). A macOS sink that takes only {@code BGRA} gets them converted
  * to R'G'B' with the matrix and range of the picture's color description. A session is {@link AutoCloseable}
- * and is closed in a
- * {@code try}-with-resources block:
+ * and is closed in a {@code try}-with-resources block:
  * {@snippet :
  * var camera = VideoDevices.virtualCameras().getFirst();
  * try (var session = VideoDevices.openVirtualCamera(camera, 1280, 720, new Rational(30, 1))) {

@@ -33,7 +33,7 @@ Launch with `--enable-native-access=com.github.auties00.smalt.capture` on the mo
 The module reaches the OS through Java's Foreign Function & Memory API (`java.lang.foreign`).
 
 - Without the flag, the JVM prints a warning once and capture still works.
-- With `--illegal-native-access=deny` and no grant, every device call throws `CaptureException.Unsupported` naming the flag.
+- With `--illegal-native-access=deny` and no grant, every device listing and opening throws `CaptureException.Unsupported` naming the flag, and video device listeners hear nothing.
 
 ### Before you run
 
@@ -42,7 +42,7 @@ The module reaches the OS through Java's Foreign Function & Memory API (`java.la
 | Windows | N editions: the Media Feature Pack, or there are no cameras |
 | macOS | Camera and Screen Recording permission for the app that launches Java |
 | macOS loopback | macOS 14.2+ and the System Audio Recording permission |
-| Windows process loopback | Windows 11 (build 20348+; on servers, Windows Server 2022) |
+| Windows process loopback | build 20348+ (Windows 11, Windows Server 2022) |
 | Linux | The client libraries below; a missing one turns off only its feature |
 
 <details>
@@ -441,7 +441,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Virtual cameras:** this library creates none; it feeds a `v4l2loopback` node (Linux) or a camera extension's sink stream (macOS). Windows has none: `MFCreateVirtualCamera` runs a media source that must be a registered COM library, and nothing native is bundled.
 - **Pixel format:** picture sessions deliver 8-bit 4:2:0 (10-bit PQ from an HDR screen session); H.264 and HEVC only come undecoded, from a compressed session.
 - **HDR:** screens only, on Windows and macOS 15+; Linux has none (X11 and the screen cast portal deliver no HDR).
-- **Sound of a capture:** Windows window sound and leaving this process out need Windows 11 (build 20348+, process loopback); macOS sound needs 13+; Linux records a screen from the default sink's monitor, and a screen without this process or an X11 window from the sound server's playback streams of the processes.
+- **Sound of a capture:** Windows window sound and leaving this process out need build 20348+ (Windows 11, Windows Server 2022; process loopback); macOS sound needs 13+; Linux records a screen from the default sink's monitor, and a screen without this process or an X11 window from the sound server's playback streams of the processes.
 - **Photos:** a photo is a frame of the video stream; the OS still-image pipelines (UVC still pin, `AVCapturePhotoOutput`) are not used.
 - **Frame lifetime:** a frame's planes are reused, so encode or process it before the next `read()` or `close()`.
 - **Threads:** read a session from one thread; `close()` from any thread unblocks a pending `read()`.
@@ -461,7 +461,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Media Foundation has no Bayer subtype, so Bayer formats exist on Linux only.
 - Camera position: integrated cameras report their panel through ACPI; cameras outside the PC's container are `EXTERNAL`, virtual cameras `UNKNOWN`.
 - A user can forbid exclusive mode per audio device in the sound settings.
-- Process loopback needs Windows 11 (build 20348+); older systems throw `Unsupported`.
+- Process loopback needs build 20348+ (Windows 11, Windows Server 2022); older systems throw `Unsupported`.
 - Voice processing joins the `Communications` category, so Windows may duck other apps while the capture runs.
 - Window lists skip untitled, cloaked, minimized, tool and owned windows.
 - Window capture with the pointer off falls back to `PrintWindow` before Windows 10 2004.

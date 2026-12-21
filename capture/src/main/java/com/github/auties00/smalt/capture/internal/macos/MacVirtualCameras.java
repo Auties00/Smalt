@@ -198,7 +198,8 @@ final class MacVirtualCameras {
          * Chooses the format to feed a sink with.
          *
          * <p>The current format wins when it has the size and a filled pixel format, since it needs no
-         * change; otherwise the offered format of the size whose pixel format comes first in {@link #FILLED}.
+         * change, unless it is {@code BGRA} and a Y'CbCr format of the size is offered; otherwise the offered
+         * format of the size whose pixel format comes first in {@link #FILLED}.
          *
          * @param offered the formats the sink offers
          * @param current the sink's current format, or {@code null} when it reports none
@@ -207,15 +208,16 @@ final class MacVirtualCameras {
          * @return the format, or {@code null} when none fits
          */
         static SinkFormat choose(List<SinkFormat> offered, SinkFormat current, int width, int height) {
-            if (current != null && current.fits(width, height)) {
-                return current;
-            }
             SinkFormat best = null;
             for (var format : offered) {
                 if (format.fits(width, height)
                         && (best == null || FILLED.indexOf(format.pixelFormat) < FILLED.indexOf(best.pixelFormat))) {
                     best = format;
                 }
+            }
+            if (current != null && current.fits(width, height)
+                    && (current.pixelFormat != FourCc.BGRA || best == null || best.pixelFormat == FourCc.BGRA)) {
+                return current;
             }
             return best;
         }

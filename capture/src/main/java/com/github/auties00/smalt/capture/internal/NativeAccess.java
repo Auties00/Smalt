@@ -39,9 +39,9 @@ public final class NativeAccess {
      * @return the exception, whose message names the launch flag that grants the access
      */
     public static CaptureException.Unsupported unsupported(String feature) {
-        return new CaptureException.Unsupported(feature, "the JVM denies native access to "
-                + NativeAccess.class.getModule() + ": launch it with --enable-native-access="
-                + (NativeAccess.class.getModule().isNamed() ? NativeAccess.class.getModule().getName() : "ALL-UNNAMED"));
+        var module = NativeAccess.class.getModule();
+        return new CaptureException.Unsupported(feature, "the JVM denies native access to " + module
+                + ": launch it with --enable-native-access=" + (module.isNamed() ? module.getName() : "ALL-UNNAMED"));
     }
 
     /**

@@ -770,7 +770,14 @@ public final class SmaltImageReader extends ImageReader {
             return still();
         }
         if (described == null) {
-            described = decodeStill(DEEP.toBuilder().minSize(1, 1).build());
+            var decoded = decodeStill(DEEP.toBuilder().minSize(1, 1).build());
+            if (decoded.picture().width() == decoded.sourceWidth()
+                    && decoded.picture().height() == decoded.sourceHeight()) {
+                // the format offered no smaller rendition: this is the full-size decode
+                still = decoded;
+                return decoded;
+            }
+            described = decoded;
         }
         return described;
     }
