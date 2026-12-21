@@ -115,7 +115,6 @@ public final class SmaltImageWriter extends ImageWriter {
      */
     private static final String GIF_IMAGE_FORMAT = "javax_imageio_gif_image_1.0";
 
-
     /**
      * The native stream metadata format of the JDK GIF reader and writer.
      */
