@@ -808,6 +808,49 @@ class CoreAudioTapLiveTest {
     }
 
     @Test
+    @DisplayName("a tone gated with digital silence from another process does not rebuild the tap")
+    void gatedTone(@TempDir Path directory) throws IOException, CaptureException, InterruptedException {
+        Skip.unless(Files.isExecutable(AFPLAY), "env:afplay", "afplay plays the sound of another process");
+        var device = AudioDevices.defaultOutput();
+        Skip.unlessDevice(device.isPresent(), "audio-output", "no default output");
+        var wav = directory.resolve("gated.wav");
+        var rebuildsBefore = CoreAudioTap.tailRebuilds();
+        try (var tap = AudioDevices.openLoopback(device.get(), AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build())) {
+            writeTone(wav, tap.sampleRate(), 5, 30, 20);
+            var player = new ProcessBuilder(AFPLAY.toString(), wav.toString())
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+            try {
+                var captured = listen(tap, Duration.ofSeconds(5));
+                var channels = tap.channels();
+                var frames = captured.length / channels;
+                var loud = 0;
+                var zeros = 0;
+                var longestZeros = 0;
+                for (var i = 0; i < frames; i++) {
+                    var silent = true;
+                    for (var c = 0; c < channels; c++) {
+                        silent &= captured[i * channels + c] == 0f;
+                    }
+                    zeros = silent ? zeros + 1 : 0;
+                    longestZeros = Math.max(longestZeros, zeros);
+                    loud += Math.abs(captured[i * channels]) > 0.1f ? 1 : 0;
+                }
+                var rebuilds = CoreAudioTap.tailRebuilds() - rebuildsBefore;
+                var trace = CoreAudioTap.trace(tap);
+                var report = "tap of a tone gated 30 ms on, 20 ms off, from another process: " + frames + " frames in blocks of "
+                             + tap.periodFrames() + ", " + loud + " loud, longest run of exact zeros " + longestZeros + " frames, "
+                             + rebuilds + " rebuilds after zero tails" + (trace.isEmpty() ? "" : "; " + trace);
+                reports.accept(report);
+                assertTrue(loud >= tap.sampleRate(), "the tap hears the tone: " + report);
+                assertTrue(longestZeros >= tap.sampleRate() / 100, "the gaps reach the tap as exact zeros: " + report);
+                assertEquals(0, rebuilds, report);
+            } finally {
+                stopTree(player);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the volume and mute of the loopback output are read back as set, and restored")
     void volumeAndMute() throws CaptureException {
         var device = output();

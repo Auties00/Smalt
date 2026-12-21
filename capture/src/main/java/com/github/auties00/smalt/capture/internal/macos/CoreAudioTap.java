@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
@@ -264,6 +265,11 @@ final class CoreAudioTap implements DeviceEngine {
      * reconfigures and its clients' audio may pause meanwhile.
      */
     private static final long RATE_CHANGE_QUIET_NANOS = 1_000_000_000L;
+
+    /**
+     * The rebuilds after blocks ending in zeros, of every stream; for {@link #tailRebuilds()}.
+     */
+    private static final AtomicLong TAIL_REBUILDS = new AtomicLong();
 
     /**
      * The traced streams by session, while they run.
@@ -816,6 +822,7 @@ final class CoreAudioTap implements DeviceEngine {
             if (rebuild(anyway)) {
                 if (anyway) {
                     tailRebuilds++;
+                    TAIL_REBUILDS.incrementAndGet();
                 } else {
                     rateRebuilds++;
                 }
@@ -1398,6 +1405,15 @@ final class CoreAudioTap implements DeviceEngine {
                 started, stream.realigns, stream.stallRestarts, stream.rateRebuilds, stream.tailRebuilds, stream.processSets,
                 stream.processRebuilds));
         return text.toString();
+    }
+
+    /**
+     * Returns the rebuilds after blocks ending in zeros of every stream of this process so far. For the tests only.
+     *
+     * @return the count
+     */
+    static long tailRebuilds() {
+        return TAIL_REBUILDS.get();
     }
 
     /**
