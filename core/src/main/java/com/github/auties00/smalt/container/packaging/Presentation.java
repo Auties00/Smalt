@@ -320,10 +320,39 @@ final class Presentation implements AutoCloseable {
         long samples;
 
         /**
-         * The decoding time of the packet that opened the low-latency segment being written, in microseconds, or
-         * {@link Long#MIN_VALUE} before the first packet.
+         * Decides where the segments of a stream that HLS playlists list end, or {@code null} for a stream whose
+         * muxer cuts its segments itself (the streams of DASH alone, the text of DASH) or a low-latency stream,
+         * which {@link #writeMedia(Output, Track, Packet, boolean)} cuts.
+         */
+        SegmentCutter cutter;
+
+        /**
+         * The presentation time of the packet that opened the low-latency segment being written, in milliseconds,
+         * or {@link Long#MIN_VALUE} before the first packet.
          */
         long segmentStart = Long.MIN_VALUE;
+
+        /**
+         * The presentation time of the last key frame of a low-latency video stream, in milliseconds, or
+         * {@link Long#MIN_VALUE} before the first.
+         */
+        long lastKey = Long.MIN_VALUE;
+
+        /**
+         * The longest interval between two key frames of a low-latency video stream so far, in milliseconds.
+         */
+        long longestKey;
+
+        /**
+         * The presentation time of the last packet of a low-latency stream, in milliseconds, or
+         * {@link Long#MIN_VALUE}.
+         */
+        long lastPresented = Long.MIN_VALUE;
+
+        /**
+         * The presentation time step between the last two packets of a low-latency stream, in milliseconds.
+         */
+        long presentedStep;
 
         /**
          * The decoding time of the packet that opened the low-latency part being written, in microseconds.
@@ -406,7 +435,13 @@ final class Presentation implements AutoCloseable {
             var group = this.group;
             var indexed = this.indexed;
             var samples = this.samples;
+            var cutter = this.cutter;
+            var cutterState = cutter == null ? null : cutter.checkpoint();
             var segmentStart = this.segmentStart;
+            var lastKey = this.lastKey;
+            var longestKey = this.longestKey;
+            var lastPresented = this.lastPresented;
+            var presentedStep = this.presentedStep;
             var partStart = this.partStart;
             var lastTime = this.lastTime;
             var lastStep = this.lastStep;
@@ -434,7 +469,15 @@ final class Presentation implements AutoCloseable {
                 this.group = group;
                 this.indexed = indexed;
                 this.samples = samples;
+                this.cutter = cutter;
+                if (cutterState != null) {
+                    cutterState.run();
+                }
                 this.segmentStart = segmentStart;
+                this.lastKey = lastKey;
+                this.longestKey = longestKey;
+                this.lastPresented = lastPresented;
+                this.presentedStep = presentedStep;
                 this.partStart = partStart;
                 this.lastTime = lastTime;
                 this.lastStep = lastStep;
@@ -584,6 +627,12 @@ final class Presentation implements AutoCloseable {
     final boolean alternateAudio;
 
     /**
+     * The target duration the segments of HLS playlists are cut to fit, in seconds: the declared one, or else the
+     * segment duration rounded to whole seconds, at least one (see {@link PackagingOptions#targetDuration()}).
+     */
+    final long boundSeconds;
+
+    /**
      * The stream whose segments set the boundaries of the WebVTT segments: the first with video, or else the
      * first audio stream.
      */
@@ -681,6 +730,8 @@ final class Presentation implements AutoCloseable {
         this.options = options;
         this.keys = Keys.of(options);
         this.alternateAudio = members.stream().anyMatch(member -> member.kind() == Rendition.Kind.AUDIO);
+        this.boundSeconds = options.targetDuration().isPresent() ? options.targetDuration().getAsInt()
+                : Math.max(1, (options.segmentMicros() + 500_000) / 1_000_000);
         this.start = options.programDateTime().orElseGet(() -> Instant.now().truncatedTo(ChronoUnit.MILLIS));
         this.cues = options.periodStarts().stream().mapToLong(Long::longValue).toArray();
         this.boundaries = new long[cues.length];
@@ -1000,7 +1051,8 @@ final class Presentation implements AutoCloseable {
             target.iFrames = true;
             stream.scanKeyFrames(SegmentedStream.Scan.TRANSPORT_STREAM);
         }
-        var builder = TsMuxerOptions.builder().segmentMicros(options.segmentMicros()).timestampOriginMicros(0);
+        // the cutter ends the segments, transport streams being HLS only
+        var builder = TsMuxerOptions.builder().segmentMicros(Long.MAX_VALUE).timestampOriginMicros(0);
         if (keys != null && keys.settings.method() == PackagingEncryption.Method.SAMPLE_AES) {
             builder.sampleAes(keys.settings.key(), keys.iv);
         } else if (keys != null) {
@@ -1030,39 +1082,70 @@ final class Presentation implements AutoCloseable {
             }
         }
         setTags(muxer, member, tracks);
+        var video = tracks.stream().anyMatch(track -> track instanceof VideoTrack);
+        var cutter = new SegmentCutter(name, video, options.segmentMicros(), boundSeconds, strictTarget(),
+                (track, packet, cut) -> tsWrite(target, muxer, carrier, track, packet, cut));
+        target.cutter = cutter;
         for (var track : tracks) {
-            route(member, track, packet -> {
-                var stamp = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
-                var reached = track == carrier && target.eventTracks != null && stamp != Packet.NO_TIMESTAMP
-                        ? track.timeBase().toMicros(stamp) : Long.MIN_VALUE;
-                if (reached != Long.MIN_VALUE) {
-                    // the events before the packet, which may open the next segment, stay in the segment it ends
-                    writeEvents(target, reached - 1);
-                }
-                if (track instanceof VideoTrack) {
-                    target.samples++;
-                }
-                if (track instanceof AudioTrack) {
-                    stream.audioFrames.putIfAbsent(track.id(), packet.data());
-                }
-                if (track instanceof VideoTrack && packet.keyframe()) {
-                    if (stream.keyFrame == null) {
-                        stream.keyFrame = packet.data();
-                    }
-                    var time = track.timeBase().toMicros(presentationTime(packet));
-                    stream.keyFrameAt(time);
-                    if (target.iFrames) {
-                        stream.pendingKeyTimes.add(time);
-                    }
-                }
-                writeTo(muxer, packet);
-                if (reached != Long.MIN_VALUE) {
-                    // an event at the packet's time goes with it, into the segment the packet opens
-                    writeEvents(target, reached);
-                }
-            });
+            route(member, track, packet -> cutter.offer(track, packet, false));
         }
         return target;
+    }
+
+    /**
+     * Writes a packet of a transport stream output, as its cutter passes it on: the events it carries in band up to
+     * the packet, the packet, starting a new segment with it when the cutter cuts there, and the events at its time.
+     *
+     * @param target the output
+     * @param muxer the output's muxer
+     * @param carrier the track whose packets carry the events in band
+     * @param track the track of the packet
+     * @param packet the packet to write
+     * @param cut whether a new segment starts with the packet
+     */
+    private void tsWrite(Output target, TsMuxer muxer, Track carrier, Track track, Packet packet, boolean cut)
+            throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+                   MediaException.CapacityExceeded, InterruptedException {
+        var stream = target.stream;
+        var stamp = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
+        var reached = track == carrier && target.eventTracks != null && stamp != Packet.NO_TIMESTAMP
+                ? track.timeBase().toMicros(stamp) : Long.MIN_VALUE;
+        if (reached != Long.MIN_VALUE) {
+            // the events before the packet, which may open the next segment, stay in the segment it ends
+            writeEvents(target, reached - 1);
+        }
+        if (track instanceof VideoTrack) {
+            target.samples++;
+        }
+        if (track instanceof AudioTrack) {
+            stream.audioFrames.putIfAbsent(track.id(), packet.data());
+        }
+        if (track instanceof VideoTrack && packet.keyframe()) {
+            if (stream.keyFrame == null) {
+                stream.keyFrame = packet.data();
+            }
+            if (target.iFrames) {
+                stream.pendingKeyTimes.add(track.timeBase().toMicros(presentationTime(packet)));
+            }
+        }
+        if (cut) {
+            muxer.startSegment();
+        }
+        writeTo(muxer, packet);
+        if (reached != Long.MIN_VALUE) {
+            // an event at the packet's time goes with it, into the segment the packet opens
+            writeEvents(target, reached);
+        }
+    }
+
+    /**
+     * {@return whether a segment of an HLS playlist that cannot fit the target duration fails packaging: in an event
+     * or live presentation, whose playlists declare the target before the segments exist, and with a declared
+     * target; on demand without one, the target is the longest segment}
+     */
+    private boolean strictTarget() {
+        return options.presentation() != PackagingOptions.Presentation.ON_DEMAND
+                || options.targetDuration().isPresent();
     }
 
     /**
@@ -1086,14 +1169,21 @@ final class Presentation implements AutoCloseable {
             stream.encryptSegments(keys.settings.key(), keys.iv);
         }
         var iv = key == null ? null : keys.iv;
+        // the cutter ends the segments, packed audio being HLS only
         var muxer = new PackedAudioMuxer((sequence, startMicros, durationMicros) -> stream.openSegment(sequence,
-                startMicros, durationMicros, true), options.segmentMicros(), TS_ZERO, key, iv);
+                startMicros, durationMicros, true), Long.MAX_VALUE, TS_ZERO, key, iv);
         target.muxer = muxer;
         declare(muxer, declared, member.name);
-        route(member, track, packet -> {
-            stream.audioFrames.putIfAbsent(track.id(), packet.data());
-            writeTo(muxer, packet);
-        });
+        var cutter = new SegmentCutter(name, false, options.segmentMicros(), boundSeconds, strictTarget(),
+                (ignored, packet, cut) -> {
+                    stream.audioFrames.putIfAbsent(track.id(), packet.data());
+                    if (cut) {
+                        muxer.startSegment();
+                    }
+                    writeTo(muxer, packet);
+                });
+        target.cutter = cutter;
+        route(member, track, packet -> cutter.offer(track, packet, false));
     }
 
     /**
@@ -1178,9 +1268,14 @@ final class Presentation implements AutoCloseable {
         var lowLatency = options.partMicros().isPresent() && role != Role.TRICK;
         if (lowLatency) {
             stream.lowLatency(ignored -> partDone(target), options.hlsEnabled());
+        } else if (options.hlsEnabled()) {
+            // a trick-play stream is DASH's alone, but cut where its video stream is
+            target.cutter = new SegmentCutter(name, role != Role.AUDIO, options.segmentMicros(), boundSeconds,
+                    strictTarget() && role != Role.TRICK, (written, packet, cut) -> writeMedia(target, written,
+                    packet, cut));
         }
         var muxer = cmafMuxer(target, fragmentOptions(keys != null && keys.settings.method()
-                != PackagingEncryption.Method.AES_128, lowLatency));
+                != PackagingEncryption.Method.AES_128, lowLatency || target.cutter != null));
         declare(muxer, declared, member.name);
         setTags(muxer, member, List.of(declared));
         attach(member, target, track);
@@ -1217,11 +1312,8 @@ final class Presentation implements AutoCloseable {
                 if (track instanceof AudioTrack) {
                     stream.audioFrames.putIfAbsent(track.id(), packet.data());
                 }
-                if (track instanceof VideoTrack && packet.keyframe()) {
-                    if (stream.keyFrame == null) {
-                        stream.keyFrame = packet.data();
-                    }
-                    stream.keyFrameAt(track.timeBase().toMicros(presentationTime(packet)));
+                if (stream.keyFrame == null && track instanceof VideoTrack && packet.keyframe()) {
+                    stream.keyFrame = packet.data();
                 }
                 admit(target, track, packet);
             });
@@ -1307,7 +1399,7 @@ final class Presentation implements AutoCloseable {
             MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
         if (cues.length == 0) {
-            writeMedia(target, track, packet, false);
+            cut(target, track, packet, false);
             return;
         }
         if (!target.held.isEmpty() || mustHold(target, track, packet)) {
@@ -1367,14 +1459,12 @@ final class Presentation implements AutoCloseable {
                 if (target.muxer instanceof WebmSegmentMuxer webm) {
                     webm.startSegment();
                     deliver();
-                } else if (!target.stream.isLowLatency()) {
-                    ((FragmentedMp4Muxer) target.muxer).startFragment();
                 }
                 cut = true;
             }
             target.boundary++;
         }
-        writeMedia(target, track, packet, cut);
+        cut(target, track, packet, cut);
         if (cut) {
             // the cut flushed the fragment before the packet: the period's segments start with the next one
             for (var index = 0; index < target.boundary; index++) {
@@ -1389,21 +1479,51 @@ final class Presentation implements AutoCloseable {
     }
 
     /**
-     * Writes a packet to the muxer of a CMAF or WebM stream. A low-latency stream is cut into parts and segments
-     * here rather than by its muxer: a new segment starts at the first packet that may start one (a key frame of
-     * video, any packet of audio) once the segment lasts the segment duration, or where a period boundary
-     * starts one, and a new part starts before a packet that would take the part past the part duration (judged by
-     * the packet's duration, or else by the step from the packet before), so that no part exceeds it.
+     * Writes a packet of a CMAF stream through its cutter, which cuts the segments of HLS playlists to the target
+     * duration, or straight to its muxer.
      *
      * @param target the stream
      * @param track the track of the packet
      * @param packet the packet of the track to write
      * @param boundary whether a period boundary starts a new segment at the packet
      */
+    private void cut(Output target, Track track, Packet packet, boolean boundary) throws IOException,
+            MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
+            MediaException.CapacityExceeded, InterruptedException {
+        if (target.cutter != null) {
+            target.cutter.offer(track, packet, boundary);
+        } else {
+            writeMedia(target, track, packet, boundary);
+        }
+    }
+
+    /**
+     * Writes a packet to the muxer of a CMAF or WebM stream, starting a new segment with it when asked. A low-latency
+     * stream is cut into parts and segments here rather than by its muxer: a new segment starts at the first packet
+     * that may start one (a key frame of video, any packet of audio) once the segment lasts the segment duration,
+     * or where a period boundary starts one, and a new part starts before a packet that would take the part past
+     * the part duration (judged by the packet's duration, or else by the step from the packet before), so that no
+     * part exceeds it. With HLS playlists, whose segments must fit the target duration, a segment also ends at a
+     * key frame when the next could come too late (the longest interval between key frames so far would take the
+     * segment to the target duration plus half a second), or before an audio frame that would take it there;
+     * parts already published cannot move to another segment, so the stream cannot wait to see where the next key
+     * frame falls.
+     *
+     * @param target the stream
+     * @param track the track of the packet
+     * @param packet the packet of the track to write
+     * @param boundary whether a new segment starts at the packet: a period boundary, or the cut of a
+     * {@link SegmentCutter}
+     * @throws MediaException.Unsupported.Feature if a low-latency segment of HLS playlists reaches the target
+     * duration plus half a second without a key frame to end it
+     */
     private void writeMedia(Output target, Track track, Packet packet, boolean boundary) throws IOException,
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
         if (!target.stream.isLowLatency()) {
+            if (boundary && target.muxer instanceof FragmentedMp4Muxer fragmented) {
+                fragmented.startFragment();
+            }
             writeTo(target.muxer, packet);
             return;
         }
@@ -1414,17 +1534,51 @@ final class Presentation implements AutoCloseable {
             target.lastStep = time - target.lastTime;
         }
         var step = packet.duration() > 0 ? track.timeBase().toMicros(packet.duration()) : target.lastStep;
+        var presented = presentationTime(packet);
+        var shown = presented == Packet.NO_TIMESTAMP ? Long.MIN_VALUE
+                : Math.floorDiv(track.timeBase().toMicros(presented) + 500, 1000);
+        if (shown != Long.MIN_VALUE) {
+            if (target.lastPresented != Long.MIN_VALUE && shown > target.lastPresented) {
+                target.presentedStep = shown - target.lastPresented;
+            }
+            target.lastPresented = shown;
+        }
+        var key = target.role == Role.VIDEO && packet.keyframe();
+        if (key && shown != Long.MIN_VALUE) {
+            if (target.lastKey != Long.MIN_VALUE && shown > target.lastKey) {
+                target.longestKey = Math.max(target.longestKey, shown - target.lastKey);
+            }
+            target.lastKey = shown;
+        }
         var eligible = target.role != Role.VIDEO || packet.keyframe();
-        var newSegment = target.segmentStart == Long.MIN_VALUE || boundary
-                || eligible && time - target.segmentStart >= options.segmentMicros();
+        var length = target.segmentStart == Long.MIN_VALUE || shown == Long.MIN_VALUE ? Long.MIN_VALUE
+                : shown - target.segmentStart;
+        var bounded = options.hlsEnabled();
+        var limit = boundSeconds * 1000 + 500;
+        if (bounded && length >= limit) {
+            throw SegmentCutter.exceeded(target.stream.name, target.segmentStart, shown, boundSeconds);
+        }
+        boolean newSegment;
+        if (target.segmentStart == Long.MIN_VALUE || boundary) {
+            newSegment = true;
+        } else if (!eligible || length == Long.MIN_VALUE) {
+            newSegment = false;
+        } else {
+            // the next key frame comes at most the longest interval so far later, the next audio frame a frame later
+            var next = target.role == Role.VIDEO ? target.longestKey
+                    : packet.duration() > 0 ? Math.floorDiv(track.timeBase().toMicros(packet.duration()) + 500, 1000)
+                    : target.presentedStep;
+            newSegment = length < 0 || length >= Math.ceilDiv(options.segmentMicros(), 1000)
+                    || bounded && length + next >= limit;
+        }
         var segmentCut = newSegment && target.segmentStart != Long.MIN_VALUE;
         // two microseconds absorb the rounding of the packet times to microseconds
         var partCut = !newSegment && time + step - target.partStart > options.partMicros().getAsLong() + 2;
         if (segmentCut || partCut) {
             muxer.startFragment();
         }
-        if (newSegment) {
-            target.segmentStart = time;
+        if (newSegment && shown != Long.MIN_VALUE) {
+            target.segmentStart = shown;
         }
         if (newSegment || partCut) {
             target.partStart = time;
@@ -1537,14 +1691,15 @@ final class Presentation implements AutoCloseable {
      * Returns the fragment options of CMAF streams.
      *
      * @param encrypted whether the samples are encrypted with Common Encryption
-     * @param lowLatency whether the stream is written in low-latency parts, which
-     * {@link #writeMedia(Output, Track, Packet, boolean)} cuts rather than the muxer
+     * @param cutHere whether the packager cuts the stream's segments rather than the muxer: a stream written in
+     * low-latency parts, which {@link #writeMedia(Output, Track, Packet, boolean)} cuts, or one a
+     * {@link SegmentCutter} cuts
      * @return the options
      */
-    private FragmentedMp4MuxerOptions fragmentOptions(boolean encrypted, boolean lowLatency) {
+    private FragmentedMp4MuxerOptions fragmentOptions(boolean encrypted, boolean cutHere) {
         var builder = (options.segmentIndex() ? FragmentedMp4MuxerOptions.dashOnDemand()
                 : FragmentedMp4MuxerOptions.cmaf()).toBuilder().fragmentMicros(options.segmentMicros());
-        if (lowLatency) {
+        if (cutHere) {
             builder.fragmentMicros(Long.MAX_VALUE).keyframeAligned(false);
         }
         if (encrypted) {
@@ -1897,6 +2052,13 @@ final class Presentation implements AutoCloseable {
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         released = true;
         endPeriods();
+        for (var candidate : outputs) {
+            if (candidate.cutter != null) {
+                // the key frames of a trick-play stream end where its video does
+                candidate.cutter.finish(candidate.main != null && candidate.main.cutter != null
+                        ? candidate.main.cutter.end() : Long.MIN_VALUE);
+            }
+        }
         for (var drain : drains) {
             drain.run();
         }

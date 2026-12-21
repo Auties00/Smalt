@@ -141,6 +141,11 @@ final class PackedAudioMuxer implements Muxer {
     private boolean finished;
 
     /**
+     * Whether {@link #startSegment()} asked for a segment to start at the next frame.
+     */
+    private boolean cutNext;
+
+    /**
      * Constructs a muxer.
      *
      * @param opener opens the sink of each segment
@@ -280,6 +285,19 @@ final class PackedAudioMuxer implements Muxer {
         }
     }
 
+    /**
+     * Ends the segment being written at the next frame: the next frame written starts a new segment whatever the
+     * segment duration.
+     *
+     * @throws IllegalStateException if the muxer is finished
+     */
+    void startSegment() {
+        if (finished) {
+            throw new IllegalStateException("the muxer is finished");
+        }
+        cutNext = true;
+    }
+
     private void put(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.CapacityExceeded {
         Objects.requireNonNull(packet, "packet");
@@ -297,9 +315,10 @@ final class PackedAudioMuxer implements Muxer {
             throw new IllegalArgumentException("a packed audio frame needs a timestamp");
         }
         var micros = track.timeBase().toMicros(time);
-        if (segment != null && micros - segmentStart >= segmentMicros) {
+        if (segment != null && (cutNext || micros - segmentStart >= segmentMicros)) {
             flush();
         }
+        cutNext = false;
         if (segment == null) {
             segment = new ByteArrayOutputStream();
             segmentStart = micros;
@@ -541,6 +560,7 @@ final class PackedAudioMuxer implements Muxer {
         var segmentEnd = this.segmentEnd;
         var lastDuration = this.lastDuration;
         var finished = this.finished;
+        var cutNext = this.cutNext;
         var position = output.checkpoint();
         return () -> {
             this.adts = adts;
@@ -558,6 +578,7 @@ final class PackedAudioMuxer implements Muxer {
             this.segmentEnd = segmentEnd;
             this.lastDuration = lastDuration;
             this.finished = finished;
+            this.cutNext = cutNext;
             position.run();
         };
     }

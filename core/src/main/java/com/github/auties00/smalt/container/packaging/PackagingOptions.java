@@ -362,11 +362,14 @@ public final class PackagingOptions {
     }
 
     /**
-     * {@return the shortest segment, in microseconds; positive; {@link #DEFAULT_SEGMENT_MICROS} in every
+     * {@return the nominal segment duration, in microseconds; positive; {@link #DEFAULT_SEGMENT_MICROS} in every
      * preset}
      *
-     * <p>A segment ends at the first key frame after it lasts this long, so segments may run longer
-     * when key frames are sparse.
+     * <p>A segment of video ends at the first key frame after it lasts this long, and a segment of audio alone at
+     * the first frame. With {@link #hlsEnabled() HLS}, a segment must also fit the {@link #targetDuration() target
+     * duration}: a video segment ends earlier, at the last key frame before the target plus half a second, when the
+     * next key frame would come later, and an audio segment before the frame that would take it there. Without HLS,
+     * segments may run longer when key frames are sparse.
      */
     public long segmentMicros() {
         return segmentMicros;
@@ -509,21 +512,32 @@ public final class PackagingOptions {
 
     /**
      * {@return the HLS target duration ({@code EXT-X-TARGETDURATION}) every media and I-frame playlist declares, in
-     * seconds, or empty to derive it from the segments; empty by default}
+     * seconds, or empty to derive it; empty by default}
      *
-     * <p>Without a declared target, a playlist on demand declares its longest segment rounded to whole seconds, and
-     * the playlists of an event or live presentation {@link #segmentMicros()} plus the longest interval between the
-     * key frames of the stream when the first version is written, rounded to whole seconds, or the longest segment of
-     * that version when it is longer, which then stays: RFC 8216 clause 4.3.3.1 forbids changing the target
-     * duration of a playlist. Segments end at the first key frame after {@link #segmentMicros()}, so a segment runs
-     * longer than the segment duration by less than the interval between key frames, and every segment fits the
-     * derived target while key frames are no further apart than any before the first version (a low-latency playlist,
-     * written first before a second key frame, takes the segment duration alone); an application that
-     * knows the spacing of its key frames bounds the target with {@link Builder#targetDuration(int)}. Either way,
-     * packaging fails with {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when a segment
-     * rounded to whole seconds would
-     * exceed the target, before the playlist listing it is written. The target also sets the three target durations a
-     * {@link Presentation#LIVE} window lasts. Without {@link #hlsEnabled() HLS} the declared target has no effect.
+     * <p>Every playlist of a presentation declares one target (RFC 8216 clause 6.2.4), which never changes during an
+     * event or live presentation (clause 6.2.1). Without a declared target, the playlists of an event or live
+     * presentation declare {@link #segmentMicros()} rounded to whole seconds, at least one, and those on demand the
+     * longest segment of any of them, rounded to whole seconds. The segments of HLS playlists are cut to fit the
+     * declared target or, without one, the segment duration rounded to whole seconds, since a segment's duration
+     * rounded to whole seconds must not exceed the target (clause 4.3.3.1): a segment of video ends at the first key
+     * frame after the segment duration when that one comes before the target plus half a second, and otherwise at the
+     * last key frame before, so that segments are shorter, never longer, when key frames are irregular. To learn where
+     * the next key frame falls, the packets after a key frame that comes before the segment duration wait until the
+     * next key frame or until the target plus half a second, which delays the segment they end, not the playlists of
+     * the ones before. A low-latency stream ({@link #partMicros()}) cannot wait, since its parts are published as they
+     * are written: it ends a segment at a key frame when the longest interval between key frames so far could take the
+     * segment past the target plus half a second.
+     *
+     * <p>Every segment therefore fits when key frames are less than the target plus half a second apart (for a
+     * low-latency stream, when no interval between key frames is longer than every one before it by enough to overrun).
+     * When none comes in time, the segment cannot fit: packaging fails with {@link
+     * com.github.auties00.smalt.exception.MediaException.Unsupported} as soon as the segment reaches the target plus
+     * half a second, in an event or live presentation and with a declared target, before any playlist lists it; on
+     * demand without a declared target, the segment runs on to the next key frame and the target grows to fit it. A
+     * declared target longer than the segment duration leaves room for sparser key frames, at the cost of latency:
+     * players start three target durations from the end of a live playlist (a low-latency one, from its part hold
+     * back), and a {@link Presentation#LIVE} window lasts three target durations. Without {@link #hlsEnabled() HLS} the
+     * declared target has no effect, and segments are not cut to any.
      */
     public OptionalInt targetDuration() {
         return targetDuration == 0 ? OptionalInt.empty() : OptionalInt.of(targetDuration);
@@ -594,8 +608,8 @@ public final class PackagingOptions {
      *       {@code PART-HOLD-BACK} of three part targets, an {@code EXT-X-PART} per part of the segments that end
      *       within three target durations of the end and of the segment being written ({@code INDEPENDENT=YES} for a
      *       part opening with a key frame), an {@code EXT-X-PRELOAD-HINT} naming the next part, and an
-     *       {@code EXT-X-RENDITION-REPORT} for each other low-latency playlist of the presentation; the target
-     *       duration of a playlist first written with parts only is the segment duration. The media playlists are
+     *       {@code EXT-X-RENDITION-REPORT} for each other low-latency playlist of the presentation; the segments
+     *       are cut to the target duration as {@link #targetDuration()} describes. The media playlists are
      *       rewritten after every part. Each part is a file of its own ({@code r0_video_part00001.m4s}, ...,
      *       numbered across the stream) next to its segment's file, or with {@link #byteRanges()} a byte range of the
      *       stream's file. {@code CAN-BLOCK-RELOAD=YES} commits the server to blocking playlist reloads:
@@ -782,7 +796,7 @@ public final class PackagingOptions {
         }
 
         /**
-         * Sets the shortest segment; see {@link PackagingOptions#segmentMicros()}.
+         * Sets the nominal segment duration; see {@link PackagingOptions#segmentMicros()}.
          *
          * @param micros the value
          * @return this builder
@@ -986,7 +1000,7 @@ public final class PackagingOptions {
         }
 
         /**
-         * Derives the HLS target duration from the segments, the default; see
+         * Derives the HLS target duration from the segment duration, or on demand from the segments, the default; see
          * {@link PackagingOptions#targetDuration()}.
          *
          * @return this builder

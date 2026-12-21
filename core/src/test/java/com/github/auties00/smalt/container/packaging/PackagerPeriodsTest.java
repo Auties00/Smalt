@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Conformance;
+import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.TrackKind;
@@ -209,6 +210,34 @@ class PackagerPeriodsTest {
                         stream + ": the packets ffprobe reads in the joined segments");
             }
         }
+    }
+
+    @Test
+    @DisplayName("starts a period at a key frame while the HLS segment before it waits on an earlier one")
+    void periodWhileHeld() throws IOException, MediaException, InterruptedException {
+        // key frames at 0 to 3 s and from 5 s on, three-second segments under a three-second target
+        var input = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+                "testsrc2=size=160x120:rate=30:duration=10"), List.of("-c:v", "libx264", "-b:v", "150k", "-g", "300",
+                "-keyint_min", "300", "-sc_threshold", "0", "-bf", "0", "-force_key_frames", "0,1,2,3,5,6,7,8,9"));
+        var directory = Presentations.directory("periods-held");
+        var options = layout("cmaf").toBuilder().segmentMicros(3_000_000).targetDuration(3)
+                .periodStarts(List.of(1_500_000L)).build();
+        Presentations.pack(directory, options, List.of(new Presentations.Input(input, builder -> builder.name("main"))));
+        Validators.assertValidDash(directory.resolve("manifest.mpd"));
+        Validators.assertValidHls(directory.resolve("master.m3u8"));
+        var periods = children(manifest(directory.resolve("manifest.mpd")), "Period");
+        assertEquals(2, periods.size(), "periods");
+        assertEquals(2.0, seconds(periods.get(1).getAttribute("start")), 1e-6, "the key frame at 2 s starts one");
+        // the key frame at 1 s waited to learn where the segment ends; the boundary at the key frame at 2 s ends it
+        // there, and the segment from 2 s runs to 5 s, within the target plus half a second
+        var playlist = Presentations.text(directory.resolve("main_video.m3u8"));
+        var matcher = Pattern.compile("#EXTINF:([0-9.]+),").matcher(playlist);
+        var durations = new ArrayList<String>();
+        while (matcher.find()) {
+            durations.add(matcher.group(1));
+        }
+        assertEquals(List.of("2.000000", "3.000000", "3.000000", "2.000000"), durations, playlist);
+        assertTrue(playlist.contains("#EXT-X-TARGETDURATION:3\n"), playlist);
     }
 
     @Test

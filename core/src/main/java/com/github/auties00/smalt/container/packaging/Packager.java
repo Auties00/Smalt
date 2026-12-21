@@ -41,9 +41,11 @@ import java.util.function.IntFunction;
  * {@link com.github.auties00.smalt.transcode.Transcoder}), alternate audio renditions (languages, commentaries) and
  * subtitle renditions. A variant packages its first video track and, unless the presentation has audio renditions,
  * its first audio track; an audio or subtitle rendition packages one track. Segments are cut at key frames of the
- * video track (at any audio frame for audio alone) once they last {@link PackagingOptions#segmentMicros()}, so
- * encodes with closed GOPs whose key frames align produce switchable variants. Several renditions may read one
- * source, which is then demuxed once.
+ * video track (at any audio frame for audio alone) once they last {@link PackagingOptions#segmentMicros()}, or
+ * earlier, at the last key frame that keeps an HLS segment within the target duration
+ * ({@link PackagingOptions#targetDuration()}); the cuts depend only on the times of the key frames, so encodes with
+ * closed GOPs whose key frames align produce switchable variants. Several renditions may read one source, which is
+ * then demuxed once.
  *
  * <p>Files written, side by side through the {@link PackageOutput} (with {@code r} a rendition name):
  * <ul>

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.packaging;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.io.FilesInSink;
 import com.github.auties00.smalt.testkit.io.InterruptedSink;
@@ -56,7 +57,9 @@ final class PackageWriterInterruptTest {
             "DASH WebM on demand, matroska/vp9-vorbis.webm, 1",
             "DASH CMAF on demand, adts/aac.aac, 0",
             "HLS live window, adts/aac.aac, 0",
-            "DASH live window, adts/aac.aac, 0"
+            "DASH live window, adts/aac.aac, 0",
+            "HLS transport stream held key frames, generated, 0",
+            "CMAF HLS held key frames, generated, 0"
     })
     @DisplayName("package writer: an interrupted call has no effect, repeated or with another one in its place")
     void atomic(String kind, String sample, int trackIndex) throws Exception {
@@ -78,7 +81,9 @@ final class PackageWriterInterruptTest {
             "DASH WebM on demand, matroska/vp9-vorbis.webm, 1",
             "DASH CMAF on demand, adts/aac.aac, 0",
             "HLS live window, adts/aac.aac, 0",
-            "DASH live window, adts/aac.aac, 0"
+            "DASH live window, adts/aac.aac, 0",
+            "HLS transport stream held key frames, generated, 0",
+            "CMAF HLS held key frames, generated, 0"
     })
     @DisplayName("package writer: a finish() interrupted before its first file operation is taken back whole")
     void finishTakenBack(String kind, String sample, int trackIndex) throws Exception {
@@ -146,11 +151,21 @@ final class PackageWriterInterruptTest {
             case "DASH live window" -> PackagingOptions.dash().toBuilder().segmentMicros(100_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).removeExpiredSegments(true)
                     .build();
+            // the key frame at 0.5 s comes before the segment duration, so the packets after it wait for the finish
+            case "HLS transport stream held key frames" -> PackagingOptions.hls().toBuilder().segmentMicros(200_000)
+                    .presentation(PackagingOptions.Presentation.EVENT).build();
+            case "CMAF HLS held key frames" -> PackagingOptions.hlsCmaf().toBuilder().segmentMicros(200_000)
+                    .presentation(PackagingOptions.Presentation.EVENT).build();
             default -> throw new IllegalArgumentException(kind);
         };
         var calls = new ArrayList<Throwing.Consumer<PackageWriter>>();
         Track track;
-        try (var source = MediaSource.of(SAMPLES.resolve(sample)); var demuxer = Containers.openDemuxer(source)) {
+        // key frames at 0, 0.1, 0.4 and 0.5 s of twenty frames, for the packets held after a key frame
+        var input = sample.equals("generated") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+                "testsrc2=size=160x120:rate=30:duration=1"), List.of("-c:v", "libx264", "-g", "300", "-keyint_min",
+                "300", "-sc_threshold", "0", "-bf", "0", "-force_key_frames", "0,0.1,0.4,0.5"))
+                : SAMPLES.resolve(sample);
+        try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source)) {
             track = demuxer.tracks().get(trackIndex);
             var count = 0;
             for (Packet packet = demuxer.read(); packet != null && count < 20; packet = demuxer.read()) {

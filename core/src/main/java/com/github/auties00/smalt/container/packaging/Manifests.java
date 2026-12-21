@@ -118,35 +118,32 @@ final class Manifests {
     }
 
     /**
-     * Returns the target duration the playlists of a stream declare (see {@link PackagingOptions#targetDuration()}):
-     * with HLS playlists, the options' target; otherwise the longest segment rounded to whole seconds, which for an
-     * event or live presentation with HLS playlists is taken once, from the segments of the first call that has
-     * any, at least the segment duration plus the longest interval between key frames met so far, and kept. Without HLS
-     * playlists, the value only sizes the live window of the DASH manifest, so the declared target is ignored.
+     * Returns the target duration the playlists of a stream declare (see {@link PackagingOptions#targetDuration()}).
+     * With HLS playlists it is one for every media and I-frame playlist of the presentation (RFC 8216 clause 6.2.4):
+     * the declared target; otherwise, for an event or live presentation, the segment duration rounded to whole
+     * seconds, which the segments are cut to fit ({@link Presentation#boundSeconds}); on demand, the longest segment
+     * of every HLS playlist, rounded to whole seconds. Without HLS playlists, the value only sizes the live window of
+     * the DASH manifest: the longest segment of the stream, rounded to whole seconds.
      *
      * @param presentation the packaged presentation, its options and streams
      * @param stream the segmented stream
      * @return the target duration in seconds, at least one
      */
     static long targetDuration(Presentation presentation, SegmentedStream stream) {
-        var declared = presentation.options.targetDuration();
-        if (declared.isPresent() && presentation.options.hlsEnabled()) {
-            return declared.getAsInt();
+        var options = presentation.options;
+        if (!options.hlsEnabled()) {
+            return target(durations(stream));
         }
-        var durations = durations(stream);
-        if (presentation.options.presentation() == PackagingOptions.Presentation.ON_DEMAND
-                || !presentation.options.hlsEnabled() || durations.length == 0 && !stream.isLowLatency()) {
-            return target(durations);
+        if (options.targetDuration().isPresent() || options.presentation() != PackagingOptions.Presentation.ON_DEMAND) {
+            return presentation.boundSeconds;
         }
-        if (stream.targetSeconds == 0) {
-            // a segment ends at the first key frame after the segment duration, so it runs longer by less than the
-            // interval between key frames; a low-latency playlist is first written with parts only
-            var micros = Math.min(presentation.options.segmentMicros(), Long.MAX_VALUE / 4)
-                    + Math.min(stream.longestKeyInterval, Long.MAX_VALUE / 4);
-            var headroom = Math.max(1, (micros + 500_000) / 1_000_000);
-            stream.targetSeconds = durations.length > 0 ? Math.max(headroom, target(durations)) : headroom;
+        var target = 1L;
+        for (var output : presentation.outputs) {
+            if (output.role != Presentation.Role.TEXT && output.role != Presentation.Role.TRICK) {
+                target = Math.max(target, target(durations(output.stream)));
+            }
         }
-        return stream.targetSeconds;
+        return target;
     }
 
     /**
@@ -544,9 +541,7 @@ final class Manifests {
             }
         }
         var durations = keyFrameDurations(stream);
-        var target = presentation.options.targetDuration().isEmpty()
-                && presentation.options.presentation() == PackagingOptions.Presentation.ON_DEMAND
-                ? target(durations) : targetDuration(presentation, stream);
+        var target = targetDuration(presentation, stream);
         checkTarget(stream, target, durations, from, "key frame");
         var text = new StringBuilder();
         header(text, presentation, target, from);

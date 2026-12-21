@@ -153,7 +153,7 @@ class PackagerLiveTest {
             recorded[0] = output;
             var result = pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).removeExpiredSegments(true)
-                    .targetDuration(1).build(), Presentations.video("320x240", "400k", 30, 12));
+                    .build(), Presentations.video("320x240", "400k", 30, 12));
             var versions = output.texts("v0.m3u8");
             assertEquals(13, versions.size());
             for (var index = 0; index < versions.size(); index++) {
@@ -186,7 +186,7 @@ class PackagerLiveTest {
             var output = recording(directory);
             pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).windowSegments(3).removeExpiredSegments(true)
-                    .targetDuration(1).trickPlay(true).build(), Presentations.video("320x240", "400k", 30, 12));
+                    .trickPlay(true).build(), Presentations.video("320x240", "400k", 30, 12));
             var iFrames = output.texts("v0_iframes.m3u8");
             assertEquals(13, iFrames.size());
             for (var version : iFrames) {
@@ -244,9 +244,33 @@ class PackagerLiveTest {
      * seconds on, so that one-second segments are followed by a two-second one.
      */
     private static Path irregular() throws IOException {
-        return Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=10"),
-                List.of("-c:v", "libx264", "-b:v", "150k", "-g", "300", "-keyint_min", "300", "-sc_threshold", "0",
-                        "-bf", "0", "-force_key_frames", "0,1,2,3,5,6,7,8,9"));
+        return keyFramesAt("160x120", "150k", "0,1,2,3,5,6,7,8,9", 0, false);
+    }
+
+    /**
+     * Returns an H.264 encode of 10 seconds at 30 frames per second whose key frames fall only at the times given,
+     * with up to the B-frames given between two reference frames, and with AAC audio when asked.
+     */
+    private static Path keyFramesAt(String size, String rate, String times, int bFrames, boolean audio)
+            throws IOException {
+        var inputs = new ArrayList<>(List.of("-f", "lavfi", "-i", "testsrc2=size=" + size + ":rate=30:duration=10"));
+        var codecs = new ArrayList<>(List.of("-c:v", "libx264", "-b:v", rate, "-g", "300", "-keyint_min", "300",
+                "-sc_threshold", "0", "-bf", Integer.toString(bFrames), "-force_key_frames", times));
+        if (audio) {
+            inputs.addAll(List.of("-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=10"));
+            codecs.addAll(List.of("-c:a", "aac", "-ac", "2", "-b:a", "96k"));
+        }
+        return Fixtures.ffmpeg("mp4", inputs, codecs);
+    }
+
+    /** Returns the durations a media playlist lists, in order. */
+    private static List<String> durations(String playlist) {
+        var matcher = Pattern.compile("#EXTINF:([0-9.]+),").matcher(playlist);
+        var durations = new ArrayList<String>();
+        while (matcher.find()) {
+            durations.add(matcher.group(1));
+        }
+        return durations;
     }
 
     private static List<Integer> targets(List<String> versions) {
@@ -295,57 +319,136 @@ class PackagerLiveTest {
             }
         }
 
-        @Test
-        @DisplayName("fix an automatic target of the segment duration and the key frame interval, which a later, longer "
-                + "segment fits")
-        void automatic() throws IOException, MediaException, InterruptedException {
-            var directory = Presentations.directory("target-automatic");
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(value = PackagingOptions.Presentation.class, names = {"EVENT", "ON_DEMAND"})
+        @DisplayName("keep the segment duration as the automatic target and end a segment at the last key frame that "
+                + "fits it when the next comes too late")
+        void automatic(PackagingOptions.Presentation presentation) throws IOException, MediaException,
+                InterruptedException {
+            var directory = Presentations.directory("target-automatic-" + presentation);
             var output = recording(directory);
-            pack(output, PackagingOptions.hls().toBuilder().segmentMicros(1_000_000)
-                    .presentation(PackagingOptions.Presentation.EVENT).build(), irregular());
+            pack(output, PackagingOptions.hls().toBuilder().segmentMicros(2_000_000).presentation(presentation)
+                    .build(), irregular());
             var versions = output.texts("v0.m3u8");
-            assertTrue(versions.size() >= 9, versions.size() + " versions");
             assertEquals(List.of(2), targets(versions).stream().distinct().toList());
-            var last = versions.getLast();
-            assertTrue(last.contains("#EXTINF:2.000000,\nv0_00004.ts\n"), last);
+            // key frames at 0, 1, 2, 3, 5, ... 9: the segment from 2 s ends at 3 s, since the key frame at 5 s
+            // would take it past 2.5 s, the target plus the half second a rounded duration allows
+            assertEquals(List.of("2.000000", "1.000000", "2.000000", "2.000000", "2.000000", "1.000000"),
+                    durations(versions.getLast()));
         }
 
         @Test
-        @DisplayName("reject a segment longer than the automatic target, when key frames are further apart than before")
+        @DisplayName("reject a group of pictures longer than the automatic target before the playlist lists it")
         void automaticExceeded() throws IOException {
             var directory = Presentations.directory("target-automatic-exceeded");
             var output = recording(directory);
-            // key frames at 0 to 3 seconds and from 6 seconds on: the segment from 3 seconds lasts three
-            var sparse = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=10"),
-                    List.of("-c:v", "libx264", "-b:v", "150k", "-g", "300", "-keyint_min", "300", "-sc_threshold", "0",
-                            "-bf", "0", "-force_key_frames", "0,1,2,3,6,7,8,9"));
+            // key frames at 0 to 3 seconds and from 6 seconds on: the segment from 3 seconds cannot end before 6
+            var sparse = keyFramesAt("160x120", "150k", "0,1,2,3,6,7,8,9", 0, false);
             var failure = assertThrows(MediaException.Unsupported.class, () -> pack(output, PackagingOptions.hls()
                     .toBuilder().segmentMicros(1_000_000).presentation(PackagingOptions.Presentation.EVENT).build(),
                     sparse));
-            assertTrue(failure.getMessage().contains("segment 4 of stream v0"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("stream v0 has no key frame from 3.000 s"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("the target duration at least 2 s"), failure.getMessage());
             var versions = output.texts("v0.m3u8");
             assertEquals(3, versions.size(), "the versions listing the one-second segments");
-            assertEquals(List.of(2, 2, 2), targets(versions));
+            assertEquals(List.of(1, 1, 1), targets(versions));
             for (var version : versions) {
                 assertFalse(version.contains("v0_00004.ts"), version);
             }
         }
 
         @Test
-        @DisplayName("keep an automatic target of the segment duration and the key frame interval, in media and I-frame "
-                + "playlists")
+        @DisplayName("reject a first group of pictures longer than the target, and package it under a target it fits "
+                + "or on demand")
+        void longGroupOfPictures() throws IOException, MediaException, InterruptedException {
+            // key frames every four seconds, for two-second segments
+            var sparse = keyFramesAt("160x120", "150k", "0,4,8", 0, false);
+            var live = recording(Presentations.directory("target-long-gop-live"));
+            var failure = assertThrows(MediaException.Unsupported.class, () -> pack(live, PackagingOptions.hls()
+                    .toBuilder().segmentMicros(2_000_000).presentation(PackagingOptions.Presentation.LIVE).build(),
+                    sparse));
+            assertTrue(failure.getMessage().contains("stream v0 has no key frame from 0.000 s to 2.500 s"),
+                    failure.getMessage());
+            assertTrue(live.texts("v0.m3u8").isEmpty(), "no playlist lists the first segment");
+            var declared = recording(Presentations.directory("target-long-gop-declared"));
+            pack(declared, PackagingOptions.hls().toBuilder().segmentMicros(2_000_000).targetDuration(4)
+                    .presentation(PackagingOptions.Presentation.LIVE).build(), sparse);
+            var versions = declared.texts("v0.m3u8");
+            assertEquals(List.of(4), targets(versions).stream().distinct().toList());
+            assertEquals(List.of("4.000000", "4.000000", "2.000000"), durations(versions.getLast()));
+            var onDemand = recording(Presentations.directory("target-long-gop-on-demand"));
+            pack(onDemand, PackagingOptions.hls().toBuilder().segmentMicros(2_000_000).build(), sparse);
+            assertEquals(List.of(4), targets(onDemand.texts("v0.m3u8")), "the longest segment on demand");
+        }
+
+        @Test
+        @DisplayName("declare the segment duration as the target of every media and I-frame playlist, audio included")
         void automaticRegular() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("target-automatic-regular");
             var output = recording(directory);
             pack(output, PackagingOptions.hlsCmaf().toBuilder().segmentMicros(2_000_000)
                     .presentation(PackagingOptions.Presentation.LIVE).trickPlay(true).build(),
                     Presentations.video("320x240", "400k", 30, 8));
-            for (var name : List.of("v0_video.m3u8", "v0_video_iframes.m3u8")) {
+            for (var name : List.of("v0_video.m3u8", "v0_video_iframes.m3u8", "v0_audio.m3u8")) {
                 var targets = targets(output.texts(name));
                 assertTrue(targets.size() >= 4, name);
                 // two-second segments of one-second groups of pictures
-                assertEquals(List.of(3), targets.stream().distinct().toList(), name);
+                assertEquals(List.of(2), targets.stream().distinct().toList(), name);
             }
+            assertEquals(List.of("2.000000", "2.000000", "2.000000", "2.000000"),
+                    durations(output.texts("v0_video.m3u8").getLast()));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(value = PackagingOptions.SegmentFormat.class, names = {"MPEG_TS", "CMAF"})
+        @DisplayName("cut renditions whose key frames align at the same times, with one target for every playlist")
+        void aligned(PackagingOptions.SegmentFormat format) throws IOException, MediaException, InterruptedException {
+            var directory = Presentations.directory("target-aligned-" + format);
+            var output = recording(directory);
+            var times = "0,1,2,3,5,6,7,8,9";
+            var options = (format == PackagingOptions.SegmentFormat.CMAF ? PackagingOptions.hlsCmaf()
+                    : PackagingOptions.hls()).toBuilder().segmentMicros(2_000_000)
+                    .presentation(PackagingOptions.Presentation.EVENT).build();
+            pack(output, options, keyFramesAt("160x120", "150k", times, 2, true),
+                    keyFramesAt("320x240", "400k", times, 2, true));
+            var suffix = format == PackagingOptions.SegmentFormat.CMAF ? "_video.m3u8" : ".m3u8";
+            var low = output.texts("v0" + suffix).getLast();
+            var high = output.texts("v1" + suffix).getLast();
+            // the held frames of the segment from 2 s, B-frames and the muxed audio after them, go to the next one
+            assertEquals(List.of("2.000000", "1.000000", "2.000000", "2.000000", "2.000000", "1.000000"),
+                    durations(low));
+            assertEquals(durations(low), durations(high));
+            var playlists = new ArrayList<>(List.of("v0" + suffix, "v1" + suffix));
+            if (format == PackagingOptions.SegmentFormat.CMAF) {
+                playlists.addAll(List.of("v0_audio.m3u8", "v1_audio.m3u8"));
+            }
+            for (var name : playlists) {
+                assertEquals(List.of(2), targets(output.texts(name)).stream().distinct().toList(), name);
+            }
+        }
+
+        @Test
+        @DisplayName("end a low-latency segment at a key frame when the longest interval so far could overrun the "
+                + "target, and fail when a longer one does")
+        void lowLatency() throws IOException, MediaException, InterruptedException {
+            var options = PackagingOptions.hlsCmaf().toBuilder().segmentMicros(2_000_000).lowLatency(500_000)
+                    .presentation(PackagingOptions.Presentation.EVENT).build();
+            // key frames a second apart, then two: the parts after the key frame at 3 s are published before the
+            // segment could know it needed to end there
+            var failure = assertThrows(MediaException.Unsupported.class, () -> pack(recording(
+                    Presentations.directory("target-low-latency-short")), options, irregular()));
+            assertTrue(failure.getMessage().contains("stream v0_video has no key frame from 2.000 s to 4.500 s"),
+                    failure.getMessage());
+            var output = recording(Presentations.directory("target-low-latency"));
+            pack(output, options.toBuilder().targetDuration(3).build(), irregular());
+            var versions = output.texts("v0_video.m3u8");
+            assertEquals(List.of(3), targets(versions).stream().distinct().toList());
+            assertEquals(List.of("2.000000", "3.000000", "2.000000", "2.000000", "1.000000"),
+                    durations(versions.getLast()));
+            // key frames one second apart: the segment from 0 s takes two, and every later one too
+            var regular = recording(Presentations.directory("target-low-latency-regular"));
+            pack(regular, options, Presentations.video("320x240", "400k", 30, 8));
+            assertEquals(List.of(2), targets(regular.texts("v0_video.m3u8")).stream().distinct().toList());
         }
 
         @Test

@@ -182,8 +182,9 @@ import java.util.zip.GZIPOutputStream;
  * <p>Outputs. With a {@link MediaSink} the stream is written in order and the sink is never
  * repositioned, so a streaming sink works. With a {@link SegmentSink} the stream is cut before
  * the first key frame of the reference track (the first video track, or the first track) once the
- * current segment lasts {@link TsMuxerOptions#segmentMicros()}; each segment is held in memory
- * and handed to a sink of its own, which the muxer closes. Instances are not thread-safe.
+ * current segment lasts {@link TsMuxerOptions#segmentMicros()}, and before a packet of the reference
+ * track that {@link #startSegment()} marks; each segment is held in memory and handed to a sink of
+ * its own, which the muxer closes. Instances are not thread-safe.
  *
  * @implNote This implementation stamps the clock reference from decoding times rather than
  * modeling the transport stream system target decoder buffers, which players and segmenters do
@@ -455,6 +456,17 @@ public final class TsMuxer implements Muxer {
      * Whether the current segment starts with a key frame of the reference track.
      */
     private boolean segmentIndependent;
+
+    /**
+     * Whether {@link #startSegment()} asked for a segment to start at the next packet of the reference track.
+     */
+    private boolean cutNext;
+
+    /**
+     * The positions among the reference track's packets, counted from 0 in the order written, of the packets before
+     * which {@link #startSegment()} asked for a segment to start and that are not yet queued, in order.
+     */
+    private final ArrayDeque<Long> cuts = new ArrayDeque<>();
 
     /**
      * Whether a packet was accepted.
@@ -1302,6 +1314,22 @@ public final class TsMuxer implements Muxer {
         }
     }
 
+    /**
+     * Ends the segment being written at the next packet of the reference track (the first video track, or the
+     * first track): the next packet written of that track starts a new segment whatever the segment duration, with
+     * the packets of the other tracks interleaved after it. Make that packet a key frame of video for the segment to
+     * be independent. With a {@link MediaSink} rather than a {@link SegmentSink}, there are no segments and this has
+     * no effect.
+     *
+     * @throws IllegalStateException if the muxer is finished
+     */
+    public void startSegment() {
+        if (finished) {
+            throw new IllegalStateException("the muxer is finished");
+        }
+        cutNext = true;
+    }
+
     private void put(Packet packet)
             throws IOException, MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
@@ -1360,6 +1388,13 @@ public final class TsMuxer implements Muxer {
             stream.acceptedConfig = newConfig;
         }
         started = true;
+        if (stream == reference) {
+            if (cutNext) {
+                cuts.addLast(stream.written);
+                cutNext = false;
+            }
+            stream.written++;
+        }
         if (stream.track.kind() == TrackKind.VIDEO && packet.dts() == Packet.NO_TIMESTAMP) {
             stream.window.add(packet);
             stream.pending.add(packet.pts());
@@ -1427,12 +1462,22 @@ public final class TsMuxer implements Muxer {
      * @param stream the stream of the packet
      * @param packet the packet, with its decoding time set
      * @param advance whether the packet's time counts as the newest time written: {@code false} for the later
-     * segments of a TTML packet, which are queued ahead of their time and must not hurry the other tracks
+     * segments of a TTML packet, which are queued ahead of their time and must not hurry the other tracks; the
+     * packet is then not the first queued of the packet written
      */
     private void enqueue(Stream stream, Packet packet, boolean advance) {
         var time = packet.dts() != Packet.NO_TIMESTAMP ? packet.dts() : packet.pts();
         var micros = stream.track.timeBase().toMicros(time);
-        stream.queue.add(new Queued(packet, micros));
+        var cut = false;
+        if (advance && stream == reference) {
+            // the packets of a track leave the reordering window in the order they were written
+            cut = !cuts.isEmpty() && cuts.peekFirst() == stream.queued;
+            if (cut) {
+                cuts.removeFirst();
+            }
+            stream.queued++;
+        }
+        stream.queue.add(new Queued(packet, micros, cut));
         queuedBytes += packet.size();
         if (advance) {
             newestMicros = Math.max(newestMicros, micros);
@@ -1609,6 +1654,8 @@ public final class TsMuxer implements Muxer {
         var segmentStart = this.segmentStart;
         var segmentEnd = this.segmentEnd;
         var segmentIndependent = this.segmentIndependent;
+        var cutNext = this.cutNext;
+        var cuts = List.copyOf(this.cuts);
         var started = this.started;
         var finished = this.finished;
         var buffer = this.buffer.undo();
@@ -1635,6 +1682,9 @@ public final class TsMuxer implements Muxer {
             this.segmentStart = segmentStart;
             this.segmentEnd = segmentEnd;
             this.segmentIndependent = segmentIndependent;
+            this.cutNext = cutNext;
+            this.cuts.clear();
+            this.cuts.addAll(cuts);
             this.started = started;
             this.finished = finished;
             buffer.run();
@@ -1722,7 +1772,7 @@ public final class TsMuxer implements Muxer {
             }
             oldest.queue.removeFirst();
             queuedBytes -= head.packet.size();
-            emit(oldest, head.packet);
+            emit(oldest, head.packet, head.cut);
         }
     }
 
@@ -1731,8 +1781,9 @@ public final class TsMuxer implements Muxer {
      *
      * @param stream the packet's stream
      * @param packet the packet to write
+     * @param cut whether {@link #startSegment()} starts a new segment with the packet
      */
-    private void emit(Stream stream, Packet packet)
+    private void emit(Stream stream, Packet packet, boolean cut)
             throws IOException, MediaException.Malformed, MediaException.CapacityExceeded {
         var timeBase = stream.track.timeBase();
         var pts = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
@@ -1748,8 +1799,8 @@ public final class TsMuxer implements Muxer {
         var ptsMicros = timeBase.toMicros(pts);
         if (stream == reference) {
             var key = stream.track.kind() != TrackKind.VIDEO || packet.keyframe();
-            if (segments != null && segmentStart != Long.MIN_VALUE && key
-                    && ptsMicros - segmentStart >= options.segmentMicros()) {
+            if (segments != null && segmentStart != Long.MIN_VALUE
+                    && (cut || key && ptsMicros - segmentStart >= options.segmentMicros())) {
                 for (var other : streams) {
                     flushAudio(other);
                 }
@@ -2825,8 +2876,9 @@ public final class TsMuxer implements Muxer {
      *
      * @param packet the packet waiting for its turn in decoding order
      * @param micros its decoding time in microseconds, the interleaving key
+     * @param cut whether {@link #startSegment()} starts a new segment with the packet
      */
-    private record Queued(Packet packet, long micros) {
+    private record Queued(Packet packet, long micros, boolean cut) {
     }
 
     /**
@@ -3095,6 +3147,16 @@ public final class TsMuxer implements Muxer {
         final ArrayList<Packet> window = new ArrayList<>();
 
         /**
+         * The number of packets of the track written.
+         */
+        long written;
+
+        /**
+         * The number of packets of the track queued for the interleaving, counting a packet cut into several once.
+         */
+        long queued;
+
+        /**
          * The presentation times of the waiting packets not yet given out as decoding times.
          */
         final PriorityQueue<Long> pending = new PriorityQueue<>();
@@ -3158,6 +3220,8 @@ public final class TsMuxer implements Muxer {
             var reorderDelay = this.reorderDelay;
             var delayKnown = this.delayKnown;
             var lastDts = this.lastDts;
+            var written = this.written;
+            var queued = this.queued;
             return () -> {
                 this.queue.clear();
                 this.queue.addAll(queue);
@@ -3178,6 +3242,8 @@ public final class TsMuxer implements Muxer {
                 this.reorderDelay = reorderDelay;
                 this.delayKnown = delayKnown;
                 this.lastDts = lastDts;
+                this.written = written;
+                this.queued = queued;
             };
         }
     }
