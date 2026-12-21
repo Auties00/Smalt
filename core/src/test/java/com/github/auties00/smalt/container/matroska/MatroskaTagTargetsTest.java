@@ -4,6 +4,8 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.MuxSupport;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.internal.tags.Ebml;
 import com.github.auties00.smalt.internal.tags.EbmlIds;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
@@ -203,6 +205,81 @@ class MatroskaTagTargetsTest {
         assertEquals(List.of(), tags.getAll(StandardTag.TITLE));
         assertEquals(List.of(new MatroskaTag(Targets.of(50), List.of(SimpleTag.text("TITLE", "Título")
                 .withLanguage("pt-BR")))), tags.matroskaTags());
+    }
+
+    @Test
+    @DisplayName("an edit keeps the languages of the text tags it does not change")
+    void editKeepsLanguages() throws IOException, MediaException, InterruptedException {
+        var data = file("matroska", false, master(EbmlIds.INFO, uint(EbmlIds.TIMESTAMP_SCALE, 1_000_000)),
+                MatroskaDemuxerTest.pcmTrack(1, 0),
+                master(EbmlIds.TAGS,
+                        master(EbmlIds.TAG, master(EbmlIds.TARGETS),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "ALBUM"),
+                                        string(EbmlIds.TAG_LANGUAGE, "fre"), string(EbmlIds.TAG_STRING, "Album")),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "ARTIST"),
+                                        string(EbmlIds.TAG_LANGUAGE, "por"),
+                                        string(EbmlIds.TAG_LANGUAGE_BCP47, "pt-BR"),
+                                        string(EbmlIds.TAG_STRING, "Artista"),
+                                        master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "SORT_WITH"),
+                                                string(EbmlIds.TAG_LANGUAGE, "ita"),
+                                                string(EbmlIds.TAG_STRING, "Artista, La"))),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "PART_NUMBER"),
+                                        string(EbmlIds.TAG_LANGUAGE, "spa"), string(EbmlIds.TAG_STRING, "3")),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "TOTAL_PARTS"),
+                                        string(EbmlIds.TAG_LANGUAGE, "cat"), string(EbmlIds.TAG_STRING, "9"))),
+                        master(EbmlIds.TAG, master(EbmlIds.TARGETS, uint(EbmlIds.TARGET_TYPE_VALUE, 30)),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "REPLAYGAIN_GAIN"),
+                                        string(EbmlIds.TAG_LANGUAGE, "ger"), string(EbmlIds.TAG_STRING, "-3.00 dB"))),
+                        master(EbmlIds.TAG, master(EbmlIds.TARGETS, uint(EbmlIds.TAG_TRACK_UID, 1)),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "COMMENT"),
+                                        string(EbmlIds.TAG_LANGUAGE, "jpn"), string(EbmlIds.TAG_STRING, "Kommento")),
+                                master(EbmlIds.SIMPLE_TAG, string(EbmlIds.TAG_NAME, "COMPOSER"),
+                                        string(EbmlIds.TAG_LANGUAGE, "dut"), string(EbmlIds.TAG_STRING, "Old")))));
+        var tags = TagEditor.read(MediaSource.of(data));
+        var track = tags.tracks().getFirst();
+        var edited = tags.toBuilder().set(StandardTag.GENRE, "Jazz").set(StandardTag.ALBUM, "Album")
+                .track(track.withTags(track.tags().toBuilder().set(StandardTag.COMPOSER, "New").build()))
+                .build();
+        var output = TagEditor.write(data, edited, TagWriteOptions.defaults());
+        var reread = TagEditor.read(MediaSource.of(output));
+        assertEquals(List.of("Jazz"), reread.getAll(StandardTag.GENRE));
+        assertEquals(List.of("Album"), reread.getAll(StandardTag.ALBUM));
+        assertEquals(List.of("New"), reread.tracks().getFirst().tags().getAll(StandardTag.COMPOSER));
+        var languages = simpleTagLanguages(output);
+        assertTrue(languages.contains("ALBUM fre"), languages.toString());
+        assertTrue(languages.contains("ARTIST por pt-BR"), languages.toString());
+        assertTrue(languages.contains("SORT_WITH ita"), languages.toString());
+        assertTrue(languages.contains("PART_NUMBER spa"), languages.toString());
+        assertTrue(languages.contains("TOTAL_PARTS cat"), languages.toString());
+        assertTrue(languages.contains("REPLAYGAIN_GAIN ger"), languages.toString());
+        assertTrue(languages.contains("COMMENT jpn"), languages.toString());
+        // a changed or new value has no language of its own
+        assertTrue(languages.contains("COMPOSER und"), languages.toString());
+        assertTrue(languages.contains("GENRE und"), languages.toString());
+    }
+
+    /** Lists every {@code SimpleTag} of a file as its name, {@code TagLanguage} and {@code TagLanguageBCP47}. */
+    private static List<String> simpleTagLanguages(byte[] file) throws MediaException {
+        var result = new java.util.ArrayList<String>();
+        collectLanguages(file, Ebml.children(file, 0, file.length, MediaLimits.defaults()), result);
+        return result;
+    }
+
+    private static void collectLanguages(byte[] data, List<Ebml.Element> elements, List<String> result)
+            throws MediaException {
+        for (var element : elements) {
+            var children = Ebml.children(data, element.data(), element.end(), MediaLimits.defaults());
+            if (element.id() == EbmlIds.SEGMENT || element.id() == EbmlIds.TAGS || element.id() == EbmlIds.TAG) {
+                collectLanguages(data, children, result);
+            } else if (element.id() == EbmlIds.SIMPLE_TAG) {
+                var language = Ebml.find(children, EbmlIds.TAG_LANGUAGE);
+                var bcp47 = Ebml.find(children, EbmlIds.TAG_LANGUAGE_BCP47);
+                result.add(Ebml.string(data, Ebml.find(children, EbmlIds.TAG_NAME)) + " "
+                        + (language != null ? Ebml.string(data, language) : "und")
+                        + (bcp47 != null ? " " + Ebml.string(data, bcp47) : ""));
+                collectLanguages(data, children, result);
+            }
+        }
     }
 
     @Test

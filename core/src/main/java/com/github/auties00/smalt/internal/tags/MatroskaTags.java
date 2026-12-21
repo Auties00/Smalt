@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -54,6 +55,19 @@ public final class MatroskaTags {
      */
     private static final String SIMPLE_TAGS = "Matroska simple tags";
 
+    /**
+     * The language of a {@code SimpleTag}, kept for an entry that a rewrite writes back unchanged.
+     *
+     * @param iso the {@code TagLanguage}, {@code und} when the tag has none
+     * @param bcp47 the {@code TagLanguageBCP47}, or {@code null} when the tag has none
+     */
+    public record Language(String iso, String bcp47) {
+        /**
+         * The undetermined language, the one of a new or changed entry.
+         */
+        public static final Language UNDETERMINED = new Language("und", null);
+    }
+
     private MatroskaTags() {
         throw new AssertionError();
     }
@@ -68,12 +82,16 @@ public final class MatroskaTags {
      * {@code SimpleTag}, each complete
      * @param structured receives the other {@code Tag} elements and the {@code SimpleTag} elements of the global album
      * and track tags the entries do not hold, as the class description lists
+     * @param languages receives the language of the {@code SimpleTag} of each global entry, the first one for an entry
+     * met twice
      * @param limits the bounds of the elements
      */
     public static void decodeTags(byte[] data, Ebml.Element tags, MediaTags.Builder global, List<byte[]> opaque,
-                                  List<MatroskaTag> structured, MediaLimits limits)
+                                  List<MatroskaTag> structured, Map<MediaTags.Entry, Language> languages,
+                                  MediaLimits limits)
             throws MediaException.LimitExceeded {
         String total = null;
+        var totalLanguage = Language.UNDETERMINED;
         var current = MediaTags.builder();
         for (var tag : Ebml.children(data, tags.data(), tags.end(), limits)) {
             if (tag.id() != EbmlIds.TAG) {
@@ -111,7 +129,7 @@ public final class MatroskaTags {
                     if (standard == null || value == null) {
                         addSimple(data, simple, kept, 0, limits);
                     } else {
-                        add(current, standard.key(), Ebml.string(data, value));
+                        add(current, standard.key(), Ebml.string(data, value), language(data, fields), languages);
                     }
                     continue;
                 }
@@ -119,10 +137,11 @@ public final class MatroskaTags {
                     var value = Ebml.find(fields, EbmlIds.TAG_STRING);
                     if (value != null) {
                         total = Ebml.string(data, value).trim();
+                        totalLanguage = language(data, fields);
                     }
                     continue;
                 }
-                decodeSimple(data, fields, "", current, 0, limits);
+                decodeSimple(data, fields, "", current, languages, 0, limits);
             }
             if (!kept.isEmpty()) {
                 structured.add(new MatroskaTag(publicTargets(data, targetsElement, limits), kept));
@@ -132,6 +151,10 @@ public final class MatroskaTags {
         for (var entry : decoded.entries()) {
             if (entry.key().equals(StandardTag.TRACK.key()) && total != null && !entry.value().contains("/")) {
                 global.add(entry.key(), entry.value().trim() + "/" + total);
+                // a rewrite splits the joined value again, into the entries the languages are kept for
+                languages.putIfAbsent(new MediaTags.Entry(entry.key(), entry.value().trim()),
+                        languages.getOrDefault(entry, Language.UNDETERMINED));
+                languages.putIfAbsent(new MediaTags.Entry(TOTAL_PARTS, total), totalLanguage);
                 total = null;
             } else {
                 global.add(entry.key(), entry.value());
@@ -139,6 +162,7 @@ public final class MatroskaTags {
         }
         if (total != null) {
             global.add(TOTAL_PARTS, total);
+            languages.putIfAbsent(new MediaTags.Entry(TOTAL_PARTS, total), totalLanguage);
         }
     }
 
@@ -401,7 +425,8 @@ public final class MatroskaTags {
      * @param limits the bounds of the elements
      */
     private static void decodeSimple(byte[] data, List<Ebml.Element> fields, String prefix, MediaTags.Builder current,
-                                     int depth, MediaLimits limits) throws MediaException.LimitExceeded {
+                                     Map<MediaTags.Entry, Language> languages, int depth, MediaLimits limits)
+            throws MediaException.LimitExceeded {
         LimitChecks.checkDepth(limits, depth + 1, SIMPLE_TAGS);
         var name = Ebml.find(fields, EbmlIds.TAG_NAME);
         if (name == null) {
@@ -415,12 +440,13 @@ public final class MatroskaTags {
         var value = Ebml.find(fields, EbmlIds.TAG_STRING);
         if (value != null) {
             var standard = prefix.isEmpty() ? levelTag(own, Targets.DEFAULT_TYPE_VALUE) : null;
-            add(current, standard != null ? standard.key() : key, Ebml.string(data, value));
+            add(current, standard != null ? standard.key() : key, Ebml.string(data, value), language(data, fields),
+                    languages);
         }
         for (var child : fields) {
             if (child.id() == EbmlIds.SIMPLE_TAG) {
-                decodeSimple(data, Ebml.children(data, child.data(), child.end(), limits), key, current, depth + 1,
-                        limits);
+                decodeSimple(data, Ebml.children(data, child.data(), child.end(), limits), key, current, languages,
+                        depth + 1, limits);
             }
         }
     }
@@ -450,16 +476,47 @@ public final class MatroskaTags {
      * @param current the target
      * @param key the normalized key or the flattened {@code SimpleTag} name
      * @param text the value
+     * @param language the language of the {@code SimpleTag}
+     * @param languages receives the language of the entry, or {@code null} when it is not kept
      */
-    private static void add(MediaTags.Builder current, String key, String text) {
+    private static void add(MediaTags.Builder current, String key, String text, Language language,
+                            Map<MediaTags.Entry, Language> languages) {
         if (key.isBlank() || text.isEmpty()) {
             return;
         }
+        MediaTags.Entry entry;
         try {
-            current.add(key, text);
+            entry = new MediaTags.Entry(key, text);
         } catch (IllegalArgumentException ignored) {
             // a name no format can store is dropped
+            return;
         }
+        current.add(entry.key(), entry.value());
+        if (languages != null) {
+            languages.putIfAbsent(entry, language);
+        }
+    }
+
+    /**
+     * Reads the language of a {@code SimpleTag}.
+     *
+     * @param data the bytes
+     * @param fields the children of the {@code SimpleTag}
+     * @return the language
+     */
+    private static Language language(byte[] data, List<Ebml.Element> fields) {
+        var iso = "und";
+        String bcp47 = null;
+        for (var field : fields) {
+            if (field.id() == EbmlIds.TAG_LANGUAGE) {
+                var value = Ebml.string(data, field).strip();
+                iso = value.isEmpty() ? iso : value;
+            } else if (field.id() == EbmlIds.TAG_LANGUAGE_BCP47) {
+                var value = Ebml.string(data, field).strip();
+                bcp47 = value.isEmpty() ? bcp47 : value;
+            }
+        }
+        return bcp47 == null && iso.equals("und") ? Language.UNDETERMINED : new Language(iso, bcp47);
     }
 
     /**
@@ -510,6 +567,19 @@ public final class MatroskaTags {
      * @return the element, or an empty array when there is nothing to write
      */
     public static byte[] encodeTags(MediaTags tags, List<byte[]> opaque) {
+        return encodeTags(tags, opaque, Map.of());
+    }
+
+    /**
+     * Encodes a {@code Tags} element as {@link #encodeTags(MediaTags, List)} does, writing each entry with the
+     * language a file gave it.
+     *
+     * @param tags the global tags to write
+     * @param opaque the opaque {@code Tag} elements to keep
+     * @param languages the language of each entry, {@link Language#UNDETERMINED} for one it does not hold
+     * @return the element, or an empty array when there is nothing to write
+     */
+    public static byte[] encodeTags(MediaTags tags, List<byte[]> opaque, Map<MediaTags.Entry, Language> languages) {
         if (tags.entries().isEmpty() && opaque.isEmpty() && tags.matroskaTags().isEmpty()) {
             return new byte[0];
         }
@@ -527,21 +597,22 @@ public final class MatroskaTags {
             var value = entry.value();
             if (standard.isPresent() && (standard.get() == StandardTag.REPLAYGAIN_TRACK_GAIN
                     || standard.get() == StandardTag.REPLAYGAIN_TRACK_PEAK)) {
-                track.add(new Node(standard.get().matroskaName(), value));
+                track.add(new Node(standard.get().matroskaName(), value, languageOf(languages, entry)));
                 continue;
             }
             var name = standard.isPresent() ? standard.get().matroskaName() : entry.key().toUpperCase(Locale.ROOT);
             if (standard.isPresent() && standard.get() == StandardTag.TRACK && value.contains("/")
                     && !tags.contains(TOTAL_PARTS)) {
                 var slash = value.indexOf('/');
-                place(album, name, value.substring(0, slash).trim());
+                var number = value.substring(0, slash).trim();
+                place(album, name, number, languageOf(languages, entry.key(), number));
                 var total = value.substring(slash + 1).trim();
                 if (!total.isEmpty()) {
-                    place(album, TOTAL_PARTS, total);
+                    place(album, TOTAL_PARTS, total, languageOf(languages, TOTAL_PARTS, total));
                 }
                 continue;
             }
-            place(album, name, value);
+            place(album, name, value, languageOf(languages, entry));
         }
         if (!album.isEmpty()) {
             var tag = new ByteWriter(1024);
@@ -572,15 +643,19 @@ public final class MatroskaTags {
      *
      * @param data the bytes
      * @param tag the {@code Tag} element
+     * @param languages receives the language of the {@code SimpleTag} of each entry, the first one for an entry met
+     * twice
      * @param limits the bounds of the elements
      * @return the entries, in order
      */
-    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag, MediaLimits limits)
+    public static List<MediaTags.Entry> decodeSimpleTags(byte[] data, Ebml.Element tag,
+                                                         Map<MediaTags.Entry, Language> languages, MediaLimits limits)
             throws MediaException.LimitExceeded {
         var current = MediaTags.builder();
         for (var simple : Ebml.children(data, tag.data(), tag.end(), limits)) {
             if (simple.id() == EbmlIds.SIMPLE_TAG && !holdsBinary(data, simple, 0, limits)) {
-                decodeSimple(data, Ebml.children(data, simple.data(), simple.end(), limits), "", current, 0, limits);
+                decodeSimple(data, Ebml.children(data, simple.data(), simple.end(), limits), "", current, languages, 0,
+                        limits);
             }
         }
         return current.build().entries();
@@ -596,11 +671,27 @@ public final class MatroskaTags {
      * @return the complete element
      */
     public static byte[] encodeTrackTag(long trackUid, List<MediaTags.Entry> entries, byte[] kept) {
+        return encodeTrackTag(trackUid, entries, kept, Map.of());
+    }
+
+    /**
+     * Encodes a {@code Tag} element whose {@code Targets} name one track, writing each entry with the language a file
+     * gave it.
+     *
+     * @param trackUid the {@code TrackUID} of the track
+     * @param entries the tags of the track
+     * @param kept complete {@code SimpleTag} elements written after the entries unchanged, such as those of
+     * {@link #binarySimpleTags(List, MediaLimits)}; may be empty
+     * @param languages the language of each entry, {@link Language#UNDETERMINED} for one it does not hold
+     * @return the complete element
+     */
+    public static byte[] encodeTrackTag(long trackUid, List<MediaTags.Entry> entries, byte[] kept,
+                                        Map<MediaTags.Entry, Language> languages) {
         var targets = new ByteWriter(16);
         Ebml.unsigned(targets, EbmlIds.TAG_TRACK_UID, trackUid);
         var tag = new ByteWriter(256);
         Ebml.element(tag, EbmlIds.TARGETS, targets.toByteArray());
-        tag.bytes(encodeSimpleTags(entries));
+        tag.bytes(encodeSimpleTags(entries, languages));
         tag.bytes(kept);
         return Ebml.element(EbmlIds.TAG, tag.toByteArray());
     }
@@ -609,14 +700,15 @@ public final class MatroskaTags {
      * Encodes the {@code SimpleTag} elements of a list of entries, nesting a name holding {@code /} in its parent.
      *
      * @param tags the entries
+     * @param languages the language of each entry, {@link Language#UNDETERMINED} for one it does not hold
      * @return the concatenated {@code SimpleTag} elements
      */
-    static byte[] encodeSimpleTags(List<MediaTags.Entry> tags) {
+    static byte[] encodeSimpleTags(List<MediaTags.Entry> tags, Map<MediaTags.Entry, Language> languages) {
         var nodes = new ArrayList<Node>();
         for (var entry : tags) {
             var standard = StandardTag.fromName(entry.key());
             place(nodes, standard.isPresent() ? standard.get().matroskaName() : entry.key().toUpperCase(Locale.ROOT),
-                    entry.value());
+                    entry.value(), languageOf(languages, entry));
         }
         var out = new ByteWriter(256);
         for (var node : nodes) {
@@ -632,17 +724,19 @@ public final class MatroskaTags {
      * @param nodes the tags of one level
      * @param name the name, parent and child names separated by {@code /}
      * @param value the {@code TagString}
+     * @param language the language of the value
      */
-    private static void place(List<Node> nodes, String name, String value) {
+    private static void place(List<Node> nodes, String name, String value, Language language) {
         var slash = name.indexOf('/');
         if (slash <= 0 || slash == name.length() - 1) {
             for (var node : nodes) {
                 if (node.value == null && node.name.equalsIgnoreCase(name)) {
                     node.value = value;
+                    node.language = language;
                     return;
                 }
             }
-            nodes.add(new Node(name, value));
+            nodes.add(new Node(name, value, language));
             return;
         }
         var parentName = name.substring(0, slash);
@@ -654,10 +748,33 @@ public final class MatroskaTags {
             }
         }
         if (parent == null) {
-            parent = new Node(parentName, null);
+            parent = new Node(parentName, null, Language.UNDETERMINED);
             nodes.add(parent);
         }
-        place(parent.children, name.substring(slash + 1), value);
+        place(parent.children, name.substring(slash + 1), value, language);
+    }
+
+    /**
+     * Returns the language of an entry.
+     *
+     * @param languages the languages of the entries a file held
+     * @param entry the entry
+     * @return its language, {@link Language#UNDETERMINED} for an entry the file did not hold
+     */
+    private static Language languageOf(Map<MediaTags.Entry, Language> languages, MediaTags.Entry entry) {
+        return languages.getOrDefault(entry, Language.UNDETERMINED);
+    }
+
+    /**
+     * Returns the language of an entry given by its key and value.
+     *
+     * @param languages the languages of the entries a file held
+     * @param key the key
+     * @param value the value
+     * @return its language, {@link Language#UNDETERMINED} for an entry the file did not hold
+     */
+    private static Language languageOf(Map<MediaTags.Entry, Language> languages, String key, String value) {
+        return languages.isEmpty() ? Language.UNDETERMINED : languageOf(languages, new MediaTags.Entry(key, value));
     }
 
     /**
@@ -675,6 +792,11 @@ public final class MatroskaTags {
         private String value;
 
         /**
+         * The language of the value.
+         */
+        private Language language;
+
+        /**
          * The nested tags.
          */
         private final List<Node> children = new ArrayList<>();
@@ -684,10 +806,12 @@ public final class MatroskaTags {
          *
          * @param name the {@code TagName}
          * @param value the value, or {@code null}
+         * @param language the language of the value
          */
-        Node(String name, String value) {
+        Node(String name, String value, Language language) {
             this.name = name;
             this.value = value;
+            this.language = language;
         }
 
         /**
@@ -698,7 +822,10 @@ public final class MatroskaTags {
         void write(ByteWriter out) {
             var simple = new ByteWriter(32 + (value != null ? value.length() : 0));
             Ebml.string(simple, EbmlIds.TAG_NAME, name);
-            Ebml.string(simple, EbmlIds.TAG_LANGUAGE, "und");
+            Ebml.string(simple, EbmlIds.TAG_LANGUAGE, language.iso());
+            if (language.bcp47() != null) {
+                Ebml.string(simple, EbmlIds.TAG_LANGUAGE_BCP47, language.bcp47());
+            }
             if (value != null) {
                 Ebml.string(simple, EbmlIds.TAG_STRING, value);
             }

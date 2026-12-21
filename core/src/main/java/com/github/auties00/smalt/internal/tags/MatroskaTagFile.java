@@ -154,6 +154,16 @@ final class MatroskaTagFile implements TagFile {
     private final List<MediaTags.Entry> tagEntries;
 
     /**
+     * The language of each entry of the global tags, kept when a rewrite writes the entry back unchanged.
+     */
+    private final Map<MediaTags.Entry, MatroskaTags.Language> tagLanguages = new HashMap<>();
+
+    /**
+     * The language of each entry of the tags of each track, by {@code TrackUID}.
+     */
+    private final Map<Long, Map<MediaTags.Entry, MatroskaTags.Language>> trackTagLanguages = new HashMap<>();
+
+    /**
      * The decoded tags.
      */
     private final MediaTags tags;
@@ -242,7 +252,8 @@ final class MatroskaTagFile implements TagFile {
         var opaque = new ArrayList<byte[]>();
         var structured = new ArrayList<MatroskaTag>();
         if (tagsElement != null) {
-            MatroskaTags.decodeTags(tagsElement, root(tagsElement), entries, opaque, structured, limits);
+            MatroskaTags.decodeTags(tagsElement, root(tagsElement), entries, opaque, structured, tagLanguages,
+                    limits);
         }
         this.opaqueTags = List.copyOf(opaque);
         this.tagEntries = entries.build().entries();
@@ -315,8 +326,9 @@ final class MatroskaTagFile implements TagFile {
             if (name != null && !name.isEmpty()) {
                 trackTagsBuilder.add(StandardTag.TITLE.key(), name);
             }
+            var languages = trackTagLanguages.computeIfAbsent(uid, ignored -> new HashMap<>());
             for (var tag : targeting(uid)) {
-                for (var item : MatroskaTags.decodeSimpleTags(tag, root(tag), limits)) {
+                for (var item : MatroskaTags.decodeSimpleTags(tag, root(tag), languages, limits)) {
                     if (name == null || name.isEmpty() || !item.key().equals(StandardTag.TITLE.key())) {
                         trackTagsBuilder.add(item.key(), item.value());
                     }
@@ -608,10 +620,11 @@ final class MatroskaTagFile implements TagFile {
                 var binary = MatroskaTags.binarySimpleTags(replaced, limits);
                 var entries = track.getValue().tags().toBuilder().remove(StandardTag.TITLE).build().entries();
                 if (uid != 0 && (!entries.isEmpty() || binary.length > 0)) {
-                    kept.add(MatroskaTags.encodeTrackTag(uid, entries, binary));
+                    kept.add(MatroskaTags.encodeTrackTag(uid, entries, binary,
+                            trackTagLanguages.getOrDefault(uid, Map.of())));
                 }
             }
-            replacements.add(new Replacement(EbmlIds.TAGS, MatroskaTags.encodeTags(tagsPart, kept)));
+            replacements.add(new Replacement(EbmlIds.TAGS, MatroskaTags.encodeTags(tagsPart, kept, tagLanguages)));
         }
         if (!newTags.editions().equals(tags.editions())) {
             replacements.add(new Replacement(EbmlIds.CHAPTERS, MatroskaTags.encodeEditions(newTags.editions(),
