@@ -61,9 +61,9 @@ import java.util.Optional;
  * channel is coded on the element that feeds its loudspeaker, so a decoder outputs the same
  * channels in WAVE order
  * ({@link com.github.auties00.smalt.audio.Speaker} declaration order). LFE channels are coded with
- * long windows only, band-limited to 240 Hz. ADTS headers carry only channel configurations 1 to 7
- * and 1024-sample frames; the other streams need a container that stores the
- * {@code AudioSpecificConfig}, such as MP4 or Matroska.
+ * long windows only, band-limited to 240 Hz. ADTS headers carry only channel configurations 0 to 7
+ * (0 with the program config element repeated in every frame) and 1024-sample frames; the other
+ * streams need a container that stores the {@code AudioSpecificConfig}, such as MP4 or Matroska.
  *
  * <p>Coding tools: window switching between long and eight short windows (grouped) driven by a
  * transient detector, sine and Kaiser-Bessel-derived windows, a psychoacoustic model with

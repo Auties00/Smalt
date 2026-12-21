@@ -25,13 +25,15 @@ import java.util.Objects;
  * the profile (the object type minus one, so only object types 1 to 4, AAC Main, LC, SSR and LTP,
  * are representable), the sampling frequency index and the channel configuration. A configuration
  * that signals SBR or PS explicitly (object type 5 or 29) is written as its core object type at the
- * core sampling rate, the implicit signaling decoders recognize. A sampling rate without an index
- * (index 15), channel configuration 0, which needs a program configuration element inside the
- * bitstream, channel configurations above 7 and 960-sample frames cannot be expressed and are
- * rejected.
+ * core sampling rate, the implicit signaling decoders recognize. Channel configuration 0 is written
+ * as such, with the program config element of the configuration as the first syntactic element of
+ * every frame (ISO/IEC 14496-3 clause 1.A.3.2), unless the packet already starts with one. A sampling
+ * rate without an index (index 15), channel configurations above 7 and 960-sample frames cannot be
+ * expressed and are rejected.
  *
  * <p>Each packet must be one raw AAC access unit (a {@code raw_data_block}), as the MP4, Matroska
- * and ADTS demuxers produce, of at most 8184 bytes; it becomes one ADTS frame without CRC, with the
+ * and ADTS demuxers produce, of at most 8184 bytes with its program config element; it becomes one
+ * ADTS frame without CRC, with the
  * buffer fullness set to {@code 0x7FF} (variable bitrate). Timestamps are ignored. The output is
  * written strictly in order, so any {@link MediaSink} works, a streaming one included; the sink is
  * written from its position and is never closed by the muxer. A packet that changes the
@@ -61,6 +63,11 @@ public final class AdtsMuxer implements Muxer {
      * The configuration {@link #header} comes from.
      */
     private byte[] config;
+
+    /**
+     * The program config element each frame of channel configuration 0 opens with, or {@code null}.
+     */
+    private byte[] programConfig;
 
     /**
      * The ID3v2 tag written before the first frame; empty without tags.
@@ -117,7 +124,8 @@ public final class AdtsMuxer implements Muxer {
         }
         var config = track.codecConfig()
                 .orElseThrow(() -> new IllegalArgumentException("an ADTS track needs its AudioSpecificConfig"));
-        this.header = AdtsHeader.fromAudioSpecificConfig(config);
+        this.header = AdtsHeader.fromAudioSpecificConfig(config, true);
+        this.programConfig = AdtsHeader.programConfigElement(config);
         this.config = config;
         this.track = track;
     }
@@ -180,10 +188,16 @@ public final class AdtsMuxer implements Muxer {
         }
         var newConfig = ConfigChanges.changed(packet, config);
         if (newConfig != null) {
-            header = AdtsHeader.fromAudioSpecificConfig(newConfig);
+            var newHeader = AdtsHeader.fromAudioSpecificConfig(newConfig, true);
+            programConfig = AdtsHeader.programConfigElement(newConfig);
+            header = newHeader;
             config = newConfig;
         }
-        var length = AdtsHeader.SIZE + packet.size();
+        var data = packet.data();
+        // a raw data block that opens with a program config element (element identifier 5) already carries it
+        var element = programConfig != null && (data.length == 0 || (data[0] & 0xFF) >>> 5 != 5)
+                ? programConfig : null;
+        var length = AdtsHeader.SIZE + (element != null ? element.length : 0) + packet.size();
         if (length > AdtsHeader.MAX_FRAME_LENGTH) {
             throw new MediaException.CapacityExceeded("an AAC frame of " + packet.size()
                     + " bytes does not fit an ADTS frame");
@@ -195,7 +209,10 @@ public final class AdtsMuxer implements Muxer {
         var bytes = new byte[AdtsHeader.SIZE];
         header.write(bytes, 0, length);
         output.write(bytes);
-        output.write(packet.data());
+        if (element != null) {
+            output.write(element);
+        }
+        output.write(data);
     }
 
     /**
@@ -211,6 +228,7 @@ public final class AdtsMuxer implements Muxer {
         var track = this.track;
         var header = this.header;
         var config = this.config;
+        var programConfig = this.programConfig;
         var id3 = this.id3;
         var started = this.started;
         var finished = this.finished;
@@ -218,6 +236,7 @@ public final class AdtsMuxer implements Muxer {
             this.track = track;
             this.header = header;
             this.config = config;
+            this.programConfig = programConfig;
             this.id3 = id3;
             this.started = started;
             this.finished = finished;

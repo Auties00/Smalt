@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.audio.aac.internal.AudioSpecificConfig;
 import com.github.auties00.smalt.audio.aac.internal.ChannelMapping;
 import com.github.auties00.smalt.audio.aac.internal.ProgramConfig;
+import com.github.auties00.smalt.container.adts.AdtsDemuxer;
 import com.github.auties00.smalt.container.adts.AdtsMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.container.mp4.Mp4MuxerOptions;
@@ -13,6 +14,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.Tolerance;
@@ -459,15 +461,56 @@ class AacEncoderLayoutsTest {
         }
 
         @Test
-        @DisplayName("refuses ADTS for the streams its header cannot describe")
+        @DisplayName("refuses ADTS for the 960-sample frames its header cannot describe")
         void adts() {
-            for (var options : List.of(AacEncoderOptions.of(RATE, ChannelLayout.defaultFor(4), 128000),
-                    AacEncoderOptions.of(RATE, ChannelLayout.SURROUND_7_1, 512000),
-                    AacEncoderOptions.defaults().toBuilder().frameLength(960).build())) {
-                var muxer = new AdtsMuxer(MediaSink.memory());
-                var track = AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
-                        .codecConfig(new AacEncoder(options).codecConfig().orElseThrow()).build();
-                assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(track), options.toString());
+            var options = AacEncoderOptions.defaults().toBuilder().frameLength(960).build();
+            var muxer = new AdtsMuxer(MediaSink.memory());
+            var track = AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
+                    .codecConfig(new AacEncoder(options).codecConfig().orElseThrow()).build();
+            assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(track), options.toString());
+        }
+
+        @Test
+        @DisplayName("writes channel configuration 0 to ADTS with the program config element in every frame")
+        void adtsProgramConfig() throws Exception {
+            // quadraphonic sound, which no channel configuration from 1 to 7 describes
+            var channels = 4;
+            var layout = ChannelLayout.defaultFor(channels);
+            var options = AacEncoderOptions.of(RATE, layout, 64000 * channels);
+            var encoded = AacEncoderTest.encode(options, TestSignals.generate(TestSignals.Kind.MUSIC, RATE, channels, 1));
+            var track = track(encoded.config(), RATE).toBuilder().id(encoded.packets().getFirst().trackId()).build();
+            var sink = MediaSink.memory();
+            try (var muxer = new AdtsMuxer(sink)) {
+                muxer.addTrack(track);
+                for (var packet : encoded.packets()) {
+                    muxer.writePacket(packet);
+                }
+                muxer.finish();
+            }
+            var adts = sink.toByteArray();
+            var frames = new ArrayList<byte[]>();
+            var offset = 0;
+            while (offset < adts.length) {
+                assertEquals(0, ((adts[offset + 2] & 1) << 2) | ((adts[offset + 3] & 0xFF) >> 6), "channel configuration");
+                var length = ((adts[offset + 3] & 3) << 11) | ((adts[offset + 4] & 0xFF) << 3) | ((adts[offset + 5] & 0xFF) >> 5);
+                assertEquals(5, (adts[offset + 7] & 0xFF) >>> 5, "the frame opens with a program config element");
+                frames.add(Arrays.copyOfRange(adts, offset + 7, offset + length));
+                offset += length;
+            }
+            assertEquals(encoded.packets().size(), frames.size());
+            var expected = AacTestSupport.decodeAll(new AacDecoder(track(encoded.config(), RATE)), encoded.frames());
+            try (var demuxer = new AdtsDemuxer(MediaSource.of(adts))) {
+                var demuxed = demuxer.tracks().getFirst();
+                var packets = new ArrayList<byte[]>();
+                for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                    packets.add(packet.data());
+                }
+                var decoded = AacTestSupport.decodeAll(new AacDecoder(track(demuxed.codecConfig().orElseThrow(), RATE)),
+                        packets);
+                assertEquals(expected.layout(), decoded.layout());
+                for (var channel = 0; channel < channels; channel++) {
+                    assertArrayEquals(expected.planes()[channel], decoded.planes()[channel], "channel " + channel);
+                }
             }
         }
     }

@@ -364,7 +364,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - USAC encode codes 1024-sample frames with the frequency domain coder only: no linear prediction domain, eSBR, MPEG Surround 2-1-2, complex prediction or time-warped MDCT; configurations 1-7, no metadata.
 - HE-AAC v2 encode is stereo only; the encoder does not measure loudness itself.
 - AAC MPEG-D DRC runs on the decoded layout and starts with the first `uniDrc()` payload; its delay shortens that block.
-- ADTS carries only configurations 1-7 with 1024-sample frames: use MP4 or Matroska otherwise.
+- ADTS carries 1024-sample frames of channel configurations 0 to 7 only (0 with the program config element repeated in every frame): use MP4 or Matroska for 960-sample frames and the configurations above 7.
 - E-AC-3 downmix uses the 5.1 substream; channel extensions decode only with `Ac3Downmix.NONE`.
 - The AC-3 encoder takes 32, 44.1 and 48 kHz only.
 - E-AC-3 encode: AHT and enhanced coupling are off by default. Some decoders misread AHT, and ffmpeg rejects enhanced coupling.

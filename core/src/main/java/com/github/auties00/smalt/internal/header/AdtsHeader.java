@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.internal.header;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.bits.MsbBitWriter;
 
 /**
  * Holds the fields of an ADTS frame header (ISO/IEC 14496-3 clause 1.A.2.2 and ISO/IEC 13818-7
@@ -34,6 +35,11 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
      * The largest frame size the 13-bit length field can declare.
      */
     public static final int MAX_FRAME_LENGTH = 0x1FFF;
+
+    /**
+     * The element identifier of a program config element in a raw data block.
+     */
+    private static final int ID_PCE = 5;
 
     /**
      * Parses the header at an offset.
@@ -84,6 +90,25 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
      */
     public static AdtsHeader fromAudioSpecificConfig(byte[] config)
             throws MediaException.Malformed, MediaException.Unsupported {
+        return fromAudioSpecificConfig(config, false);
+    }
+
+    /**
+     * Returns the header fields an {@code AudioSpecificConfig} implies, as {@link #fromAudioSpecificConfig(byte[])}
+     * does, accepting channel configuration 0 when asked: the channels are then those of the program config element
+     * of the configuration, which each raw data block repeats ({@link #programConfigElement(byte[])}).
+     *
+     * @param config the configuration
+     * @param programConfig whether channel configuration 0 is accepted
+     * @return the header fields, with a frame length of 0
+     * @throws IllegalArgumentException if {@code config} is {@code null}
+     * @throws MediaException.Malformed if {@code config} is truncated or uses a reserved frequency index
+     * @throws MediaException.Unsupported if {@code config} uses an explicit sampling rate, codes an object type
+     * other than 1 to 4, has a channel configuration above 7, or 0 when it is not accepted, or sets the
+     * {@code frameLengthFlag} of 960-sample frames, which an ADTS header cannot express
+     */
+    public static AdtsHeader fromAudioSpecificConfig(byte[] config, boolean programConfig)
+            throws MediaException.Malformed, MediaException.Unsupported {
         if (config == null) {
             throw new IllegalArgumentException("an AAC track needs its AudioSpecificConfig");
         }
@@ -108,7 +133,7 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
         if (index > 12) {
             throw new MediaException.Malformed("reserved sampling frequency index " + index);
         }
-        if (channels == 0 || channels > 7) {
+        if ((channels == 0 && !programConfig) || channels > 7) {
             throw new MediaException.Unsupported.Feature("ADTS", "channel configuration " + channels
                     + " cannot be expressed in ADTS");
         }
@@ -116,6 +141,91 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
             throw new MediaException.Unsupported.Feature("ADTS", "960-sample frames cannot be expressed in ADTS");
         }
         return new AdtsHeader(objectType - 1, index, channels, true, 0, 1);
+    }
+
+    /**
+     * Returns the program config element of an {@code AudioSpecificConfig} of channel configuration 0 as the first
+     * syntactic element of a raw data block: the {@code ID_PCE} element identifier and the element, whose byte
+     * alignment is relative to the start of the block, so that the bytes end on a byte boundary and the block's own
+     * elements follow them unchanged.
+     *
+     * @param config the configuration, which {@link #fromAudioSpecificConfig(byte[], boolean)} accepts
+     * @return the bytes, or {@code null} when the channel configuration is not 0
+     * @throws MediaException.Malformed if {@code config} is truncated
+     */
+    public static byte[] programConfigElement(byte[] config) throws MediaException.Malformed {
+        var bits = new FieldReader(config);
+        var objectType = bits.objectType();
+        if (bits.read(4) == 15) {
+            bits.read(24);
+        }
+        var channels = bits.read(4);
+        if (objectType == 5 || objectType == 29) {
+            if (bits.read(4) == 15) {
+                bits.read(24);
+            }
+            bits.objectType();
+        }
+        if (channels != 0) {
+            return null;
+        }
+        // GASpecificConfig: frameLengthFlag, dependsOnCoreCoder and its coreCoderDelay, extensionFlag
+        bits.read(1);
+        if (bits.read(1) == 1) {
+            bits.read(14);
+        }
+        bits.read(1);
+        var out = new MsbBitWriter(64);
+        out.write(ID_PCE, 3);
+        // element_instance_tag, object_type, sampling_frequency_index
+        out.write(bits.read(4), 4);
+        out.write(bits.read(2), 2);
+        out.write(bits.read(4), 4);
+        var front = bits.read(4);
+        var side = bits.read(4);
+        var back = bits.read(4);
+        var lfe = bits.read(2);
+        var assoc = bits.read(3);
+        var coupling = bits.read(4);
+        out.write(front, 4);
+        out.write(side, 4);
+        out.write(back, 4);
+        out.write(lfe, 2);
+        out.write(assoc, 3);
+        out.write(coupling, 4);
+        // the mono and stereo mixdowns, each a flag and an element number, then the matrix mixdown
+        for (var i = 0; i < 2; i++) {
+            var present = bits.read(1);
+            out.write(present, 1);
+            if (present != 0) {
+                out.write(bits.read(4), 4);
+            }
+        }
+        var matrix = bits.read(1);
+        out.write(matrix, 1);
+        if (matrix != 0) {
+            out.write(bits.read(3), 3);
+        }
+        // the front, side and back elements (is_cpe and tag), the LFE and associated data tags, the coupling
+        // elements (ind_sw and tag)
+        for (var i = 0; i < front + side + back; i++) {
+            out.write(bits.read(5), 5);
+        }
+        for (var i = 0; i < lfe + assoc; i++) {
+            out.write(bits.read(4), 4);
+        }
+        for (var i = 0; i < coupling; i++) {
+            out.write(bits.read(5), 5);
+        }
+        // each byte_alignment() is relative to the start of its own structure
+        bits.align();
+        out.alignWithZeros();
+        var comment = bits.read(8);
+        out.write(comment, 8);
+        for (var i = 0; i < comment; i++) {
+            out.write(bits.read(8), 8);
+        }
+        return out.toByteArray();
     }
 
     /**
@@ -214,6 +324,13 @@ public record AdtsHeader(int profile, int frequencyIndex, int channelConfigurati
          */
         private long remaining() {
             return data.length * 8L - position;
+        }
+
+        /**
+         * Skips to the next byte boundary of the configuration.
+         */
+        private void align() {
+            position = (position + 7) & ~7;
         }
 
         /**
