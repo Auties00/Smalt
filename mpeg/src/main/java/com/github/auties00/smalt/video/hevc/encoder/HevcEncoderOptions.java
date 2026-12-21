@@ -173,6 +173,8 @@ public final class HevcEncoderOptions {
 
     private final boolean weightedPrediction;
 
+    private final double adaptiveQuantizationStrength;
+
     private final int tileColumns;
 
     private final int tileRows;
@@ -222,6 +224,7 @@ public final class HevcEncoderOptions {
         this.asymmetricPartitions = builder.asymmetricPartitions;
         this.scalingLists = builder.scalingLists;
         this.weightedPrediction = builder.weightedPrediction;
+        this.adaptiveQuantizationStrength = builder.adaptiveQuantizationStrength;
         this.tileColumns = builder.tileColumns;
         this.tileRows = builder.tileRows;
         this.slices = builder.slices;
@@ -641,6 +644,22 @@ public final class HevcEncoderOptions {
     }
 
     /**
+     * {@return the strength of adaptive quantization, from 0, which codes every coding tree unit at the picture's
+     * quantizer, to 2; 0 by default}
+     *
+     * <p>Above 0, each coding tree unit is coded at a quantizer offset from the picture's by the binary logarithm of
+     * its luma texture energy relative to the picture's geometric mean, times three quarters of the strength,
+     * rounded and kept within six steps either way and within the range of the quantizer: flat areas, where coding
+     * noise shows, get finer quantizers and busy areas, which hide it, coarser ones. The picture parameter set then
+     * enables {@code cu_qp_delta_enabled_flag} with one quantization group per coding tree unit, and the first
+     * transform unit with coefficients of each coding tree unit codes the offset from the quantizer of the coding
+     * tree unit before it. A {@linkplain #lossless() lossless} stream bypasses quantization and ignores it.
+     */
+    public double adaptiveQuantizationStrength() {
+        return adaptiveQuantizationStrength;
+    }
+
+    /**
      * {@return the number of tile columns each picture is divided into, from 1 to 20; 1 by default}
      *
      * <p>See {@link #tileRows()}.
@@ -807,6 +826,7 @@ public final class HevcEncoderOptions {
                 && asymmetricPartitions == that.asymmetricPartitions
                 && Objects.equals(scalingLists, that.scalingLists)
                 && weightedPrediction == that.weightedPrediction
+                && Double.compare(adaptiveQuantizationStrength, that.adaptiveQuantizationStrength) == 0
                 && tileColumns == that.tileColumns
                 && tileRows == that.tileRows
                 && slices == that.slices
@@ -821,8 +841,8 @@ public final class HevcEncoderOptions {
         return Objects.hash(frameRate, timeBase, profile, level, bitDepth, chromaFormat, lossless, rateControl, bitrate,
                 maxBitrate, bufferSize, quality, keyframeInterval, speed, color, threads, packetFormat, minQuantizer,
                 maxQuantizer, realtime, bFrames, limits, pictureHash, sampleAspectRatio, fieldOrder,
-                asymmetricPartitions, scalingLists, weightedPrediction, tileColumns, tileRows, slices, intraRefresh,
-                temporalLayers, hrd, firstPassStats);
+                asymmetricPartitions, scalingLists, weightedPrediction, adaptiveQuantizationStrength, tileColumns,
+                tileRows, slices, intraRefresh, temporalLayers, hrd, firstPassStats);
     }
 
     @Override
@@ -838,6 +858,7 @@ public final class HevcEncoderOptions {
                 + pictureHash + ", sampleAspectRatio=" + sampleAspectRatio + ", fieldOrder=" + fieldOrder
                 + ", asymmetricPartitions=" + asymmetricPartitions + ", scalingLists="
                 + (scalingLists == null ? "flat" : scalingLists) + ", weightedPrediction=" + weightedPrediction
+                + ", adaptiveQuantizationStrength=" + adaptiveQuantizationStrength
                 + ", tiles=" + tileColumns + "x" + tileRows + ", slices=" + slices + ", intraRefresh="
                 + (intraRefresh == 0 ? "none" : intraRefresh) + ", temporalLayers=" + temporalLayers + ", hrd=" + hrd
                 + ", firstPassStats=" + (firstPassStats == null ? "none" : firstPassStats) + "]";
@@ -908,6 +929,8 @@ public final class HevcEncoderOptions {
         private HevcScalingLists scalingLists;
 
         private boolean weightedPrediction;
+
+        private double adaptiveQuantizationStrength;
 
         private int tileColumns;
 
@@ -980,6 +1003,7 @@ public final class HevcEncoderOptions {
             asymmetricPartitions = from.asymmetricPartitions;
             scalingLists = from.scalingLists;
             weightedPrediction = from.weightedPrediction;
+            adaptiveQuantizationStrength = from.adaptiveQuantizationStrength;
             tileColumns = from.tileColumns;
             tileRows = from.tileRows;
             slices = from.slices;
@@ -1345,6 +1369,17 @@ public final class HevcEncoderOptions {
         }
 
         /**
+         * Sets the strength of adaptive quantization; see {@link HevcEncoderOptions#adaptiveQuantizationStrength()}.
+         *
+         * @param strength the value
+         * @return this builder
+         */
+        public Builder adaptiveQuantizationStrength(double strength) {
+            this.adaptiveQuantizationStrength = strength;
+            return this;
+        }
+
+        /**
          * Sets the tile grid; see {@link HevcEncoderOptions#tileColumns()} and {@link HevcEncoderOptions#tileRows()}.
          *
          * @param columns the number of tile columns
@@ -1441,8 +1476,9 @@ public final class HevcEncoderOptions {
          * the maximum bitrate is not in [1, {@code Integer.MAX_VALUE}] or is below the bitrate in a bitrate
          * mode, the buffer size is not positive or exceeds {@code Integer.MAX_VALUE} milliseconds, the quality
          * is not in [0, 51], the key frame interval is not positive, the thread count is not in [1, 64], the B
-         * picture count is not in [0, 7], the quantizer window is not inside [0, 51] or is empty, the bit depth
-         * is not in [8, {@link HevcProfile#maxBitDepth()}] of the profile, the sample aspect ratio is not
+         * picture count is not in [0, 7], the adaptive quantization strength is not in [0, 2], the quantizer window
+         * is not inside [0, 51] or is empty, the bit depth is not in [8, {@link HevcProfile#maxBitDepth()}] of the
+         * profile, the sample aspect ratio is not
          * positive or a term exceeds 65535, the profile does not support the chroma format, the color matrix is
          * {@link MatrixCoefficients#IDENTITY} and the chroma format is not {@link ChromaFormat#YUV444}, or the
          * input is interlaced and the profile is a still picture profile, the tile grid is not within 1 to 20
@@ -1483,6 +1519,10 @@ public final class HevcEncoderOptions {
             }
             Checks.inRange("thread count", threads, 1, MAX_THREADS);
             Checks.inRange("B picture count", bFrames, 0, MAX_B_FRAMES);
+            if (!(adaptiveQuantizationStrength >= 0 && adaptiveQuantizationStrength <= 2)) {
+                throw new IllegalArgumentException("adaptive quantization strength " + adaptiveQuantizationStrength
+                        + " is not in [0, 2]");
+            }
             Checks.inRange("minimum quantizer", minQuantizer, MIN_QUANTIZER, MAX_QUANTIZER);
             Checks.inRange("maximum quantizer", maxQuantizer, minQuantizer, MAX_QUANTIZER);
             if (bitDepth < 8 || bitDepth > profile.maxBitDepth()) {

@@ -103,6 +103,52 @@ class HevcEncoderTest {
             assertArrayEquals(HevcEncoderHarness.raw(decoded), reference, name + ": ffmpeg's decode differs");
         }
 
+        static Stream<Arguments> adaptive() {
+            return Stream.of(Arguments.of("wavefront", 8, 1, 1), Arguments.of("tiles", 8, 2, 1),
+                    Arguments.of("slices", 8, 1, 3), Arguments.of("10-bit", 10, 1, 1));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("adaptive")
+        @DisplayName("adaptive quantization varies the quantizer per coding tree unit, with every hash verified")
+        void adaptiveQuantization(String name, int depth, int tiles, int slices) throws Exception {
+            // tile columns are at least 256 samples wide
+            var width = tiles > 1 ? 512 : 256;
+            var height = tiles > 1 ? 128 : 192;
+            var max = (1 << depth) - 1;
+            var random = new java.util.Random(name.hashCode());
+            var pictures = new ArrayList<com.github.auties00.smalt.image.Picture>();
+            for (var f = 0; f < 4; f++) {
+                var luma = new int[width * height];
+                var chroma = new int[2 * (width / 2) * (height / 2)];
+                for (var i = 0; i < luma.length; i++) {
+                    var x = i % width;
+                    var y = i / width;
+                    // a smooth gradient on the left half, noise on the right half
+                    luma[i] = x < width / 2 ? (x + y + 2 * f) * max / (width + height) : random.nextInt(max + 1);
+                }
+                java.util.Arrays.fill(chroma, max / 2);
+                pictures.add(HevcEncoderHarness.planar(width, height, depth, luma, chroma));
+            }
+            var options = quality(30).bFrames(2).speed(HevcEncoderSpeed.FAST).packetFormat(HevcPacketFormat.ANNEX_B)
+                    .tiles(tiles, 1).slices(slices);
+            if (depth == 10) {
+                options.profile(HevcProfile.MAIN_10).bitDepth(10);
+            }
+            var plain = HevcEncoderHarness.encode(width, height, options.build(), pictures);
+            var adaptive = HevcEncoderHarness.encode(width, height, options.adaptiveQuantizationStrength(1).build(),
+                    pictures);
+            assertFalse(java.util.Arrays.equals(plain.annexB(), adaptive.annexB()), "the quantizers vary");
+            var decoded = HevcEncoderHarness.decode(adaptive);
+            assertEquals(4, decoded.size());
+            for (var i = 0; i < 4; i++) {
+                assertTrue(HevcEncoderHarness.psnr(decoded.get(i).picture(), pictures.get(i)) > 25, "frame " + i);
+            }
+            var reference = HevcEncoderHarness.ffmpeg("aq-" + name, adaptive.annexB(), depth == 10 ? "yuv420p10le"
+                    : "yuv420p");
+            assertArrayEquals(HevcEncoderHarness.raw(decoded), reference, name + ": ffmpeg's decode differs");
+        }
+
         @ParameterizedTest(name = "{0} at {1} bits, quantizer {2}")
         @MethodSource("extremes")
         @DisplayName("noise, flat and full-swing pictures at the ends of the quantizer range decode with every hash verified")

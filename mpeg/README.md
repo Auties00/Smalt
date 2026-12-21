@@ -308,10 +308,10 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 <details>
 <summary><b>H.264</b></summary>
 
-- CABAC slice data partitioning throws `MediaException.Unsupported`.
+- CABAC slice data partitioning throws `MediaException.Unsupported`: data partitioning exists only in the Extended profile, which allows CAVLC only, so such a stream belongs to no profile.
 - Deeper than 8-bit output is rounded to 8 bit unless `highBitDepth` is set.
-- Film grain matches SMPTE RDD 5 exactly only for 8-bit 4:2:0.
-- A stream that starts on a non-IDR picture decodes from the first I picture or recovery point.
+- Film grain matches SMPTE RDD 5 exactly only for 8-bit 4:2:0. Film grain messages of the autoregressive model, with multiplicative blending, or with a colour description of their own that differs from the stream's are not rendered.
+- A stream that starts on a non-IDR picture decodes from the first I picture or recovery point; the recovery point's `recovery_frame_cnt` is not used, so the pictures of a gradual intra refresh are output before it completes, and only those that reference a missing picture are marked damaged.
 - Encoder: lossless needs a 4:4:4 profile; separate planes and the identity matrix need 4:4:4.
 - Encoder: Extended streams use no slice data partitioning and no SP or SI slices; no stream uses FMO or ASO.
 - Encoder: no B-frames with Constrained Baseline, real-time mode, intra refresh or temporal layers.
@@ -329,14 +329,14 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 
 - HEVC with an external base layer (one carried outside the stream, such as an AVC base) throws `Unsupported`; a layered
   HEIC item that references one shows the file's base item instead.
-- SHVC enhancement layers and 3D-HEVC depth and 3D layers are not decoded: an output layer set that needs them throws
-  `Unsupported` once and falls back to the base layer.
+- SHVC enhancement layers and 3D-HEVC depth and 3D layers are not decoded: selecting an output layer set that needs them
+  (the default is the base layer) makes one poll throw `Unsupported`; the polls after it return the base layer's frames.
 - HEVC streams that enable the screen content coding tools (SCC) throw `Unsupported`.
-- Non-backward-compatible Dolby Vision throws `Unsupported` unless `dolbyVisionBaseLayer` is set.
+- `HevcDecoder` throws `Unsupported` for non-backward-compatible Dolby Vision (profile 5) unless `dolbyVisionBaseLayer` is set, which outputs the base layer as it is; `VideoDecoders` reconstructs profile 5 with its RPUs.
 - A stream that starts at a recovery point outputs nothing before it.
 - HEVC encoder: pan-scan rectangles of frames are not written.
 - HEVC encoder: no 16 bit (Monochrome 16), PCM or long-term references.
-- HEVC encoder: no transform skip, adaptive quantization or RDOQ.
+- HEVC encoder: no transform skip or RDOQ; adaptive quantization (`adaptiveQuantizationStrength`) is off by default, takes one quantizer per coding tree unit, and is not offered by the HEIC encoder.
 - HEVC encoder: no B-frames in real-time mode, with still picture profiles, intra refresh or temporal layers.
 - HEVC encoder: tiles replace the wavefront substreams; intra refresh takes no tiles; HRD signalling takes one
   temporal layer.
@@ -349,9 +349,9 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - HEIC JPEG items need smalt-image; AV1 items need smalt-video.
 - HEIC decode: JPEG 2000 (`j2k1`) and uncompressed (`unci`) items throw `Unsupported`.
 - The HEIC decoder ignores EXIF orientation; it reports `irot` and `imir` for `ImageOps.orient`.
-- HEIC encode: the identity matrix needs 4:4:4; no 4:4:0, no 16 bit, and no entity groups but the gain map's
-  alternatives group (no stereo pairs).
-- HEIC encode: H.264 animations code P pictures only, no B pictures.
+- HEIC encode: the identity matrix needs 4:4:4; no 4:4:0, no 16 bit, no YCgCo-R matrices, and no entity groups but the
+  gain map's alternatives group (no stereo pairs).
+- HEIC encode: H.264 animations code P pictures only, no B pictures, also without alpha: a reader pairs color and alpha samples by index, and the H.264 encoder places B pictures adaptively.
 - HEIC decode: image sequences of other codecs than HEVC and H.264 (such as JPEG `mjp1` tracks) throw `Unsupported`.
 - A frame of a HEIC animation lasts at most about 71 minutes (2^32 microseconds, a 32-bit sample duration), and a reordered (B) frame may be presented at most about 35 minutes after it is decoded.
 
@@ -360,8 +360,8 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 <details>
 <summary><b>Audio</b></summary>
 
-- USAC ignores the SBR, compression and MPEG Surround options; PVC in a channel pair throws `Unsupported`.
-- USAC encode codes 1024-sample frames with the frequency domain coder only: no linear prediction domain, eSBR, MPEG Surround 2-1-2, complex prediction or time-warped MDCT; configurations 1-7, no metadata.
+- USAC ignores the SBR and compression options (its eSBR is part of its configuration and its loudness control is MPEG-D DRC); PVC in a channel pair throws `Unsupported`.
+- USAC encode codes 1024-sample frames with the frequency domain coder only: no linear prediction domain, eSBR, MPEG Surround 2-1-2, complex prediction or time-warped MDCT; configurations 1-7, and of the metadata only the program loudness (`loudnessInfoSet()`).
 - HE-AAC v2 encode is stereo only; the encoder does not measure loudness itself.
 - AAC MPEG-D DRC runs on the decoded layout and starts with the first `uniDrc()` payload; its delay shortens that block.
 - ADTS carries 1024-sample frames of channel configurations 0 to 7 only (0 with the program config element repeated in every frame): use MP4 or Matroska for 960-sample frames and the configurations above 7.

@@ -8,6 +8,8 @@ import com.github.auties00.smalt.video.hevc.internal.NeighborAvailability;
 import com.github.auties00.smalt.video.hevc.internal.PictureState;
 import com.github.auties00.smalt.video.hevc.internal.ScanTables;
 
+import java.util.Arrays;
+
 /**
  * Writes the coding tree unit syntax of ITU-T H.265 7.3.8 from the decisions of a {@link PictureData}, bin by
  * bin, with the context selection of 9.3.4.2: the sample adaptive offset parameters, the coding quadtree, the
@@ -174,6 +176,43 @@ final class SyntaxCoder implements NeighborAvailability {
     private BinCoder coder;
 
     /**
+     * Whether the coding tree units code quantizer offsets, {@code cu_qp_delta_enabled_flag}, with one quantization
+     * group per coding tree unit.
+     */
+    private boolean qpDelta;
+
+    /**
+     * Whether a coding tree unit is being coded, outside which the rate estimates of single coding units leave the
+     * quantizers alone.
+     */
+    private boolean inTree;
+
+    /**
+     * {@code QpY} of the last coding unit coded, which predicts the quantizer of the next quantization group.
+     */
+    private int lastQp;
+
+    /**
+     * {@code qPY_PRED} of the current quantization group.
+     */
+    private int qpPred;
+
+    /**
+     * The quantizer the current coding tree unit is coded at.
+     */
+    private int groupQp;
+
+    /**
+     * {@code QpY} of the current coding unit: {@code qPY_PRED} until the quantization group codes its offset.
+     */
+    private int cuQp;
+
+    /**
+     * {@code IsCuQpDeltaCoded}.
+     */
+    private boolean qpDeltaCoded;
+
+    /**
      * {@code ChromaArrayType}, 0 to 3.
      */
     private int chromaFormat;
@@ -253,6 +292,16 @@ final class SyntaxCoder implements NeighborAvailability {
         this.chromaFormat = sps.chromaArrayType;
         this.shiftX = sps.chromaShiftX;
         this.shiftY = sps.chromaShiftY;
+        this.qpDelta = pps.cuQpDeltaEnabled;
+        this.lastQp = header.sliceQp;
+    }
+
+    /**
+     * Starts a substream, a row of coding tree blocks of a wavefront or a tile, at whose start the quantizer
+     * prediction restarts from the slice's (8.6.1): the encoder starts every slice at a substream.
+     */
+    void startSubstream() {
+        lastQp = header.sliceQp;
     }
 
     /**
@@ -351,7 +400,59 @@ final class SyntaxCoder implements NeighborAvailability {
         if (sao && (header.saoLuma || header.saoChroma)) {
             sao(ctbAddr);
         }
+        if (qpDelta) {
+            // one quantization group per coding tree block, whose neighbors lie in other coding tree blocks
+            qpPred = lastQp;
+            cuQp = qpPred;
+            groupQp = d.ctuQp[ctbAddr];
+            qpDeltaCoded = false;
+        }
+        inTree = true;
         codingQuadtree(rx << sps.log2CtbSize, ry << sps.log2CtbSize, sps.log2CtbSize, 0);
+        inTree = false;
+    }
+
+    /**
+     * Records {@code QpY} of a coding unit coded within a coding tree unit in the block arrays, where the deblocking
+     * filter reads it, and as the prediction of the next quantization group.
+     *
+     * @param x0 the luma x of the coding block
+     * @param y0 the luma y of the coding block
+     * @param size the coding block size
+     */
+    private void codedQp(int x0, int y0, int size) {
+        if (!qpDelta || !inTree) {
+            return;
+        }
+        var start = d.block(x0, y0);
+        for (var j = 0; j < size >> 2; j++) {
+            var row = start + j * pic.width4;
+            Arrays.fill(pic.qp, row, row + (size >> 2), (byte) cuQp);
+        }
+        lastQp = cuQp;
+    }
+
+    /**
+     * Codes the {@code delta_qp()} of the current quantization group (7.3.8.14), the offset of its quantizer from
+     * {@code qPY_PRED}, once a transform unit of it has coefficients.
+     */
+    private void deltaQp() {
+        var delta = groupQp - qpPred;
+        var abs = Math.abs(delta);
+        var prefix = Math.min(abs, 5);
+        for (var i = 0; i < prefix; i++) {
+            coder.bin(CabacTables.CU_QP_DELTA + (i == 0 ? 0 : 1), 1);
+        }
+        if (prefix < 5) {
+            coder.bin(CabacTables.CU_QP_DELTA + (prefix == 0 ? 0 : 1), 0);
+        } else {
+            expGolomb(abs - 5, 0);
+        }
+        if (abs > 0) {
+            coder.bypass(delta < 0 ? 1 : 0);
+        }
+        qpDeltaCoded = true;
+        cuQp = groupQp;
     }
 
     /**
@@ -507,6 +608,7 @@ final class SyntaxCoder implements NeighborAvailability {
         }
         if (skip) {
             predictionUnit(x0, y0, size, size, true);
+            codedQp(x0, y0, size);
             return;
         }
         cuIntra = (flags & PictureState.INTRA) != 0;
@@ -540,6 +642,7 @@ final class SyntaxCoder implements NeighborAvailability {
                     : sps.maxTransformHierarchyDepthInter;
             transformTree(x0, y0, x0, y0, log2Size, 0, 0, 1, 1);
         }
+        codedQp(x0, y0, size);
     }
 
     /**
@@ -999,6 +1102,10 @@ final class SyntaxCoder implements NeighborAvailability {
         var cbfLuma = (d.tuInfo[block] & PictureData.TU_CBF_Y) != 0;
         if (cuIntra || trafoDepth != 0 || cbfCb != 0 || cbfCr != 0) {
             coder.bin(CabacTables.CBF_LUMA + (trafoDepth == 0 ? 1 : 0), cbfLuma ? 1 : 0);
+        }
+        // the transform unit codes the offset of its quantization group when it is the first with coefficients
+        if (qpDelta && inTree && !qpDeltaCoded && (cbfLuma || cbfCb != 0 || cbfCr != 0)) {
+            deltaQp();
         }
         if (cbfLuma) {
             residual(d.levelY, d.s.codedWidth, y0 * d.s.codedWidth + x0, log2Size, 0,

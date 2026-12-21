@@ -293,7 +293,8 @@ final class ParameterSets {
      *
      * @param s the settings
      * @param signHiding {@code sign_data_hiding_enabled_flag}
-     * @param cuQpDelta {@code cu_qp_delta_enabled_flag}, with {@code diff_cu_qp_delta_depth} 1
+     * @param cuQpDelta {@code cu_qp_delta_enabled_flag}, with {@code diff_cu_qp_delta_depth} 0: one quantization
+     * group per coding tree block
      * @return the raw byte sequence payload
      */
     static byte[] pps(EncoderSettings s, boolean signHiding, boolean cuQpDelta) {
@@ -312,7 +313,7 @@ final class ParameterSets {
         w.writeBit(0);
         w.writeBit(cuQpDelta ? 1 : 0);
         if (cuQpDelta) {
-            w.writeUe(1);
+            w.writeUe(0);
         }
         w.writeSe(0);
         w.writeSe(0);

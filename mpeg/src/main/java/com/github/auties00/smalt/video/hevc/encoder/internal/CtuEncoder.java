@@ -149,7 +149,7 @@ final class CtuEncoder implements NeighborAvailability {
     private short[][][] refPlanes;
 
     /**
-     * {@code SliceQpY}.
+     * {@code QpY} of the coding tree unit being decided: {@code SliceQpY} without adaptive quantization.
      */
     private int qpY;
 
@@ -167,6 +167,11 @@ final class CtuEncoder implements NeighborAvailability {
      * The Lagrange multiplier of squared errors.
      */
     private double lambda;
+
+    /**
+     * The factor of the Lagrange multiplier of the picture type.
+     */
+    private double lambdaFactor;
 
     /**
      * The Lagrange multiplier of absolute and Hadamard differences, {@code sqrt(lambda)}.
@@ -373,14 +378,8 @@ final class CtuEncoder implements NeighborAvailability {
         this.pps = header.pps;
         this.pic = data.pic;
         this.refPlanes = refPlanes;
-        this.qpY = header.sliceQp;
-        var bdOffset = 6 * (s.bitDepth - 8);
-        this.qpLuma = qpY + bdOffset;
-        var qpC = EncoderEngine.chromaQp(qpY + pps.cbQpOffset + header.cbQpOffset, s);
-        this.qpChroma = qpC + bdOffset;
-        this.lambda = lambdaFactor * StrictMath.pow(2.0, (qpY + bdOffset - 12) / 3.0);
-        this.sqrtLambda = Math.sqrt(lambda);
-        this.chromaWeight = StrictMath.pow(2.0, (qpY - qpC) / 3.0);
+        this.lambdaFactor = lambdaFactor;
+        quantizer(header.sliceQp);
         this.intraSlice = header.sliceType == HevcSliceHeader.I;
         this.bSlice = header.sliceType == HevcSliceHeader.B;
         this.searchRefs = switch (s.speed) {
@@ -403,6 +402,30 @@ final class CtuEncoder implements NeighborAvailability {
         }
     }
 
+    /**
+     * Sets the quantizer the coding units are coded at, with the Lagrange multipliers that follow from it.
+     *
+     * @param qp {@code QpY}
+     */
+    private void quantizer(int qp) {
+        this.qpY = qp;
+        var bdOffset = 6 * (s.bitDepth - 8);
+        this.qpLuma = qpY + bdOffset;
+        var qpC = EncoderEngine.chromaQp(qpY + pps.cbQpOffset + header.cbQpOffset, s);
+        this.qpChroma = qpC + bdOffset;
+        this.lambda = lambdaFactor * StrictMath.pow(2.0, (qpY + bdOffset - 12) / 3.0);
+        this.sqrtLambda = Math.sqrt(lambda);
+        this.chromaWeight = StrictMath.pow(2.0, (qpY - qpC) / 3.0);
+    }
+
+    /**
+     * Starts a substream, a row of coding tree blocks or a tile, whose first quantization group predicts its
+     * quantizer from the slice's.
+     */
+    void startSubstream() {
+        syntax.startSubstream();
+    }
+
     @Override
     public boolean available(int xCurr, int yCurr, int xNb, int yNb) {
         return syntax.available(xCurr, yCurr, xNb, yNb);
@@ -415,6 +438,10 @@ final class CtuEncoder implements NeighborAvailability {
      * @param row the counter that follows the context states of the coding tree block's row
      */
     void encode(int ctbAddr, CabacCounter row) {
+        if (s.aq && d.ctuQp[ctbAddr] != qpY) {
+            quantizer(d.ctuQp[ctbAddr]);
+            search.configure(sqrtLambda, s.bitDepth);
+        }
         row.storeStates(ctuStates, 0);
         var x0 = (ctbAddr % sps.widthInCtbs) << sps.log2CtbSize;
         var ry = ctbAddr / sps.widthInCtbs;

@@ -253,6 +253,17 @@ public final class EncoderSettings {
     final boolean weighted;
 
     /**
+     * The strength of adaptive quantization, 0 when every coding tree unit takes the picture's quantizer (always for
+     * a lossless stream).
+     */
+    final double aqStrength;
+
+    /**
+     * Whether the coding tree units take quantizers of their own, {@code cu_qp_delta_enabled_flag}.
+     */
+    final boolean aq;
+
+    /**
      * {@code tiles_enabled_flag}.
      */
     final boolean tiles;
@@ -368,6 +379,8 @@ public final class EncoderSettings {
         this.amp = options.asymmetricPartitions();
         this.scalingLists = options.scalingLists().orElse(null);
         this.weighted = options.weightedPrediction() && !stillPicture;
+        this.aqStrength = options.lossless() ? 0 : options.adaptiveQuantizationStrength();
+        this.aq = aqStrength > 0;
         this.tiles = options.tileColumns() * options.tileRows() > 1;
         this.columnBoundaries = boundaries(widthInCtbs, options.tileColumns());
         this.rowBoundaries = boundaries(heightInCtbs, options.tileRows());

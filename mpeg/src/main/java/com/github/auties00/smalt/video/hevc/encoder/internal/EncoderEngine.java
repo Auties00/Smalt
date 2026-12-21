@@ -610,7 +610,7 @@ public final class EncoderEngine {
         this.s = s;
         this.vps = ParameterSets.vps(s);
         this.sps = ParameterSets.sps(s, !s.lossless);
-        this.pps = ParameterSets.pps(s, !s.lossless, false);
+        this.pps = ParameterSets.pps(s, !s.lossless, s.aq);
         this.staticSei = ParameterSets.staticSei(s.color);
         HevcPps parsedPps;
         try {
@@ -1679,6 +1679,9 @@ public final class EncoderEngine {
             }
         }
         var sliceIndex = f.addSlice(pocs, longTerm, ids);
+        if (s.aq) {
+            quantizers(d, qp);
+        }
         analyze(d, sliceIndex, refPlanes, lambdaFactor);
         if (!s.lossless) {
             for (var row = 0; row < s.heightInCtbs; row++) {
@@ -1912,6 +1915,59 @@ public final class EncoderEngine {
     }
 
     /**
+     * Sets the quantizer of every coding tree unit of a picture for adaptive quantization: the picture's quantizer
+     * offset by the binary logarithm of the coding tree unit's luma texture energy relative to the picture's
+     * geometric mean, times three quarters of the strength, rounded and limited to six steps either way and to the
+     * quantizer range. The texture energy is the mean variance of the 8x8 blocks of the coding tree unit.
+     *
+     * @param d the picture, whose source is set
+     * @param qp the picture's quantizer, {@code SliceQpY}
+     */
+    private void quantizers(PictureData d, int qp) {
+        var size = 1 << s.log2CtbSize;
+        var count = s.widthInCtbs * s.heightInCtbs;
+        var logs = new double[count];
+        var mean = 0.0;
+        var source = d.sourceY;
+        var stride = s.codedWidth;
+        for (var ctb = 0; ctb < count; ctb++) {
+            var x0 = (ctb % s.widthInCtbs) * size;
+            var y0 = (ctb / s.widthInCtbs) * size;
+            var x1 = Math.min(x0 + size, s.codedWidth);
+            var y1 = Math.min(y0 + size, s.codedHeight);
+            var energy = 0.0;
+            var blocks = 0;
+            for (var by = y0; by < y1; by += 8) {
+                for (var bx = x0; bx < x1; bx += 8) {
+                    var sum = 0L;
+                    var squares = 0L;
+                    var n = 0;
+                    for (var y = by; y < Math.min(by + 8, y1); y++) {
+                        for (var x = bx; x < Math.min(bx + 8, x1); x++) {
+                            long v = source[y * stride + x];
+                            sum += v;
+                            squares += v * v;
+                            n++;
+                        }
+                    }
+                    energy += (squares - (double) sum * sum / n) / n;
+                    blocks++;
+                }
+            }
+            // the energy at 8 bits, so that the offsets do not depend on the bit depth
+            var scale = 1 << (2 * (s.bitDepth - 8));
+            logs[ctb] = StrictMath.log(energy / blocks / scale + 1) / StrictMath.log(2);
+            mean += logs[ctb];
+        }
+        mean /= count;
+        var min = -6 * (s.bitDepth - 8);
+        for (var ctb = 0; ctb < count; ctb++) {
+            var offset = (int) StrictMath.rint(0.75 * s.aqStrength * (logs[ctb] - mean));
+            d.ctuQp[ctb] = (byte) Math.clamp(qp + Math.clamp(offset, -6, 6), min, 51);
+        }
+    }
+
+    /**
      * Parses a slice segment header the encoder wrote.
      *
      * @param bytes the header bytes
@@ -1978,6 +2034,9 @@ public final class EncoderEngine {
             }
             if (syncs && x == 0) {
                 w.counter.loadStates(wppStates, (unit - 1) * CabacTables.COUNT);
+            }
+            if (x == 0) {
+                w.ctu.startSubstream();
             }
             w.ctu.encode(ctbs[x], w.counter);
             if (x == 1 && !s.tiles) {
@@ -2164,6 +2223,7 @@ public final class EncoderEngine {
             await(unit - 1, 2);
             writer.loadStates(wppStates, (unit - 1) * CabacTables.COUNT);
         }
+        syntax.startSubstream();
         for (var x = 0; x < width; x++) {
             syntax.codingTreeUnit(ctbs[x], true);
             if (x == 1 && !s.tiles) {

@@ -98,6 +98,11 @@ final class PictureData {
     final short[] sourceY;
 
     /**
+     * The quantizer {@code QpY} each coding tree unit is coded at under adaptive quantization, by raster address.
+     */
+    final byte[] ctuQp;
+
+    /**
      * The source Cb samples, {@link EncoderSettings#chromaWidth} per row, none for monochrome.
      */
     final short[] sourceCb;
@@ -218,6 +223,7 @@ final class PictureData {
         this.levelCb = new short[chroma];
         this.levelCr = new short[chroma];
         this.saoMerge = new byte[sps.sizeInCtbs];
+        this.ctuQp = new byte[sps.sizeInCtbs];
     }
 
     /**
