@@ -651,8 +651,8 @@ public final class HevcEncoderOptions {
      * its luma texture energy relative to the picture's geometric mean, times three quarters of the strength,
      * rounded and kept within six steps either way and within the {@linkplain #minQuantizer() quantizer window}
      * (unless the picture's quantizer lies outside it): flat areas, where coding noise shows, get finer quantizers
-     * and busy areas, which hide it, coarser ones. A coding tree unit without coefficients takes the quantizer the
-     * stream predicts for it, which only its deblocking uses. A {@linkplain #lossless() lossless} stream bypasses
+     * and busy areas, which hide it, coarser ones. The coding units of a coding tree unit before its first
+     * coefficients take the quantizer the stream predicts for it, which only their deblocking uses. A {@linkplain #lossless() lossless} stream bypasses
      * quantization and ignores the strength.
      */
     public double adaptiveQuantizationStrength() {

@@ -518,6 +518,7 @@ class AacEncoderLayoutsTest {
             }
             // an independent decoder reads the program config element of every frame
             Oracle.assume(Oracle.Tool.FFMPEG);
+            Oracle.assume(Oracle.Tool.FFPROBE);
             var file = Scratch.directory("aac-adts-pce").resolve("quad.aac");
             Files.write(file, adts);
             var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
