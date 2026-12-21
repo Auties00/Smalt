@@ -43,7 +43,7 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * desktop to scRGB, white at 1.0; it converts what it receives with {@link HdrConverter}, drawing the
  * pointer at the monitor's SDR white level ({@link Displays#sdrWhite(String)}), and its GDI seed
  * converts the same way. Before Windows 10 1703 a high-dynamic-range grabber still gets 8-bit frames
- * from {@code DuplicateOutput}, which it converts as sRGB.
+ * from {@code DuplicateOutput}, which it converts as sRGB, white at the SDR white level.
  */
 final class DuplicationGrabber implements ScreenGrabber {
     /**

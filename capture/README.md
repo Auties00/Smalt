@@ -466,7 +466,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Window lists skip untitled, cloaked, tool and owned windows.
 - Window capture with the pointer off falls back to `PrintWindow` before Windows 10 2004.
 - Only this process's windows can be left out of a screen capture; another process's window throws `Unsupported`.
-- HDR capture without desktop duplication (or before Windows 10 1703) encodes the 8-bit sRGB copy, white at 80 cd/m².
+- HDR capture without desktop duplication (or before Windows 10 1703) encodes the 8-bit sRGB copy, white at the display's SDR white level (80 cd/m² before Windows 10 1709, which does not report the level).
 - The first capture call keeps COM's multithreaded apartment and its libraries loaded until the process exits.
 
 </details>

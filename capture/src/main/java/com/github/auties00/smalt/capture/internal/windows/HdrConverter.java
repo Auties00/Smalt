@@ -19,8 +19,8 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED;
  *
  * <p>An image is either 16-bit floating-point RGBA ({@code DXGI_FORMAT_R16G16B16A16_FLOAT}), the linear
  * scRGB of a desktop duplicated in high dynamic range, or 8-bit BGRX, whose sRGB values are decoded with the
- * sRGB transfer of IEC 61966-2-1 into scRGB, white at 1.0 as the system itself maps standard content when
- * it duplicates an SDR desktop in floating point. The image is read two rows at a time, the mouse pointer
+ * sRGB transfer of IEC 61966-2-1 into scRGB, white at the display's SDR white level, where the system shows
+ * standard content (1.0 for a display not in HDR mode). The image is read two rows at a time, the mouse pointer
  * is composed onto those rows (onto the bytes of an 8-bit image, as {@link BgraConverter} does, and in
  * linear light at the display's SDR white onto a floating-point one) and a {@link PqEncoder} encodes them.
  * An image stored rotated is first turned upright into a heap copy, as {@link BgraConverter#rotate} does;
@@ -97,7 +97,7 @@ final class HdrConverter {
      * @param halfFloat {@code true} for 16-bit floating-point RGBA, {@code false} for 8-bit BGRX
      * @param pointer the pointer to compose, or {@code null}
      * @param white the scRGB value of the display's SDR white, at which the pointer of a floating-point image
-     * is drawn
+     * is drawn and the white of an 8-bit image is shown
      * @param area the rectangle of the upright image to convert, or {@code null} for all of it; the part
      * outside the image is ignored
      * @param out the picture receiving the frame, 10-bit 4:2:0
@@ -195,9 +195,9 @@ final class HdrConverter {
             pointer.apply(bytes, 0, rowY, originX, width);
         }
         for (var x = 0; x < width; x++) {
-            linear[3 * x] = SRGB_TO_LINEAR[bytes[4 * x + 2] & 0xFF];
-            linear[3 * x + 1] = SRGB_TO_LINEAR[bytes[4 * x + 1] & 0xFF];
-            linear[3 * x + 2] = SRGB_TO_LINEAR[bytes[4 * x] & 0xFF];
+            linear[3 * x] = SRGB_TO_LINEAR[bytes[4 * x + 2] & 0xFF] * white;
+            linear[3 * x + 1] = SRGB_TO_LINEAR[bytes[4 * x + 1] & 0xFF] * white;
+            linear[3 * x + 2] = SRGB_TO_LINEAR[bytes[4 * x] & 0xFF] * white;
         }
     }
 

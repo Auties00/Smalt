@@ -22,7 +22,8 @@ import static java.lang.foreign.ValueLayout.JAVA_SHORT;
  * it serves as the fallback. The monitor's rectangle is re-read once a second; when it moves the
  * copy follows it, when its size changes the bitmap is recreated and the frames are rescaled to
  * the session's size, and when the monitor disappears for ten seconds the grabber reports
- * {@link Result#ENDED}.
+ * {@link Result#ENDED}. A high-dynamic-range grab shows the copy's white at the monitor's SDR white level
+ * ({@link Displays#sdrWhite(String)}), re-read with the rectangle, as the system shows standard content.
  */
 final class GdiGrabber implements ScreenGrabber {
     /**
@@ -74,6 +75,12 @@ final class GdiGrabber implements ScreenGrabber {
      * The converter of high-dynamic-range grabs, created by the first one.
      */
     private HdrConverter hdrConverter;
+
+    /**
+     * The scRGB value of the monitor's SDR white, at which a high-dynamic-range grab shows the copy's white, read
+     * by the first such grab and with the monitor's rectangle after it.
+     */
+    private float white = 1;
 
     /**
      * The width of the monitor when the grabber was opened.
@@ -282,14 +289,15 @@ final class GdiGrabber implements ScreenGrabber {
 
     @Override
     public Result grabHdr(Yuv16Picture out) throws CaptureException.DeviceFailure {
+        if (hdrConverter == null) {
+            hdrConverter = new HdrConverter();
+            white = Displays.sdrWhite(deviceName);
+        }
         var missed = copy();
         if (missed != null) {
             return missed;
         }
-        if (hdrConverter == null) {
-            hdrConverter = new HdrConverter();
-        }
-        return hdrConverter.convert(pixels, 0, 4L * width, width, height, 0, false, null, 1, area, out)
+        return hdrConverter.convert(pixels, 0, 4L * width, width, height, 0, false, null, white, area, out)
                 ? Result.CHANGED : Result.UNCHANGED;
     }
 
@@ -318,6 +326,9 @@ final class GdiGrabber implements ScreenGrabber {
             missingSince = -1;
             x = bounds.x();
             y = bounds.y();
+            if (hdrConverter != null) {
+                white = Displays.sdrWhite(deviceName);
+            }
             if (bounds.width() != width || bounds.height() != height) {
                 createBitmap(bounds.width(), bounds.height());
             }

@@ -145,6 +145,28 @@ class HdrConverterTest {
     }
 
     @Test
+    @DisplayName("an 8-bit sRGB image puts its white at the display's SDR white, as the system shows it")
+    void srgbAtSdrWhite() {
+        var width = 8;
+        var height = 4;
+        var bgra = new byte[4 * width * height];
+        var light = new float[3 * width * height];
+        var white = 2.5f;
+        for (var p = 0; p < width * height; p++) {
+            for (var c = 0; c < 3; c++) {
+                var code = (p * 37 + c * 91) & 0xFF;
+                bgra[4 * p + 2 - c] = (byte) code;
+                light[3 * p + c] = HdrConverter.SRGB_TO_LINEAR[code] * white;
+            }
+            bgra[4 * p + 3] = (byte) 0xFF;
+        }
+        var out = picture(width, height);
+        assertTrue(new HdrConverter().convert(MemorySegment.ofArray(bgra), 0, 4L * width, width, height, 0, false, null,
+                white, null, out));
+        assertPicture(encode(light, width, height), out);
+    }
+
+    @Test
     @DisplayName("a floating-point image is read through its pitch and its crop, as the upright light encodes")
     void floatCrop() {
         var width = 20;
