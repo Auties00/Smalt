@@ -78,7 +78,8 @@ public final class PackageWriter implements AutoCloseable {
      * @throws IOException if writing a segment or a manifest fails
      * @throws MediaException.Malformed if the packet cannot be packaged, for example a timestamp going backwards
      * @throws MediaException.Unsupported if the packet changes its track's codec configuration and the segment
-     * format cannot store the change
+     * format cannot store the change, or a segment of HLS playlists reaches the target duration plus half a second
+     * without a key frame to end it ({@link PackagingOptions#targetDuration()}); the writer then cannot go on
      * @throws MediaException.LimitExceeded if the packet is a TTML document of a subtitle rendition, which is
      * converted to WebVTT segments, above the default limits
      * @throws MediaException.CapacityExceeded if a segment would exceed what the segment format can represent

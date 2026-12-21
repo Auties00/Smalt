@@ -122,7 +122,7 @@ public final class PackagingOptions {
     }
 
     /**
-     * The default shortest segment, in microseconds: six seconds, the target duration the HLS
+     * The default nominal segment duration, in microseconds: six seconds, the target duration the HLS
      * authoring guidelines recommend.
      */
     public static final long DEFAULT_SEGMENT_MICROS = 6_000_000;
@@ -453,7 +453,7 @@ public final class PackagingOptions {
      * after every segment, and the master playlist once every stream has a segment and again at the end; a
      * {@link PackageOutput} that serves the files replaces a file whenever it is opened again. The HLS target
      * duration of a growing playlist never changes (RFC 8216 clause 4.3.3.1): it is {@link #targetDuration()}, or
-     * the longest segment of the first version of the playlist written. The dynamic DASH manifest declares its
+     * the segment duration rounded to whole seconds. The dynamic DASH manifest declares its
      * {@code availabilityStartTime} at {@link #programDateTime()}, or at the time packaging started without one,
      * and a {@code publishTime} and a {@code UTCTiming} of that time plus the media time reached, so it describes
      * the presentation as a live source producing it in real time would.

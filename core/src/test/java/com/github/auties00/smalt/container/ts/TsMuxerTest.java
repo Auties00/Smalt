@@ -450,6 +450,45 @@ class TsMuxerTest {
             assertEquals(2_000_000, segments.getFirst().durationMicros());
             assertTrue(Math.abs(total - 7_000_000) <= 40_000, "total " + total);
         }
+
+        @Test
+        @DisplayName("starts a segment at the reference packet startSegment() marks, through the reordering window")
+        void startSegment() throws IOException, MediaException, InterruptedException {
+            var input = TsTesting.av("mp4", 7, List.of("-c:v", "libx264", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
+                    "-c:a", "aac"));
+            var segments = new ArrayList<Segment>();
+            try (var source = MediaSource.of(input); var demuxer = Containers.openDemuxer(source)) {
+                var muxer = new TsMuxer(segment -> {
+                    segments.add(segment);
+                    return MediaSink.memory();
+                }, TsMuxerOptions.builder().segmentMicros(Long.MAX_VALUE).build());
+                for (var element : demuxer.tracks()) {
+                    muxer.addTrack(element);
+                }
+                var video = demuxer.tracks().getFirst();
+                var keys = 0;
+                for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                    if (packet.trackId() == video.id()) {
+                        // without decoding times, the video waits in the reordering window before it is queued
+                        packet = packet.withTiming(packet.pts(), Packet.NO_TIMESTAMP, packet.duration());
+                        if (packet.keyframe() && (keys == 1 || keys == 4)) {
+                            muxer.startSegment();
+                        }
+                        keys += packet.keyframe() ? 1 : 0;
+                    }
+                    muxer.writePacket(packet);
+                }
+                muxer.finish();
+            }
+            // key frames every second: the marked ones at 1 s and 4 s start the second and third segments
+            assertEquals(3, segments.size());
+            assertEquals(1_000_000, segments.get(0).durationMicros());
+            assertEquals(3_000_000, segments.get(1).durationMicros());
+            assertTrue(Math.abs(segments.get(2).durationMicros() - 3_000_000) <= 40_000, segments.get(2).toString());
+            for (var segment : segments) {
+                assertTrue(segment.independent(), segment.toString());
+            }
+        }
     }
 
     @Nested

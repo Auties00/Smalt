@@ -24,8 +24,11 @@ import java.util.Locale;
  * cuts depend only on the times of the key frames and of the end, so renditions whose key frames fall at the same
  * times are cut at the same times. When no key frame comes before the limit, the segment cannot fit: a strict
  * cutter (an event or live presentation, or a declared target) fails, a lenient one lets it run on to the next key
- * frame. A stream without video (audio alone) is cut before any frame: at the first frame at or after the segment
- * duration, or before a frame that would take the segment to the limit.
+ * frame; a strict one also fails when the stream ends past the limit. A predictive cutter, for the trick-play
+ * stream of a low-latency video stream, holds nothing back and decides at each key frame as the low-latency stream
+ * does: it cuts there once the segment lasts the segment duration, or when the longest interval between key frames
+ * so far would take the segment to the limit. A stream without video (audio alone) is cut before any frame: at the
+ * first frame at or after the segment duration, or before a frame that would take the segment to the limit.
  *
  * <p>Times are presentation times, rounded to milliseconds so that tracks of different time bases decide alike.
  * Instances are not thread-safe.
@@ -100,6 +103,12 @@ final class SegmentCutter {
     private final boolean strict;
 
     /**
+     * Whether the cutter decides at each key frame without waiting for the next, as a low-latency stream does
+     * (see {@link #SegmentCutter(String, boolean, long, long, boolean, boolean, Sink)}).
+     */
+    private final boolean predictive;
+
+    /**
      * Receives the packets.
      */
     private final Sink sink;
@@ -135,6 +144,16 @@ final class SegmentCutter {
     private long lastStep;
 
     /**
+     * The time of the last key frame of the video, or {@link #NONE}.
+     */
+    private long lastKey = NONE;
+
+    /**
+     * The longest interval between two key frames of the video so far, in milliseconds.
+     */
+    private long longestKey;
+
+    /**
      * Constructs a cutter.
      *
      * @param name the stream name, for the messages
@@ -142,15 +161,20 @@ final class SegmentCutter {
      * @param segmentMicros the segment duration, in microseconds
      * @param targetSeconds the target duration, in seconds
      * @param strict whether a segment that cannot fit the target fails
+     * @param predictive whether to decide at each key frame without holding packets back: cut there once the segment
+     * lasts the segment duration, or when the longest interval between key frames so far would take the segment to
+     * the limit, as {@link Presentation} cuts a low-latency stream, whose trick-play stream must be cut alike
      * @param sink the receiver of the packets
      */
-    SegmentCutter(String name, boolean video, long segmentMicros, long targetSeconds, boolean strict, Sink sink) {
+    SegmentCutter(String name, boolean video, long segmentMicros, long targetSeconds, boolean strict,
+                  boolean predictive, Sink sink) {
         this.name = name;
         this.video = video;
         this.segmentMillis = Math.ceilDiv(segmentMicros, 1000);
         this.targetSeconds = targetSeconds;
         this.limitMillis = targetSeconds * 1000 + 500;
         this.strict = strict;
+        this.predictive = predictive;
         this.sink = sink;
     }
 
@@ -199,6 +223,11 @@ final class SegmentCutter {
             if (start != NONE && time - start >= limitMillis) {
                 overrun(time);
             }
+            if (video && packet.keyframe()) {
+                keyInterval(time);
+            } else if (!video) {
+                step(time);
+            }
             start = time;
             sink.write(track, packet, true);
             return;
@@ -228,7 +257,12 @@ final class SegmentCutter {
      */
     void finish(long endMillis) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
-        resolve(Math.max(end, endMillis));
+        var last = Math.max(end, endMillis);
+        resolve(last);
+        if (start != NONE && last - start >= limitMillis) {
+            // the last segment ends with the stream, past the limit
+            overrun(last);
+        }
     }
 
     /**
@@ -243,6 +277,8 @@ final class SegmentCutter {
         var end = this.end;
         var lastTime = this.lastTime;
         var lastStep = this.lastStep;
+        var lastKey = this.lastKey;
+        var longestKey = this.longestKey;
         return () -> {
             this.held.clear();
             this.held.addAll(held);
@@ -251,6 +287,8 @@ final class SegmentCutter {
             this.end = end;
             this.lastTime = lastTime;
             this.lastStep = lastStep;
+            this.lastKey = lastKey;
+            this.longestKey = longestKey;
         };
     }
 
@@ -264,6 +302,19 @@ final class SegmentCutter {
     private void keyFrame(Track track, Packet packet, long time) throws IOException, MediaException.Malformed,
             MediaException.Unsupported, MediaException.LimitExceeded, MediaException.CapacityExceeded,
             InterruptedException {
+        keyInterval(time);
+        if (predictive && start != NONE) {
+            var length = time - start;
+            if (length >= limitMillis) {
+                overrun(time);
+            }
+            var cut = length < 0 || length >= segmentMillis || length + longestKey >= limitMillis;
+            if (cut) {
+                start = time;
+            }
+            sink.write(track, packet, cut);
+            return;
+        }
         if (start == NONE) {
             start = time;
             sink.write(track, packet, false);
@@ -331,10 +382,7 @@ final class SegmentCutter {
     private void audio(Track track, Packet packet, long time, long duration) throws IOException,
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
             MediaException.CapacityExceeded, InterruptedException {
-        if (lastTime != NONE && time > lastTime) {
-            lastStep = time - lastTime;
-        }
-        lastTime = time;
+        step(time);
         var step = duration > 0 ? duration : lastStep;
         var cut = start != NONE && (time < start || time - start >= segmentMillis
                 || time - start + step >= limitMillis);
@@ -342,6 +390,30 @@ final class SegmentCutter {
             start = time;
         }
         sink.write(track, packet, cut);
+    }
+
+    /**
+     * Records a key frame of the video, for the longest interval between key frames.
+     *
+     * @param time its time, in milliseconds
+     */
+    private void keyInterval(long time) {
+        if (lastKey != NONE && time > lastKey) {
+            longestKey = Math.max(longestKey, time - lastKey);
+        }
+        lastKey = time;
+    }
+
+    /**
+     * Records a frame of a stream without video, for the step between frames.
+     *
+     * @param time its time, in milliseconds
+     */
+    private void step(long time) {
+        if (lastTime != NONE && time > lastTime) {
+            lastStep = time - lastTime;
+        }
+        lastTime = time;
     }
 
     /**
@@ -369,12 +441,13 @@ final class SegmentCutter {
     private void commit() throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         var first = held.removeFirst();
-        var rest = List.copyOf(held);
-        held.clear();
         start = candidate;
         candidate = NONE;
         sink.write(first.track(), first.packet(), true);
-        for (var element : rest) {
+        // the packets after the candidate are no key frames, so none of them holds the rest back again; a packet
+        // that fails leaves the ones after it held
+        while (!held.isEmpty()) {
+            var element = held.removeFirst();
             offer(element.track(), element.packet(), false);
         }
     }
@@ -417,7 +490,8 @@ final class SegmentCutter {
         return new MediaException.Unsupported.Feature("hls target duration", String.format(Locale.ROOT,
                 "stream %s has no key frame from %.3f s to %.3f s, so its segment would last longer than the target "
                         + "duration of %d s the playlists declare (a segment may run at most half a second past "
-                        + "it); key frames must be less than %d.5 s apart, or the target duration at least %d s",
+                        + "it); key frames must be less than %d.5 s apart, or a target duration of %d s or more "
+                        + "declared, more when key frames are further apart",
                 name, start / 1000.0, time / 1000.0, targetSeconds, targetSeconds, needed));
     }
 

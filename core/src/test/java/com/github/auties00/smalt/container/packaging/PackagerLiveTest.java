@@ -348,7 +348,7 @@ class PackagerLiveTest {
                     .toBuilder().segmentMicros(1_000_000).presentation(PackagingOptions.Presentation.EVENT).build(),
                     sparse));
             assertTrue(failure.getMessage().contains("stream v0 has no key frame from 3.000 s"), failure.getMessage());
-            assertTrue(failure.getMessage().contains("the target duration at least 2 s"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("a target duration of 2 s or more"), failure.getMessage());
             var versions = output.texts("v0.m3u8");
             assertEquals(3, versions.size(), "the versions listing the one-second segments");
             assertEquals(List.of(1, 1, 1), targets(versions));
@@ -379,6 +379,48 @@ class PackagerLiveTest {
             var onDemand = recording(Presentations.directory("target-long-gop-on-demand"));
             pack(onDemand, PackagingOptions.hls().toBuilder().segmentMicros(2_000_000).build(), sparse);
             assertEquals(List.of(4), targets(onDemand.texts("v0.m3u8")), "the longest segment on demand");
+        }
+
+        @Test
+        @DisplayName("reject a last segment that ends past the target plus half a second")
+        void lastSegmentExceeded() throws IOException {
+            // key frames at 0, 2 and 4 s and frames to 6.5 s: the last segment lasts 2.5 s, which rounds to 3
+            var input = Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+                    "testsrc2=size=160x120:rate=30:duration=6.5"), List.of("-c:v", "libx264", "-b:v", "150k", "-g",
+                    "300", "-keyint_min", "300", "-sc_threshold", "0", "-bf", "0", "-force_key_frames", "0,2,4"));
+            var output = recording(Presentations.directory("target-last-exceeded"));
+            var failure = assertThrows(MediaException.Unsupported.class, () -> pack(output, PackagingOptions.hls()
+                    .toBuilder().segmentMicros(2_000_000).presentation(PackagingOptions.Presentation.EVENT).build(),
+                    input));
+            assertTrue(failure.getMessage().contains("stream v0 has no key frame from 4.000 s to 6.500 s"),
+                    failure.getMessage());
+        }
+
+        @Test
+        @DisplayName("cut the trick-play stream of a low-latency video stream where the video is cut")
+        void lowLatencyTrickPlay() throws IOException, MediaException, InterruptedException {
+            // the low-latency video ends a segment at 3 s and at 4 s, where the longest interval so far, 2.2 s,
+            // could overrun; waiting for the next key frame would have ended one at 4 s only, and one fewer
+            var input = keyFramesAt("160x120", "150k", "0,2.2,3,4,5,7,9", 0, false);
+            var directory = Presentations.directory("target-low-latency-trick");
+            // the playlists only: the trick-play adaptation set of a low-latency manifest declares no
+            // ProducerReferenceTime, which its Latency names
+            var output = new Presentations.Recording(directory, (name, bytes) -> {
+                if (name.endsWith(".m3u8")) {
+                    Validators.assertValidHls(directory.resolve(name));
+                }
+            });
+            pack(output, PackagingOptions.cmaf().toBuilder().segmentMicros(2_000_000)
+                    .lowLatency(500_000).trickPlay(true).presentation(PackagingOptions.Presentation.EVENT)
+                    .build(), input);
+            assertEquals(List.of("2.200000", "0.800000", "1.000000", "1.000000", "2.000000", "2.000000", "1.000000"),
+                    durations(Presentations.text(directory.resolve("v0_video.m3u8"))));
+            try (var files = Files.list(directory)) {
+                var names = files.map(path -> path.getFileName().toString()).toList();
+                var video = names.stream().filter(name -> name.matches("v0_video_\\d+\\.m4s")).count();
+                var trick = names.stream().filter(name -> name.matches("v0_trick_\\d+\\.m4s")).count();
+                assertEquals(video, trick, names.toString());
+            }
         }
 
         @Test
