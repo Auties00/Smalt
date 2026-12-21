@@ -319,7 +319,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
   direct prediction, and their macroblocks use 16x16 partitions in B pictures and one partition in P pictures.
 - Encoder: B sub-macroblocks are 8x8 (no 8x4, 4x8 or 4x4 B partitions).
 - Encoder: interlaced coding needs a level from 2.1 to 4.1.
-- Dolby Vision profile 9 (H.264) RPUs are not reported.
+- Dolby Vision profile 9 (H.264) RPUs are not reported: Dolby does not publish how an H.264 stream carries them (only the HEVC carriage, NAL unit type 62, is known), and the decoder ignores the NAL unit types H.264 leaves unspecified.
 - Encoder: time codes and pan-scan rectangles of frames are not written (picture timing carries no clock timestamps).
 
 </details>

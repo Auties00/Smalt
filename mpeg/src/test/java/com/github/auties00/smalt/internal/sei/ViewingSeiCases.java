@@ -198,6 +198,18 @@ public final class ViewingSeiCases {
         assertEquals(FramePacking.Arrangement.CHECKERBOARD, frames.get(5).framePacking().orElseThrow().arrangement());
     }
 
+    /**
+     * Returns a stream with a NAL unit inserted before the first slice of every picture.
+     *
+     * @param clean the stream
+     * @param hevc whether the stream is HEVC
+     * @param unit the NAL unit, its header included
+     * @return the stream
+     */
+    public static byte[] insertEach(byte[] clean, boolean hevc, byte[] unit) {
+        return SeiWriter.insert(clean, hevc, false, picture -> List.of(unit));
+    }
+
     /** Writes a cubemap projection payload (payload type 151): its cancel flag and its persistence flag. */
     private static byte[] cubemapProjection(boolean persist) {
         return new SeiWriter.Bits().flag(false).flag(persist).bytes();

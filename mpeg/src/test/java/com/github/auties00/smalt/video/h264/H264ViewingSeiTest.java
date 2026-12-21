@@ -7,6 +7,9 @@ import java.io.IOException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,6 +40,21 @@ class H264ViewingSeiTest {
     void cubemapProjection() throws Exception {
         ViewingSeiCases.cubemapProjection(false, stream(8, "bframes=0:keyint=4:min-keyint=4:scenecut=0"),
                 H264ViewingSeiTest::decode);
+    }
+
+    @Test
+    @DisplayName("an RPU-like NAL unit of an unspecified type, as Dolby Vision profile 9 might carry, is ignored")
+    void unspecifiedNalUnits() throws Exception {
+        var clean = stream(4, "bframes=0");
+        // nal_unit_type 25, one of the types H.264 leaves unspecified, with the start of a Dolby Vision RPU
+        var unit = new byte[]{0x19, 0x08, 0x09, 0x7C, 0x01, 0x10, (byte) 0x80};
+        var marked = ViewingSeiCases.insertEach(clean, false, unit);
+        var expected = decode(clean);
+        var frames = decode(marked);
+        assertEquals(expected.size(), frames.size());
+        for (var i = 0; i < frames.size(); i++) {
+            assertTrue(frames.get(i).sideData().dolbyVisionRpu().isEmpty(), "frame " + i);
+        }
     }
 
     @Test
