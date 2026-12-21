@@ -50,7 +50,9 @@ class Av1EncoderTimingTest {
         var base = usage == Av1EncoderUsage.REALTIME
                 ? Av1EncoderOptions.forRealtime().toBuilder().bitrate(400_000).dropFrames(false)
                         .keyframeInterval(12)
-                : Av1EncoderOptions.ofQuality(55).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(10)
+                // the decoder model needs a bitrate, which a constant quality does not bound
+                : (timing == Av1TimingInfo.DECODER_MODEL ? Av1EncoderOptions.ofBitrate(300_000)
+                        : Av1EncoderOptions.ofQuality(55)).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(10)
                         .keyframeInterval(12);
         return base.timeBase(TIME_BASE).timingInfo(timing).build();
     }
@@ -145,7 +147,7 @@ class Av1EncoderTimingTest {
         var stream = run(options(usage, timing));
         var plain = run(options(usage, Av1TimingInfo.NONE));
         assertEquals(FRAMES, stream.decoded().size(), "decoded frames");
-        if (usage == Av1EncoderUsage.GOOD_QUALITY) {
+        if (usage == Av1EncoderUsage.GOOD_QUALITY && timing != Av1TimingInfo.DECODER_MODEL) {
             // a constant quality spends the same decisions whatever the headers carry
             for (var i = 0; i < FRAMES; i++) {
                 assertArrayEquals(Av1EncoderPictureFormatTest.raw(plain.decoded().get(i)),

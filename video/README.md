@@ -188,7 +188,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 - Real-time cannot take a constant quality, and `ALL_INTRA` requires one.
 - First-pass stats need `GOOD_QUALITY`; timing info and superres need `REALTIME` or `GOOD_QUALITY`.
 - Spatial layers and switch frames need `REALTIME`; spatial layers cannot be combined with timing info or superres, and a size change restarts a spatial stream with a key frame.
-- With the decoder model on, constant quality does not bound the bitrate, so a stream can break its level.
+- The decoder model (`Av1TimingInfo.DECODER_MODEL`) needs a bitrate: `build()` refuses it with a constant quality, which does not bound the bitrate of the level the stream signals.
 - `reconfigure(w, h)` forces a key frame when a reference is over 2x or under 1/16 of the new size.
 - `maxFrameDelay` above 1 returns frames up to that many packets minus one later; it has no effect with one thread.
 - Large-scale tile: tile lists decode without CDF (entropy context) adaptation, and `setAnchorFrames` takes at most 128 anchor frames.

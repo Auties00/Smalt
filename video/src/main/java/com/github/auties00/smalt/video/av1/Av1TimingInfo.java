@@ -49,10 +49,9 @@ public enum Av1TimingInfo {
      * buffer delay has passed since the frame group before arrived. The frame headers grow by
      * eight bytes.
      *
-     * @apiNote Constant quality coding does not bound the bitrate: a stream that spends more than
-     * the level's bitrate for longer than the smoothing buffer absorbs has its removals delayed
-     * past the presentation of its frames, and does not conform. Rate-controlled coding targets a bitrate
-     * well below the level's bitrate, which the level is chosen for.
+     * <p>The decoder model needs rate-controlled coding, which targets a bitrate well below the
+     * level's bitrate, the level being chosen for it: constant quality coding does not bound the
+     * bitrate, so {@link Av1EncoderOptions.Builder#build()} refuses it.
      */
     DECODER_MODEL
 }

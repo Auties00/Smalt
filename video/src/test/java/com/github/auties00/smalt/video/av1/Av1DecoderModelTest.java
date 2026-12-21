@@ -8,6 +8,7 @@ import com.github.auties00.smalt.video.VideoFrame;
 import com.github.auties00.smalt.video.av1.internal.encoder.AnnexEChecker;
 import com.github.auties00.smalt.video.vp9.internal.Vp9TestVideo;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -17,12 +18,13 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Checks encoded streams that signal the decoder model against an independent implementation of
- * the AV1 specification's Annex E ({@link AnnexEChecker}): constant and variable bitrate and
- * constant quality streams at several levels, chosen by picture size, frame rate and bitrate, must
+ * the AV1 specification's Annex E ({@link AnnexEChecker}): constant and variable bitrate
+ * streams at several levels, chosen by picture size, frame rate and bitrate, must
  * break no requirement of the model, neither as a whole nor when decoding starts at any key frame,
  * and must still decode.
  */
@@ -33,7 +35,7 @@ class Av1DecoderModelTest {
 
     static Stream<Arguments> streams() {
         return Stream.of(
-                // usage, width, height, frames per second, bitrate (0: constant quality), level, temporal layers
+                // usage, width, height, frames per second, bitrate, level, temporal layers
                 Arguments.of(Av1EncoderUsage.REALTIME, 96, 64, 30, 400_000L, 0, 1),
                 Arguments.of(Av1EncoderUsage.REALTIME, 160, 96, 30, 2_500_000L, 4, 1),
                 Arguments.of(Av1EncoderUsage.REALTIME, 96, 64, 200, 600_000L, 8, 1),
@@ -41,9 +43,8 @@ class Av1DecoderModelTest {
                 Arguments.of(Av1EncoderUsage.REALTIME, 96, 64, 30, 400_000L, 0, 2),
                 Arguments.of(Av1EncoderUsage.REALTIME, 160, 96, 60, 1_200_000L, 1, 3),
                 Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 30, 300_000L, 0, 1),
-                Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 30, 0L, 0, 1),
-                Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 150, 0L, 8, 1),
-                Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 120, 0L, 0, 1),
+                Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 150, 400_000L, 8, 1),
+                Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 96, 64, 120, 400_000L, 0, 1),
                 Arguments.of(Av1EncoderUsage.GOOD_QUALITY, 128, 80, 60, 5_000_000L, 5, 1));
     }
 
@@ -51,10 +52,8 @@ class Av1DecoderModelTest {
         Av1EncoderOptions.Builder base;
         if (usage == Av1EncoderUsage.REALTIME) {
             base = Av1EncoderOptions.forRealtime().toBuilder().bitrate(bitrate).dropFrames(false).temporalLayers(layers);
-        } else if (bitrate > 0) {
-            base = Av1EncoderOptions.ofBitrate(bitrate).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(16);
         } else {
-            base = Av1EncoderOptions.ofQuality(70).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(16);
+            base = Av1EncoderOptions.ofBitrate(bitrate).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(16);
         }
         return base.keyframeInterval(12).timeBase(TIME_BASE).frameRate(new Rational(fps, 1))
                 .timingInfo(Av1TimingInfo.DECODER_MODEL).build();
@@ -87,5 +86,13 @@ class Av1DecoderModelTest {
         assertTrue(keys >= 3, "key frames " + keys);
         List<String> errors = AnnexEChecker.checkStream(units);
         assertTrue(errors.isEmpty(), () -> String.join("\n", errors));
+    }
+
+    @Test
+    @DisplayName("refuses the decoder model with a constant quality, which does not bound the bitrate of the level")
+    void refusesQuality() {
+        assertThrows(IllegalArgumentException.class, () -> Av1EncoderOptions.ofQuality(70).toBuilder()
+                .timingInfo(Av1TimingInfo.DECODER_MODEL).build());
+        Av1EncoderOptions.ofQuality(70).toBuilder().timingInfo(Av1TimingInfo.CONSTANT_FRAME_RATE).build();
     }
 }

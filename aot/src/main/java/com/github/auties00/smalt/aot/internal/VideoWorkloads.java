@@ -311,7 +311,7 @@ final class VideoWorkloads {
         var realtime = Av1EncoderOptions.forRealtime().toBuilder().bitrate(BITRATE)
                 .pictureFormat(ChromaFormat.YUV420, 10).screenContent(Av1ScreenContent.ALWAYS).timeBase(TIME_BASE)
                 .build();
-        var good = Av1EncoderOptions.ofQuality(60).toBuilder().speed(Av1EncoderSpeed.FASTEST).lookahead(4)
+        var good = Av1EncoderOptions.ofBitrate(BITRATE).toBuilder().speed(Av1EncoderSpeed.FASTEST).lookahead(4)
                 .superResolution(12).timingInfo(Av1TimingInfo.DECODER_MODEL).timeBase(TIME_BASE).build();
         return TrainingWorkload.of("av1-encode-tools", () -> {
             for (var packet : VideoStreams.encodeAll(new Av1Encoder(SMALL_WIDTH, SMALL_HEIGHT, realtime), pictures)) {

@@ -87,8 +87,15 @@ class Av1GoodQualityResizeTest {
     private static final Map<String, Run> RUNS = new ConcurrentHashMap<>();
 
     static Av1EncoderOptions options(int depth, Av1TimingInfo timing) {
-        return Av1EncoderOptions.ofQuality(70).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(8)
-                .pictureFormat(ChromaFormat.YUV420, depth).timeBase(TIME_BASE).timingInfo(timing).build();
+        // the decoder model needs a bitrate, which a constant quality does not bound
+        return (timing == Av1TimingInfo.DECODER_MODEL ? rated(depth) : Av1EncoderOptions.ofQuality(70).toBuilder())
+                .speed(Av1EncoderSpeed.FAST).lookahead(8).pictureFormat(ChromaFormat.YUV420, depth).timeBase(TIME_BASE)
+                .timingInfo(timing).build();
+    }
+
+    static Av1EncoderOptions.Builder rated(int depth) {
+        return Av1EncoderOptions.ofBitrate(600_000).toBuilder().speed(Av1EncoderSpeed.FAST).lookahead(8)
+                .pictureFormat(ChromaFormat.YUV420, depth).timeBase(TIME_BASE);
     }
 
     static Run run(int depth, Av1TimingInfo timing) throws Exception {
@@ -341,10 +348,12 @@ class Av1GoodQualityResizeTest {
         }
 
         @Test
-        @DisplayName("decodes the same with and without decoder model timing")
+        @DisplayName("decodes the same with and without timing information")
         void timingNeutral() throws Exception {
+            // a constant quality spends the same decisions whatever the headers carry; the decoder model, which needs
+            // a bitrate, is checked for conformance above
             var plain = decode(run(8, Av1TimingInfo.NONE));
-            var timed = decode(run(8, Av1TimingInfo.DECODER_MODEL));
+            var timed = decode(run(8, Av1TimingInfo.CONSTANT_FRAME_RATE));
             assertEquals(plain.size(), timed.size());
             for (var i = 0; i < plain.size(); i++) {
                 assertArrayEquals(Av1EncoderPictureFormatTest.raw(plain.get(i)),

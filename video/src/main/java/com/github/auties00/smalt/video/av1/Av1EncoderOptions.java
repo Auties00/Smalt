@@ -637,8 +637,9 @@ public final class Av1EncoderOptions {
      * {@return the timing information the sequence header signals; {@link Av1TimingInfo#NONE} by
      * default}
      *
-     * <p>The predicted usages only. A running encoder keeps this setting; see
-     * {@link Av1Encoder#reconfigure}.
+     * <p>The predicted usages only; {@link Av1TimingInfo#DECODER_MODEL} needs rate-controlled coding, since a
+     * constant {@linkplain #quality() quality} does not bound the bitrate its level allows. A running encoder keeps
+     * this setting; see {@link Av1Encoder#reconfigure}.
      */
     public Av1TimingInfo timingInfo() {
         return timingInfo;
@@ -1314,7 +1315,8 @@ public final class Av1EncoderOptions {
          * thread count is negative, the key frame target limit is below 100, the real-time usage has
          * a quality, the all-intra usage has none, the chroma format is 4:4:0, which AV1 cannot
          * code, the denoising level is not in [1, 50], both a film grain table and denoising are
-         * set, or first pass statistics are set outside the good-quality usage
+         * set, first pass statistics are set outside the good-quality usage, timing information is
+         * set in the all-intra usage, or the decoder model is signaled with a quality
          */
         public Av1EncoderOptions build() {
             if (chromaFormat == ChromaFormat.YUV440) {
@@ -1377,6 +1379,10 @@ public final class Av1EncoderOptions {
             }
             if (timingInfo != Av1TimingInfo.NONE && usage == Av1EncoderUsage.ALL_INTRA) {
                 throw new IllegalArgumentException("timing information needs a predicted usage");
+            }
+            if (timingInfo == Av1TimingInfo.DECODER_MODEL && quality.isPresent()) {
+                throw new IllegalArgumentException("the decoder model needs a bitrate: a constant quality does not "
+                        + "bound the bitrate of the level it signals");
             }
             if (superResolution.isPresent()) {
                 Checks.inRange("super-resolution denominator", superResolution.getAsInt(), 9, 16);
