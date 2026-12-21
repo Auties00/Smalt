@@ -391,8 +391,9 @@ public final class AvifEncoderOptions {
      * frames; {@code true} by default}
      *
      * <p>Predicted frames are coded with the good-quality AV1 usage at the options' quality and a
-     * speed matching {@link #speed()}; only lossy 8-bit 4:2:0 color is predicted, and alpha always
-     * codes key frames. Otherwise every frame is an independent key frame.
+     * speed matching {@link #speed()}; only lossy color of 8, 10 or 12 bits outside the YCgCo-R
+     * matrices is predicted, in any chroma format, and alpha always codes key frames. Otherwise every
+     * frame is an independent key frame.
      */
     public boolean interFrames() {
         return interFrames;

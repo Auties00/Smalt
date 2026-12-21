@@ -519,6 +519,44 @@ class AvifEncoderTest {
                 Files.deleteIfExists(file);
             }
         }
+
+        @ParameterizedTest(name = "{1}-bit {0}")
+        @CsvSource({"YUV420, 10", "YUV444, 8", "YUV422, 12", "MONOCHROME, 10"})
+        @DisplayName("predicts frames of every chroma format and depth AV1 codes")
+        void predictedFormats(ChromaFormat format, int depth) throws Exception {
+            var source = ImageOps.toRgba(foreman());
+            var frames = new ArrayList<RgbaPicture>();
+            for (var i = 0; i < 6; i++) {
+                frames.add(panned(source, 160, 96, i * 3));
+            }
+            var options = AvifEncoderOptions.lossy(60).toBuilder().chromaFormat(format).bitDepth(depth).speed(8)
+                    .build();
+            var predicted = animation(options, frames);
+            var keys = animation(options.toBuilder().interFrames(false).build(), frames);
+            assertTrue(hasBox(predicted, "stss"), "only the key frames are sync samples");
+            assertTrue(predicted.length * 3 < keys.length * 2, predicted.length + " vs " + keys.length + " bytes");
+            // the key frames of a monochrome sequence stand in for its gray source
+            var references = new ArrayList<RgbaPicture>();
+            try (var reader = AvifDecoder.openAnimation(MediaSource.of(keys))) {
+                for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                    references.add(format == ChromaFormat.MONOCHROME ? ImageOps.toRgba(frame.picture())
+                            : frames.get(references.size()));
+                }
+            }
+            try (var reader = AvifDecoder.openAnimation(MediaSource.of(predicted))) {
+                assertEquals(6, reader.frameCount());
+                var count = 0;
+                for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                    var original = references.get(count);
+                    var decoded = ImageOps.toRgba(frame.picture());
+                    var psnr = psnr(original.pixels(), original.stride(), decoded.pixels(), decoded.stride(), 160, 96,
+                            4);
+                    assertTrue(psnr > 28, "frame " + count + " psnr " + psnr);
+                    count++;
+                }
+                assertEquals(6, count);
+            }
+        }
     }
 
     @Nested

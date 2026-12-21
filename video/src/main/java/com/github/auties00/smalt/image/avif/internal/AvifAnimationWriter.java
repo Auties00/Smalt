@@ -4,11 +4,14 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorRange;
+import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.RgbaPicture;
+import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.image.avif.AvifEncoderOptions;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.EncoderCheckpoints;
+import com.github.auties00.smalt.internal.color.YcgcoR;
 import com.github.auties00.smalt.internal.heif.EncodeImage;
 import com.github.auties00.smalt.internal.heif.HeifProperty;
 import com.github.auties00.smalt.internal.heif.HeifTrackWriter;
@@ -35,10 +38,11 @@ import java.util.Objects;
  * images.
  *
  * <p>When the options allow predicted frames ({@link AvifEncoderOptions#interFrames()}) and the
- * color is lossy 8-bit 4:2:0, the color sequence is coded by the good-quality AV1 encoder at the
- * options' quality: its first frame is a key frame and later frames predict from earlier and later
- * ones, so only the key frames are sync samples. Otherwise every color frame is a key frame
- * coded with the still picture search. Alpha frames are always key frames.
+ * color is lossy, of 8, 10 or 12 bits and not in a YCgCo-R matrix, the color sequence is coded by the
+ * good-quality AV1 encoder at the options' quality, in the chroma format and depth of the prepared
+ * frames: its first frame is a key frame and later frames predict from earlier and later ones, so
+ * only the key frames are sync samples. Otherwise every color frame is a key frame coded with the
+ * still picture search. Alpha frames are always key frames.
  *
  * <p>Frames are coded as they arrive and kept in memory; {@link #finish()} lays out the file and
  * writes it to the sink. Frame durations are kept to the microsecond: the sequence's timescale is
@@ -167,8 +171,7 @@ public final class AvifAnimationWriter implements AnimationWriter {
         // the color sequence takes the frame last, since it cannot give it back once it did
         var codedAlpha = image.alpha() == null ? null
                 : AvifStillEncoder.code(image.alphaImage(), options.alphaQuality(), options, true);
-        if (first == null ? options.interFrames() && !options.isLossless() && image.format() == ChromaFormat.YUV420
-                && image.bitDepth() == 8 : video != null) {
+        if (first == null ? options.interFrames() && predicts(image) : video != null) {
             encodeVideo(image, durationMicros);
         } else {
             color.add(AvifStillEncoder.code(image, options.quality(), options, true));
@@ -179,6 +182,19 @@ public final class AvifAnimationWriter implements AnimationWriter {
         transparent |= codedAlpha != null;
         alpha.add(codedAlpha);
         durations.add(durationMicros);
+    }
+
+    /**
+     * Returns whether the color sequence predicts between frames when its first frame is prepared so: lossy color of
+     * 8, 10 or 12 bits, not in a YCgCo-R matrix, which the still picture search codes.
+     *
+     * @param image the first frame
+     * @return {@code true} when the good-quality AV1 encoder codes the color sequence
+     */
+    private boolean predicts(EncodeImage image) {
+        var depth = image.bitDepth();
+        return !options.isLossless() && (depth == 8 || depth == 10 || depth == 12)
+                && image.format() != ChromaFormat.YUV440 && !YcgcoR.applies(image.color().matrix());
     }
 
     /**
@@ -219,9 +235,9 @@ public final class AvifAnimationWriter implements AnimationWriter {
     }
 
     /**
-     * Returns the good-quality AV1 settings of the color sequence: the options' quality, a speed
-     * matching the still picture speed, the automatic tiles of the picture size, the options'
-     * threads and limits, microsecond timestamps.
+     * Returns the good-quality AV1 settings of the color sequence: the options' quality, the chroma
+     * format and depth of the first frame, a speed matching the still picture speed, the automatic
+     * tiles of the picture size, the options' threads and limits, microsecond timestamps.
      *
      * @param image the first frame
      * @param durationMicros the first frame's duration, for the nominal frame rate
@@ -236,20 +252,31 @@ public final class AvifAnimationWriter implements AnimationWriter {
         var rate = Math.clamp(1_000_000.0 / durationMicros, 0.1, 1000.0);
         return Av1EncoderOptions.ofQuality(options.quality()).toBuilder().speed(speed)
                 .tileColumnsLog2(options.tileColumnsLog2().orElse(tiles >> 8)).threads(Math.clamp(threads, 1, 64))
-                .limits(options.limits()).color(image.color()).timeBase(Rational.MICROSECONDS)
+                .limits(options.limits()).color(image.color()).pictureFormat(image.format(), image.bitDepth())
+                .timeBase(Rational.MICROSECONDS)
                 .frameRate(new Rational((long) Math.round(rate * 1000), 1000)).build();
     }
 
     /**
-     * Converts a prepared 8-bit 4:2:0 image to a picture.
+     * Converts a prepared image to a picture of its chroma format and depth.
      *
-     * @param image the prepared image, 8-bit 4:2:0
-     * @return the picture
+     * @param image the prepared image, of 8, 10 or 12 bits
+     * @return the picture, 8-bit or deeper
      */
-    private static YuvPicture yuv(EncodeImage image) {
-        var out = YuvPicture.allocate(image.width(), image.height(), ChromaFormat.YUV420, false, image.color());
+    private static Picture yuv(EncodeImage image) {
+        var count = image.format() == ChromaFormat.MONOCHROME ? 1 : 3;
+        if (image.bitDepth() > 8) {
+            var out = Yuv16Picture.allocate(image.width(), image.height(), image.format(), image.bitDepth(), false,
+                    image.color());
+            var planes = new short[][]{out.y(), out.u(), out.v()};
+            for (var pl = 0; pl < count; pl++) {
+                System.arraycopy(image.planes()[pl], 0, planes[pl], 0, planes[pl].length);
+            }
+            return out;
+        }
+        var out = YuvPicture.allocate(image.width(), image.height(), image.format(), false, image.color());
         var planes = new byte[][]{out.y(), out.u(), out.v()};
-        for (var pl = 0; pl < 3; pl++) {
+        for (var pl = 0; pl < count; pl++) {
             var src = image.planes()[pl];
             var dst = planes[pl];
             for (var i = 0; i < dst.length; i++) {
