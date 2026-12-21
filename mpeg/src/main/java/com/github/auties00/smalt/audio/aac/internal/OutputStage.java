@@ -83,6 +83,13 @@ public final class OutputStage {
     }
 
     /**
+     * {@return whether the MPEG-D DRC decoder runs, whose gains carry from one block to the next}
+     */
+    public boolean drcActive() {
+        return drc != null;
+    }
+
+    /**
      * {@return the downmixer, or {@code null} when every decoded channel is output}
      */
     public Downmixer downmixer() {

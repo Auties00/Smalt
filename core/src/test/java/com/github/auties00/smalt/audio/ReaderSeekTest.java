@@ -170,8 +170,8 @@ class ReaderSeekTest {
         @Test
         @DisplayName("refuses to read after a failed seek until a seek succeeds")
         void failedSeek() throws IOException, MediaException, InterruptedException {
-            // 50 s of 16-bit samples equal to their index, so the demuxer's read-ahead no longer
-            // holds the start of the data once the reader is past 30 s
+            // 50 s of 16-bit samples equal to their index; a first seek before any read measures the track
+            // from the source
             var frames = RATE * 50;
             var data = ByteBuffer.allocate(frames * 2).order(ByteOrder.LITTLE_ENDIAN);
             for (var i = 0; i < frames; i++) {
@@ -185,10 +185,6 @@ class ReaderSeekTest {
             file.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(frames * 2).put(data.array());
             var source = new FailingSource(file.array());
             try (var reader = AudioReader.open(source)) {
-                var read = 0L;
-                while (read < RATE * 30L) {
-                    read += reader.read().frames();
-                }
                 source.failing = true;
                 assertThrows(IOException.class, () -> reader.seek(312_500));
                 source.failing = false;

@@ -172,6 +172,9 @@ class ReaderStatesTest {
         audio.put("timing", KNOWN);
         audio.put("seekFailed", "put back by hand when an interrupt ends a seek");
         audio.put("integerBlock", block);
+        audio.put("recent", step);
+        audio.put("head", step);
+        audio.put("headEnded", step);
         ReaderStates.assertComplete(AudioReader.class, audio, Map.of());
         var video = new HashMap<String, String>();
         for (var field : List.of("candidate", "config", "decoder", "decoding", "dropBefore", "ended", "failures",

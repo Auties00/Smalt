@@ -12,6 +12,7 @@ import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.DecoderRestarts;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -78,6 +79,11 @@ import java.util.Objects;
  * other than 16, 20, 24 and 32, which the reference leaves unwritten.
  */
 public final class AlacDecoder implements AudioDecoder {
+    static {
+        // a restart reproduces the state after the packets a seek decodes before its point
+        DecoderRestarts.register(AlacDecoder.class, decoder -> true);
+    }
+
     /**
      * The single channel element tag.
      */

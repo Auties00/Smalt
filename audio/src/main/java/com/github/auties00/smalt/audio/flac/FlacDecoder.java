@@ -11,6 +11,7 @@ import com.github.auties00.smalt.audio.DoubleAudioBuffer;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.DecoderRestarts;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.codec.WaveformConcealer;
 import com.github.auties00.smalt.internal.header.Crc16;
@@ -85,6 +86,11 @@ import java.util.Objects;
  * is decoded into {@code long} samples.
  */
 public final class FlacDecoder implements AudioDecoder {
+    static {
+        // a restart reproduces the state after the packets a seek decodes before its point
+        DecoderRestarts.register(FlacDecoder.class, decoder -> true);
+    }
+
     /**
      * The largest channel count a FLAC frame can code.
      */

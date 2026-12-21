@@ -8,6 +8,7 @@ import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.DecoderRestarts;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
@@ -58,6 +59,12 @@ import java.util.Objects;
  * is enabled, with output identical to the scalar path.
  */
 public final class Mp3Decoder implements AudioDecoder {
+    static {
+        // a restart reproduces the state after the packets a seek decodes before its point, but for the IIR filter
+        // of the de-emphasis
+        DecoderRestarts.register(Mp3Decoder.class, decoder -> ((Mp3Decoder) decoder).deemphasis == null);
+    }
+
     /**
      * The largest number of samples per channel of one frame.
      */

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.AudioDecoderOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.DecoderRestarts;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.header.VorbisChannelOrder;
 import com.github.auties00.smalt.internal.task.ParallelBands;
@@ -54,6 +55,11 @@ import java.util.Objects;
  * Vector API is enabled.
  */
 public final class VorbisDecoder implements AudioDecoder {
+    static {
+        // a restart reproduces the state after the packets a seek decodes before its point
+        DecoderRestarts.register(VorbisDecoder.class, decoder -> true);
+    }
+
     /**
      * The stream configuration.
      */

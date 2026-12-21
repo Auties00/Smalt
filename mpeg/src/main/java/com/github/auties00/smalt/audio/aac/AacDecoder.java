@@ -13,6 +13,7 @@ import com.github.auties00.smalt.audio.aac.internal.usac.UsacConfig;
 import com.github.auties00.smalt.audio.aac.internal.usac.UsacDecoder;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.check.Checks;
+import com.github.auties00.smalt.internal.codec.DecoderRestarts;
 import com.github.auties00.smalt.internal.codec.PendingOutput;
 import com.github.auties00.smalt.internal.task.ParallelBands;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -107,6 +108,10 @@ import java.util.Objects;
  * <p>Instances are not thread-safe.
  */
 public final class AacDecoder implements AudioDecoder {
+    static {
+        DecoderRestarts.register(AacDecoder.class, decoder -> ((AacDecoder) decoder).reproducible());
+    }
+
     /**
      * The frame decoder, or {@code null} for USAC.
      */
@@ -297,6 +302,17 @@ public final class AacDecoder implements AudioDecoder {
         return new AudioSpecificConfig(AudioSpecificConfig.AOT_LC, rate,
                 SamplingTables.tableIndexFor(rate),
                 configuration, null, 1024, false, false, 0, false, false);
+    }
+
+    /**
+     * Returns whether a decoder created afresh reaches this decoder's state by decoding the packets just before the
+     * next one: never for USAC, nor once spectral band replication is on, noise substitution has drawn from its
+     * generator or the MPEG-D DRC decoder runs, whose states run from where they started.
+     *
+     * @return {@code true} when a restart reproduces the state
+     */
+    private boolean reproducible() {
+        return usac == null && decoder.reproducible() && !stage.drcActive();
     }
 
     /**

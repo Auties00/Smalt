@@ -492,6 +492,22 @@ public final class FrameDecoder {
     }
 
     /**
+     * Returns whether no state of this decoder runs from the start of the stream yet: spectral band replication is
+     * off, noise substitution has not drawn from its generator and no block carried a program configuration, so that
+     * a decoder created afresh and fed the packets just before the next one decodes it alike.
+     *
+     * @return {@code true} while a restart reproduces the state
+     */
+    public boolean reproducible() {
+        return !sbrActive() && noiseState == NOISE_SEED && !programInBand;
+    }
+
+    /**
+     * Whether a decoded block carried a program configuration element, whose mapping later blocks keep.
+     */
+    private boolean programInBand;
+
+    /**
      * Returns the number of samples per channel each block decodes to.
      *
      * @return the frame length of the configuration (1024 or 960), or twice it at dual rate
@@ -602,8 +618,11 @@ public final class FrameDecoder {
         if (sbrMode == SbrMode.DETECT_DUAL_RATE || sbrMode == SbrMode.DETECT_DOWNSAMPLED) {
             decideSbr();
         }
-        if (announced != null && (mapping == null || !announced.layout().equals(mapping.layout()))) {
-            useMapping(announced);
+        if (announced != null) {
+            programInBand = true;
+            if (mapping == null || !announced.layout().equals(mapping.layout())) {
+                useMapping(announced);
+            }
         }
         if (elementCount == 0) {
             return silence();
