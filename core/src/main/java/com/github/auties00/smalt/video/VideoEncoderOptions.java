@@ -300,11 +300,10 @@ public final class VideoEncoderOptions {
      *
      * <p>Every frame is then coded at the quality whatever its size, as ffmpeg's {@code -crf} or {@code -q:v}
      * code it, and the bitrate does not apply. Each codec maps the scale onto its own quantizer: VP9 its constant
-     * quality level and AV1 its quantizer level, both {@code round((100 - quality) * 63 / 100)}, ProRes its
-     * quantization index {@code 1 + round((100 - quality) * 223 / 100)}, and Theora its quality index
-     * {@code round(quality * 63 / 100)}; lossless FFV1 and QuickTime Animation code every quality alike. A quality
-     * excludes {@linkplain #realtime() real-time} tuning, which codes at a constant bitrate. {@link VideoEncoders}
-     * rejects a quality for a codec without such a mode
+     * quality level and AV1 its quantizer level, both {@code round((100 - quality) * 63 / 100)}, and H.264 and
+     * HEVC their quantization parameter, {@code round((100 - quality) * 51 / 100)}. A quality excludes
+     * {@linkplain #realtime() real-time} tuning, which codes at a constant bitrate. {@link VideoEncoders} rejects a
+     * quality for a codec without such a mode
      * ({@link VideoEncoders#encodesQuality(com.github.auties00.smalt.track.Codec)}).
      */
     public OptionalInt quality() {
