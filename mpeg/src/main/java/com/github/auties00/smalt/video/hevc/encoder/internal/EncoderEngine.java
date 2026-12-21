@@ -1918,7 +1918,7 @@ public final class EncoderEngine {
      * Sets the quantizer of every coding tree unit of a picture for adaptive quantization: the picture's quantizer
      * offset by the binary logarithm of the coding tree unit's luma texture energy relative to the picture's
      * geometric mean, times three quarters of the strength, rounded and limited to six steps either way and to the
-     * quantizer range. The texture energy is the mean variance of the 8x8 blocks of the coding tree unit.
+     * quantizer window, which the picture's quantizer widens when it lies outside it. The texture energy is the mean variance of the 8x8 blocks of the coding tree unit.
      *
      * @param d the picture, whose source is set
      * @param qp the picture's quantizer, {@code SliceQpY}
@@ -1960,10 +1960,12 @@ public final class EncoderEngine {
             mean += logs[ctb];
         }
         mean /= count;
-        var min = -6 * (s.bitDepth - 8);
+        // the quantizer window bounds the coding tree units unless the picture's quantizer lies outside it
+        var min = Math.min(qp, s.options.minQuantizer());
+        var max = Math.max(qp, s.options.maxQuantizer());
         for (var ctb = 0; ctb < count; ctb++) {
             var offset = (int) StrictMath.rint(0.75 * s.aqStrength * (logs[ctb] - mean));
-            d.ctuQp[ctb] = (byte) Math.clamp(qp + Math.clamp(offset, -6, 6), min, 51);
+            d.ctuQp[ctb] = (byte) Math.clamp(qp + Math.clamp(offset, -6, 6), min, max);
         }
     }
 

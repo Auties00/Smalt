@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.image.heic.internal;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.image.AnimationWriter;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
@@ -188,7 +189,7 @@ public final class HeicAnimationWriter implements AnimationWriter {
             throw new IllegalArgumentException("duration " + durationMicros + " is not positive");
         }
         if (durationMicros > MAX_FRAME_DURATION) {
-            throw new IllegalArgumentException("a frame of " + durationMicros + " us lasts longer than "
+            throw Checks.invalidArgument("a frame of " + durationMicros + " us lasts longer than "
                     + MAX_FRAME_DURATION + " us, the longest the 32-bit sample durations store");
         }
         var image = HeicStillEncoder.prepare(picture, frameOptions);

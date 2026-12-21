@@ -32,7 +32,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -461,13 +463,15 @@ class AacEncoderLayoutsTest {
         }
 
         @Test
-        @DisplayName("refuses ADTS for the 960-sample frames its header cannot describe")
+        @DisplayName("refuses ADTS for the 7.1 configuration and the 960-sample frames its header cannot describe")
         void adts() {
-            var options = AacEncoderOptions.defaults().toBuilder().frameLength(960).build();
-            var muxer = new AdtsMuxer(MediaSink.memory());
-            var track = AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
-                    .codecConfig(new AacEncoder(options).codecConfig().orElseThrow()).build();
-            assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(track), options.toString());
+            for (var options : List.of(AacEncoderOptions.of(RATE, ChannelLayout.SURROUND_7_1, 512000),
+                    AacEncoderOptions.defaults().toBuilder().frameLength(960).build())) {
+                var muxer = new AdtsMuxer(MediaSink.memory());
+                var track = AudioTrack.builder().id(0).codec(Codec.AAC).timeBase(Rational.timeBaseOf(RATE))
+                        .codecConfig(new AacEncoder(options).codecConfig().orElseThrow()).build();
+                assertThrows(MediaException.Unsupported.class, () -> muxer.addTrack(track), options.toString());
+            }
         }
 
         @Test
@@ -512,6 +516,17 @@ class AacEncoderLayoutsTest {
                     assertArrayEquals(expected.planes()[channel], decoded.planes()[channel], "channel " + channel);
                 }
             }
+            // an independent decoder reads the program config element of every frame
+            Oracle.assume(Oracle.Tool.FFMPEG);
+            var file = Scratch.directory("aac-adts-pce").resolve("quad.aac");
+            Files.write(file, adts);
+            var probe = new String(Oracle.run(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), List.of("-v", "error",
+                    "-show_entries", "stream=channels", "-of", "default=nw=1:nk=1", file.toString())),
+                    StandardCharsets.US_ASCII).strip();
+            assertEquals("4", probe);
+            var samples = Oracle.decodeAudio(file, List.of("-xerror"));
+            assertTrue(samples.length >= (long) (encoded.packets().size() - 2) * 1024 * channels,
+                    samples.length + " samples");
         }
     }
 

@@ -124,8 +124,10 @@ public final class AdtsMuxer implements Muxer {
         }
         var config = track.codecConfig()
                 .orElseThrow(() -> new IllegalArgumentException("an ADTS track needs its AudioSpecificConfig"));
-        this.header = AdtsHeader.fromAudioSpecificConfig(config, true);
-        this.programConfig = AdtsHeader.programConfigElement(config);
+        var header = AdtsHeader.fromAudioSpecificConfig(config, true);
+        var programConfig = AdtsHeader.programConfigElement(config);
+        this.header = header;
+        this.programConfig = programConfig;
         this.config = config;
         this.track = track;
     }
@@ -189,8 +191,9 @@ public final class AdtsMuxer implements Muxer {
         var newConfig = ConfigChanges.changed(packet, config);
         if (newConfig != null) {
             var newHeader = AdtsHeader.fromAudioSpecificConfig(newConfig, true);
-            programConfig = AdtsHeader.programConfigElement(newConfig);
+            var newProgramConfig = AdtsHeader.programConfigElement(newConfig);
             header = newHeader;
+            programConfig = newProgramConfig;
             config = newConfig;
         }
         var data = packet.data();

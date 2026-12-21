@@ -649,11 +649,11 @@ public final class HevcEncoderOptions {
      *
      * <p>Above 0, each coding tree unit is coded at a quantizer offset from the picture's by the binary logarithm of
      * its luma texture energy relative to the picture's geometric mean, times three quarters of the strength,
-     * rounded and kept within six steps either way and within the range of the quantizer: flat areas, where coding
-     * noise shows, get finer quantizers and busy areas, which hide it, coarser ones. The picture parameter set then
-     * enables {@code cu_qp_delta_enabled_flag} with one quantization group per coding tree unit, and the first
-     * transform unit with coefficients of each coding tree unit codes the offset from the quantizer of the coding
-     * tree unit before it. A {@linkplain #lossless() lossless} stream bypasses quantization and ignores it.
+     * rounded and kept within six steps either way and within the {@linkplain #minQuantizer() quantizer window}
+     * (unless the picture's quantizer lies outside it): flat areas, where coding noise shows, get finer quantizers
+     * and busy areas, which hide it, coarser ones. A coding tree unit without coefficients takes the quantizer the
+     * stream predicts for it, which only its deblocking uses. A {@linkplain #lossless() lossless} stream bypasses
+     * quantization and ignores the strength.
      */
     public double adaptiveQuantizationStrength() {
         return adaptiveQuantizationStrength;

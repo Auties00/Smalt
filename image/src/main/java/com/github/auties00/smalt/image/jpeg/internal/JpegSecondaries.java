@@ -243,11 +243,15 @@ final class JpegSecondaries {
      * @param limits the bounds of the XMP packet
      * @return {@code true} when the file holds such images or data
      * @throws MediaException.Malformed if the file does not start with an SOI marker
-     * @throws MediaException.LimitExceeded if the XMP packet exceeds the limits
      */
-    static boolean holdsSecondaries(byte[] data, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
-        var xmp = JpegContainer.xmp(data, JpegContainer.headers(data, 0, data.length), limits);
+    static boolean holdsSecondaries(byte[] data, MediaLimits limits) throws MediaException.Malformed {
+        XmpPacket xmp;
+        try {
+            xmp = JpegContainer.xmp(data, JpegContainer.headers(data, 0, data.length), limits);
+        } catch (MediaException.LimitExceeded exception) {
+            // a packet over the limits is copied as it is, as withoutDescription leaves it
+            xmp = null;
+        }
         if (JpegContainer.images(data, xmp).size() > 1) {
             return true;
         }

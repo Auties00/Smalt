@@ -453,12 +453,20 @@ class HeicSequenceEncoderTest {
             assertEquals(1, file[elst], "elst version");
             assertEquals(total, readU64(file, elst + 8), "edit duration");
             Validators.assertValid("heic-long-" + interFrames + ".heic", file);
-            try (var writer = HeicEncoder.openAnimationWriter(16, 16, fast().build(), MediaSink.memory())) {
-                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 0, false),
+            // a refused frame has no effect: the writer goes on
+            var sink = MediaSink.memory();
+            try (var writer = HeicEncoder.openAnimationWriter(16, 16, fast().build(), sink)) {
+                writer.write(rgba(16, 16, 0, false), 1000);
+                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 1, false),
                         0x1_0000_0000L));
-                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 0, false),
+                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 1, false),
                         Long.MAX_VALUE));
+                writer.write(rgba(16, 16, 1, false), 2000);
+                writer.finish();
             }
+            var played = play(sink.toByteArray());
+            assertEquals(2, played.size());
+            assertEquals(2000, played.get(1).durationMicros());
         }
     }
 }

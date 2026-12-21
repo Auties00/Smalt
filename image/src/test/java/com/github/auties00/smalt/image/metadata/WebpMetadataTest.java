@@ -7,6 +7,8 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.image.exif.ExifWriter;
+import com.github.auties00.smalt.image.webp.WebpAnimationEncoder;
+import com.github.auties00.smalt.image.webp.WebpAnimationEncoderOptions;
 import com.github.auties00.smalt.image.webp.WebpContainer;
 import com.github.auties00.smalt.image.webp.WebpEncoder;
 import com.github.auties00.smalt.image.webp.WebpEncoderOptions;
@@ -56,6 +58,31 @@ class WebpMetadataTest {
             case "lossy" -> WebpEncoder.encode(noise(96, 64, false), WebpEncoderOptions.lossy(80));
             case "lossy alpha" -> WebpEncoder.encode(noise(96, 64, true), WebpEncoderOptions.lossy(80));
             case "lossless" -> WebpEncoder.encode(noise(96, 64, false), WebpEncoderOptions.lossless());
+            case "animated" -> {
+                var out = new ByteArrayOutputStream();
+                try (var writer = WebpAnimationEncoder.openAnimationWriter(48, 32, WebpAnimationEncoderOptions.lossy(80),
+                        MediaSink.of(out))) {
+                    writer.write(noise(48, 32, true), 40_000);
+                    writer.write(noise(48, 32, false), 40_000);
+                    writer.finish();
+                }
+                yield out.toByteArray();
+            }
+            case "unknown chunk" -> {
+                // an extended file that ends with a chunk of a type the format does not define, whose padding byte
+                // is missing
+                var extended = WebpEncoder.encode(noise(96, 64, true), WebpEncoderOptions.lossy(80));
+                var out = new ByteArrayOutputStream();
+                out.writeBytes(extended);
+                out.writeBytes(new byte[]{'Z', 'Z', 'Z', 'Z', 3, 0, 0, 0, 1, 2, 3});
+                var bytes = out.toByteArray();
+                var size = bytes.length - 8;
+                bytes[4] = (byte) size;
+                bytes[5] = (byte) (size >> 8);
+                bytes[6] = (byte) (size >> 16);
+                bytes[7] = (byte) (size >> 24);
+                yield bytes;
+            }
             default -> throw new AssertionError(kind);
         };
     }
@@ -77,7 +104,7 @@ class WebpMetadataTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"lossy", "lossy alpha", "lossless"})
+    @ValueSource(strings = {"lossy", "lossy alpha", "lossless", "animated", "unknown chunk"})
     @DisplayName("lays out every edit as WebpContainer does")
     void layout(String kind) throws Exception {
         var file = file(kind);

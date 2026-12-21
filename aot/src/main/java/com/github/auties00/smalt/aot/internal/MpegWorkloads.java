@@ -152,7 +152,8 @@ final class MpegWorkloads {
                 file("hevc-encode-fast-b-t2", () -> hevcEncode("hevc-encode-fast-b-t2",
                         hevcFileOptions(HevcEncoderSpeed.FAST, 2).toBuilder().bFrames(3).build())),
                 file("hevc-encode-balanced-t1", () -> hevcEncode("hevc-encode-balanced-t1",
-                        hevcFileOptions(HevcEncoderSpeed.BALANCED, 1))),
+                        hevcFileOptions(HevcEncoderSpeed.BALANCED, 1).toBuilder().adaptiveQuantizationStrength(1)
+                                .build())),
                 file("hevc-encode-slow-main10-t2", () -> hevcEncode("hevc-encode-slow-main10-t2",
                         hevcFileOptions(HevcEncoderSpeed.SLOW, 2).toBuilder().profile(HevcProfile.MAIN_10)
                                 .bitDepth(10).pictureHash(HevcPictureHash.MD5).build())),

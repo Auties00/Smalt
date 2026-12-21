@@ -107,7 +107,9 @@ public final class JpegTranscoder {
         var frame = coefficients.frame();
         var secondaries = JpegSecondaries.transform(data, options,
                 image -> secondary(image, secondaryOptions, plan, frame.width, frame.height));
-        var leftOut = secondaries == null && JpegSecondaries.holdsSecondaries(data, options.limits());
+        // only a copied XMP segment can describe the images left out
+        var leftOut = secondaries == null && options.markerCopy() == JpegMarkerCopy.ALL
+                && JpegSecondaries.holdsSecondaries(data, options.limits());
         var primary = write(data, reader, coefficients, options, plan, secondaries, false, leftOut);
         return secondaries == null ? primary : secondaries.assemble(primary);
     }

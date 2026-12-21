@@ -104,49 +104,110 @@ class HevcEncoderTest {
         }
 
         static Stream<Arguments> adaptive() {
-            return Stream.of(Arguments.of("wavefront", 8, 1, 1), Arguments.of("tiles", 8, 2, 1),
-                    Arguments.of("slices", 8, 1, 3), Arguments.of("10-bit", 10, 1, 1));
+            return Stream.of(Arguments.of("wavefront", "split", 8, 1, 1, 0), Arguments.of("tiles", "split", 8, 2, 1, 0),
+                    Arguments.of("slices", "split", 8, 1, 3, 0), Arguments.of("10-bit", "split", 10, 1, 1, 0),
+                    Arguments.of("natural", "natural", 8, 1, 1, 0), Arguments.of("4:4:4", "444", 8, 1, 1, 0),
+                    Arguments.of("4:2:2 10-bit", "422", 10, 1, 1, 0),
+                    Arguments.of("intra refresh", "natural", 8, 1, 1, 3));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("adaptive")
         @DisplayName("adaptive quantization varies the quantizer per coding tree unit, with every hash verified")
-        void adaptiveQuantization(String name, int depth, int tiles, int slices) throws Exception {
+        void adaptiveQuantization(String name, String content, int depth, int tiles, int slices, int refresh)
+                throws Exception {
             // tile columns are at least 256 samples wide
             var width = tiles > 1 ? 512 : 256;
             var height = tiles > 1 ? 128 : 192;
+            var frames = 4;
+            var pictures = switch (content) {
+                case "natural" -> HevcEncoderHarness.sequence(width, height, frames, 11);
+                case "444" -> HevcEncoderRangeExtensionTest.sequence(width, height, frames, 11, depth,
+                        com.github.auties00.smalt.image.ChromaFormat.YUV444);
+                case "422" -> HevcEncoderRangeExtensionTest.sequence(width, height, frames, 11, depth,
+                        com.github.auties00.smalt.image.ChromaFormat.YUV422);
+                default -> split(width, height, frames, depth, name.hashCode());
+            };
+            var options = quality(30).speed(HevcEncoderSpeed.FAST).packetFormat(HevcPacketFormat.ANNEX_B)
+                    .tiles(tiles, 1).slices(slices);
+            options = refresh > 0 ? options.intraRefresh(refresh) : options.bFrames(2);
+            var format = "yuv420p";
+            switch (content) {
+                case "444" -> {
+                    options.profile(HevcProfile.MAIN_444)
+                            .chromaFormat(com.github.auties00.smalt.image.ChromaFormat.YUV444);
+                    format = "yuv444p";
+                }
+                case "422" -> {
+                    options.profile(HevcProfile.MAIN_422_10).bitDepth(10)
+                            .chromaFormat(com.github.auties00.smalt.image.ChromaFormat.YUV422);
+                    format = "yuv422p10le";
+                }
+                default -> {
+                    if (depth == 10) {
+                        options.profile(HevcProfile.MAIN_10).bitDepth(10);
+                        format = "yuv420p10le";
+                    }
+                }
+            }
+            var plain = HevcEncoderHarness.encode(width, height, options.build(), pictures);
+            var adaptive = HevcEncoderHarness.encode(width, height, options.adaptiveQuantizationStrength(1).build(),
+                    pictures);
+            var decoded = HevcEncoderHarness.decode(adaptive);
+            assertEquals(frames, decoded.size());
+            for (var i = 0; i < frames; i++) {
+                assertTrue(HevcEncoderHarness.psnr(decoded.get(i).picture(), pictures.get(i)) > 25, "frame " + i);
+            }
+            if (content.equals("split")) {
+                // the flat half takes finer quantizers than the picture's, the noisy half coarser ones
+                var withAq = flatPsnr(decoded, pictures);
+                var without = flatPsnr(HevcEncoderHarness.decode(plain), pictures);
+                assertTrue(withAq > without + 0.5, "flat half " + withAq + " dB, without " + without + " dB");
+            }
+            var file = "aq-" + name.replace(':', '-').replace(' ', '-');
+            if (refresh > 0) {
+                // ffmpeg filters across the upper boundary of the slice below the refreshed rows, which turns the
+                // loop filters off there (see HevcEncoderStreamToolsTest); HM verifies every hash instead
+                HevcToolsHarness.decodeSmaltAndHm(file, adaptive, frames);
+                return;
+            }
+            var reference = HevcEncoderHarness.ffmpeg(file, adaptive.annexB(), format);
+            assertArrayEquals(HevcEncoderHarness.raw(decoded), reference, name + ": ffmpeg's decode differs");
+        }
+
+        /** Returns pictures whose left half is a smooth gradient and whose right half is noise. */
+        static List<com.github.auties00.smalt.image.Picture> split(int width, int height, int frames, int depth,
+                                                                  long seed) {
             var max = (1 << depth) - 1;
-            var random = new java.util.Random(name.hashCode());
+            var random = new java.util.Random(seed);
             var pictures = new ArrayList<com.github.auties00.smalt.image.Picture>();
-            for (var f = 0; f < 4; f++) {
+            for (var f = 0; f < frames; f++) {
                 var luma = new int[width * height];
                 var chroma = new int[2 * (width / 2) * (height / 2)];
                 for (var i = 0; i < luma.length; i++) {
                     var x = i % width;
                     var y = i / width;
-                    // a smooth gradient on the left half, noise on the right half
                     luma[i] = x < width / 2 ? (x + y + 2 * f) * max / (width + height) : random.nextInt(max + 1);
                 }
                 java.util.Arrays.fill(chroma, max / 2);
                 pictures.add(HevcEncoderHarness.planar(width, height, depth, luma, chroma));
             }
-            var options = quality(30).bFrames(2).speed(HevcEncoderSpeed.FAST).packetFormat(HevcPacketFormat.ANNEX_B)
-                    .tiles(tiles, 1).slices(slices);
-            if (depth == 10) {
-                options.profile(HevcProfile.MAIN_10).bitDepth(10);
+            return pictures;
+        }
+
+        /** Returns the mean luma PSNR of the left half of the decoded pictures, the flat half of {@link #split}. */
+        static double flatPsnr(List<com.github.auties00.smalt.video.VideoFrame> decoded,
+                               List<com.github.auties00.smalt.image.Picture> sources) throws Exception {
+            var total = 0.0;
+            for (var i = 0; i < decoded.size(); i++) {
+                var source = sources.get(i);
+                var half = source.width() / 2;
+                total += HevcEncoderHarness.psnr(
+                        com.github.auties00.smalt.image.ops.ImageOps.crop(decoded.get(i).picture(), 0, 0, half,
+                                source.height()),
+                        com.github.auties00.smalt.image.ops.ImageOps.crop(source, 0, 0, half, source.height()));
             }
-            var plain = HevcEncoderHarness.encode(width, height, options.build(), pictures);
-            var adaptive = HevcEncoderHarness.encode(width, height, options.adaptiveQuantizationStrength(1).build(),
-                    pictures);
-            assertFalse(java.util.Arrays.equals(plain.annexB(), adaptive.annexB()), "the quantizers vary");
-            var decoded = HevcEncoderHarness.decode(adaptive);
-            assertEquals(4, decoded.size());
-            for (var i = 0; i < 4; i++) {
-                assertTrue(HevcEncoderHarness.psnr(decoded.get(i).picture(), pictures.get(i)) > 25, "frame " + i);
-            }
-            var reference = HevcEncoderHarness.ffmpeg("aq-" + name, adaptive.annexB(), depth == 10 ? "yuv420p10le"
-                    : "yuv420p");
-            assertArrayEquals(HevcEncoderHarness.raw(decoded), reference, name + ": ffmpeg's decode differs");
+            return total / decoded.size();
         }
 
         @ParameterizedTest(name = "{0} at {1} bits, quantizer {2}")
