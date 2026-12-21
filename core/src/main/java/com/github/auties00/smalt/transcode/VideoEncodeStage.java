@@ -262,6 +262,34 @@ final class VideoEncodeStage implements Stage {
     private FieldOrder pendingScan = FieldOrder.PROGRESSIVE;
 
     /**
+     * The side data of the frame of {@link #pending}.
+     */
+    private FrameSideData pendingSide = FrameSideData.NONE;
+
+    /**
+     * The side data of the frame being shown.
+     */
+    private FrameSideData shownSide = FrameSideData.NONE;
+
+    /**
+     * Whether each output frame is one input frame, so that the side data of the frame shown goes with it: the
+     * frame rate is kept and no fields are made into frames or frames into fields.
+     */
+    private boolean framesKept;
+
+    /**
+     * Whether the picture of the frame being shown kept its geometry, so that its active format, bars and Dolby
+     * Vision RPU still describe it.
+     */
+    private boolean geometryKept;
+
+    /**
+     * Whether the picture of the frame being shown kept its samples' color and depth, so that its dynamic HDR
+     * metadata and Dolby Vision RPU still describe it.
+     */
+    private boolean colorKept;
+
+    /**
      * The last accepted presentation timestamp, or {@link Long#MIN_VALUE}.
      */
     private long lastPts = Long.MIN_VALUE;
@@ -500,15 +528,18 @@ final class VideoEncodeStage implements Stage {
         if (pts < start) {
             pending = PictureCopy.copy(frame.picture(), pending);
             pendingScan = scan;
+            pendingSide = frame.sideData();
             return;
         }
         if (pending != null) {
             if (pts > start) {
+                shownSide = pendingSide;
                 show(pending, start, pts - start, pendingScan);
             }
             pending = null;
         }
         frame.sideData().closedCaptions().ifPresent(captions::writeBytes);
+        shownSide = frame.sideData();
         show(frame.picture(), pts, frame.duration() > 0 ? frame.duration() : nominalDuration, scan);
     }
 
@@ -587,6 +618,7 @@ final class VideoEncodeStage implements Stage {
         } else {
             outputScan = source.interlacing().orElse(null);
         }
+        framesKept = constant == null && pulldown != Pulldown.TELECINE && deinterlacer == null && !inverse;
         FrameSink sink = new EncodeSink();
         if (pulldown == Pulldown.TELECINE) {
             sink = new TelecineStep(sink, encodedRate, timeBase);
@@ -674,6 +706,7 @@ final class VideoEncodeStage implements Stage {
         }
         if (pending != null) {
             var duration = end >= 0 ? end - start : nominalDuration;
+            shownSide = pendingSide;
             show(pending, start, duration, pendingScan);
             pending = null;
         }
@@ -753,7 +786,11 @@ final class VideoEncodeStage implements Stage {
                 color = new VideoColor(options.color().orElse(null), options.chromaFormat().orElse(null),
                         options.bitDepth().orElse(0), options.colorConversion(), source.color().orElse(null));
             }
-            next.accept(color.apply(ops.apply(picture)), time, duration, scan);
+            var shaped = ops.apply(picture);
+            var colored = color.apply(shaped);
+            geometryKept = shaped == picture;
+            colorKept = colored == shaped;
+            next.accept(colored, time, duration, scan);
         }
 
         @Override
@@ -779,13 +816,43 @@ final class VideoEncodeStage implements Stage {
             }
             lastEncoderPts = pts;
             var length = Math.max(1, timeBase.rescale(duration, encoderTime));
-            var sideData = FrameSideData.NONE;
-            if (captions.size() >= 3) {
-                sideData = FrameSideData.builder().closedCaptions(captions.toByteArray()).build();
+            encoder.encode(new VideoFrame(picture, pts, length, false, sideData()));
+            writePackets();
+        }
+
+        /**
+         * Returns the side data of the frame being encoded: the closed captions of the frames kept since the last
+         * one, and, when each output frame is one input frame, the time codes of the frame shown, its active format
+         * and bars when its geometry is kept, its dynamic HDR metadata when its color is kept, and its Dolby Vision
+         * RPU when both are.
+         *
+         * @return the side data
+         */
+        private FrameSideData sideData() {
+            var hasCaptions = captions.size() >= 3;
+            var shown = framesKept ? shownSide : FrameSideData.NONE;
+            if (!hasCaptions && shown.isEmpty()) {
+                return FrameSideData.NONE;
+            }
+            var builder = FrameSideData.builder();
+            if (hasCaptions) {
+                builder.closedCaptions(captions.toByteArray());
                 captions.reset();
             }
-            encoder.encode(new VideoFrame(picture, pts, length, false, sideData));
-            writePackets();
+            if (!shown.timecodes().isEmpty()) {
+                builder.timecodes(shown.timecodes());
+            }
+            if (geometryKept) {
+                shown.activeFormat().ifPresent(builder::activeFormat);
+                shown.barData().ifPresent(builder::barData);
+            }
+            if (colorKept) {
+                shown.hdr10Plus().ifPresent(builder::hdr10Plus);
+                if (geometryKept) {
+                    shown.dolbyVisionRpu().ifPresent(builder::dolbyVisionRpu);
+                }
+            }
+            return builder.build();
         }
 
         /**

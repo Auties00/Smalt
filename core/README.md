@@ -456,8 +456,11 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - A PQ or HLG profile converts only to or from one other profile: no longer chains, no proofing.
 - HLG converts through the BT.2100 reference display of 1000 cd/m2, whatever display the content was graded on.
 - Frame side data (`VideoFrame.sideData()`) carries per-frame HDR10+ and Dolby Vision RPU metadata, active format,
-  bars, pan-scan rectangles and time codes as the decoders report them, but a transcode passes only closed captions
-  from the decoded frames to the encoder.
+  bars, pan-scan rectangles and time codes as the decoders report them. A transcode passes the closed captions of
+  the decoded frames to the encoder, and, while each output frame is one input frame (no frame rate conversion,
+  pulldown or deinterlacing), the time codes, the active format and bars of a picture whose geometry it keeps, the
+  HDR10+ metadata of a picture whose color it keeps, and the Dolby Vision RPU of one that keeps both; pan-scan
+  rectangles are not passed.
 - Alpha coded as a second stream (VP8, VP9) survives only in Matroska and WebM. A transcode to any other output flattens it.
 - Seeking backward in an animation (GIF, APNG, animated WebP) composes its frames again from the first one.
 
