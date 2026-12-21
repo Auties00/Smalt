@@ -487,7 +487,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Voice processing delivers mono from the voice processing unit; volume and mute exist only where the driver has the controls.
 - Exclusive mode (hog mode) uses the device's channel count; input and output of one device share a rate.
 - A shared capture stops delivering while its device runs at another rate, and resumes when the rate returns.
-- A virtual camera needs an installed camera extension with a sink stream (macOS 12.3+) offering the picture size in `y420`, `420v`, `420f`, `2vuy` or `yuvs`; a sink that takes only BGRA throws `Unsupported`. A picture written while the sink's queue is full is dropped.
+- A virtual camera needs an installed camera extension with a sink stream (macOS 12.3+) offering the picture size in `y420`, `420v`, `420f`, `2vuy`, `yuvs` or `BGRA`; a `BGRA` sink gets the pictures converted to RGB. A picture written while the sink's queue is full is dropped, and nothing reports it.
 
 </details>
 

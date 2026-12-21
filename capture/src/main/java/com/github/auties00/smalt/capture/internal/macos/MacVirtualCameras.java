@@ -139,7 +139,7 @@ final class MacVirtualCameras {
             if (chosen == null) {
                 throw new CaptureException.Unsupported("virtual camera", camera.name() + " takes no " + width
                         + "x"
-                        + height + " picture in y420, 420v, 420f, 2vuy or yuvs (it offers "
+                        + height + " picture in y420, 420v, 420f, 2vuy, yuvs or BGRA (it offers "
                         + describe(offered.isEmpty() && now != null ? List.of(now) : offered) + ")");
             }
             if (chosen.equals(now)) {
@@ -177,10 +177,11 @@ final class MacVirtualCameras {
     record SinkFormat(int width, int height, int pixelFormat) {
         /**
          * The pixel formats this backend fills, in order of preference: the planar layout keeps the
-         * pictures' planes, the semi-planar ones their samples, the packed 4:2:2 ones repeat each chroma row.
+         * pictures' planes, the semi-planar ones their samples, the packed 4:2:2 ones repeat each chroma row,
+         * and the packed RGB one, last, converts the pictures.
          */
         static final List<Integer> FILLED = List.of(FourCc.PLANAR_420, FourCc.NV12_VIDEO_RANGE,
-                FourCc.NV12_FULL_RANGE, FourCc.UYVY, FourCc.YUYV);
+                FourCc.NV12_FULL_RANGE, FourCc.UYVY, FourCc.YUYV, FourCc.BGRA);
 
         /**
          * Reads a format description.
@@ -220,14 +221,16 @@ final class MacVirtualCameras {
         }
 
         /**
-         * Returns whether this format has a size and a pixel format this backend fills.
+         * Returns whether this format has a size and a pixel format this backend fills, the RGBA form of a picture
+         * of a {@code BGRA} format fitting one array.
          *
          * @param width the session width in pixels
          * @param height the session height in pixels
          * @return whether it fits
          */
         boolean fits(int width, int height) {
-            return this.width == width && this.height == height && FILLED.contains(pixelFormat);
+            return this.width == width && this.height == height && FILLED.contains(pixelFormat)
+                    && (pixelFormat != FourCc.BGRA || (long) width * height <= (Integer.MAX_VALUE - 8) / 4);
         }
 
         @Override

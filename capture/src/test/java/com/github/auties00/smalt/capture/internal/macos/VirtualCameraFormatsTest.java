@@ -37,9 +37,11 @@ class VirtualCameraFormatsTest {
     }
 
     @Test
-    @DisplayName("a sink with only BGRA or another size offers nothing to fill")
+    @DisplayName("a sink with only BGRA is filled in BGRA; one with only another size offers nothing to fill")
     void nothingFits() {
-        assertNull(SinkFormat.choose(List.of(BGRA_720, NV12_1080), BGRA_720, 1280, 720));
+        assertEquals(BGRA_720, SinkFormat.choose(List.of(BGRA_720, NV12_1080), BGRA_720, 1280, 720));
+        assertEquals(BGRA_720, SinkFormat.choose(List.of(NV12_1080, BGRA_720), null, 1280, 720));
+        assertNull(SinkFormat.choose(List.of(NV12_1080), null, 1280, 720));
         assertNull(SinkFormat.choose(List.of(), null, 1280, 720));
     }
 

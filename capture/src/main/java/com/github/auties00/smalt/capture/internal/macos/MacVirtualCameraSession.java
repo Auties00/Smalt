@@ -21,7 +21,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
  * format (IOSurface backing is what lets the buffer cross into the extension's process), wraps it in a ready
  * {@code CMSampleBuffer} stamped with the host clock and lasting one frame, and enqueues it on the stream's
  * buffer queue, whose consumer releases it. A picture written while the queue is full is dropped, as the
- * extension has not yet taken the ones before it.
+ * extension has not yet taken the ones before it. A {@code BGRA} sink gets the pictures converted to R'G'B'.
  */
 final class MacVirtualCameraSession implements VirtualCameraSession {
     /**
@@ -195,6 +195,9 @@ final class MacVirtualCameraSession implements VirtualCameraSession {
                 var luma = writable(CoreVideo.plane(pixelBuffer, 0));
                 var chroma = writable(CoreVideo.plane(pixelBuffer, 1));
                 VirtualFrames.semiPlanar(picture, luma.memory(), luma.stride(), chroma.memory(), chroma.stride());
+            } else if (pixelFormat == FourCc.BGRA) {
+                var packed = writable(CoreVideo.packed(pixelBuffer));
+                VirtualFrames.bgra(picture, packed.memory(), packed.stride());
             } else {
                 var packed = writable(CoreVideo.packed(pixelBuffer));
                 VirtualFrames.packed(picture, packed.memory(), packed.stride(), pixelFormat == FourCc.UYVY);

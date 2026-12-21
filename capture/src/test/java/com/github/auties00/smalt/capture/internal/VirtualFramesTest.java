@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal;
 import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.image.ops.ImageOps;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +11,7 @@ import java.lang.foreign.Arena;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -49,6 +51,31 @@ class VirtualFramesTest {
             assertArrayEquals(bytes(10, 11, 12, 13, 0, 14, 15, 16, 17, 0), luma.toArray(JAVA_BYTE));
             assertArrayEquals(bytes(50, 51, 0), cb.toArray(JAVA_BYTE));
             assertArrayEquals(bytes(90, 91, 0), cr.toArray(JAVA_BYTE));
+        }
+    }
+
+    @Test
+    @DisplayName("BGRA holds the RGB the picture's matrix and range give, opaque, at the target stride")
+    void bgra() throws Exception {
+        var picture = picture();
+        var rgba = ImageOps.toRgba(picture);
+        try (var arena = Arena.ofConfined()) {
+            var target = arena.allocate(2 * 20);
+            VirtualFrames.bgra(picture, target, 20);
+            for (var y = 0; y < 2; y++) {
+                for (var x = 0; x < 4; x++) {
+                    var at = y * rgba.stride() + 4 * x;
+                    var out = y * 20L + 4L * x;
+                    var where = x + "," + y;
+                    assertEquals(rgba.pixels()[at + 2], target.get(JAVA_BYTE, out), "blue " + where);
+                    assertEquals(rgba.pixels()[at + 1], target.get(JAVA_BYTE, out + 1), "green " + where);
+                    assertEquals(rgba.pixels()[at], target.get(JAVA_BYTE, out + 2), "red " + where);
+                    assertEquals((byte) 0xFF, target.get(JAVA_BYTE, out + 3), "alpha " + where);
+                }
+                for (var pad = 16; pad < 20; pad++) {
+                    assertEquals(0, target.get(JAVA_BYTE, y * 20L + pad), "padding");
+                }
+            }
         }
     }
 

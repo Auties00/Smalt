@@ -1,7 +1,10 @@
 package com.github.auties00.smalt.capture.internal;
 
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.RgbaPicture;
 import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.image.ops.ImageOps;
 
 import java.lang.foreign.MemorySegment;
 import java.util.Objects;
@@ -14,7 +17,8 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
  * <p>Every format starts from an 8-bit planar 4:2:0 {@link YuvPicture}. The planar ({@code I420}) and
  * semi-planar ({@code NV12}) layouts keep its samples; the packed 4:2:2 layouts ({@code UYVY}, {@code YUYV})
  * repeat each chroma row for the two luma rows it covers, which is how 4:2:0 chroma is upsampled
- * vertically without inventing samples.
+ * vertically without inventing samples. The packed RGB layout ({@code BGRA}) holds the picture converted to
+ * R'G'B'.
  */
 public final class VirtualFrames {
     /**
@@ -114,6 +118,36 @@ public final class VirtualFrames {
                 row[out + lumaIndex + 2] = luma[lumaRow + 2 * pair + 1];
                 row[out + cbIndex] = u[chromaRow + pair];
                 row[out + crIndex] = v[chromaRow + pair];
+            }
+            MemorySegment.copy(row, 0, target, JAVA_BYTE, y * stride, row.length);
+        }
+    }
+
+    /**
+     * Writes a picture as packed 8-bit B, G, R, A, converted with the matrix and range of its color description
+     * as {@link ImageOps#toRgba(com.github.auties00.smalt.image.Picture)} converts it, and opaque.
+     *
+     * @param picture the picture, checked by {@link #check}, whose RGBA form fits one array
+     * @param target the packed plane
+     * @param stride the bytes per row, at least four times the width
+     */
+    public static void bgra(YuvPicture picture, MemorySegment target, long stride) {
+        RgbaPicture rgba;
+        try {
+            rgba = ImageOps.toRgba(picture);
+        } catch (MediaException.Unsupported | MediaException.CapacityExceeded impossible) {
+            throw new AssertionError("a checked 4:2:0 picture converts to RGBA", impossible);
+        }
+        var width = picture.width();
+        var pixels = rgba.pixels();
+        var row = new byte[4 * width];
+        for (var y = 0; y < picture.height(); y++) {
+            var from = y * rgba.stride();
+            for (var x = 0; x < width; x++) {
+                row[4 * x] = pixels[from + 4 * x + 2];
+                row[4 * x + 1] = pixels[from + 4 * x + 1];
+                row[4 * x + 2] = pixels[from + 4 * x];
+                row[4 * x + 3] = (byte) 0xFF;
             }
             MemorySegment.copy(row, 0, target, JAVA_BYTE, y * stride, row.length);
         }
