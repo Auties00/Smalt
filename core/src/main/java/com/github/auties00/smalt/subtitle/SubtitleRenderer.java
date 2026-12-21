@@ -73,12 +73,12 @@ import java.util.Optional;
  * in a region form a column at the region's bottom, in the order they start, and the lines that rise
  * above the region are hidden (a scroll region is drawn as its scrolling ends, without the transition).
  * The {@code ::cue} rules with {@code :past} and {@code :future} style the text before and after the time
- * the cues are drawn at, by the cue's timestamp tags. A cue whose {@code vertical} setting is {@code rl} or
- * {@code lr} is laid out in columns, from the right edge or the left, each glyph upright in a cell as tall as it is
- * wide and without underline or strikeout; {@code line} places its first column across the width and
- * {@code position}, {@code size} and {@code align} its columns along the height, and it is neither placed in a
- * region nor stacked. Cues drawn together are stacked away from the edge their row is aligned
- * to, in the order they start.
+ * the cues are drawn at, by the cue's timestamp tags. A cue whose {@code vertical} setting is {@code rl} or {@code lr}
+ * is laid out in columns, from the right edge or the left, each horizontal glyph form (no vertical alternates) upright
+ * in a cell as tall as it is wide and without underline or strikeout; {@code line} places its first column across the
+ * width and {@code position}, {@code size} and {@code align} its columns along the height, and it is neither placed in
+ * a region nor stacked. Cues drawn together are stacked away from the edge their row is aligned to, in the order they
+ * start.
  *
  * <h2>Text</h2>
  * Text is shaped as HarfBuzz shapes it, with the OpenType layout tables of each font (ligatures,
