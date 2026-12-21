@@ -5,6 +5,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
@@ -38,6 +39,9 @@ import java.util.List;
  * shortened so muxers trim the excess; the output track declares the kept duration, which the MP4
  * edit list and the final Ogg granule position honor.
  *
+ * <p>A data track (timed metadata) keeps the packets presented in the kept range, moved to the output timeline,
+ * the last one shortened to the end.
+ *
  * <p>An instance is not thread-safe.
  */
 final class CopyStage implements Stage {
@@ -45,6 +49,11 @@ final class CopyStage implements Stage {
     private final Track declared;
     private final OutputMuxer output;
     private final boolean video;
+
+    /**
+     * Whether the track is a data track (timed metadata), whose packets are copied as they are timed.
+     */
+    private final boolean data;
 
     /**
      * The start of the kept range in the track's time base.
@@ -108,6 +117,7 @@ final class CopyStage implements Stage {
         this.source = source;
         this.output = output;
         this.video = source instanceof VideoTrack;
+        this.data = source instanceof DataTrack;
         var timeBase = source.timeBase();
         this.start = Rational.MICROSECONDS.rescale(startMicros, timeBase);
         this.end = endMicros < 0 ? -1 : Rational.MICROSECONDS.rescale(endMicros, timeBase);
@@ -138,6 +148,7 @@ final class CopyStage implements Stage {
                 }
                 yield builder.build();
             }
+            case DataTrack track -> track.toBuilder().id(outputId).duration(duration).build();
             default -> throw new IllegalArgumentException("cannot copy a " + source.codec().displayName() + " track");
         };
     }
@@ -155,6 +166,8 @@ final class CopyStage implements Stage {
         }
         if (video) {
             acceptVideo(packet);
+        } else if (data) {
+            acceptData(packet);
         } else {
             if (held != null) {
                 var duration = held.duration();
@@ -166,6 +179,31 @@ final class CopyStage implements Stage {
             }
             held = packet;
         }
+    }
+
+    /**
+     * Copies one packet of a data track: one presented before the start of the kept range is left out, and one
+     * presented at or after its end ends the copy.
+     *
+     * @param packet a packet of the copied data track
+     */
+    private void acceptData(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
+            MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        priming = 0;
+        if (packet.pts() != Packet.NO_TIMESTAMP) {
+            if (packet.pts() < start) {
+                return;
+            }
+            if (end >= 0 && packet.pts() >= end) {
+                done = true;
+                return;
+            }
+        }
+        var duration = packet.duration();
+        if (end >= 0 && duration > 0 && packet.pts() != Packet.NO_TIMESTAMP && packet.pts() + duration > end) {
+            duration = end - packet.pts();
+        }
+        writeAudio(packet, duration);
     }
 
     /**

@@ -43,6 +43,7 @@ import com.github.auties00.smalt.subtitle.SubtitleRenderer;
 import com.github.auties00.smalt.subtitle.Subtitles;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
@@ -1012,6 +1013,55 @@ final class AvTranscode {
     }
 
     /**
+     * {@return whether a container writes a data track: MP4, QuickTime and fragmented MP4 one that names the sample
+     * entry of its format, other than a text or caption entry, or ID3 timed metadata; MPEG-TS those its muxer takes;
+     * Matroska those whose handler is a Matroska codec identifier}
+     *
+     * @param container the output container
+     * @param track the data track
+     */
+    private static boolean carriesData(OutputContainer container, DataTrack track) {
+        return switch (container) {
+            case MP4, MOV, FRAGMENTED_MP4 -> container.supports(Codec.DATA) && track.format()
+                    .map(format -> format.length() == 4 && format.chars().allMatch(c -> c >= 0x20 && c < 0x7F)
+                            && !TEXT_ENTRIES.contains(format))
+                    .orElseGet(() -> track.handler().filter(handler -> handler.equalsIgnoreCase("id3")).isPresent());
+            case MPEG_TS -> TsMuxer.supports(track);
+            case MATROSKA -> track.handler().filter(AvTranscode::isMatroskaCodecId).isPresent();
+            default -> false;
+        };
+    }
+
+    /**
+     * The sample entries of the text and caption codecs, which the MP4 muxers write as subtitle tracks rather than
+     * data tracks.
+     */
+    private static final Set<String> TEXT_ENTRIES = Set.of("tx3g", "text", "wvtt", "stpp", "c608", "c708", "mp4s");
+
+    /**
+     * {@return whether a handler is a Matroska codec identifier the Matroska muxer writes a data track under: a
+     * capital letter other than {@code V} and {@code A}, an underscore and printable ASCII}
+     *
+     * @param handler the handler
+     */
+    private static boolean isMatroskaCodecId(String handler) {
+        if (handler.length() < 3 || handler.charAt(1) != '_') {
+            return false;
+        }
+        var prefix = handler.charAt(0);
+        if (prefix < 'A' || prefix > 'Z' || prefix == 'V' || prefix == 'A') {
+            return false;
+        }
+        for (var index = 2; index < handler.length(); index++) {
+            var c = handler.charAt(index);
+            if (c < 0x21 || c > 0x7E) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Returns whether a track is a subtitle stream a transcode may keep: text, TTML, bitmap or caption.
      *
      * @param track the input track
@@ -1230,6 +1280,11 @@ final class AvTranscode {
         private VideoTrack video;
         private List<AudioTrack> audio = List.of();
         private List<SubtitlePlan> subtitles = List.of();
+
+        /**
+         * The data tracks (timed metadata) copied.
+         */
+        private List<Track> data = List.of();
         private VideoPlan videoPlan;
         private final List<AudioPlan> audioPlans = new ArrayList<>();
         private final List<Stage> stages = new ArrayList<>();
@@ -1266,6 +1321,7 @@ final class AvTranscode {
             if (video == null && audio.isEmpty() && subtitles.isEmpty()) {
                 throw new IllegalArgumentException("the options select no stream of the input");
             }
+            data = planData(tracks);
             videoPlan = video == null ? null : planVideo(video);
             for (var track : audio) {
                 audioPlans.add(planAudio(track));
@@ -1309,14 +1365,15 @@ final class AvTranscode {
                     && (videoPlan == null || videoPlan.copy() && Mp4Muxer.supports(brand, videoPlan.track().codec()))
                     && audioPlans.stream().allMatch(plan -> plan.copy() && Mp4Muxer.supports(brand, plan.track().codec()))
                     && subtitles.stream().allMatch(plan -> !plan.convert() && !plan.embedded()
-                    && plan.codec() == plan.track().codec() && Mp4Muxer.supports(brand, plan.codec()));
+                    && plan.codec() == plan.track().codec() && Mp4Muxer.supports(brand, plan.codec()))
+                    && data.isEmpty();
         }
 
         /**
          * {@return the muxer of this output}
          */
         OutputMuxer openMuxer() {
-            var capacity = (videoPlan == null ? 0 : 1) + audioPlans.size() + subtitles.size();
+            var capacity = (videoPlan == null ? 0 : 1) + audioPlans.size() + subtitles.size() + data.size();
             var container = options.container();
             return new OutputMuxer(() -> container.createMuxer(sink), capacity, shared.limits());
         }
@@ -1348,6 +1405,37 @@ final class AvTranscode {
                         muxer, start, subtitleEnd, shared.limits());
                 stages.add(plan.embedded() ? new CaptionStage(new CaptionExtractor(video), stage) : stage);
             }
+            for (var track : data) {
+                stages.add(new CopyStage(track, muxer.reserve(), muxer, start, end));
+            }
+        }
+
+        /**
+         * Selects the data tracks (timed metadata) copied: those of the input of the video, else of the first audio
+         * track, that the container writes, when the transcode keeps the input's timeline (no speed change and no
+         * cuts).
+         *
+         * @param tracks the tracks of the job's demuxer
+         * @return the tracks
+         */
+        private List<Track> planData(List<Track> tracks) {
+            if (speed.numerator() != speed.denominator() || cuts.length != 0) {
+                return List.of();
+            }
+            var anchor = video != null ? video : audio.isEmpty() ? null : audio.getFirst();
+            if (anchor == null) {
+                return List.of();
+            }
+            var input = inputOf(anchor.id());
+            var container = options.container();
+            var kept = new ArrayList<Track>();
+            for (var track : tracks) {
+                if (track instanceof DataTrack dataTrack && track.codec() == Codec.DATA
+                        && inputOf(track.id()) == input && carriesData(container, dataTrack)) {
+                    kept.add(track);
+                }
+            }
+            return List.copyOf(kept);
         }
 
         /**

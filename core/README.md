@@ -401,7 +401,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - Copied streams start at a key frame (video) or packet (audio). The cut is exact only in MP4, MOV and M4A (edit lists), or for PCM.
 - Shortening pauses with `SilenceTrim` needs an audio-only output.
 - `Fade.out(duration)` needs a known output end: a range or a declared input duration.
-- Transcoding drops data tracks other than subtitles and captions (timed metadata, for example); the MP4, Matroska and MPEG-TS muxers write them when they are added directly.
+- Transcoding copies data tracks (timed metadata) only into a container that writes them, and drops them when it changes the speed or cuts parts out.
 
 ### Streaming
 

@@ -17,7 +17,10 @@ import java.util.OptionalLong;
  * immutable and thread-safe; create them with {@link #builder()} or a preset such as
  * {@link #defaults()}.
  *
- * <p>Data tracks other than text subtitles are not written. The output timeline starts at zero at
+ * <p>Data tracks (timed metadata, such as ID3) of the input of the video, or else of the audio, are copied when the
+ * container writes them (MP4, QuickTime and fragmented MP4 any, MPEG-TS those its muxer takes, Matroska those whose
+ * handler is a Matroska codec identifier) and the transcode keeps the speed and cuts nothing out; the others are
+ * left out. The output timeline starts at zero at
  * the start of the kept range. Encoded streams are trimmed exactly (to the frame for video, to the
  * sample for audio, with the encoder's end padding marked so players stop at the last kept sample);
  * copied streams are trimmed as described by {@link StreamMode#COPY}. The output carries the input's tags, cover
