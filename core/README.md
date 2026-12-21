@@ -392,6 +392,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - WebM keeps chapters of the default edition only, without skip types, and takes no new attachments or pictures.
 - Matroska `TagBinary` values are not text tags: `MatroskaDemuxer.binaryMetadata` and `binaryTrackMetadata` read them, and the tag editor reads the global ones as `MediaTags.matroskaTags` and keeps those of track tags as they are. The text entries of the album and track levels lose their `TagLanguage` on a rewrite (they are written as `und`); the other language versions of a name (`TagDefault` 0) are Matroska tags and keep theirs.
 - An in-place edit can leave a file inconsistent if the process dies. `TagWriteOptions` with `inPlace(false)` always rewrites to a temporary file.
+- A rewrite replaces the file with the temporary file: it keeps the POSIX permissions (and the owner and group where the process may set them) and edits the file a symbolic link points to, but a hard link to the old file keeps the old tags.
 - Editing one file from several threads at once is not safe.
 
 ### Transcoding

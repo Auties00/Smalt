@@ -12,10 +12,12 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.Objects;
 
 /**
@@ -41,7 +43,9 @@ public final class FileEdits {
      * {@linkplain EditPlan#isInPlace() in place} and {@code allowInPlace} is set, its literal
      * pieces are written over the original and the file is truncated or extended to the plan's
      * length. Otherwise the whole output is streamed to a temporary file in the same directory,
-     * which then replaces the original, atomically where the file system supports it.
+     * which then replaces the original, atomically where the file system supports it. The temporary file takes
+     * the original's POSIX permissions (and its owner and group where the process may set them), and a symbolic
+     * link is resolved first, so that the file it points to is replaced and the link kept.
      *
      * @param file the file to edit
      * @param allowInPlace whether the original may be modified in place
@@ -136,10 +140,12 @@ public final class FileEdits {
      */
     private static void rewrite(Path file, MediaSource source, EditPlan plan) throws IOException,
             MediaException.Malformed, MediaException.LimitExceeded, InterruptedException {
-        var directory = file.toAbsolutePath().getParent();
-        var temporary = Files.createTempFile(directory, ".smalt-edit-", ".tmp");
+        // a symbolic link keeps pointing at the edited file
+        var target = file.toRealPath();
+        var temporary = Files.createTempFile(target.getParent(), ".smalt-edit-", ".tmp");
         var moved = false;
         try {
+            keepAttributes(target, temporary);
             try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
                  var sink = MediaSink.of(channel)) {
                 plan.writeTo(source, sink);
@@ -148,9 +154,9 @@ public final class FileEdits {
             }
             source.close();
             try {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
             moved = true;
         } finally {
@@ -162,6 +168,36 @@ public final class FileEdits {
                 }
             }
         }
+    }
+
+    /**
+     * Gives the temporary file that replaces an original the original's POSIX permissions, and its owner and group
+     * where the process may set them.
+     *
+     * @param original the original
+     * @param temporary the file that replaces it
+     * @throws IOException if the attributes cannot be read or the permissions set
+     */
+    private static void keepAttributes(Path original, Path temporary) throws IOException {
+        var from = Files.getFileAttributeView(original, PosixFileAttributeView.class);
+        var to = Files.getFileAttributeView(temporary, PosixFileAttributeView.class);
+        if (from == null || to == null) {
+            return;
+        }
+        var attributes = from.readAttributes();
+        // only a privileged process may give a file away, so the owner and group are kept where they can be; they
+        // come before the permissions, which a change of owner can clear
+        try {
+            to.setOwner(attributes.owner());
+        } catch (FileSystemException ignored) {
+            // the file stays the process's own
+        }
+        try {
+            to.setGroup(attributes.group());
+        } catch (FileSystemException ignored) {
+            // the file keeps the process's group
+        }
+        to.setPermissions(attributes.permissions());
     }
 
     /**
