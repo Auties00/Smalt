@@ -288,6 +288,44 @@ class ImageIoSequenceTest {
     }
 
     @Test
+    @DisplayName("the canvas grows from the GIF logical screen to hold the first frame")
+    void gifScreenGrows() throws IOException, MediaException, InterruptedException {
+        var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
+        var frame = solid(10, 10, Color.RED);
+        var stream = gifWriter.getDefaultStreamMetadata(null);
+        var streamFormat = "javax_imageio_gif_stream_1.0";
+        var streamRoot = (IIOMetadataNode) stream.getAsTree(streamFormat);
+        var screen = (IIOMetadataNode) streamRoot.getElementsByTagName("LogicalScreenDescriptor").item(0);
+        screen.setAttribute("logicalScreenWidth", "20");
+        screen.setAttribute("logicalScreenHeight", "20");
+        stream.setFromTree(streamFormat, streamRoot);
+        var metadata = gifWriter.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(frame), null);
+        var root = (IIOMetadataNode) metadata.getAsTree(GIF_FORMAT);
+        var descriptor = (IIOMetadataNode) root.getElementsByTagName("ImageDescriptor").item(0);
+        descriptor.setAttribute("imageLeftPosition", "15");
+        descriptor.setAttribute("imageTopPosition", "12");
+        metadata.setFromTree(GIF_FORMAT, root);
+        gifWriter.dispose();
+        var writer = webpWriter();
+        var bytes = new ByteArrayOutputStream();
+        try (var output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            writer.prepareWriteSequence(stream);
+            writer.writeToSequence(new IIOImage(frame, null, metadata), lossless(writer));
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+        try (var reader = Images.openAnimation(MediaSource.of(bytes.toByteArray()))) {
+            var shown = BufferedImages.toBufferedImage(reader.read().picture());
+            assertEquals(25, shown.getWidth());
+            assertEquals(22, shown.getHeight());
+            assertEquals(0xFFFF0000, shown.getRGB(24, 21));
+            assertEquals(0, shown.getRGB(0, 0) >>> 24);
+        }
+    }
+
+    @Test
     @DisplayName("a GIF logical screen too large to composite on is refused with an IIOException")
     void hugeGifScreen() throws IOException {
         var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();

@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.desktop.imageio;
 
+import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationWriter;
@@ -77,8 +78,9 @@ import java.util.Optional;
  * MediaSink)} under the options and metadata of the first frame. A frame with the JDK GIF reader's metadata is
  * drawn at the position its image descriptor gives, over the frames before it as their disposal methods leave
  * them, on a transparent canvas the size of the logical screen of the GIF stream metadata passed to
- * {@link #prepareWriteSequence(IIOMetadata)}, or else reaching from the top left corner to the far corner of the
- * first frame. Any other first frame fixes the canvas size, and every later one must have it. A frame is shown for
+ * {@link #prepareWriteSequence(IIOMetadata)}, grown to reach the far corner of the first frame, and within the
+ * size and pixel count of {@link MediaLimits#DEFAULT}. Any other first frame fixes the canvas size, and every
+ * later one must have it. A frame is shown for
  * the delay its image metadata carries: the
  * {@code delayMillis} of a {@link SmaltImageMetadata}, or the {@code delayTime} of the JDK GIF reader's
  * metadata; an image without either is shown for {@value #DEFAULT_DELAY_MILLIS} milliseconds. The animation
@@ -113,10 +115,6 @@ public final class SmaltImageWriter extends ImageWriter {
      */
     private static final String GIF_IMAGE_FORMAT = "javax_imageio_gif_image_1.0";
 
-    /**
-     * The most pixels of the canvas GIF frames are composited on: an RGBA picture of it fits one array.
-     */
-    private static final long MAX_CANVAS_PIXELS = (Integer.MAX_VALUE - 8) / 4;
 
     /**
      * The native stream metadata format of the JDK GIF reader and writer.
@@ -981,8 +979,8 @@ public final class SmaltImageWriter extends ImageWriter {
      * @param frame the image's pixels
      * @param metadata the image metadata, or {@code null}
      * @return the frame
-     * @throws IIOException if the canvas, the logical screen grown to hold the first frame, is too large for one
-     * array
+     * @throws IIOException if the canvas, the logical screen grown to hold the first frame, exceeds the size or the
+     * pixel count of {@link MediaLimits#DEFAULT}
      */
     private RgbaPicture composite(RgbaPicture frame, IIOMetadata metadata) throws IIOException {
         var descriptor = gifNode(metadata, "ImageDescriptor");
@@ -995,8 +993,11 @@ public final class SmaltImageWriter extends ImageWriter {
             // the logical screen is file data: it grows to hold the first frame, and is refused when too large
             var width = Math.max(sequenceScreen[0], left + frame.width());
             var height = Math.max(sequenceScreen[1], top + frame.height());
-            if ((long) width * height > MAX_CANVAS_PIXELS) {
-                throw new IIOException("the GIF logical screen of " + width + "x" + height + " is too large");
+            var limits = MediaLimits.DEFAULT;
+            if (width > limits.maxDimension() || height > limits.maxDimension()
+                    || (long) width * height > limits.maxPixels()) {
+                throw new IIOException("the GIF logical screen of " + width + "x" + height
+                        + " exceeds the default limits");
             }
             gifCanvas = new GifCanvas(width, height);
         }

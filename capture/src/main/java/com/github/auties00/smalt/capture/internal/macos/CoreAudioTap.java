@@ -828,7 +828,8 @@ final class CoreAudioTap implements DeviceEngine {
                 }
             }
         }
-        if (processesChanged) {
+        // the HAL holds tap calls until the permission is answered: the list is followed once it is
+        if (processesChanged && (called || granted)) {
             processesChanged = false;
             followProcesses();
         }
