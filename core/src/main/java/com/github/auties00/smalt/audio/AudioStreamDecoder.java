@@ -211,7 +211,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private AudioBuffer narrowed;
 
     /**
-     * Scratch planes holding converted float samples quantized or widened for {@link #exact}.
+     * Scratch planes holding converted float samples quantized or widened for {@link #queued}.
      */
     private Object[] quantized;
 

@@ -517,7 +517,8 @@ public final class PackagingOptions {
      * that version when it is longer, which then stays: RFC 8216 clause 4.3.3.1 forbids changing the target
      * duration of a playlist. Segments end at the first key frame after {@link #segmentMicros()}, so a segment runs
      * longer than the segment duration by less than the interval between key frames, and every segment fits the
-     * derived target while key frames are no further apart than any before the first version; an application that
+     * derived target while key frames are no further apart than any before the first version (a low-latency playlist,
+     * written first before a second key frame, takes the segment duration alone); an application that
      * knows the spacing of its key frames bounds the target with {@link Builder#targetDuration(int)}. Either way,
      * packaging fails with {@link com.github.auties00.smalt.exception.MediaException.Unsupported} when a segment
      * rounded to whole seconds would

@@ -390,7 +390,7 @@ public final class MatroskaTags {
 
     /**
      * Returns the {@code SimpleTag} elements of {@code Tag} elements that hold a {@code TagBinary}, themselves or in
-     * a nested tag, which {@link #decodeSimpleTags(byte[], Ebml.Element, MediaLimits)} leaves out, so that a
+     * a nested tag, which {@link #decodeSimpleTags(byte[], Ebml.Element, Map, MediaLimits)} leaves out, so that a
      * rewrite of the tags keeps them.
      *
      * @param tags the complete {@code Tag} elements
