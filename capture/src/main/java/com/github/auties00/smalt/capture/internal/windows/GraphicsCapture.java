@@ -246,7 +246,7 @@ final class GraphicsCapture {
          *
          * @param string the {@code HSTRING}, valid during the call
          * @return the {@code HRESULT}
-         * @throws Throwable what the downcall's {@code invokeExact} declares
+         * @throws Throwable if the downcall fails, which {@code invokeExact} declares as any throwable
          */
         int call(MemorySegment string) throws Throwable;
     }
