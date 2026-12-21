@@ -61,8 +61,8 @@ import java.util.function.Consumer;
  *
  * @implNote This implementation calls restricted methods of the Foreign Function and Memory API,
  * so the JVM warns once unless the module is granted native access
- * ({@code --enable-native-access=com.github.auties00.smalt}), and throws
- * {@link IllegalCallerException} when native access is denied.
+ * ({@code --enable-native-access=com.github.auties00.smalt.capture}); a JVM that denies it gets another backend
+ * ({@link com.github.auties00.smalt.capture.internal.NativeAccess}).
  */
 public final class LinuxCaptureBackend implements CaptureBackend {
     /**

@@ -5,7 +5,9 @@
  * Wayland screen cast portal with PipeWire, ALSA and the PulseAudio protocol on Linux.
  *
  * <p>This is the only Smalt module that calls native code, so it is the only one that needs
- * {@code --enable-native-access=com.github.auties00.smalt.capture}. The other launch requirements
+ * {@code --enable-native-access=com.github.auties00.smalt.capture}; under {@code --illegal-native-access=deny}
+ * without it, every device listing and opening throws
+ * {@link com.github.auties00.smalt.capture.exception.CaptureException.Unsupported}. The other launch requirements
  * and the threading model are those of the core module ({@code com.github.auties00.smalt}).
  */
 module com.github.auties00.smalt.capture {

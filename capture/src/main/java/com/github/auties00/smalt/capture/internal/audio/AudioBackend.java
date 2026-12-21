@@ -7,6 +7,7 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
 import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.NativeAccess;
 import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.capture.internal.linux.AlsaAudioBackend;
 import com.github.auties00.smalt.capture.internal.macos.CoreAudioBackend;
@@ -197,7 +198,8 @@ public interface AudioBackend {
     /**
      * Returns the backend of the running operating system, created on first use.
      *
-     * @return the backend; one that finds no device and opens none on an unsupported platform
+     * @return the backend; one that finds no device and opens none on an unsupported platform, and one that throws
+     * {@link CaptureException.Unsupported} from every call when the JVM denies native access
      */
     static AudioBackend current() {
         return Holder.INSTANCE;
@@ -220,9 +222,9 @@ public interface AudioBackend {
      */
     final class Holder {
         private static final AudioBackend INSTANCE = switch (Platform.current()) {
-            case WINDOWS -> new WasapiAudioBackend();
-            case MACOS -> new CoreAudioBackend();
-            case LINUX -> new AlsaAudioBackend();
+            case WINDOWS -> NativeAccess.denied() ? new DeniedAudioBackend() : new WasapiAudioBackend();
+            case MACOS -> NativeAccess.denied() ? new DeniedAudioBackend() : new CoreAudioBackend();
+            case LINUX -> NativeAccess.denied() ? new DeniedAudioBackend() : new AlsaAudioBackend();
             case UNSUPPORTED -> new UnsupportedAudioBackend(Platform.osName());
         };
 

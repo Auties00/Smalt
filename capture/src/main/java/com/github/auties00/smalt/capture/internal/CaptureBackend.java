@@ -255,7 +255,8 @@ public interface CaptureBackend {
     /**
      * Returns the backend of the running operating system, created on first use.
      *
-     * @return the backend; one that finds no device and opens none on an unsupported platform
+     * @return the backend; one that finds no device and opens none on an unsupported platform, and one that throws
+     * {@link CaptureException.Unsupported} from every listing and opening when the JVM denies native access
      */
     static CaptureBackend current() {
         return Holder.INSTANCE;
@@ -266,9 +267,9 @@ public interface CaptureBackend {
      */
     final class Holder {
         private static final CaptureBackend INSTANCE = switch (Platform.current()) {
-            case WINDOWS -> new WindowsCaptureBackend();
-            case MACOS -> new MacCaptureBackend();
-            case LINUX -> new LinuxCaptureBackend();
+            case WINDOWS -> NativeAccess.denied() ? new DeniedCaptureBackend() : new WindowsCaptureBackend();
+            case MACOS -> NativeAccess.denied() ? new DeniedCaptureBackend() : new MacCaptureBackend();
+            case LINUX -> NativeAccess.denied() ? new DeniedCaptureBackend() : new LinuxCaptureBackend();
             case UNSUPPORTED -> new UnsupportedCaptureBackend(Platform.osName());
         };
 

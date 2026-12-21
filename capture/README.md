@@ -33,7 +33,7 @@ Launch with `--enable-native-access=com.github.auties00.smalt.capture` on the mo
 The module reaches the OS through Java's Foreign Function & Memory API (`java.lang.foreign`).
 
 - Without the flag, the JVM prints a warning once and capture still works.
-- With `--illegal-native-access=deny`, Windows reports no devices; device calls throw `IllegalCallerException` on macOS and Linux.
+- With `--illegal-native-access=deny` and no grant, every device call throws `CaptureException.Unsupported` naming the flag.
 
 ### Before you run
 
