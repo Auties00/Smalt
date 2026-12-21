@@ -53,6 +53,11 @@ final class Manifests {
     private static final String SCTE35_XML_BINARY = "urn:scte:scte35:2014:xml+bin";
 
     /**
+     * The namespace of the ANSI/SCTE 214-1 extensions of the DASH manifest.
+     */
+    private static final String SCTE214 = "urn:scte:dash:scte214-extensions";
+
+    /**
      * The profile of a low-latency DASH manifest (DASH-IF IOP, low-latency modes).
      */
     private static final String LOW_LATENCY_PROFILE = "http://www.dashif.org/guidelines/low-latency-live-v5";
@@ -1053,6 +1058,12 @@ final class Manifests {
         if (scheme != null) {
             text.append(" xmlns:cenc=\"urn:mpeg:cenc:2013\"");
         }
+        for (var output : streams) {
+            if (supplemental(output.stream) != null) {
+                text.append(" xmlns:scte214=\"").append(SCTE214).append('"');
+                break;
+            }
+        }
         text.append(" profiles=\"").append(profiles).append('"');
         String publish = null;
         if (dynamic) {
@@ -1530,6 +1541,18 @@ final class Manifests {
     }
 
     /**
+     * Returns the Dolby Vision layer a stream's video supplements its base layer with, in the form of
+     * {@link CodecStrings#supplemental}.
+     *
+     * @param stream the stream
+     * @return the codec string and brand, or {@code null} when the stream has no such layer
+     */
+    private static String supplemental(SegmentedStream stream) {
+        var video = stream.video();
+        return video == null ? null : CodecStrings.supplemental(video);
+    }
+
+    /**
      * Writes one {@code Representation}.
      *
      * @param text the manifest being written
@@ -1545,6 +1568,17 @@ final class Manifests {
         text.append("      <Representation id=\"").append(escape(stream.name)).append("\" bandwidth=\"")
                 .append(Math.max(1, stream.peakBandwidth())).append("\" codecs=\"").append(escape(stream.codecString()))
                 .append('"');
+        var supplemental = supplemental(stream);
+        if (supplemental != null) {
+            // ANSI/SCTE 214-1 names the codec string and the compatibility brand of the base layer apart
+            var slash = supplemental.indexOf('/');
+            text.append(" scte214:supplementalCodecs=\"")
+                    .append(escape(slash < 0 ? supplemental : supplemental.substring(0, slash))).append('"');
+            if (slash >= 0) {
+                text.append(" scte214:supplementalProfiles=\"").append(escape(supplemental.substring(slash + 1)))
+                        .append('"');
+            }
+        }
         if (track instanceof VideoTrack video) {
             if (video.width() > 0 && video.height() > 0) {
                 text.append(" width=\"").append(video.width()).append("\" height=\"").append(video.height()).append('"');

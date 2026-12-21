@@ -268,6 +268,28 @@ class PackagerDolbyVisionTest {
         }
 
         @Test
+        @DisplayName("name the Dolby Vision layer of a DASH representation in the SCTE 214 supplemental codecs")
+        void dash() throws IOException, MediaException, InterruptedException {
+            var input = sample("mp4/dolby-vision-p84.mp4");
+            var directory = Presentations.directory("dolby-vision-p84-dash");
+            var video = Presentations.source(input, TrackKind.VIDEO);
+            var rendition = Rendition.builder(List.of(video.track())).name("dv").build();
+            var options = PackagingOptions.dash();
+            try (var writer = Packager.open(List.of(rendition), PackageOutput.directory(directory), options)) {
+                for (var packet : video.packets()) {
+                    writer.writePacket("dv", packet);
+                }
+                writer.finish();
+            }
+            var file = directory.resolve("manifest.mpd");
+            Validators.assertValidDash(file);
+            var manifest = Presentations.text(file);
+            assertTrue(manifest.contains(" xmlns:scte214=\"urn:scte:dash:scte214-extensions\""), manifest);
+            assertTrue(manifest.contains(" codecs=\"" + base(input) + "\" scte214:supplementalCodecs=\"dvh1.08.01\""
+                    + " scte214:supplementalProfiles=\"db4h\""), manifest);
+        }
+
+        @Test
         @DisplayName("are rejected by the validator when SUPPLEMENTAL-CODECS is malformed or supplements nothing")
         void validator() throws IOException, MediaException, InterruptedException {
             var directory = Presentations.directory("dolby-vision-invalid");
