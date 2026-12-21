@@ -153,7 +153,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 - **Encode thumbnails and layers:** `thumbnails(sizes...)` adds `thmb` items; `layers(2..3)` codes the color image as AV1 spatial layers with an `a1lx` property.
 - **Low-overhead format:** `lowOverhead(true)` writes a `mif3` file with a `mini` box when the image fits it, a regular file otherwise.
 - **Encode large images:** split into a grid automatically above 8192 samples per side.
-- **Sequences:** `openAnimation` reads, `openAnimationWriter` writes; lossy color of 8, 10 or 12 bits, in any chroma format, uses inter frames.
+- **Sequences:** `openAnimation` reads, `openAnimationWriter` writes; lossy color of 8, 10 or 12 bits, in 4:2:0, 4:2:2, 4:4:4 or monochrome and outside the YCgCo-R matrices, uses inter frames.
 - **Gain maps:** written as a hidden item plus a `tmap` item; decoding renders libavif's gain-map files within one code value of libavif 1.3.0.
 
 </details>

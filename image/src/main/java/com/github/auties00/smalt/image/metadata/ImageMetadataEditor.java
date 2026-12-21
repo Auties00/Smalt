@@ -106,7 +106,7 @@ public final class ImageMetadataEditor {
     /**
      * Writes a copy of an image with its metadata changed.
      *
-     * <p>Only the metadata is held in memory; the pixel data is copied
+     * <p>Only the metadata is held in memory (the whole file for JPEG XL); the pixel data is copied
      * through a fixed buffer.
      *
      * @param source the image, read from offset zero; not closed

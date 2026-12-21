@@ -6,9 +6,9 @@ import java.util.Optional;
 
 /**
  * Describes how a decoded picture of omnidirectional (360-degree) video maps onto a sphere, as the omnidirectional
- * SEI messages of Rec. ITU-T H.274 clause 8.15 signal it: the projection of the sphere onto a projected picture, the
- * rotation of the sphere, the region-wise packing of the projected picture into the decoded one, and the viewports
- * recommended for display.
+ * SEI messages of Rec. ITU-T H.274 clause 8.15 and the cubemap projection message of H.264 and H.265 signal it: the
+ * projection of the sphere onto a projected picture, the rotation of the sphere, the region-wise packing of the
+ * projected picture into the decoded one, and the viewports recommended for display.
  *
  * <p>Each part comes from its own message and is absent when no message of its type applies to the picture. Angles
  * are in degrees (H.274 stores them in units of 2<sup>-16</sup> degrees); azimuth increases eastward and elevation

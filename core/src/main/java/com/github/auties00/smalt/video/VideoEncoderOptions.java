@@ -311,7 +311,7 @@ public final class VideoEncoderOptions {
      * {@code main}, {@code high}, {@code high10}, {@code high422} and {@code high444}, for HEVC libx265's
      * {@code main}, {@code main10}, {@code main12}, {@code main422-10}, {@code main422-12}, {@code main444-8},
      * {@code main444-10} and {@code main444-12}, and {@code monochrome}, {@code monochrome10} and
-     * {@code monochrome12}. A profile fixes what it codes: the encoder rejects with an
+     * {@code monochrome12}, which libx265 does not name. A profile fixes what it codes: the encoder rejects with an
      * {@link IllegalArgumentException} a {@linkplain #chromaFormat() chroma format} or bit depth the profile
      * cannot code. The profiles of VP9 and AV1 follow from the chroma format and the bit depth instead.
      * {@link VideoEncoders} rejects a name the codec does not know

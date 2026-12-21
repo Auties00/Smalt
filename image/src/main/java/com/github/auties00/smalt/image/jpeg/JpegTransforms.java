@@ -67,7 +67,9 @@ import java.util.Objects;
  *
  * <p>Under {@link JpegTransformOptions#jpegtran()} the output is byte-identical to libjpeg-turbo's
  * {@code jpegtran} given the same transformation, image by image: the primary image is its output with the
- * index fields above rewritten, and each secondary image its output for that image alone. Components that
+ * index fields above rewritten, and each secondary image its output for that image alone. When the secondary images
+ * are left out, the primary image also lacks their index segment and the XMP properties that describe them, which
+ * {@code jpegtran} copies. Components that
  * cannot share one interleaved scan (more than four, or an MCU of more than 10 blocks), which {@code jpegtran}
  * refuses to write, are written one scan per component where its scan script would interleave them.
  *

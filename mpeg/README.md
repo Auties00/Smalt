@@ -311,7 +311,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - CABAC slice data partitioning throws `MediaException.Unsupported`: data partitioning exists only in the Extended profile, which allows CAVLC only, so such a stream belongs to no profile.
 - Deeper than 8-bit output is rounded to 8 bit unless `highBitDepth` is set.
 - Film grain matches SMPTE RDD 5 exactly only for 8-bit 4:2:0. Film grain messages of the autoregressive model, with multiplicative blending, or with a colour description of their own that differs from the stream's are not rendered.
-- A stream that starts on a non-IDR picture decodes from the first I picture or recovery point; the recovery point's `recovery_frame_cnt` is not used, so the pictures of a gradual intra refresh are output before it completes, and only those that reference a missing picture are marked damaged.
+- A stream that starts on a non-IDR picture decodes from the first I picture or recovery point; the recovery point's `recovery_frame_cnt` is not read, and only pictures that reference a missing picture are marked damaged.
 - Encoder: lossless needs a 4:4:4 profile; separate planes and the identity matrix need 4:4:4.
 - Encoder: Extended streams use no slice data partitioning and no SP or SI slices; no stream uses FMO or ASO.
 - Encoder: no B-frames with Constrained Baseline, real-time mode, intra refresh or temporal layers.

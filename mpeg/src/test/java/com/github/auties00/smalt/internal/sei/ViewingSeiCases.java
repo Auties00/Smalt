@@ -33,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The checks the H.264 and HEVC decoders share for the Rec. ITU-T H.274 viewing SEI messages they carry (payload
- * types 148, 149, 150, 151, 153, 154, 155, 156 and 204): messages are written here with the syntax of H.264/H.265 Annex D
- * (which is that of H.274) and inserted into encoder streams with {@link SeiWriter#insert}. The expected values are
+ * types 148, 149, 150, 151, 153, 154, 155, 156 and 204): messages are written here with the syntax of H.264/H.265
+ * Annex D (which is that of H.274) and inserted into encoder streams with {@link SeiWriter#insert}. The expected values are
  * computed from the syntax values with the units of the semantics, independently of the decoder; the ambient viewing
  * environment is also checked against ffprobe, which reports it on the frames whose access unit carries one.
  */

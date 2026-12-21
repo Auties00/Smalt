@@ -190,8 +190,8 @@ final class TiffImages<X extends Exception, Y extends Exception> {
      * <p>A CMYK page is converted naively and reports an empty {@link DecodedImage#colorProfile()},
      * since its embedded CMYK profile does not describe those pixels; with
      * {@link ImageDecoderOptions#convertToSrgb()} set and an embedded CMYK profile, a CMYK page
-     * without alpha is converted to sRGB through that profile instead. L*a*b*, LogL and LogLuv
-     * pages are rendered for display (see {@link TiffDecoder}) and also report an empty color
+     * without alpha is converted to sRGB through that profile instead. L*a*b* pages are rendered
+     * for display (see {@link TiffDecoder}) and also report an empty color
      * profile. A separated page of another ink set ({@code InkSet} 2) is converted to sRGB through its
      * embedded ICC profile, which must have one channel per ink; the result reports the sRGB profile and
      * no embedded profile. Every other page reports the profile its ICC tag declares and, with

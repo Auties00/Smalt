@@ -18,7 +18,7 @@ import com.github.auties00.smalt.video.h264.internal.H264BitReader;
  * give these messages the same syntax and semantics, so {@link H274Sei} parses them, the cubemap projection message,
  * which H.274 does not define, included. Messages too short for their syntax or with values the semantics forbid are
  * skipped. When several projection messages apply to a picture, the equirectangular one is reported, else the
- * generalized cubemap one.
+ * generalized cubemap one, else the cubemap one.
  *
  * <p>The ambient viewing environment applies from its picture, in decoding order, to the end of the coded video
  * sequence; the other messages follow the cancel and persistence flags of their kind in output order. An instance
