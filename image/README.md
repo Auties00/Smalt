@@ -337,6 +337,5 @@ Open a block for the exact profiles and options of each codec.
 - C2PA manifest stores are read and written as stored: their signatures, certificates and hash bindings are not validated, and no manifest is signed. Changing any other metadata of a signed file breaks its hard binding, as it does with every C2PA tool.
 - JPEG XL edits cannot change the ICC profile; with JPEG reconstruction data, EXIF and XMP cannot be removed or grow past the length the original JPEG had (a shorter block, such as one without its location, is padded to that length).
 - BMP edits refuse OS/2 bitmap arrays and OS/2 Huffman or RLE24 files.
-- A WebP stream edit holds the whole file in memory.
 
 </details>
