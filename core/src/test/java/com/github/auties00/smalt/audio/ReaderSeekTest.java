@@ -157,6 +157,47 @@ class ReaderSeekTest {
         }
 
         @Test
+        @DisplayName("seeks near the target in Matroska whose millisecond timestamps still name the packet")
+        void roundedMatroska() throws IOException, MediaException, InterruptedException {
+            // 1024-sample packets at 44.1 kHz: the rounding to milliseconds, 44 samples, is far below half a packet
+            var rate = 44_100;
+            var track = AudioTrack.builder().id(1).codec(Codec.PCM_S16LE).timeBase(Rational.timeBaseOf(rate))
+                    .sampleRate(rate).layout(ChannelLayout.MONO).bitsPerSample(16).build();
+            var sink = MediaSink.memory();
+            var packets = 400;
+            try (var muxer = new MatroskaMuxer(sink)) {
+                muxer.addTrack(track);
+                for (var index = 0; index < packets; index++) {
+                    var data = ByteBuffer.allocate(1024 * 2).order(ByteOrder.LITTLE_ENDIAN);
+                    for (var i = 0; i < 1024; i++) {
+                        data.putShort((short) ((index * 1024 + i) % 30_000 - 15_000));
+                    }
+                    muxer.writePacket(new Packet(1, data.array(), index * 1024L, index * 1024L, 1024, true));
+                }
+                muxer.finish();
+            }
+            var bytes = sink.toByteArray();
+            try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
+                var read = (AudioTrack) demuxer.tracks().getFirst();
+                var timing = AudioStreamDecoder.measure(demuxer, read, AudioStreamDecoderOptions.defaults());
+                assertTrue(timing.isExact());
+                assertTrue(timing.seekMicros(8_000_000) > 7_000_000, "seeks near the target, not to the start");
+            }
+            float[] whole;
+            try (var reader = AudioReader.open(MediaSource.of(bytes))) {
+                whole = drainAll(reader);
+            }
+            for (var target : new long[]{1_000_000, 4_321_000, 8_000_000, 9_200_000}) {
+                try (var reader = AudioReader.open(MediaSource.of(bytes))) {
+                    reader.seek(target);
+                    var start = (int) Math.round(target * (double) rate / 1_000_000);
+                    assertArrayEquals(Arrays.copyOfRange(whole, start, whole.length), drainAll(reader),
+                            "seek to " + target);
+                }
+            }
+        }
+
+        @Test
         @DisplayName("rejects seeking a container that cannot seek")
         void unsupported() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.tone("aac", 440, 48_000, 1, 0.2, List.of("-c:a", "aac", "-f", "adts"));
@@ -196,6 +237,19 @@ class ReaderSeekTest {
                 reader.seek(312_500);
                 assertEquals(2500 / 32768f, reader.read().planes()[0][0]);
             }
+        }
+
+        private static float[] drainAll(AudioReader reader) throws IOException, MediaException, InterruptedException {
+            var count = 0;
+            var all = new float[0];
+            for (var block = reader.read(); block != null; block = reader.read()) {
+                if (count + block.frames() > all.length) {
+                    all = Arrays.copyOf(all, Math.max(2 * all.length, count + block.frames()));
+                }
+                System.arraycopy(block.planes()[0], 0, all, count, block.frames());
+                count += block.frames();
+            }
+            return Arrays.copyOf(all, count);
         }
 
         private static float[] drain(AudioReader reader) throws IOException, MediaException, InterruptedException {
