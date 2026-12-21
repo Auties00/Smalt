@@ -80,7 +80,7 @@ class ReaderStatesTest {
             named("RawAacPayloadDemuxer", CACHE, "buffer", "bufferLength", "bufferStart"),
             named("SelfDelimitedOpusDemuxer", SCRATCH, "header"),
             named("SubRipDemuxer", OPENED, "packets", "starts", "ends"),
-            named("TsDemuxer", OPENED, "mapsDiscovered", "versions"),
+            named("TsDemuxer", OPENED, "versions"),
             named("TsKeyFrames", OPENED, "keys"),
             named("TtmlDemuxer", OPENED, "packets", "starts", "ends"),
             named("WebVttDemuxer", OPENED, "packets", "starts", "ends"));

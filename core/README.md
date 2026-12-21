@@ -376,7 +376,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - MP4 subsegment index (`ssix`) and level assignment (`leva`) boxes are read but not written: the muxers have no
   way to assign samples to levels.
 - MPEG-TS drops scrambled packets: there is no descrambling.
-- A TS read once from a stream fails when a later program table (PMT) adds a stream.
+- A TS read once from a stream that does not fit its memory budget leaves out a stream that a later program table (PMT) adds.
 - The MPEG-TS demuxer reads the Blu-ray TrueHD stream type (`0x83`) as unidentified audio, one PES packet per packet.
 - An Ogg file read once from a stream seeks forward only.
 - Subtitle files hold one track each.

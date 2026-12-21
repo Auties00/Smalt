@@ -154,9 +154,8 @@ import java.util.Set;
  * map table near the end of the file and, while that map differs from the one in force, bisects
  * for the packet where the map changes; a track a later map adds is described from the packets
  * that follow that map. From any other source read once, only the tracks of the probe window are
- * exposed: later maps move them to their new PIDs, and a later map that adds a stream fails the
- * read with {@link MediaException.Unsupported}. Every track's identifier is the PID its stream had
- * when first found.
+ * exposed: later maps move them to their new PIDs, and the packets of a stream a later map adds are
+ * left out. Every track's identifier is the PID its stream had when first found.
  *
  * <p>A stream whose configuration changes after the start (a splice, concatenated recordings)
  * keeps its track, and the packet where the change takes effect carries the new configuration as
@@ -317,12 +316,6 @@ public final class TsDemuxer implements Demuxer {
      * The program map versions of each program found so far during the probe, by program number.
      */
     private final Map<Integer, List<MapVersion>> probeVersions = new LinkedHashMap<>();
-
-    /**
-     * Whether the program map versions of the whole file were looked for when opening, so that a map met later
-     * that adds a stream is one the sampling missed rather than one that could not be known.
-     */
-    private boolean mapsDiscovered;
 
     /**
      * The PIDs of every exposed stream in any program map version.
@@ -856,17 +849,8 @@ public final class TsDemuxer implements Demuxer {
                     return;
                 }
                 var known = knownVersion(programNumber, pmt);
+                // a stream that no known version maps has no parser, so the read leaves it out
                 var entries = known != null ? known.entries() : assign(current, pmt, new HashSet<>(usedIds()));
-                if (known == null && versions == null && !mapsDiscovered) {
-                    for (var entry : entries) {
-                        if (!parsers.containsKey(entry.trackId()) && parserFor(entry, limits, sampleAesKeys) != null) {
-                            throw new MediaException.Unsupported.Feature("mpeg-ts program map change",
-                                    "the program map adds"
-                                    + " a stream on PID " + entry.pid() + ", which a source read once without a known"
-                                    + " size cannot describe in advance");
-                        }
-                    }
-                }
                 if (versions != null) {
                     versions.version(new MapVersion(offset, pmtPid, pmt, entries));
                 }
@@ -1413,7 +1397,6 @@ public final class TsDemuxer implements Demuxer {
             if (size < 0 || !ForwardOnlySource.isCheapToReach(source, size)) {
                 return;
             }
-            mapsDiscovered = true;
             if (size <= from) {
                 return;
             }

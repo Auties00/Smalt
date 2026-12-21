@@ -23,13 +23,13 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers program map changes: two ffmpeg recordings concatenated, the second with its streams on other PIDs,
  * an extra stream and another table version, read with the change inside the probe window and after it (found by
- * the sampling and bisection the demuxer does at open), from a stream read once, and seeked into.
+ * the sampling and bisection the demuxer does at open), from a stream read once (which leaves the extra stream out),
+ * and seeked into.
  */
 @DisplayName("MPEG-TS program map changes")
 class TsProgramMapTest {
@@ -125,7 +125,7 @@ class TsProgramMapTest {
     }
 
     @Test
-    @DisplayName("refuses a change that adds a stream to a stream read once, after the packets before it")
+    @DisplayName("leaves out the stream a change adds to a stream read once, and reads the others to the end")
     void readOnce() throws Exception {
         var first = first(4, true);
         var second = second();
@@ -134,16 +134,7 @@ class TsProgramMapTest {
         try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, options);
              var demuxer = new TsDemuxer(source, TsDemuxerOptions.builder().probeBytes(PROBE).build())) {
             assertEquals(2, demuxer.tracks().size());
-            var read = new int[1];
-            var failure = assertThrows(MediaException.Unsupported.class, () -> {
-                while (demuxer.read() != null) {
-                    read[0]++;
-                }
-            });
-            assertTrue(failure.getMessage().contains("program map"), failure.getMessage());
-            var a = counts(first);
-            // the parsers still hold the last few units of the first recording when the change is refused
-            assertTrue(read[0] >= a.get(0) + a.get(1) - 6, "the first recording is read: " + read[0]);
+            assertConcatenated(ContainerProbe.demuxAll(demuxer), first, second, false);
         }
         // the probed tracks still move to their new PIDs when the change adds no stream
         var aacOnly = Fixtures.ffmpeg("ts", List.of("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=30:duration=1",
