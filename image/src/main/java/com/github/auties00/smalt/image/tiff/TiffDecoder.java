@@ -27,34 +27,17 @@ import java.util.Objects;
  *       ImageDecoderOptions)} reads every page), strips and tiles, and both planar
  *       configurations (interleaved and separate planes);</li>
  *   <li>compression: none, PackBits, LZW (with the pre-6.0 bit order), Deflate (codes 8 and
- *       32946), JPEG (compression 7, with {@code JPEGTables}; 8-bit and 12-bit samples), old-style
+ *       32946), JPEG (compression 7, with {@code JPEGTables}; 8-bit and 12-bit samples) and old-style
  *       JPEG (compression 6, 8-bit samples) when it points to a complete JPEG stream or stores its
- *       tables in the table tags, CCITT
- *       modified Huffman, T.4 (Group 3, one- and two-dimensional, with or without byte-aligned
- *       end-of-line codes) and T.6 (Group 4), ThunderScan, SGILog (LogL, and LogLuv in its
- *       32-bit and 24-bit forms), Zstandard (code 50000, and 34926, which decodes the same), LZMA
- *       (code 34925: XZ streams of LZMA2 data with the delta and branch-call-jump filters, or legacy
- *       .lzma data), PixarLog (code 32909; 8, 11 and 16-bit unsigned, 12-bit signed and 32-bit
- *       floating-point samples, libtiff's data formats), NeXT (code 32766; 2-bit gray), JBIG (code 34661:
- *       ITU-T T.82 bi-level image entities of any parameterization that does not continue another entity),
- *       LERC (code 34887: Lerc2 blobs of versions 1 to 6, bare or wrapped in Deflate or Zstandard as the
- *       {@code LercParameters} tag says, of 8-, 16- and 32-bit integer and 32- and 64-bit
- *       floating-point samples, and legacy Lerc1 blobs of 32-bit floating-point samples), and the
- *       compressions that store a complete image per strip or
- *       tile: WebP (code 50001; 8-bit RGB or RGBA), JPEG XL (codes 50002 and DNG's 52546;
- *       unsigned samples of up to 16 bits and 16- or 32-bit floating-point samples, as codestreams
- *       or containers) and JPEG 2000 (code 34712 and the Aperio codes 33003 and 33005; integer
- *       samples, as codestreams or JP2 files); {@code FillOrder} 2 (bit-reversed data);</li>
+ *       tables in the table tags; {@code FillOrder} 2 (bit-reversed data);</li>
  *   <li>the horizontal predictor on 8-, 16-, 32- and 64-bit samples (also of different sizes in
  *       one pixel, and on subsampled YCbCr data units) and the floating-point predictor on 16-, 24-,
- *       32- and 64-bit samples (JPEG, old-style JPEG, SGILog, LERC, NeXT and JBIG pages ignore the
- *       {@code Predictor} tag);</li>
+ *       32- and 64-bit samples (JPEG and old-style JPEG pages ignore the {@code Predictor} tag);</li>
  *   <li>bilevel and gray (white-is-zero or black-is-zero), palette, RGB, CMYK (separated with
  *       the CMYK ink set), separations of other ink sets through their embedded ICC profile, YCbCr
  *       of 1 to 16 bits per sample (any of the 1, 2 and 4 subsampling factors, interleaved or in
  *       separate planes) and CIE, ICC and ITU L*a*b* images of any integer depth or floating point,
- *       with an associated or unassociated alpha sample, LogL and LogLuv images, and transparency
- *       masks;</li>
+ *       with an associated or unassociated alpha sample, and transparency masks;</li>
  *   <li>unsigned and signed integer samples of 1 to 32 bits, 16-, 24-, 32- and 64-bit
  *       floating-point samples, complex integer and complex floating-point samples, and
  *       {@code BitsPerSample} values that differ between the samples of a pixel.</li>
@@ -101,32 +84,8 @@ import java.util.Objects;
  * by {@code InkNames} and counted by {@code NumberOfInks}) is converted to sRGB through its embedded
  * ICC profile, which must have one channel per ink (an {@code nCLR} profile), at the depth of its
  * samples; the result reports the sRGB profile. A transparency mask applies to the page it masks as
- * {@link TiffPages#read(int)} describes. The images of WebP, JPEG XL and JPEG 2000
- * strips and tiles supply the stored samples: sample {@code i} of each pixel takes channel
- * {@code i} of the image (for JPEG XL the color channels, then the extra channels in order), JPEG XL
- * integer samples scale its nominal range from 0 to 1 onto the sample range, JPEG 2000 samples are
- * taken as stored, and a subsampled JPEG 2000 channel gives each pixel its nearest sample to the
- * upper left. A YCbCr page of these compressions decodes to RGB: WebP and JPEG XL images are RGB,
- * and JPEG 2000 Y, Cb and Cr channels (also those of Aperio code 33003, whose pages are tagged RGB)
- * are converted with the {@code YCbCrCoefficients} and {@code ReferenceBlackWhite} tags as above,
- * which default to full-range BT.601; the channels of Aperio code 33005 are RGB whatever the page's
- * photometric interpretation. A coded image wider or taller than its strip or tile is
- * cropped, one that is smaller leaves the samples it does not cover zero, and one with more pixels
- * than a full strip or tile exceeds the limits. A LERC strip or tile is one blob of its width and
- * height and of the samples' data type, holding one value per sample, or, for interleaved 8-bit
- * samples whose last extra sample is unassociated alpha, one value fewer with the alpha 255 inside the
- * blob's mask and 0 outside; interleaved floating-point samples may also be one band per sample.
- * Floating-point samples outside the mask are NaN, integer ones 0, and the values are the samples as
- * the file's little-endian byte order would store them, whatever its actual byte order, as libtiff
- * writes them. PixarLog codes become 8-bit, 16-bit or floating-point samples through PixarLog's linear
- * and logarithmic code tables (1.0, the code 1250, is 255, 65535 or 1.0); 11-bit samples are the codes
- * themselves, and 12-bit samples Pixar's linear values with 2048 for 1.0 (truncated, at most 3071), which
- * decode to floating point divided by 2048, as libtiff reads both. A JBIG strip or tile is
- * least significant bit first unless {@code FillOrder} is 2, as libtiff stores it, and its lowest
- * bit-plane at full resolution gives the samples. LogL and LogLuv are rendered for
- * display, to 8 bits with a square-root transfer (luminance 1 is white) through the ITU-R BT.709
- * primaries. The
- * color profile of CMYK, L*a*b*, LogL and LogLuv pages is reported empty, since an embedded
+ * {@link TiffPages#read(int)} describes. The
+ * color profile of CMYK and L*a*b* pages is reported empty, since an embedded
  * profile does not describe the converted pixels; with
  * {@link ImageDecoderOptions#convertToSrgb()} set, a CMYK page with an embedded CMYK profile is
  * converted through it instead, and other pages with a profile are converted as
@@ -164,35 +123,22 @@ import java.util.Objects;
  * and copies of those directories.
  *
  * <p>Unsupported, and rejected with {@link MediaException.Unsupported} naming the feature:
- * CFA and linear raw photometric interpretations, ink sets other than CMYK without an embedded ICC
- * profile of one channel per ink (except to a channel picture), interleaved subsampled YCbCr with extra
- * samples (TIFF 6.0 defines data units of Y, Cb and Cr only), YCbCr samples that are wider than 16
- * bits, floating point or of different sizes, samples of different sizes, complex samples and
- * L*a*b* samples other than 8- and 16-bit integers in strips or tiles compressed other than with
- * PackBits, LZW, Deflate, Zstandard or LZMA, the floating-point predictor on samples of different sizes, JPEG-coded
- * samples other than 8 and 12 bits (old-style JPEG: other than 8 bits), complex L*a*b* samples,
- * LogL and LogLuv images with extra samples or separate planes or
- * without SGILog compression, WebP pages other than interleaved 8-bit RGB or RGBA, JPEG XL pages of
- * signed or wider samples, floating-point JPEG 2000 pages, JPEG 2000 YCbCr pages other than
- * interleaved 8-bit, PixarLog samples other than 8, 11 and 16-bit unsigned, 12-bit signed and 32-bit
- * floating point,
- * LERC samples of other types, and the LERC codes 34888 and 34889, which Esri reserves without a
- * definition.
+ * compressions other than those listed above, photometric interpretations other than those listed above (CFA
+ * and linear raw among them), ink sets other than CMYK without an embedded ICC profile of one channel per ink
+ * (except to a channel picture), interleaved subsampled YCbCr with extra samples (TIFF 6.0 defines data units
+ * of Y, Cb and Cr only), YCbCr samples that are wider than 16 bits, floating point or of different sizes,
+ * samples of different sizes, complex samples and L*a*b* samples other than 8- and 16-bit integers in strips
+ * or tiles compressed with JPEG or old-style JPEG, the floating-point predictor on samples of different sizes,
+ * JPEG-coded samples other than 8 and 12 bits (old-style JPEG: other than 8 bits), and complex L*a*b*
+ * samples.
  *
  * <p>Damaged files decode as far as they can: a strip or tile that is missing leaves transparent
  * pixels (and the picture then reports alpha), data that ends early leaves zero samples where it
- * stops (a Zstandard compressed block or a JBIG stripe that is cut short decodes to nothing), damaged
- * fax data ends its strip, and a directory chain that loops or points past the end of the file
- * ends at the last readable page. Invalid LZW, Deflate, Zstandard, LZMA, PixarLog, LERC, JBIG, WebP,
- * JPEG XL or JPEG 2000 data, a LERC blob or JBIG image that does not fit its strip or tile, a coded
- * image with fewer channels than the page has samples, and invalid structures are
+ * stops, and a directory chain that loops or points past the end of the file ends at the last
+ * readable page. Invalid LZW, Deflate or JPEG data and invalid structures are
  * {@link MediaException.Malformed}. Decoded pixels, premultiplied, match those of libtiff 4.7's
  * {@code tiff2rgba} tool, up to one step of rounding for 16-bit samples, palettes and CMYK (which
- * {@code tiff2rgba} truncates); WebP pages with {@code FillOrder} 2 are bit-reversed before decoding,
- * as for every other compression, which {@code tiff2rgba} does not do; the rows of PixarLog pages of
- * one sample per pixel or in separate planes accumulate every difference, as libtiff codes them,
- * where {@code tiff2rgba} leaves the first sample of each row out; and PixarLog tiles hold rows as
- * wide as the tile, where libtiff reads rows as wide as the image.
+ * {@code tiff2rgba} truncates).
  *
  * <p>The size hint of {@link ImageDecoderOptions} is honored with a page's reduced-resolution
  * levels when it has any, as {@link TiffPages#read(int)} describes. Strips and tiles decode in

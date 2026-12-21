@@ -182,8 +182,7 @@ public final class ImageMetadataEdit {
      * {@return what happens to the comments, with the replacing comments, in order and unmodifiable, when
      * they are replaced; {@link Change.Keep} by default}
      *
-     * <p>TIFF files store the comments as one {@code ImageDescription} entry, joined by line feeds;
-     * JPEG 2000 files as text comment marker segments, which hold ISO 8859-15 text only.
+     * <p>TIFF files store the comments as one {@code ImageDescription} entry, joined by line feeds.
      */
     public Change<List<String>> comments() {
         return comments;
@@ -208,9 +207,9 @@ public final class ImageMetadataEdit {
      * segments of 64000 bytes of the superbox each in JPEG, as the C2PA reference implementation
      * splits them, a {@code caBX} chunk right after {@code IHDR} in PNG, a {@code C2PA} chunk ending
      * the RIFF payload of WebP, a {@code C2PA_GIF} application extension before the other blocks of
-     * GIF, a top-level {@code jumb} box after {@code ftyp} in JPEG XL and after the JP2 header box in
-     * JPEG 2000, a C2PA {@code uuid} box after {@code ftyp} in HEIC and AVIF, and an IFD of its own
-     * ending the directory chain of TIFF and DNG; an existing store is replaced in place.
+     * GIF, a top-level {@code jumb} box after {@code ftyp} in JPEG XL, a C2PA {@code uuid} box after
+     * {@code ftyp} in HEIC and AVIF, and an IFD of its own ending the directory chain of TIFF; an
+     * existing store is replaced in place.
      *
      * @apiNote The hard binding of a manifest hashes the bytes of the asset around the store, so a
      * store stays valid only while those bytes do not change: embed the store a signer made for this
@@ -250,7 +249,7 @@ public final class ImageMetadataEdit {
      * than JFIF, Adobe and MPF, PNG {@code tIME}, and the TIFF Photoshop image resources and the
      * IFD0 entries of types {@link com.github.auties00.smalt.image.exif.ExifValue ExifValue} does not
      * represent (the Photoshop entries of the other TIFF pages too), JPEG {@code APP11} and the
-     * JPEG XL and JPEG 2000 boxes that hold JUMBF superboxes other than the C2PA manifest store,
+     * JPEG XL boxes that hold JUMBF superboxes other than the C2PA manifest store,
      * which {@link #c2pa()} governs; {@code false} by default}
      */
     public boolean removesOtherMetadata() {

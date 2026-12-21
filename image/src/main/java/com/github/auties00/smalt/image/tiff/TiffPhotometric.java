@@ -63,22 +63,22 @@ public enum TiffPhotometric {
     ITULAB(10),
 
     /**
-     * Color filter array, as in DNG (code 32803).
+     * Color filter array (code 32803), which the decoder refuses.
      */
     CFA(32803),
 
     /**
-     * SGI LogL (code 32844).
+     * SGI LogL (code 32844), which the decoder refuses.
      */
     LOG_L(32844),
 
     /**
-     * SGI LogLuv (code 32845).
+     * SGI LogLuv (code 32845), which the decoder refuses.
      */
     LOG_LUV(32845),
 
     /**
-     * Linear raw, as in DNG (code 34892).
+     * Linear raw (code 34892), which the decoder refuses.
      */
     LINEAR_RAW(34892),
 

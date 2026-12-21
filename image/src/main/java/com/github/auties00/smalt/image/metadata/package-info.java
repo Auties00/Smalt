@@ -1,6 +1,6 @@
 /**
  * Image metadata: EXIF, XMP, IPTC, ICC profiles, comments, text and C2PA Content Credentials read from every image
- * format and edited in JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF, JPEG XL, JPEG 2000 and the other formats
+ * format and edited in JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF, JPEG XL and the other formats
  * {@link ImageMetadataEditor} lists without re-encoding them ({@link ImageMetadata}, {@link ImageMetadataEditor}),
  * and the JUMBF superboxes and C2PA manifest stores they hold ({@link JumbfBox}, {@link C2paManifestStore},
  * {@link C2paManifest}).

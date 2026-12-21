@@ -35,18 +35,13 @@ import java.util.Objects;
  * text in PNG); GIF accepts XMP, ICC and comment changes; HEIC and AVIF accept EXIF, XMP and ICC
  * changes, still images and image sequences alike: the EXIF and XMP items and the primary item's
  * ICC property are rewritten while the coded image items and the tracks stay where they are or
- * move with their offsets corrected; TIFF, BigTIFF, DNG and the camera raw files with a TIFF
- * signature accept EXIF, XMP, IPTC, ICC, comment ({@code ImageDescription}) and text (the IFD0
- * ASCII entries {@link ImageMetadata#text()} lists) changes; JPEG XL accepts EXIF and XMP changes,
- * a bare codestream being wrapped in a container to hold them; JPEG 2000 (JP2 and JPX) files accept
- * EXIF, XMP, IPTC, ICC and comment changes, the codestream copied byte for byte but for the comment
- * marker segments of its main header; raw JPEG 2000 codestreams accept comment changes; BMP accepts
- * ICC changes, a new profile giving the file a V5 header; Photoshop documents (PSD and PSB) accept
- * EXIF, XMP, IPTC and ICC changes, their image resources rewritten and the layers and image data
- * copied byte for byte. JPEG, PNG, WebP, GIF, HEIC, AVIF, TIFF, DNG, JPEG XL and JP2 files also
- * accept C2PA manifest store changes ({@link ImageMetadataEdit#c2pa()}). The other camera raw files
- * and the metadata of JPEG XR, OpenEXR, TGA, Radiance and Netpbm files are read only. An edit a
- * format cannot store raises {@link MediaException.Unsupported}.
+ * move with their offsets corrected; TIFF and BigTIFF accept EXIF, XMP, IPTC, ICC, comment
+ * ({@code ImageDescription}) and text (the IFD0 ASCII entries {@link ImageMetadata#text()} lists)
+ * changes; JPEG XL accepts EXIF and XMP changes, a bare codestream being wrapped in a container to
+ * hold them; BMP accepts ICC changes, a new profile giving the file a V5 header. JPEG, PNG, WebP,
+ * GIF, HEIC, AVIF, TIFF and JPEG XL files also accept C2PA manifest store changes
+ * ({@link ImageMetadataEdit#c2pa()}). An edit a format cannot store raises
+ * {@link MediaException.Unsupported}.
  *
  * <p>A TIFF edit rebuilds the first directory (IFD0) and, when the EXIF block changes, its Exif,
  * GPS and interoperability directories. The directories of the other pages are rebuilt in place
@@ -58,7 +53,7 @@ import java.util.Objects;
  * goes to IFD0 only. The strips and tiles, the directories of the other pages and every value an
  * entry still references stay at their offsets, unchanged values included. The entries that lay
  * out or describe the coded image (its size, samples, compression, strips or tiles, colors,
- * GeoTIFF and DNG tags) are not part of the EXIF block and are always kept; {@code XResolution},
+ * GeoTIFF tags) are not part of the EXIF block and are always kept; {@code XResolution},
  * {@code YResolution} and {@code ResolutionUnit}, which TIFF requires, are part of it but keep
  * their values unless the edit sets them. IPTC data stored in the
  * Photoshop image resources (tag 34377) is changed there too. The old directories and the values

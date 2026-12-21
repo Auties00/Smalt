@@ -45,42 +45,16 @@ import java.util.Optional;
  *       and the ASCII entries {@code DocumentName}, {@code Make}, {@code Model}, {@code PageName},
  *       {@code Software}, {@code DateTime}, {@code Artist}, {@code HostComputer} and
  *       {@code Copyright} are the text, keyed by those names;</li>
- *   <li>DNG and the TIFF-structured camera raw files (Canon CR2, Nikon NEF and NRW, Sony ARW, SR2
- *       and SRF, Pentax PEF, Samsung SRW, Olympus ORF, Panasonic RW2): their first directory, as
- *       for TIFF (in RW2 files the Panasonic tags below 254 are left out too);</li>
- *   <li>Canon CR3: the {@code CMT1}, {@code CMT2} and {@code CMT4} directories of the Canon
- *       {@code uuid} box combined into one EXIF block, and the XMP {@code uuid} box; Fujifilm RAF:
- *       the EXIF block and XMP packet of the embedded JPEG preview; Minolta MRW: the TIFF
- *       structure of the {@code TTW} block;</li>
  *   <li>JPEG XL: the {@code Exif} and {@code xml } boxes of the container, also when compressed in
  *       {@code brob} boxes, and the ICC profile of the codestream;</li>
- *   <li>JPEG 2000 (JP2 and JPX): the EXIF, XMP and IPTC {@code uuid} boxes, an {@code xml } box
- *       holding an XMP packet, and the ICC profile of the color specification of the JP2 header
- *       box; the text comment marker segments of the first codestream's main header are the
- *       comments, those of a raw codestream too;</li>
- *   <li>BMP: the ICC profile a V5 header embeds;</li>
- *   <li>PSD and PSB: the EXIF data 1 (1058), XMP (1060), IPTC-NAA (1028) and ICC profile (1039)
- *       image resources;</li>
- *   <li>JPEG XR: the EXIF block of the container's directory (its descriptive entries) and its EXIF
- *       and GPS directories, the XMP packet, the IPTC-IIM data and the ICC profile;</li>
- *   <li>OpenEXR: the {@code string} attributes of the first part's header, {@code comments}
- *       giving the comment and the others the text, keyed by attribute name;</li>
- *   <li>TGA: the author comments of the TGA 2.0 extension area as the comment, and its other
- *       fields and the image identification field as text ({@code ImageID}, {@code Author},
- *       {@code DateTime}, {@code JobName}, {@code JobTime}, {@code Software});</li>
- *   <li>Radiance HDR: the header's {@code NAME=value} variables as text keyed by name, its other
- *       lines as text under {@code Command}, and its {@code #} lines as comments;</li>
- *   <li>Netpbm: the {@code #} comments of the first image's header.</li>
+ *   <li>BMP: the ICC profile a V5 header embeds.</li>
  * </ul>
  *
  * <p>The C2PA manifest store ({@link #c2pa()}) and the other JUMBF superboxes ({@link #jumbf()})
  * are read from the {@code APP11} segments of JPEG, the {@code caBX} chunk of PNG, the
  * {@code C2PA} chunk of WebP, the {@code C2PA_GIF} application extension of GIF, the C2PA
- * {@code uuid} box of HEIC and AVIF, the tag 52545 entry of TIFF and DNG, and the top-level
- * {@code jumb} boxes of JPEG XL and JPEG 2000.
- *
- * <p>Reading a Canon CRW or Sigma X3F file, which holds no EXIF block, raises
- * {@link MediaException.Unsupported}.
+ * {@code uuid} box of HEIC and AVIF, the tag 52545 entry of TIFF, and the top-level {@code jumb}
+ * boxes of JPEG XL.
  *
  * <p>Instances are immutable and thread-safe; the byte-array accessors return copies.
  *
@@ -181,8 +155,7 @@ public final class ImageMetadata {
      * @throws NullPointerException         if {@code source} is {@code null}
      * @throws IOException            if reading fails
      * @throws MediaException.Malformed     if the file structure is corrupt
-     * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
-     *                                     whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.Unsupported   if the format is not recognized
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
@@ -203,8 +176,7 @@ public final class ImageMetadata {
      * @throws NullPointerException         if an argument is {@code null}
      * @throws IOException            if reading fails
      * @throws MediaException.Malformed     if the file structure is corrupt
-     * @throws MediaException.Unsupported   if the format is not recognized, or is a camera raw format
-     *                                     whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.Unsupported   if the format is not recognized
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
@@ -223,8 +195,7 @@ public final class ImageMetadata {
      * @return the metadata
      * @throws NullPointerException if {@code image} is {@code null}
      * @throws MediaException.Malformed if the file structure is corrupt or ends early
-     * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
-     * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException.LimitExceeded if a metadata item exceeds the default limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
@@ -242,8 +213,7 @@ public final class ImageMetadata {
      * @return the metadata
      * @throws NullPointerException if an argument is {@code null}
      * @throws MediaException.Malformed if the file structure is corrupt or ends early
-     * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
-     * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException.LimitExceeded if a metadata item exceeds the limits
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
@@ -262,8 +232,7 @@ public final class ImageMetadata {
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IOException if the file cannot be read
      * @throws MediaException.Malformed if the file structure is corrupt
-     * @throws MediaException.Unsupported if the format is not recognized, or is a camera raw format
-     * whose metadata is not read (Canon CRW, Sigma X3F)
+     * @throws MediaException.Unsupported if the format is not recognized
      * @throws MediaException if the content cannot be handled for another reason
      * @throws InterruptedException if the thread is interrupted
      */
@@ -364,8 +333,7 @@ public final class ImageMetadata {
 
     /**
      * Returns the comments: JPEG {@code COM} segments, GIF comment extensions, PNG
-     * {@code Comment} text, the TIFF {@code ImageDescription}, JPEG 2000 {@code COM} marker
-     * segments, and the comments of the OpenEXR, TGA, Radiance and Netpbm headers.
+     * {@code Comment} text and the TIFF {@code ImageDescription}.
      *
      * @return the comments in file order; unmodifiable
      */
@@ -375,8 +343,8 @@ public final class ImageMetadata {
 
     /**
      * Returns the text entries other than the comments: the PNG text other than the comments, the
-     * XMP packet and the raw IPTC profile, the TIFF ASCII entries of IFD0, and the text of the
-     * OpenEXR, TGA and Radiance headers (see the class description).
+     * XMP packet and the raw IPTC profile, and the TIFF ASCII entries of IFD0 (see the class
+     * description).
      *
      * @return the text keyed by keyword, in file order; unmodifiable, empty for the other formats
      */
@@ -389,10 +357,10 @@ public final class ImageMetadata {
      *
      * <p>They are the {@code APP11} JPEG XT boxes of type {@code jumb} of a JPEG file (their
      * segments joined by box instance and sequence number), the top-level {@code jumb} boxes of a
-     * JPEG XL or JPEG 2000 file (also when compressed in a {@code brob} box), and the C2PA manifest
+     * JPEG XL file (also when compressed in a {@code brob} box), and the C2PA manifest
      * store of the other formats that carry one: the {@code caBX} chunk of PNG, the {@code C2PA}
      * chunk of WebP, the {@code C2PA_GIF} application extension of GIF, the C2PA {@code uuid} box
-     * of HEIC and AVIF, and the tag 52545 entry of TIFF and DNG. A superbox that is not well formed
+     * of HEIC and AVIF, and the tag 52545 entry of TIFF. A superbox that is not well formed
      * is left out.
      */
     public List<JumbfBox> jumbf() {
