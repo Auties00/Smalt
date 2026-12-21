@@ -318,8 +318,8 @@ public final class FrameSideData {
      * Returns how the frame maps onto a sphere when it is a picture of omnidirectional (360-degree) video.
      *
      * <p>For H.264 and HEVC this comes from the equirectangular projection, cubemap projection, generalized cubemap
-     * projection, sphere rotation, region-wise packing and omnidirectional viewport SEI messages, each with the persistence its flags
-     * give.
+     * projection, sphere rotation, region-wise packing and omnidirectional viewport SEI messages, each with the
+     * persistence its flags give.
      *
      * @return the description, or empty when the stream signals none of those messages for the frame
      */

@@ -1918,7 +1918,8 @@ public final class EncoderEngine {
      * Sets the quantizer of every coding tree unit of a picture for adaptive quantization: the picture's quantizer
      * offset by the binary logarithm of the coding tree unit's luma texture energy relative to the picture's
      * geometric mean, times three quarters of the strength, rounded and limited to six steps either way and to the
-     * quantizer window, which the picture's quantizer widens when it lies outside it. The texture energy is the mean variance of the 8x8 blocks of the coding tree unit.
+     * quantizer window, which the picture's quantizer widens when it lies outside it. The texture energy is the mean
+     * variance of the 8x8 blocks of the coding tree unit.
      *
      * @param d the picture, whose source is set
      * @param qp the picture's quantizer, {@code SliceQpY}
