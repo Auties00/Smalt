@@ -288,6 +288,31 @@ class ImageIoSequenceTest {
     }
 
     @Test
+    @DisplayName("a GIF logical screen too large to composite on is refused with an IIOException")
+    void hugeGifScreen() throws IOException {
+        var gifWriter = ImageIO.getImageWritersByFormatName("gif").next();
+        var frame = solid(10, 10, Color.RED);
+        var type = ImageTypeSpecifier.createFromRenderedImage(frame);
+        var stream = gifWriter.getDefaultStreamMetadata(null);
+        var streamFormat = "javax_imageio_gif_stream_1.0";
+        var streamRoot = (IIOMetadataNode) stream.getAsTree(streamFormat);
+        var screen = (IIOMetadataNode) streamRoot.getElementsByTagName("LogicalScreenDescriptor").item(0);
+        screen.setAttribute("logicalScreenWidth", "65535");
+        screen.setAttribute("logicalScreenHeight", "65535");
+        stream.setFromTree(streamFormat, streamRoot);
+        var metadata = gifWriter.getDefaultImageMetadata(type, null);
+        gifWriter.dispose();
+        var writer = webpWriter();
+        try (var output = ImageIO.createImageOutputStream(new ByteArrayOutputStream())) {
+            writer.setOutput(output);
+            writer.prepareWriteSequence(stream);
+            assertThrows(IIOException.class, () -> writer.writeToSequence(new IIOImage(frame, null, metadata), null));
+        } finally {
+            writer.dispose();
+        }
+    }
+
+    @Test
     @DisplayName("rejects misuse of the sequence calls")
     void misuse() throws IOException, MediaException.Unsupported, MediaException.CapacityExceeded {
         var writer = webpWriter();
