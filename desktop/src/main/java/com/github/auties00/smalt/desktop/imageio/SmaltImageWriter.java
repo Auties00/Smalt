@@ -1015,7 +1015,7 @@ public final class SmaltImageWriter extends ImageWriter {
     /**
      * Returns a non-negative integer attribute of a GIF metadata node.
      *
-     * @param node the node
+     * @param node the metadata node holding the attribute
      * @param name the attribute name
      * @return the value, or 0 when it is missing or not a non-negative integer
      */

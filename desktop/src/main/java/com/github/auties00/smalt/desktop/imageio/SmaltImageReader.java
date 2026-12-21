@@ -769,18 +769,10 @@ public final class SmaltImageReader extends ImageReader {
         if (still != null || !DESCRIBED_REDUCED.contains(info().format())) {
             return still();
         }
-        try {
-            if (described == null) {
-                try {
-                    described = Images.decode(source(), DEEP.toBuilder().minSize(1, 1).build());
-                } catch (MediaException exception) {
-                    throw failure(exception);
-                }
-            }
-            return described;
-        } catch (InterruptedException exception) {
-            throw Interruptions.restore(exception);
+        if (described == null) {
+            described = decodeStill(DEEP.toBuilder().minSize(1, 1).build());
         }
+        return described;
     }
 
     /**
@@ -790,15 +782,26 @@ public final class SmaltImageReader extends ImageReader {
      * @throws IOException if the input cannot be read
      */
     private DecodedImage still() throws IOException {
+        if (still == null) {
+            still = decodeStill(DEEP);
+        }
+        return still;
+    }
+
+    /**
+     * Decodes the still image.
+     *
+     * @param options the decoding options
+     * @return the decoded image
+     * @throws IOException if the input cannot be read or decoded
+     */
+    private DecodedImage decodeStill(ImageDecoderOptions options) throws IOException {
         try {
-            if (still == null) {
-                try {
-                    still = Images.decode(source(), DEEP);
-                } catch (MediaException exception) {
-                    throw failure(exception);
-                }
+            try {
+                return Images.decode(source(), options);
+            } catch (MediaException exception) {
+                throw failure(exception);
             }
-            return still;
         } catch (InterruptedException exception) {
             throw Interruptions.restore(exception);
         }

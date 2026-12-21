@@ -59,8 +59,7 @@ import java.util.Set;
  *
  * <p>This class is thread-safe.
  *
- * <p>A {@link File} (and a {@code file:} {@link URL}) is read in place, an {@code http:} or {@code https:}
- * {@link URL} with range requests where the server honors them, and any other {@link InputStream} or
+ * <p>A {@link File} (and a {@code file:} {@link URL}) is read in place, and any other {@link InputStream} or
  * {@link URL} front to back as it is decoded, so a stream that never ends, such as an internet radio, plays. Such a
  * stream cannot seek back, and its {@link AudioFileFormat} has the {@code "duration"} property only when the
  * container declares it. Reading the encoded bytes of a stream from {@link #getAudioInputStream(InputStream)} after
@@ -175,24 +174,13 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     /**
-     * Opens a URL other than a {@code file:} one as a source: an HTTP or HTTPS resource with range requests where
-     * the server honors them, any other read front to back.
+     * Opens a URL other than a {@code file:} one as a source read front to back, the URL's stream opened by the
+     * first read.
      *
      * @param url the URL
      * @return the source, which the caller closes
-     * @throws IOException if the first request fails
      */
-    private static MediaSource open(URL url) throws IOException {
-        var protocol = url.getProtocol();
-        if (("http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol)) && !url.getHost().isEmpty()) {
-            try {
-                return MediaSource.of(url.toURI());
-            } catch (URISyntaxException exception) {
-                // not a URI the HTTP source takes: read it as the URL's own handler streams it
-            } catch (InterruptedException exception) {
-                throw Interruptions.restore(exception);
-            }
-        }
+    private static MediaSource open(URL url) {
         return MediaSource.of(url::openStream, -1);
     }
 
