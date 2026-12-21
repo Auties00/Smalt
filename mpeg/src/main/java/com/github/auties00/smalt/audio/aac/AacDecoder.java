@@ -109,7 +109,8 @@ import java.util.Objects;
  */
 public final class AacDecoder implements AudioDecoder {
     static {
-        DecoderRestarts.register(AacDecoder.class, decoder -> ((AacDecoder) decoder).reproducible());
+        DecoderRestarts.register(AacDecoder.class, decoder -> ((AacDecoder) decoder).reproducible(),
+                decoder -> ((AacDecoder) decoder).converges());
     }
 
     /**
@@ -313,6 +314,17 @@ public final class AacDecoder implements AudioDecoder {
      */
     private boolean reproducible() {
         return usac == null && decoder.reproducible() && !stage.drcActive();
+    }
+
+    /**
+     * Returns whether a decoder created afresh and fed the packets of a pre-roll before a target outputs what this
+     * decoder outputs from the target on, but for the noise of noise substitution: not for USAC, nor once spectral
+     * band replication is on, a block carried a program configuration or the MPEG-D DRC decoder runs.
+     *
+     * @return {@code true} when a restart converges
+     */
+    private boolean converges() {
+        return usac == null && decoder.converges() && !stage.drcActive();
     }
 
     /**

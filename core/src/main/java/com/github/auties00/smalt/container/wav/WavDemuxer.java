@@ -1,25 +1,27 @@
 package com.github.auties00.smalt.container.wav;
 
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.MediaLimits;
-import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.AttachedPicture;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
+import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.adts.AdtsDemuxer;
 import com.github.auties00.smalt.container.amr.AmrDemuxer;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
 import com.github.auties00.smalt.container.internal.AdpcmBlocks;
 import com.github.auties00.smalt.container.internal.DtsFramesDemuxer;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.LoasPayloadDemuxer;
 import com.github.auties00.smalt.container.internal.RawAacPayloadDemuxer;
 import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.container.mpeg.MpegAudioDemuxer;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.Atrac9Configs;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.PrefixedSource;
 import com.github.auties00.smalt.internal.io.ReadAheadCache;
@@ -29,7 +31,6 @@ import com.github.auties00.smalt.internal.io.SlicedSource;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.io.SourceReader;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
-import com.github.auties00.smalt.internal.codec.Atrac9Configs;
 import com.github.auties00.smalt.internal.tags.RiffMetadataChunks;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -207,6 +208,11 @@ import java.util.Objects;
  * the source's memory budget.
  */
 public final class WavDemuxer implements Demuxer {
+    static {
+        // coded audio seeks as the demuxer of its elementary stream does
+        ExactSeeks.register(WavDemuxer.class, demuxer -> ((WavDemuxer) demuxer).seeksExactly());
+    }
+
     /**
      * The largest packet, in bytes.
      */
@@ -1171,6 +1177,16 @@ public final class WavDemuxer implements Demuxer {
         } else if (DtsFramesDemuxer.startsWithFrames(source, header.dataStart, header.dataEnd)) {
             header.payload = Payload.DTS;
         }
+    }
+
+    /**
+     * Returns whether a seek lands on the packet, and the timestamp, a read from the start returns: always for PCM,
+     * and for coded audio when the demuxer of its elementary stream does not estimate them.
+     *
+     * @return {@code true} when every seek is exact
+     */
+    private boolean seeksExactly() {
+        return coded == null || ExactSeeks.exact(coded);
     }
 
     /**

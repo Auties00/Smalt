@@ -1,14 +1,11 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.internal.io.ReaderCalls;
-import com.github.auties00.smalt.internal.io.ReaderState;
-import com.github.auties00.smalt.internal.tags.Id3v2Tag;
-import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
-import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.internal.Ac3FramesDemuxer;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.FragmentKeyFrames;
 import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SegmentSource;
@@ -20,8 +17,12 @@ import com.github.auties00.smalt.container.ts.SampleAesKey;
 import com.github.auties00.smalt.container.ts.SampleAesKeys;
 import com.github.auties00.smalt.container.ts.TsDemuxer;
 import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.io.ReaderCalls;
+import com.github.auties00.smalt.internal.io.ReaderState;
 import com.github.auties00.smalt.internal.io.SourceBytes;
 import com.github.auties00.smalt.internal.subtitle.TextFiles;
+import com.github.auties00.smalt.internal.tags.Id3v2Tag;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Packet;
@@ -144,6 +145,11 @@ import java.util.Set;
  * {@link HlsDemuxerOptions.VariantSelector#bandwidthAtMost(long)}, or open its media playlist.
  */
 public final class HlsDemuxer implements Demuxer {
+    static {
+        // each stream seeks as the demuxer of its segments does
+        ExactSeeks.register(HlsDemuxer.class, demuxer -> ((HlsDemuxer) demuxer).merge.seeksExactly());
+    }
+
     /**
      * The tag of a WebVTT file.
      */

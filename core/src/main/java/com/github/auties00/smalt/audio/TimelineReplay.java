@@ -49,6 +49,39 @@ final class TimelineReplay {
 
     private long position;
 
+    /**
+     * The samples the codec produced, those of discarded packets and discard starts included, as the decoder's
+     * {@code produced} counts them.
+     */
+    private long produced;
+
+    /**
+     * Whether a presenting packet was placed, so that {@link #positionOffset} and {@link #producedOffset} hold.
+     */
+    private boolean placed;
+
+    /**
+     * The difference between the output position of the first placed packet and its start on the timeline.
+     */
+    private long positionOffset;
+
+    /**
+     * The difference between the samples produced before the first placed packet and its timestamp.
+     */
+    private long producedOffset;
+
+    /**
+     * Whether a placed packet's samples do not start where its timestamp, by the first placed packet, puts them:
+     * the timestamps do not follow the samples.
+     */
+    private boolean drifted;
+
+    /**
+     * The timestamp of the last packet placed where its timestamp puts it after an earlier placed packet, showing the
+     * samples counted before it right, or {@link Long#MIN_VALUE}.
+     */
+    private long verifiedStamp = Long.MIN_VALUE;
+
     private int failures;
 
     private long maxStamp;
@@ -66,6 +99,11 @@ final class TimelineReplay {
     private final PacketTimeline candidateTimeline;
 
     private long candidateCounter;
+
+    /**
+     * The samples produced before {@link #candidate}.
+     */
+    private long candidateProduced;
 
     /**
      * Constructs a replay in the state before a point's packet.
@@ -89,6 +127,36 @@ final class TimelineReplay {
         this.position = point.position();
         this.maxStamp = point.timestamp() - 1;
         counter.restore(point.counter());
+    }
+
+    /**
+     * Constructs a replay in the state before a point's packet that goes on checking timestamps as an earlier replay
+     * did up to it.
+     *
+     * @param track the audio track whose packets are replayed
+     * @param point the recorded state the replay starts in
+     * @param counter the counter of the track, in any state
+     * @param points the record the replay adds points to
+     * @param maxFill the longest gap the decoder fills, in samples at the codec rate
+     * @param carried what {@link #carried()} returned for the point, or {@code null} to start checking afresh
+     */
+    TimelineReplay(AudioTrack track, SeekPoints.Point point, PacketSamples counter, SeekPoints points, long maxFill,
+                   long[] carried) {
+        this(track, point, counter, points, maxFill);
+        if (carried != null) {
+            produced = carried[0];
+            placed = carried[1] != 0;
+            positionOffset = carried[2];
+            producedOffset = carried[3];
+        }
+    }
+
+    /**
+     * {@return what a replay starting at {@link #candidate()} needs to go on checking timestamps as this one does:
+     * the samples produced before it and the offsets of the first placed packet}
+     */
+    long[] carried() {
+        return new long[]{candidateProduced, placed ? 1 : 0, positionOffset, producedOffset};
     }
 
     /**
@@ -124,6 +192,7 @@ final class TimelineReplay {
                 candidatePosition = position;
                 candidateTimeline.copyFrom(timeline);
                 candidateCounter = state;
+                candidateProduced = produced;
                 points.offer(packet, stamp, position, timeline, state, rate, true);
             }
             maxStamp = Math.max(maxStamp, stamp);
@@ -138,6 +207,8 @@ final class TimelineReplay {
         if (count == 0) {
             return true;
         }
+        var producedBefore = produced;
+        produced += count;
         var discarded = packet.flags().contains(PacketFlag.DISCARD);
         var skip = sideData.discardStart() > 0 ? track.timeBase().rescale(sideData.discardStart(), codecBase) : 0;
         if (!discarded) {
@@ -150,6 +221,19 @@ final class TimelineReplay {
                 return false;
             }
             position += fill;
+            producedBefore += fill;
+            produced += fill;
+            if (index != PacketTimeline.UNKNOWN) {
+                if (!placed) {
+                    placed = true;
+                    positionOffset = position - index - skip;
+                    producedOffset = producedBefore - index;
+                } else if (position - index - skip != positionOffset || producedBefore - index != producedOffset) {
+                    drifted = true;
+                } else if (!drifted) {
+                    verifiedStamp = stamp;
+                }
+            }
             var limit = sideData.discardEnd() > 0 && packet.duration() >= 0
                     ? track.timeBase().rescale(packet.duration(), codecBase) : Long.MAX_VALUE;
             var presented = Math.max(0, Math.min(count, limit) - skip);
@@ -159,6 +243,35 @@ final class TimelineReplay {
             }
         }
         return true;
+    }
+
+    /**
+     * {@return whether a placed packet's samples did not start where its timestamp puts them}
+     */
+    boolean drifted() {
+        return drifted;
+    }
+
+    /**
+     * {@return the timestamp of the last packet whose placement showed the samples counted before it right, while the
+     * timestamps held, or {@link Long#MIN_VALUE}}
+     */
+    long verifiedStamp() {
+        return verifiedStamp;
+    }
+
+    /**
+     * {@return the record the replay adds points to}
+     */
+    SeekPoints points() {
+        return points;
+    }
+
+    /**
+     * {@return a copy of the gap decisions after the packets replayed}
+     */
+    PacketTimeline timeline() {
+        return timeline.copy();
     }
 
     /**

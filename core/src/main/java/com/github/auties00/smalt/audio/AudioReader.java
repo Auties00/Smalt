@@ -5,6 +5,8 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
+import com.github.auties00.smalt.container.internal.TrackTimings;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
@@ -137,6 +139,34 @@ public final class AudioReader implements AutoCloseable {
      * restarts are never exact; facts about the file, kept across seeks and interrupts.
      */
     private final SeekPoints points;
+
+    /**
+     * The state before the first packet whose timestamps no check reached yet, with what the check carries there, or
+     * {@code null} before any check; a fact about the file, kept across seeks and interrupts.
+     */
+    private Checked checked;
+
+    /**
+     * Whether a check showed the track's timestamps not following its samples, or could not tell, so that no seek
+     * places packets by them; a fact about the file, kept across seeks and interrupts.
+     */
+    private boolean timestampsDistrusted;
+
+    /**
+     * The gap decisions of a decode from the start of the track where the farthest check of its timestamps stopped,
+     * or {@code null} before one: a decoder restarted by a packet's timestamp takes them, as the flags they hold only
+     * change one way.
+     */
+    private PacketTimeline settled;
+
+    /**
+     * How far a check of the track's timestamps reached.
+     *
+     * @param point the state before the first packet not checked, or {@code null} when the whole track was
+     * @param carried what the check carries at the point
+     */
+    private record Checked(SeekPoints.Point point, long[] carried) {
+    }
 
     /**
      * The last packets of the track the decoder received, oldest first, which a restart in its state decodes first
@@ -573,14 +603,21 @@ public final class AudioReader implements AutoCloseable {
      * noise-substituted bands and AC-3 and E-AC-3 dithered mantissas may differ. A time before zero
      * seeks to the start; a time at or past the end makes the next {@code read()} return {@code null}.
      *
-     * <p>A seek costs the same wherever the target lies, except in a container that rounds its timestamps to coarser
-     * than a sample (Matroska and WebM at their millisecond scale): there the first seek past what the reader has
-     * read reads the track up to the target, without decoding it for PCM, MP3 and Vorbis and decoding it for FLAC,
-     * ALAC and AAC Low Complexity, and a seek within what was read is as cheap as elsewhere. AAC decodes from the
-     * last state before its noise substitution first draws noise or its dynamic range control starts, the other
-     * codecs, AAC with spectral band replication among them, from the start of the track in such a container, and
-     * USAC and AAC Main, LTP and LD decode from the start in any container: such seeks take longer the later the
-     * target.
+     * <p>In MPEG audio and ADTS files of up to 64 MiB and in WAV, AIFF, CAF, FLAC and AMR files, whose timestamps count
+     * samples, a seek costs the same wherever the target lies. Elsewhere timestamps are not trusted until the packets
+     * are shown to start where they put them: in an MP4 file the sample table shows it for AAC and ALAC without reading
+     * media data, so that a seek costs the same anywhere; otherwise the first seek past what the reader has read reads
+     * the track up to the target, without decoding it for PCM, MP3 and Vorbis and, while the timestamps hold, for FLAC,
+     * ALAC and AAC Low Complexity, and a seek within what was read is as cheap as elsewhere. Matroska, WebM, MPEG-TS,
+     * HLS and DASH round their timestamps: there FLAC, ALAC and AAC decode the track up to the target on such a first
+     * seek, and codecs other than these and PCM, MP3 and Vorbis decode from the start of the track, as they do
+     * elsewhere when the timestamps do not hold. MPEG audio and ADTS streams larger than 64 MiB, and AC-3 ones in WAV
+     * files and HLS packed audio, whose seeks estimate where they land, go on from what the reader decoded when the
+     * target lies ahead and otherwise from the start of the track, reading only the frame headers for MP3 and decoding
+     * for other codecs. AAC decodes from the start, as USAC and AAC Main, LTP and LD do, when its first packets or
+     * those the reader decoded show spectral band replication, parametric stereo, MPEG-D DRC or a program configuration
+     * in the stream, and in a container that rounds its timestamps it decodes from the last state before its noise
+     * substitution first draws noise: such seeks take longer the later the target.
      *
      * <p>On a source read once ({@link MediaSource#of(java.io.InputStream, long)}), a seek that needs bytes the
      * source no longer holds fails with {@link MediaException.Unsupported}: a seek back past them, and a seek that
@@ -592,11 +629,13 @@ public final class AudioReader implements AutoCloseable {
      * nothing.
      *
      * @implNote This implementation pre-rolls by {@link AudioStreamDecoder.Timing#prerollMicros()}
-     * after measuring, on the first seek, how the container's timestamps map to the decoder's output. In a container
-     * that rounds its timestamps it restarts the decoder in the exact state a decode from the start has before a
-     * packet: a state its decoders recorded while they decoded as from the start, the state of the decoder in use
-     * for a target ahead of it, or one computed from the packet headers; the packets before that one prime the codec.
-     * It decodes from the start where no such state serves.
+     * after measuring, on the first seek, how the container's timestamps map to the decoder's output. For PCM, MP3,
+     * Vorbis, FLAC, ALAC and AAC Low Complexity outside the files whose timestamps count samples it restarts the
+     * decoder in the exact state a decode from the start has before a packet: a state its decoders recorded while
+     * they decoded as from the start, the state of the decoder in use for a target ahead of it, or one computed from
+     * the packet headers, or from the timestamps while each packet starts where they put it; the packets before that
+     * one prime the codec. Other codecs restart where the timestamps put the target once a replay of the packets
+     * showed the timestamps exact up to it. It decodes from the start where neither serves.
      * @param micros the presentation time, in microseconds
      * @throws UnsupportedOperationException if the container cannot seek ({@link #isSeekable()} is
      * {@code false})
@@ -649,21 +688,213 @@ public final class AudioReader implements AutoCloseable {
             }
         }
         var timing = timing();
-        if (points == null || timing.points() == AudioStreamDecoder.Timing.NONE
-                || !seekByPoints(micros, timing, live, ahead)) {
-            // a track that seeks by points decodes from its start when they fail, its timestamps not shown exact
-            demuxer.seek(timing.points() == AudioStreamDecoder.Timing.NONE ? timing.seekMicros(micros)
-                    : timing.startMicros());
+        var check = seekFailed ? null : decoder.timestampCheck();
+        var restartable = !timing.restartsAtStart() && decoder.converges();
+        var stamped = timing.isExact() && !timing.rounded();
+        var pointed = restartable && points != null && timing.points() != AudioStreamDecoder.Timing.NONE;
+        var counted = pointed && timing.points() == AudioStreamDecoder.Timing.COUNTED && points.countsTrusted();
+        // a demuxer that estimates where a seek lands restarts only from the decoder in use or from the start
+        var landable = ExactSeeks.exact(demuxer);
+        var timestamps = false;
+        var byPoints = false;
+        if (!landable) {
+            byPoints = pointed;
+        } else if (stamped && countsSamples(demuxer.format())) {
+            timestamps = restartable;
+        } else if (counted || (pointed && !stamped)) {
+            byPoints = true;
+        } else if (restartable && stamped) {
+            var moved = new boolean[1];
+            timestamps = trusted(timing, micros, check, ahead, moved);
+            byPoints = !timestamps && pointed;
+            if (moved[0]) {
+                // the check read packets after those the decoder in use holds, or moved the demuxer
+                live = null;
+                ahead.clear();
+            }
+        }
+        if (!byPoints || !seekByPoints(micros, timing, live, ahead, landable)) {
+            // a seek that cannot place packets by their timestamps decodes from the start of the track
+            demuxer.seek(timestamps ? timing.seekMicros(micros) : timing.startMicros());
+            // where a check showed the timestamps right, the restarted decoder treats gaps as the decode from the start
+            // does, which it can know only past the last packet that changed how
+            var seed = timestamps && !countsSamples(demuxer.format()) ? settled : null;
+            var first = (Packet) null;
+            if (seed != null) {
+                first = nextOfTrack();
+                var stamp = first == null ? Packet.NO_TIMESTAMP : stamp(first);
+                var index = stamp == Packet.NO_TIMESTAMP ? PacketTimeline.UNKNOWN
+                        : track.timeBase().rescale(stamp, Rational.timeBaseOf(timing.codecRate()));
+                if (first != null && (index == PacketTimeline.UNKNOWN || seed.changedAt() == Long.MAX_VALUE
+                        || seed.changedAt() >= index)) {
+                    demuxer.seek(timing.startMicros());
+                    first = null;
+                    seed = null;
+                }
+            }
             var replacement = AudioStreamDecoder.create(track, decoderOptions);
             try {
                 replacement.startAt(micros, timing);
+                if (seed != null) {
+                    replacement.treatGapsAs(seed);
+                }
             } catch (Throwable exception) {
                 replacement.close();
                 throw exception;
             }
-            commit(replacement, new ArrayDeque<>(), null);
+            commit(replacement, new ArrayDeque<>(), first);
         }
         seekFailed = false;
+    }
+
+    /**
+     * Returns whether a container computes its packets' timestamps from their sample counts, so that timestamps the
+     * first packets show exact stay exact: MPEG audio, ADTS, WAV, AIFF, CAF, FLAC and AMR files.
+     *
+     * @param format the container
+     * @return {@code true} for such a container
+     */
+    private static boolean countsSamples(ContainerFormat format) {
+        return switch (format) {
+            case MPEG_AUDIO, ADTS, WAV, AIFF, CAF, FLAC, AMR -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Adds the points a check of the timestamps that ended with them holding recorded to {@link #points}.
+     *
+     * @param replay the check
+     */
+    private void keep(TimelineReplay replay) {
+        if (points != null) {
+            points.addAll(replay.points(), replay.verifiedStamp());
+        }
+    }
+
+    /**
+     * Returns the record a check of the timestamps adds the points it passes to, which join {@link #points} once the
+     * check ends with the timestamps holding: its states are then exact, as every count before a recorded packet was
+     * shown right by a later packet the timestamps placed, and a rejected packet's time is filled exactly. The record
+     * is kept nowhere when the track has no points or the counter cannot tell rejected packets.
+     *
+     * @param counter the counter the check counts with
+     * @return the record
+     */
+    private SeekPoints recordable(PacketSamples counter) {
+        return points != null && !counter.predictsRejection() ? points.emptyCopy()
+                : new SeekPoints(Long.MAX_VALUE / 4);
+    }
+
+    /**
+     * Returns whether the track's timestamps place its packets exactly up to where a seek to a time restarts: a check
+     * replayed the packets up to there, counting their samples from the codec's framing, and found each starting where
+     * its timestamp puts it. The check starts where an earlier one stopped: in an MP4 file the sample table gives the
+     * whole track without reading the media data; otherwise it reads the packets, from the decoder in use when it
+     * decoded from the start and the target lies ahead, else from the state the last check reached.
+     *
+     * @param timing the timing of the track
+     * @param micros the target in microseconds
+     * @param check the state of the decoder in use as a decode from the start, or {@code null}
+     * @param ahead the packets of the track read from the demuxer after those the decoder in use holds
+     * @param moved receives, at index 0, whether the check read packets from the demuxer
+     * @return {@code true} when a seek may place packets by their timestamps
+     */
+    private boolean trusted(AudioStreamDecoder.Timing timing, long micros, AudioStreamDecoder.TimestampCheck check,
+                            ArrayDeque<Packet> ahead, boolean[] moved)
+            throws IOException, MediaException, InterruptedException {
+        if (timestampsDistrusted) {
+            return false;
+        }
+        var rate = timing.codecRate();
+        var codecBase = Rational.timeBaseOf(rate);
+        var trackRate = track.sampleRate() > 0 ? track.sampleRate() : rate;
+        var priming = Math.round((double) track.skipSamples() * rate / trackRate);
+        var limit = Rational.MICROSECONDS.rescale(Math.max(0, micros), codecBase) + priming;
+        if (checked != null && (checked.point() == null || checked.point().position() > limit)) {
+            return true;
+        }
+        var counter = PacketSamples.nominal(track, rate);
+        if (counter == null || timing.start() == null) {
+            timestampsDistrusted = true;
+            return false;
+        }
+        if (checked == null && !counter.readsData()) {
+            // packets without their bytes cannot be found again, so the walk records no points
+            var replay = new TimelineReplay(track, timing.start(), counter, new SeekPoints(Long.MAX_VALUE / 4),
+                    maxFill(rate));
+            var stopped = new boolean[1];
+            var walked = TrackTimings.walk(demuxer, track.id(), packet -> {
+                if (!replay.advance(packet)) {
+                    stopped[0] = true;
+                    return false;
+                }
+                return !replay.drifted();
+            });
+            if (walked) {
+                timestampsDistrusted = stopped[0] || replay.drifted();
+                checked = timestampsDistrusted ? null : new Checked(null, null);
+                settled = replay.timeline();
+                return !timestampsDistrusted;
+            }
+        }
+        moved[0] = true;
+        var source = new ArrayDeque<Packet>();
+        SeekPoints.Point origin;
+        long[] carried;
+        if (check != null && check.point().position() <= limit
+                && (checked == null || checked.point().position() <= check.point().position())) {
+            // forward from the decoder in use, which checked every timestamp it decoded
+            origin = check.point();
+            carried = check.carried();
+            source.addAll(recent);
+            if (submitting != null) {
+                source.add(submitting);
+            }
+            source.addAll(ahead);
+        } else {
+            origin = checked != null ? checked.point() : timing.start();
+            carried = checked != null ? checked.carried() : null;
+            demuxer.seek(landing(origin, timing));
+        }
+        var replay = (TimelineReplay) null;
+        for (var read = 0; ; read++) {
+            var packet = source.isEmpty() ? nextOfTrack() : source.poll();
+            if (packet == null) {
+                if (replay == null) {
+                    timestampsDistrusted = true;
+                    return false;
+                }
+                checked = new Checked(null, null);
+                settled = replay.timeline();
+                keep(replay);
+                return true;
+            }
+            if (replay == null) {
+                var stamp = stamp(packet);
+                if (!origin.matches(packet, stamp)) {
+                    if (read > MAX_WARMUP_PACKETS || (stamp != Packet.NO_TIMESTAMP && stamp >= origin.timestamp())) {
+                        timestampsDistrusted = true;
+                        return false;
+                    }
+                    continue;
+                }
+                replay = new TimelineReplay(track, origin, counter, recordable(counter), maxFill(rate), carried);
+            }
+            if (replay.position() > limit) {
+                var reached = replay.candidate();
+                if (reached != null) {
+                    checked = new Checked(reached, replay.carried());
+                }
+                settled = replay.timeline();
+                keep(replay);
+                return true;
+            }
+            if (!replay.advance(packet) || replay.drifted()) {
+                timestampsDistrusted = true;
+                return false;
+            }
+        }
     }
 
     /**
@@ -677,10 +908,13 @@ public final class AudioReader implements AutoCloseable {
      * @param timing the timing of the track
      * @param live the state of the decoder in use before the packet it received last, or {@code null}
      * @param ahead the packets of the track read from the demuxer after those the decoder in use holds
+     * @param landable whether the demuxer's seeks land on the packets a read from the start returns, so that a
+     * recorded point can be found again
      * @return {@code true} when the seek succeeded, {@code false} when it must restart at the start of the track
      */
     private boolean seekByPoints(long micros, AudioStreamDecoder.Timing timing, SeekPoints.Point live,
-                                 ArrayDeque<Packet> ahead) throws IOException, MediaException, InterruptedException {
+                                 ArrayDeque<Packet> ahead, boolean landable)
+            throws IOException, MediaException, InterruptedException {
         var rate = timing.codecRate();
         var codecBase = Rational.timeBaseOf(rate);
         var trackRate = track.sampleRate() > 0 ? track.sampleRate() : rate;
@@ -688,11 +922,27 @@ public final class AudioReader implements AutoCloseable {
         var target = Rational.MICROSECONDS.rescale(Math.max(0, micros), codecBase) + priming;
         var limit = Math.max(0, target - Rational.MICROSECONDS.rescale(timing.prerollMicros(), codecBase));
         var counted = timing.points() == AudioStreamDecoder.Timing.COUNTED && points.countsTrusted();
-        var recorded = points.floor(limit);
+        // a seek to the start of the track lands exactly in every demuxer, so the packet headers can be replayed
+        // from there when no other point can be found again
+        var recorded = landable ? points.floor(limit) : counted ? timing.start() : null;
         var source = new ArrayDeque<Packet>();
-        SeekPoints.Point origin;
-        if (live != null && live.position() <= target && live.rate() == rate
-                && (recorded == null || recorded.position() <= live.position() || !ahead.isEmpty())) {
+        var forward = live != null && live.position() <= target && live.rate() == rate;
+        SeekPoints.Point origin = null;
+        if (recorded != null && !(forward && (recorded.position() <= live.position() || !ahead.isEmpty()))) {
+            try {
+                demuxer.seek(landing(recorded, timing));
+                origin = recorded;
+            } catch (MediaException.Unsupported unreachable) {
+                // a source read once no longer holds the bytes before the point: read on from the decoder in use
+                if (!forward) {
+                    throw unreachable;
+                }
+            }
+        }
+        if (origin == null) {
+            if (!forward) {
+                return false;
+            }
             // forward from the decoder in use: its last packets prime the codec, the packets it holds and those read
             // ahead come next, and a point among the latter lies behind the demuxer
             origin = live;
@@ -701,18 +951,13 @@ public final class AudioReader implements AutoCloseable {
                 source.add(submitting);
             }
             source.addAll(ahead);
-        } else if (recorded != null) {
-            origin = recorded;
-            demuxer.seek(landing(recorded, timing));
-        } else {
-            return false;
         }
         if (attempt(micros, timing, origin, source, target, limit, counted)) {
             return true;
         }
         // the state of the decoder in use did not serve, as before a target the resampler restarts behind; the
         // attempt may have shown the packet headers wrong, which drops the points replays recorded
-        var fallback = origin == live ? points.floor(limit) : null;
+        var fallback = origin == live && landable ? points.floor(limit) : null;
         if (fallback == null) {
             return false;
         }
@@ -738,8 +983,9 @@ public final class AudioReader implements AutoCloseable {
                             ArrayDeque<Packet> source, long target, long limit, boolean counted)
             throws IOException, MediaException, InterruptedException {
         var start = origin;
-        if (counted && limit - origin.position() > 2L * origin.rate()) {
-            start = replay(origin, source, limit);
+        var counter = counted ? PacketSamples.of(track, origin.rate()) : null;
+        if (counter != null && limit - origin.position() > 2L * origin.rate()) {
+            start = replay(origin, source, limit, counter);
             if (start == null) {
                 return false;
             }
@@ -769,14 +1015,12 @@ public final class AudioReader implements AutoCloseable {
      * @param source the packets to replay before those of the demuxer; on return, the packets from a little before
      * the returned point's packet on
      * @param limit the output position the point must be at or before
+     * @param counter the counter of the track's samples
      * @return the point, or {@code null} when none was found
      */
-    private SeekPoints.Point replay(SeekPoints.Point origin, ArrayDeque<Packet> source, long limit)
+    private SeekPoints.Point replay(SeekPoints.Point origin, ArrayDeque<Packet> source, long limit,
+                                    PacketSamples counter)
             throws IOException, MediaException, InterruptedException {
-        var counter = PacketSamples.of(track, origin.rate());
-        if (counter == null) {
-            return null;
-        }
         var kept = new ArrayDeque<Packet>();
         var pending = new ArrayDeque<>(source);
         source.clear();

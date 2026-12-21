@@ -59,6 +59,11 @@ import java.util.Objects;
  * bitrate.
  */
 public final class Ac3FramesDemuxer implements Demuxer {
+    static {
+        // a seek past the indexed size estimates where it lands
+        ExactSeeks.register(Ac3FramesDemuxer.class, demuxer -> ((Ac3FramesDemuxer) demuxer).seeksExactly());
+    }
+
     /**
      * The largest file walked at construction for an exact duration and seek index.
      */
@@ -466,6 +471,16 @@ public final class Ac3FramesDemuxer implements Demuxer {
     @Override
     public boolean isSeekable() {
         return source.size() >= 0;
+    }
+
+    /**
+     * Returns whether a seek lands on the packet, and the timestamp, a read from the start returns, rather than
+     * estimating them from the bit rate.
+     *
+     * @return {@code true} when every seek is exact
+     */
+    private boolean seeksExactly() {
+        return index != null;
     }
 
     /**

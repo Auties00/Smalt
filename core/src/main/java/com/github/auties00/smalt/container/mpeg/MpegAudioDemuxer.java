@@ -10,6 +10,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.Annotations;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
@@ -105,6 +106,11 @@ import java.util.Objects;
  * it again costs no input.
  */
 public final class MpegAudioDemuxer implements Demuxer {
+    static {
+        // a seek past the indexed size estimates where it lands
+        ExactSeeks.register(MpegAudioDemuxer.class, demuxer -> ((MpegAudioDemuxer) demuxer).seeksExactly());
+    }
+
     /**
      * The number of bytes after the leading tags searched for the first frame.
      */
@@ -584,6 +590,16 @@ public final class MpegAudioDemuxer implements Demuxer {
     @Override
     public boolean isSeekable() {
         return firstAudio >= 0 && regionEnd != Long.MAX_VALUE;
+    }
+
+    /**
+     * Returns whether a seek lands on the packet, and the timestamp, a read from the start returns, rather than
+     * estimating them from the bit rate.
+     *
+     * @return {@code true} when every seek is exact
+     */
+    private boolean seeksExactly() {
+        return regionEnd - regionStart <= SCAN_LIMIT;
     }
 
     /**

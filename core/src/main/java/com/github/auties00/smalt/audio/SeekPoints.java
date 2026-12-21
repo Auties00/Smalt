@@ -105,8 +105,7 @@ final class SeekPoints {
      */
     void offer(Packet packet, long stamp, long position, PacketTimeline timeline, long counter, int rate,
                boolean replayed) {
-        if (closed || (replayed && !countsTrusted) || (count > 0 && (position < points[count - 1].position + spacing
-                || stamp <= points[count - 1].timestamp))) {
+        if (!wants(stamp, position, replayed)) {
             return;
         }
         if (count == points.length) {
@@ -114,6 +113,19 @@ final class SeekPoints {
         }
         points[count++] = new Point(stamp, packet.data().length, checksum(packet), position, timeline.copy(), counter,
                 rate, replayed);
+    }
+
+    /**
+     * Returns whether {@link #offer} would keep the state before a packet.
+     *
+     * @param stamp the packet's timestamp
+     * @param position the output position before it
+     * @param replayed whether a replay of the packet headers offers it
+     * @return {@code true} when it would be kept
+     */
+    boolean wants(long stamp, long position, boolean replayed) {
+        return !closed && (!replayed || countsTrusted) && (count == 0
+                || (position >= points[count - 1].position + spacing && stamp > points[count - 1].timestamp));
     }
 
     /**
@@ -166,6 +178,31 @@ final class SeekPoints {
         }
         Arrays.fill(points, kept, count, null);
         count = kept;
+    }
+
+    /**
+     * {@return an empty record with the same spacing, to hold points until they are known right}
+     */
+    SeekPoints emptyCopy() {
+        return new SeekPoints(spacing);
+    }
+
+    /**
+     * Keeps the points of another record up to a timestamp that {@link #offer} would keep, in their order.
+     *
+     * @param other the record whose points to add
+     * @param maxStamp the latest timestamp of a point to add
+     */
+    void addAll(SeekPoints other, long maxStamp) {
+        for (var index = 0; index < other.count && other.points[index].timestamp() <= maxStamp; index++) {
+            var point = other.points[index];
+            if (wants(point.timestamp(), point.position(), point.replayed())) {
+                if (count == points.length) {
+                    points = Arrays.copyOf(points, 2 * count);
+                }
+                points[count++] = point;
+            }
+        }
     }
 
     /**

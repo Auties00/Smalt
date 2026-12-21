@@ -499,7 +499,17 @@ public final class FrameDecoder {
      * @return {@code true} while a restart reproduces the state
      */
     public boolean reproducible() {
-        return !sbrActive() && noiseState == NOISE_SEED && !programInBand;
+        return converges() && noiseState == NOISE_SEED;
+    }
+
+    /**
+     * Returns whether a decoder created afresh and fed the packets of a pre-roll decodes alike but for the noise of
+     * noise substitution: spectral band replication is off and no block carried a program configuration.
+     *
+     * @return {@code true} while a restart converges
+     */
+    public boolean converges() {
+        return !sbrActive() && !programInBand;
     }
 
     /**

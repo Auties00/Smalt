@@ -7,6 +7,7 @@ import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.aac.AacEncoder;
 import com.github.auties00.smalt.audio.aac.AacEncoderOptions;
 import com.github.auties00.smalt.audio.aac.AacProfile;
+import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.matroska.MatroskaMuxer;
 import com.github.auties00.smalt.container.mp4.Mp4Muxer;
@@ -95,6 +96,24 @@ class AudioSeekExactnessTest {
                 Arguments.of("pcm mka with a gap", remux(Files.readAllBytes(Fixtures.ffmpeg("mka", List.of("-f",
                         "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-c:a", "pcm_s16le"))), shift(40, 777))),
                 Arguments.of("he-aac mka", heAacMatroska()),
+                // spectral band replication and parametric stereo keep state from the start of the stream
+                Arguments.of("he-aac mp4", heAacMp4(AacProfile.HE)),
+                Arguments.of("he-aac v2 mp4", heAacMp4(AacProfile.HE_V2)),
+                // a timestamp that the first packets do not show off: one sample's duration 24 short of its samples
+                Arguments.of("aac mp4 with a late irregular delta", remux(Files.readAllBytes(Fixtures.ffmpeg("m4a",
+                        List.of("-f", "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-c:a", "aac", "-aac_pns", "0",
+                                "-b:a", "128k"))), shift(200, -24), ContainerFormat.MP4)),
+                // gaps of one sample, which a decode from the start fills once packets were seen to join exactly
+                Arguments.of("aac mp4 with one-sample gaps", remux(Files.readAllBytes(Fixtures.ffmpeg("m4a",
+                        List.of("-f", "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-c:a", "aac", "-aac_pns", "0",
+                                "-b:a", "128k"))), gaps(100, 3), ContainerFormat.MP4)),
+                Arguments.of("aac ts at 48 kHz with a late irregular timestamp", remux(Files.readAllBytes(
+                        Fixtures.ffmpeg("m4a", List.of("-f", "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-ar",
+                                "48000", "-c:a", "aac", "-aac_pns", "0", "-b:a", "128k"))), shift(300, -24),
+                        ContainerFormat.MPEG_TS)),
+                Arguments.of("opus mp4 with a late irregular delta", remux(Files.readAllBytes(Fixtures.ffmpeg("mp4",
+                        List.of("-f", "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-c:a", "libopus"))),
+                        shift(200, -24), ContainerFormat.MP4)),
                 Arguments.of("aac mka with noise substitution", Files.readAllBytes(Fixtures.ffmpeg("mka", List.of("-f",
                         "lavfi", "-i", SIGNAL), List.of("-ac", "2", "-c:a", "aac", "-aac_pns", "1", "-b:a", "64k")))),
                 Arguments.of("usac mp4", usacMp4()));
@@ -117,7 +136,9 @@ class AudioSeekExactnessTest {
     /**
      * The tracks whose seeks decode from the start of the track.
      */
-    private static final List<String> RESTARTS_AT_START = List.of("he-aac", "aac mka with noise", "usac");
+    private static final List<String> RESTARTS_AT_START = List.of("he-aac", "aac mka with noise", "usac",
+            // a later seek checks the timestamps from where the first one stopped, behind what the stream holds
+            "opus mp4 with a late");
 
     private static final long[] TARGETS = {0, 21, 333_333, 1_000_000, 2_718_281, 3_300_000, 3_455_000, 3_480_000,
             4_500_000, 5_990_000, 7_001_000, 9_000_000, 11_500_000};
@@ -207,6 +228,11 @@ class AudioSeekExactnessTest {
             try (var reader = AudioReader.open(MediaSource.of(new ByteArrayInputStream(bytes), -1))) {
                 for (var i = 0; i < 30; i++) {
                     reader.read();
+                }
+                if (!reader.isSeekable()) {
+                    // a transport stream of unknown size cannot seek
+                    assertThrows(UnsupportedOperationException.class, () -> reader.seek(3_455_000));
+                    return;
                 }
                 for (var micros : new long[]{3_455_000, 7_001_000, 9_000_000}) {
                     try {
@@ -323,6 +349,14 @@ class AudioSeekExactnessTest {
     }
 
     /**
+     * Returns a rewrite that opens a gap of one sample before every so many packets from an index on.
+     */
+    private static Rewrite gaps(int from, int every) {
+        return (index, packet, track) -> index < from ? packet : shift(from, (index - from) / every + 1)
+                .apply(index, packet, track);
+    }
+
+    /**
      * Returns a rewrite that moves the timestamps of the packets from an index on by a number of samples.
      */
     private static Rewrite shift(int from, long samples) {
@@ -371,11 +405,18 @@ class AudioSeekExactnessTest {
      * Rewrites the audio track of a file into Matroska, through Smalt's muxer, at the default millisecond scale.
      */
     private static byte[] remux(byte[] bytes, Rewrite rewrite) throws Exception {
+        return remux(bytes, rewrite, ContainerFormat.MATROSKA);
+    }
+
+    /**
+     * Rewrites the audio track of a file into a container through Smalt's muxer.
+     */
+    private static byte[] remux(byte[] bytes, Rewrite rewrite, ContainerFormat format) throws Exception {
         var sink = MediaSink.memory();
         try (var demuxer = Containers.openDemuxer(MediaSource.of(bytes))) {
             var track = (AudioTrack) demuxer.tracks().stream().filter(t -> t.kind() == TrackKind.AUDIO).findFirst()
                     .orElseThrow();
-            try (var muxer = new MatroskaMuxer(sink)) {
+            try (var muxer = Containers.openMuxer(format, sink)) {
                 muxer.addTrack(track);
                 var index = 0;
                 for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -421,6 +462,23 @@ class AudioSeekExactnessTest {
                 .layout(ChannelLayout.STEREO).codecConfig(encoded.config()).build();
         var sink = MediaSink.memory();
         try (var muxer = new MatroskaMuxer(sink)) {
+            muxer.addTrack(track);
+            for (var packet : encoded.packets()) {
+                muxer.writePacket(packet.withTrackId(1));
+            }
+            muxer.finish();
+        }
+        return sink.toByteArray();
+    }
+
+    private static byte[] heAacMp4(AacProfile profile) throws Exception {
+        var rate = 44_100;
+        var encoded = encode(AacEncoderOptions.builder().profile(profile).format(rate, ChannelLayout.STEREO)
+                .bitrate(48_000).build(), rate, 12);
+        var track = AudioTrack.builder().id(1).codec(Codec.AAC).timeBase(Rational.timeBaseOf(rate)).sampleRate(rate)
+                .layout(ChannelLayout.STEREO).codecConfig(encoded.config()).build();
+        var sink = MediaSink.memory();
+        try (var muxer = new Mp4Muxer(sink)) {
             muxer.addTrack(track);
             for (var packet : encoded.packets()) {
                 muxer.writePacket(packet.withTrackId(1));

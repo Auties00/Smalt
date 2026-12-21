@@ -51,6 +51,12 @@ final class PacketTimeline {
     private boolean inexact;
 
     /**
+     * The index of the last placed packet after which the timeline treats gaps differently than before it,
+     * {@link #UNKNOWN} when none did, or {@link Long#MAX_VALUE} once a restart lost it.
+     */
+    private long changedAt = UNKNOWN;
+
+    /**
      * The largest difference between a packet's timestamp and the end of the samples before it that the rounding of
      * the track's time base explains.
      */
@@ -94,6 +100,7 @@ final class PacketTimeline {
             return 0;
         }
         var start = index + skip;
+        var before = flags();
         var anchored = true;
         var fill = 0L;
         if (presentedEnd != UNKNOWN) {
@@ -114,7 +121,42 @@ final class PacketTimeline {
         presentedEnd = anchored ? start : UNKNOWN;
         presentedIndex = index;
         presentedDeclared = declared;
+        if (flags() != before && changedAt != Long.MAX_VALUE) {
+            changedAt = index;
+        }
         return fill;
+    }
+
+    /**
+     * {@return the flags that decide how gaps are treated, as bits}
+     */
+    private int flags() {
+        return (contiguous ? 1 : 0) | (exactTransition ? 2 : 0) | (inexact ? 4 : 0);
+    }
+
+    /**
+     * Returns the index of the last placed packet after which the timeline treats gaps differently than before it.
+     * The flags only ever change one way until a restart, so a timeline that reached a later packet treats gaps as
+     * this one did after any packet past the returned index.
+     *
+     * @return the index, {@link #UNKNOWN} when no packet changed them, or {@link Long#MAX_VALUE} when a restart lost
+     * track of them
+     */
+    long changedAt() {
+        return changedAt;
+    }
+
+    /**
+     * Takes how another timeline treats gaps, for a timeline that has placed no packet yet and continues the track at
+     * a packet past {@link #changedAt()} of the other.
+     *
+     * @param other the timeline of a decode from the start of the track at or after that packet
+     */
+    void treatGapsAs(PacketTimeline other) {
+        contiguous = other.contiguous;
+        exactTransition = other.exactTransition;
+        inexact = other.inexact;
+        changedAt = other.changedAt;
     }
 
     /**
@@ -152,6 +194,7 @@ final class PacketTimeline {
         contiguous = false;
         exactTransition = false;
         inexact = false;
+        changedAt = Long.MAX_VALUE;
         this.gapTolerance = gapTolerance;
         this.jitterTolerance = jitterTolerance;
     }
@@ -168,6 +211,7 @@ final class PacketTimeline {
         contiguous = other.contiguous;
         exactTransition = other.exactTransition;
         inexact = other.inexact;
+        changedAt = other.changedAt;
         gapTolerance = other.gapTolerance;
         jitterTolerance = other.jitterTolerance;
     }
@@ -195,6 +239,12 @@ final class PacketTimeline {
         return jitterTolerance;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Two timelines are equal when they decide every later gap alike; {@link #changedAt()}, which records their
+     * history, is not compared.
+     */
     @Override
     public boolean equals(Object object) {
         return object instanceof PacketTimeline other && presentedEnd == other.presentedEnd

@@ -175,6 +175,9 @@ class ReaderStatesTest {
         audio.put("recent", step);
         audio.put("head", step);
         audio.put("headEnded", step);
+        audio.put("checked", KNOWN);
+        audio.put("timestampsDistrusted", KNOWN);
+        audio.put("settled", KNOWN);
         ReaderStates.assertComplete(AudioReader.class, audio, Map.of());
         var video = new HashMap<String, String>();
         for (var field : List.of("candidate", "config", "decoder", "decoding", "dropBefore", "ended", "failures",

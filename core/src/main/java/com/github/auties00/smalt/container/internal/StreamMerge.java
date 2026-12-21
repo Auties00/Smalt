@@ -166,6 +166,20 @@ public final class StreamMerge implements AutoCloseable {
     private final State state;
 
     /**
+     * Returns whether every stream's demuxer lands its seeks exactly, as {@link ExactSeeks} tells.
+     *
+     * @return {@code true} when all of them do
+     */
+    public boolean seeksExactly() {
+        for (var stream : streams) {
+            if (!ExactSeeks.exact(stream.demuxer())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Merges streams.
      *
      * @param streams the streams, in order

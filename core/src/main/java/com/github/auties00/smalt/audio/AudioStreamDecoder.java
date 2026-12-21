@@ -365,6 +365,23 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private boolean timestampsExact = true;
 
     /**
+     * Whether a decode from the start placed a presenting packet, so that {@link #positionOffset} holds.
+     */
+    private boolean placedOnce;
+
+    /**
+     * The difference between the output position of the first presenting packet of a decode from the start and its
+     * start on the timeline.
+     */
+    private long positionOffset;
+
+    /**
+     * Whether every presenting packet of a decode from the start started at the output position its timestamp puts
+     * it at by the first one.
+     */
+    private boolean positionsFollow = true;
+
+    /**
      * The number of samples the codec produced so far, before any trimming.
      */
     private long produced;
@@ -864,13 +881,18 @@ public final class AudioStreamDecoder implements AutoCloseable {
 
     /**
      * Returns whether a demuxer's container stores times rather than samples, so that a track's first packets agreeing
-     * with their timestamps does not show that the later ones do: Matroska and WebM.
+     * with their timestamps does not show that the later ones do: Matroska and WebM, and MPEG-TS and the presentations
+     * of HLS and DASH, whose audio timestamps follow the samples within half a frame of the 90 kHz times while a read
+     * goes on, and those times again after a seek.
      *
      * @param demuxer the demuxer reading the track
      * @return {@code true} for a container that rounds its timestamps
      */
     static boolean rounded(Demuxer demuxer) {
-        return demuxer.format() == ContainerFormat.MATROSKA;
+        return switch (demuxer.format()) {
+            case MATROSKA, MPEG_TS, HLS, DASH -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -911,10 +933,20 @@ public final class AudioStreamDecoder implements AutoCloseable {
             }
             var origin = probe.origin();
             var exact = streamStart != UNKNOWN && origin != UNKNOWN && probe.timestampsExact;
-            var mode = (!exact || rounded) && streamStart != UNKNOWN && pointsApply(track, probe)
+            var mode = streamStart != UNKNOWN && pointsApply(track, probe)
                     ? counter != null && counter.predictsRejection() && !probe.countMismatch() ? Timing.COUNTED
                     : Timing.DECODED : Timing.NONE;
-            return new Timing(track, streamStart, origin, probe.codecRate(), exact, mode);
+            var rate = probe.codecRate();
+            SeekPoints.Point start = null;
+            if (!packets.isEmpty() && streamStart != UNKNOWN) {
+                // the state before the track's first packet, where a check of the timestamps starts
+                var first = packets.getFirst();
+                var gap = gapTolerance(track, rate);
+                start = new SeekPoints.Point(streamStart, first.data().length, SeekPoints.checksum(first), 0,
+                        new PacketTimeline(gap, jitterTolerance(rate, gap)), 0, rate, false);
+            }
+            return new Timing(track, streamStart, origin, rate, exact, mode, rounded,
+                    DecoderRestarts.converges(probe.decoder), start);
         }
     }
 
@@ -1018,6 +1050,16 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
+     * Makes the decoder, before its first packet, treat gaps as a decode from the start of the track does from a
+     * packet past {@link PacketTimeline#changedAt()} of the given timeline, which the first packet must be.
+     *
+     * @param settled the timeline of a decode from the start of the track at or after the first packet
+     */
+    void treatGapsAs(PacketTimeline settled) {
+        timeline.treatGapsAs(settled);
+    }
+
+    /**
      * Attaches the record of points the decoder adds to while it decodes as from the start of the track, and the
      * counter checked against the codec.
      *
@@ -1027,6 +1069,13 @@ public final class AudioStreamDecoder implements AutoCloseable {
     void recordInto(SeekPoints points, PacketSamples counter) {
         this.points = points;
         this.counter = counter;
+    }
+
+    /**
+     * {@return whether the codec, in its current state, restarts converging within the pre-roll}
+     */
+    boolean converges() {
+        return DecoderRestarts.converges(decoder);
     }
 
     /**
@@ -1063,6 +1112,36 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     long position() {
         return position;
+    }
+
+    /**
+     * Returns the state of a decode from the start before the packet it received last, with what a
+     * {@link TimelineReplay} needs to go on checking the timestamps from there, when every packet so far started at
+     * the output position and the sample count its timestamp puts it at.
+     *
+     * @return the point and what the replay carries, or {@code null}
+     */
+    TimestampCheck timestampCheck() {
+        if (restarted || !timestampsExact || !positionsFollow || !placedOnce || origin == UNKNOWN || pending == null
+                || begun || finishing) {
+            return null;
+        }
+        var stamp = timestamp(pending);
+        if (stamp == Packet.NO_TIMESTAMP) {
+            return null;
+        }
+        var point = new SeekPoints.Point(stamp, pending.data().length, SeekPoints.checksum(pending), position,
+                timeline.copy(), counter == null ? 0 : counter.state(), decoder.sampleRate(), false);
+        return new TimestampCheck(point, new long[]{produced, 1, positionOffset, -origin});
+    }
+
+    /**
+     * The state of a decode from the start before a packet, with what a replay carries to go on checking timestamps.
+     *
+     * @param point the state
+     * @param carried the samples produced before the packet and the offsets of the first placed packet
+     */
+    record TimestampCheck(SeekPoints.Point point, long[] carried) {
     }
 
     /**
@@ -1880,6 +1959,15 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (fill > 0) {
             fillSilence(buffer, fill);
         }
+        if (!restarted && index != PacketTimeline.UNKNOWN) {
+            var offset = position - index - packetSkip;
+            if (!placedOnce) {
+                placedOnce = true;
+                positionOffset = offset;
+            } else if (offset != positionOffset) {
+                positionsFollow = false;
+            }
+        }
     }
 
     /**
@@ -2372,11 +2460,22 @@ public final class AudioStreamDecoder implements AutoCloseable {
         private final boolean restartsAtStart;
 
         /**
-         * Whether a seek restarts at points recorded by an exact decode ({@link #NONE} when it does not), and whether
+         * Whether a seek can restart at points recorded by an exact decode ({@link #NONE} when it cannot), and whether
          * a replay may also record them by counting samples from the packet headers ({@link #COUNTED}) or only a
          * decode may ({@link #DECODED}).
          */
         private final int points;
+
+        /**
+         * Whether the container stores times rather than samples, so that its first packets agreeing with their
+         * timestamps does not show that the later ones do.
+         */
+        private final boolean rounded;
+
+        /**
+         * The state before the track's first packet, where a check of the timestamps starts, or {@code null}.
+         */
+        private final SeekPoints.Point start;
 
         /**
          * The value of {@link #points} when seeks do not use points.
@@ -2401,18 +2500,24 @@ public final class AudioStreamDecoder implements AutoCloseable {
          * @param origin the origin of a decode from the start, or {@link #UNKNOWN}
          * @param originRate the codec rate the origin counts in
          * @param exact whether the timestamps place packets to the sample
-         * @param points whether seeks restart at recorded points: {@link #NONE}, {@link #COUNTED} or
+         * @param points whether seeks can restart at recorded points: {@link #NONE}, {@link #COUNTED} or
          * {@link #DECODED}
+         * @param rounded whether the container stores times rather than samples
+         * @param converges whether the codec, as the first packets left it, restarts converging within the pre-roll
+         * @param start the state before the track's first packet, or {@code null}
          */
-        Timing(AudioTrack track, long streamStart, long origin, int originRate, boolean exact, int points) {
+        Timing(AudioTrack track, long streamStart, long origin, int originRate, boolean exact, int points,
+               boolean rounded, boolean converges, SeekPoints.Point start) {
             this.track = track;
             this.trackId = track.id();
             this.streamStart = streamStart;
             this.origin = origin;
             this.originRate = originRate;
             this.exact = exact;
-            this.restartsAtStart = predictsFromStart(track);
+            this.restartsAtStart = predictsFromStart(track) || !converges;
             this.points = restartsAtStart ? NONE : points;
+            this.rounded = rounded;
+            this.start = start;
         }
 
         /**
@@ -2428,6 +2533,27 @@ public final class AudioStreamDecoder implements AutoCloseable {
          */
         int codecRate() {
             return rate();
+        }
+
+        /**
+         * {@return whether the container stores times rather than samples}
+         */
+        boolean rounded() {
+            return rounded;
+        }
+
+        /**
+         * {@return whether every restart begins at the track's first packet}
+         */
+        boolean restartsAtStart() {
+            return restartsAtStart;
+        }
+
+        /**
+         * {@return the state before the track's first packet, or {@code null} when unknown}
+         */
+        SeekPoints.Point start() {
+            return start;
         }
 
         /**

@@ -15,6 +15,7 @@ import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.container.internal.Annotations;
 import com.github.auties00.smalt.container.internal.SeekTimes;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
+import com.github.auties00.smalt.container.internal.TrackTimings;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
@@ -261,6 +262,11 @@ import java.util.Set;
  * random-access source would have shifted every timestamp of the track.
  */
 public final class Mp4Demuxer implements Demuxer {
+    static {
+        TrackTimings.register(Mp4Demuxer.class, (demuxer, trackId, visitor) ->
+                ((Mp4Demuxer) demuxer).walkTimings(trackId, visitor));
+    }
+
     /**
      * The largest first sample read to refine an AAC track; a raw data block of 48 channels at
      * the 6144 bits each channel may use fits.
@@ -2288,6 +2294,49 @@ public final class Mp4Demuxer implements Demuxer {
             sideData.discard(track.trimAmounts[trim * 2], track.trimAmounts[trim * 2 + 1]);
         }
         return new Packet(track.id, data, pts, dts, duration, flags, sideData.build(), samples.number(index));
+    }
+
+    /**
+     * Hands the packets of a track as {@link #read()} returns them, but for their bytes, to a visitor, when every
+     * sample of the file is indexed and the track keeps one sample description.
+     *
+     * @param trackId the identifier of the track
+     * @param visitor takes each packet and tells whether to go on
+     * @return {@code true} when the packets were walked
+     */
+    private boolean walkTimings(int trackId, java.util.function.Predicate<Packet> visitor) {
+        if (state.fragmentScan >= 0) {
+            return false;
+        }
+        for (var track : active) {
+            if (track.id != trackId) {
+                continue;
+            }
+            var samples = track.samples;
+            for (var index = 1; index < samples.count; index++) {
+                if (samples.description(index) != samples.description(0)) {
+                    return false;
+                }
+            }
+            var empty = new byte[0];
+            for (var index = 0; index < samples.count; index++) {
+                var decode = samples.dts[index] + track.shift;
+                var pts = decode + samples.ctsOffsets[index];
+                var dts = decode - track.compositionShift;
+                var duration = Integer.toUnsignedLong(samples.durations[index]);
+                var trim = track.trimOf(index);
+                var flags = samples.isKeyframe(index) ? samples.isDiscarded(index) ? KEY_DISCARD_FLAGS : KEY_FLAGS
+                        : samples.isDiscarded(index) ? DISCARD_FLAGS : Set.<PacketFlag>of();
+                var sideData = trim < 0 ? PacketSideData.NONE : PacketSideData.builder()
+                        .discard(track.trimAmounts[trim * 2], track.trimAmounts[trim * 2 + 1]).build();
+                if (!visitor.test(new Packet(track.id, empty, pts, dts, duration, flags, sideData,
+                        samples.number(index)))) {
+                    break;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /**

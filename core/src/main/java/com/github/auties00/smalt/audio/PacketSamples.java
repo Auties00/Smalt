@@ -1,11 +1,14 @@
 package com.github.auties00.smalt.audio;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.Ac3Configs;
+import com.github.auties00.smalt.internal.codec.AmrConfigs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.VorbisSetup;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.track.AudioTrack;
+import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
 /**
@@ -21,6 +24,10 @@ import com.github.auties00.smalt.track.Packet;
  * cannot tell a rejection
  * ({@link #predictsRejection()} is {@code false}); for FLAC it is the block size of the frame header, the codec
  * rejecting a frame whose checksum fails.
+ *
+ * <p>A nominal counter ({@link #nominal(AudioTrack, int)}) tells the count of a packet the codec decodes for more
+ * codecs (Opus, AC-3 and E-AC-3, MP2, AMR, ALAC, the ADPCM and GSM framings, AAC of any rate), never whether the codec
+ * rejects it: it serves to check timestamps against the samples, where a rejected packet's time is filled anyway.
  *
  * <p>The count is that of the codec in a decode from the start of the track; it may differ in the first packets
  * after a restart. A counter keeps the state the next count depends on (the last Vorbis block), which
@@ -79,6 +86,38 @@ final class PacketSamples {
      */
     private final boolean flac;
 
+    /**
+     * The codec a nominal counter counts by its own framing ({@link #NOMINAL_OPUS} and the other constants), or 0.
+     */
+    private int nominal;
+
+    /**
+     * The samples of a unit of a framing counted by units of {@link #unitBytes} bytes, at the track's rate.
+     */
+    private int unitSamples;
+
+    /**
+     * The bytes of a unit of {@link #unitSamples} samples, or 0.
+     */
+    private int unitBytes;
+
+    /**
+     * The track's own rate, which a nominal count is rescaled from.
+     */
+    private int trackRate;
+
+    private static final int NOMINAL_OPUS = 1;
+
+    private static final int NOMINAL_DOLBY = 2;
+
+    private static final int NOMINAL_MPEG = 3;
+
+    private static final int NOMINAL_AMR_NB = 4;
+
+    private static final int NOMINAL_AMR_WB = 5;
+
+    private static final int NOMINAL_UNITS = 6;
+
     private PacketSamples(int rate, int[] modeBlocks, boolean[] modeLong, int modeBits, int frameLength) {
         this(rate, modeBlocks, modeLong, modeBits, frameLength, 0, false);
     }
@@ -109,6 +148,143 @@ final class PacketSamples {
             case FLAC -> new PacketSamples(rate, null, null, 0, 0, 0, true);
             default -> pcm(track, rate);
         };
+    }
+
+    /**
+     * Returns a counter of the samples a codec decodes each packet of a track to when it takes the packet, for
+     * checking timestamps: {@link #of(AudioTrack, int)} where it applies, else a count from the codec's framing.
+     *
+     * @param track the audio track whose packets are counted
+     * @param rate the rate the codec decodes the track at, in hertz
+     * @return the counter, or {@code null} when the codec's framing does not tell the counts
+     */
+    static PacketSamples nominal(AudioTrack track, int rate) {
+        var exact = of(track, rate);
+        if (exact != null) {
+            return exact;
+        }
+        var counter = new PacketSamples(rate, null, null, 0, 0);
+        counter.trackRate = track.sampleRate() > 0 ? track.sampleRate() : rate;
+        switch (track.codec()) {
+            case OPUS -> counter.nominal = NOMINAL_OPUS;
+            case AC3, EAC3 -> counter.nominal = NOMINAL_DOLBY;
+            case MP2 -> counter.nominal = NOMINAL_MPEG;
+            case AMR_NB -> counter.nominal = NOMINAL_AMR_NB;
+            case AMR_WB -> counter.nominal = NOMINAL_AMR_WB;
+            case AAC -> {
+                var config = track.codecConfig().orElse(null);
+                try {
+                    var aac = config == null ? null : AudioConfigs.parseAac(config);
+                    if (aac == null || aac.objectType() == 42 || aac.sampleRate() <= 0
+                            || (long) aac.frameLength() * rate % aac.sampleRate() != 0) {
+                        return null;
+                    }
+                    return new PacketSamples(rate, null, null, 0, (int) ((long) aac.frameLength() * rate
+                            / aac.sampleRate()));
+                } catch (MediaException.Malformed exception) {
+                    return null;
+                }
+            }
+            case ALAC -> {
+                var config = track.codecConfig().orElse(null);
+                try {
+                    var length = config == null ? 0
+                            : AudioConfigs.parseAlac(AudioConfigs.alacConfig(config)).frameLength();
+                    return length > 0 && counter.trackRate == rate ? new PacketSamples(rate, null, null, 0, length)
+                            : null;
+                } catch (MediaException.Malformed exception) {
+                    return null;
+                }
+            }
+            case ADPCM_IMA_QT, GSM, MACE3, MACE6 -> {
+                var channels = track.layout().map(ChannelLayout::channels).orElse(1);
+                counter.nominal = NOMINAL_UNITS;
+                counter.unitBytes = switch (track.codec()) {
+                    case ADPCM_IMA_QT -> 34 * channels;
+                    case GSM -> 33;
+                    case MACE3 -> 2 * channels;
+                    default -> channels;
+                };
+                counter.unitSamples = track.codec() == Codec.ADPCM_IMA_QT ? 64 : track.codec() == Codec.GSM ? 160 : 6;
+            }
+            default -> {
+                return null;
+            }
+        }
+        return counter;
+    }
+
+    /**
+     * Returns the count of a nominal counter's framing.
+     *
+     * @param data the packet bytes
+     * @return the samples at the codec rate, or {@link #UNKNOWN}
+     */
+    private long nominalCount(byte[] data) {
+        long samples;
+        long from;
+        switch (nominal) {
+            case NOMINAL_OPUS -> {
+                samples = AudioConfigs.opusPacketSamples(data);
+                from = 48_000;
+            }
+            case NOMINAL_DOLBY -> {
+                samples = 0;
+                from = 0;
+                for (var position = 0; position < data.length; ) {
+                    var frame = Ac3Configs.parse(data, position, data.length - position);
+                    if (frame == null) {
+                        break;
+                    }
+                    if (frame.independent() && frame.substreamId() == 0 && frame.sampleRate() > 0) {
+                        samples += frame.blocks() * 256L;
+                        from = frame.sampleRate();
+                    }
+                    position += frame.length();
+                }
+            }
+            case NOMINAL_MPEG -> {
+                samples = 0;
+                from = 0;
+                for (var offset = 0; data.length - offset >= MpegAudioHeader.SIZE; ) {
+                    var header = MpegAudioHeader.read(data, offset);
+                    if (!MpegAudioHeader.isValid(header) || MpegAudioHeader.isFreeFormat(header)) {
+                        break;
+                    }
+                    samples += MpegAudioHeader.samplesPerFrame(header);
+                    from = MpegAudioHeader.sampleRate(header);
+                    offset += MpegAudioHeader.frameBytes(header, 0) + MpegAudioHeader.padding(header);
+                }
+            }
+            case NOMINAL_AMR_NB, NOMINAL_AMR_WB -> {
+                var wideband = nominal == NOMINAL_AMR_WB;
+                var frames = 0L;
+                for (var position = 0; position < data.length; frames++) {
+                    var size = AmrConfigs.payloadSize(wideband, (data[position] >> 3) & 0x0F);
+                    if (size < 0) {
+                        return UNKNOWN;
+                    }
+                    position += 1 + size;
+                }
+                samples = frames * (wideband ? 320 : 160);
+                from = wideband ? 16_000 : 8_000;
+            }
+            default -> {
+                samples = (long) (data.length / unitBytes) * unitSamples;
+                from = trackRate;
+            }
+        }
+        if (samples <= 0 || from <= 0 || samples * rate % from != 0) {
+            return UNKNOWN;
+        }
+        return samples * rate / from;
+    }
+
+    /**
+     * {@return whether the counts depend on the packets' bytes, rather than being the same for every packet}
+     */
+    boolean readsData() {
+        return frameLength == 0;
     }
 
     /**
@@ -190,7 +366,7 @@ final class PacketSamples {
      * {@return whether the counter tells when the codec rejects a packet}
      */
     boolean predictsRejection() {
-        return frameLength == 0 && !flac;
+        return frameLength == 0 && !flac && nominal == 0;
     }
 
     /**
@@ -203,6 +379,9 @@ final class PacketSamples {
     long count(Packet packet) {
         if (frameLength > 0) {
             return frameLength;
+        }
+        if (nominal != 0) {
+            return nominalCount(packet.data());
         }
         if (frameBytes > 0) {
             var data = packet.data();

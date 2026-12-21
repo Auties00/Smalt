@@ -18,9 +18,15 @@ import java.util.function.Predicate;
  */
 public final class DecoderRestarts {
     /**
-     * The tests, by the class of the decoder.
+     * The tests of a restart that reproduces the state exactly, by the class of the decoder.
      */
     private static final Map<Class<?>, Predicate<Object>> TESTS = new ConcurrentHashMap<>();
+
+    /**
+     * The tests of a restart whose output converges within the pre-roll but for the documented noise of noise
+     * substitution, by the class of the decoder.
+     */
+    private static final Map<Class<?>, Predicate<Object>> CONVERGING = new ConcurrentHashMap<>();
 
     /**
      * Prevents instantiation.
@@ -36,7 +42,21 @@ public final class DecoderRestarts {
      * @param test whether a decoder of the class, in its current state, is one a restart reproduces
      */
     public static void register(Class<?> type, Predicate<Object> test) {
+        register(type, test, test);
+    }
+
+    /**
+     * Registers the tests of one kind of decoder whose restarts differ only by the noise a generator that runs from
+     * the start of the stream draws, such as the noise substitution of AAC.
+     *
+     * @param type the decoder class
+     * @param test whether a decoder of the class, in its current state, is one a restart reproduces
+     * @param converging whether a restart of a decoder of the class, in its current state, gives the same output after
+     * the pre-roll but for the substituted noise
+     */
+    public static void register(Class<?> type, Predicate<Object> test, Predicate<Object> converging) {
         TESTS.put(type, test);
+        CONVERGING.put(type, converging);
     }
 
     /**
@@ -49,5 +69,18 @@ public final class DecoderRestarts {
     public static boolean reproducible(AudioDecoder decoder) {
         var test = TESTS.get(decoder.getClass());
         return test != null && test.test(decoder);
+    }
+
+    /**
+     * Returns whether a decoder in its current state is one whose restart a pre-roll before the target converges to,
+     * but for the noise a generator that runs from the start of the stream draws. A decoder whose class registered
+     * nothing is taken to converge, as the codecs without such state do.
+     *
+     * @param decoder the decoder to test, of any class
+     * @return {@code false} when the decoder's class registered a test that fails
+     */
+    public static boolean converges(AudioDecoder decoder) {
+        var test = CONVERGING.get(decoder.getClass());
+        return test == null || test.test(decoder);
     }
 }

@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.internal.AacExtensions;
 import com.github.auties00.smalt.container.internal.Annotations;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.mpeg.internal.Id3v2;
 import com.github.auties00.smalt.container.mpeg.internal.TrailingTags;
@@ -116,6 +117,11 @@ import java.util.Optional;
  * smaller). An in-memory source keeps nothing, since reading it again costs no input.
  */
 public final class AdtsDemuxer implements Demuxer {
+    static {
+        // a seek past the indexed size estimates where it lands
+        ExactSeeks.register(AdtsDemuxer.class, demuxer -> ((AdtsDemuxer) demuxer).seeksExactly());
+    }
+
     /**
      * The sync extension type announcing a backward-compatible spectral band replication.
      */
@@ -1011,6 +1017,16 @@ public final class AdtsDemuxer implements Demuxer {
     @Override
     public boolean isSeekable() {
         return audioEnd >= 0;
+    }
+
+    /**
+     * Returns whether a seek lands on the packet, and the timestamp, a read from the start returns, rather than
+     * estimating them from the bit rate.
+     *
+     * @return {@code true} when every seek is exact
+     */
+    private boolean seeksExactly() {
+        return audioEnd - firstFrame <= MAX_SCANNED_BYTES;
     }
 
     /**

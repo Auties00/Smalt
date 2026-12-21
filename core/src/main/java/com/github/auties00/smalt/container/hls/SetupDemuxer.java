@@ -1,13 +1,14 @@
 package com.github.auties00.smalt.container.hls;
 
-import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.AttachedPicture;
+import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ChapterEdition;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Timecode;
 import com.github.auties00.smalt.container.internal.AacExtensions;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.header.AacRates;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
@@ -32,6 +33,11 @@ import java.util.Set;
  * configuration, which gives its output rate. Everything else is the wrapped demuxer's.
  */
 final class SetupDemuxer implements Demuxer {
+    static {
+        // the wrapped demuxer seeks
+        ExactSeeks.register(SetupDemuxer.class, demuxer -> ExactSeeks.exact(((SetupDemuxer) demuxer).demuxer));
+    }
+
     /**
      * The demuxer of the frames.
      */

@@ -5,6 +5,7 @@ import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.EventMessage;
+import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SegmentSource;
 import com.github.auties00.smalt.container.internal.StreamMerge;
@@ -98,6 +99,11 @@ import java.util.Set;
  * {@link DashDemuxerOptions.RepresentationSelector#bandwidthAtMost(long)}.
  */
 public final class DashDemuxer implements Demuxer {
+    static {
+        // each stream seeks as the demuxer of its segments does
+        ExactSeeks.register(DashDemuxer.class, demuxer -> ((DashDemuxer) demuxer).merge.seeksExactly());
+    }
+
     /**
      * The streams.
      */
