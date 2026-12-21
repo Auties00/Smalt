@@ -426,7 +426,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Reads:** `read()` returns one period as a planar float `AudioBuffer`; `read(float[]...)` and `read(short[]...)` fill interleaved arrays.
 - **Writes:** `write(AudioBuffer)`, `write(float[]...)` or `write(short[]...)`; a write blocks only while the queue is full.
 - **Builder:** set `sampleRate`, `channels`, `period`, `latency`, `bufferDuration`, `shareMode` and `voiceProcessing`; durations go from 1 ms to 10 s.
-- **Voice processing:** shared captures only. Windows puts the stream in the `Communications` category (the driver's call effects run, and Windows may lower other apps as the user set); macOS uses the voice processing unit, which cancels the echo of the default output; Linux asks the sound server for its `echo-cancel` filter (`filter.want`, `media.role=phone`).
+- **Voice processing:** shared captures only. Windows puts the stream in the `Communications` category (the driver's call effects run, and Windows may lower other apps as the user set); macOS uses the voice processing unit, which cancels the echo of the default output; Linux asks the sound server for its `echo-cancel` filter (`filter.want`, `media.role=phone`), and on PipeWire's server runs PipeWire's echo canceller, which cancels the echo of the default output.
 - **Volume and mute:** `volume`, `setVolume`, `muted`, `setMuted` act on the device for every app, as the OS volume control does, and the change outlives the process.
 - **Timing:** `timestampMicros()` and `delayMicros()` on capture, `delayMicros()` on playback, for echo cancellation.
 - **Loss:** a full capture queue drops the oldest audio (`overruns()`); an empty playback queue plays silence (`underruns()`).
@@ -450,7 +450,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Listing is slow:** `cameras()` asks every camera for its modes; `defaultCamera()` and `camera(id)` ask only one.
 - **Controls persist:** a control change applies to the device, so it can outlive the session and affect other apps.
 - **Loopback:** shared mode only, on every OS; process loopbacks too, and neither takes voice processing.
-- **Voice processing:** the OS decides what it does; a device without call effects (Windows) or a server without `module-filter-apply` (Linux) records unprocessed audio, and nothing reports which happened.
+- **Voice processing:** the OS decides what it does; a device without call effects (Windows), or on Linux a sound server that has neither `module-filter-apply` (PulseAudio) nor PipeWire's echo canceller, records unprocessed audio, and nothing reports which happened.
 - **Silent loopback:** reads wait while the output plays nothing; macOS and Linux may deliver silence while the device stays running.
 
 <details>
@@ -507,7 +507,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - A session of a `pulse:` device stays on it: a mixer such as `pavucontrol` cannot move it, and it fails when the device goes away. Only playback on a Bluetooth headset goes on, on the same headset, when the headset changes its profile. Open the ALSA `default` device to follow the server's default.
 - Loopback needs a PulseAudio or PipeWire server; bare ALSA has none. So do process loopback, voice processing and volume, which throw `Unsupported` on a bare ALSA device (`hw:...`).
 - Process loopback finds a process by the `application.process.id` the client set; streams that set none are recorded only by `EXCLUDE_TREE`. The streams are mixed by the session, so they may be offset by up to one period.
-- Voice processing works where the server applies `filter.want=echo-cancel` (PulseAudio's default `module-filter-apply`); PipeWire's `pipewire-pulse` records unprocessed.
+- Voice processing works where the server applies `filter.want=echo-cancel` (PulseAudio's default `module-filter-apply`). On PipeWire's `pipewire-pulse`, which has no such filter, the session loads PipeWire's `libpipewire-module-echo-cancel` into the process and records its source, which cancels the echo of what the default output plays; without a reachable PipeWire daemon or the module and its WebRTC plugin, the input is recorded unprocessed. Such a session stays on the input it opened with, a default one too, and ends when that input goes away.
 - Virtual cameras are `v4l2loopback` output nodes no other process feeds (with `exclusive_caps`, a fed node is a camera instead); pictures go out as `YU12` in the default color space.
 - Captures cannot leave windows out (`Unsupported`); a screen's sound is the default sink's monitor, a window's that of the process its `_NET_WM_PID` names; a window picked in the portal's dialog has no sound (`Unsupported`).
 
@@ -558,7 +558,7 @@ Which OS API serves each device:
 | Audio | WASAPI | CoreAudio | ALSA + PulseAudio protocol |
 | Loopback | WASAPI loopback | CoreAudio process tap (14.2+) | Pulse or PipeWire monitor source |
 | Process loopback | WASAPI process loopback (`ActivateAudioInterfaceAsync`) | CoreAudio process tap of the processes (14.2+) | Monitor streams of the processes' sink inputs, mixed |
-| Voice processing | `AudioCategory_Communications` | `kAudioUnitSubType_VoiceProcessingIO` | `filter.want=echo-cancel`, `media.role=phone` |
+| Voice processing | `AudioCategory_Communications` | `kAudioUnitSubType_VoiceProcessingIO` | `filter.want=echo-cancel`, `media.role=phone`; `libpipewire-module-echo-cancel` in monitor mode on PipeWire |
 | Volume and mute | `IAudioEndpointVolume` | Virtual main volume, `kAudioDevicePropertyMute` | Sink and source volume and mute |
 | Virtual cameras | ➖ | Core Media I/O sink stream of a camera extension | `v4l2loopback` output node, `write` |
 | Video device events | OS notifications + polling | Polling | `/dev` watch + polling |

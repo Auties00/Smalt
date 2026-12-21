@@ -237,8 +237,10 @@ public final class AudioStreamOptions {
      *   on the default output;</li>
      *   <li>on Linux the record stream of a PulseAudio or PipeWire device has the role {@code phone}
      *   and asks for the {@code echo-cancel} filter ({@code filter.want}), which a PulseAudio server
-     *   with {@code module-filter-apply} (in its default configuration) inserts; a server without that
-     *   module records the input unprocessed.</li>
+     *   with {@code module-filter-apply} (in its default configuration) inserts; on PipeWire's server the
+     *   session runs PipeWire's echo canceller ({@code libpipewire-module-echo-cancel}) in this process,
+     *   which cancels the echo of what the default output plays, and records its output, which stays on
+     *   the input the session opened with; a server without either records the input unprocessed.</li>
      * </ul>
      * Only capture sessions in the {@linkplain AudioShareMode#SHARED shared mode} process voice: opening
      * a playback, a loopback, an exclusive capture or, on Linux, a bare ALSA device with it throws

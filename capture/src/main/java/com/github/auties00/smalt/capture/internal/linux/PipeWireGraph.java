@@ -362,6 +362,23 @@ final class PipeWireGraph implements AutoCloseable {
     }
 
     /**
+     * Loads a module into this connection's context, in this process, where it runs until the connection closes or
+     * it unloads itself.
+     *
+     * @param name the module's name, such as {@code libpipewire-module-echo-cancel}
+     * @param arguments the module's arguments, an object in PipeWire's JSON dialect
+     * @return whether the module loaded; {@code false} when it is missing or refuses the arguments
+     */
+    boolean loadModule(String name, String arguments) {
+        PipeWire.lock(loop);
+        try {
+            return !PipeWire.loadModule(context, name, arguments).equals(MemorySegment.NULL);
+        } finally {
+            PipeWire.unlock(loop);
+        }
+    }
+
+    /**
      * Returns the daemon's version.
      *
      * @return the {@code core.version} of the daemon's core object, such as {@code 1.0.5}, or {@code null} when the

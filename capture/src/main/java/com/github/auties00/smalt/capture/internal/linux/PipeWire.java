@@ -533,9 +533,10 @@ final class PipeWire {
 
     /**
      * The bound functions of a connection that lists objects: {@code pw_context_connect},
-     * {@code pw_proxy_destroy} and {@code pw_core_disconnect}.
+     * {@code pw_proxy_destroy}, {@code pw_core_disconnect} and {@code pw_context_load_module}.
      */
-    private record GraphFunctions(MethodHandle contextConnect, MethodHandle proxyDestroy, MethodHandle coreDisconnect) {
+    private record GraphFunctions(MethodHandle contextConnect, MethodHandle proxyDestroy, MethodHandle coreDisconnect,
+                                  MethodHandle loadModule) {
         static GraphFunctions load() {
             if (FUNCTIONS == null) {
                 return null;
@@ -548,7 +549,9 @@ final class PipeWire {
                 return new GraphFunctions(
                         Native.function(library, "pw_context_connect", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_LONG)),
                         Native.function(library, "pw_proxy_destroy", FunctionDescriptor.ofVoid(ADDRESS)),
-                        Native.function(library, "pw_core_disconnect", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
+                        Native.function(library, "pw_core_disconnect", FunctionDescriptor.of(JAVA_INT, ADDRESS)),
+                        Native.function(library, "pw_context_load_module", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS,
+                                ADDRESS, ADDRESS)));
             } catch (Throwable failure) {
                 return null;
             }
@@ -890,6 +893,22 @@ final class PipeWire {
             graph().proxyDestroy.invokeExact(proxy);
             return null;
         });
+    }
+
+    /**
+     * Calls {@code pw_context_load_module}, which loads a module into the context of this process; the context's
+     * destruction unloads it.
+     *
+     * @param name the module's name, such as {@code libpipewire-module-echo-cancel}
+     * @param arguments the module's arguments, an object in PipeWire's JSON dialect
+     * @return the module, or {@link MemorySegment#NULL} when it is missing or refuses the arguments
+     */
+    static MemorySegment loadModule(MemorySegment context, String name, String arguments) {
+        try (var arena = Arena.ofConfined()) {
+            var module = arena.allocateFrom(name);
+            var parameters = arena.allocateFrom(arguments);
+            return call(() -> (MemorySegment) graph().loadModule.invokeExact(context, module, parameters, MemorySegment.NULL));
+        }
     }
 
     /**

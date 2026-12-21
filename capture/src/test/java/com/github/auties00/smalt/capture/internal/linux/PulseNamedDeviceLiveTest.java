@@ -171,14 +171,18 @@ class PulseNamedDeviceLiveTest {
         }
     }
 
-    /** Lists the streams of this process as {@code pactl} does: the sink or source of each, by stream index. */
+    /**
+     * Lists the streams of this process as {@code pactl} does: the sink or source of each, by stream index; those of the
+     * echo canceller a voice capture runs on PipeWire are left out.
+     */
     private static Map<String, String> streams(Kind kind) throws IOException, InterruptedException {
         var streams = new HashMap<String, String>();
         var list = PulseLiveTest.pactl("list", kind == Kind.PLAYBACK ? "sink-inputs" : "source-outputs");
         for (var block : list.split("(?m)^(?=(?:Sink Input|Source Output) #)")) {
             var stream = STREAM.matcher(block);
             var device = DEVICE.matcher(block);
-            if (stream.find() && device.find() && block.contains("application.process.id = \"" + ProcessHandle.current().pid() + "\"")) {
+            if (stream.find() && device.find() && block.contains("application.process.id = \"" + ProcessHandle.current().pid() + "\"")
+                    && !block.contains("node.name = \"" + PipeWireEchoCancel.PREFIX)) {
                 streams.put(stream.group(1), device.group(1));
             }
         }

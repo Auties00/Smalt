@@ -53,7 +53,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * {@code module-filter-apply} (both in its default configuration) then moves the stream to an
  * {@code echo-cancel} filter of the source, cancelling the echo of the sink paired with it, and a
  * server without them records the source unprocessed. Such a stream can be moved, so a move to anything but a
- * filter of its source ends the session.
+ * filter of its source ends the session. PipeWire's server has no such filter: there the session records the source
+ * of an echo canceller of its own ({@link PipeWireEchoCancel}), which processes the session's source (for a default
+ * device, the default source when the session opens) and stays on it as a stream of a named device does; when the
+ * canceller cannot load, the source is recorded unprocessed.
  */
 final class PulseStream implements DeviceEngine, Runnable {
     /**
@@ -83,6 +86,11 @@ final class PulseStream implements DeviceEngine, Runnable {
      * while the stream already connects.
      */
     private static final long DEVICE_TIMEOUT_NANOS = 3_000_000_000L;
+
+    /**
+     * How long the source of an echo canceller may take to appear on the server.
+     */
+    private static final long ECHO_TIMEOUT_NANOS = 3_000_000_000L;
 
     /**
      * The pause before the stream connects again to such a device, in milliseconds.
@@ -121,12 +129,12 @@ final class PulseStream implements DeviceEngine, Runnable {
 
     /**
      * The server's name of the sink or source streamed, or of a default one; changed by the thread only, to the
-     * name of the same headset's new sink.
+     * name of the same headset's new sink or to the source of the session's echo canceller.
      */
     private String target;
 
     /**
-     * Whether {@link #target} names one device rather than a default one.
+     * Whether the session opened with the name of one device rather than a default one.
      */
     private final boolean named;
 
@@ -212,6 +220,12 @@ final class PulseStream implements DeviceEngine, Runnable {
      * was removed; owned by the thread.
      */
     private boolean indexed;
+
+    /**
+     * The echo canceller of a capture with voice processing on PipeWire's server, whose source {@link #target} then
+     * names, or {@code null}; owned by the thread.
+     */
+    private PipeWireEchoCancel echo;
 
     /**
      * Describes a stream.
@@ -337,7 +351,10 @@ final class PulseStream implements DeviceEngine, Runnable {
             server = connection;
         }
         plan = StreamPlan.resolve(options, nativeRate, nativeChannels);
-        if (named && !connection.subscribe(this::onChange)) {
+        if (options.voiceProcessing() && !playback) {
+            cancelEcho(connection);
+        }
+        if (pinned() && !connection.subscribe(this::onChange)) {
             throw Pulse.failure("pa_context_subscribe", "cannot follow the devices of the sound server", connection.error());
         }
         var deadline = System.nanoTime() + DEVICE_TIMEOUT_NANOS;
@@ -374,10 +391,49 @@ final class PulseStream implements DeviceEngine, Runnable {
     }
 
     /**
+     * Returns whether the stream stays on the one device {@link #target} names: a named device, or the source of an
+     * echo canceller.
+     */
+    private boolean pinned() {
+        return named || echo != null;
+    }
+
+    /**
+     * Records the source of an echo canceller of the session's own ({@link PipeWireEchoCancel}) on PipeWire's server,
+     * once the server lists it; the source is recorded unprocessed when the server is another, when the canceller
+     * cannot load, or when its source does not appear in time.
+     *
+     * @throws InterruptedException if the thread is interrupted while it waits for the canceller's source
+     */
+    private void cancelEcho(PulseServer connection) throws InterruptedException {
+        var snapshot = connection.snapshot();
+        var input = snapshot == null ? null : PipeWireEchoCancel.input(snapshot, target);
+        var loaded = input == null ? null : PipeWireEchoCancel.load(input);
+        if (loaded == null) {
+            return;
+        }
+        echo = loaded;
+        var deadline = System.nanoTime() + ECHO_TIMEOUT_NANOS;
+        while (true) {
+            var current = connection.snapshot();
+            if (current != null && PulseDevices.lists(current, false, loaded.source())) {
+                target = loaded.source();
+                return;
+            }
+            if (stopping || System.nanoTime() >= deadline) {
+                echo = null;
+                loaded.close();
+                return;
+            }
+            Thread.sleep(DEVICE_RETRY_MILLIS);
+        }
+    }
+
+    /**
      * Returns whether the server lists the device it refused, whose session manager may still be preparing it.
      */
     private boolean preparing(PulseServer connection) {
-        var snapshot = named ? connection.snapshot() : null;
+        var snapshot = pinned() ? connection.snapshot() : null;
         return snapshot != null && snapshot.server().contains("PipeWire") && PulseDevices.lists(snapshot, playback, target);
     }
 
@@ -391,7 +447,7 @@ final class PulseStream implements DeviceEngine, Runnable {
         var mainloop = connection.mainloop();
         var properties = new HashMap<String, String>();
         var flags = Pulse.STREAM_ADJUST_LATENCY | Pulse.STREAM_INTERPOLATE_TIMING | Pulse.STREAM_AUTO_TIMING_UPDATE;
-        if (named) {
+        if (pinned()) {
             properties.putAll(ONLY_TARGET);
             if (!options.voiceProcessing()) {
                 flags |= Pulse.STREAM_DONT_MOVE;
@@ -472,7 +528,8 @@ final class PulseStream implements DeviceEngine, Runnable {
             throw new CaptureException.DeviceFailure("pa_context_get_server_info",
                     "the sound server of " + device.name() + " closed the connection");
         }
-        if (named && !PulseDevices.lists(snapshot, playback, target) || indexed && !PulseDevices.listsSink(snapshot, connectedIndex)) {
+        if (pinned() && !PulseDevices.lists(snapshot, playback, target) || indexed && !PulseDevices.listsSink(snapshot, connectedIndex)
+                || echo != null && !PulseDevices.lists(snapshot, false, echo.input().source())) {
             throw new CaptureException.DeviceUnavailable("the audio device " + device.name() + " was removed");
         }
         if (!PulseDevices.serves(snapshot, playback, connected, target)) {
@@ -726,6 +783,10 @@ final class PulseStream implements DeviceEngine, Runnable {
         if (current != null) {
             disconnect(current);
             current.close();
+        }
+        if (echo != null) {
+            echo.close();
+            echo = null;
         }
         if (captureSession != null) {
             captureSession.end();

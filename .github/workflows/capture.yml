@@ -538,12 +538,13 @@ jobs:
           retention-days: 14
 
       # In a JVM of its own: libpulse connects to the server PULSE_SERVER names, which the tests above left to PulseAudio.
-      - name: Sessions of named devices on PipeWire's sound server
+      # A capture with voice processing there loads PipeWire's echo canceller from the daemon PIPEWIRE_RUNTIME_DIR names.
+      - name: Sessions of named devices and voice processing on PipeWire's sound server
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' && runner.os == 'Linux' && inputs.tests == '' }}
         shell: bash
         run: |
           PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
-            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest' \
+            -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseVoiceLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
 
       # At the end, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
