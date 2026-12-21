@@ -335,7 +335,7 @@ Open a block for the exact profiles and options of each codec.
 - TIFF edits write new metadata to the first directory only (removals reach every page), take only the TIFF text keys listed above, and cannot add an EXIF thumbnail.
 - HEIC and AVIF edits change only the primary item's ICC profile, and refuse files without a primary item.
 - C2PA manifest stores are read and written as stored: their signatures, certificates and hash bindings are not validated, and no manifest is signed. Changing any other metadata of a signed file breaks its hard binding, as it does with every C2PA tool.
-- JPEG XL edits cannot change the ICC profile; with reconstruction data, EXIF and XMP keep their length.
+- JPEG XL edits cannot change the ICC profile; with JPEG reconstruction data, EXIF and XMP cannot be removed or grow past the length the original JPEG had (a shorter block, such as one without its location, is padded to that length).
 - BMP edits refuse OS/2 bitmap arrays and OS/2 Huffman or RLE24 files.
 - A WebP stream edit holds the whole file in memory.
 

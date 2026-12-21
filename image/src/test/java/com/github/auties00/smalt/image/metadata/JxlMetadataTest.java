@@ -8,6 +8,7 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.image.jxl.JxlDecoder;
+import com.github.auties00.smalt.image.jxl.JxlEncoder;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.metadata.XmpPacket;
 import com.github.auties00.smalt.testkit.Fixtures;
@@ -378,15 +379,43 @@ class JxlMetadataTest {
         }
 
         @Test
-        @DisplayName("an EXIF or XMP edit that changes a length the reconstruction data records is refused")
+        @DisplayName("an EXIF or XMP edit that removes or grows a payload the reconstruction data records is refused")
         void lengthChange() throws IOException {
             var file = fixture("tagged.jxl");
             assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(file,
                     ImageMetadataEdit.keepAll().toBuilder().exif(exif("A much longer artist name")).build()));
+            var longer = XmpPacket.empty().with(XmpPacket.DC, "description", "x".repeat(4096));
+            assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(file,
+                    ImageMetadataEdit.keepAll().toBuilder().xmp(longer).build()));
             assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(file,
                     ImageMetadataEdit.keepAll().toBuilder().removeXmp().build()));
             assertThrows(MediaException.Unsupported.class, () -> ImageMetadataEditor.apply(file,
                     ImageMetadataEdit.stripAll()));
+        }
+
+        @Test
+        @DisplayName("removing the location pads EXIF and XMP to their recorded lengths, so the JPEG rebuilds")
+        void stripLocation() throws IOException, MediaException, InterruptedException {
+            var tagged = fixture("tagged.jpg");
+            var metadata = ImageMetadata.read(tagged);
+            var located = ImageMetadataEditor.apply(tagged, ImageMetadataEdit.keepAll().toBuilder()
+                    .exif(metadata.exif().orElseThrow().with(ExifData.Directory.GPS, 0x0001, new ExifValue.Ascii("N"))
+                            .with(ExifData.Directory.GPS, 0x0002, ExifValue.ofRational(45, 1)))
+                    .xmp(metadata.xmp().orElseThrow().with(XmpPacket.EXIF, "GPSLatitude", "45,28.0N")
+                            .with(XmpPacket.PHOTOSHOP, "City", "Milano"))
+                    .build());
+            var file = JxlEncoder.recompressJpeg(MediaSource.of(located));
+            assertTrue(types(file).contains("jbrd"));
+            var stripped = ImageMetadataEditor.stripLocation(file);
+            var jpeg = JxlDecoder.reconstructJpeg(MediaSource.of(stripped)).orElseThrow();
+            assertFalse(ImageMetadata.read(stripped).hasLocation());
+            assertFalse(ImageMetadata.read(jpeg).hasLocation());
+            assertSamePixels(located, jpeg);
+            var kept = ImageMetadata.read(jpeg);
+            assertEquals(metadata.exif().orElseThrow().ifd0().get(0x013B), kept.exif().orElseThrow().ifd0().get(0x013B));
+            assertEquals(metadata.xmp().orElseThrow().get(XmpPacket.DC, "title"), kept.xmp().orElseThrow()
+                    .get(XmpPacket.DC, "title"));
+            assertArrayEquals(stripped, ImageMetadataEditor.stripLocation(stripped));
         }
 
         @Test

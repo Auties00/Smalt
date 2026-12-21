@@ -17,6 +17,7 @@ import com.github.auties00.smalt.metadata.XmpPacket;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,7 +37,9 @@ import java.util.Set;
  * a profile from a codestream that embeds none changes nothing), nor can IPTC data, comments or
  * text be stored. Since JPEG reconstruction takes the EXIF and XMP
  * payloads from their boxes and requires the lengths the original JPEG file had, an edit of a
- * file with a {@code jbrd} box must keep such a payload's length.
+ * file with a {@code jbrd} box can neither remove such a payload nor make it longer, and a shorter
+ * one is padded to that length (an EXIF block with zeros after its TIFF data, an XMP packet with
+ * whitespace before its closing processing instruction).
  *
  * <p>JUMBF superboxes are the top-level {@code jumb} boxes, plain or compressed; the one of type
  * {@code c2pa} is the C2PA manifest store (C2PA Technical Specification 2.2, A.3.8), which a
@@ -194,15 +197,23 @@ final class JxlFile<X extends Exception, Y extends Exception> implements ImageFi
         }
         var changeExif = !(target.exif() instanceof ImageMetadataEdit.Change.Keep);
         var changeXmp = !(target.xmp() instanceof ImageMetadataEdit.Change.Keep);
+        var exif = target.exifBytes();
+        var xmp = target.xmpPacket() != null ? target.xmpPacket().toBytes() : null;
+        var lengths = reconstructionLengths(changeExif || changeXmp);
+        if (changeExif && lengths[0] > 0) {
+            exif = fitExif(exif, lengths[0]);
+        }
+        if (changeXmp && lengths[1] > 0) {
+            xmp = fitXmp(target.xmpPacket(), lengths[1]);
+        }
         byte[] exifBox = null;
-        if (target.exifBytes() != null) {
-            var payload = new byte[4 + target.exifBytes().length];
-            System.arraycopy(target.exifBytes(), 0, payload, 4, target.exifBytes().length);
+        if (exif != null) {
+            var payload = new byte[4 + exif.length];
+            System.arraycopy(exif, 0, payload, 4, exif.length);
             exifBox = box("Exif", payload);
         }
-        var xmpBox = target.xmpPacket() != null ? box("xml ", target.xmpPacket().toBytes()) : null;
+        var xmpBox = xmp != null ? box("xml ", xmp) : null;
         var c2paBox = target.c2paBytes();
-        checkReconstruction(changeExif, exifBox, changeXmp, xmpBox);
         var plan = EditPlan.builder();
         if (bare()) {
             if (exifBox == null && xmpBox == null && c2paBox == null) {
@@ -277,40 +288,71 @@ final class JxlFile<X extends Exception, Y extends Exception> implements ImageFi
     }
 
     /**
-     * Checks that an edit keeps the metadata lengths the JPEG reconstruction data requires.
+     * Returns the metadata lengths the JPEG reconstruction data records.
      *
-     * @param changeExif whether the EXIF box changes
-     * @param exifBox the new EXIF box, or {@code null} when removed or unchanged
-     * @param changeXmp whether the XMP box changes
-     * @param xmpBox the new XMP box, or {@code null} when removed or unchanged
-     * @throws MediaException.Unsupported.Feature if a changed payload would no longer have the length
-     * the reconstruction data records
+     * @param changes whether the edit changes the EXIF block or the XMP packet
+     * @return the EXIF and XMP payload lengths, in that order, 0 for a kind whose length is free: one the
+     * original JPEG file did not hold, or any when the file has no reconstruction data that parses or the edit
+     * changes neither
      * @throws MediaException.LimitExceeded if a declared size exceeds the limits
      */
-    private void checkReconstruction(boolean changeExif, byte[] exifBox, boolean changeXmp, byte[] xmpBox)
-            throws MediaException.Unsupported.Feature, MediaException.LimitExceeded {
+    private long[] reconstructionLengths(boolean changes) throws MediaException.LimitExceeded {
         var jbrd = codestream.container().jbrd();
-        if (jbrd == null || (!changeExif && !changeXmp)) {
-            return;
+        if (jbrd == null || !changes) {
+            return new long[2];
         }
-        long[] lengths;
         try {
-            lengths = JpegReconstructor.metadataLengths(jbrd, limits);
+            return JpegReconstructor.metadataLengths(jbrd, limits);
         } catch (MediaException.Malformed exception) {
             // reconstruction data that does not parse cannot be reconstructed anyway
-            return;
+            return new long[2];
         }
-        // the reconstruction takes the Exif payload after its offset field, and the whole xml payload
-        if (changeExif && lengths[0] > 0 && (exifBox == null ? 0 : exifBox.length - 12) != lengths[0]) {
-            throw new MediaException.Unsupported.Feature("jxl",
-                    "the EXIF block of a jxl file with JPEG reconstruction data "
-                    + "must keep its length of " + lengths[0] + " bytes");
+    }
+
+    /**
+     * Fits a new EXIF block to the length the JPEG reconstruction data records, so that the JPEG
+     * file it rebuilds keeps its EXIF segment: a shorter block is padded with zeros after its TIFF
+     * data.
+     *
+     * @param exif the new block, or {@code null} when it is removed
+     * @param length the recorded length
+     * @return the block of the recorded length
+     * @throws MediaException.Unsupported.Feature if the block is removed or longer than the recorded
+     * length
+     * @throws MediaException.LimitExceeded if the recorded length exceeds the limits
+     */
+    private byte[] fitExif(byte[] exif, long length) throws MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
+        if (exif == null || exif.length > length) {
+            throw new MediaException.Unsupported.Feature("jxl", "the EXIF block of a jxl file with JPEG "
+                    + "reconstruction data cannot be removed or grow past its length of " + length + " bytes");
         }
-        if (changeXmp && lengths[1] > 0 && (xmpBox == null ? 0 : xmpBox.length - 8) != lengths[1]) {
-            throw new MediaException.Unsupported.Feature("jxl",
-                    "the XMP packet of a jxl file with JPEG reconstruction data "
-                    + "must keep its length of " + lengths[1] + " bytes");
+        LimitChecks.checkAllocationLimits(limits, length);
+        return Arrays.copyOf(exif, (int) length);
+    }
+
+    /**
+     * Fits a new XMP packet to the length the JPEG reconstruction data records, so that the JPEG
+     * file it rebuilds keeps its XMP segment: a shorter packet gets whitespace padding before its
+     * closing processing instruction.
+     *
+     * @param xmp the new packet, or {@code null} when it is removed
+     * @param length the recorded length
+     * @return the serialized packet of the recorded length
+     * @throws MediaException.Unsupported.Feature if the packet is removed or longer than the recorded
+     * length
+     * @throws MediaException.LimitExceeded if the recorded length exceeds the limits
+     */
+    private byte[] fitXmp(XmpPacket xmp, long length) throws MediaException.Unsupported.Feature,
+            MediaException.LimitExceeded {
+        var unpadded = xmp != null ? xmp.toBytes().length : Long.MAX_VALUE;
+        if (unpadded > length) {
+            throw new MediaException.Unsupported.Feature("jxl", "the XMP packet of a jxl file with JPEG "
+                    + "reconstruction data cannot be removed or grow past its length of " + length + " bytes");
         }
+        LimitChecks.checkAllocationLimits(limits, length);
+        // the padding is ASCII, one byte a character
+        return xmp.toXml((int) (length - unpadded)).getBytes(StandardCharsets.UTF_8);
     }
 
     /**
