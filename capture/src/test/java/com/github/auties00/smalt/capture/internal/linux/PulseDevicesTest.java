@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -112,6 +113,68 @@ class PulseDevicesTest {
         assertNull(PulseDevices.headsetOf(sinks(stereo, filter), "filter"));
         assertNull(PulseDevices.headsetOf(sinks(stereo), "filter"));
         assertEquals(Optional.empty(), PulseDevices.headsetSink(sinks(filter), "02:00:5E:10:00:01", stereo.name()));
+    }
+
+    private static PulseServer.Processing processing(String name, boolean source, String monitor, String master, boolean smart,
+                                                     String driver, Map<String, String> properties) {
+        return PulseDevices.processing(name, source, monitor, master, smart, driver, properties::get);
+    }
+
+    @Test
+    @DisplayName("an echo canceller of PulseAudio or PipeWire is told apart from a device, a monitor and another filter")
+    void processing() {
+        var canceller = PulseServer.Processing.ECHO_CANCELLER;
+        assertEquals(canceller, processing("mic.echo-cancel", true, null, "mic", false, "module-echo-cancel.c",
+                Map.of("device.class", "filter")), "PulseAudio's module-echo-cancel");
+        assertEquals(canceller, processing("ec", true, null, "mic", false, "../src/modules/echo-cancel/module-echo-cancel.c",
+                Map.of("device.class", "filter")), "PulseAudio's module-echo-cancel, built with its path");
+        assertEquals(canceller, processing("echo-cancel-source", true, null, null, false, "PipeWire",
+                Map.of("node.link-group", "echo-cancel-42", "node.virtual", "true")), "PipeWire's echo canceller");
+        assertEquals(canceller, processing("echo-cancel-source", true, null, null, false, "PipeWire",
+                Map.of("node.group", "echo-cancel-4242-7")), "PipeWire's echo canceller, named after its process");
+        assertEquals(canceller, processing("ec", true, null, null, false, null, Map.of("node.group", "echo-cancel-7")),
+                "PipeWire's echo canceller by its node group");
+        assertEquals(canceller, processing(PipeWireEchoCancel.PREFIX + "1-1", true, null, null, false, "PipeWire", Map.of()),
+                "this process's own");
+        var none = PulseServer.Processing.NONE;
+        assertEquals(none, processing("alsa_input.pci-0000_00_1f.3.analog-stereo", true, null, null, false, "module-alsa-card.c",
+                Map.of("device.class", "sound")), "a microphone");
+        assertEquals(none, processing("smalt.monitor", true, "smalt", null, false, "module-null-sink.c",
+                Map.of("device.class", "monitor", "node.virtual", "true")), "the monitor of a virtual sink");
+        assertEquals(none, processing("speakers", false, "speakers.monitor", null, false, "PipeWire", Map.of()), "a sink");
+        assertEquals(none, processing("mic.echo-cancel.monitor", true, "mic.echo-cancel", null, false, "module-echo-cancel.c",
+                Map.of("device.class", "monitor")), "the monitor of PulseAudio's echo canceller's sink");
+        assertEquals(none, processing("echo-cancel-sink.monitor", true, "echo-cancel-sink", null, false, "PipeWire",
+                Map.of("node.group", "echo-cancel-12-3", "node.virtual", "true")), "the monitor of PipeWire's echo canceller's sink");
+        assertEquals(none, processing(PipeWireEchoCancel.PREFIX + "1-1-echo.monitor", true, PipeWireEchoCancel.PREFIX + "1-1-echo",
+                null, false, "PipeWire", Map.of()), "the monitor of this process's own canceller's sink");
+        var other = PulseServer.Processing.OTHER;
+        assertEquals(other, processing("mic.remapped", true, null, "mic", false, "module-remap-source.c", Map.of()), "a remapped source");
+        assertEquals(other, processing("eq", false, "eq.monitor", "speakers", false, "PipeWire", Map.of()), "a filter sink");
+        assertEquals(other, processing("noise", true, null, null, true, "PipeWire", Map.of()), "a smart filter");
+        assertEquals(other, processing("virtual-mic", true, null, null, false, "PipeWire", Map.of("node.virtual", "true")),
+                "a virtual source");
+        assertEquals(other, processing("ladspa", true, null, null, false, "module-ladspa-source.c",
+                Map.of("device.class", "filter")), "a filter without a master");
+        assertEquals(other, processing("group", true, null, null, false, "PipeWire",
+                Map.of("node.link-group", "filter-chain-3", "node.virtual", "true")), "PipeWire's filter chain");
+    }
+
+    @Test
+    @DisplayName("a voice capture is processed on an echo canceller, not on a device or a monitor, and unknown on another filter")
+    void voiceProcessing() {
+        var canceller = new PulseServer.Device(MIC.name() + ".echo-cancel", "Echo canceled", 48_000, 1, null, null, null, true,
+                MIC.name(), false, 8, null, PulseServer.Processing.ECHO_CANCELLER);
+        var remapped = new PulseServer.Device("remapped", "Remapped", 48_000, 1, null, null, null, true, MIC.name(), false, 9, null);
+        var snapshot = new PulseServer.Snapshot("pulseaudio", List.of(NULL_SINK), List.of(MIC, MONITOR, canceller, remapped),
+                "smalt", MIC.name());
+        assertEquals(VoiceProcessingState.APPLIED, PulseDevices.voiceProcessing(snapshot, canceller.name()));
+        assertEquals(VoiceProcessingState.NOT_APPLIED, PulseDevices.voiceProcessing(snapshot, MIC.name()));
+        assertEquals(VoiceProcessingState.NOT_APPLIED, PulseDevices.voiceProcessing(snapshot, MONITOR.name()));
+        assertEquals(VoiceProcessingState.UNKNOWN, PulseDevices.voiceProcessing(snapshot, remapped.name()));
+        assertEquals(VoiceProcessingState.UNKNOWN, PulseDevices.voiceProcessing(snapshot, null), "a server that does not say");
+        assertEquals(VoiceProcessingState.UNKNOWN, PulseDevices.voiceProcessing(snapshot, "unplugged"));
+        assertEquals(VoiceProcessingState.UNKNOWN, PulseDevices.voiceProcessing(snapshot, NULL_SINK.name()), "a sink is no source");
     }
 
     @Test

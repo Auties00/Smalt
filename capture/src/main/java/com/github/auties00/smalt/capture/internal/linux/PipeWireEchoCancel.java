@@ -70,7 +70,7 @@ final class PipeWireEchoCancel implements AutoCloseable {
      * @param snapshot the sound server's devices
      * @param source the server's name of the source the capture records, or {@link Pulse#DEFAULT_SOURCE}
      * @return the input, or {@code null} when the server is not PipeWire's, the source is not listed, or it is a filter
-     * already, as an echo canceller's source is
+     * or an echo canceller already
      */
     static Input input(PulseServer.Snapshot snapshot, String source) {
         if (!snapshot.server().contains("PipeWire")) {
@@ -82,7 +82,7 @@ final class PipeWireEchoCancel implements AutoCloseable {
         }
         for (var device : snapshot.sources()) {
             if (device.name().equals(name)) {
-                if (device.master() != null || device.smartFilter()) {
+                if (device.master() != null || device.smartFilter() || device.processing() == PulseServer.Processing.ECHO_CANCELLER) {
                     return null;
                 }
                 return device.monitor() != null ? new Input(name, device.monitor(), true) : new Input(name, name, false);

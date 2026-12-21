@@ -11,6 +11,7 @@ import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -351,6 +352,7 @@ class WasapiAudioTest {
                 assertEquals(16_000, session.sampleRate());
                 assertEquals(1, session.channels());
                 assertEquals(160, session.periodFrames());
+                assertEquals(VoiceProcessingState.OFF, session.voiceProcessing());
                 var previous = -1L;
                 var start = System.nanoTime();
                 var delays = new ArrayList<Long>();
@@ -793,6 +795,8 @@ class WasapiAudioTest {
                  var recorder = AudioDevices.openCapture(capture.get(), options)) {
                 assertEquals(16_000, recorder.sampleRate());
                 assertEquals(1, recorder.channels());
+                // the cable's driver has no communications effects, and the stream lists them on every supported Windows
+                assertEquals(VoiceProcessingState.NOT_APPLIED, recorder.voiceProcessing());
                 var writer = playTone(player, 1_000, failure);
                 try {
                     var settle = new float[16_000 / 4];
@@ -800,7 +804,8 @@ class WasapiAudioTest {
                     var captured = new float[16_000 / 2];
                     assertEquals(captured.length, recorder.read(captured, 0, captured.length));
                     var ratio = toneRatio(captured, captured.length, 16_000, 1_000);
-                    System.out.println("voice processing capture of the cable: 1 kHz power ratio " + ratio);
+                    System.out.println("voice processing capture of the cable: 1 kHz power ratio " + ratio + ", "
+                                       + recorder.voiceProcessing());
                     // the cable's driver has no communications effects, so its tone passes unchanged
                     assertTrue(ratio > 0.9, "the 1 kHz tone dominates: " + ratio);
                 } finally {

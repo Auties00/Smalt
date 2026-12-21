@@ -430,7 +430,8 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          brew install --quiet switchaudio-osx blackhole-2ch
+          # a second output, which the voice processing test makes the default for a while
+          brew install --quiet switchaudio-osx blackhole-2ch blackhole-16ch
           sudo killall -9 coreaudiod || true
           sleep 10
           SwitchAudioSource -s "BlackHole 2ch" -t input

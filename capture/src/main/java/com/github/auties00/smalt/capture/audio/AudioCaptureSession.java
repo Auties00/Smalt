@@ -169,6 +169,47 @@ public interface AudioCaptureSession extends AutoCloseable {
     long overruns();
 
     /**
+     * Returns whether an echo canceller of the operating system processes the delivered audio.
+     *
+     * <p>A session that did not ask for {@linkplain AudioStreamOptions#voiceProcessing() voice processing}, a loopback
+     * among them, reports {@link VoiceProcessingState#OFF}. A session that did reports what the operating system
+     * says, from the moment it opens:
+     * <ul>
+     *   <li>Windows: {@link VoiceProcessingState#APPLIED} while the effects that the endpoint runs on the stream
+     *   include an acoustic echo canceller that is on, {@link VoiceProcessingState#NOT_APPLIED} otherwise. Windows 11
+     *   lists the effects of the stream itself ({@code IAudioEffectsManager}); the effects the endpoint runs on a
+     *   stream of the {@code Communications} category, which the session's stream is
+     *   ({@code AudioCaptureEffectsManager}), complete that list and are the only list on Windows 10. Where neither
+     *   list can be read the state is {@link VoiceProcessingState#UNKNOWN}.</li>
+     *   <li>macOS: {@link VoiceProcessingState#APPLIED} while the system's default output is the one the voice
+     *   processing unit takes the echo from, the default output when the session opened (see
+     *   {@link AudioStreamOptions#voiceProcessing()}); {@link VoiceProcessingState#NOT_APPLIED} after the user picks
+     *   another output, whose echo it does not cancel while its noise suppression and gain control go on, or when the
+     *   unit reports its processing bypassed; and {@link VoiceProcessingState#UNKNOWN} when the unit or the system
+     *   does not answer.</li>
+     *   <li>Linux: {@link VoiceProcessingState#APPLIED} while the stream records an echo canceller of the sound
+     *   server (the {@code echo-cancel} filter PulseAudio inserts or that the user loaded, the session's own on
+     *   PipeWire's server, or another instance of PipeWire's), {@link VoiceProcessingState#NOT_APPLIED} while it
+     *   records a device or a monitor, and {@link VoiceProcessingState#UNKNOWN} while it records another filter or
+     *   virtual source, whose processing the server does not describe, or a source the server does not name.</li>
+     * </ul>
+     *
+     * <p>The state can change while the session runs: on Windows when the endpoint's effects change, such as when
+     * the user turns its enhancements off, on macOS when the default output changes, and on Linux when the sound
+     * server or the user moves the stream onto or off an echo canceller. A change is reported shortly after the
+     * operating system makes it, with no event: an application that adapts its own processing reads the state again,
+     * for example after each read. Reading it makes no call to the operating system.
+     *
+     * @implSpec
+     * The default implementation returns {@link VoiceProcessingState#UNKNOWN}.
+     *
+     * @return the state
+     */
+    default VoiceProcessingState voiceProcessing() {
+        return VoiceProcessingState.UNKNOWN;
+    }
+
+    /**
      * Stops capturing and releases the device; a read blocked in another thread returns the end.
      * Closing a closed session does nothing.
      */

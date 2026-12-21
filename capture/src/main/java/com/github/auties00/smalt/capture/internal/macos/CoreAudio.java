@@ -275,6 +275,12 @@ final class CoreAudio {
     static final int UNIT_SET_INPUT_CALLBACK = 2005;
 
     /**
+     * {@code kAUVoiceIOProperty_BypassVoiceProcessing}: whether a voice processing unit passes its input through
+     * unprocessed, a {@code UInt32}.
+     */
+    static final int UNIT_BYPASS_VOICE_PROCESSING = 2100;
+
+    /**
      * {@code kAudioUnitScope_Global}.
      */
     static final int UNIT_SCOPE_GLOBAL = 0;

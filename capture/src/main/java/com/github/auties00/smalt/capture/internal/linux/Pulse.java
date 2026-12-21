@@ -231,6 +231,11 @@ final class Pulse {
     static final long INFO_MONITOR_NAME = DEVICE_INFO.byteOffset(groupElement("monitor_name"));
 
     /**
+     * The offset of {@code pa_sink_info.driver}.
+     */
+    static final long INFO_DRIVER = DEVICE_INFO.byteOffset(groupElement("driver"));
+
+    /**
      * The offset of {@code pa_sink_info.proplist}.
      */
     static final long INFO_PROPLIST = DEVICE_INFO.byteOffset(groupElement("proplist"));

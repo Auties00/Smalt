@@ -2,14 +2,18 @@ package com.github.auties00.smalt.capture.internal.audio;
 
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -180,6 +184,31 @@ class RingSessionTest {
             var session = new RingCaptureSession(INPUT, voicePlan());
             assertThrows(IndexOutOfBoundsException.class, () -> session.read(new float[10], 5, 6));
             assertThrows(IndexOutOfBoundsException.class, () -> session.read(new short[10], 0, -1));
+        }
+
+        @Test
+        @DisplayName("reports the voice processing the engine last told, off until it tells one, also after the close")
+        void voiceProcessing() {
+            var session = new RingCaptureSession(INPUT, voicePlan());
+            assertEquals(VoiceProcessingState.OFF, session.voiceProcessing());
+            session.voiceProcessing(VoiceProcessingState.NOT_APPLIED);
+            assertEquals(VoiceProcessingState.NOT_APPLIED, session.voiceProcessing());
+            session.voiceProcessing(VoiceProcessingState.APPLIED);
+            assertEquals(VoiceProcessingState.APPLIED, session.voiceProcessing());
+            session.close();
+            assertEquals(VoiceProcessingState.APPLIED, session.voiceProcessing());
+            assertThrows(NullPointerException.class, () -> session.voiceProcessing(null));
+        }
+
+        @Test
+        @DisplayName("a session that does not implement the voice processing state reports it unknown")
+        void voiceProcessingDefault() {
+            InvocationHandler handler = (proxy, method, arguments) -> method.isDefault()
+                    ? InvocationHandler.invokeDefault(proxy, method, arguments)
+                    : null;
+            var session = (AudioCaptureSession) Proxy.newProxyInstance(AudioCaptureSession.class.getClassLoader(),
+                    new Class<?>[]{AudioCaptureSession.class}, handler);
+            assertEquals(VoiceProcessingState.UNKNOWN, session.voiceProcessing());
         }
     }
 

@@ -26,12 +26,15 @@ class PipeWireEchoCancelTest {
 
     private static final PulseServer.Device OWN = source(PipeWireEchoCancel.PREFIX + "1-1", null, null, false, 5);
 
+    private static final PulseServer.Device CANCELLER = new PulseServer.Device("echo-cancel-source", "Echo-Cancel Source", 48_000, 1,
+            null, null, null, true, null, false, 6, null, PulseServer.Processing.ECHO_CANCELLER);
+
     private static PulseServer.Device source(String name, String monitor, String master, boolean smart, int index) {
         return new PulseServer.Device(name, name, 48_000, 2, monitor, null, null, true, master, smart, index, null);
     }
 
     private static PulseServer.Snapshot snapshot(String server, String defaultSource) {
-        return new PulseServer.Snapshot(server, List.of(), List.of(MIC, MONITOR, FILTER, SMART, OWN), null, defaultSource);
+        return new PulseServer.Snapshot(server, List.of(), List.of(MIC, MONITOR, FILTER, SMART, OWN, CANCELLER), null, defaultSource);
     }
 
     @Test
@@ -47,7 +50,7 @@ class PipeWireEchoCancelTest {
     }
 
     @Test
-    @DisplayName("PulseAudio, an unlisted input, a filter and an echo canceller's own source are not processed")
+    @DisplayName("PulseAudio, an unlisted input, a filter and an echo canceller's source, its own or another, are not processed")
     void none() {
         assertNull(PipeWireEchoCancel.input(snapshot("pulseaudio", MIC.name()), MIC.name()));
         assertNull(PipeWireEchoCancel.input(snapshot("pulseaudio", MIC.name()), Pulse.DEFAULT_SOURCE));
@@ -57,6 +60,8 @@ class PipeWireEchoCancelTest {
         assertNull(PipeWireEchoCancel.input(snapshot, FILTER.name()));
         assertNull(PipeWireEchoCancel.input(snapshot, SMART.name()));
         assertNull(PipeWireEchoCancel.input(snapshot, OWN.name()));
+        assertNull(PipeWireEchoCancel.input(snapshot, CANCELLER.name()), "a canceller the user runs, which has no master");
+        assertNull(PipeWireEchoCancel.input(snapshot(PIPEWIRE, CANCELLER.name()), Pulse.DEFAULT_SOURCE));
     }
 
     @Test

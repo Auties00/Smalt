@@ -7,6 +7,7 @@ import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import com.github.auties00.smalt.capture.internal.Native;
 import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 import com.github.auties00.smalt.capture.internal.audio.DeviceEngine;
@@ -70,7 +71,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * input element the echo of what the system plays on the output element's device, the default output,
  * and suppresses noise and controls the gain. That unit's output element cannot be disabled, so the
  * stream renders silence to it; the unit delivers mono voice, so the device's channel count of such a
- * stream is one. It keeps its unit, which manages the formats of both devices itself.
+ * stream is one. It keeps its unit, which manages the formats of both devices itself. Its session reports the
+ * echo cancelled ({@link AudioCaptureSession#voiceProcessing()}) while the system's default output is the device
+ * the output element was bound to, which a listener of the default output follows, and unless the unit says it is
+ * bypassed ({@code kAUVoiceIOProperty_BypassVoiceProcessing}), which the stream never asks for.
  *
  * <p>An exclusive stream first takes the device's hog mode ({@link CoreAudioHog}), which keeps
  * every other process off the device, and runs the device at the stream's own rate and channel
@@ -341,10 +345,16 @@ final class CoreAudioStream implements DeviceEngine {
             playbackSession = session;
         } else {
             var session = new RingCaptureSession(device, plan);
+            if (voice) {
+                session.voiceProcessing(first.voiceProcessing());
+            }
             session.attach(this, first.granted());
             captureSession = session;
         }
         first.watch();
+        if (voice) {
+            first.watchDefaultOutput();
+        }
         first.start();
         if (playback) {
             CoreAudioControl.add(control);
@@ -581,6 +591,23 @@ final class CoreAudioStream implements DeviceEngine {
         private final List<MemorySegment> listened = new ArrayList<>();
 
         /**
+         * The address of the system's default output while a voice processing unit listens to it, or {@code null}.
+         */
+        private MemorySegment systemListened;
+
+        /**
+         * The device the output element of a voice processing unit is bound to, the default output when it was
+         * configured, or {@code 0} when there was none.
+         */
+        private volatile int boundOutput;
+
+        /**
+         * Whether a voice processing unit processes its input, read once it is initialized
+         * ({@code kAUVoiceIOProperty_BypassVoiceProcessing}).
+         */
+        private volatile VoiceProcessingState processing = VoiceProcessingState.UNKNOWN;
+
+        /**
          * Whether the I/O thread leaves the session alone, because another unit serves it or will.
          */
         private volatile boolean retired;
@@ -695,6 +722,10 @@ final class CoreAudioStream implements DeviceEngine {
          */
         private void changed() {
             changedNanos = System.nanoTime();
+            var session = captureSession;
+            if (voice && session != null && unit == this) {
+                report(session);
+            }
             deviceChanged(this);
         }
 
@@ -734,6 +765,9 @@ final class CoreAudioStream implements DeviceEngine {
             CoreAudio.check(CoreAudio.setUnitProperty(handle, CoreAudio.UNIT_SET_INPUT_CALLBACK, CoreAudio.UNIT_SCOPE_GLOBAL, 0,
                     callback(INPUT_CALLBACK)), "AudioUnitSetProperty(SetInputCallback)");
             CoreAudio.check(CoreAudio.initialize(handle), "AudioUnitInitialize");
+            if (voice) {
+                readBypass();
+            }
             converter = new RateConverter(deviceRate, plan.sampleRate(), plan.channels());
         }
 
@@ -745,6 +779,59 @@ final class CoreAudioStream implements DeviceEngine {
             CoreAudio.check(CoreAudio.setUnitProperty(handle, CoreAudio.UNIT_SET_RENDER_CALLBACK, CoreAudio.UNIT_SCOPE_INPUT,
                     CoreAudio.OUTPUT_ELEMENT, callback(RENDER_CALLBACK)), "AudioUnitSetProperty(SetRenderCallback)");
             CoreAudio.check(CoreAudio.initialize(handle), "AudioUnitInitialize");
+        }
+
+        /**
+         * Returns whether the voice processing unit cancels the echo of the output the system plays on: its processing
+         * on, as it is while {@code kAUVoiceIOProperty_BypassVoiceProcessing} is off, which the stream leaves it, and
+         * the default output still the one its output element was bound to, whose echo it cancels.
+         *
+         * @return {@link VoiceProcessingState#APPLIED}, {@link VoiceProcessingState#NOT_APPLIED} when the unit is
+         * bypassed or the default output is another, or {@link VoiceProcessingState#UNKNOWN} when the unit or the
+         * system does not answer
+         */
+        private VoiceProcessingState voiceProcessing() {
+            if (processing != VoiceProcessingState.APPLIED) {
+                return processing;
+            }
+            var output = CoreAudio.intProperty(CoreAudio.SYSTEM_OBJECT, CoreAudio.DEFAULT_OUTPUT_DEVICE, CoreAudio.SCOPE_GLOBAL, -1);
+            if (output == -1) {
+                return VoiceProcessingState.UNKNOWN;
+            }
+            return output == boundOutput ? VoiceProcessingState.APPLIED : VoiceProcessingState.NOT_APPLIED;
+        }
+
+        /**
+         * Reads whether the initialized voice processing unit is bypassed, once, so that a listener never touches the
+         * unit, which a release may be disposing.
+         */
+        private void readBypass() {
+            var bypass = arena.allocate(JAVA_INT);
+            if (CoreAudio.unitProperty(handle, CoreAudio.UNIT_BYPASS_VOICE_PROCESSING, CoreAudio.UNIT_SCOPE_GLOBAL, 0, bypass, arena) != 0) {
+                processing = VoiceProcessingState.UNKNOWN;
+            } else {
+                processing = bypass.get(JAVA_INT, 0) == 0 ? VoiceProcessingState.APPLIED : VoiceProcessingState.NOT_APPLIED;
+            }
+        }
+
+        /**
+         * Listens to the system's default output, whose change leaves the echo of the new output uncancelled, and
+         * reports the state again, in case it changed before the listener was in place.
+         */
+        private void watchDefaultOutput() {
+            var address = CoreAudio.address(arena, CoreAudio.DEFAULT_OUTPUT_DEVICE, CoreAudio.SCOPE_GLOBAL);
+            if (CoreAudio.addListener(CoreAudio.SYSTEM_OBJECT, address, DEVICE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+                systemListened = address;
+            }
+            report(captureSession);
+        }
+
+        /**
+         * Tells the session whether the echo is cancelled, under the unit's lock, so that of a listener's report and
+         * the one {@link #watchDefaultOutput()} makes, the last written is the last read.
+         */
+        private synchronized void report(RingCaptureSession session) {
+            session.voiceProcessing(voiceProcessing());
         }
 
         /**
@@ -788,6 +875,7 @@ final class CoreAudioStream implements DeviceEngine {
             CoreAudio.check(CoreAudio.setUnitProperty(handle, CoreAudio.UNIT_CURRENT_DEVICE, CoreAudio.UNIT_SCOPE_GLOBAL, CoreAudio.INPUT_ELEMENT,
                     id), "AudioUnitSetProperty(CurrentDevice input)");
             var output = CoreAudio.intProperty(CoreAudio.SYSTEM_OBJECT, CoreAudio.DEFAULT_OUTPUT_DEVICE, CoreAudio.SCOPE_GLOBAL, 0);
+            boundOutput = output;
             if (output != 0) {
                 var outputId = arena.allocate(JAVA_INT);
                 outputId.set(JAVA_INT, 0, output);
@@ -868,6 +956,9 @@ final class CoreAudioStream implements DeviceEngine {
             REGISTRY.unregister(key);
             for (var address : listened) {
                 CoreAudio.removeListener(object, address, DEVICE_LISTENER, MemorySegment.ofAddress(key));
+            }
+            if (systemListened != null) {
+                CoreAudio.removeListener(CoreAudio.SYSTEM_OBJECT, systemListened, DEVICE_LISTENER, MemorySegment.ofAddress(key));
             }
             if (!ObjC.isNull(handle)) {
                 CoreAudio.stop(handle);

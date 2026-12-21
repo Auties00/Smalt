@@ -234,7 +234,7 @@ public final class AudioStreamOptions {
      *   lower the volume of other applications as the user's communications setting says;</li>
      *   <li>on macOS the stream runs through the voice processing audio unit
      *   ({@code kAudioUnitSubType_VoiceProcessingIO}), which cancels the echo of what the system plays
-     *   on the default output;</li>
+     *   on the output that is the default when the session opens;</li>
      *   <li>on Linux the record stream of a PulseAudio or PipeWire device has the role {@code phone}
      *   and asks for the {@code echo-cancel} filter ({@code filter.want}), which a PulseAudio server
      *   with {@code module-filter-apply} (in its default configuration) inserts; on PipeWire's server the
@@ -244,10 +244,16 @@ public final class AudioStreamOptions {
      * </ul>
      * Only capture sessions in the {@linkplain AudioShareMode#SHARED shared mode} process voice: opening
      * a playback, a loopback, an exclusive capture or, on Linux, a bare ALSA device with it throws
-     * {@link com.github.auties00.smalt.capture.exception.CaptureException.Unsupported}.
+     * {@link com.github.auties00.smalt.capture.exception.CaptureException.Unsupported}. Whether an echo
+     * canceller of the operating system processes the audio of a session opened with it, which depends on the
+     * device and the system, is {@link AudioCaptureSession#voiceProcessing()}.
      *
      * @apiNote The operating system's processing replaces an echo canceller of the application, such as
-     * Smalt's {@code VoiceProcessor}: running both degrades the voice.
+     * Smalt's {@code VoiceProcessor}: running both degrades the voice. An application that has one runs it while
+     * the session's {@link AudioCaptureSession#voiceProcessing()} is not
+     * {@link VoiceProcessingState#APPLIED}; on macOS, where the voice processing unit goes on with its noise
+     * suppression and gain control after the default output changes, its own canceller then removes the echo the
+     * unit no longer cancels.
      */
     public boolean voiceProcessing() {
         return voiceProcessing;

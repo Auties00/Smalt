@@ -25,7 +25,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * {@code GetRuntimeClassName}, {@code GetTrustLevel}) before its own, so its first method is slot
  * {@value #FIRST_METHOD}. The interface identifiers and slots are those of the Windows SDK headers
  * {@code windows.graphics.capture.h}, {@code windows.graphics.capture.interop.h} and
- * {@code windows.graphics.directx.direct3d11.interop.h}.
+ * {@code windows.graphics.directx.direct3d11.interop.h}. The other WinRT calls of this backend
+ * ({@link WasapiEffects}) reach their runtime classes and pass their strings through the same helpers.
  */
 final class GraphicsCapture {
     /**
@@ -235,6 +236,22 @@ final class GraphicsCapture {
     }
 
     /**
+     * A WinRT call that takes an {@code HSTRING}: a downcall whose failure, an unchecked exception or error of the
+     * linker, {@link #withString(String, StringCall)} rethrows.
+     */
+    @FunctionalInterface
+    interface StringCall {
+        /**
+         * Makes the call.
+         *
+         * @param string the {@code HSTRING}, valid during the call
+         * @return the {@code HRESULT}
+         * @throws Throwable what the downcall's {@code invokeExact} declares
+         */
+        int call(MemorySegment string) throws Throwable;
+    }
+
+    /**
      * Returns an activation factory of a runtime class.
      *
      * @param className the runtime class
@@ -243,19 +260,30 @@ final class GraphicsCapture {
      * @return the {@code HRESULT}; the factory is in {@code slot} when it succeeds
      */
     static int factory(String className, MemorySegment iid, MemorySegment slot) {
+        slot.set(ADDRESS, 0, MemorySegment.NULL);
+        return withString(className, string -> (int) FUNCTIONS.activationFactory().invokeExact(string, iid, slot));
+    }
+
+    /**
+     * Makes a call with a string as an {@code HSTRING} ({@code WindowsCreateString}), deleted after it.
+     *
+     * @param text the string
+     * @param call the downcall, made with the {@code HSTRING}
+     * @return the {@code HRESULT} of the call, or of {@code WindowsCreateString} when it fails
+     */
+    static int withString(String text, StringCall call) {
         try (var arena = Arena.ofConfined()) {
-            var characters = arena.allocate(JAVA_CHAR, className.length() + 1L);
-            for (var index = 0; index < className.length(); index++) {
-                characters.setAtIndex(JAVA_CHAR, index, className.charAt(index));
+            var characters = arena.allocate(JAVA_CHAR, text.length() + 1L);
+            for (var index = 0; index < text.length(); index++) {
+                characters.setAtIndex(JAVA_CHAR, index, text.charAt(index));
             }
             var string = arena.allocate(ADDRESS);
-            var hr = (int) FUNCTIONS.createString().invokeExact(characters, className.length(), string);
+            var hr = (int) FUNCTIONS.createString().invokeExact(characters, text.length(), string);
             if (hr < 0) {
                 return hr;
             }
             try {
-                slot.set(ADDRESS, 0, MemorySegment.NULL);
-                return (int) FUNCTIONS.activationFactory().invokeExact(string.get(ADDRESS, 0), iid, slot);
+                return call.call(string.get(ADDRESS, 0));
             } finally {
                 var ignored = (int) FUNCTIONS.deleteString().invokeExact(string.get(ADDRESS, 0));
             }

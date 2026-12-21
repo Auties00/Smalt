@@ -5,6 +5,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioPlaybackSession;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.PumpThread;
 import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
@@ -57,6 +58,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * of an echo canceller of its own ({@link PipeWireEchoCancel}), which processes the session's source (for a default
  * device, the default source when the session opens) and stays on it as a stream of a named device does; when the
  * canceller cannot load, the source is recorded unprocessed.
+ *
+ * <p>Every check of the device also tells the session of a voice capture whether the source the stream records is an
+ * echo canceller ({@link PulseDevices#voiceProcessing}), so that a move of the stream onto or off a filter, by the
+ * server or by the user, reaches {@link AudioCaptureSession#voiceProcessing()}.
  */
 final class PulseStream implements DeviceEngine, Runnable {
     /**
@@ -228,6 +233,12 @@ final class PulseStream implements DeviceEngine, Runnable {
     private PipeWireEchoCancel echo;
 
     /**
+     * Whether an echo canceller processes what the stream records, as the last check of the device found; owned by the
+     * thread.
+     */
+    private VoiceProcessingState voice = VoiceProcessingState.OFF;
+
+    /**
      * Describes a stream.
      */
     private PulseStream(boolean playback, AudioDevice device, String target, int nativeRate, int nativeChannels,
@@ -385,6 +396,7 @@ final class PulseStream implements DeviceEngine, Runnable {
             playbackSession = session;
         } else {
             var session = new RingCaptureSession(device, plan);
+            session.voiceProcessing(voice);
             session.attach(this, granted);
             captureSession = session;
         }
@@ -507,7 +519,8 @@ final class PulseStream implements DeviceEngine, Runnable {
     }
 
     /**
-     * Checks that the stream is on the device it was opened for; called without the loop's lock.
+     * Checks that the stream is on the device it was opened for, and tells the session of a voice capture whether that
+     * device is an echo canceller; called without the loop's lock.
      *
      * @throws CaptureException.DeviceUnavailable if the device is gone, or the server moved the stream to another
      * @throws CaptureException.DeviceFailure if the server closed the connection
@@ -535,6 +548,13 @@ final class PulseStream implements DeviceEngine, Runnable {
         if (!PulseDevices.serves(snapshot, playback, connected, target)) {
             throw new CaptureException.DeviceUnavailable("the sound server moved the stream of the audio device " + device.name()
                     + " to " + connected);
+        }
+        if (!playback && options.voiceProcessing()) {
+            voice = PulseDevices.voiceProcessing(snapshot, connected);
+            var session = captureSession;
+            if (session != null) {
+                session.voiceProcessing(voice);
+            }
         }
     }
 

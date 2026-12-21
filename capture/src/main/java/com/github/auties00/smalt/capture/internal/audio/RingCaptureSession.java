@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 
 import java.lang.invoke.MethodHandles;
@@ -109,6 +110,10 @@ public final class RingCaptureSession implements AudioCaptureSession {
      */
     private volatile long lastCaptureNanos = Long.MIN_VALUE;
 
+    /**
+     * Whether an echo canceller of the operating system processes the audio, as the engine last saw it.
+     */
+    private volatile VoiceProcessingState voiceProcessing = VoiceProcessingState.OFF;
 
     /**
      * Creates a session whose engine is attached later.
@@ -151,6 +156,17 @@ public final class RingCaptureSession implements AudioCaptureSession {
     public void alignTo(long originNanos) {
         this.aligned = true;
         this.openNanos = originNanos;
+    }
+
+    /**
+     * Reports whether an echo canceller of the operating system processes the audio; called by the engine, before
+     * the session is handed to its reader and whenever the state changes. A session the engine never tells is
+     * {@link VoiceProcessingState#OFF}.
+     *
+     * @param state whether an echo canceller processes the audio
+     */
+    public void voiceProcessing(VoiceProcessingState state) {
+        this.voiceProcessing = Objects.requireNonNull(state, "state");
     }
 
     /**
@@ -312,6 +328,11 @@ public final class RingCaptureSession implements AudioCaptureSession {
     @Override
     public long overruns() {
         return ring.dropped();
+    }
+
+    @Override
+    public VoiceProcessingState voiceProcessing() {
+        return voiceProcessing;
     }
 
     @Override

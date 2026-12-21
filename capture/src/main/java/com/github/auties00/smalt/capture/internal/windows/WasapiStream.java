@@ -59,7 +59,12 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * <p>A capture with {@linkplain AudioStreamOptions#voiceProcessing() voice processing} puts the client
  * in the {@code Communications} stream category before initializing it, so the endpoint runs its
  * communications-mode effects (echo cancellation, noise suppression, gain control, as the driver
- * provides them) on the stream.
+ * provides them) on the stream. Its session reports whether those effects include an echo canceller that is on
+ * ({@link WasapiEffects}), read when the stream opens and again about once a second while it runs. The stream thread
+ * reads them between two packets rather than through the systems' change notifications, whose callbacks would come on
+ * threads of the audio service. A read of the WinRT list asks the audio service; beside a stream list that names no
+ * echo canceller it is read every few polls, and on Windows 10, where it is the only list, at every poll, whose time
+ * the capture buffer, as long as the session's queue, is meant to take.
  *
  * <p>A process loopback captures the sound of a process tree, or of every process but one tree,
  * through the client {@link ProcessLoopback} activates. That client has no mix format, no device
@@ -82,6 +87,11 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * The longest wait for the stream thread to stop.
      */
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(3);
+
+    /**
+     * How often a capture with voice processing reads its effects again.
+     */
+    private static final long EFFECTS_INTERVAL_NANOS = 1_000_000_000L;
 
     /**
      * The 100-nanosecond units of a second.
@@ -197,6 +207,11 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * The clock of a playback stream, or {@link MemorySegment#NULL}.
      */
     private MemorySegment clock = MemorySegment.NULL;
+
+    /**
+     * The effects of a capture with voice processing, or {@code null}; owned by the stream thread.
+     */
+    private WasapiEffects effects;
 
     /**
      * The encoding of the endpoint's buffers.
@@ -528,6 +543,10 @@ final class WasapiStream implements DeviceEngine, Runnable {
             Wasapi.check(Com.call(client, Wasapi.CLIENT_GET_SERVICE, Wasapi.IID_AUDIO_CAPTURE_CLIENT, slot), "IAudioClient::GetService(IAudioCaptureClient)");
             service = slot.get(ADDRESS, 0);
             var session = new RingCaptureSession(device, plan);
+            if (kind == Kind.CAPTURE && options.voiceProcessing()) {
+                effects = WasapiEffects.open(client, endpointId, arena);
+                session.voiceProcessing(effects.state());
+            }
             session.attach(this, grantedNanos);
             captureSession = session;
         }
@@ -721,8 +740,13 @@ final class WasapiStream implements DeviceEngine, Runnable {
         var timestamp = arena.allocate(JAVA_LONG);
         var counter = arena.allocate(JAVA_LONG);
         var samples = new float[Math.max(bufferFrames, plan.periodFrames()) * channels];
+        var effectsDue = System.nanoTime() + EFFECTS_INTERVAL_NANOS;
         while (!stopping && !session.stopped()) {
             Wasapi.await(event, waitMillis);
+            if (effects != null && System.nanoTime() - effectsDue >= 0) {
+                session.voiceProcessing(effects.state());
+                effectsDue = System.nanoTime() + EFFECTS_INTERVAL_NANOS;
+            }
             while (!stopping) {
                 Wasapi.check(Com.call(service, Wasapi.CAPTURE_GET_NEXT_PACKET_SIZE, packetSize), "IAudioCaptureClient::GetNextPacketSize");
                 if (packetSize.get(JAVA_INT, 0) == 0) {
@@ -911,6 +935,10 @@ final class WasapiStream implements DeviceEngine, Runnable {
      * Releases the COM objects of the endpoint.
      */
     private void releaseClient() {
+        if (effects != null) {
+            effects.close();
+            effects = null;
+        }
         Com.release(clock);
         clock = MemorySegment.NULL;
         Com.release(service);

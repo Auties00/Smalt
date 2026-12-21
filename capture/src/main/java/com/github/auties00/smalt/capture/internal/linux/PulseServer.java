@@ -644,11 +644,15 @@ final class PulseServer implements AutoCloseable {
                     if (device == null) {
                         device = Pulse.property(proplist, "api.alsa.pcm.device");
                     }
+                    var monitor = Pulse.string(view.get(ADDRESS, Pulse.INFO_MONITOR_NAME));
+                    var master = Pulse.property(proplist, "device.master_device");
+                    var smart = "true".equals(Pulse.property(proplist, "filter.smart"));
                     received.add(new Device(name, Objects.requireNonNullElse(Pulse.string(view.get(ADDRESS, Pulse.INFO_DESCRIPTION)), name),
                             view.get(JAVA_INT, Pulse.INFO_RATE), Byte.toUnsignedInt(view.get(JAVA_BYTE, Pulse.INFO_CHANNELS)),
-                            Pulse.string(view.get(ADDRESS, Pulse.INFO_MONITOR_NAME)), card, device, receivingSources,
-                            Pulse.property(proplist, "device.master_device"), "true".equals(Pulse.property(proplist, "filter.smart")),
-                            view.get(JAVA_INT, Pulse.INFO_INDEX), PulseDevices.headset(key -> Pulse.property(proplist, key))));
+                            monitor, card, device, receivingSources, master, smart, view.get(JAVA_INT, Pulse.INFO_INDEX),
+                            PulseDevices.headset(key -> Pulse.property(proplist, key)),
+                            PulseDevices.processing(name, receivingSources, monitor, master, smart,
+                                    Pulse.string(view.get(ADDRESS, Pulse.INFO_DRIVER)), key -> Pulse.property(proplist, key))));
                 }
             }
             if (eol != 0) {
@@ -735,9 +739,42 @@ final class PulseServer implements AutoCloseable {
      * @param index the server's index of the device, which it never gives to another
      * @param headset the hardware address of the Bluetooth headset the device belongs to, as
      * {@link PulseDevices#headset} reads it, or {@code null}
+     * @param processing what the device does to the audio that passes it, as {@link PulseDevices#processing} reads it
      */
     record Device(String name, String description, int sampleRate, int channels, String monitor, String alsaCard,
-                  String alsaDevice, boolean source, String master, boolean smartFilter, int index, String headset) {
+                  String alsaDevice, boolean source, String master, boolean smartFilter, int index, String headset,
+                  Processing processing) {
+        /**
+         * Describes a device whose processing its master and smart filter flag tell: {@link Processing#OTHER} for a
+         * filter, {@link Processing#NONE} otherwise. The server's devices are described with their processing; this
+         * form serves the tests of what does not depend on it.
+         */
+        Device(String name, String description, int sampleRate, int channels, String monitor, String alsaCard,
+               String alsaDevice, boolean source, String master, boolean smartFilter, int index, String headset) {
+            this(name, description, sampleRate, channels, monitor, alsaCard, alsaDevice, source, master, smartFilter, index,
+                    headset, master != null || smartFilter ? Processing.OTHER : Processing.NONE);
+        }
+    }
+
+    /**
+     * What a sink or source does to the audio that passes it, as far as the server describes it.
+     */
+    enum Processing {
+        /**
+         * Nothing: a device, or the monitor of a sink.
+         */
+        NONE,
+
+        /**
+         * Cancels the echo: a source of PulseAudio's {@code module-echo-cancel} or of PipeWire's
+         * {@code libpipewire-module-echo-cancel}.
+         */
+        ECHO_CANCELLER,
+
+        /**
+         * Another filter or virtual device, whose processing the server does not describe.
+         */
+        OTHER
     }
 
     /**

@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDeviceFormat;
 import com.github.auties00.smalt.capture.audio.AudioSampleFormat;
+import com.github.auties00.smalt.capture.audio.VoiceProcessingState;
 import com.github.auties00.smalt.capture.internal.audio.BluetoothHeadset;
 
 import java.io.IOException;
@@ -58,6 +59,13 @@ final class PulseDevices {
      * The target of a {@code /proc/asound} card link, {@code cardN}.
      */
     private static final Pattern CARD_LINK = Pattern.compile("card(\\d+)");
+
+    /**
+     * What names an echo canceller: the {@code driver} of PulseAudio's {@code module-echo-cancel} (its source file) and
+     * the {@code node.group} and {@code node.link-group} PipeWire's {@code libpipewire-module-echo-cancel} gives its
+     * nodes ({@code echo-cancel-<id>}).
+     */
+    private static final String ECHO_CANCEL = "echo-cancel";
 
     private PulseDevices() {
         throw new AssertionError();
@@ -146,6 +154,71 @@ final class PulseDevices {
             return address;
         }
         return "bluetooth".equals(property.apply("device.bus")) ? BluetoothHeadset.address(property.apply("device.string")) : null;
+    }
+
+    /**
+     * Returns what a sink or source does to the audio that passes it.
+     *
+     * <p>The monitor of a sink processes nothing, even that of an echo canceller's sink, which carries the
+     * canceller's driver and node group and records what plays on the sink. Otherwise an echo canceller is a source of
+     * this process's own canceller ({@link PipeWireEchoCancel#PREFIX}), one whose driver is PulseAudio's
+     * {@code module-echo-cancel}, or one in the node group of PipeWire's {@code libpipewire-module-echo-cancel}; and a
+     * filter (a master device, a smart filter, the {@code filter} device class) or a virtual node
+     * ({@code node.virtual}) does what the server does not describe.
+     *
+     * @param name the server's name of the device
+     * @param source whether the device is a source
+     * @param monitor the name of the sink a source monitors, or of a sink's monitor source, or {@code null}
+     * @param master the name of the device this one filters, or {@code null}
+     * @param smartFilter whether the device is a smart filter of PipeWire's session manager
+     * @param driver the device's driver, or {@code null}
+     * @param property returns a property of the device, or {@code null}
+     * @return the processing
+     */
+    static PulseServer.Processing processing(String name, boolean source, String monitor, String master, boolean smartFilter,
+                                             String driver, UnaryOperator<String> property) {
+        if (source && monitor != null) {
+            // the monitor of an echo canceller's sink has its driver and node group, and records the far end
+            return PulseServer.Processing.NONE;
+        }
+        if (name.startsWith(PipeWireEchoCancel.PREFIX) || driver != null && driver.contains(ECHO_CANCEL)
+            || echoGroup(property.apply("node.group")) || echoGroup(property.apply("node.link-group"))) {
+            return PulseServer.Processing.ECHO_CANCELLER;
+        }
+        if (master != null || smartFilter || "filter".equals(property.apply("device.class"))
+            || "true".equals(property.apply("node.virtual"))) {
+            return PulseServer.Processing.OTHER;
+        }
+        return PulseServer.Processing.NONE;
+    }
+
+    /**
+     * Returns whether a node group is one of PipeWire's echo canceller.
+     */
+    private static boolean echoGroup(String group) {
+        return group != null && group.startsWith(ECHO_CANCEL + "-");
+    }
+
+    /**
+     * Returns whether an echo canceller of the sound server processes what a capture stream records.
+     *
+     * @param snapshot the server's devices
+     * @param connected the name of the source the stream is connected to, or {@code null} when the server did not
+     * say
+     * @return {@link VoiceProcessingState#APPLIED} for an echo canceller, {@link VoiceProcessingState#NOT_APPLIED}
+     * for a device or a monitor, {@link VoiceProcessingState#UNKNOWN} for another filter or virtual source, or a
+     * source the server does not name or list
+     */
+    static VoiceProcessingState voiceProcessing(PulseServer.Snapshot snapshot, String connected) {
+        var source = connected == null ? null : find(snapshot, false, connected);
+        if (source == null) {
+            return VoiceProcessingState.UNKNOWN;
+        }
+        return switch (source.processing()) {
+            case ECHO_CANCELLER -> VoiceProcessingState.APPLIED;
+            case NONE -> VoiceProcessingState.NOT_APPLIED;
+            case OTHER -> VoiceProcessingState.UNKNOWN;
+        };
     }
 
     private static PulseServer.Device find(PulseServer.Snapshot snapshot, boolean sink, String name) {

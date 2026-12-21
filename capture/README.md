@@ -293,14 +293,17 @@ try (var app = AudioDevices.openProcessLoopback(browser, ProcessLoopbackMode.INC
 
 ### Talk with the OS's echo cancellation
 
-`voiceProcessing(true)` asks the OS for its call processing: echo cancellation, noise suppression and gain control.
+`voiceProcessing(true)` asks the OS for its call processing: echo cancellation, noise suppression and gain control. Whether the OS's echo canceller runs depends on the device and the system; the session's `voiceProcessing()` tells, and can change while the session runs.
 
 ```java
 var options = AudioStreamOptions.forVoice().toBuilder().voiceProcessing(true).build();
 try (var microphone = AudioDevices.openCapture(AudioDevices.defaultInput().orElseThrow(), options)) {
     var frame = new short[160];
     while (microphone.read(frame, 0, 160) == 160) {
-        encode(frame); // 10 ms of processed 16 kHz mono
+        if (microphone.voiceProcessing() != VoiceProcessingState.APPLIED) {
+            cancelEcho(frame); // the OS cancels no echo here: run the app's own canceller
+        }
+        encode(frame); // 10 ms of 16 kHz mono
     }
 }
 ```
@@ -426,7 +429,8 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Reads:** `read()` returns one period as a planar float `AudioBuffer`; `read(float[]...)` and `read(short[]...)` fill interleaved arrays.
 - **Writes:** `write(AudioBuffer)`, `write(float[]...)` or `write(short[]...)`; a write blocks only while the queue is full.
 - **Builder:** set `sampleRate`, `channels`, `period`, `latency`, `bufferDuration`, `shareMode` and `voiceProcessing`; durations go from 1 ms to 10 s.
-- **Voice processing:** shared captures only. Windows puts the stream in the `Communications` category (the driver's call effects run, and Windows may lower other apps as the user set); macOS uses the voice processing unit, which cancels the echo of the default output; Linux asks the sound server for its `echo-cancel` filter (`filter.want`, `media.role=phone`), and on PipeWire's server runs PipeWire's echo canceller, which cancels the echo of the default output.
+- **Voice processing:** shared captures only. Windows puts the stream in the `Communications` category (the driver's call effects run, and Windows may lower other apps as the user set); macOS uses the voice processing unit, which cancels the echo of the output that is the default when the session opens; Linux asks the sound server for its `echo-cancel` filter (`filter.want`, `media.role=phone`), and on PipeWire's server runs PipeWire's echo canceller, which cancels the echo of the default output.
+- **Voice processing state:** `voiceProcessing()` on a capture session is `APPLIED` while an echo canceller of the OS processes its audio, `NOT_APPLIED` while none does, `UNKNOWN` where the OS does not tell, and `OFF` without voice processing. Windows follows the effects the endpoint runs on the stream, macOS the default output the voice processing unit takes the echo from, and Linux the source the stream records, each shortly after it changes. No event reports a change: read it again, for example after each read.
 - **Volume and mute:** `volume`, `setVolume`, `muted`, `setMuted` act on the device for every app, as the OS volume control does, and the change outlives the process.
 - **Timing:** `timestampMicros()` and `delayMicros()` on capture, `delayMicros()` on playback, for echo cancellation.
 - **Loss:** a full capture queue drops the oldest audio (`overruns()`); an empty playback queue plays silence (`underruns()`).
@@ -450,7 +454,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Listing is slow:** `cameras()` asks every camera for its modes; `defaultCamera()` and `camera(id)` ask only one.
 - **Controls persist:** a control change applies to the device, so it can outlive the session and affect other apps.
 - **Loopback:** shared mode only, on every OS; process loopbacks too, and neither takes voice processing.
-- **Voice processing:** the OS decides what it does; a device without call effects (Windows), or on Linux a sound server that has neither `module-filter-apply` (PulseAudio) nor PipeWire's echo canceller, records unprocessed audio, and nothing reports which happened.
+- **Voice processing:** the OS decides what it does; a device without call effects (Windows), or on Linux a sound server that has neither `module-filter-apply` (PulseAudio) nor PipeWire's echo canceller, records unprocessed audio. Which happened is reported through `AudioCaptureSession.voiceProcessing()`; it is `UNKNOWN` only where the OS does not tell: on Windows without a readable effects list, on macOS when the voice processing unit does not answer, and on Linux on a filter or virtual source the server does not describe.
 - **Silent loopback:** reads wait while the output plays nothing; macOS and Linux may deliver silence while the device stays running.
 
 <details>
