@@ -9,6 +9,8 @@ import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 
+import java.util.Objects;
+
 /**
  * Finds the output format of AAC tracks whose container declares the rate of the AAC core
  * instead of the rate spectral band replication (HE-AAC) decodes to.
@@ -18,7 +20,9 @@ import com.github.auties00.smalt.track.Packet;
  * signal the extensions explicitly or leave them to the raw data blocks (implicit signaling),
  * and a mono core may decode to stereo through parametric stereo. A demuxer passes such a track
  * and its first packet to {@link #refine(AudioTrack, byte[])}, which decodes the packet with the
- * registered AAC decoder, as players do, and declares the rate and layout the decoder outputs.
+ * registered AAC decoder, as players do, and declares the rate and layout the decoder outputs; without a decoder,
+ * a configuration that signals the extensions explicitly gives the output rate itself, and parametric stereo a
+ * mono core's stereo output, while an implicit signaling stays unknown and the container's rate is kept.
  * Only tracks that can carry the extensions are decoded: those whose configuration signals them
  * explicitly (object types 5 and 29, or the backward-compatible sync extension after a Low Complexity
  * configuration, whatever rate the container declares), and Low Complexity tracks at a core rate of at most
@@ -57,7 +61,8 @@ public final class AacExtensions {
      * The format the AAC decoder outputs.
      *
      * @param sampleRate the output rate
-     * @param layout the output layout
+     * @param layout the output layout, or {@code null} when the configuration alone gave the format and keeps the
+     * declared one
      */
     public record Format(int sampleRate, ChannelLayout layout) {
     }
@@ -159,32 +164,85 @@ public final class AacExtensions {
      * Returns a track that declares the format its first packet decodes to.
      *
      * <p>When {@link #mayRefine(AudioTrack)} holds and the packet decodes to another rate or
-     * layout than the track declares, the returned copy declares the decoded ones, with
-     * {@link AudioTrack#skipSamples()} rescaled from the declared rate to the decoded one;
-     * otherwise {@code track} itself is returned.
+     * layout than the track declares (or, when it cannot be decoded, the configuration signals them explicitly), the
+     * returned copy declares the decoded ones, with {@link AudioTrack#skipSamples()} rescaled from the declared rate
+     * to the decoded one; otherwise {@code track} itself is returned.
      *
      * @param track a track as the container declares it
      * @param packet the payload of its first packet, or {@code null} when it cannot be read
      * @return the refined track, or {@code track}
      */
     public static AudioTrack refine(AudioTrack track, byte[] packet) throws InterruptedException {
-        if (packet == null || !mayRefine(track)) {
+        if (!mayRefine(track)) {
             return track;
         }
-        var format = decodeFormat(track, packet);
+        var format = packet == null ? null : decodeFormat(track, packet);
         if (format == null || format.sampleRate() <= 0) {
-            return track;
+            format = explicitFormat(track);
+            if (format == null) {
+                return track;
+            }
         }
         var declared = track.sampleRate();
         var layout = track.layout().orElse(null);
-        if (format.sampleRate() == declared && format.layout().equals(layout)) {
+        if (format.sampleRate() == declared && Objects.equals(format.layout(), layout)) {
             return track;
         }
         var skip = declared > 0 ? track.skipSamples() * format.sampleRate() / declared : track.skipSamples();
-        return track.toBuilder()
+        var builder = track.toBuilder()
                 .sampleRate(format.sampleRate())
-                .layout(format.layout())
-                .skipSamples(skip)
-                .build();
+                .skipSamples(skip);
+        if (format.layout() != null) {
+            builder.layout(format.layout());
+        }
+        return builder.build();
+    }
+
+    /**
+     * Returns the output format an {@code AudioSpecificConfig} signals explicitly: the
+     * {@code extensionSamplingFrequency} of object types 5 and 29, or of the backward-compatible sync extension
+     * {@code 0x2B7} with {@code sbrPresentFlag} set, and stereo for a mono core with parametric stereo (object type
+     * 29, or the sync extension {@code 0x548} with {@code psPresentFlag} set).
+     *
+     * @param track the AAC track
+     * @return the format, its layout {@code null} when the track's own stays, or {@code null} when the
+     * configuration signals no extension explicitly
+     */
+    private static Format explicitFormat(AudioTrack track) {
+        var reader = new MsbBitReader(track.codecConfig().orElseThrow());
+        var objectType = reader.read(5);
+        if (objectType == 31) {
+            objectType = 32 + reader.read(6);
+        }
+        if (reader.read(4) == 15) {
+            reader.read(24);
+        }
+        var channels = reader.read(4);
+        boolean stereo;
+        if (objectType == AOT_SBR || objectType == AOT_PS) {
+            stereo = objectType == AOT_PS;
+        } else if (objectType == AOT_LC && channels != 0) {
+            reader.read(1);
+            if (reader.read(1) == 1) {
+                reader.read(14);
+            }
+            reader.read(1);
+            if (reader.bitsLeft() < 17 || reader.read(11) != 0x2B7 || reader.read(5) != AOT_SBR
+                    || reader.read(1) != 1) {
+                return null;
+            }
+            stereo = false;
+        } else {
+            return null;
+        }
+        var index = reader.read(4);
+        var rate = index == 15 ? reader.read(24) : index < SAMPLE_RATES.length ? SAMPLE_RATES[index] : 0;
+        if (objectType == AOT_LC && reader.bitsLeft() >= 12 && reader.read(11) == 0x548) {
+            stereo = reader.read(1) == 1;
+        }
+        if (reader.bitsLeft() < 0 || rate <= 0) {
+            return null;
+        }
+        return new Format(rate, stereo && channels == 1 ? ChannelLayout.STEREO : null);
     }
 }
