@@ -201,7 +201,7 @@ final class ProcessLoopback {
      */
     private static CaptureException.Unsupported unsupported(String reason) {
         return new CaptureException.Unsupported("process sound capture",
-                "capturing the sound of one process needs the process loopback of Windows 10 build 20348 or later: "
+                "capturing the sound of one process needs the process loopback of Windows 11 (build 20348) or later: "
                 + reason);
     }
 

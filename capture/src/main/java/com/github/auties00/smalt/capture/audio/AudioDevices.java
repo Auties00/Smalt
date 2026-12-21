@@ -312,7 +312,7 @@ public final class AudioDevices {
      *
      * <p>What each platform records:
      * <ul>
-     *   <li>Windows 10 build 20348 and later: the process loopback of the audio engine
+     *   <li>Windows 11 (build 20348) and later: the process loopback of the audio engine
      *   ({@code AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK}), on every output, with the processes the
      *   tree gains while the session runs.</li>
      *   <li>macOS 14.2 and later: a process tap ({@code CATapDescription}) of the default output's

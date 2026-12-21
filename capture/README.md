@@ -42,7 +42,7 @@ The module reaches the OS through Java's Foreign Function & Memory API (`java.la
 | Windows | N editions: the Media Feature Pack, or there are no cameras |
 | macOS | Camera and Screen Recording permission for the app that launches Java |
 | macOS loopback | macOS 14.2+ and the System Audio Recording permission |
-| Windows process loopback | Windows 10 build 20348+ |
+| Windows process loopback | Windows 11 (build 20348+; on servers, Windows Server 2022) |
 | Linux | The client libraries below; a missing one turns off only its feature |
 
 <details>
@@ -371,7 +371,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 <summary><b>Video sessions in detail</b></summary>
 
 - **Frames:** `read()` returns a `Frame(picture, timestampMicros)`, or null once the session ends.
-- **Colors:** cameras that send YUV keep their reported matrix and range; RGB sources become BT.709 limited range.
+- **Colors:** cameras that send YUV keep their reported matrix and range (on macOS, which delivers `420v`, the matrix only: a full-range camera arrives in limited range); RGB sources become BT.709 limited range.
 - **Camera modes:** `camera.modes()` lists width, height, a `Rational` frame rate and a `CameraPixelFormat`, largest first; the list may be empty.
 - **Pixel formats:** a mode's format picks that family; without one the session prefers 4:2:0, never H.264 or HEVC.
 - **Deep samples:** 10- to 16-bit gray, Bayer and 4:2:0 are rounded to 8 bits as core's `ImageOps.toEightBit` rounds.
@@ -441,7 +441,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Virtual cameras:** this library creates none; it feeds a `v4l2loopback` node (Linux) or a camera extension's sink stream (macOS). Windows has none: `MFCreateVirtualCamera` runs a media source that must be a registered COM library, and nothing native is bundled.
 - **Pixel format:** picture sessions deliver 8-bit 4:2:0 (10-bit PQ from an HDR screen session); H.264 and HEVC only come undecoded, from a compressed session.
 - **HDR:** screens only, on Windows and macOS 15+; Linux has none (X11 and the screen cast portal deliver no HDR).
-- **Sound of a capture:** Windows window sound and leaving this process out need Windows 10 build 20348+ (process loopback); macOS sound needs 13+; Linux records a screen from the default sink's monitor, and a screen without this process or an X11 window from the sound server's playback streams of the processes.
+- **Sound of a capture:** Windows window sound and leaving this process out need Windows 11 (build 20348+, process loopback); macOS sound needs 13+; Linux records a screen from the default sink's monitor, and a screen without this process or an X11 window from the sound server's playback streams of the processes.
 - **Photos:** a photo is a frame of the video stream; the OS still-image pipelines (UVC still pin, `AVCapturePhotoOutput`) are not used.
 - **Frame lifetime:** a frame's planes are reused, so encode or process it before the next `read()` or `close()`.
 - **Threads:** read a session from one thread; `close()` from any thread unblocks a pending `read()`.
@@ -454,16 +454,16 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - **Silent loopback:** reads wait while the output plays nothing; macOS and Linux may deliver silence while the device stays running.
 
 <details>
-<summary><b>Windows (OS) limits</b></summary>
+<summary><b>Windows limits</b></summary>
 
 - N editions without the Media Feature Pack have no cameras; opening one throws `Unsupported`.
 - Camera exposure takes only power-of-two fractions of a second (1/2 s, 1/4 s, ...), listed in microseconds.
 - Media Foundation has no Bayer subtype, so Bayer formats exist on Linux only.
 - Camera position: integrated cameras report their panel through ACPI; cameras outside the PC's container are `EXTERNAL`, virtual cameras `UNKNOWN`.
 - A user can forbid exclusive mode per audio device in the sound settings.
-- Process loopback needs Windows 10 build 20348+; older systems throw `Unsupported`.
+- Process loopback needs Windows 11 (build 20348+); older systems throw `Unsupported`.
 - Voice processing joins the `Communications` category, so Windows may duck other apps while the capture runs.
-- Window lists skip untitled, cloaked, tool and owned windows.
+- Window lists skip untitled, cloaked, minimized, tool and owned windows.
 - Window capture with the pointer off falls back to `PrintWindow` before Windows 10 2004.
 - Only this process's windows can be left out of a screen capture; another process's window throws `Unsupported`.
 - HDR capture without desktop duplication (or before Windows 10 1703) encodes the 8-bit sRGB copy, white at the display's SDR white level (80 cd/m² before Windows 10 1709, which does not report the level).
@@ -476,13 +476,13 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 
 - Camera controls: focus, exposure and white balance only as automatic or locked; zoom where the camera offers it.
 - No power-line frequency, picture (brightness, contrast and the like), roll, iris or privacy controls.
-- Picture sessions receive NV12 or BGRA from AVFoundation whatever the chosen format; the format picks what the camera sends.
-- Before 12.3 there is no window capture (empty list), screen snapshots never show the pointer, and no window can be left out.
+- Picture sessions ask AVFoundation for NV12 (`420v`), else BGRA, whatever the chosen format, and AVFoundation converts what the camera sends; the format picks what the camera sends. A full-range camera so arrives in limited range.
+- Before 12.3 window capture (empty list), the pointer in screen snapshots and leaving windows out are not implemented: the library does them with ScreenCaptureKit, which 12.3 brings.
 - Screen and window sound need macOS 13; HDR capture needs macOS 15.
-- A refused System Audio Recording permission makes loopback throw `Unsupported`.
+- A refused System Audio Recording permission makes loopback throw `AccessDenied`.
 - Loopback open and reads wait until the user answers the permission prompt; only the first output stream is tapped.
 - A process loopback taps the default output only, and only the processes of the tree that had opened audio when it opened.
-- After an app's audio cycle runs late, macOS may give a loopback that app's sound with every block cut short by zeros, or no sound at all, until the app restarts its output. The speaker still plays it whole. If the app is a playback session of this library on the tapped device, the loopback restarts that playback. The recording then has a short gap and goes on with the exact sound. The playback pauses for the same time. The gap can last up to about a second when that playback is the device's only client, because the device stops and starts again. Another app's sound stays broken until that app restarts its output.
+- After an app's audio cycle runs late, macOS may give a loopback that app's sound with every block cut short by zeros, or no sound at all, until the app restarts its output. The speaker still plays it whole. Another app's sound stays broken until that app restarts its output. To keep taps of its own sound aligned, the library restarts its playback sessions: every playback session restarts itself after one of its cycles runs late (at most once a second), whether or not a loopback is open, and a loopback that finds the sound of a playback session of this library broken restarts that playback. Each restart is a short gap in the recording, which then goes on with the exact sound, and a pause of the playback for the same time; the playback keeps its queued sound, so its delay grows by the gap. The gap lasted up to about a second on CI's virtual Macs (with BlackHole) when the playback was the device's only client, because the device stops and starts again; it has not been measured on other hardware.
 - A loopback that gets nothing for 2 seconds while its device runs rebuilds its tap; when two rebuilds bring nothing, its reads throw `CaptureException`. A change of the device's rate rebuilds the tap too, losing a fraction of a second of sound.
 - Voice processing delivers mono from the voice processing unit; volume and mute exist only where the driver has the controls.
 - Exclusive mode (hog mode) uses the device's channel count; input and output of one device share a rate.

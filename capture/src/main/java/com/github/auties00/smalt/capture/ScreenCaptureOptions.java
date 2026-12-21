@@ -202,7 +202,7 @@ public final class ScreenCaptureOptions {
      * <ul>
      *   <li>Windows: a screen records the loopback of the default output or, leaving the current process
      *       out, a process loopback that excludes the current process tree; a window records the process
-     *       loopback of the process tree that owns it. Process loopbacks need Windows 10 build 20348 or
+     *       loopback of the process tree that owns it. Process loopbacks need Windows 11 (build 20348) or
      *       later.</li>
      *   <li>macOS: the ScreenCaptureKit stream of the picture records the sound of its content (macOS 13
      *       and later); a window records the sound of its application.</li>
