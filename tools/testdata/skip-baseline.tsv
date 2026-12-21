@@ -349,7 +349,7 @@ windows-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAmbisoni
 windows-x64-vector-full	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 windows-x64-vector-full	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 windows-x64-vector-full	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	3
-windows-x64-vector-full	core	com.github.auties00.smalt.metadata.TagRewriteFileTest	platform:posix	1
+windows-x64-vector-full	core	com.github.auties00.smalt.metadata.TagRewriteFileTest	platform:posix	2
 windows-x64-vector-full	image	com.github.auties00.smalt.video.vp8.Vp8RtQualityTest	opt-in:vp8rt-quality	1
 windows-x64-vector-full	it	com.github.auties00.smalt.image.heic.HeicEncoderInteropTest	platform:macos	6
 windows-x64-vector-full	it	com.github.auties00.smalt.jit.JitStressTest	opt-in:jit-stress	1
@@ -392,7 +392,7 @@ windows-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAmbison
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.caf.CafAppleTest	platform:macos	25
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.hls.HlsSampleAesStreamTest	opt-in:sample-aes-stream	1
 windows-x64-vector-smoke	core	com.github.auties00.smalt.container.wav.WavMuxerCodedTest	opt-in:mf-decode	2
-windows-x64-vector-smoke	core	com.github.auties00.smalt.metadata.TagRewriteFileTest	platform:posix	1
+windows-x64-vector-smoke	core	com.github.auties00.smalt.metadata.TagRewriteFileTest	platform:posix	2
 windows-x64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundCaptureTest	device:audio-input	4
 windows-x64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundCaptureTest	device:audio-loopback	2
 windows-x64-vector-smoke	desktop	com.github.auties00.smalt.desktop.sound.JavaSoundReadTest	device:audio-output	1

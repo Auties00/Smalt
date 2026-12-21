@@ -55,6 +55,19 @@ class TagRewriteFileTest {
     }
 
     @Test
+    @DisplayName("rewrites a read-only file and keeps it read-only")
+    void keepsReadOnly(@TempDir Path directory) throws Exception {
+        var file = Files.write(directory.resolve("song.wav"), wav());
+        Skip.unless(Files.getFileAttributeView(file, PosixFileAttributeView.class) != null, "platform:posix",
+                "the file system has no POSIX permissions");
+        var permissions = PosixFilePermissions.fromString("r--r--r--");
+        Files.setPosixFilePermissions(file, permissions);
+        assertEquals(TagWriteResult.REWRITTEN, TagEditor.write(file, titled("Read only"), REWRITE));
+        assertEquals("Read only", TagEditor.read(file).get(StandardTag.TITLE).orElseThrow());
+        assertEquals(permissions, Files.getPosixFilePermissions(file));
+    }
+
+    @Test
     @DisplayName("edits the target of a symbolic link and keeps the link")
     void followsSymbolicLink(@TempDir Path directory) throws Exception {
         var target = Files.write(directory.resolve("song.wav"), wav());

@@ -145,7 +145,6 @@ public final class FileEdits {
         var temporary = Files.createTempFile(target.getParent(), ".smalt-edit-", ".tmp");
         var moved = false;
         try {
-            keepAttributes(target, temporary);
             try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
                  var sink = MediaSink.of(channel)) {
                 plan.writeTo(source, sink);
@@ -153,6 +152,8 @@ public final class FileEdits {
                 channel.force(true);
             }
             source.close();
+            // after the write, so that the permissions of a read-only original do not keep it from being written
+            keepAttributes(target, temporary);
             try {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException exception) {
@@ -171,12 +172,12 @@ public final class FileEdits {
     }
 
     /**
-     * Gives the temporary file that replaces an original the original's POSIX permissions, and its owner and group
-     * where the process may set them.
+     * Gives the temporary file that replaces an original the original's POSIX permissions, and its owner and group,
+     * where the process and the file system may set them.
      *
      * @param original the file being replaced
      * @param temporary the file that replaces it
-     * @throws IOException if the attributes cannot be read or the permissions set
+     * @throws IOException if the attributes of the original cannot be read
      */
     private static void keepAttributes(Path original, Path temporary) throws IOException {
         var from = Files.getFileAttributeView(original, PosixFileAttributeView.class);
@@ -197,7 +198,11 @@ public final class FileEdits {
         } catch (FileSystemException ignored) {
             // the file keeps the process's group
         }
-        to.setPermissions(attributes.permissions());
+        try {
+            to.setPermissions(attributes.permissions());
+        } catch (FileSystemException ignored) {
+            // a file system that refuses chmod keeps its own permissions for the file
+        }
     }
 
     /**
