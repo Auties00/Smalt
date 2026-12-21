@@ -262,7 +262,7 @@ class CoreAudioHogLiveTest {
     }
 
     @Test
-    @DisplayName("a shared capture replaces its unit while an exclusive stream of another rate runs, gets nothing, and resumes once it closed")
+    @DisplayName("a shared capture replaces its unit while an exclusive stream of another rate runs, and keeps delivering")
     void sharedAcrossRate() throws CaptureException, InterruptedException {
         // holds the device exclusively at another rate for longer than a shared stream waits for a new unit (5 s),
         // reading the shared capture all along, and tells which of three things happens meanwhile: the capture goes on
@@ -315,7 +315,8 @@ class CoreAudioHogLiveTest {
             assertNull(failedDuring, "the replacement of the unit failed the session: " + report);
             assertFalse(replacingLate, "the device refused the shared stream's new unit all along: " + report);
             assertTrue(after >= shared.sampleRate() / 4, "the capture did not resume: " + report);
-            assertTrue(during < shared.sampleRate() / 2, "the capture delivered while the device ran at another rate: " + report);
+            assertTrue(during >= 5L * shared.sampleRate(), "the capture stopped while the device ran at another rate: "
+                    + report);
             shared.close();
             reader.join(5_000);
         }

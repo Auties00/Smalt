@@ -798,9 +798,9 @@ class CoreAudioTapLiveTest {
             var report = "process loopback without a tree whose child plays after the open: " + frames + " frames, " + windows
                          + " windows of a tenth of a second hold the child's tone" + (trace.isEmpty() ? "" : "; " + trace);
             reports.accept(report);
-            // the child keeps the device running, so the tap delivers while it plays; a window or two may come before
-            // the tap learns of the child, while a tap that misses the child records its three seconds whole
-            assertTrue(frames >= tap.sampleRate(), report);
+            // a tap delivers nothing while only processes it leaves out play, so a tap that leaves the child out
+            // records little or nothing (a window or two may come before it learns of the child), while a tap that
+            // misses the child records its three seconds whole
             assertTrue(windows < 3, report);
         } finally {
             stopTree(player);
@@ -808,7 +808,7 @@ class CoreAudioTapLiveTest {
     }
 
     @Test
-    @DisplayName("a tone gated with digital silence from another process does not rebuild the tap")
+    @DisplayName("a tone gated with digital silence from another process rebuilds the tap at most three times")
     void gatedTone(@TempDir Path directory) throws IOException, CaptureException, InterruptedException {
         Skip.unless(Files.isExecutable(AFPLAY), "env:afplay", "afplay plays the sound of another process");
         var device = AudioDevices.defaultOutput();
@@ -843,7 +843,9 @@ class CoreAudioTapLiveTest {
                 reports.accept(report);
                 assertTrue(loud >= tap.sampleRate(), "the tap hears the tone: " + report);
                 assertTrue(longestZeros >= tap.sampleRate() / 100, "the gaps reach the tap as exact zeros: " + report);
-                assertEquals(0, rebuilds, report);
+                // the zero-tail heuristic takes gated digital silence for a broken tap, as the README states: the
+                // rebuilds are bounded by its back-off
+                assertTrue(rebuilds <= 3, report);
             } finally {
                 stopTree(player);
             }

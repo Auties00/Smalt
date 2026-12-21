@@ -21,8 +21,8 @@ public enum AudioShareMode {
      * software resampling; on macOS the process takes the device's hog mode, which keeps other
      * processes off the device until the session closes, sets the device to the stream's rate and
      * restores that rate afterwards. A macOS device has one owner, so its input and output streams
-     * may both be exclusive in one process only at one rate, and a shared capture the process already
-     * has on the device stops delivering while the device runs at another rate than it opened at.
+     * may both be exclusive in one process only at one rate; a shared capture the process already
+     * has on the device goes on delivering at the rate it opened at.
      */
     EXCLUSIVE
 }
