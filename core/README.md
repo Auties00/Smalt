@@ -360,7 +360,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 
 - Seeking in MPEG-TS needs a source of known size.
 - Write HLS and DASH through `Packager`: `Containers.openMuxer` rejects them.
-- `Mp4Remuxer` reads MP4, Matroska, MPEG-TS and Ogg, and fails on codecs MP4 cannot carry.
+- `Mp4Remuxer` reads MP4, Matroska, MPEG-TS and Ogg, and fails on codecs MP4 cannot carry; a track a chained Ogg file starts while it is read keeps no track tags.
 - TAK files are refused (`MediaException.Unsupported`): the format has no public specification.
 
 <details>
@@ -385,10 +385,10 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 
 ### Tags
 
-- MPEG-TS holds track tags and the service name and provider of its program, edited in place: an edit that outgrows the PMT or SDT packets is rejected, and a stream without an SDT cannot get a title or publisher by an edit (the muxer writes one).
+- MPEG-TS holds track tags and the service name and provider of its program, edited in place; its other text tags, such as the artist, are ignored. An edit that outgrows the PMT or SDT packets is rejected, and a stream without an SDT cannot get a title or publisher by an edit (the muxer writes one).
 - CAF holds text entries and chapters only: a write with pictures, attachments, XMP or track tags is rejected; a write that changes the chapters replaces the `mark`, `regn` and `strg` chunks with one region per top-level chapter.
 - A FLAC write drops the ID3v2 tags FLAC does not define; their fields and pictures move to the Vorbis comments and `PICTURE` blocks. A Lyrics3 block is updated, never added.
-- Subtitle muxers: SSA/ASS stores the `title` and the descriptive `[Script Info]` fields (`Original Script`, `Update Details`, ...), TTML the `title`, `description` and `copyright` as `ttm:title`, `ttm:desc` and `ttm:copyright`; WebVTT and SubRip have no metadata fields and store no tags.
+- `TagEditor` does not edit subtitle files. Subtitle muxers: SSA/ASS stores the `title` and the descriptive `[Script Info]` fields (`Original Script`, `Update Details`, ...), TTML the `title`, `description` and `copyright` as `ttm:title`, `ttm:desc` and `ttm:copyright`; WebVTT and SubRip have no metadata fields and store no tags.
 - WebM keeps chapters of the default edition only, without skip types, and takes no new attachments or pictures.
 - Matroska `TagBinary` values are not text tags: `MatroskaDemuxer.binaryMetadata` and `binaryTrackMetadata` read them, and the tag editor reads the global ones as `MediaTags.matroskaTags` and keeps those of track tags as they are. A rewrite keeps the `TagLanguage` and `TagLanguageBCP47` of the text entries it writes back unchanged; a new or changed value is written as `und`, and the other language versions of a name (`TagDefault` 0) are Matroska tags and keep theirs.
 - An in-place edit can leave a file inconsistent if the process dies. `TagWriteOptions` with `inPlace(false)` always rewrites to a temporary file.
@@ -409,7 +409,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - An HLS segment that runs longer than the playlist's target duration fails with `MediaException.Unsupported`. An event or live playlist without a declared target takes the segment duration plus the longest interval between key frames met before its first version, which a segment exceeds only when key frames are later further apart.
 - DASH needs CMAF or WebM segments: MPEG-TS and packed audio segments are HLS only, WebM segments DASH only.
 - Encryption uses clear keys. DRM key servers and the data of their `pssh` boxes are up to you.
-- Reading a remote presentation needs `DataReferenceResolver.http`. A live playlist or dynamic manifest is read as far as it is listed unless `HlsDemuxerOptions.followLive` or `DashDemuxerOptions.followLive` follows it; a followed presentation cannot seek.
+- Reading a remote presentation needs `DataReferenceResolver.http`. Without `HlsDemuxerOptions.variantSelector` or `DashDemuxerOptions.representationSelector`, every variant or representation is read in full. A live playlist or dynamic manifest is read as far as it is listed unless `HlsDemuxerOptions.followLive` or `DashDemuxerOptions.followLive` follows it; a followed presentation cannot seek.
 
 <details>
 <summary><b>More streaming limits</b></summary>
@@ -436,18 +436,20 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - Bitmap subtitles never become text (no OCR): a transcode copies them or leaves them out.
 - Captions are copied, or converted to text when the output cannot carry them.
 - `CaptionEncoder` lays a caption out in rows of 32 columns: CEA-608 colors are the nearest of its seven, and a character no CEA-608 set has is sent as its base letter or a space; CEA-708 positions are the cue's alignment, not its exact position. A caption shows late when the line 21 or DTVCC bandwidth before it is taken.
-- `SubtitleTranscodeOptions.closedCaptions` extracts the captions of H.264, HEVC, VVC, MPEG-1/2 and AV1 video as text.
-- TTML styles that only a renderer applies (`tts:fontVariant`, `tts:shear`, `tts:textCombine`, `tts:textEmphasis`, ruby styles, `tts:writingMode`, `tts:lineHeight`, `tts:padding`, `tts:luminanceGain`, `tts:disparity`, `ebutts:linePadding`, `ebutts:multiRowAlign`) do not reach cue text; a cue keeps the first of several text shadows, and the blur of a shadow is not written as ASS. A TTML karaoke cue is written with each syllable shown from the time it is sung. IMSC image profile images are PNG datastreams, decoded by core; images stored beside a TTML file need `SubtitleReaderOptions.dataReferences`. TTML is written as text only (no image profile output). Under the `clock` time base the cue times are the clock times of the document, seconds since the midnight of its `ttp:clockMode` clock; the frames and the `f` metric, an error there, are no time expressions.
+- `SubtitleTranscodeOptions.closedCaptions` extracts the captions of H.264, HEVC, VVC, MPEG-1/2 and AV1 video as text; Smalt decodes no VVC or MPEG-1/2 video, so a transcode extracts theirs only when the video is copied or left out (`CaptionExtractor` reads them from the packets).
+- TTML styles that only a renderer applies (`tts:fontVariant`, `tts:shear`, `tts:textCombine`, `tts:textEmphasis`, ruby styles, `tts:writingMode`, `tts:lineHeight`, `tts:padding`, `tts:luminanceGain`, `tts:disparity`, `tts:direction`, `tts:unicodeBidi`, `itts:fillLineGap`, `ebutts:linePadding`, `ebutts:multiRowAlign`) do not reach cue text, though the bidirectional algorithm still orders the text; a cue keeps the first of several text shadows, and the blur of a shadow is not written as ASS. A TTML karaoke cue is written with each syllable shown from the time it is sung. IMSC image profile images are PNG datastreams, decoded by core; images stored beside a TTML file need `SubtitleReaderOptions.dataReferences`. TTML is written as text only (no image profile output). Under the `clock` time base the cue times are the clock times of the document, seconds since the midnight of its `ttp:clockMode` clock; the frames and the `f` metric, an error there, are no time expressions.
 - The renderer draws ASS cues as libass does (styles, every override tag, drawings, clips, karaoke, animations, effects, layers, collisions and `@` vertical fonts; checked against libass renderings), with TrueType, CFF and CFF2 fonts, the track's attached fonts and fallback fonts, the bidirectional algorithm and HarfBuzz's shaping (GSUB, GPOS, `kern`, Arabic joining, the syllable reordering of the Indic, Khmer, Myanmar, Thai, Lao and Universal Shaping Engine scripts, the Hangul jamo features, Hebrew mark order, automatic fractions and variation sequences from `cmap` format 14; for fonts that lack the layout tables, HarfBuzz's fallbacks: marks placed by combining class without `GPOS`, Arabic presentation forms (or the Windows-1256 glyph layout) without Arabic `GSUB`, Hebrew presentation forms, the Thai private-use glyphs without Thai `GSUB`, and the width of the spaces a font lacks; checked against HarfBuzz). Fonts are not hinted, as libass draws them by default. Burned in, ASS colors reach Y'CbCr video through the script's `YCbCr Matrix` (TV.601 when missing), as libass documents.
 - WebVTT `vertical` cues are laid out horizontally.
 - WebVTT `::cue` style sheets give colors, bold, italic, underline, strikeout, font family and size, `opacity`, `visibility`, `text-shadow` (its first shadow), and `:past`/`:future` by the drawing time: the other CSS properties (`outline`, which outlines the cue box rather than the glyphs, `line-height`, `white-space`, `text-combine-upright`, `ruby-position`) are not applied; selectors take the descendant, child and sibling combinators. The cues of a region stack at its bottom and the lines above it are hidden; a scroll region is drawn without its transition.
-- Charset detection covers common encodings only; set `charset` for the others.
+- Charset detection without a byte order mark recognizes UTF-8, UTF-16, Shift_JIS, EUC-JP, EUC-KR, GBK, Big5, Windows-1251 and KOI8-R, and reads anything else as Windows-1252; set `charset` for the others (Windows-1250, 1253, 1254, 1255, 1256, Thai).
+- The renderer uses the fonts of `SubtitleStyle` and those attached to the track, never the system's: a font an ASS script names but does not attach is drawn with a supplied face that covers the characters.
 
 ### Audio
 
 - `SampleFormat.INTEGER` and `DOUBLE` keep the codec's rate and layout: only `FLOAT` output is resampled and remixed.
 - PCM dither works only through `new PcmEncoder(options)`. PCM from `AudioEncoders` and `AudioWriter` is undithered.
 - `ChannelMixer` renders ambisonics from the first-order components only, with no binaural output.
+- `AudioReader.seek` decodes from the start of the track when the timestamps are rounded by half a packet or more (Matroska at its millisecond scale with Vorbis of 256-sample short blocks) and always for USAC, whose prediction state reaches back to the start of the stream: the seek takes longer the later the target.
 - `AudioStreamDecoder` queues the silence of a gap as its length, not its samples; a gap whose silence would take more bytes than the `MediaLimits` buffer size fails with `MediaException.LimitExceeded`.
 
 ### Images, color and video
@@ -457,7 +459,8 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - Frame side data (`VideoFrame.sideData()`) carries per-frame HDR10+ and Dolby Vision RPU metadata, active format,
   bars, pan-scan rectangles and time codes as the decoders report them, but a transcode passes only closed captions
   from the decoded frames to the encoder.
-- Alpha coded as a second stream (VP8, VP9) survives only in Matroska and WebM. FFV1, which codes alpha in its own bitstream, keeps it in Matroska. A transcode to any other output flattens it.
+- Alpha coded as a second stream (VP8, VP9) survives only in Matroska and WebM. A transcode to any other output flattens it.
+- Seeking backward in an animation (GIF, APNG, animated WebP) composes its frames again from the first one.
 
 ### I/O and runtime
 
@@ -480,6 +483,11 @@ Default `MediaLimits` for untrusted input:
 | Frames | 1,000,000 |
 | Channels | 64 |
 | Buffer | 1 GiB |
+| Entries (tracks, playlist segments, tag values, elements of a structure) | 1,048,576 |
+| Depth (nesting) | 64 |
+
+The frame cap counts video samples: an MP4 with more than a million video frames (4.6 hours at 60 frames per
+second) needs `MediaLimits.builder().maxFrames(...)`.
 
 ## API map
 
