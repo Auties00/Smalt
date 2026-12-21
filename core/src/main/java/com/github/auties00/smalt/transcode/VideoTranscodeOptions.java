@@ -626,8 +626,8 @@ public final class VideoTranscodeOptions {
      *
      * <p>When {@code false}, an encoded stream whose first picture has an alpha plane keeps the
      * transparency of its pictures when the codec codes it in its own bitstream
-     * ({@link com.github.auties00.smalt.video.VideoEncoders#encodesAlphaInBand(com.github.auties00.smalt.track.Codec)},
-     * ProRes, DNxHD, FFV1 and QuickTime Animation), or as a second coded stream when the codec codes one
+     * ({@link com.github.auties00.smalt.video.VideoEncoders#encodesAlphaInBand(com.github.auties00.smalt.track.Codec)};
+     * none of the Smalt artifacts does), or as a second coded stream when the codec codes one
      * ({@link com.github.auties00.smalt.video.VideoEncoders#encodesAlpha(com.github.auties00.smalt.track.Codec)},
      * VP8 and VP9) and the file stores it ({@link OutputContainer#storesAlpha()}, Matroska and WebM); the
      * output track then {@linkplain com.github.auties00.smalt.track.VideoTrack#hasAlpha() carries alpha}.

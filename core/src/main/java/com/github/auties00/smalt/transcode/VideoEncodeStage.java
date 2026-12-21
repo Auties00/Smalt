@@ -56,7 +56,7 @@ import java.util.List;
  * When the stage may keep transparency and the first kept picture has an alpha plane, the pictures are
  * not flattened and the encoder codes the alpha planes, in its own bitstream or as a second stream the
  * output track then declares. A chroma format the options name and the codec codes is passed to the encoder,
- * which then codes that format (ProRes 4444 or DNxHR 444 for 4:4:4, for example) rather than its default.
+ * which then codes that format (4:4:4 H.264 or VP9, for example) rather than its default.
  * The encoder is created on the first output frame, when the output size and color are known, and
  * the output track is declared with its configuration.
  *

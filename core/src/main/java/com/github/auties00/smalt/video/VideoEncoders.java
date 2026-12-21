@@ -16,9 +16,8 @@ import java.util.Set;
  *
  * <p>The encoder comes from the first {@link VideoCodecProvider} that encodes the codec, which
  * maps the codec-independent {@link VideoEncoderOptions} onto the codec's own configuration. The
- * Smalt artifacts encode H.264 ({@code smalt-mpeg}), VP8 and Motion-JPEG ({@code smalt-image}),
- * and VP9, AV1, ProRes, DNxHD, FFV1, Theora, DV and QuickTime Animation ({@code smalt-video}); a codec no
- * provider encodes raises
+ * Smalt artifacts encode H.264 and HEVC ({@code smalt-mpeg}), VP8 and Motion-JPEG ({@code smalt-image}),
+ * and VP9 and AV1 ({@code smalt-video}); a codec no provider encodes raises
  * {@link MediaException.Unsupported} naming it and, when a Smalt artifact encodes it, the artifact
  * to add.
  *

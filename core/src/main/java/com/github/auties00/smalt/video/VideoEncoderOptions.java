@@ -227,9 +227,8 @@ public final class VideoEncoderOptions {
      *
      * <p>Input of another depth is scaled to the coded depth. A codec that cannot code this depth codes
      * the nearest depth it can, the next higher one when there is one: H.264 codes 8 to 14 bits
-     * (High 10 up to 10 bits, High 4:4:4 Predictive above), VP9, AV1 and DNxHD 8, 10 or 12 bits,
-     * ProRes always 10 bits or more, Motion JPEG 2000 and FFV1 every depth from 8 to 16 bits, and VP8,
-     * Theora and Motion-JPEG only 8 bits.
+     * (High 10 up to 10 bits, High 4:4:4 Predictive above), so deeper samples at 14 bits, HEVC, VP9 and
+     * AV1 8, 10 or 12 bits, so deeper samples at 12 bits, and VP8 and Motion-JPEG only 8 bits.
      */
     public int bitDepth() {
         return bitDepth;
@@ -242,9 +241,7 @@ public final class VideoEncoderOptions {
      * <ul>
      *   <li>in its own bitstream
      *       ({@link VideoEncoders#encodesAlphaInBand(com.github.auties00.smalt.track.Codec)}), which every
-     *       container of the codec keeps: the Smalt artifacts code it this way for ProRes (in the 4444 flavors,
-     *       which alpha selects unless the {@linkplain #profile() profile} names one), DNxHD (in band, as SMPTE
-     *       ST 2019-1 stores it), FFV1 (a transparency plane) and QuickTime Animation (32-bit ARGB);</li>
+     *       container of the codec keeps; no codec of the Smalt artifacts codes it this way;</li>
      *   <li>as a second stream of the same codec: each packet of a shown frame then carries the coded alpha
      *       frame in {@link com.github.auties00.smalt.track.PacketSideData#alphaFrame()}, a frame whose luma
      *       plane is the straight alpha plane of the picture, as WebM stores transparent VP8 and VP9 video, and
@@ -265,13 +262,10 @@ public final class VideoEncoderOptions {
      * when the samples are square or unknown; empty by default}
      *
      * <p>A codec that signals the shape of the samples in its bitstream signals this ratio, so that the stream keeps
-     * it in a container that does not record one: H.264 and HEVC in the video usability information, MPEG-4 Part 2 in
-     * the video object layer, H.263 in a custom picture format (but for square samples, which keep the ratio of the
-     * picture format), Theora in the identification header and FFV1 version 3 in every slice header, each in lowest
-     * terms or, when the terms are larger than the field holds, as the closest ratio whose terms fit it. DV signals a
-     * 16:9 display when the displayed picture, its width times this ratio over its height, is wider than 14:9, and a
-     * 4:3 display otherwise. The other codecs, AV1, VP8 and VP9 among them, have no such field and ignore the ratio;
-     * the container of the track carries it.
+     * it in a container that does not record one: H.264 and HEVC in the video usability information, in lowest
+     * terms or, when the terms are larger than the field holds, as the closest ratio whose terms fit it. The other
+     * codecs, AV1, VP8 and VP9 among them, have no such field and ignore the ratio; the container of the track
+     * carries it.
      */
     public Optional<Rational> sampleAspectRatio() {
         return Optional.ofNullable(sampleAspectRatio);
@@ -283,12 +277,11 @@ public final class VideoEncoderOptions {
      * <p>Pictures in another format are resampled. The codec codes exactly this format: {@link VideoEncoders}
      * rejects a format the codec cannot code
      * ({@link VideoEncoders#chromaFormats(com.github.auties00.smalt.track.Codec)}).
-     * With the Smalt artifacts, VP9 codes 4:2:0, 4:2:2, 4:4:0 and 4:4:4 (its profile following from the format and
-     * the {@linkplain #bitDepth() bit depth}), AV1 monochrome, 4:2:0, 4:2:2 and 4:4:4 (likewise), ProRes 4:2:2 (the
-     * 422 flavors) and 4:4:4 (the 4444 flavors), DNxHD 4:2:2 and 4:4:4 (DNxHR 444), FFV1 monochrome, 4:2:0,
-     * 4:2:2, 4:4:0 and 4:4:4, and Theora 4:2:0, 4:2:2 and 4:4:4. The defaults are 4:2:0 for the codecs that
-     * predict between frames and for FFV1, 4:2:2 for ProRes and DNxHD (4:4:4 for ProRes with alpha), and the format
-     * of the DV profile.
+     * With the Smalt artifacts, H.264 and HEVC code monochrome, 4:2:0, 4:2:2 and 4:4:4 (their profile following
+     * from the format and the {@linkplain #bitDepth() bit depth} unless {@link #profile()} names one), VP9 4:2:0,
+     * 4:2:2, 4:4:0 and 4:4:4 (its profile following from the format and the bit depth), and AV1 monochrome, 4:2:0,
+     * 4:2:2 and 4:4:4 (likewise). The default is 4:2:0, and for HEVC 4:4:4 with the identity matrix, which needs
+     * it.
      */
     public Optional<ChromaFormat> chromaFormat() {
         return Optional.ofNullable(chromaFormat);
@@ -314,14 +307,15 @@ public final class VideoEncoderOptions {
      * {@return the name of the profile the codec codes, in lower case, or empty for the codec's choice; empty by
      * default}
      *
-     * <p>The names are ffmpeg's {@code -profile:v} names of the codec: for ProRes {@code proxy}, {@code lt},
-     * {@code standard}, {@code hq}, {@code 4444} and {@code 4444xq}, for DNxHD {@code dnxhd} (the DNxHD compression
-     * ID of the picture size, bit depth and bitrate), {@code dnxhr_lb}, {@code dnxhr_sq}, {@code dnxhr_hq},
-     * {@code dnxhr_hqx} and {@code dnxhr_444}. A profile fixes what it codes: the encoder rejects with an
-     * {@link IllegalArgumentException} a {@linkplain #chromaFormat() chroma format} or {@linkplain #alpha() alpha}
-     * the profile cannot code, and a profile of a single bit depth takes the place of {@link #bitDepth()}. The
-     * profiles of VP9 and AV1 follow from the chroma format and the bit depth instead. {@link VideoEncoders} rejects
-     * a name the codec does not know ({@link VideoEncoders#profiles(com.github.auties00.smalt.track.Codec)}).
+     * <p>The names are ffmpeg's {@code -profile:v} names of the codec: for H.264 libx264's {@code baseline},
+     * {@code main}, {@code high}, {@code high10}, {@code high422} and {@code high444}, for HEVC libx265's
+     * {@code main}, {@code main10}, {@code main12}, {@code main422-10}, {@code main422-12}, {@code main444-8},
+     * {@code main444-10} and {@code main444-12}, and {@code monochrome}, {@code monochrome10} and
+     * {@code monochrome12}. A profile fixes what it codes: the encoder rejects with an
+     * {@link IllegalArgumentException} a {@linkplain #chromaFormat() chroma format} or bit depth the profile
+     * cannot code. The profiles of VP9 and AV1 follow from the chroma format and the bit depth instead.
+     * {@link VideoEncoders} rejects a name the codec does not know
+     * ({@link VideoEncoders#profiles(com.github.auties00.smalt.track.Codec)}).
      */
     public Optional<String> profile() {
         return Optional.ofNullable(profile);

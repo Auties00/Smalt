@@ -252,7 +252,7 @@ public final class VideoWriterOptions {
      *
      * <p>Pictures without alpha are then written opaque. It needs a codec that codes alpha
      * ({@link VideoEncoders#encodesAlpha(Codec)}). A codec that codes it in its own bitstream
-     * ({@link VideoEncoders#encodesAlphaInBand(Codec)}: ProRes, DNxHD, FFV1 and QuickTime Animation), named by
+     * ({@link VideoEncoders#encodesAlphaInBand(Codec)}; none of the Smalt artifacts does), named by
      * {@link #codec()}, needs only a file that carries the codec. A codec that codes it as a second stream (VP8 and
      * VP9) needs a file that stores that stream
      * ({@link com.github.auties00.smalt.transcode.OutputContainer#storesAlpha()}, or

@@ -46,8 +46,8 @@ import java.util.Set;
  *                 at 64; {@code 0} and {@code 1} keep the single thread of the presets;</li>
  *             <li>a color description: {@link Av1EncoderOptions.Builder#color}, and a chroma format (4:2:0 by
  *                 default) and bit depth: {@link Av1EncoderOptions.Builder#pictureFormat} at 8, 10 or 12 bits, the
- *                 depth rounded up, which make the stream's profile main (4:2:0 and monochrome up to 10 bits), high
- *                 (4:4:4 up to 10 bits) or professional (4:2:2, and 12 bits).</li>
+ *                 depth rounded up (a depth above 12 at 12 bits), which make the stream's profile main (4:2:0 and
+ *                 monochrome up to 10 bits), high (4:4:4 up to 10 bits) or professional (4:2:2, and 12 bits).</li>
  *           </ul>
  */
 public final class Av1CodecProvider implements VideoCodecProvider {

@@ -39,8 +39,9 @@ import java.util.Set;
  *   <li>a thread count above one: {@link Vp9EncoderOptions#threads()}, which caps it at 64;
  *       {@code 0} and {@code 1} keep the single thread of the presets;</li>
  *   <li>a color description: {@link Vp9EncoderOptions.Builder#color}, and a chroma format (4:2:0 by default) and
- *       bit depth: {@link Vp9EncoderOptions.Builder#pictureFormat} at 8, 10 or 12 bits, the depth rounded up, which
- *       make the stream profile 0 (8-bit 4:2:0), 1 (8-bit 4:2:2, 4:4:0 or 4:4:4), 2 (deeper 4:2:0) or 3;</li>
+ *       bit depth: {@link Vp9EncoderOptions.Builder#pictureFormat} at 8, 10 or 12 bits, the depth rounded up (a
+ *       depth above 12 at 12 bits), which make the stream profile 0 (8-bit 4:2:0), 1 (8-bit 4:2:2, 4:4:0 or
+ *       4:4:4), 2 (deeper 4:2:0) or 3;</li>
  *   <li>alpha: {@link Vp9EncoderOptions.Builder#alpha(boolean)}, a second stream at the default alpha
  *       quantizer.</li>
  * </ul>
