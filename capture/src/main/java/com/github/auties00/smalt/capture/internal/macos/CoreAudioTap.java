@@ -18,6 +18,7 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -64,6 +65,10 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * waits for good. Every rebuild runs on the control thread ({@link CoreAudioControl}), never on the I/O thread or a
  * notification thread, which can hang the HAL.
  *
+ * <p>A process loopback follows its tree: whenever the system's list of audio clients changes, the control thread
+ * reads the tree's process objects again and, when they differ, sets them on the live tap
+ * ({@code kAudioTapPropertyDescription}), or rebuilds the tap with them when the tap refuses the new description.
+ *
  * <p>The user grants tapping under System Audio Recording (the {@code kTCCServiceAudioCapture}
  * service), which the operating system asks for when the aggregate first starts; an application
  * bundle declares {@code NSAudioCaptureUsageDescription}. No callback runs until the user answers,
@@ -92,9 +97,9 @@ final class CoreAudioTap implements DeviceEngine {
             int.class, int.class, MemorySegment.class, MemorySegment.class), CoreAudio.PROPERTY_LISTENER);
 
     /**
-     * The upcall stub of the rate listener.
+     * The upcall stub of the listener of the rates and of the process list.
      */
-    private static final MemorySegment RATE_LISTENER = stub("onRateChanged", MethodType.methodType(int.class,
+    private static final MemorySegment CHANGE_LISTENER = stub("onChanged", MethodType.methodType(int.class,
             int.class, int.class, MemorySegment.class, MemorySegment.class), CoreAudio.PROPERTY_LISTENER);
 
     /**
@@ -280,9 +285,15 @@ final class CoreAudioTap implements DeviceEngine {
     private final String uid;
 
     /**
-     * The process objects a process loopback records or leaves out; empty for a device loopback.
+     * The root of the process tree of a process loopback, or {@code -1} for a device loopback.
      */
-    private final int[] processes;
+    private final long root;
+
+    /**
+     * The process objects a process loopback records or leaves out, sorted; empty for a device loopback. Replaced
+     * as a whole when the tree's audio clients change.
+     */
+    private volatile int[] processes;
 
     /**
      * Whether the tap records {@link #processes} only, rather than every process but them.
@@ -379,7 +390,22 @@ final class CoreAudioTap implements DeviceEngine {
      * Whether the tap hears this process: a device loopback, or a process loopback of a tree with it or of every
      * process but a tree without it.
      */
-    private final boolean hearsSelf;
+    private volatile boolean hearsSelf;
+
+    /**
+     * The address of the system object's process list, while its listener is registered.
+     */
+    private MemorySegment processListAddress = MemorySegment.NULL;
+
+    /**
+     * Whether the process list may have changed since the control thread last read it.
+     */
+    private volatile boolean processesChanged;
+
+    /**
+     * The changes of the tree's process objects set on the live tap, and those that rebuilt it.
+     */
+    private volatile int processSets, processRebuilds;
 
     /**
      * When the last {@link #REALIGN_BLOCKS} blocks ending in zeros or silent came, from {@link System#nanoTime()}, a
@@ -416,6 +442,11 @@ final class CoreAudioTap implements DeviceEngine {
      * The rate of the tap's format when it was created, which the tap keeps whatever the device does.
      */
     private int tapRate;
+
+    /**
+     * The name the tap was created with.
+     */
+    private String tapName;
 
     /**
      * The address of the tapped device's nominal rate property, while its listener is registered.
@@ -490,21 +521,46 @@ final class CoreAudioTap implements DeviceEngine {
      * @param device the device of the session
      * @param object the tapped device's audio object
      * @param uid the tapped device's UID
+     * @param root the root of the process tree, or {@code -1} for a device loopback
      * @param processes the process objects recorded or left out
      * @param include whether only {@code processes} are recorded, rather than every process but them
      */
-    private CoreAudioTap(AudioDevice device, int object, String uid, int[] processes, boolean include) {
+    private CoreAudioTap(AudioDevice device, int object, String uid, long root, int[] processes, boolean include) {
         this.device = device;
         this.object = object;
         this.uid = uid;
-        this.processes = processes;
+        this.root = root;
+        this.processes = sorted(processes);
         this.include = include;
+        this.hearsSelf = hearsSelf(processes, include);
+        this.key = REGISTRY.register(this);
+    }
+
+    /**
+     * Returns whether a tap of process objects hears this process.
+     *
+     * @param processes the process objects recorded or left out
+     * @param include whether only {@code processes} are recorded, rather than every process but them
+     * @return whether this process is among them and they are recorded, or is not and they are left out
+     */
+    private static boolean hearsSelf(int[] processes, boolean include) {
         var self = false;
         for (var process : processes) {
             self |= CoreAudio.intProperty(process, CoreAudio.PROCESS_PID, CoreAudio.SCOPE_GLOBAL, -1) == ProcessHandle.current().pid();
         }
-        this.hearsSelf = include == self;
-        this.key = REGISTRY.register(this);
+        return include == self;
+    }
+
+    /**
+     * Returns a sorted copy of process objects.
+     *
+     * @param processes the process objects
+     * @return the copy
+     */
+    private static int[] sorted(int[] processes) {
+        var copy = processes.clone();
+        Arrays.sort(copy);
+        return copy;
     }
 
     /**
@@ -525,28 +581,30 @@ final class CoreAudioTap implements DeviceEngine {
         if (object == 0) {
             throw new CaptureException.DeviceUnavailable("cannot open the audio device " + device.name() + ": no such device");
         }
-        return start(new CoreAudioTap(device, object, device.id(), new int[0], false), options);
+        return start(new CoreAudioTap(device, object, device.id(), -1, new int[0], false), options);
     }
 
     /**
-     * Opens a process loopback on the default output.
+     * Opens a process loopback on the default output, which follows the process objects the tree gains and loses
+     * while it runs.
      *
      * @param device the description of the loopback, the session's device
      * @param output the default output, whose first stream is tapped
+     * @param root the root of the target's tree
      * @param processes the process objects of the target's tree
      * @param include whether the tree is recorded, rather than every process but the tree
      * @param options the stream options, in the shared mode
      * @return the session
      * @throws CaptureException if the default output is gone or the tap cannot be created
      */
-    static AudioCaptureSession openProcesses(AudioDevice.Output device, AudioDevice.Output output, int[] processes,
-                                             boolean include, AudioStreamOptions options)
+    static AudioCaptureSession openProcesses(AudioDevice.Output device, AudioDevice.Output output, long root,
+                                             int[] processes, boolean include, AudioStreamOptions options)
             throws CaptureException {
         var object = CoreAudioDevices.resolve(output.id());
         if (object == 0) {
             throw new CaptureException.DeviceUnavailable("cannot open the audio device " + output.name() + ": no such device");
         }
-        return start(new CoreAudioTap(device, object, output.id(), processes, include), options);
+        return start(new CoreAudioTap(device, object, output.id(), root, processes, include), options);
     }
 
     /**
@@ -589,8 +647,16 @@ final class CoreAudioTap implements DeviceEngine {
             aliveAddress = address;
         }
         var deviceRate = CoreAudio.address(arena, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL);
-        if (CoreAudio.addListener(object, deviceRate, RATE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+        if (CoreAudio.addListener(object, deviceRate, CHANGE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
             deviceRateAddress = deviceRate;
+        }
+        if (root >= 0) {
+            var processList = CoreAudio.address(arena, CoreAudio.PROCESS_OBJECT_LIST, CoreAudio.SCOPE_GLOBAL);
+            if (CoreAudio.addListener(CoreAudio.SYSTEM_OBJECT, processList, CHANGE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+                processListAddress = processList;
+            }
+            // a process of the tree may have opened audio since the caller listed the clients
+            processesChanged = true;
         }
         run();
         startedNanos = System.nanoTime();
@@ -670,7 +736,7 @@ final class CoreAudioTap implements DeviceEngine {
      */
     private void run() throws CaptureException {
         var nominal = CoreAudio.address(arena, CoreAudio.NOMINAL_SAMPLE_RATE, CoreAudio.SCOPE_GLOBAL);
-        if (CoreAudio.addListener(aggregate, nominal, RATE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
+        if (CoreAudio.addListener(aggregate, nominal, CHANGE_LISTENER, MemorySegment.ofAddress(key)) == 0) {
             rateAddress = nominal;
         }
         var slot = arena.allocate(ADDRESS);
@@ -684,7 +750,7 @@ final class CoreAudioTap implements DeviceEngine {
      */
     private void teardown() {
         if (!ObjC.isNull(rateAddress)) {
-            CoreAudio.removeListener(aggregate, rateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
+            CoreAudio.removeListener(aggregate, rateAddress, CHANGE_LISTENER, MemorySegment.ofAddress(key));
             rateAddress = MemorySegment.NULL;
         }
         if (!ObjC.isNull(ioProc)) {
@@ -754,10 +820,100 @@ final class CoreAudioTap implements DeviceEngine {
                 }
             }
         }
+        if (processesChanged) {
+            processesChanged = false;
+            followProcesses();
+        }
         if (now - watchedNanos >= WATCHDOG_NANOS) {
             watchedNanos = now;
             watchdog(now);
         }
+    }
+
+    /**
+     * Has the control thread read the process list again; called on a notification thread.
+     */
+    private void processesChanged() {
+        processesChanged = true;
+        CoreAudioControl.wake();
+    }
+
+    /**
+     * Follows the audio clients of the tree of a process loopback, on the control thread: when the tree's process
+     * objects are not those the tap records or leaves out, as when a process of the tree opens audio after the open,
+     * sets them on the live tap, and rebuilds the tap with them when it refuses that. A rebuild loses the frames
+     * meanwhile, as one after a change of the rate does.
+     */
+    private void followProcesses() {
+        var current = sorted(CoreAudioBackend.processObjects(root, CoreAudio.processObjects()));
+        if (Arrays.equals(current, processes)) {
+            return;
+        }
+        var self = hearsSelf(current, include);
+        synchronized (this) {
+            if (stopped.get() || tap == 0) {
+                return;
+            }
+            processes = current;
+            hearsSelf = self;
+            if (describe(current) == 0) {
+                processSets++;
+            } else if (rebuild(true)) {
+                processRebuilds++;
+            }
+        }
+    }
+
+    /**
+     * Sets process objects on the live tap, which keeps the tap, its aggregate and the I/O callback running: writes
+     * {@code kAudioTapPropertyDescription}, a description made as the tap's was, with the tap's UUID.
+     *
+     * @param current the process objects to record or leave out
+     * @return the status of the write, {@code 0} on success, or {@code -1} when no such description can be made
+     */
+    private int describe(int[] current) {
+        var tapUid = CoreAudio.stringProperty(tap, CoreAudio.TAP_UID);
+        if (tapUid == null) {
+            return -1;
+        }
+        var uidString = CoreFoundation.createString(tapUid);
+        var pool = ObjC.pushPool();
+        var description = MemorySegment.NULL;
+        var uuid = MemorySegment.NULL;
+        try (var local = Arena.ofConfined()) {
+            description = description(tapName, current);
+            uuid = ObjC.id(ObjC.id(ObjC.objcClass("NSUUID"), ObjC.ALLOC), ObjC.selector("initWithUUIDString:"), uidString);
+            var setUuid = ObjC.selector("setUUID:");
+            if (ObjC.isNull(uuid) || !ObjC.bool(description, ObjC.selector("respondsToSelector:"), setUuid)) {
+                return -1;
+            }
+            ObjC.call(description, setUuid, uuid);
+            var value = local.allocate(ADDRESS);
+            value.set(ADDRESS, 0, description);
+            return CoreAudio.setProperty(tap, CoreAudio.address(local, CoreAudio.TAP_DESCRIPTION, CoreAudio.SCOPE_GLOBAL), value);
+        } catch (CaptureException.DeviceFailure failure) {
+            return -1;
+        } finally {
+            ObjC.release(uuid);
+            ObjC.release(description);
+            ObjC.popPool(pool);
+            CoreFoundation.release(uidString);
+        }
+    }
+
+    /**
+     * Lists process objects for a tap description.
+     *
+     * @param current the process objects
+     * @return an {@code NSMutableArray} of {@code NSNumber}, in the current autorelease pool
+     */
+    private static MemorySegment processList(int[] current) {
+        var list = ObjC.id(ObjC.objcClass("NSMutableArray"), ObjC.selector("array"));
+        for (var process : current) {
+            var number = ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithUnsignedInt:"), process);
+            ObjC.call(list, ObjC.selector("addObject:"), number);
+        }
+        return list;
     }
 
     /**
@@ -814,25 +970,41 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Creates the private tap of the device's first output stream: of every process's audio, of the
-     * audio of {@link #processes} ({@code initWithProcesses:andDeviceUID:withStream:}), or of every
-     * process's but theirs ({@code initExcludingProcesses:andDeviceUID:withStream:}).
+     * Creates the private tap of the device's first output stream, as {@link #description(String, int[])} describes
+     * it.
      *
      * @param name the tap's name
      */
     private void createTap(String name) throws CaptureException {
+        var description = description(name, processes);
+        try {
+            var slot = arena.allocate(JAVA_INT);
+            CoreAudio.check(CoreAudio.createProcessTap(description, slot), "AudioHardwareCreateProcessTap");
+            tap = slot.get(JAVA_INT, 0);
+            tapName = name;
+        } finally {
+            ObjC.release(description);
+        }
+    }
+
+    /**
+     * Describes a private tap of the device's first output stream: of every process's audio, of the audio of some
+     * processes ({@code initWithProcesses:andDeviceUID:withStream:}), or of every process's but theirs
+     * ({@code initExcludingProcesses:andDeviceUID:withStream:}). Runs inside an autorelease pool.
+     *
+     * @param name the tap's name
+     * @param current the process objects recorded or left out
+     * @return the {@code CATapDescription}, which the caller releases
+     * @throws CaptureException.DeviceFailure if the description cannot be made
+     */
+    private MemorySegment description(String name, int[] current) throws CaptureException.DeviceFailure {
         var deviceUid = CoreFoundation.createString(uid);
         var label = CoreFoundation.createString(name);
-        var description = MemorySegment.NULL;
         try {
             // TODO: tap every output stream of a device that has several and mix them; the runners' devices have one
-            var list = ObjC.id(ObjC.objcClass("NSMutableArray"), ObjC.selector("array"));
-            for (var process : processes) {
-                var number = ObjC.idWithInt(ObjC.objcClass("NSNumber"), ObjC.selector("numberWithUnsignedInt:"), process);
-                ObjC.call(list, ObjC.selector("addObject:"), number);
-            }
+            var list = processList(current);
             var initializer = include ? "initWithProcesses:andDeviceUID:withStream:" : "initExcludingProcesses:andDeviceUID:withStream:";
-            description = ObjC.idWithLong(ObjC.id(ObjC.objcClass("CATapDescription"), ObjC.ALLOC),
+            var description = ObjC.idWithLong(ObjC.id(ObjC.objcClass("CATapDescription"), ObjC.ALLOC),
                     ObjC.selector(initializer), list, deviceUid, 0L);
             if (ObjC.isNull(description)) {
                 throw new CaptureException.DeviceFailure(initializer, "cannot describe a tap of the audio device " + device.name());
@@ -842,11 +1014,8 @@ final class CoreAudioTap implements DeviceEngine {
             if (ObjC.bool(description, ObjC.selector("respondsToSelector:"), setPrivate)) {
                 ObjC.callWithBool(description, setPrivate, true);
             }
-            var slot = arena.allocate(JAVA_INT);
-            CoreAudio.check(CoreAudio.createProcessTap(description, slot), "AudioHardwareCreateProcessTap");
-            tap = slot.get(JAVA_INT, 0);
+            return description;
         } finally {
-            ObjC.release(description);
             CoreFoundation.release(label);
             CoreFoundation.release(deviceUid);
         }
@@ -961,8 +1130,12 @@ final class CoreAudioTap implements DeviceEngine {
             aliveAddress = MemorySegment.NULL;
         }
         if (!ObjC.isNull(deviceRateAddress)) {
-            CoreAudio.removeListener(object, deviceRateAddress, RATE_LISTENER, MemorySegment.ofAddress(key));
+            CoreAudio.removeListener(object, deviceRateAddress, CHANGE_LISTENER, MemorySegment.ofAddress(key));
             deviceRateAddress = MemorySegment.NULL;
+        }
+        if (!ObjC.isNull(processListAddress)) {
+            CoreAudio.removeListener(CoreAudio.SYSTEM_OBJECT, processListAddress, CHANGE_LISTENER, MemorySegment.ofAddress(key));
+            processListAddress = MemorySegment.NULL;
         }
         teardown();
         if (session != null) {
@@ -1217,8 +1390,9 @@ final class CoreAudioTap implements DeviceEngine {
             text.append(" (callbacks ").append(jumpList).append(')');
         }
         text.append(String.format(Locale.ROOT, ", first sample time %d, started at System.nanoTime %d, %d playback restarts asked for, %d rebuilds after a stall,"
-                + " %d after a rate change, %d after zero tails", trace[1], started, stream.realigns, stream.stallRestarts,
-                stream.rateRebuilds, stream.tailRebuilds));
+                + " %d after a rate change, %d after zero tails, %d process list changes set on the tap and %d rebuilt", trace[1],
+                started, stream.realigns, stream.stallRestarts, stream.rateRebuilds, stream.tailRebuilds, stream.processSets,
+                stream.processRebuilds));
         return text.toString();
     }
 
@@ -1276,18 +1450,21 @@ final class CoreAudioTap implements DeviceEngine {
     }
 
     /**
-     * Implements the rate listener.
+     * Implements the listener of the rates of the tapped device and the aggregate, and of the process list of the
+     * system object.
      *
-     * @param object the aggregate
+     * @param object the tapped device, the aggregate or the system object
      * @param count the number of changed properties
      * @param addresses the changed properties
      * @param client the stream's key
      * @return {@code noErr}
      */
-    private static int onRateChanged(int object, int count, MemorySegment addresses, MemorySegment client) {
+    private static int onChanged(int object, int count, MemorySegment addresses, MemorySegment client) {
         try {
             var stream = REGISTRY.lookup(client.address(), CoreAudioTap.class);
-            if (stream != null && object == stream.object) {
+            if (stream != null && object == CoreAudio.SYSTEM_OBJECT) {
+                stream.processesChanged();
+            } else if (stream != null && object == stream.object) {
                 stream.deviceRateChanged();
             } else if (stream != null) {
                 stream.rateChanged();

@@ -316,8 +316,8 @@ public final class AudioDevices {
      *   ({@code AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK}), on every output, with the processes the
      *   tree gains while the session runs.</li>
      *   <li>macOS 14.2 and later: a process tap ({@code CATapDescription}) of the default output's
-     *   first stream, of the processes of the tree that have opened audio when the session opens, with
-     *   the System Audio Recording permission described at
+     *   first stream, of the processes of the tree that have opened audio, following those that open
+     *   it while the session runs, with the System Audio Recording permission described at
      *   {@link #openLoopback(AudioDevice.Output, AudioStreamOptions)}.</li>
      *   <li>Linux with a PulseAudio or PipeWire sound server: a monitor of every playback stream (sink
      *   input) whose {@code application.process.id} is in the tree, or is not, on every sink, mixed by

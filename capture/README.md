@@ -481,7 +481,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Screen and window sound need macOS 13; HDR capture needs macOS 15.
 - A refused System Audio Recording permission makes loopback throw `AccessDenied`.
 - Loopback open and reads wait until the user answers the permission prompt; only the first output stream is tapped.
-- A process loopback taps the default output only, and only the processes of the tree that had opened audio when it opened.
+- A process loopback taps the default output only.
 - After an app's audio cycle runs late, macOS may give a loopback that app's sound with every block cut short by zeros, or no sound at all, until the app restarts its output. The speaker still plays it whole. Another app's sound stays broken until that app restarts its output. To keep taps of its own sound aligned, the library restarts its playback sessions: every playback session restarts itself after one of its cycles runs late (at most once a second), whether or not a loopback is open, and a loopback that finds the sound of a playback session of this library broken restarts that playback. Each restart is a short gap in the recording, which then goes on with the exact sound, and a pause of the playback for the same time; the playback keeps its queued sound, so its delay grows by the gap. The gap lasted up to about a second on CI's virtual Macs (with BlackHole) when the playback was the device's only client, because the device stops and starts again; it has not been measured on other hardware.
 - A loopback that gets nothing for 2 seconds while its device runs rebuilds its tap; when two rebuilds bring nothing, its reads throw `CaptureException`. A change of the device's rate rebuilds the tap too, losing a fraction of a second of sound.
 - Voice processing delivers mono from the voice processing unit; volume and mute exist only where the driver has the controls.
@@ -608,7 +608,7 @@ Which OS API serves each device:
 - **Format changes:** when a device changes its rate or channels, as a Bluetooth headset does, a shared session keeps its own format on a new audio unit.
 - **Exclusive audio:** hog mode, at the stream's rate.
 - **Loopback:** a process tap of the device's first output stream.
-- **Process loopback:** a tap of the default output's first stream, with or without the tree's process objects.
+- **Process loopback:** a tap of the default output's first stream, with or without the tree's process objects, updated on the live tap as the tree's processes open audio.
 
 </details>
 

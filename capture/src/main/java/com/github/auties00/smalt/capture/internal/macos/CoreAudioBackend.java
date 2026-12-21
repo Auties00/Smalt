@@ -131,7 +131,8 @@ public final class CoreAudioBackend implements AudioBackend {
      * {@inheritDoc}
      *
      * @implNote This implementation taps the first stream of the default output for the processes of
-     * the tree that are audio clients when the session opens ({@code kAudioHardwarePropertyProcessObjectList}).
+     * the tree that are audio clients ({@code kAudioHardwarePropertyProcessObjectList}), read again
+     * whenever that list changes.
      *
      * @throws CaptureException if there is no default output or the tap cannot be created
      * @throws CaptureException.AccessDenied if the user refused the System Audio Recording permission
@@ -146,7 +147,7 @@ public final class CoreAudioBackend implements AudioBackend {
         var output = CoreAudioDevices.output(null).orElseThrow(() -> new CaptureException.DeviceUnavailable(
                 "cannot capture the sound of a process: there is no default output"));
         var include = mode == ProcessLoopbackMode.INCLUDE_TREE;
-        return CoreAudioTap.openProcesses(ProcessLoopbackDevice.of(processId, include), output,
+        return CoreAudioTap.openProcesses(ProcessLoopbackDevice.of(processId, include), output, processId,
                 processObjects(processId, CoreAudio.processObjects()), include, options);
     }
 

@@ -17,9 +17,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -656,6 +663,147 @@ class CoreAudioTapLiveTest {
                 player.close();
                 writer.join(2_000);
             }
+        }
+    }
+
+    /** Plays a WAV file on the default output from another process. */
+    private static final Path AFPLAY = Path.of("/usr/bin/afplay");
+
+    /** The frequency of the tone the other process plays, in hertz: far from the test signal's. */
+    private static final double TONE = 1_009;
+
+    /**
+     * Writes a 16-bit stereo WAV file of the tone, sounding for {@code onMillis} and then exactly zero for
+     * {@code offMillis}, over and over, or always when {@code offMillis} is 0.
+     */
+    private static void writeTone(Path file, int rate, int seconds, int onMillis, int offMillis) throws IOException {
+        var frames = rate * seconds;
+        var on = rate * onMillis / 1_000;
+        var cycle = on + rate * offMillis / 1_000;
+        var data = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN);
+        data.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + frames * 4).put("WAVE".getBytes(StandardCharsets.US_ASCII));
+        data.put("fmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1).putShort((short) 2).putInt(rate)
+                .putInt(rate * 4).putShort((short) 4).putShort((short) 16);
+        data.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(frames * 4);
+        for (var i = 0; i < frames; i++) {
+            var sounding = offMillis == 0 || i % cycle < on;
+            var value = sounding ? (short) Math.round(0.3 * 32_767 * Math.sin(2 * Math.PI * TONE * i / rate)) : 0;
+            data.putShort(value).putShort(value);
+        }
+        Files.write(file, data.array());
+    }
+
+    /** Reads what the tap delivers for a time without waiting past it, interleaved. */
+    private static float[] listen(AudioCaptureSession tap, Duration duration) throws CaptureException, InterruptedException {
+        var channels = tap.channels();
+        var captured = new float[(int) ((duration.toMillis() + 1_000) * tap.sampleRate() / 1_000) * channels];
+        var frames = 0;
+        var deadline = System.nanoTime() + duration.toNanos();
+        while (System.nanoTime() < deadline) {
+            var available = Math.min(tap.available(), captured.length / channels - frames);
+            if (available <= 0) {
+                Thread.sleep(10);
+                continue;
+            }
+            var read = tap.read(captured, frames * channels, available);
+            if (read < 0) {
+                break;
+            }
+            frames += read;
+        }
+        return Arrays.copyOf(captured, frames * channels);
+    }
+
+    /** Counts the windows of a tenth of a second of the first channel that hold the tone, loud and alone. */
+    private static int toneWindows(float[] interleaved, int channels, int rate) {
+        var window = rate / 10;
+        var count = 0;
+        for (var start = 0; (start + window) * channels <= interleaved.length; start += window) {
+            var mono = new float[window];
+            for (var i = 0; i < window; i++) {
+                mono[i] = interleaved[(start + i) * channels];
+            }
+            var coefficient = 2 * Math.cos(2 * Math.PI * TONE / rate);
+            double s1 = 0;
+            double s2 = 0;
+            for (var sample : mono) {
+                var s0 = sample + coefficient * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            var energy = rms(mono) * rms(mono) * window;
+            var ratio = energy == 0 ? 0 : 2 * (s1 * s1 + s2 * s2 - coefficient * s1 * s2) / (window * energy);
+            if (rms(mono) > 0.05 && ratio > 0.9) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Starts a shell that waits for a line on its standard input and then plays a file through a child, so the root
+     * of the tree and its player open audio only once asked.
+     */
+    private static Process waitingPlayer(Path wav) throws IOException {
+        return new ProcessBuilder("/bin/sh", "-c", "read line; /usr/bin/afplay \"$1\"; true", "sh", wav.toString())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+    }
+
+    private static void stopTree(Process process) throws InterruptedException {
+        process.descendants().forEach(ProcessHandle::destroy);
+        process.destroy();
+        process.waitFor();
+    }
+
+    @Test
+    @DisplayName("the process loopback of a tree records a child that opens audio after the session opened")
+    void processLoopbackFollowsTree(@TempDir Path directory) throws IOException, CaptureException, InterruptedException {
+        Skip.unless(Files.isExecutable(AFPLAY), "env:afplay", "afplay plays the sound of another process");
+        Skip.unlessDevice(AudioDevices.defaultOutput().isPresent(), "audio-output", "no default output");
+        var wav = directory.resolve("tone.wav");
+        var player = waitingPlayer(wav);
+        try (var tap = AudioDevices.openProcessLoopback(player.toHandle(), ProcessLoopbackMode.INCLUDE_TREE,
+                AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build())) {
+            writeTone(wav, tap.sampleRate(), 3, 1_000, 0);
+            player.getOutputStream().write('\n');
+            player.getOutputStream().flush();
+            var captured = listen(tap, Duration.ofSeconds(4));
+            var windows = toneWindows(captured, tap.channels(), tap.sampleRate());
+            var trace = CoreAudioTap.trace(tap);
+            var report = "process loopback of a tree whose child plays after the open: " + captured.length / tap.channels()
+                         + " frames, " + windows + " windows of a tenth of a second hold the child's tone" + (trace.isEmpty() ? "" : "; " + trace);
+            reports.accept(report);
+            assertTrue(windows >= 10, report);
+        } finally {
+            stopTree(player);
+        }
+    }
+
+    @Test
+    @DisplayName("the process loopback without a tree leaves out a child that opens audio after the session opened")
+    void processLoopbackLeavesOutTree(@TempDir Path directory) throws IOException, CaptureException, InterruptedException {
+        Skip.unless(Files.isExecutable(AFPLAY), "env:afplay", "afplay plays the sound of another process");
+        Skip.unlessDevice(AudioDevices.defaultOutput().isPresent(), "audio-output", "no default output");
+        var wav = directory.resolve("tone.wav");
+        var player = waitingPlayer(wav);
+        try (var tap = AudioDevices.openProcessLoopback(player.toHandle(), ProcessLoopbackMode.EXCLUDE_TREE,
+                AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(4)).build())) {
+            writeTone(wav, tap.sampleRate(), 3, 1_000, 0);
+            player.getOutputStream().write('\n');
+            player.getOutputStream().flush();
+            var captured = listen(tap, Duration.ofSeconds(4));
+            var frames = captured.length / tap.channels();
+            var windows = toneWindows(captured, tap.channels(), tap.sampleRate());
+            var trace = CoreAudioTap.trace(tap);
+            var report = "process loopback without a tree whose child plays after the open: " + frames + " frames, " + windows
+                         + " windows of a tenth of a second hold the child's tone" + (trace.isEmpty() ? "" : "; " + trace);
+            reports.accept(report);
+            // the child keeps the device running, so the tap delivers while it plays; a window or two may come before
+            // the tap learns of the child, while a tap that misses the child records its three seconds whole
+            assertTrue(frames >= tap.sampleRate(), report);
+            assertTrue(windows < 3, report);
+        } finally {
+            stopTree(player);
         }
     }
 

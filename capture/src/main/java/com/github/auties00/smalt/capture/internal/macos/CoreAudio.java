@@ -188,6 +188,12 @@ final class CoreAudio {
     static final int TAP_FORMAT = FourCc.of("tfmt");
 
     /**
+     * {@code kAudioTapPropertyDescription}: the {@code CATapDescription} of a tap, which a write changes on the live
+     * tap; the written description keeps the tap's UUID.
+     */
+    static final int TAP_DESCRIPTION = FourCc.of("tdsc");
+
+    /**
      * {@code kAudioDevicePermissionsError}: another process owns the device exclusively.
      */
     static final int PERMISSIONS_ERROR = FourCc.of("!hog");
@@ -725,7 +731,21 @@ final class CoreAudio {
         try (var arena = Arena.ofConfined()) {
             var data = arena.allocate(JAVA_DOUBLE);
             data.set(JAVA_DOUBLE, 0, value);
-            return (int) SET_PROPERTY_DATA.invokeExact(object, address(arena, selector, scope), 0, MemorySegment.NULL, 8, data);
+            return setProperty(object, address(arena, selector, scope), data);
+        }
+    }
+
+    /**
+     * Writes a property.
+     *
+     * @param object the audio object
+     * @param address the property address
+     * @param value the value; its size is the size written
+     * @return the status, {@code 0} on success
+     */
+    static int setProperty(int object, MemorySegment address, MemorySegment value) {
+        try {
+            return (int) SET_PROPERTY_DATA.invokeExact(object, address, 0, MemorySegment.NULL, (int) value.byteSize(), value);
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
