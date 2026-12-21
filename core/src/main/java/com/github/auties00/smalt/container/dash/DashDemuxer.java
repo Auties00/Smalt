@@ -659,9 +659,9 @@ public final class DashDemuxer implements Demuxer {
      *
      * <p>The SCTE-35 splice information an {@code EventStream} of {@code urn:scte:scte35:2014:xml+bin} holds as a
      * base64 {@code Binary} is reported under {@code urn:scte:scte35:2013:bin}, as it arrives in band; another event's
-     * message is its {@code messageData} attribute or its text, in UTF-8. The segments are read as the demux reaches
-     * them, so the in-band events join the list as their packets are read, and a followed manifest's events as it is
-     * reloaded.
+     * message is its {@code messageData} attribute or its text, in UTF-8, or decoded from base64 when the event's
+     * {@code contentEncoding} is {@code base64}. The segments are read as the demux reaches them, so the in-band events
+     * join the list as their packets are read, and a followed manifest's events as it is reloaded.
      *
      * @return the events, an unmodifiable list
      */

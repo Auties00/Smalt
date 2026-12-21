@@ -680,10 +680,11 @@ final class DashManifest {
     /**
      * Reads the events of an {@code EventStream} (ISO/IEC 23009-1 clause 5.10.2): each {@code Event}'s presentation
      * time, less the stream's {@code presentationTimeOffset}, counts from the period start. The message is the
-     * deprecated {@code messageData} attribute, or else the event's text, in UTF-8; the SCTE-35 splice information of
-     * a {@code urn:scte:scte35:2014:xml+bin} event's {@code Signal}/{@code Binary} element is decoded from base64 and
-     * reported under the scheme of event message boxes, {@code urn:scte:scte35:2013:bin}, as it would arrive in
-     * band. An event whose numbers are out of range, or whose binary is not base64, is skipped, as players skip it.
+     * deprecated {@code messageData} attribute, or else the event's text, in UTF-8, or decoded from base64 when the
+     * event's {@code contentEncoding}, which earlier editions of ISO/IEC 23009-1 define, is {@code base64}; the
+     * SCTE-35 splice information of a {@code urn:scte:scte35:2014:xml+bin} event's {@code Signal}/{@code Binary}
+     * element is decoded from base64 and reported under the scheme of event message boxes,
+     * {@code urn:scte:scte35:2013:bin}, as it would arrive in band. An event whose numbers are out of range, or whose binary is not base64, is skipped, as players skip it.
      *
      * @param stream the event stream
      * @param periodStart the start of its period, in microseconds
@@ -717,13 +718,15 @@ final class DashManifest {
                 var eventScheme = scheme;
                 byte[] message;
                 var binary = scheme.equals(SCTE35_XML_BINARY) ? descendant(event, "Binary") : null;
+                var data = event.attribute("", "messageData") != null ? event.attribute("", "messageData")
+                        : event.text();
                 if (binary != null) {
                     message = Base64.getMimeDecoder().decode(binary.text().strip());
                     eventScheme = SCTE35_BINARY;
-                } else if (event.attribute("", "messageData") != null) {
-                    message = event.attribute("", "messageData").getBytes(StandardCharsets.UTF_8);
+                } else if ("base64".equals(event.attribute("", "contentEncoding"))) {
+                    message = Base64.getMimeDecoder().decode(data.strip());
                 } else {
-                    message = event.text().getBytes(StandardCharsets.UTF_8);
+                    message = data.getBytes(StandardCharsets.UTF_8);
                 }
                 events.add(EventMessage.of(eventScheme, value, timescale, time, duration, id, message));
             } catch (IllegalArgumentException | ArithmeticException | MediaException.Malformed ignored) {
