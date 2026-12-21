@@ -217,7 +217,13 @@ final class SegmentCutter {
             return;
         }
         var duration = packet.duration() > 0 ? millis(track, packet.duration()) : 0;
-        end = Math.max(end, time + duration);
+        if (start != NONE && time < start && (!video || packet.keyframe())) {
+            // the timestamps went back: the segment this packet starts ends where its own packets do
+            end = NONE;
+        }
+        var stamp = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+        end = Math.max(end, Math.floorDiv(track.timeBase().toMicros(stamp)
+                + (packet.duration() > 0 ? track.timeBase().toMicros(packet.duration()) : 0) + 500, 1000));
         if (boundary) {
             resolve(time);
             if (start != NONE && time - start >= limitMillis) {
@@ -445,7 +451,7 @@ final class SegmentCutter {
         candidate = NONE;
         sink.write(first.track(), first.packet(), true);
         // the packets after the candidate are no key frames, so none of them holds the rest back again; a packet
-        // that fails leaves the ones after it held
+        // that fails ends the stream, as its writer cannot go on
         while (!held.isEmpty()) {
             var element = held.removeFirst();
             offer(element.track(), element.packet(), false);

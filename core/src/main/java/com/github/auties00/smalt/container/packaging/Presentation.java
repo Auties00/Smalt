@@ -1552,9 +1552,14 @@ final class Presentation implements AutoCloseable {
                 target.presentedStep = shown - target.lastPresented;
             }
             target.lastPresented = shown;
-            var lasts = packet.duration() > 0 ? Math.floorDiv(track.timeBase().toMicros(packet.duration()) + 500, 1000)
-                    : 0;
-            target.presentedEnd = Math.max(target.presentedEnd, shown + lasts);
+            if (target.segmentStart != Long.MIN_VALUE && shown < target.segmentStart
+                    && (target.role != Role.VIDEO || packet.keyframe())) {
+                // the timestamps went back: the segment this packet starts ends where its own packets do
+                target.presentedEnd = Long.MIN_VALUE;
+            }
+            var lasts = packet.duration() > 0 ? track.timeBase().toMicros(packet.duration()) : 0;
+            target.presentedEnd = Math.max(target.presentedEnd,
+                    Math.floorDiv(track.timeBase().toMicros(presented) + lasts + 500, 1000));
         }
         var key = target.role == Role.VIDEO && packet.keyframe();
         if (key && shown != Long.MIN_VALUE) {
