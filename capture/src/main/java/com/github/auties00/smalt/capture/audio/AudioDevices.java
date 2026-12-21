@@ -255,8 +255,8 @@ public final class AudioDevices {
      * the application (a bundled application declares {@code NSAudioCaptureUsageDescription}), and
      * until the user answers this method waits, for a time the system bounds, and the session's reads
      * wait until the answer or until the session is closed. Once the user has refused, this method
-     * throws {@link CaptureException.AccessDenied}; what a session already open then delivers is
-     * unspecified.
+     * throws {@link CaptureException.AccessDenied}, and so do the reads of a session still waiting for
+     * the answer.
      *
      * @apiNote A loopback is the exact far-end reference of an echo canceller when the far-end
      * audio is mixed with other sounds the user hears, at the cost of the mixer's delay.

@@ -546,7 +546,7 @@ jobs:
             -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
 
-      # Last, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
+      # At the end, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
       - name: Process tap with the permission never answered
         if: runner.os == 'macOS' && inputs.tests == ''
         shell: bash
@@ -554,6 +554,16 @@ jobs:
           bash .github/scripts/macos-tap-permission.sh none
           SMALT_TEST_TAP_UNANSWERED=true mvn -B -ntp -pl capture -am test \
             -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapUnansweredLiveTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false
+
+      # After it, in a JVM of its own too: a refusal written while a tap waits for the answer ends the tap's reads.
+      - name: Process tap refused while it waits for the answer
+        if: runner.os == 'macOS' && inputs.tests == ''
+        shell: bash
+        run: |
+          bash .github/scripts/macos-tap-permission.sh none
+          SMALT_TEST_TAP_REFUSED=true mvn -B -ntp -pl capture -am test \
+            -Dtest='com/github/auties00/smalt/capture/internal/macos/CoreAudioTapRefusedLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Upload the test reports

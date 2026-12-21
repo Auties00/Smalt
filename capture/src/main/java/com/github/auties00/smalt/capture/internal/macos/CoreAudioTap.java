@@ -74,7 +74,8 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
  * bundle declares {@code NSAudioCaptureUsageDescription}. No callback runs until the user answers,
  * and until then the operating system also holds the creation and the teardown of these objects for a
  * time it bounds, so opening waits and {@link #stop()} waits only a bounded time of its own for a
- * stream that has not had a callback.
+ * stream that has not had a callback. A refusal while a stream has not had a callback fails its session with
+ * {@link CaptureException.AccessDenied}.
  */
 @SuppressWarnings("restricted")
 final class CoreAudioTap implements DeviceEngine {
@@ -1243,15 +1244,18 @@ final class CoreAudioTap implements DeviceEngine {
      * Watches the callbacks of a started stream, on the control thread: after {@link #STALL_NANOS} without one while
      * the tapped device runs, rebuilds the tap, and fails the session after {@link #STALL_TRIES} rebuilds in a row
      * that brought none, so a read never waits for good. Before the first callback it counts from the start if the
-     * permission was granted, and otherwise does nothing, as the first callback waits for the user's answer to the
-     * permission prompt. The time counts from the last moment the device was idle, too, and a device whose running
-     * state cannot be read counts as running.
+     * permission was granted, and otherwise only fails the session once the user refused the permission, as the first
+     * callback waits for the user's answer to the permission prompt. The time counts from the last moment the device
+     * was idle, too, and a device whose running state cannot be read counts as running.
      *
      * @param now the time, from {@link System#nanoTime()}
      */
     private void watchdog(long now) {
         var last = calledNanos;
         if (!(called || granted)) {
+            if (!session.stopped() && CoreAudio.tapPermission() == CoreAudio.TAP_PERMISSION_DENIED) {
+                session.fail(CoreAudioBackend.refused());
+            }
             return;
         }
         if (CoreAudio.intProperty(object, CoreAudio.DEVICE_IS_RUNNING_SOMEWHERE, CoreAudio.SCOPE_GLOBAL, 1) == 0) {

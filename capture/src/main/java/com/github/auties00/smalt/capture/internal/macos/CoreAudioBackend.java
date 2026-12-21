@@ -211,9 +211,18 @@ public final class CoreAudioBackend implements AudioBackend {
      */
     static void requireTapPermission(int permission) throws CaptureException.AccessDenied {
         if (permission == CoreAudio.TAP_PERMISSION_DENIED) {
-            throw new CaptureException.AccessDenied(
-                    "the user refused this application the System Audio Recording permission (System Settings, Privacy & Security)");
+            throw refused();
         }
+    }
+
+    /**
+     * Returns the failure of a loopback the user refused the permission of.
+     *
+     * @return the failure, naming the permission
+     */
+    static CaptureException.AccessDenied refused() {
+        return new CaptureException.AccessDenied(
+                "the user refused this application the System Audio Recording permission (System Settings, Privacy & Security)");
     }
 
     @Override
