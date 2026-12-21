@@ -376,7 +376,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - MP4 subsegment index (`ssix`) and level assignment (`leva`) boxes are read but not written: the muxers have no
   way to assign samples to levels.
 - MPEG-TS drops scrambled packets: there is no descrambling.
-- A TS read once from a stream that does not fit its memory budget leaves out a stream that a later program table (PMT) adds.
+- A TS read once from a stream of unknown size, or one past its memory budget, leaves out a stream that a later program table (PMT) adds.
 - The MPEG-TS demuxer reads the Blu-ray TrueHD stream type (`0x83`) as unidentified audio, one PES packet per packet.
 - An Ogg file read once from a stream seeks forward only.
 - Subtitle files hold one track each.
@@ -401,7 +401,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - Copied streams start at a key frame (video) or packet (audio). The cut is exact only in MP4, MOV and M4A (edit lists), or for PCM.
 - Shortening pauses with `SilenceTrim` needs an audio-only output.
 - `Fade.out(duration)` needs a known output end: a range or a declared input duration.
-- Transcoding copies data tracks (timed metadata) only into a container that writes them, and drops them when it changes the speed or cuts parts out.
+- Transcoding copies timed metadata only as ID3 into MP4, QuickTime and fragmented MP4, and as ID3, KLV and SCTE 35 into MPEG-TS, and drops it when it changes the speed or cuts parts out; other data tracks (QuickTime `mebx`, GoPro `gpmd`) are left out.
 
 ### Streaming
 
@@ -425,7 +425,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 - A progressive MP4 does not encrypt PCM, whose samples are single frames.
 - DASH: adaptation sets and representations with an `EssentialProperty` other than the CICP colour description are skipped. `$SubNumber$` counts from 1, as ISO/IEC 23009-1:2022 and the CTA WAVE vectors do (the 2026 edition counts from 0). A followed manifest keeps the tracks its first segments have, as HLS does, is timed by the clock of the options as its `UTCTiming` corrects it (the `direct`, `http-xsdate` and `http-iso` schemes; `http-head` and NTP are not read), and does not apply MPD patches.
 - Period starts need segments addressed by template or list: not with `segmentIndex`.
-- An event listed in the manifest carries its message as text: binary messages other than SCTE-35 go in band, since ISO/IEC 23009-1 now prohibits the `contentEncoding` attribute that carried them (the DASH demuxer still decodes it). HLS date ranges need a program date and time; an event other than SCTE-35 carries its value and data in `X-EVENT-VALUE` and `X-EVENT-DATA`.
+- An event listed in the manifest carries its message as text: binary messages other than SCTE-35 go in band, since the current ISO/IEC 23009-1 schema prohibits the `contentEncoding` attribute that carried them (the DASH demuxer still decodes it). HLS date ranges need a program date and time; an event other than SCTE-35 carries its value and data in `X-EVENT-VALUE` and `X-EVENT-DATA`.
 - Low latency needs an event or live presentation of CMAF segments, not AES-128; its parts must be at least about seven frames long (each part but the last of a segment lasts 85% of the part target or more). Subtitle renditions and trick play stay whole segments. A low-latency DASH timeline lists the completed segments only. `LowLatencyPlaylists` offers no delta updates (`_HLS_skip`).
 - Content steering writes the files once: serving them on every pathway, and the steering server's manifest, are up to the application. Closed captions are declared, not detected: the caption data stays in the video as it is.
 
@@ -448,7 +448,7 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 
 - `SampleFormat.INTEGER` and `DOUBLE` keep the codec's rate and layout: only `FLOAT` output is resampled and remixed.
 - `ChannelMixer` renders ambisonics from the first-order components only, with no binaural output.
-- `AudioReader.seek` decodes from the start of the track when the timestamps are rounded by half a packet or more (Matroska at its millisecond scale with Vorbis of 256-sample short blocks) and always for USAC, whose prediction state reaches back to the start of the stream: the seek takes longer the later the target.
+- `AudioReader.seek` decodes from the start of the track when the container rounds its timestamps, unless the codec's frames are all as long and the rounding is under half a frame (AAC, MP3, AC-3 and E-AC-3 in Matroska at its millisecond scale), so Vorbis and PCM in Matroska seek from the start; and it always does for USAC, whose prediction state reaches back to the start of the stream. Such a seek takes longer the later the target.
 - `AudioStreamDecoder` queues the silence of a gap as its length, not its samples; a gap whose silence would take more bytes than the `MediaLimits` buffer size fails with `MediaException.LimitExceeded`.
 
 ### Images, color and video

@@ -137,7 +137,7 @@ final class SampleAesEncryptor {
             var index = (config[0] & 0x07) << 1 | (config[1] & 0xFF) >>> 7;
             var core = AacRates.rate(index);
             if (core > 0 && core < rate) {
-                skip = skip * core / rate;
+                skip = Math.round((double) skip * core / rate);
             }
         }
         return (int) Math.min(0xFFFF, skip);

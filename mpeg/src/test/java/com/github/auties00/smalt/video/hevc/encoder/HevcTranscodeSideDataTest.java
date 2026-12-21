@@ -48,10 +48,8 @@ class HevcTranscodeSideDataTest {
         return sides;
     }
 
-    @Test
-    @DisplayName("passes each frame's HDR10+, Dolby Vision RPU, active format, bars and time codes to the encoder")
-    void kept() throws Exception {
-        var sides = sides();
+    /** {@return an MP4 of HEVC frames that carry the side data} */
+    private static byte[] source(List<FrameSideData> sides) throws Exception {
         var pictures = HevcEncoderHarness.sequence(48, 32, sides.size(), 17);
         var source = MediaSink.memory();
         try (var encoder = new HevcEncoder(48, 32, HevcEncoderOptions.builder().frameRate(RATE).build())) {
@@ -72,8 +70,15 @@ class HevcTranscodeSideDataTest {
                 muxer.finish();
             }
         }
+        return source.toByteArray();
+    }
+
+    @Test
+    @DisplayName("passes each frame's HDR10+, Dolby Vision RPU, active format, bars and time codes to the encoder")
+    void kept() throws Exception {
+        var sides = sides();
         var output = MediaSink.memory();
-        Transcoder.transcode(MediaSource.of(source.toByteArray()), output, TranscodeOptions.builder()
+        Transcoder.transcode(MediaSource.of(source(sides)), output, TranscodeOptions.builder()
                 .container(OutputContainer.MP4).video(VideoTranscodeOptions.encode(Codec.HEVC)).build());
         var frames = 0;
         try (var reader = VideoReader.open(MediaSource.of(output.toByteArray()))) {
@@ -94,5 +99,31 @@ class HevcTranscodeSideDataTest {
         }
         assertEquals(sides.size(), frames);
         assertTrue(frames > 0);
+    }
+
+    @Test
+    @DisplayName("drops the active format, bars and Dolby Vision RPU of a resized picture, and keeps the rest")
+    void resized() throws Exception {
+        var sides = sides();
+        var output = MediaSink.memory();
+        Transcoder.transcode(MediaSource.of(source(sides)), output, TranscodeOptions.builder()
+                .container(OutputContainer.MP4).video(VideoTranscodeOptions.encode(Codec.HEVC).toBuilder()
+                        .size(24, 16, com.github.auties00.smalt.transcode.ScaleMode.FIT).build()).build());
+        var frames = 0;
+        try (var reader = VideoReader.open(MediaSource.of(output.toByteArray()))) {
+            for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                var expected = sides.get(frames);
+                var actual = frame.sideData();
+                assertEquals(24, frame.picture().width());
+                assertArrayEquals(expected.hdr10Plus().orElseThrow(), actual.hdr10Plus().orElse(null),
+                        "HDR10+ of " + frames);
+                assertEquals(expected.timecodes(), actual.timecodes(), "time codes of " + frames);
+                assertTrue(actual.dolbyVisionRpu().isEmpty(), "RPU of " + frames);
+                assertTrue(actual.activeFormat().isEmpty(), "active format of " + frames);
+                assertTrue(actual.barData().isEmpty(), "bars of " + frames);
+                frames++;
+            }
+        }
+        assertEquals(sides.size(), frames);
     }
 }

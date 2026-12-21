@@ -247,8 +247,9 @@ public final class DashDemuxer implements Demuxer {
         var manifest = DashManifest.parse(text, context);
         var offset = Duration.ZERO;
         if (follow && manifest.dynamic()) {
-            offset = clockOffset(manifest, uri, resolver, options, dashOptions, true);
-            if (!offset.isZero()) {
+            var measured = clockOffset(manifest, uri, resolver, options, dashOptions, true);
+            if (measured != null && !measured.isZero()) {
+                offset = measured;
                 context = context.at(context.now().plus(offset));
                 manifest = DashManifest.parse(text, context);
             }
@@ -430,7 +431,7 @@ public final class DashDemuxer implements Demuxer {
      * @param options the limits of a read
      * @param dashOptions the clock
      * @param remote whether the time may be fetched; otherwise only a {@code direct} scheme is read
-     * @return the offset, zero when no element gives one
+     * @return the offset, or {@code null} when no element gives one
      * @throws InterruptedException if the thread is interrupted
      */
     private static Duration clockOffset(DashManifest.Manifest manifest, String uri, DataReferenceResolver resolver,
@@ -452,7 +453,7 @@ public final class DashDemuxer implements Demuxer {
                 // a time server that does not answer leaves the next element, or the options' clock
             }
         }
-        return Duration.ZERO;
+        return null;
     }
 
     /**
@@ -1035,7 +1036,7 @@ public final class DashDemuxer implements Demuxer {
             // the time a direct scheme gives follows every version, for the next; a time server is asked once, when
             // opening
             var direct = clockOffset(manifest, target, options.dataReferences(), options, dashOptions, false);
-            if (!direct.isZero()) {
+            if (direct != null) {
                 offset = direct;
             }
             text = reloaded;

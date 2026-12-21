@@ -1178,9 +1178,16 @@ public final class HlsDemuxer implements Demuxer {
                     var packed = new PackedAudioSource(source, uris, tsKeys, inner.limits());
                     source = null;
                     try {
-                        demuxer = SetupDemuxer.of(format != null ? Containers.openDemuxer(packed, inner)
-                                : new Ac3FramesDemuxer(packed, inner), packed.setup());
+                        demuxer = format != null ? Containers.openDemuxer(packed, inner)
+                                : new Ac3FramesDemuxer(packed, inner);
                     } catch (Throwable exception) {
+                        packed.close();
+                        throw exception;
+                    }
+                    try {
+                        demuxer = SetupDemuxer.of(demuxer, packed.setup());
+                    } catch (Throwable exception) {
+                        demuxer.close();
                         packed.close();
                         throw exception;
                     }

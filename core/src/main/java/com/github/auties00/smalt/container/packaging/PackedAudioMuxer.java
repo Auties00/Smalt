@@ -244,7 +244,7 @@ final class PackedAudioMuxer implements Muxer {
             // the priming counts samples of the core rate, which an output rate of HE-AAC doubles
             var core = AacRates.rate((data[0] & 0x07) << 1 | (data[1] & 0xFF) >>> 7);
             if (core > 0 && core < audio.sampleRate()) {
-                skip = skip * core / audio.sampleRate();
+                skip = Math.round((double) skip * core / audio.sampleRate());
             }
         }
         var priming = (int) Math.min(0xFFFF, skip);
