@@ -342,7 +342,8 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - An `InputStream` without `markSupported()` is declined.
 - A non-file `InputStream` or URL is read fully into memory.
 - A stream with an ID3v2 tag larger than 64 MiB is declined.
-- Decoded and encoded streams have length `NOT_SPECIFIED`.
+- Encoded streams, and decoded streams other than PCM and FLAC at their own rate, have length `NOT_SPECIFIED`; the
+  JDK's WAVE and AIFF writers refuse those on an `OutputStream` (a `File` works).
 - FLAC from a conversion stream, or written to an `OutputStream`, has no sample count or MD5 in STREAMINFO.
 - Encoder delay and padding (gapless info) are recorded only in Ogg, M4A, and MP3 written to a `File`.
 - ADTS and AMR files decode to extra samples at the start and end.

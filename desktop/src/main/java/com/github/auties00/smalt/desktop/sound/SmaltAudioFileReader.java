@@ -56,7 +56,7 @@ import java.util.Set;
  * }
  * A track whose codec is PCM is returned as PCM directly: integer samples at their stored size, every bit kept
  * (8-bit unsigned samples as {@link AudioFormat.Encoding#PCM_UNSIGNED}, 64-bit ones rounded to 32 bits with
- * 24 significant bits), and float samples at 32 bits.
+ * 24 significant bits), and float samples at 32 bits; its length is the track's declared sample count.
  *
  * <p>This class is thread-safe.
  *
@@ -201,10 +201,11 @@ public final class SmaltAudioFileReader extends AudioFileReader {
             var fileFormat = fileFormat(source, reader);
             var format = fileFormat.getFormat();
             if (reader.track().codec().isPcm()) {
+                var frames = DecodingInputStream.frameLength(reader);
                 var decoded = new DecodingInputStream(reader, format, source::close)
                         .exactly(source, AudioReaderOptions.defaults());
                 reader = null;
-                return new AudioInputStream(decoded, format, AudioSystem.NOT_SPECIFIED);
+                return new AudioInputStream(decoded, format, frames);
             }
             var stream = new EncodedAudioInputStream(source, format, reader);
             reader = null;

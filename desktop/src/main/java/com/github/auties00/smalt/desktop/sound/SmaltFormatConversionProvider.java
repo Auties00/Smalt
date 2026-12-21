@@ -35,7 +35,9 @@ import java.util.Optional;
  * Samples pass through floats, which hold 24 significant bits, except that the integer samples of FLAC, ALAC and
  * 24- or 32-bit PCM converted to integer PCM of more than 24 bits, at their own rate and channel count, keep
  * every bit.
- * The decoded stream's length is {@link AudioSystem#NOT_SPECIFIED}: it ends when the decoder does.
+ * The decoded stream's length is the track's declared sample count for FLAC decoded at its own rate, and
+ * {@link AudioSystem#NOT_SPECIFIED} otherwise: such a stream ends when the decoder does, and the JDK's WAVE and
+ * AIFF writers refuse it on an {@link java.io.OutputStream} (a {@link java.io.File} works).
  *
  * <p>Encoding: the source encodings are the PCM and G.711 encodings {@link SampledAudio} reads, at a
  * positive whole sample rate; the target encodings are those of
@@ -208,8 +210,9 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
         if (sourceStream instanceof EncodedAudioInputStream encoded) {
             var reader = encoded.takeReader();
             if (reader != null && !resample && !remix) {
+                var frames = DecodingInputStream.frameLength(reader);
                 return new AudioInputStream(new DecodingInputStream(reader, target, sourceStream)
-                        .exactly(encoded.source(), options), target, AudioSystem.NOT_SPECIFIED);
+                        .exactly(encoded.source(), options), target, frames);
             }
             if (reader != null) {
                 reader.close();

@@ -139,6 +139,26 @@ class JavaSoundWriteTest {
     }
 
     @Test
+    @DisplayName("a decoded FLAC stream has its length, so it writes as WAVE and AIFF to an OutputStream")
+    void decodedToOutputStream(@TempDir Path directory) throws Exception {
+        var file = directory.resolve("tone.flac").toFile();
+        try (var pcm = sine(44_100, 2, 20_000)) {
+            AudioSystem.write(pcm, SmaltAudioFormats.FLAC, file);
+        }
+        for (var type : new AudioFileFormat.Type[]{AudioFileFormat.Type.WAVE, AudioFileFormat.Type.AIFF}) {
+            try (var encoded = AudioSystem.getAudioInputStream(file);
+                 var decoded = AudioSystem.getAudioInputStream(AudioFormat.Encoding.PCM_SIGNED, encoded)) {
+                assertEquals(20_000, decoded.getFrameLength());
+                var out = new ByteArrayOutputStream();
+                AudioSystem.write(decoded, type, out);
+                try (var written = AudioSystem.getAudioInputStream(new ByteArrayInputStream(out.toByteArray()))) {
+                    assertEquals(20_000, written.readAllBytes().length / 4, type.toString());
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("an unsupported type is rejected")
     void unsupportedType() {
         var writer = new SmaltAudioFileWriter();

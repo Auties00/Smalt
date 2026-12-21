@@ -7,8 +7,10 @@ import com.github.auties00.smalt.desktop.internal.Interruptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Rational;
 
 import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -128,6 +130,24 @@ final class DecodingInputStream extends InputStream {
          * @throws InterruptedException if the thread is interrupted while it waits for the source
          */
         AudioReader open() throws IOException, MediaException, InterruptedException;
+    }
+
+    /**
+     * Returns the number of frames a reader outputs when the track declares it exactly: the declared duration of a
+     * PCM or FLAC track whose time base is its sample period, read at its own rate.
+     *
+     * @param reader the reader, positioned at the start
+     * @return the number of frames, or {@link AudioSystem#NOT_SPECIFIED} when it is not known exactly
+     */
+    static long frameLength(AudioReader reader) {
+        var track = reader.track();
+        var codec = track.codec();
+        var rate = track.sampleRate();
+        if (!codec.isPcm() && codec != Codec.FLAC || track.duration() < 0 || track.skipSamples() != 0 || rate <= 0
+                || reader.sampleRate() != rate || !track.timeBase().reduce().equals(Rational.timeBaseOf(rate).reduce())) {
+            return AudioSystem.NOT_SPECIFIED;
+        }
+        return track.duration();
     }
 
     /**

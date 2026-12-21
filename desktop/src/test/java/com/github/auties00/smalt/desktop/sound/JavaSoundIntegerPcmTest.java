@@ -70,6 +70,7 @@ class JavaSoundIntegerPcmTest {
         try (var stream = AudioSystem.getAudioInputStream(file.toFile())) {
             assertEquals(AudioFormat.Encoding.PCM_SIGNED, stream.getFormat().getEncoding());
             assertEquals(32, stream.getFormat().getSampleSizeInBits());
+            assertEquals(samples.length, stream.getFrameLength());
             assertArrayEquals(littleEndian(samples), stream.readAllBytes());
         }
     }
@@ -87,6 +88,7 @@ class JavaSoundIntegerPcmTest {
         try (var encoded = AudioSystem.getAudioInputStream(file);
              var decoded = AudioSystem.getAudioInputStream(format, encoded)) {
             assertEquals(32, decoded.getFormat().getSampleSizeInBits());
+            assertEquals(samples.length, decoded.getFrameLength());
             assertArrayEquals(bytes, decoded.readAllBytes());
         }
     }
