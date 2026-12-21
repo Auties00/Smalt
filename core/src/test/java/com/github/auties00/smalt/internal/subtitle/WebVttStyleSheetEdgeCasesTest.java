@@ -272,6 +272,31 @@ class WebVttStyleSheetEdgeCasesTest {
     }
 
     @Nested
+    @DisplayName("text shadows")
+    class TextShadows {
+        @Test
+        @DisplayName("apply the first shadow, its color before or after the lengths, and keep it in nested nodes")
+        void textShadow() throws MediaException.Malformed {
+            var styled = styled("""
+                    ::cue(.a) { text-shadow: 2px 1px black }
+                    ::cue(.b) { text-shadow: red 3px 0 4px, 9px 9px blue }
+                    ::cue(.c) { text-shadow: 0.5em -0.5em }
+                    ::cue(.d) { text-shadow: none }
+                    ::cue(.e) { text-shadow: 1px }
+                    ::cue(.f) { text-shadow: 1px 1px 1px 1px }""",
+                    "<c.a>p<b>q</b></c><c.b>r</c><c.c>s</c><c.a><c.d>t</c></c><c.e>u</c><c.f>w</c>");
+            assertEquals(new StyledText.Shadow(0xFF000000L, 2, 1, 0), run(styled, "p").shadow());
+            assertEquals(new StyledText.Shadow(0xFF000000L, 2, 1, 0), run(styled, "q").shadow(), "inherited");
+            assertEquals(new StyledText.Shadow(0xFFFF0000L, 3, 0, 4), run(styled, "r").shadow());
+            // half of the default size, 5vh of the 288-pixel reference frame; the text color without one
+            assertEquals(new StyledText.Shadow(StyledText.NO_COLOR, 7.2, -7.2, 0), run(styled, "s").shadow());
+            assertEquals(StyledText.Shadow.NONE, run(styled, "t").shadow());
+            assertEquals(StyledText.Shadow.NONE, run(styled, "u").shadow(), "one length is no shadow");
+            assertEquals(StyledText.Shadow.NONE, run(styled, "w").shadow(), "four lengths are no shadow");
+        }
+    }
+
+    @Nested
     @DisplayName("regions")
     class Regions {
         private static final String REGION = """

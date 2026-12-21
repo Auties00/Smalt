@@ -734,7 +734,7 @@ public final class Markup {
                     }
                 }
                 var format = new StyledText.Run("", style, color, background, parent.font(), parent.size(),
-                        StyledText.NO_KARAOKE);
+                        StyledText.NO_KARAOKE, parent.outline(), parent.shadow());
                 WebVttStyleSheet.Match match = null;
                 if (!sheet.isEmpty()) {
                     var status = timed == null ? 0 : timed.status(tagStart, timed.elementEnd(index + 1, name));

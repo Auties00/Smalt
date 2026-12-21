@@ -31,8 +31,10 @@ import java.util.Map;
  * ({@code underline}, {@code line-through}, {@code none}), {@code font-family} (its first family),
  * {@code font-size} in {@code vh}, {@code em} or percent (of the 5vh default size, or of the size the node
  * inherits), the {@code font} shorthand, {@code visibility} ({@code hidden} and {@code collapse} keep the text's
- * place but draw nothing) and {@code opacity} (a number or percentage scaling the alpha of the text and
- * background colors of the node and the nodes it holds). Rules apply in the CSS cascade order (important
+ * place but draw nothing), {@code opacity} (a number or percentage scaling the alpha of the text and
+ * background colors of the node and the nodes it holds) and {@code text-shadow} (its first shadow, lengths in
+ * {@code px} of a frame {@link StyledText#REFERENCE_HEIGHT} pixels high, {@code vh} or {@code em}; the text color
+ * when it names none). Rules apply in the CSS cascade order (important
  * declarations last, then by specificity, then in source order) and every property is inherited by the nested
  * nodes, which gives the decorations the look CSS gives them. At most {@value #MAX_RULES} rules are kept and
  * selectors chain at most {@value #MAX_COMPOUNDS} compound selectors. Colors are the CSS hexadecimal,
@@ -464,6 +466,7 @@ public final class WebVttStyleSheet {
         var background = format.background();
         var font = format.font();
         var size = format.size();
+        var shadow = format.shadow();
         switch (declaration.property()) {
             case "color" -> {
                 var parsed = color(lower);
@@ -483,6 +486,7 @@ public final class WebVttStyleSheet {
             case "text-decoration", "text-decoration-line" -> style = decoration(lower, style);
             case "font-family" -> font = family(value, font);
             case "font-size" -> size = size(lower, size);
+            case "text-shadow" -> shadow = shadow(lower, size, shadow);
             case "opacity" -> {
                 var parsed = opacity(lower);
                 style = Double.isNaN(parsed) ? style : StyledText.withOpacity(style, inheritedOpacity * parsed);
@@ -510,7 +514,73 @@ public final class WebVttStyleSheet {
             default -> {
             }
         }
-        return new StyledText.Run("", style, color, background, font, size, format.karaoke());
+        return new StyledText.Run("", style, color, background, font, size, format.karaoke(), format.outline(),
+                shadow);
+    }
+
+    /**
+     * Parses a {@code text-shadow} value: {@code none}, or comma-separated shadows of a horizontal and a vertical
+     * offset, an optional blur radius and an optional color before or after them; the first shadow is kept.
+     *
+     * @param value the lowercase value
+     * @param size the font size of the node, which {@code em} lengths count from, or {@code NaN} for the default
+     * @param inherited the shadow the node inherits, kept when the value is not understood
+     * @return the shadow
+     */
+    private static StyledText.Shadow shadow(String value, double size, StyledText.Shadow inherited) {
+        if (value.strip().equals("none")) {
+            return StyledText.Shadow.NONE;
+        }
+        var parts = new ArrayList<>(tokens(value.split(",(?![^(]*\\))", 2)[0]));
+        var shadowColor = StyledText.NO_COLOR;
+        if (!parts.isEmpty() && Double.isNaN(length(parts.getFirst(), size))) {
+            shadowColor = color(parts.removeFirst());
+            if (shadowColor == StyledText.NO_COLOR) {
+                return inherited;
+            }
+        } else if (!parts.isEmpty() && Double.isNaN(length(parts.getLast(), size))) {
+            shadowColor = color(parts.removeLast());
+            if (shadowColor == StyledText.NO_COLOR) {
+                return inherited;
+            }
+        }
+        if (parts.size() < 2 || parts.size() > 3) {
+            return inherited;
+        }
+        var x = length(parts.get(0), size);
+        var y = length(parts.get(1), size);
+        var blur = parts.size() == 3 ? length(parts.get(2), size) : 0;
+        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(blur) || blur < 0) {
+            return inherited;
+        }
+        return new StyledText.Shadow(shadowColor, x, y, blur);
+    }
+
+    /**
+     * Parses a CSS length of a text effect: a number of {@code px} of a frame {@link StyledText#REFERENCE_HEIGHT}
+     * pixels high, of {@code vh}, or of {@code em} of the font size, or a unitless 0.
+     *
+     * @param value the lowercase value
+     * @param size the font size, or {@code NaN} for the default
+     * @return the length in reference pixels, or {@code NaN} when the value is not one
+     */
+    private static double length(String value, double size) {
+        if (value.equals("0")) {
+            return 0;
+        }
+        var unit = value.length() > 2 ? value.substring(value.length() - 2) : "";
+        var number = value.substring(0, value.length() - unit.length());
+        if (!number.matches("-?[0-9]*\\.?[0-9]+")) {
+            return Double.NaN;
+        }
+        var parsed = Double.parseDouble(number);
+        var result = switch (unit) {
+            case "px" -> parsed;
+            case "vh" -> parsed / 100 * StyledText.REFERENCE_HEIGHT;
+            case "em" -> parsed * (Double.isNaN(size) ? DEFAULT_SIZE : size);
+            default -> Double.NaN;
+        };
+        return Math.abs(result) < 100_000 ? result : Double.NaN;
     }
 
     /**
