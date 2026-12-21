@@ -347,8 +347,8 @@ Every container lives in core, so remuxing, probing and tag editing need no code
 | Format | Read | Write | Artifact |
 |---|:-:|:-:|---|
 | SubRip, WebVTT, SSA and ASS, TTML and IMSC, 3GPP timed text | ✅ | ✅ | [core](core/README.md#formats) |
-| CEA-608 and CEA-708 | ✅ | ❌ | [core](core/README.md#formats) |
-| HLS (MPEG-TS or CMAF segments), DASH (CMAF segments) | ✅ | ✅ | [core](core/README.md#formats) |
+| CEA-608 and CEA-708 | ✅ | ✅ | [core](core/README.md#formats) |
+| HLS (MPEG-TS, packed audio or CMAF segments), DASH (CMAF or WebM segments) | ✅ | ✅ | [core](core/README.md#formats) |
 | AES-128, SAMPLE-AES, CENC encryption (clear keys) | ✅ | ✅ | [core](core/README.md#formats) |
 
 ## Performance
