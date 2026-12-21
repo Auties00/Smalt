@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio;
 
+import com.github.auties00.smalt.audio.pcm.PcmDither;
 import com.github.auties00.smalt.internal.check.Checks;
 import com.github.auties00.smalt.internal.codec.WriterSupport;
 import com.github.auties00.smalt.metadata.MediaTags;
@@ -21,7 +22,7 @@ public final class AudioWriterOptions {
     public static final int DEFAULT_SAMPLE_RATE = 48_000;
 
     private static final AudioWriterOptions DEFAULTS = new AudioWriterOptions(null, DEFAULT_SAMPLE_RATE,
-            ChannelLayout.STEREO, 0, null, 0, 0, false, null, MediaTags.empty());
+            ChannelLayout.STEREO, 0, null, 0, 0, false, null, MediaTags.empty(), PcmDither.NONE);
 
     private final Codec codec;
     private final int sampleRate;
@@ -33,10 +34,12 @@ public final class AudioWriterOptions {
     private final boolean realtime;
     private final String language;
     private final MediaTags tags;
+    private final PcmDither dither;
 
     private AudioWriterOptions(Codec codec, int sampleRate, ChannelLayout layout, int outputSampleRate,
                                ChannelLayout outputLayout, int bitrate, int bitsPerSample, boolean realtime,
-                               String language, MediaTags tags) {
+                               String language, MediaTags tags, PcmDither dither) {
+        this.dither = dither;
         this.codec = codec;
         this.sampleRate = sampleRate;
         this.layout = layout;
@@ -185,6 +188,16 @@ public final class AudioWriterOptions {
         return tags;
     }
 
+    /**
+     * {@return the dither a PCM codec adds before it rounds samples to an 8, 16 or 24-bit integer format;
+     * {@link PcmDither#NONE} by default}
+     *
+     * @see AudioEncoderOptions#dither()
+     */
+    public PcmDither dither() {
+        return dither;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof AudioWriterOptions that
@@ -197,13 +210,14 @@ public final class AudioWriterOptions {
                 && bitsPerSample == that.bitsPerSample
                 && realtime == that.realtime
                 && Objects.equals(language, that.language)
-                && tags.equals(that.tags);
+                && tags.equals(that.tags)
+                && dither == that.dither;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(codec, sampleRate, layout, outputSampleRate, outputLayout, bitrate, bitsPerSample, realtime,
-                language, tags);
+                language, tags, dither);
     }
 
     @Override
@@ -211,7 +225,7 @@ public final class AudioWriterOptions {
         return "AudioWriterOptions[codec=" + codec + ", sampleRate=" + sampleRate + ", layout=" + layout
                 + ", outputSampleRate=" + outputSampleRate + ", outputLayout=" + outputLayout + ", bitrate=" + bitrate
                 + ", bitsPerSample=" + bitsPerSample + ", realtime=" + realtime + ", language=" + language
-                + ", tags=" + tags + "]";
+                + ", tags=" + tags + ", dither=" + dither + "]";
     }
 
     /**
@@ -231,6 +245,7 @@ public final class AudioWriterOptions {
         private boolean realtime;
         private String language;
         private MediaTags tags;
+        private PcmDither dither;
 
         private Builder(AudioWriterOptions options) {
             this.codec = options.codec;
@@ -243,6 +258,7 @@ public final class AudioWriterOptions {
             this.realtime = options.realtime;
             this.language = options.language;
             this.tags = options.tags;
+            this.dither = options.dither;
         }
 
         /**
@@ -424,6 +440,17 @@ public final class AudioWriterOptions {
         }
 
         /**
+         * Sets the dither of a PCM codec; see {@link AudioWriterOptions#dither()}.
+         *
+         * @param dither the value
+         * @return this builder
+         */
+        public Builder dither(PcmDither dither) {
+            this.dither = Objects.requireNonNull(dither, "dither");
+            return this;
+        }
+
+        /**
          * Returns options holding the settings of this builder.
          *
          * @return the options
@@ -438,7 +465,7 @@ public final class AudioWriterOptions {
             var checkedSize = bitsPerSample.isPresent()
                     ? Checks.inRange("sample size", bitsPerSample.getAsInt(), 1, 32) : 0;
             return new AudioWriterOptions(codec, sampleRate, layout, checkedOutputRate, outputLayout, checkedBitrate,
-                    checkedSize, realtime, WriterSupport.language(language), tags);
+                    checkedSize, realtime, WriterSupport.language(language), tags, dither);
         }
     }
 }

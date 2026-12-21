@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio;
 
+import com.github.auties00.smalt.audio.pcm.PcmDither;
 import com.github.auties00.smalt.internal.check.Checks;
 
 import java.util.Objects;
@@ -15,20 +16,24 @@ import java.util.OptionalInt;
  * encoder directly.
  */
 public final class AudioEncoderOptions {
-    private static final AudioEncoderOptions DEFAULTS = new AudioEncoderOptions(48_000, ChannelLayout.STEREO, 0, false, 0);
+    private static final AudioEncoderOptions DEFAULTS = new AudioEncoderOptions(48_000, ChannelLayout.STEREO, 0, false, 0,
+            PcmDither.NONE);
 
     private final int sampleRate;
     private final ChannelLayout layout;
     private final int bitrate;
     private final boolean realtime;
     private final int bitsPerSample;
+    private final PcmDither dither;
 
-    private AudioEncoderOptions(int sampleRate, ChannelLayout layout, int bitrate, boolean realtime, int bitsPerSample) {
+    private AudioEncoderOptions(int sampleRate, ChannelLayout layout, int bitrate, boolean realtime, int bitsPerSample,
+                                PcmDither dither) {
         this.sampleRate = sampleRate;
         this.layout = layout;
         this.bitrate = bitrate;
         this.realtime = realtime;
         this.bitsPerSample = bitsPerSample;
+        this.dither = dither;
     }
 
     /**
@@ -134,6 +139,17 @@ public final class AudioEncoderOptions {
         return bitsPerSample == 0 ? OptionalInt.empty() : OptionalInt.of(bitsPerSample);
     }
 
+    /**
+     * {@return the dither a PCM encoder adds before it rounds samples to an 8, 16 or 24-bit integer format;
+     * {@link PcmDither#NONE} by default}
+     *
+     * <p>The other codecs ignore it. A PCM encoder applies it as
+     * {@link com.github.auties00.smalt.audio.pcm.PcmEncoderOptions#dither()} describes.
+     */
+    public PcmDither dither() {
+        return dither;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof AudioEncoderOptions that
@@ -141,18 +157,19 @@ public final class AudioEncoderOptions {
                 && layout.equals(that.layout)
                 && bitrate == that.bitrate
                 && realtime == that.realtime
-                && bitsPerSample == that.bitsPerSample;
+                && bitsPerSample == that.bitsPerSample
+                && dither == that.dither;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(sampleRate, layout, bitrate, realtime, bitsPerSample);
+        return Objects.hash(sampleRate, layout, bitrate, realtime, bitsPerSample, dither);
     }
 
     @Override
     public String toString() {
         return "AudioEncoderOptions[sampleRate=" + sampleRate + ", layout=" + layout + ", bitrate=" + bitrate
-                + ", realtime=" + realtime + ", bitsPerSample=" + bitsPerSample + "]";
+                + ", realtime=" + realtime + ", bitsPerSample=" + bitsPerSample + ", dither=" + dither + "]";
     }
 
     /**
@@ -167,6 +184,7 @@ public final class AudioEncoderOptions {
         private OptionalInt bitrate;
         private boolean realtime;
         private OptionalInt bitsPerSample;
+        private PcmDither dither;
 
         private Builder(AudioEncoderOptions options) {
             this.sampleRate = options.sampleRate;
@@ -174,6 +192,7 @@ public final class AudioEncoderOptions {
             this.bitrate = options.bitrate();
             this.realtime = options.realtime;
             this.bitsPerSample = options.bitsPerSample();
+            this.dither = options.dither;
         }
 
         /**
@@ -268,6 +287,17 @@ public final class AudioEncoderOptions {
         }
 
         /**
+         * Sets the dither of a PCM encoder; see {@link AudioEncoderOptions#dither()}.
+         *
+         * @param dither the value
+         * @return this builder
+         */
+        public Builder dither(PcmDither dither) {
+            this.dither = Objects.requireNonNull(dither, "dither");
+            return this;
+        }
+
+        /**
          * Returns options holding the settings of this builder.
          *
          * @return the options
@@ -279,7 +309,7 @@ public final class AudioEncoderOptions {
             var checkedBitrate = bitrate.isPresent() ? Checks.positive("bitrate", bitrate.getAsInt()) : 0;
             var checkedSize = bitsPerSample.isPresent()
                     ? Checks.inRange("sample size", bitsPerSample.getAsInt(), 1, 32) : 0;
-            return new AudioEncoderOptions(sampleRate, layout, checkedBitrate, realtime, checkedSize);
+            return new AudioEncoderOptions(sampleRate, layout, checkedBitrate, realtime, checkedSize, dither);
         }
     }
 }

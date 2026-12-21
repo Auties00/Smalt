@@ -447,7 +447,6 @@ The subtitle outputs write text cues. Bitmap subtitles are copied into a contain
 ### Audio
 
 - `SampleFormat.INTEGER` and `DOUBLE` keep the codec's rate and layout: only `FLOAT` output is resampled and remixed.
-- PCM dither works only through `new PcmEncoder(options)`. PCM from `AudioEncoders` and `AudioWriter` is undithered.
 - `ChannelMixer` renders ambisonics from the first-order components only, with no binaural output.
 - `AudioReader.seek` decodes from the start of the track when the timestamps are rounded by half a packet or more (Matroska at its millisecond scale with Vorbis of 256-sample short blocks) and always for USAC, whose prediction state reaches back to the start of the stream: the seek takes longer the later the target.
 - `AudioStreamDecoder` queues the silence of a gap as its length, not its samples; a gap whose silence would take more bytes than the `MediaLimits` buffer size fails with `MediaException.LimitExceeded`.

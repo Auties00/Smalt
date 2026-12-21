@@ -308,7 +308,7 @@ public final class AudioWriter implements AutoCloseable {
         return EncoderTail.open(codec, rate, codedLayout, options.outputSampleRate().isPresent(),
                 options.outputLayout().isPresent(), (candidateRate, candidateLayout) -> {
                     var builder = AudioEncoderOptions.of(candidateRate, candidateLayout).toBuilder()
-                            .realtime(options.realtime());
+                            .realtime(options.realtime()).dither(options.dither());
                     options.bitrate().ifPresent(builder::bitrate);
                     options.bitsPerSample().ifPresent(builder::bitsPerSample);
                     return builder.build();

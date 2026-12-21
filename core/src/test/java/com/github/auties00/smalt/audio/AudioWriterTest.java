@@ -137,6 +137,49 @@ class AudioWriterTest {
     }
 
     @Test
+    @DisplayName("dithers PCM as the PCM encoder does, through the writer and the encoder registry")
+    void dither() throws Exception {
+        // a 1 kHz tone of about three 16-bit steps, where the dither decides most codes
+        var samples = tone(1, 44_100, 44_100, 1_000, 0.0001f);
+        var buffer = new AudioBuffer(ChannelLayout.MONO, 44_100, samples, 44_100);
+        var outputs = new java.util.HashSet<String>();
+        for (var dither : com.github.auties00.smalt.audio.pcm.PcmDither.values()) {
+            var expected = new ByteArrayOutputStream();
+            var reference = new com.github.auties00.smalt.audio.pcm.PcmEncoder(
+                    com.github.auties00.smalt.audio.pcm.PcmEncoderOptions.builder().codec(Codec.PCM_S16LE)
+                            .format(44_100, ChannelLayout.MONO).dither(dither).build());
+            com.github.auties00.smalt.testkit.Codecs.encode(reference, buffer, packet -> expected.writeBytes(
+                    packet.data()));
+            com.github.auties00.smalt.testkit.Codecs.finish(reference, packet -> expected.writeBytes(packet.data()));
+            outputs.add(Arrays.toString(expected.toByteArray()));
+            var registered = new ByteArrayOutputStream();
+            var encoder = AudioEncoders.create(Codec.PCM_S16LE, AudioEncoderOptions.of(44_100, ChannelLayout.MONO)
+                    .toBuilder().dither(dither).build());
+            com.github.auties00.smalt.testkit.Codecs.encode(encoder, buffer, packet -> registered.writeBytes(
+                    packet.data()));
+            com.github.auties00.smalt.testkit.Codecs.finish(encoder, packet -> registered.writeBytes(packet.data()));
+            assertArrayEquals(expected.toByteArray(), registered.toByteArray(), dither + " from the registry");
+            var sink = MediaSink.memory();
+            var options = AudioWriterOptions.of(44_100, ChannelLayout.MONO).toBuilder().codec(Codec.PCM_S16LE)
+                    .dither(dither).build();
+            assertEquals(dither, options.dither());
+            try (var writer = AudioWriter.open(sink, OutputContainer.WAV, options)) {
+                writeFloats(writer, samples, 44_100, ChannelLayout.MONO);
+                writer.finish();
+            }
+            var written = new ByteArrayOutputStream();
+            try (var demuxer = Containers.openDemuxer(MediaSource.of(sink.toByteArray()))) {
+                for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                    written.writeBytes(packet.data());
+                }
+            }
+            assertArrayEquals(expected.toByteArray(), written.toByteArray(), dither + " from the writer");
+        }
+        assertEquals(com.github.auties00.smalt.audio.pcm.PcmDither.values().length, outputs.size(),
+                "every dither codes the tone differently");
+    }
+
+    @Test
     @DisplayName("resamples and upmixes to the coded format exactly as the resampler and the mixer do")
     void convertsRateAndLayout() throws Exception {
         var input = tone(1, 44_100, 30_001, 997, 0.4f);

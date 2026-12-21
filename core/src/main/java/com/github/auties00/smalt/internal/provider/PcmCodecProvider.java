@@ -58,6 +58,7 @@ public final class PcmCodecProvider implements AudioCodecProvider {
      */
     @Override
     public AudioEncoder createEncoder(Codec codec, AudioEncoderOptions options) {
-        return new PcmEncoder(PcmEncoderOptions.of(codec, options.sampleRate(), options.layout()));
+        return new PcmEncoder(PcmEncoderOptions.of(codec, options.sampleRate(), options.layout()).toBuilder()
+                .dither(options.dither()).build());
     }
 }
