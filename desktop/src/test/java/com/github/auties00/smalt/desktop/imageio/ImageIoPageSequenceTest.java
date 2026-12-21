@@ -90,6 +90,40 @@ class ImageIoPageSequenceTest {
     }
 
     @Test
+    @DisplayName("a single TIFF image keeps the pixel density of its metadata, as a page does")
+    void singleImageDensity() throws IOException {
+        var picture = image(30, 20, BufferedImage.TYPE_INT_RGB, 5);
+        var writer = (ImageWriter) ImageIO.getImageWritersByFormatName("smalt-tiff").next();
+        var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(picture), null);
+        var root = new IIOMetadataNode(SmaltImageMetadataFormat.NAME);
+        var density = new IIOMetadataNode("Density");
+        density.setAttribute("unit", "dots_per_inch");
+        density.setAttribute("horizontal", "300.0");
+        density.setAttribute("vertical", "150.0");
+        root.appendChild(density);
+        metadata.mergeTree(SmaltImageMetadataFormat.NAME, root);
+        var bytes = new ByteArrayOutputStream();
+        try (var output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            writer.write(null, new IIOImage(picture, null, metadata), null);
+        } finally {
+            writer.dispose();
+        }
+        var smalt = ImageIO.getImageReadersByFormatName("smalt-tiff").next();
+        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            smalt.setInput(input);
+            assertEquals(1, smalt.getNumImages(true));
+            assertSamePixels(picture, smalt.read(0));
+            var read = ((SmaltImageMetadata) smalt.getImageMetadata(0)).density().orElseThrow();
+            assertEquals(PixelDensity.Unit.DOTS_PER_INCH, read.unit());
+            assertEquals(300.0, read.horizontal(), 1e-6);
+            assertEquals(150.0, read.vertical(), 1e-6);
+        } finally {
+            smalt.dispose();
+        }
+    }
+
+    @Test
     @DisplayName("three TIFF pages of different sizes and depths read back through Smalt and the JDK")
     void tiffPages() throws IOException {
         var first = image(30, 20, BufferedImage.TYPE_INT_ARGB, 1);

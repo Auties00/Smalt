@@ -66,7 +66,8 @@ import java.util.Optional;
  * a {@link SmaltImageMetadata} (as {@link SmaltImageReader} returns it, or as
  * {@link #getDefaultImageMetadata} returns it to fill), or metadata of another plug-in that
  * {@link #convertImageMetadata} converts. The ICC profile describes the color space of the image's
- * samples, which are written unchanged, as the reader returns them.
+ * samples, which are written unchanged, as the reader returns them. A TIFF image also records the pixel density
+ * of its metadata; for the other formats a density is not written, which is reported to the warning listeners.
  *
  * <p>When the registry encodes animations of the format ({@link Images#isAnimationEncodable(ImageFormat)},
  * true for WebP, APNG and GIF), the writer also writes sequences: every image written between
@@ -383,15 +384,29 @@ public final class SmaltImageWriter extends ImageWriter {
         clearAbortRequest();
         processImageStarted(0);
         var picture = picture(image, param);
-        var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadataOf(image), true),
-                image);
+        var metadata = metadataOf(image);
+        var options = withThumbnail(withMetadata(SmaltImageWriteParam.toOptions(param), metadata, true), image);
+        var density = metadata != null && metadata.density().isPresent();
+        if (density && format != ImageFormat.TIFF) {
+            processWarningOccurred(0, "the pixel density is not written: only TIFF records it");
+        }
         if (abortRequested()) {
             processWriteAborted();
             return;
         }
         byte[] encoded;
         try {
-            encoded = Images.encode(picture, format, options);
+            if (density && format == ImageFormat.TIFF) {
+                // only a page carries a density: the image is written as a file of one page
+                var sink = MediaSink.memory();
+                try (var pages = Images.openPageWriter(format, SmaltImageWriteParam.toOptions(param), sink)) {
+                    pages.write(page(picture, metadata));
+                    pages.finish();
+                }
+                encoded = sink.toByteArray();
+            } else {
+                encoded = Images.encode(picture, format, options);
+            }
         } catch (MediaException exception) {
             throw new IIOException(exception.getMessage(), exception);
         }

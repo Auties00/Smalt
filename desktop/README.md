@@ -328,7 +328,7 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - Writers have no tiling and no progressive or interlaced mode: the codec registry's encoder options have neither.
 - Only TIFF images report a tile grid when read; every other image reads as one tile, and a TIFF page always decodes whole.
 - Thumbnails are written only into the EXIF block of single images; HEIF thumbnail items are never written.
-- Pixel density is written only through page sequences; TIFF pages record it.
+- Pixel density is written only to TIFF images and pages; the other writers drop it with a warning to the listeners.
 - Writers reject rasters with 0 or more than 4 bands, and signed 16-bit samples.
 - Subsampled reads of JPEG, JPEG XL, TIFF, AVIF, HEIC, BMP and ICO images decode a reduced picture (DCT scaling, an
   LF image or preview, a stored smaller rendition) and show its pixels, not point samples; other formats give
