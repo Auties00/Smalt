@@ -8,6 +8,7 @@ catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/intern
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/PictureExchange.java	1
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/VideoDeviceWatch.java	2
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/VideoEventHub.java	1
+catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/audio/AudioRing.java	1
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/audio/DeviceEventHub.java	1
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/audio/PollingDeviceWatch.java	1
 catch-interrupted	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/DevWatch.java	1
