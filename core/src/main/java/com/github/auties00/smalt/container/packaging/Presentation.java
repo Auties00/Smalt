@@ -1526,6 +1526,13 @@ final class Presentation implements AutoCloseable {
      * {@link SegmentCutter}
      * @throws MediaException.Unsupported.Feature if a low-latency segment of HLS playlists reaches the target
      * duration plus half a second without a key frame to end it
+     * @throws IOException if writing a file of the package fails
+     * @throws MediaException.Malformed if the muxer reads the packet's data and that data is corrupt
+     * @throws MediaException.Unsupported if the muxer cannot store the packet, or a playlist cannot describe a
+     * completed segment or part
+     * @throws MediaException.LimitExceeded if the packet is above the default limits
+     * @throws MediaException.CapacityExceeded if the packet makes a file exceed what its container can represent
+     * @throws InterruptedException if the thread is interrupted while it waits for the output
      */
     private void writeMedia(Output target, Track track, Packet packet, boolean boundary) throws IOException,
             MediaException.Malformed, MediaException.Unsupported, MediaException.LimitExceeded,
