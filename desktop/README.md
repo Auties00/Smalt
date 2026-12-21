@@ -310,7 +310,8 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 
 - **No codec artifact, no format.** ImageIO providers deregister, and Java Sound declines the file, when no artifact handles the format.
 - **Put the codec artifacts on the path at startup.** ImageIO fixes each provider's format list when it registers the plug-ins.
-- **`ImageIO.read` on a TIFF or BMP** uses only the JDK reader and throws if it fails; ask for `SmaltImageIo.TIFF` or `.BMP` by name.
+- **`ImageIO.read` on a TIFF or BMP the JDK's reader accepts** uses only that reader and throws if it fails; ask for
+  `SmaltImageIo.TIFF` or `.BMP` by name. Files the JDK declines (BigTIFF, OS/2 bitmap arrays) reach Smalt's reader.
 - **Animated JPEG XL reads as 8-bit**, and frames written to an animation must match the first frame's size, except
   GIF frames of the JDK's reader, which are drawn at their positions on the logical screen.
 - **Java Sound reads only the first audio track** of a file.
@@ -328,11 +329,14 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - `getImageTypes` decodes the still at full size. `getImageMetadata` and `getNumThumbnails` decode a JPEG, JPEG XL,
   AVIF or HEIC still at the smallest size it decodes to, and any other still at full size: none reads the metadata
   without decoding pixels.
-- Writers have no tiling and no progressive or interlaced mode: the codec registry's encoder options have neither.
+- Writers have no tiling and no progressive or interlaced mode: the generic encoder options carry neither. The codec
+  APIs (`TiffEncoderOptions`, `PngEncoderOptions`, `JxlEncoderOptions`) and the JDK's PNG and TIFF writers have them.
 - Only TIFF images report a tile grid when read; every other image reads as one tile, and a TIFF page always decodes whole.
 - Thumbnails are written only into the EXIF block of single images; HEIF thumbnail items are never written.
 - Pixel density is written only to TIFF images and pages; the other writers drop it with a warning to the listeners.
 - Writers reject rasters with 0 or more than 4 bands, and signed 16-bit samples.
+- An APNG whose `acTL` chunk lies past the first 64 KiB (behind large `iCCP`, `eXIf` or text chunks) is taken for a
+  still PNG and read by the JDK's PNG reader.
 - Subsampled reads of JPEG, JPEG XL, TIFF, AVIF, HEIC, BMP and ICO images decode a reduced picture (DCT scaling, an
   LF image or preview, a stored smaller rendition) and show its pixels, not point samples; other formats give
   exact point samples.
@@ -349,9 +353,11 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - Encoded streams, and decoded streams other than PCM and FLAC at their own rate, have length `NOT_SPECIFIED`; the
   JDK's WAVE and AIFF writers refuse those on an `OutputStream` (a `File` works).
 - FLAC from a conversion stream, or written to an `OutputStream`, has no sample count or MD5 in STREAMINFO.
-- Encoder delay and padding (gapless info) are recorded only in Ogg, M4A, and MP3 written to a `File`.
+- Encoder delay and padding (gapless info) are recorded only in Ogg, M4A, Matroska, WebM, CAF, and MP3 written to a
+  `File`.
 - ADTS and AMR files decode to extra samples at the start and end.
-- Encoder input needs a positive whole sample rate; rates or layouts the codec cannot code become 48 kHz stereo.
+- Encoder input needs a positive whole sample rate. A rate the codec cannot code is resampled to 48 kHz, and more
+  channels than it codes are mixed to stereo, each on its own: a mono input stays mono.
 - `SampledAudio` keeps 24 significant bits for integer samples above 24 bits, and rounds 64-bit float to float.
 
 </details>
