@@ -362,29 +362,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private boolean timestampsExact = true;
 
     /**
-     * The greatest common divisor of the numbers of samples the producing packets of a decode from the start
-     * produced, so that every packet starts on a multiple of it; 0 before the second producing packet.
-     */
-    private long lattice;
-
-    /**
-     * The number of samples the codec had produced when the last producing packet started, or {@link #UNKNOWN}.
-     */
-    private long lastPacketStart = UNKNOWN;
-
-    /**
-     * The largest difference, in samples, between where a producing packet's timestamp and {@link #origin} place it
-     * and where a decode from the start has it.
-     */
-    private long deviation;
-
-    /**
-     * The multiple of samples the packets start on that a restart places the first packet on, when the timestamps
-     * are rounded to less than half of it; 0 when the timestamps place the packets by themselves.
-     */
-    private long restartLattice;
-
-    /**
      * The number of samples the codec produced so far, before any trimming.
      */
     private long produced;
@@ -531,11 +508,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * decodes.
      */
     private static final int CALIBRATION_PACKETS = 64;
-
-    /**
-     * The fewest producing packets whose starts show the multiple of samples rounded timestamps are placed on.
-     */
-    private static final int MIN_LATTICE_PACKETS = 16;
 
     /**
      * The number of samples per channel of the block that fills a gap with silence.
@@ -836,10 +808,8 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 probe.decode(packet);
             }
             var origin = probe.origin();
-            var known = streamStart != UNKNOWN && origin != UNKNOWN;
-            var lattice = known && !probe.timestampsExact ? probe.roundedLattice() : 0;
-            return new Timing(track, streamStart, origin, probe.codecRate(), known && probe.timestampsExact,
-                    lattice);
+            return new Timing(track, streamStart, origin, probe.codecRate(),
+                    streamStart != UNKNOWN && origin != UNKNOWN && probe.timestampsExact);
         }
     }
 
@@ -890,8 +860,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
         this.origin = timing.origin == UNKNOWN || timing.originRate == rate ? timing.origin
                 : Math.round((double) timing.origin * rate / timing.originRate);
         this.restartExact = timing.isExact();
-        this.restartLattice = timing.lattice == 0 || timing.originRate == rate ? timing.lattice
-                : timing.lattice * rate % timing.originRate == 0 ? timing.lattice * rate / timing.originRate : 0;
     }
 
     /**
@@ -1085,51 +1053,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
     }
 
     /**
-     * Returns the multiple of samples the packets of a decode from the start started on, when the timestamps that
-     * disagreed with {@link #origin} did so by no more than their rounding, which is less than half of it: the
-     * rounding of the time base, and of millisecond timestamps, which containers that store time use whatever time
-     * base they report.
-     *
-     * @return the multiple, or 0 when rounded timestamps cannot name the packet
-     */
-    private long roundedLattice() {
-        var rate = decoder.sampleRate();
-        var timeBase = track.timeBase();
-        var rounding = (long) Math.ceil(Math.max((double) rate * timeBase.numerator() / timeBase.denominator(),
-                rate / 1000.0));
-        // a few packets do not show that every packet keeps to the multiple: a short track is decoded from its start
-        return producingPackets >= MIN_LATTICE_PACKETS && lattice > 2 * rounding + 2 && deviation <= rounding
-                ? lattice : 0;
-    }
-
-    /**
-     * Moves an index of a decode from the start to the nearest start of a packet, when the timestamps it comes from
-     * are rounded and the packets start on a multiple of samples.
-     *
-     * @param index the index, at the codec rate
-     * @return the index of the packet start, or {@code index} when the timestamps place the packets by themselves
-     */
-    private long snapped(long index) {
-        return restartLattice == 0 ? index : Math.round((double) index / restartLattice) * restartLattice;
-    }
-
-    /**
-     * Returns the greatest common divisor of two non-negative numbers.
-     *
-     * @param a the first number
-     * @param b the second number
-     * @return the divisor, {@code b} when {@code a} is 0
-     */
-    private static long gcd(long a, long b) {
-        while (b != 0) {
-            var next = a % b;
-            a = b;
-            b = next;
-        }
-        return a;
-    }
-
-    /**
      * Returns the timestamp that places a packet: its presentation timestamp, or its decoding
      * timestamp when it has none.
      *
@@ -1153,18 +1076,11 @@ public final class AudioStreamDecoder implements AutoCloseable {
             return;
         }
         var index = track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate()));
-        if (!restarted) {
-            if (lastPacketStart != UNKNOWN) {
-                lattice = gcd(lattice, produced - lastPacketStart);
-            }
-            lastPacketStart = produced;
-        }
         if (!restarted && producingPackets >= 2) {
             if (origin == UNKNOWN) {
                 origin = index - produced;
             } else if (index - produced != origin) {
                 timestampsExact = false;
-                deviation = Math.max(deviation, Math.abs(index - produced - origin));
             }
         }
         if (aligning && producingPackets >= 2) {
@@ -1182,7 +1098,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     private void align(long shift) throws MediaException.LimitExceeded {
         aligning = false;
-        shift = snapped(shift);
         if (shift - alignTime > (restartExact ? gapTolerance : jitterTolerance) && !held.isEmpty()) {
             // nothing presents at the target, which falls in a gap that a decode from the start fills
             skipRemaining = 0;
@@ -1598,8 +1513,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             if (aligning && producingPackets == 0) {
                 var timestamp = timestamp(current);
                 heldStart = timestamp == Packet.NO_TIMESTAMP || origin == UNKNOWN ? alignTarget
-                        : snapped(track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate()))
-                        - origin);
+                        : track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate())) - origin;
             }
             packetProduced();
         }
@@ -2148,12 +2062,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
         private final boolean exact;
 
         /**
-         * The multiple of samples the packets start on, at {@link #originRate}, when the timestamps are rounded by
-         * less than half of it so that they still name the packet; 0 otherwise.
-         */
-        private final long lattice;
-
-        /**
          * Whether the codec's state never converges after a restart, so that every restart begins at
          * the track's first packet.
          */
@@ -2167,17 +2075,14 @@ public final class AudioStreamDecoder implements AutoCloseable {
          * @param origin the origin of a decode from the start, or {@link #UNKNOWN}
          * @param originRate the codec rate the origin counts in
          * @param exact whether the timestamps place packets to the sample
-         * @param lattice the multiple of samples the packets start on when rounded timestamps still name the packet,
-         * or 0
          */
-        Timing(AudioTrack track, long streamStart, long origin, int originRate, boolean exact, long lattice) {
+        Timing(AudioTrack track, long streamStart, long origin, int originRate, boolean exact) {
             this.track = track;
             this.trackId = track.id();
             this.streamStart = streamStart;
             this.origin = origin;
             this.originRate = originRate;
-            this.exact = exact || lattice > 0;
-            this.lattice = lattice;
+            this.exact = exact;
             this.restartsAtStart = predictsFromStart(track);
         }
 
@@ -2209,12 +2114,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
          * sample their timestamp names (up to the constant {@link AudioStreamDecoder#origin()}):
          * in Ogg, MP4, FLAC, MPEG audio, ADTS and PCM files, and in Matroska files whose packet
          * durations are whole multiples of the {@code TimestampScale} (20 ms Opus packets at the
-         * default millisecond scale). It also holds when the container rounds timestamps by less than
-         * half the number of samples every packet starts on a multiple of, so that a rounded timestamp
-         * still names its packet: Matroska at the default millisecond scale with AAC (1024 or 2048
-         * samples) or MP3, or with Vorbis whose short blocks are 512 samples or longer. It fails
-         * otherwise, such as Matroska with Vorbis of 256-sample short blocks at 44.1 or 48 kHz, where no
-         * number of packets pins the sample down.
+         * default millisecond scale). It fails when the container rounds timestamps, such as
+         * Matroska with Vorbis or AAC at 44.1 or 48 kHz, where no number of packets pins the
+         * sample down.
          *
          * @return {@code true} when the timestamps are sample-accurate
          */
@@ -2292,7 +2194,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
          */
         public long seekMicros(long micros) {
             if (!exact || restartsAtStart) {
-                // TODO: restart rounded timestamps near the target by summing packet durations read without decoding
+                // TODO: restart near the target by summing packet durations read without decoding
                 return CALIBRATION_TIME;
             }
             var rate = rate();
