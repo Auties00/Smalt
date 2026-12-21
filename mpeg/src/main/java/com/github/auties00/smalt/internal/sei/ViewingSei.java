@@ -12,12 +12,13 @@ import com.github.auties00.smalt.video.h264.internal.H264BitReader;
  * and resolves which of them apply to each picture as it is output.
  *
  * <p>The messages are the ambient viewing environment (payload type 148), the content colour volume (149), the
- * equirectangular projection (150), the generalized cubemap projection (153), the sphere rotation (154), the
- * region-wise packing (155), the omnidirectional viewport (156) and the sample aspect ratio information (204)
- * messages of Annex D of H.264 and H.265. The three standards share the SEI payload type registry and give these
- * messages the same syntax and semantics, so {@link H274Sei} parses them. The cubemap projection message (payload type
- * 151) has no counterpart in the public {@link OmnidirectionalVideo.Projection} types and is skipped, as are messages
- * too short for their syntax or with values the semantics forbid.
+ * equirectangular projection (150), the cubemap projection (151), the generalized cubemap projection (153), the
+ * sphere rotation (154), the region-wise packing (155), the omnidirectional viewport (156) and the sample aspect ratio
+ * information (204) messages of Annex D of H.264 and H.265. The three standards share the SEI payload type registry and
+ * give these messages the same syntax and semantics, so {@link H274Sei} parses them, the cubemap projection message,
+ * which H.274 does not define, included. Messages too short for their syntax or with values the semantics forbid are
+ * skipped. When several projection messages apply to a picture, the equirectangular one is reported, else the
+ * generalized cubemap one.
  *
  * <p>The ambient viewing environment applies from its picture, in decoding order, to the end of the coded video
  * sequence; the other messages follow the cancel and persistence flags of their kind in output order. An instance
@@ -56,6 +57,11 @@ public final class ViewingSei {
     private H274Sei.Message<OmnidirectionalVideo.Projection> cubemap;
 
     /**
+     * The cubemap projection message of the next picture, or {@code null}.
+     */
+    private H274Sei.Message<OmnidirectionalVideo.Projection> fixedCubemap;
+
+    /**
      * The sphere rotation message of the next picture, or {@code null}.
      */
     private H274Sei.Message<OmnidirectionalVideo.SphereRotation> sphereRotation;
@@ -85,6 +91,7 @@ public final class ViewingSei {
      * @param sampleAspectRatio the sample aspect ratio information message, or {@code null}
      * @param equirectangular the equirectangular projection message, or {@code null}
      * @param cubemap the generalized cubemap projection message, or {@code null}
+     * @param fixedCubemap the cubemap projection message, or {@code null}
      * @param sphereRotation the sphere rotation message, or {@code null}
      * @param regionWisePacking the region-wise packing message, or {@code null}
      * @param viewports the omnidirectional viewport message, or {@code null}
@@ -94,13 +101,14 @@ public final class ViewingSei {
                            H274Sei.Message<Rational> sampleAspectRatio,
                            H274Sei.Message<OmnidirectionalVideo.Projection> equirectangular,
                            H274Sei.Message<OmnidirectionalVideo.Projection> cubemap,
+                           H274Sei.Message<OmnidirectionalVideo.Projection> fixedCubemap,
                            H274Sei.Message<OmnidirectionalVideo.SphereRotation> sphereRotation,
                            H274Sei.Message<OmnidirectionalVideo.RegionWisePacking> regionWisePacking,
                            H274Sei.Message<OmnidirectionalVideo.Viewports> viewports) {
         /**
          * The messages of a picture that has none.
          */
-        public static final Messages NONE = new Messages(null, false, null, null, null, null, null, null, null);
+        public static final Messages NONE = new Messages(null, false, null, null, null, null, null, null, null, null);
 
         /**
          * Returns these messages completed with those of another access unit of the same frame, for the second
@@ -116,6 +124,7 @@ public final class ViewingSei {
                     sampleAspectRatio != null ? sampleAspectRatio : other.sampleAspectRatio,
                     equirectangular != null ? equirectangular : other.equirectangular,
                     cubemap != null ? cubemap : other.cubemap,
+                    fixedCubemap != null ? fixedCubemap : other.fixedCubemap,
                     sphereRotation != null ? sphereRotation : other.sphereRotation,
                     regionWisePacking != null ? regionWisePacking : other.regionWisePacking,
                     viewports != null ? viewports : other.viewports);
@@ -144,6 +153,7 @@ public final class ViewingSei {
                     sampleAspectRatio = keep(sampleAspectRatio, H274Sei.sampleAspectRatio(reader));
             case H274Sei.EQUIRECTANGULAR_PROJECTION ->
                     equirectangular = keep(equirectangular, H274Sei.equirectangular(reader));
+            case H274Sei.CUBEMAP_PROJECTION -> fixedCubemap = keep(fixedCubemap, H274Sei.cubemap(reader));
             case H274Sei.GENERALIZED_CUBEMAP_PROJECTION -> cubemap = keep(cubemap, H274Sei.generalizedCubemap(reader));
             case H274Sei.SPHERE_ROTATION -> sphereRotation = keep(sphereRotation, H274Sei.sphereRotation(reader));
             case H274Sei.REGION_WISE_PACKING ->
@@ -167,10 +177,10 @@ public final class ViewingSei {
      */
     public Messages take() {
         var messages = ambientViewing == null && contentColorVolume == null && sampleAspectRatio == null
-                && equirectangular == null && cubemap == null && sphereRotation == null && regionWisePacking == null
-                && viewports == null ? Messages.NONE : new Messages(ambientViewing, ambientPending,
-                contentColorVolume, sampleAspectRatio, equirectangular, cubemap, sphereRotation, regionWisePacking,
-                viewports);
+                && equirectangular == null && cubemap == null && fixedCubemap == null && sphereRotation == null
+                && regionWisePacking == null && viewports == null ? Messages.NONE : new Messages(ambientViewing,
+                ambientPending, contentColorVolume, sampleAspectRatio, equirectangular, cubemap, fixedCubemap,
+                sphereRotation, regionWisePacking, viewports);
         clearPictureMessages();
         return messages;
     }
@@ -189,7 +199,7 @@ public final class ViewingSei {
         }
         ambientViewing = null;
         return new Messages(null, false, messages.contentColorVolume(), messages.sampleAspectRatio(),
-                messages.equirectangular(), messages.cubemap(), messages.sphereRotation(),
+                messages.equirectangular(), messages.cubemap(), messages.fixedCubemap(), messages.sphereRotation(),
                 messages.regionWisePacking(), messages.viewports());
     }
 
@@ -205,6 +215,7 @@ public final class ViewingSei {
         sampleAspectRatio = other.sampleAspectRatio;
         equirectangular = other.equirectangular;
         cubemap = other.cubemap;
+        fixedCubemap = other.fixedCubemap;
         sphereRotation = other.sphereRotation;
         regionWisePacking = other.regionWisePacking;
         viewports = other.viewports;
@@ -220,6 +231,7 @@ public final class ViewingSei {
         sampleAspectRatio = null;
         equirectangular = null;
         cubemap = null;
+        fixedCubemap = null;
         sphereRotation = null;
         regionWisePacking = null;
         viewports = null;
@@ -286,6 +298,12 @@ public final class ViewingSei {
                 new SeiPersistence<>();
 
         /**
+         * The cubemap projection message in effect.
+         */
+        private final SeiPersistence<H274Sei.Message<OmnidirectionalVideo.Projection>> fixedCubemap =
+                new SeiPersistence<>();
+
+        /**
          * The sphere rotation message in effect.
          */
         private final SeiPersistence<H274Sei.Message<OmnidirectionalVideo.SphereRotation>> rotation =
@@ -324,11 +342,13 @@ public final class ViewingSei {
             var aspect = this.aspect.resolve(newSequence, messages.sampleAspectRatio());
             var equirectangular = this.equirectangular.resolve(newSequence, messages.equirectangular());
             var cubemap = this.cubemap.resolve(newSequence, messages.cubemap());
+            var fixedCubemap = this.fixedCubemap.resolve(newSequence, messages.fixedCubemap());
             var rotation = this.rotation.resolve(newSequence, messages.sphereRotation());
             var region = this.region.resolve(newSequence, messages.regionWisePacking());
             var viewports = viewport.resolve(newSequence, messages.viewports());
-            var omnidirectional = H274Sei.omnidirectional(equirectangular != null ? equirectangular : cubemap,
-                    rotation, region, viewports, packing == null ? null : packing.packing());
+            var projection = equirectangular != null ? equirectangular : cubemap != null ? cubemap : fixedCubemap;
+            var omnidirectional = H274Sei.omnidirectional(projection, rotation, region, viewports,
+                    packing == null ? null : packing.packing());
             var hasVolume = volume != null && volume.value() != null;
             var hasAspect = aspect != null && aspect.value() != null;
             var builder = FrameSideData.builder();
@@ -357,6 +377,7 @@ public final class ViewingSei {
             aspect.copyFrom(other.aspect);
             equirectangular.copyFrom(other.equirectangular);
             cubemap.copyFrom(other.cubemap);
+            fixedCubemap.copyFrom(other.fixedCubemap);
             rotation.copyFrom(other.rotation);
             region.copyFrom(other.region);
             viewport.copyFrom(other.viewport);
@@ -370,6 +391,7 @@ public final class ViewingSei {
             aspect.reset();
             equirectangular.reset();
             cubemap.reset();
+            fixedCubemap.reset();
             rotation.reset();
             region.reset();
             viewport.reset();

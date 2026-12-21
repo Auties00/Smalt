@@ -43,7 +43,7 @@ public record OmnidirectionalVideo(Optional<Projection> projection, Optional<Sph
      * <p>This sealed type may gain subtypes in later releases; a {@code switch} over it needs a {@code default}
      * branch.
      */
-    public sealed interface Projection permits Equirectangular, GeneralizedCubemap {
+    public sealed interface Projection permits Equirectangular, GeneralizedCubemap, Cubemap {
     }
 
     /**
@@ -83,6 +83,14 @@ public record OmnidirectionalVideo(Optional<Projection> projection, Optional<Sph
                 }
             }
         }
+    }
+
+    /**
+     * Maps the sphere to the six faces of a cube, packed in the fixed arrangement of three columns and two rows that
+     * the cubemap projection SEI message of H.264 and H.265 (payload type 151) specifies; the message carries no
+     * parameters.
+     */
+    public record Cubemap() implements Projection {
     }
 
     /**

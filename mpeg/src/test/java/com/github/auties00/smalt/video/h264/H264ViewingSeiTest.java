@@ -33,6 +33,13 @@ class H264ViewingSeiTest {
     }
 
     @Test
+    @DisplayName("report the cubemap projection with its persistence and cancellation")
+    void cubemapProjection() throws Exception {
+        ViewingSeiCases.cubemapProjection(false, stream(8, "bframes=0:keyint=4:min-keyint=4:scenecut=0"),
+                H264ViewingSeiTest::decode);
+    }
+
+    @Test
     @DisplayName("a message for one picture follows it into output order")
     void outputOrder() throws Exception {
         ViewingSeiCases.outputOrder(false, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),

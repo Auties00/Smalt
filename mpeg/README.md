@@ -319,7 +319,6 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
   direct prediction, and their macroblocks use 16x16 partitions in B pictures and one partition in P pictures.
 - Encoder: B sub-macroblocks are 8x8 (no 8x4, 4x8 or 4x4 B partitions).
 - Encoder: interlaced coding needs a level from 2.1 to 4.1.
-- The cubemap projection SEI message (payload type 151) is not reported; the generalized cubemap projection is.
 - Dolby Vision profile 9 (H.264) RPUs are not reported.
 - Encoder: time codes and pan-scan rectangles of frames are not written (picture timing carries no clock timestamps).
 
@@ -335,7 +334,6 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
 - HEVC streams that enable the screen content coding tools (SCC) throw `Unsupported`.
 - Non-backward-compatible Dolby Vision throws `Unsupported` unless `dolbyVisionBaseLayer` is set.
 - A stream that starts at a recovery point outputs nothing before it.
-- HEVC: the cubemap projection SEI message (payload type 151) is not reported; the generalized cubemap projection is.
 - HEVC encoder: pan-scan rectangles of frames are not written.
 - HEVC encoder: no 16 bit (Monochrome 16), PCM or long-term references.
 - HEVC encoder: no transform skip, adaptive quantization or RDOQ.

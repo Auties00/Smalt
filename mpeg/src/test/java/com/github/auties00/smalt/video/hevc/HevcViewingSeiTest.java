@@ -33,6 +33,13 @@ class HevcViewingSeiTest {
     }
 
     @Test
+    @DisplayName("report the cubemap projection with its persistence and cancellation")
+    void cubemapProjection() throws Exception {
+        ViewingSeiCases.cubemapProjection(true, stream(8, "bframes=0:keyint=4:min-keyint=4:scenecut=0:open-gop=0"),
+                HevcViewingSeiTest::decode);
+    }
+
+    @Test
     @DisplayName("a message for one picture follows it into output order")
     void outputOrder() throws Exception {
         ViewingSeiCases.outputOrder(true, stream(12, "bframes=3:b-adapt=0:keyint=12:scenecut=0"),

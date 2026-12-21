@@ -39,6 +39,11 @@ public final class H274Sei {
     public static final int EQUIRECTANGULAR_PROJECTION = 150;
 
     /**
+     * The payload type of the cubemap projection message of H.264 and H.265, which H.274 does not define.
+     */
+    public static final int CUBEMAP_PROJECTION = 151;
+
+    /**
      * The payload type of the generalized cubemap projection message.
      */
     public static final int GENERALIZED_CUBEMAP_PROJECTION = 153;
@@ -186,6 +191,21 @@ public final class H274Sei {
         }
         return reader.overrun() ? null
                 : new Message<>(false, persists, new OmnidirectionalVideo.Equirectangular(bands));
+    }
+
+    /**
+     * Parses a cubemap projection message of H.264 or H.265: its cancel flag and, when not canceled, its persistence
+     * flag.
+     *
+     * @param reader the reader positioned at the start of the payload, limited to it
+     * @return the message, or {@code null}
+     */
+    public static Message<OmnidirectionalVideo.Projection> cubemap(H264BitReader reader) {
+        if (reader.readFlag()) {
+            return reader.overrun() ? null : new Message<>(true, false, null);
+        }
+        var persists = reader.readFlag();
+        return reader.overrun() ? null : new Message<>(false, persists, new OmnidirectionalVideo.Cubemap());
     }
 
     /**

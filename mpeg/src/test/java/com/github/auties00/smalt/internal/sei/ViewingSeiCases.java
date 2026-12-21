@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The checks the H.264 and HEVC decoders share for the Rec. ITU-T H.274 viewing SEI messages they carry (payload
- * types 148, 149, 150, 153, 154, 155, 156 and 204): messages are written here with the syntax of H.264/H.265 Annex D
+ * types 148, 149, 150, 151, 153, 154, 155, 156 and 204): messages are written here with the syntax of H.264/H.265 Annex D
  * (which is that of H.274) and inserted into encoder streams with {@link SeiWriter#insert}. The expected values are
  * computed from the syntax values with the units of the semantics, independently of the decoder; the ambient viewing
  * environment is also checked against ffprobe, which reports it on the frames whose access unit carries one.
@@ -198,6 +198,40 @@ public final class ViewingSeiCases {
         assertEquals(FramePacking.Arrangement.CHECKERBOARD, frames.get(5).framePacking().orElseThrow().arrangement());
     }
 
+    /** Writes a cubemap projection payload (payload type 151): its cancel flag and its persistence flag. */
+    private static byte[] cubemapProjection(boolean persist) {
+        return new SeiWriter.Bits().flag(false).flag(persist).bytes();
+    }
+
+    /**
+     * Checks that the cubemap projection message (payload type 151) is reported with its persistence and
+     * cancellation, and gives way to an equirectangular projection, on an 8-picture stream without reordering whose
+     * pictures 0 and 4 are IDR pictures.
+     *
+     * @param hevc whether the stream is HEVC
+     * @param clean the stream
+     * @param decode decodes a stream into its frames
+     */
+    public static void cubemapProjection(boolean hevc, byte[] clean,
+                                         Throwing.Function<byte[], List<VideoFrame>> decode) throws Exception {
+        var messages = new HashMap<Integer, List<Object[]>>();
+        messages.put(0, List.<Object[]>of(message(151, cubemapProjection(true))));
+        messages.put(2, List.<Object[]>of(message(151, cancel())));
+        messages.put(5, List.<Object[]>of(message(151, cubemapProjection(false))));
+        messages.put(6, List.<Object[]>of(message(150, equirectangular(false, -1, 0, 0)),
+                message(151, cubemapProjection(false))));
+        var stream = SeiWriter.insert(clean, hevc, true, picture -> messages.containsKey(picture)
+                ? List.of(SeiWriter.nal(hevc, messages.get(picture))) : List.of());
+        var frames = decode.apply(stream).stream().map(VideoFrame::sideData).toList();
+        assertEquals(8, frames.size());
+        var cubemap = omni(new OmnidirectionalVideo.Cubemap(), null, null, null);
+        var omnis = new OmnidirectionalVideo[]{cubemap, cubemap, null, null, null, cubemap,
+                omni(new Equirectangular(Optional.empty()), null, null, null), null};
+        for (var i = 0; i < frames.size(); i++) {
+            assertEquals(Optional.ofNullable(omnis[i]), frames.get(i).omnidirectional(), "omnidirectional of frame " + i);
+        }
+    }
+
     private static OmnidirectionalVideo omni(OmnidirectionalVideo.Projection projection, SphereRotation rotation,
                                              RegionWisePacking packing, Viewports viewports) {
         return new OmnidirectionalVideo(Optional.of(projection), Optional.ofNullable(rotation),
@@ -328,7 +362,7 @@ public final class ViewingSeiCases {
     public static void randomPayloads(boolean hevc, byte[] clean, Throwing.Function<byte[], List<VideoFrame>> decode)
             throws Exception {
         var expected = decode.apply(clean).size();
-        int[] types = {148, 149, 150, 153, 154, 155, 156, 204};
+        int[] types = {148, 149, 150, 151, 153, 154, 155, 156, 204};
         var random = new Random(hevc ? 265 : 264);
         for (var round = 0; round < 40; round++) {
             var stream = SeiWriter.insert(clean, hevc, false, picture -> {
