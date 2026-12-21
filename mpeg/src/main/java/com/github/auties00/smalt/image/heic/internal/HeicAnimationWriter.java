@@ -55,10 +55,9 @@ public final class HeicAnimationWriter implements AnimationWriter {
     private static final long TIMESCALE = 1_000_000L;
 
     /**
-     * The longest animation, in microseconds: the track and edit durations are 32-bit fields of the timescale,
-     * the all-ones value meaning an indefinite duration.
+     * The longest frame, in microseconds: the duration of a sample is a 32-bit field of the timescale.
      */
-    private static final long MAX_DURATION = 0xFFFFFFFEL;
+    private static final long MAX_FRAME_DURATION = 0xFFFFFFFFL;
 
     private final int width;
 
@@ -188,9 +187,9 @@ public final class HeicAnimationWriter implements AnimationWriter {
         if (durationMicros <= 0) {
             throw new IllegalArgumentException("duration " + durationMicros + " is not positive");
         }
-        if (durationMicros > MAX_DURATION - pts) {
-            throw new IllegalArgumentException("the animation would last longer than " + MAX_DURATION
-                    + " us, the longest the 32-bit durations of its tracks store");
+        if (durationMicros > MAX_FRAME_DURATION) {
+            throw new IllegalArgumentException("a frame of " + durationMicros + " us lasts longer than "
+                    + MAX_FRAME_DURATION + " us, the longest the 32-bit sample durations store");
         }
         var image = HeicStillEncoder.prepare(picture, frameOptions);
         encodeAlpha();
@@ -453,10 +452,12 @@ public final class HeicAnimationWriter implements AnimationWriter {
      * @param packets the samples, in decoding order
      * @param sampleEntry writes the sample entry
      * @return the track
+     * @throws MediaException.CapacityExceeded if a composition offset does not fit 31 bits
      */
     private static HeifTrackWriter.Track track(int id, int reference, int premultipliedBy, String handler,
                                                long chunkOffset, List<Packet> packets,
-                                               Consumer<ByteWriter> sampleEntry) {
+                                               Consumer<ByteWriter> sampleEntry)
+            throws MediaException.CapacityExceeded {
         var count = packets.size();
         var sizes = new int[count];
         var deltas = new long[count];
@@ -480,7 +481,13 @@ public final class HeicAnimationWriter implements AnimationWriter {
         decode = 0;
         for (var i = 0; i < count; i++) {
             var packet = packets.get(i);
-            offsets[i] = Math.toIntExact(packet.pts() + shift - decode);
+            var offset = packet.pts() + shift - decode;
+            // readers take the 32-bit offsets as signed
+            if (offset > Integer.MAX_VALUE) {
+                throw new MediaException.CapacityExceeded("a composition offset of " + offset
+                        + " us exceeds the 31 bits readers take of a sample's offset");
+            }
+            offsets[i] = (int) offset;
             reordered |= offsets[i] != 0;
             decode += packet.duration();
         }

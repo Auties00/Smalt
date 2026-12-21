@@ -17,6 +17,7 @@ import com.github.auties00.smalt.internal.heif.HeifFile;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.video.av1.internal.SequenceHeader;
 import com.github.auties00.smalt.video.av1.internal.encoder.StillTesting;
 import java.io.IOException;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
@@ -517,6 +519,33 @@ class AvifEncoderTest {
                 }
             } finally {
                 Files.deleteIfExists(file);
+            }
+        }
+
+        @ParameterizedTest(name = "inter frames {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("an animation longer than 32-bit durations store keeps every duration; a longer frame is rejected")
+        void longAnimation(boolean interFrames) throws Exception {
+            var durations = new long[]{0xFFFFFFFFL - 10, 0xFFFFFFFFL, 11};
+            var out = new ByteArrayOutputStream();
+            var options = AvifEncoderOptions.lossy(60).toBuilder().speed(10).interFrames(interFrames).loopCount(1)
+                    .build();
+            try (var writer = AvifEncoder.openAnimationWriter(16, 16, options, MediaSink.of(out))) {
+                for (var i = 0; i < durations.length; i++) {
+                    writer.write(RgbaPicture.allocate(16, 16, false), durations[i]);
+                }
+                writer.finish();
+            }
+            var file = out.toByteArray();
+            try (var reader = AvifDecoder.openAnimation(MediaSource.of(file))) {
+                for (var i = 0; i < durations.length; i++) {
+                    assertEquals(durations[i], reader.read().durationMicros(), "frame " + i);
+                }
+            }
+            Validators.assertValid("avif-long-" + interFrames + ".avif", file);
+            try (var writer = AvifEncoder.openAnimationWriter(16, 16, options, MediaSink.of(new ByteArrayOutputStream()))) {
+                assertThrows(IllegalArgumentException.class, () -> writer.write(RgbaPicture.allocate(16, 16, false),
+                        0x1_0000_0000L));
             }
         }
 

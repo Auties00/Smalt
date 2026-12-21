@@ -61,6 +61,11 @@ public final class AvifAnimationWriter implements AnimationWriter {
     private static final long TIMESCALE = 1_000_000L;
 
     /**
+     * The longest frame, in microseconds: the duration of a sample is a 32-bit field of the timescale.
+     */
+    private static final long MAX_FRAME_DURATION = 0xFFFFFFFFL;
+
+    /**
      * The canvas width.
      */
     private final int width;
@@ -166,6 +171,10 @@ public final class AvifAnimationWriter implements AnimationWriter {
                     + ", canvas is " + width + "x" + height);
         }
         Checks.positive("duration", durationMicros);
+        if (durationMicros > MAX_FRAME_DURATION) {
+            throw Checks.invalidArgument("a frame of " + durationMicros + " us lasts longer than " + MAX_FRAME_DURATION
+                    + " us, the longest the 32-bit sample durations store");
+        }
         var image = EncodeImage.of("avif", picture, options.chromaFormat().orElse(null), options.bitDepth().orElse(0),
                 options.color(), options.isLossless(), options.premultipliedAlpha());
         // the color sequence takes the frame last, since it cannot give it back once it did

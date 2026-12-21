@@ -14,7 +14,9 @@ import java.util.function.Consumer;
  * visual track per sequence, every sample of a track in one chunk, a sync sample table when not every sample is a
  * sync sample, composition offsets when the samples are reordered, and one repeating edit of one play whose
  * repetitions fill the track duration, the duration of every play (indefinite for an endless loop). The movie and
- * track headers take their 64-bit form when the duration of every play does not fit 32 bits.
+ * track headers take their 64-bit form when the duration of every play does not fit 32 bits, the edit list when
+ * the duration of one play or its media time does not, and the media header when the duration of the track's
+ * samples does not.
  *
  * @implNote This implementation lays out the tracks and sample tables as libavif's {@code avifEncoderFinish}
  * ({@code src/write.c}, BSD-2) does for image sequences.
@@ -36,7 +38,7 @@ public final class HeifTrackWriter {
      * @param chunkOffset the offset of the track's chunk within the samples
      * @param sizes the sample sizes, in decoding order
      * @param deltas the difference between the decoding time of each sample and the next one, the last entry
-     * the duration of the last sample, in the timescale
+     * the duration of the last sample, in the timescale, each below 2^32
      * @param compositionOffsets the composition time of each sample minus its decoding time, at least 0, or
      * {@code null} when every sample is presented when it is decoded
      * @param sync the sync flag of each sample, or {@code null} when every sample is a sync sample
@@ -241,21 +243,37 @@ public final class HeifTrackWriter {
             out.end();
         }
         out.begin(FourCc.of("edts"));
-        out.beginFull(FourCc.of("elst"), 0, 1);
+        // the 32-bit media time is signed
+        var wideEdit = duration >= 0xFFFFFFFFL || track.mediaTime() > Integer.MAX_VALUE;
+        out.beginFull(FourCc.of("elst"), wideEdit ? 1 : 0, 1);
         out.u32be(1);
         // the edit covers one play and repeats until the track duration, which is that of every play
-        out.u32be(duration);
-        out.u32be(track.mediaTime());
+        if (wideEdit) {
+            out.u64be(duration);
+            out.u64be(track.mediaTime());
+        } else {
+            out.u32be(duration);
+            out.u32be(track.mediaTime());
+        }
         out.u16be(1);
         out.u16be(0);
         out.end();
         out.end();
         out.begin(FourCc.of("mdia"));
-        out.beginFull(FourCc.of("mdhd"), 0, 0);
-        out.u32be(0);
-        out.u32be(0);
-        out.u32be(timescale);
-        out.u32be(mediaDuration);
+        // all ones in a 32-bit duration means unknown
+        var wideMedia = mediaDuration >= 0xFFFFFFFFL;
+        out.beginFull(FourCc.of("mdhd"), wideMedia ? 1 : 0, 0);
+        if (wideMedia) {
+            out.u64be(0);
+            out.u64be(0);
+            out.u32be(timescale);
+            out.u64be(mediaDuration);
+        } else {
+            out.u32be(0);
+            out.u32be(0);
+            out.u32be(timescale);
+            out.u32be(mediaDuration);
+        }
         out.u16be(('u' - 0x60) << 10 | ('n' - 0x60) << 5 | ('d' - 0x60));
         out.u16be(0);
         out.end();

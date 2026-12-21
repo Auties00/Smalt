@@ -355,7 +355,7 @@ try (var source = MediaSource.of(Path.of("mix.wav"));
   alternatives group (no stereo pairs).
 - HEIC encode: H.264 animations code P pictures only, no B pictures.
 - HEIC decode: image sequences of other codecs than HEVC and H.264 (such as JPEG `mjp1` tracks) throw `Unsupported`.
-- A HEIC animation plays at most about 71 minutes per loop.
+- A frame of a HEIC animation lasts at most about 71 minutes (2^32 microseconds, a 32-bit sample duration), and a reordered (B) frame may be presented at most about 35 minutes after it is decoded.
 
 </details>
 

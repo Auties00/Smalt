@@ -429,17 +429,35 @@ class HeicSequenceEncoderTest {
             assertEquals(0, closed.toByteArray().length, "a closed writer writes nothing");
         }
 
-        @Test
-        @DisplayName("an animation longer than the 32-bit track durations store is rejected at the frame that overflows")
-        void tooLong() throws Exception {
-            try (var writer = HeicEncoder.openAnimationWriter(16, 16, fast().interFrames(false).build(),
-                    MediaSink.memory())) {
-                writer.write(rgba(16, 16, 0, false), 0xFFFFFFFEL - 10);
-                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 1, false), 11));
-                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 1, false),
+        @ParameterizedTest(name = "inter frames {0}")
+        @ValueSource(booleans = {false, true})
+        @DisplayName("an animation longer than 32-bit durations store takes 64-bit headers; a longer frame is rejected")
+        void longAnimation(boolean interFrames) throws Exception {
+            // the longest frames the 32-bit sample durations store; reordered frames shorter, so that the 31 bits
+            // readers take of the composition offsets hold the reordering
+            var durations = interFrames ? constant(19, 0x0E00_0000L) : new long[]{0xFFFFFFFFL - 10, 0xFFFFFFFFL, 11};
+            var file = animation(16, 16, fast().interFrames(interFrames).loopCount(1).build(), durations, -1);
+            var frames = play(file);
+            assertEquals(durations.length, frames.size());
+            var total = 0L;
+            for (var i = 0; i < durations.length; i++) {
+                assertEquals(total, frames.get(i).timestampMicros(), "frame " + i);
+                assertEquals(durations[i], frames.get(i).durationMicros(), "frame " + i);
+                total += durations[i];
+            }
+            var moov = IsoBmff.top(HeicSamples.boxes(file), "moov").orElseThrow();
+            var mdhd = (int) moov.find("trak", "mdia", "mdhd").orElseThrow().payload();
+            assertEquals(1, file[mdhd], "mdhd version");
+            assertEquals(total, readU64(file, mdhd + 24), "media duration");
+            var elst = (int) moov.find("trak", "edts", "elst").orElseThrow().payload();
+            assertEquals(1, file[elst], "elst version");
+            assertEquals(total, readU64(file, elst + 8), "edit duration");
+            Validators.assertValid("heic-long-" + interFrames + ".heic", file);
+            try (var writer = HeicEncoder.openAnimationWriter(16, 16, fast().build(), MediaSink.memory())) {
+                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 0, false),
+                        0x1_0000_0000L));
+                assertThrows(IllegalArgumentException.class, () -> writer.write(rgba(16, 16, 0, false),
                         Long.MAX_VALUE));
-                writer.write(rgba(16, 16, 1, false), 10);
-                writer.finish();
             }
         }
     }
