@@ -1013,52 +1013,21 @@ final class AvTranscode {
     }
 
     /**
-     * {@return whether a container writes a data track: MP4, QuickTime and fragmented MP4 one that names the sample
-     * entry of its format, other than a text or caption entry, or ID3 timed metadata; MPEG-TS those its muxer takes;
-     * Matroska those whose handler is a Matroska codec identifier}
+     * {@return whether a transcode copies a data track into a container: timed metadata of ID3 (the handler
+     * {@code id3}) into MP4, QuickTime and fragmented MP4, and of ID3, SMPTE KLV ({@code klv}) or SCTE 35
+     * ({@code scte35}) into MPEG-TS}
      *
      * @param container the output container
      * @param track the data track
      */
     private static boolean carriesData(OutputContainer container, DataTrack track) {
+        var handler = track.handler().map(name -> name.toLowerCase(Locale.ROOT)).orElse("");
         return switch (container) {
-            case MP4, MOV, FRAGMENTED_MP4 -> container.supports(Codec.DATA) && track.format()
-                    .map(format -> format.length() == 4 && format.chars().allMatch(c -> c >= 0x20 && c < 0x7F)
-                            && !TEXT_ENTRIES.contains(format))
-                    .orElseGet(() -> track.handler().filter(handler -> handler.equalsIgnoreCase("id3")).isPresent());
-            case MPEG_TS -> TsMuxer.supports(track);
-            case MATROSKA -> track.handler().filter(AvTranscode::isMatroskaCodecId).isPresent();
+            case MP4, MOV, FRAGMENTED_MP4 -> handler.equals("id3") && container.supports(Codec.DATA);
+            case MPEG_TS -> (handler.equals("id3") || handler.equals("klv") || handler.equals("scte35"))
+                    && TsMuxer.supports(track);
             default -> false;
         };
-    }
-
-    /**
-     * The sample entries of the text and caption codecs, which the MP4 muxers write as subtitle tracks rather than
-     * data tracks.
-     */
-    private static final Set<String> TEXT_ENTRIES = Set.of("tx3g", "text", "wvtt", "stpp", "c608", "c708", "mp4s");
-
-    /**
-     * {@return whether a handler is a Matroska codec identifier the Matroska muxer writes a data track under: a
-     * capital letter other than {@code V} and {@code A}, an underscore and printable ASCII}
-     *
-     * @param handler the handler of a data track
-     */
-    private static boolean isMatroskaCodecId(String handler) {
-        if (handler.length() < 3 || handler.charAt(1) != '_') {
-            return false;
-        }
-        var prefix = handler.charAt(0);
-        if (prefix < 'A' || prefix > 'Z' || prefix == 'V' || prefix == 'A') {
-            return false;
-        }
-        for (var index = 2; index < handler.length(); index++) {
-            var c = handler.charAt(index);
-            if (c < 0x21 || c > 0x7E) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
