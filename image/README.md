@@ -263,15 +263,15 @@ Open a block for the exact profiles and options of each codec.
 
 ## Known limits
 
-- Region decoding (decoding only a rectangle) is native for JPEG, WebP and TIFF; other formats decode in full, then crop.
+- Region decoding (decoding only a rectangle) is native for JPEG, TIFF and still WebP without a reduced-size hint; other formats, WebP animations and a WebP region with a hint decode in full, then crop.
 - An edit a format cannot store throws `MediaException.Unsupported`; nothing is dropped silently.
 
 <details>
 <summary><b>JPEG</b></summary>
 
-- The JPEG encoder ignores alpha: flatten the picture first.
+- The JPEG encoder ignores alpha: flatten the picture first with `ImageOps.flatten`.
 - 16-bit DCT precision, hierarchical (T.81 Annex J) and JPEG-LS images are rejected.
-- JPEG XT profiles A and C and parts 6, 8 and 9 (integer, lossless and alpha coding) are rejected by `decodeHdr` (`jpeg xt profile`): no specification or reference decoder under a permissive license is available for them. Their files still decode through their base layer.
+- JPEG XT profiles A and C and parts 6, 8 and 9 (integer, lossless and alpha coding) are rejected by `decodeHdr` (`jpeg xt profile`): no reference decoder under a permissive license is available for them. Their files still decode through their base layer.
 - Lossless images ignore the reduced-size hint and decode at full size.
 - CMYK and YCCK decode without color management unless `ImageDecoderOptions.convertToSrgb` is set and a CMYK profile is embedded.
 - The encoder uses the accurate integer DCT only.
@@ -287,7 +287,7 @@ Open a block for the exact profiles and options of each codec.
 
 - JPEG XL patches cover repeats of pieces up to 32 pixels; splines are given by the caller, not detected.
 - JPEG XL animations and layered images take no patches, splines or preview.
-- JPEG XL recompression takes 8-bit Huffman JPEGs with 1 or 3 components only.
+- JPEG XL recompression takes 8-bit Huffman JPEGs with 1 or 3 components only, and also refuses subsampled RGB, a height defined by a DNL marker, a quantization table no component uses (unless it repeats the table before it), DC coefficients out of range and fewer than 2 or more than 89 Huffman table definitions.
 
 </details>
 
@@ -308,7 +308,7 @@ Open a block for the exact profiles and options of each codec.
 <summary><b>TIFF</b></summary>
 
 - `Images` always writes TIFF with the LZW defaults (`encode` and `openPageWriter`); use `TiffEncoder` for other compressions.
-- TIFF decode rejects the compressions the table does not list, CFA, LinearRaw, LogL and LogLuv photometrics, complex Lab and interleaved subsampled YCbCr with extra samples (no reader or writer defines them).
+- TIFF decode rejects the compressions the table does not list, CFA, LinearRaw, LogL and LogLuv photometrics, complex Lab and interleaved subsampled YCbCr with extra samples (no reader or writer defines them); JPEG and old-style JPEG pages of samples of different sizes, complex samples or Lab samples other than 8- and 16-bit integers; and some predictor, ink set and YCbCr depth combinations, each named in the exception.
 
 </details>
 
@@ -323,7 +323,7 @@ Open a block for the exact profiles and options of each codec.
 <summary><b>Video codecs</b></summary>
 
 - VP8 decodes to 8-bit 4:2:0 only; key-frame scale fields are reported, not applied.
-- VP8 encodes sizes up to 16383 px; real-time mode is CBR only.
+- VP8 encodes sizes up to 16383 px; real-time mode is CBR only, and good and best quality take no CBR, frame dropping, error resilience or temporal layers.
 - VP8 good-quality mode looks ahead up to 25 frames, so the last packets arrive after `finish`.
 - The Motion-JPEG encoder writes baseline frames only.
 

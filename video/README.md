@@ -163,7 +163,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 - The registry (`VideoEncoders`) codes VP9 and AV1 at 4:2:0 unless the options name another chroma format, and a bit depth above 12 at 12 bits, the deepest either codes.
 - VP9 and AV1 good-quality encoders hold frames back for lookahead: call `finish`, then `poll` until `null`, to get the last packets.
 - The AV1 encoder cannot code 4:4:0 (AV1 has no 4:4:0).
-- An AVIF file with HEVC, AVC or JPEG items needs [smalt-mpeg](../mpeg/README.md#at-a-glance) to decode them.
+- An AVIF file with HEVC, AVC or JPEG items needs [smalt-mpeg](../mpeg/README.md#at-a-glance) to decode them; without it, an alpha auxiliary image coded so is left out and the image decodes opaque.
 
 <details>
 <summary><b>VP9</b></summary>
@@ -192,6 +192,7 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 - `reconfigure(w, h)` forces a key frame when a reference is over 2x or under 1/16 of the new size.
 - `maxFrameDelay` above 1 returns frames up to that many packets minus one later; it has no effect with one thread.
 - Large-scale tile: tile lists decode without CDF (entropy context) adaptation, and `setAnchorFrames` takes at most 128 anchor frames.
+- The good-quality encoder searches fewer tools than libaom: no AB or 4-way partitions, wedge or difference-weighted compound, inter-intra, OBMC or global motion, it measures only the few best single-reference modes by their coded cost, has no per-superblock quantizer offsets or loop restoration search on inter frames, and leaves angle deltas, filter intra, CfL and 4x4 blocks out of the intra search of inter frames; real-time coding has no high-precision motion vectors. Its bitrate control derives the quantizers of a frame group from one leaf quantizer, so a group whose alternate reference lands much finer than the earlier ones can overshoot the bitrate.
 
 </details>
 
@@ -199,12 +200,12 @@ The registry picks fixed settings per codec; call the encoder classes for the re
 <summary><b>AVIF</b></summary>
 
 - The encoder has no 4:4:0; automatic chroma codes 4:4:0 input as 4:4:4.
-- More than 256 grid images per side, or a file over 2 GiB, throws `MediaException.CapacityExceeded`.
+- More than 256 grid images per side, or a file over 2 GiB, throws `MediaException.CapacityExceeded`: the file is built in memory, also when it is written to a `MediaSink`.
 - Sequence alpha frames are always key frames.
 - The decoder ignores EXIF orientation and reports `irot`/`imir` without applying them.
 - An unknown essential property throws `Unsupported`; sequences ignore the reduced-size hint.
 - Layered images use spatial layers (each half the size of the next), are lossy, at most 8192 samples per side and have a single-layer alpha; a 16-bit image cannot be layered or carry a gain map.
-- The low-overhead writer does not write gain maps, grids, thumbnails or auxiliary images; such files get a regular `meta` box.
+- The low-overhead writer does not write gain maps, grids, 16-bit or layered images, thumbnails, auxiliary images, several pages, a side over 32768, EXIF data that does not start with its TIFF header, or a monochrome image whose matrix is set; such files get a regular `meta` box.
 
 </details>
 
