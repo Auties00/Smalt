@@ -14,10 +14,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,5 +84,102 @@ class LosslessConcealmentTest {
         }));
         assertEquals(5000, handed[0]);
         assertTrue(decoder.supportsConcealment());
+    }
+
+    /**
+     * Decodes the first packets through one output, conceals a span and returns the concealed float samples.
+     *
+     * @param output 0 for floats, 1 for integers, 2 for doubles
+     */
+    static float[] concealAfter(AudioDecoder decoder, List<com.github.auties00.smalt.track.Packet> packets, int output,
+            int lost) throws Exception {
+        try (decoder) {
+            for (var packet : packets) {
+                decoder.decode(packet);
+                switch (output) {
+                    case 0 -> {
+                        while (decoder.poll() != null) {
+                            // drained
+                        }
+                    }
+                    case 1 -> {
+                        while (decoder.pollIntegers() != null) {
+                            // drained
+                        }
+                    }
+                    default -> {
+                        while (decoder.pollDoubles() != null) {
+                            // drained
+                        }
+                    }
+                }
+            }
+            var concealed = new ArrayList<Float>();
+            Codecs.conceal(decoder, lost, buffer -> {
+                for (var i = 0; i < buffer.frames(); i++) {
+                    concealed.add(buffer.plane(0)[i]);
+                }
+            });
+            var samples = new float[concealed.size()];
+            for (var i = 0; i < samples.length; i++) {
+                samples[i] = concealed.get(i);
+            }
+            return samples;
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"flac", "alac"})
+    @DisplayName("conceals a loss as smoothly after integer and double output as after float output")
+    void exactOutputHistory(String codec) throws Exception {
+        PacketLoss.Encoded encoded;
+        var signal = PacketLoss.signal(44100, 2, 0.5);
+        try (var encoder = codec.equals("flac")
+                ? new FlacEncoder(FlacEncoderOptions.of(44100, ChannelLayout.STEREO, 16))
+                : (AudioEncoder) new AlacEncoder(AlacEncoderOptions.of(44100, ChannelLayout.STEREO, 16))) {
+            encoded = PacketLoss.encode(encoder, signal);
+        }
+        Throwing.Supplier<AudioDecoder> decoders = () -> codec.equals("flac")
+                ? new FlacDecoder(encoded.track()) : new AlacDecoder(encoded.track());
+        var packets = encoded.packets().subList(0, 4);
+        var floats = concealAfter(decoders.get(), packets, 0, 2000);
+        assertTrue(PacketLoss.energy(new float[][]{floats}, 0, 441) > 0, "the float-driven concealment is silent");
+        assertArrayEquals(floats, concealAfter(decoders.get(), packets, 1, 2000), "after integer output");
+        assertArrayEquals(floats, concealAfter(decoders.get(), packets, 2, 2000), "after double output");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"flac", "alac"})
+    @DisplayName("keeps the integer output after a loss exact")
+    void exactOutputAfterLoss(String codec) throws Exception {
+        PacketLoss.Encoded encoded;
+        var signal = PacketLoss.signal(44100, 1, 0.5);
+        try (var encoder = codec.equals("flac")
+                ? new FlacEncoder(FlacEncoderOptions.of(44100, ChannelLayout.MONO, 16))
+                : (AudioEncoder) new AlacEncoder(AlacEncoderOptions.of(44100, ChannelLayout.MONO, 16))) {
+            encoded = PacketLoss.encode(encoder, signal);
+        }
+        Throwing.Supplier<AudioDecoder> decoders = () -> codec.equals("flac")
+                ? new FlacDecoder(encoded.track()) : new AlacDecoder(encoded.track());
+        var packets = encoded.packets();
+        int[] reference;
+        try (var decoder = decoders.get()) {
+            decoder.decode(packets.get(3));
+            var block = decoder.pollIntegers();
+            reference = Arrays.copyOf(block.plane(0), block.frames());
+        }
+        try (var decoder = decoders.get()) {
+            for (var i = 0; i < 2; i++) {
+                decoder.decode(packets.get(i));
+                while (decoder.pollIntegers() != null) {
+                    // drained
+                }
+            }
+            Codecs.conceal(decoder, 1000, _ -> {
+            });
+            decoder.decode(packets.get(3));
+            var block = decoder.pollIntegers();
+            assertArrayEquals(reference, Arrays.copyOf(block.plane(0), block.frames()));
+        }
     }
 }

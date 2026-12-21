@@ -70,9 +70,11 @@ import java.util.Objects;
  * <p>A lost span ({@link #conceal(int)}) is produced exactly, its concealment unit being one sample: it
  * repeats the last pitch period of the decoded signal, from 10 ms on the last two and from 20 ms the last three,
  * fading linearly to silence between 10 and 60 ms, and the blocks that follow it are overlapped with the
- * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. Concealment continues the float
- * output of {@link #poll()} only: a decoder driven through its integer or double output keeps no
- * history, so it conceals with silence and does not overlap the blocks after the loss.
+ * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. The concealed blocks are
+ * floats, which only {@link #poll()} returns, also to a caller of {@link #pollIntegers()} or {@link #pollDoubles()}:
+ * those throw {@link IllegalStateException} while concealed blocks are due. The repetition continues the signal
+ * decoded through any of the three forms, but only the float output overlaps the blocks after the loss: the integer
+ * and double blocks stay exact.
  *
  * <p>Instances are not thread-safe.
  *
@@ -458,6 +460,19 @@ public final class FlacDecoder implements AudioDecoder {
         if (!decodeCoded()) {
             return null;
         }
+        var block = floatBlock();
+        block.setFrames(lastBlockSize);
+        output.open();
+        return block;
+    }
+
+    /**
+     * Scales the block in {@link #samples} to floats and passes it through the concealer, as {@link #poll()} outputs
+     * it; the exact forms call it too, so that a loss after them continues their signal.
+     *
+     * @return the float block, its frame count not yet set
+     */
+    private AudioBuffer floatBlock() throws MediaException.Malformed, MediaException.LimitExceeded {
         var blockSize = lastBlockSize;
         var block = outputBuffer(lastChannels, lastRate, blockSize);
         var scale = Math.scalb(1f, 1 - lastBitsPerSample);
@@ -467,8 +482,6 @@ public final class FlacDecoder implements AudioDecoder {
         var waveform = concealer(lastChannels, lastRate);
         waveform.recover(block.planes(), blockSize);
         waveform.record(block.planes(), blockSize);
-        block.setFrames(blockSize);
-        output.open();
         return block;
     }
 
@@ -601,6 +614,7 @@ public final class FlacDecoder implements AudioDecoder {
             return null;
         }
         checkRange();
+        floatBlock();
         var block = integers;
         if (block == null || block.channels() != lastChannels || block.sampleRate() != lastRate
                 || block.bitsPerSample() != lastBitsPerSample || block.plane(0) != samples[0]) {
@@ -635,6 +649,7 @@ public final class FlacDecoder implements AudioDecoder {
         if (!takeExact()) {
             return null;
         }
+        floatBlock();
         var blockSize = lastBlockSize;
         var block = doubles;
         if (block == null || block.channels() != lastChannels || block.sampleRate() != lastRate

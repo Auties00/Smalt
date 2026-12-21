@@ -327,7 +327,9 @@ Usual files: `.flac`, `.m4a` and `.caf` (ALAC), plus Matroska and MP4 tracks ([c
 - Uncoupled Vorbis settings are chosen by quality only: libvorbis has none by bitrate.
 - The Vorbis encoder differs from libvorbis on one edge case: it writes a 1-byte packet where libvorbis writes an empty one.
 - The FLAC block size must be at least the maximum LPC order.
-- FLAC and ALAC conceal losses smoothly in float output only; integer and double output conceal with silence.
+- FLAC and ALAC return concealed blocks as floats only: `pollIntegers` and `pollDoubles` throw
+  `IllegalStateException` while they are due, so call `poll()` after `conceal`. The blocks after a loss are
+  overlapped with the concealment in float output only; integer and double output stay exact.
 - The ALAC encoder writes 16, 20, 24 or 32 bit only and clips float input.
 - ALAC has one fixed speaker arrangement per channel count; other speakers fill its free slots in input order.
 - The ALAC decoder rejects a compressed 32-bit channel pair with no shifted bytes (`MediaException.Unsupported`):

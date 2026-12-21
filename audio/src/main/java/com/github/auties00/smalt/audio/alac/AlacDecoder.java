@@ -63,9 +63,11 @@ import java.util.Objects;
  * <p>A lost span ({@link #conceal(int)}) is produced exactly, its concealment unit being one sample: it
  * repeats the last pitch period of the decoded signal, from 10 ms on the last two and from 20 ms the last three,
  * fading linearly to silence between 10 and 60 ms, and the blocks that follow it are overlapped with the
- * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. Concealment continues the float
- * output of {@link #poll()} only: a decoder driven through its integer or double output keeps no
- * history, so it conceals with silence and does not overlap the blocks after the loss.
+ * repetition over 4 to 10 ms, as ITU-T G.711 Appendix I conceals G.711 frames. The concealed blocks are
+ * floats, which only {@link #poll()} returns, also to a caller of {@link #pollIntegers()} or {@link #pollDoubles()}:
+ * those throw {@link IllegalStateException} while concealed blocks are due. The repetition continues the signal
+ * decoded through any of the three forms, but only the float output overlaps the blocks after the loss: the integer
+ * and double blocks stay exact.
  *
  * <p>Instances are not thread-safe.
  *
@@ -489,6 +491,16 @@ public final class AlacDecoder implements AudioDecoder {
         if (!takeBlock()) {
             return null;
         }
+        floatBlock();
+        buffer.setFrames(lastFrames);
+        return buffer;
+    }
+
+    /**
+     * Scales the block in {@link #samples} to floats into {@link #buffer} and passes it through the concealer, as
+     * {@link #poll()} outputs it; the exact forms call it too, so that a loss after them continues their signal.
+     */
+    private void floatBlock() {
         var scale = Math.scalb(1f, 1 - bitDepth);
         var frames = lastFrames;
         for (var c = 0; c < channels; c++) {
@@ -500,8 +512,6 @@ public final class AlacDecoder implements AudioDecoder {
         }
         concealer.recover(buffer.planes(), frames);
         concealer.record(buffer.planes(), frames);
-        buffer.setFrames(frames);
-        return buffer;
     }
 
     /**
@@ -578,6 +588,7 @@ public final class AlacDecoder implements AudioDecoder {
         if (!takeBlock()) {
             return null;
         }
+        floatBlock();
         integers.setFrames(lastFrames);
         return integers;
     }
@@ -605,6 +616,7 @@ public final class AlacDecoder implements AudioDecoder {
         if (!takeBlock()) {
             return null;
         }
+        floatBlock();
         if (doubles == null) {
             doubles = new DoubleAudioBuffer(layout, Math.max(sampleRate, 1), frameLength);
         }
