@@ -5,6 +5,7 @@ import com.github.auties00.smalt.capture.exception.CaptureException;
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -23,20 +24,27 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
  * flags and a child header followed by the child bodies back to back. This class writes the video
  * {@code EnumFormat} objects a capture stream offers and the {@code Buffers} and {@code Meta}
  * parameters it answers a format with, and reads the {@code Format} the producer chose and, property by
- * property with their choices, the {@code EnumFormat} objects a camera node offers.
+ * property with their choices, the {@code EnumFormat} objects a camera node offers. For a camera's controls it
+ * reads the {@code PropInfo} objects that describe them and the {@code Props} object that holds their values,
+ * and writes a {@code Props} object that changes one.
  */
 final class SpaPod {
     /**
      * The pod types used.
      */
-    static final int TYPE_ID = 3, TYPE_INT = 4, TYPE_LONG = 5, TYPE_RECTANGLE = 10, TYPE_FRACTION = 11, TYPE_OBJECT = 15,
-            TYPE_CHOICE = 19;
+    static final int TYPE_BOOL = 2, TYPE_ID = 3, TYPE_INT = 4, TYPE_LONG = 5, TYPE_FLOAT = 6, TYPE_STRING = 8,
+            TYPE_RECTANGLE = 10, TYPE_FRACTION = 11, TYPE_STRUCT = 14, TYPE_OBJECT = 15, TYPE_CHOICE = 19;
 
     /**
      * The choice types used: {@code SPA_CHOICE_None}, {@code _Range}, {@code _Step}, {@code _Enum} and
      * {@code _Flags}.
      */
     static final int CHOICE_NONE = 0, CHOICE_RANGE = 1, CHOICE_STEP = 2, CHOICE_ENUM = 3, CHOICE_FLAGS = 4;
+
+    /**
+     * The {@code SPA_TYPE_OBJECT_PropInfo} and {@code SPA_TYPE_OBJECT_Props} object types.
+     */
+    static final int OBJECT_PROP_INFO = 0x40001, OBJECT_PROPS = 0x40002;
 
     /**
      * The {@code SPA_TYPE_OBJECT_Format} object type.
@@ -52,6 +60,35 @@ final class SpaPod {
      * The {@code SPA_TYPE_OBJECT_ParamMeta} object type.
      */
     static final int OBJECT_PARAM_META = 0x40005;
+
+    /**
+     * The {@code SPA_PARAM_PropInfo} and {@code SPA_PARAM_Props} parameter ids.
+     */
+    static final int PARAM_PROP_INFO = 1, PARAM_PROPS = 2;
+
+    /**
+     * The keys of a {@code PropInfo} object: {@code SPA_PROP_INFO_id}, {@code _name}, {@code _type},
+     * {@code _labels} and {@code _description}.
+     */
+    static final int KEY_INFO_ID = 1, KEY_INFO_NAME = 2, KEY_INFO_TYPE = 3, KEY_INFO_LABELS = 4, KEY_INFO_DESCRIPTION = 7;
+
+    /**
+     * The video properties: {@code SPA_PROP_brightness}, {@code _contrast}, {@code _saturation}, {@code _hue},
+     * {@code _gamma}, {@code _exposure}, {@code _gain} and {@code _sharpness}.
+     */
+    static final int PROP_BRIGHTNESS = 0x20001, PROP_CONTRAST = 0x20002, PROP_SATURATION = 0x20003, PROP_HUE = 0x20004,
+            PROP_GAMMA = 0x20005, PROP_EXPOSURE = 0x20006, PROP_GAIN = 0x20007, PROP_SHARPNESS = 0x20008;
+
+    /**
+     * {@code SPA_PROP_START_CUSTOM}, from which a plugin numbers the controls of its own: PipeWire's {@code v4l2} and
+     * {@code libcamera} plugins add the driver's or the camera's own control id to it.
+     */
+    static final int PROP_START_CUSTOM = 0x100_0000;
+
+    /**
+     * The longest string read from a pod, in bytes.
+     */
+    private static final int MAX_STRING = 4096;
 
     /**
      * The {@code SPA_PARAM_EnumFormat} and {@code SPA_PARAM_Format} parameter ids.
@@ -276,9 +313,9 @@ final class SpaPod {
      * <p>Each property's value is kept with its choice: a plain value reads as a choice of type
      * {@link #CHOICE_NONE} holding it. A {@code None} choice holds one value; a {@code Range} its default,
      * minimum and maximum; a {@code Step} those and the step; an {@code Enum} its default then the
-     * alternatives. Values of the types {@code Id} and {@code Int} are one number, {@code Rectangle}
-     * (width, height) and {@code Fraction} (numerator, denominator) two, {@code Long} two as well
-     * (low and high 32 bits); values of other types are left out.
+     * alternatives. Values of the types {@code Bool}, {@code Id} and {@code Int} are one number, {@code Float}
+     * one number as well (its bits), {@code Rectangle} (width, height) and {@code Fraction} (numerator,
+     * denominator) two, {@code Long} two as well (low and high 32 bits); values of other types are left out.
      *
      * @param bytes the pod, in native byte order
      * @return the properties by key, or {@code null} when the pod is not a {@code Format} object
@@ -286,26 +323,34 @@ final class SpaPod {
      * 4096 values
      */
     static Map<Integer, Values> readObject(byte[] bytes) throws CaptureException.DeviceFailure {
-        if (bytes.length < 8) {
-            throw malformed("an SPA pod of " + bytes.length + " bytes");
-        }
+        return readObject(bytes, OBJECT_FORMAT);
+    }
+
+    /**
+     * Reads the values of a {@code Props} object, as {@link #readObject(byte[])} reads those of a format.
+     *
+     * @param bytes the pod, in native byte order
+     * @return the properties by key, or {@code null} when the pod is not a {@code Props} object
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod, or a choice holds more than
+     * 4096 values
+     */
+    static Map<Integer, Values> readProps(byte[] bytes) throws CaptureException.DeviceFailure {
+        return readObject(bytes, OBJECT_PROPS);
+    }
+
+    /**
+     * Reads the properties of an object of a type, keeping their choices.
+     *
+     * @return the properties by key, or {@code null} when the pod is not an object of the type
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod, or a choice holds more than
+     * 4096 values
+     */
+    private static Map<Integer, Values> readObject(byte[] bytes, int objectType) throws CaptureException.DeviceFailure {
         var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
-        var size = buffer.getInt();
-        var type = buffer.getInt();
-        if (size < 0 || 8L + size > bytes.length) {
-            throw malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
-        }
-        if (type != TYPE_OBJECT) {
+        var end = openObject(buffer, objectType);
+        if (end < 0) {
             return null;
         }
-        if (size < 8) {
-            throw malformed("an SPA object of " + size + " bytes");
-        }
-        if (buffer.getInt() != OBJECT_FORMAT) {
-            return null;
-        }
-        buffer.getInt();
-        var end = 8 + size;
         var properties = new LinkedHashMap<Integer, Values>();
         while (buffer.position() + 16 <= end) {
             var key = buffer.getInt();
@@ -316,46 +361,216 @@ final class SpaPod {
             if (valueSize < 0 || bodyStart + (long) valueSize > end) {
                 throw malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
             }
-            var choice = CHOICE_NONE;
-            var childType = valueType;
-            var childSize = valueSize;
-            var start = bodyStart;
-            var count = 1;
-            if (valueType == TYPE_CHOICE) {
-                if (valueSize < 16) {
-                    throw malformed("an SPA choice of " + valueSize + " bytes");
-                }
-                choice = buffer.getInt(bodyStart);
-                childSize = buffer.getInt(bodyStart + 8);
-                childType = buffer.getInt(bodyStart + 12);
-                start = bodyStart + 16;
-                if (childSize <= 0 || childSize > valueSize) {
-                    throw malformed("an SPA choice of values of " + childSize + " bytes");
-                }
-                count = (valueSize - 16) / childSize;
-                if (count > MAX_CHOICE_VALUES) {
-                    throw malformed("an SPA choice of " + count + " values");
-                }
-            }
-            var width = switch (childType) {
-                case TYPE_ID, TYPE_INT -> 1;
-                case TYPE_LONG, TYPE_RECTANGLE, TYPE_FRACTION -> 2;
-                default -> 0;
-            };
-            if (width > 0 && childSize >= 4 * width) {
-                var values = new ArrayList<int[]>(count);
-                for (var index = 0; index < count; index++) {
-                    var at = start + index * childSize;
-                    if (at + 4L * width > bodyStart + valueSize) {
-                        break;
-                    }
-                    values.add(width == 1 ? new int[]{buffer.getInt(at)} : new int[]{buffer.getInt(at), buffer.getInt(at + 4)});
-                }
-                properties.put(key, new Values(choice, childType, flags, List.copyOf(values)));
+            var values = values(buffer, flags, valueType, valueSize, bodyStart);
+            if (values != null) {
+                properties.put(key, values);
             }
             buffer.position((int) Math.min(end, bodyStart + ((valueSize + 7L) & ~7L)));
         }
         return properties;
+    }
+
+    /**
+     * Reads the header of an object pod and positions the buffer at its first property.
+     *
+     * @param buffer the pod, positioned at its start
+     * @param objectType the object type expected
+     * @return the position of the object's end, or {@code -1} when the pod is not an object of the type
+     * @throws CaptureException.DeviceFailure if the pod leaves the buffer
+     */
+    private static int openObject(ByteBuffer buffer, int objectType) throws CaptureException.DeviceFailure {
+        if (buffer.remaining() < 8) {
+            throw malformed("an SPA pod of " + buffer.remaining() + " bytes");
+        }
+        var size = buffer.getInt();
+        var type = buffer.getInt();
+        if (size < 0 || 8L + size > buffer.limit()) {
+            throw malformed("an SPA pod of " + Integer.toUnsignedLong(size) + " bytes leaves its buffer");
+        }
+        if (type != TYPE_OBJECT) {
+            return -1;
+        }
+        if (size < 8) {
+            throw malformed("an SPA object of " + size + " bytes");
+        }
+        if (buffer.getInt() != objectType) {
+            return -1;
+        }
+        buffer.getInt();
+        return 8 + size;
+    }
+
+    /**
+     * Reads a {@code PropInfo} object, the description of one control of a node.
+     *
+     * <p>The type is read as {@link #readObject(byte[])} reads a property: a plain value, the default and the bounds
+     * of a {@code Range} choice, those and the step of a {@code Step} choice, or the default then the alternatives of
+     * an {@code Enum} choice. The labels of an enumerated control are pairs of a value and its name, of which the
+     * values of type {@code Int} are kept.
+     *
+     * @param bytes the pod, in native byte order
+     * @return the description, or {@code null} when the pod is not a {@code PropInfo} object, or one without an id
+     * or without a type this class reads
+     * @throws CaptureException.DeviceFailure if a size or offset leaves the pod, or a choice or the labels hold more
+     * than 4096 values
+     */
+    static PropInfo readPropInfo(byte[] bytes) throws CaptureException.DeviceFailure {
+        var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
+        var end = openObject(buffer, OBJECT_PROP_INFO);
+        if (end < 0) {
+            return null;
+        }
+        Integer id = null;
+        Values type = null;
+        String name = null;
+        String description = null;
+        var labels = new ArrayList<Integer>();
+        while (buffer.position() + 16 <= end) {
+            var key = buffer.getInt();
+            var flags = buffer.getInt();
+            var valueSize = buffer.getInt();
+            var valueType = buffer.getInt();
+            var bodyStart = buffer.position();
+            if (valueSize < 0 || bodyStart + (long) valueSize > end) {
+                throw malformed("an SPA property of " + Integer.toUnsignedLong(valueSize) + " bytes leaves its object");
+            }
+            switch (key) {
+                case KEY_INFO_ID -> id = valueType == TYPE_ID && valueSize >= 4 ? buffer.getInt(bodyStart) : null;
+                case KEY_INFO_TYPE -> type = values(buffer, flags, valueType, valueSize, bodyStart);
+                case KEY_INFO_NAME -> name = valueType == TYPE_STRING ? string(buffer, bodyStart, valueSize) : null;
+                case KEY_INFO_DESCRIPTION -> description = valueType == TYPE_STRING ? string(buffer, bodyStart, valueSize) : null;
+                case KEY_INFO_LABELS -> {
+                    if (valueType == TYPE_STRUCT) {
+                        labels(buffer, bodyStart, valueSize, labels);
+                    }
+                }
+                default -> {
+                }
+            }
+            buffer.position((int) Math.min(end, bodyStart + ((valueSize + 7L) & ~7L)));
+        }
+        if (id == null || type == null) {
+            return null;
+        }
+        return new PropInfo(id, description != null ? description : name == null ? "" : name, type, List.copyOf(labels));
+    }
+
+    /**
+     * Reads a string pod's body: the bytes up to the first {@code NUL}, at most 4096 of them.
+     */
+    private static String string(ByteBuffer buffer, int start, int size) {
+        var length = 0;
+        while (length < Math.min(size, MAX_STRING) && buffer.get(start + length) != 0) {
+            length++;
+        }
+        var bytes = new byte[length];
+        buffer.get(start, bytes);
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Reads the values of the {@code Int} labels of a struct of value and name pairs.
+     *
+     * @throws CaptureException.DeviceFailure if a member leaves the struct or the struct holds more than 4096 labels
+     */
+    private static void labels(ByteBuffer buffer, int start, int size, List<Integer> labels)
+            throws CaptureException.DeviceFailure {
+        var end = start + size;
+        var position = start;
+        for (var index = 0; position + 8 <= end; index++) {
+            var memberSize = buffer.getInt(position);
+            var memberType = buffer.getInt(position + 4);
+            if (memberSize < 0 || position + 8L + memberSize > end) {
+                throw malformed("an SPA struct member of " + Integer.toUnsignedLong(memberSize) + " bytes leaves its struct");
+            }
+            if (index % 2 == 0 && memberType == TYPE_INT && memberSize >= 4) {
+                if (labels.size() >= MAX_CHOICE_VALUES) {
+                    throw malformed("an SPA struct of more than " + MAX_CHOICE_VALUES + " labels");
+                }
+                labels.add(buffer.getInt(position + 8));
+            }
+            position = (int) Math.min(end, position + 8 + ((memberSize + 7L) & ~7L));
+        }
+    }
+
+    /**
+     * The description of a control, read from a {@code PropInfo} object.
+     *
+     * @param id the property that holds the control's value in a {@code Props} object
+     * @param name the control's name, the description of the object, else its name, else empty
+     * @param type the type of the value, with its default, range or alternatives
+     * @param labels the values of an enumerated control that have a name, in the object's order; empty for others
+     */
+    record PropInfo(int id, String name, Values type, List<Integer> labels) {
+    }
+
+    /**
+     * Builds a {@code Props} object that sets one property.
+     *
+     * @param key the property, such as {@link #PROP_BRIGHTNESS}
+     * @param type the pod type of the value: {@link #TYPE_BOOL}, {@link #TYPE_INT} or {@link #TYPE_FLOAT}
+     * @param value the value; the bits of a {@code Float}
+     * @return the pod, in native byte order
+     */
+    static byte[] props(int key, int type, int value) {
+        var buffer = ByteBuffer.allocate(48).order(ByteOrder.nativeOrder());
+        var object = begin(buffer, TYPE_OBJECT);
+        buffer.putInt(OBJECT_PROPS).putInt(PARAM_PROPS);
+        buffer.putInt(key).putInt(0).putInt(4).putInt(type).putInt(value).putInt(0);
+        end(buffer, object);
+        return finish(buffer);
+    }
+
+    /**
+     * Reads the value of a property, a plain pod or a choice, at the buffer's position.
+     *
+     * @param flags the property's flags
+     * @param valueType the pod type of the value
+     * @param valueSize the size of the value's body
+     * @param bodyStart the position of the value's body, which lies within the buffer
+     * @return the values, or {@code null} for a type this class does not read
+     * @throws CaptureException.DeviceFailure if a choice is malformed or holds more than 4096 values
+     */
+    private static Values values(ByteBuffer buffer, int flags, int valueType, int valueSize, int bodyStart)
+            throws CaptureException.DeviceFailure {
+        var choice = CHOICE_NONE;
+        var childType = valueType;
+        var childSize = valueSize;
+        var start = bodyStart;
+        var count = 1;
+        if (valueType == TYPE_CHOICE) {
+            if (valueSize < 16) {
+                throw malformed("an SPA choice of " + valueSize + " bytes");
+            }
+            choice = buffer.getInt(bodyStart);
+            childSize = buffer.getInt(bodyStart + 8);
+            childType = buffer.getInt(bodyStart + 12);
+            start = bodyStart + 16;
+            if (childSize <= 0 || childSize > valueSize) {
+                throw malformed("an SPA choice of values of " + childSize + " bytes");
+            }
+            count = (valueSize - 16) / childSize;
+            if (count > MAX_CHOICE_VALUES) {
+                throw malformed("an SPA choice of " + count + " values");
+            }
+        }
+        var width = switch (childType) {
+            case TYPE_BOOL, TYPE_ID, TYPE_INT, TYPE_FLOAT -> 1;
+            case TYPE_LONG, TYPE_RECTANGLE, TYPE_FRACTION -> 2;
+            default -> 0;
+        };
+        if (width == 0 || childSize < 4 * width) {
+            return null;
+        }
+        var values = new ArrayList<int[]>(count);
+        for (var index = 0; index < count; index++) {
+            var at = start + index * childSize;
+            if (at + 4L * width > bodyStart + valueSize) {
+                break;
+            }
+            values.add(width == 1 ? new int[]{buffer.getInt(at)} : new int[]{buffer.getInt(at), buffer.getInt(at + 4)});
+        }
+        return new Values(choice, childType, flags, List.copyOf(values));
     }
 
     /**

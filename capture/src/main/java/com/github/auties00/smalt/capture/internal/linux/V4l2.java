@@ -928,6 +928,11 @@ final class V4l2 {
     static final int CID_GAMMA = CID_BASE + 16;
 
     /**
+     * {@code V4L2_CID_EXPOSURE}, an exposure in the driver's own units, which this backend does not offer.
+     */
+    static final int CID_EXPOSURE = CID_BASE + 17;
+
+    /**
      * {@code V4L2_CID_AUTOGAIN}, a boolean.
      */
     static final int CID_AUTOGAIN = CID_BASE + 18;

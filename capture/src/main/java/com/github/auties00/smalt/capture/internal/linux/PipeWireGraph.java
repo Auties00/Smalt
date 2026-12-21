@@ -26,8 +26,10 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * round trip ({@code pw_core_sync}, answered by {@code done} once the daemon has handled every earlier
  * request and sent their events), after which every global object the connection may see has been
  * announced. The camera nodes among them ({@link PipeWireCameraFormats#isCamera}) are kept with their
- * properties. {@link #enumFormats} binds a node, asks for its {@code EnumFormat} parameters and makes
- * another round trip, during which the node's {@code param} events deliver them.
+ * properties and the permissions the connection has on them. {@link #enumFormats} binds a node, asks for its
+ * {@code EnumFormat} parameters and makes another round trip, during which the node's {@code param} events deliver
+ * them; {@link #params} and {@link #setParam} read and write the other parameters of a node the same way. The
+ * daemon's version is that of the core object the registry announces.
  *
  * <p>The interface methods are the library's inline wrappers, called here through the method tables of
  * the objects ({@link PipeWire#addListener}, {@link PipeWire#sync}); every call is made with the loop's
@@ -49,8 +51,41 @@ final class PipeWireGraph implements AutoCloseable {
      *
      * @param id the node's global id
      * @param properties the node's properties
+     * @param permissions the {@code PW_PERM_*} permissions the connection has on the node
      */
-    record Node(int id, Map<String, String> properties) {
+    record Node(int id, Map<String, String> properties, int permissions) {
+        /**
+         * Returns whether the connection may change the node's parameters, which the camera portal may forbid.
+         *
+         * @return whether the permissions include {@link PipeWire#PERM_W}
+         */
+        boolean writable() {
+            return (permissions & PipeWire.PERM_W) != 0;
+        }
+    }
+
+    /**
+     * A node bound on the connection, whose parameters it lists.
+     */
+    private static final class Bound {
+        /**
+         * The node proxy.
+         */
+        final MemorySegment proxy;
+
+        /**
+         * The parameters received for the last request; written on the loop's thread.
+         */
+        final List<byte[]> received = new ArrayList<>();
+
+        /**
+         * The id of the parameters asked for last.
+         */
+        int requested;
+
+        Bound(MemorySegment proxy) {
+            this.proxy = proxy;
+        }
     }
 
     /**
@@ -99,15 +134,20 @@ final class PipeWireGraph implements AutoCloseable {
     private final List<Node> cameras = new ArrayList<>();
 
     /**
-     * The parameters received for each bound node, by the index passed as the events' data; written
-     * on the loop's thread.
+     * The bound nodes, by the index passed as their events' data.
      */
-    private final Map<Long, List<byte[]>> params = new HashMap<>();
+    private final List<Bound> nodes = new ArrayList<>();
 
     /**
-     * The bound node proxies.
+     * The bound nodes by global id.
      */
-    private final List<MemorySegment> nodes = new ArrayList<>();
+    private final Map<Integer, Bound> bound = new HashMap<>();
+
+    /**
+     * The daemon's version, the {@code core.version} of its core object, or {@code null}; written on the loop's
+     * thread.
+     */
+    private volatile String version;
 
     /**
      * The sequence number of the last {@code done} event; written on the loop's thread.
@@ -271,21 +311,105 @@ final class PipeWireGraph implements AutoCloseable {
     List<byte[]> enumFormats(int node) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
         PipeWire.lock(loop);
         try {
-            var proxy = PipeWire.bindNode(registry, node);
-            if (proxy.equals(MemorySegment.NULL)) {
-                throw new CaptureException.DeviceFailure("pw_registry_bind", "cannot bind the PipeWire node " + node);
-            }
-            var index = (long) nodes.size();
-            nodes.add(proxy);
-            params.put(index, new ArrayList<>());
-            PipeWire.addListener(proxy, PipeWire.NODE_ADD_LISTENER, arena.allocate(PipeWire.HOOK), nodeEvents,
-                    MemorySegment.ofAddress(index));
-            PipeWire.enumParams(proxy, SpaPod.PARAM_ENUM_FORMAT);
-            roundTrip();
-            return List.copyOf(params.get(index));
+            return request(node, SpaPod.PARAM_ENUM_FORMAT);
         } finally {
             PipeWire.unlock(loop);
         }
+    }
+
+    /**
+     * Returns the parameters of a node of an id; a node that fails to list them returns none.
+     *
+     * @param node the node's global id
+     * @param id the parameter id, such as {@code SPA_PARAM_PropInfo}
+     * @return the parameters' pods, in native byte order and the node's order
+     * @throws CaptureException.DeviceFailure if the node cannot be bound or the daemon does not answer
+     * @throws CaptureException.Unsupported if the device lacks the capability
+     */
+    List<byte[]> params(int node, int id) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
+        PipeWire.lock(loop);
+        try {
+            return request(node, id);
+        } finally {
+            PipeWire.unlock(loop);
+        }
+    }
+
+    /**
+     * Sets a parameter of a node and waits until the daemon handled the request, so that a later request sees its
+     * effect. A node may ignore a value it cannot apply, as the {@code v4l2} plugin ignores one its driver refuses.
+     *
+     * @param node the node's global id
+     * @param id the parameter id, such as {@code SPA_PARAM_Props}
+     * @param pod the parameter's pod, in native byte order
+     * @throws CaptureException if the node cannot be bound, the request cannot be sent or the daemon does not
+     * answer
+     */
+    void setParam(int node, int id, byte[] pod) throws CaptureException {
+        PipeWire.lock(loop);
+        try (var scope = Arena.ofConfined()) {
+            var target = bind(node);
+            var copy = scope.allocate(pod.length, 8);
+            MemorySegment.copy(pod, 0, copy, JAVA_BYTE, 0, pod.length);
+            var sent = PipeWire.setParam(target.proxy, id, copy);
+            if (sent < 0) {
+                throw Posix.failure("pw_node_set_param", "cannot set a parameter of the PipeWire node " + node, -sent);
+            }
+            roundTrip();
+        } finally {
+            PipeWire.unlock(loop);
+        }
+    }
+
+    /**
+     * Returns the daemon's version.
+     *
+     * @return the {@code core.version} of the daemon's core object, such as {@code 1.0.5}, or {@code null} when the
+     * registry announced none
+     */
+    String version() {
+        return version;
+    }
+
+    /**
+     * Asks a node for its parameters of an id, with the lock held, and waits for them.
+     *
+     * @return the parameters' pods
+     * @throws CaptureException.DeviceFailure if the node cannot be bound or the daemon does not answer
+     * @throws CaptureException.Unsupported if the device lacks the capability
+     */
+    private List<byte[]> request(int node, int id) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
+        var target = bind(node);
+        target.received.clear();
+        target.requested = id;
+        PipeWire.enumParams(target.proxy, id);
+        roundTrip();
+        return List.copyOf(target.received);
+    }
+
+    /**
+     * Binds a node once, with the lock held.
+     *
+     * @return the bound node
+     * @throws CaptureException.DeviceFailure if the node cannot be bound
+     * @throws CaptureException.Unsupported if the device lacks the capability
+     */
+    private Bound bind(int node) throws CaptureException.DeviceFailure, CaptureException.Unsupported {
+        var target = bound.get(node);
+        if (target != null) {
+            return target;
+        }
+        var proxy = PipeWire.bindNode(registry, node);
+        if (proxy.equals(MemorySegment.NULL)) {
+            throw new CaptureException.DeviceFailure("pw_registry_bind", "cannot bind the PipeWire node " + node);
+        }
+        target = new Bound(proxy);
+        var index = (long) nodes.size();
+        nodes.add(target);
+        bound.put(node, target);
+        PipeWire.addListener(proxy, PipeWire.NODE_ADD_LISTENER, arena.allocate(PipeWire.HOOK), nodeEvents,
+                MemorySegment.ofAddress(index));
+        return target;
     }
 
     /**
@@ -335,16 +459,21 @@ final class PipeWireGraph implements AutoCloseable {
     }
 
     /**
-     * Receives an announced global object on the loop's thread and keeps the camera nodes.
+     * Receives an announced global object on the loop's thread, keeps the camera nodes and reads the daemon's
+     * version from its core.
      */
     private void onGlobal(MemorySegment data, int id, int permissions, MemorySegment type, int version, MemorySegment props) {
         try {
-            if (type.equals(MemorySegment.NULL) || !PipeWire.TYPE_NODE.equals(type.reinterpret(256).getString(0))) {
+            var kind = type.equals(MemorySegment.NULL) ? "" : type.reinterpret(256).getString(0);
+            if (PipeWire.TYPE_CORE.equals(kind)) {
+                this.version = PipeWire.dict(props).get("core.version");
+            }
+            if (!PipeWire.TYPE_NODE.equals(kind)) {
                 return;
             }
             var properties = PipeWire.dict(props);
             if (PipeWireCameraFormats.isCamera(properties)) {
-                cameras.add(new Node(id, Map.copyOf(properties)));
+                cameras.add(new Node(id, Map.copyOf(properties), permissions));
             }
         } catch (Throwable ignored) {
             // a failure must not unwind into the native loop
@@ -356,15 +485,15 @@ final class PipeWireGraph implements AutoCloseable {
      */
     private void onParam(MemorySegment data, int seq, int id, int index, int next, MemorySegment param) {
         try {
-            var received = params.get(data.address());
-            if (received == null || id != SpaPod.PARAM_ENUM_FORMAT || param.equals(MemorySegment.NULL)) {
+            var node = data.address() < nodes.size() ? nodes.get((int) data.address()) : null;
+            if (node == null || id != node.requested || param.equals(MemorySegment.NULL)) {
                 return;
             }
             var size = Integer.toUnsignedLong(param.reinterpret(8).get(JAVA_INT, 0));
             if (size > MAX_POD) {
                 return;
             }
-            received.add(param.reinterpret(8 + size).toArray(JAVA_BYTE));
+            node.received.add(param.reinterpret(8 + size).toArray(JAVA_BYTE));
         } catch (Throwable ignored) {
             // a failure must not unwind into the native loop
         }
@@ -388,9 +517,10 @@ final class PipeWireGraph implements AutoCloseable {
     public void close() {
         stop();
         for (var node : nodes) {
-            PipeWire.proxyDestroy(node);
+            PipeWire.proxyDestroy(node.proxy);
         }
         nodes.clear();
+        bound.clear();
         if (!registry.equals(MemorySegment.NULL)) {
             PipeWire.proxyDestroy(registry);
             registry = MemorySegment.NULL;

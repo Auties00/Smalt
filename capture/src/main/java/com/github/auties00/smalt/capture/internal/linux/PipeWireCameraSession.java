@@ -43,8 +43,8 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * goes away (the camera was unplugged, or the user revoked the portal's permission): {@link #read()}
  * then returns {@code null}.
  *
- * <p>PipeWire describes no camera control the way Video4Linux2 does, so the session's controls offer
- * none.
+ * <p>The session's controls are those the node publishes as parameters ({@link PipeWireCameraControls}), read when
+ * the session opens; a node that cannot list them offers none. They close before the stream.
  */
 final class PipeWireCameraSession implements CameraCaptureSession {
     /**
@@ -91,6 +91,11 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * The queue of a compressed session, or {@code null} for a picture session.
      */
     private final PacketQueue packets;
+
+    /**
+     * The camera's controls.
+     */
+    private final NativeCameraControls controls;
 
     /**
      * The arena of the stream's callbacks, hook and parameters.
@@ -182,10 +187,11 @@ final class PipeWireCameraSession implements CameraCaptureSession {
      * Creates a session of a chosen offer.
      */
     private PipeWireCameraSession(CaptureDevice.Camera camera, PipeWireCameraFormats.Offer offer, PipeWireGraph graph,
-                                  boolean compressed) {
+                                  NativeCameraControls controls, boolean compressed) {
         this.camera = camera;
         this.offer = offer;
         this.graph = graph;
+        this.controls = controls;
         this.packets = compressed ? new PacketQueue(offer.offer().format().family()) : null;
     }
 
@@ -270,7 +276,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                 throw new CaptureException.Unsupported("pipewire camera mode", "the camera sends " + offer.offer().format()
                         + (compressed ? ", which is not compressed" : ", which a picture session does not decode"));
             }
-            session = new PipeWireCameraSession(camera, offer, graph, compressed);
+            session = new PipeWireCameraSession(camera, offer, graph, controls(graph, node), compressed);
             session.connect(node.id());
             return session;
         } catch (Throwable failure) {
@@ -280,6 +286,19 @@ final class PipeWireCameraSession implements CameraCaptureSession {
                 graph.close();
             }
             throw failure;
+        }
+    }
+
+    /**
+     * Lists the controls of a camera node.
+     *
+     * @return the controls, none when the node cannot list them
+     */
+    private static NativeCameraControls controls(PipeWireGraph graph, PipeWireGraph.Node node) {
+        try {
+            return PipeWireCameraControls.query(PipeWireCameraControls.of(graph, node), node.properties(), graph.version());
+        } catch (CaptureException unreadable) {
+            return NativeCameraControls.none();
         }
     }
 
@@ -580,7 +599,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
 
     @Override
     public CameraControls controls() {
-        return NativeCameraControls.none();
+        return controls;
     }
 
     @Override
@@ -655,6 +674,7 @@ final class PipeWireCameraSession implements CameraCaptureSession {
         if (packets != null) {
             packets.close();
         }
+        controls.close();
         graph.stop();
         if (!stream.equals(MemorySegment.NULL)) {
             PipeWire.streamDestroy(stream);

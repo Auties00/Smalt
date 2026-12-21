@@ -272,6 +272,11 @@ final class PipeWire {
     static final String TYPE_NODE = "PipeWire:Interface:Node";
 
     /**
+     * The {@code PW_TYPE_INTERFACE_Core} interface type, whose global object is the daemon's core.
+     */
+    static final String TYPE_CORE = "PipeWire:Interface:Core";
+
+    /**
      * The layout of {@code struct spa_interface}: its type, its version and the {@code spa_callbacks}
      * of its implementation, a method table and the object passed to its methods. Every proxy, the core
      * and the registry included, starts with one, which the library's inline method wrappers call
@@ -297,10 +302,16 @@ final class PipeWire {
     static final long REGISTRY_ADD_LISTENER = 8, REGISTRY_BIND = 16;
 
     /**
-     * The offsets of the methods of {@code struct pw_node_methods} called: {@code add_listener} and
-     * {@code enum_params}.
+     * The offsets of the methods of {@code struct pw_node_methods} called: {@code add_listener},
+     * {@code enum_params} and {@code set_param}.
      */
-    static final long NODE_ADD_LISTENER = 8, NODE_ENUM_PARAMS = 24;
+    static final long NODE_ADD_LISTENER = 8, NODE_ENUM_PARAMS = 24, NODE_SET_PARAM = 32;
+
+    /**
+     * The {@code PW_PERM_W} permission of a global object, which the daemon requires of a client that calls a method
+     * changing the object, such as {@code set_param} of a node.
+     */
+    static final int PERM_W = 0200;
 
     /**
      * The layout of {@code struct pw_core_events} of version 0, whose {@code done} and {@code error}
@@ -429,6 +440,13 @@ final class PipeWire {
      */
     private static final MethodHandle ENUM_PARAMS = Native.LINKER.downcallHandle(
             FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS));
+
+    /**
+     * The node method {@code int set_param(void *object, uint32_t id, uint32_t flags, const struct spa_pod *param)},
+     * called through its address.
+     */
+    private static final MethodHandle SET_PARAM = Native.LINKER.downcallHandle(
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS));
 
     /**
      * The most items read from a dictionary.
@@ -854,30 +872,51 @@ final class PipeWire {
      * @return the core, or {@link MemorySegment#NULL} when no daemon answers
      */
     static MemorySegment connect(MemorySegment context) {
-        try {
-            return (MemorySegment) graph().contextConnect.invokeExact(context, MemorySegment.NULL, 0L);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
+        return call(() -> (MemorySegment) graph().contextConnect.invokeExact(context, MemorySegment.NULL, 0L));
     }
 
     /**
      * Calls {@code pw_core_disconnect}, which destroys the proxies of the core.
      */
     static void disconnect(MemorySegment core) {
-        try {
-            var ignored = (int) graph().coreDisconnect.invokeExact(core);
-        } catch (Throwable throwable) {
-            throw Native.rethrow(throwable);
-        }
+        call(() -> (int) graph().coreDisconnect.invokeExact(core));
     }
 
     /**
      * Calls {@code pw_proxy_destroy}.
      */
     static void proxyDestroy(MemorySegment proxy) {
-        try {
+        call(() -> {
             graph().proxyDestroy.invokeExact(proxy);
+            return null;
+        });
+    }
+
+    /**
+     * A call of a bound function, which throws only what a downcall can.
+     *
+     * @param <T> the result
+     */
+    @FunctionalInterface
+    private interface Downcall<T> {
+        /**
+         * Makes the call.
+         *
+         * @return the result
+         * @throws Throwable if the call fails, which a downcall reports only with errors and unchecked exceptions
+         */
+        T call() throws Throwable;
+    }
+
+    /**
+     * Makes a call off a stream's path, which may allocate its lambda, rethrowing what it throws as
+     * {@link Native#rethrow} does.
+     *
+     * @return the call's result
+     */
+    private static <T> T call(Downcall<T> downcall) {
+        try {
+            return downcall.call();
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
@@ -980,6 +1019,18 @@ final class PipeWire {
         } catch (Throwable throwable) {
             throw Native.rethrow(throwable);
         }
+    }
+
+    /**
+     * Calls {@code pw_node_set_param}.
+     *
+     * @param id the parameter id, such as {@code SPA_PARAM_Props}
+     * @param param the parameter's pod, in native memory
+     * @return the sequence number, or a negative error
+     */
+    static int setParam(MemorySegment node, int id, MemorySegment param) throws CaptureException.Unsupported {
+        var method = method(node, NODE_SET_PARAM);
+        return call(() -> (int) SET_PARAM.invokeExact(method[0], method[1], id, 0, param));
     }
 
     /**

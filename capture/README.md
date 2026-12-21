@@ -498,7 +498,7 @@ Shared mode mixes with other apps; exclusive mode takes the device, at one of it
 - Wayland screens: the portal picks the monitor and may ask the user; declining throws `CaptureException.AccessDenied`.
 - Wayland screens and windows need `libpipewire-0.3.so.0`; producers that offer only tiled DMA-BUF fail.
 - Wayland: native Wayland windows are not listed; `windows()` needs an X11 display (XWayland windows work). Capture one with `VideoDevices.openPickedWindowCapture(options)`, where the user picks it; its title is unknown.
-- PipeWire cameras offer no controls, and their modes list only the default and the largest size of a size range.
+- PipeWire cameras: one of PipeWire's `v4l2` plugin offers the controls of its V4L2 device, as V4L2 does; one of another plugin, such as `libcamera`, offers only brightness, contrast, hue, saturation, sharpness and gamma, a fractional value in thousandths of the camera's unit, without automatic modes (no exposure, gain or white balance), and `libcamera` reports no values, which read as unknown. Through the camera portal the controls may be read-only: a change then throws `Unsupported`. Modes list only the default and the largest size of a size range.
 - X11 without the Composite extension: covered parts of a window hold whatever the server returns.
 - The pointer is missing when the Wayland portal offers neither an embedded nor a metadata cursor.
 - V4L2: packed Bayer (`pBAA` and the like) and compressed formats other than MJPEG, JPEG, H.264 and HEVC are not supported.
@@ -552,7 +552,7 @@ Which OS API serves each device:
 | HDR screens | DXGI duplication in FP16 scRGB, GDI fallback | ScreenCaptureKit HDR range, `x420` (15+) | ➖ |
 | Screen and window sound | WASAPI loopback; process loopback for windows and to leave this process out | ScreenCaptureKit audio output (13+) | Pulse or PipeWire monitor source; the processes' sink inputs to leave this process out and for X11 windows |
 | App windows | Windows Graphics Capture, `PrintWindow` fallback | ScreenCaptureKit (12.3+) | X11 (Composite when present); Wayland portal + PipeWire for picked windows |
-| Camera controls | `IAMCameraControl`, `IAMVideoProcAmp` | AVFoundation | V4L2 controls |
+| Camera controls | `IAMCameraControl`, `IAMVideoProcAmp` | AVFoundation | V4L2 controls; a PipeWire camera's `PropInfo` and `Props` parameters |
 | Camera position | `_PLD` panel and device container (cfgmgr32) | `position`, `deviceType` | `V4L2_CID_CAMERA_ORIENTATION`; `libcamera` location |
 | Compressed cameras | Source reader native type | Video data output, native format | MMAP buffers or PipeWire buffers as filled |
 | Audio | WASAPI | CoreAudio | ALSA + PulseAudio protocol |

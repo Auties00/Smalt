@@ -3,6 +3,7 @@ package com.github.auties00.smalt.capture.internal.linux;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.convert.RgbLayout;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.MemorySegment;
@@ -11,6 +12,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -305,6 +307,108 @@ class SpaPodTest {
                 SpaPod.readVideoFormat(copy);
             } catch (CaptureException.DeviceFailure expected) {
                 assertTrue(expected.getMessage() != null);
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("camera controls")
+    class Controls {
+        @Test
+        @DisplayName("PropInfo objects of the v4l2 plugin are read: an integer step range, a boolean and a labelled menu")
+        void v4l2PropInfo() throws CaptureException.DeviceFailure {
+            var integer = SpaPod.readPropInfo(PropPods.integer(PropPods.BRIGHTNESS, "Brightness", 0, -64, 64, 1));
+            assertEquals(PropPods.BRIGHTNESS, integer.id());
+            assertEquals("Brightness", integer.name());
+            assertEquals(SpaPod.CHOICE_STEP, integer.type().choice());
+            assertEquals(SpaPod.TYPE_INT, integer.type().type());
+            assertEquals(List.of(0, -64, 64, 1), integer.type().values().stream().map(value -> value[0]).toList());
+            assertEquals(List.of(), integer.labels());
+
+            var bool = SpaPod.readPropInfo(PropPods.bool(PropPods.CUSTOM + V4l2.CID_AUTOGAIN, "Gain, Automatic", true));
+            assertEquals(SpaPod.TYPE_BOOL, bool.type().type());
+            assertEquals(SpaPod.CHOICE_ENUM, bool.type().choice());
+            assertEquals(1, bool.type().fixed()[0]);
+
+            var menu = SpaPod.readPropInfo(PropPods.menu(PropPods.CUSTOM + V4l2.CID_POWER_LINE_FREQUENCY, "Power Line Frequency",
+                    2, Map.of(0, "Disabled", 1, "50 Hz", 2, "60 Hz", 3, "Auto")));
+            assertEquals(SpaPod.CHOICE_NONE, menu.type().choice());
+            assertEquals(2, menu.type().fixed()[0]);
+            assertEquals(List.of(0, 1, 2, 3), menu.labels());
+            assertEquals("Power Line Frequency", menu.name());
+        }
+
+        @Test
+        @DisplayName("PropInfo objects of the libcamera plugin are read with their fractional ranges")
+        void libcameraPropInfo() throws CaptureException.DeviceFailure {
+            var info = SpaPod.readPropInfo(PropPods.floatRange(PropPods.BRIGHTNESS, "Brightness", 0.25f, -1f, 1f));
+            assertEquals(SpaPod.TYPE_FLOAT, info.type().type());
+            assertEquals(SpaPod.CHOICE_RANGE, info.type().choice());
+            assertEquals(List.of(0.25f, -1f, 1f), info.type().values().stream().map(value -> Float.intBitsToFloat(value[0])).toList());
+        }
+
+        @Test
+        @DisplayName("a PropInfo described by a string, and an object of another type, are not controls")
+        void notControls() throws CaptureException.DeviceFailure {
+            assertNull(SpaPod.readPropInfo(PropPods.stringInfo(PropPods.DEVICE, "The V4L2 device", "/dev/video0")));
+            assertNull(SpaPod.readPropInfo(format(8, false).end().bytes()));
+            assertNull(SpaPod.readProps(PropPods.integer(PropPods.BRIGHTNESS, "Brightness", 0, -64, 64, 1)));
+            var device = SpaPod.readPropInfo(PropPods.intInfo(PropPods.DEVICE_FD, "The V4L2 fd", 7));
+            assertEquals(SpaPod.CHOICE_NONE, device.type().choice());
+        }
+
+        @Test
+        @DisplayName("a Props object is read value by value, its strings left out")
+        void props() throws CaptureException.DeviceFailure {
+            var props = SpaPod.readProps(PropPods.props(PropPods.BRIGHTNESS, -3, PropPods.CUSTOM + V4l2.CID_AUTOGAIN, true,
+                    PropPods.CONTRAST, 1.5f));
+            assertEquals(List.of(PropPods.BRIGHTNESS, PropPods.CUSTOM + V4l2.CID_AUTOGAIN, PropPods.CONTRAST),
+                    List.copyOf(props.keySet()));
+            assertEquals(-3, props.get(PropPods.BRIGHTNESS).fixed()[0]);
+            assertEquals(SpaPod.TYPE_BOOL, props.get(PropPods.CUSTOM + V4l2.CID_AUTOGAIN).type());
+            assertEquals(1.5f, Float.intBitsToFloat(props.get(PropPods.CONTRAST).fixed()[0]));
+        }
+
+        @Test
+        @DisplayName("the Props parameter that sets a control is an object of one plain value, as spa/param/props.h declares it")
+        void setProps() {
+            var expected = ByteBuffer.allocate(40).order(ByteOrder.nativeOrder());
+            expected.putInt(32).putInt(15).putInt(0x40002).putInt(2);
+            expected.putInt(0x20001).putInt(0).putInt(4).putInt(4).putInt(-3).putInt(0);
+            assertArrayEquals(expected.array(), SpaPod.props(SpaPod.PROP_BRIGHTNESS, SpaPod.TYPE_INT, -3));
+            assertEquals(List.of(PropPods.BRIGHTNESS, PropPods.CONTRAST, PropPods.SATURATION, PropPods.HUE, PropPods.GAMMA,
+                    PropPods.EXPOSURE, PropPods.GAIN, PropPods.SHARPNESS, PropPods.CUSTOM),
+                    List.of(SpaPod.PROP_BRIGHTNESS, SpaPod.PROP_CONTRAST, SpaPod.PROP_SATURATION, SpaPod.PROP_HUE,
+                            SpaPod.PROP_GAMMA, SpaPod.PROP_EXPOSURE, SpaPod.PROP_GAIN, SpaPod.PROP_SHARPNESS,
+                            SpaPod.PROP_START_CUSTOM), "the values of spa/param/props.h");
+            assertEquals(List.of(PropPods.OBJECT_PROP_INFO, PropPods.OBJECT_PROPS, PropPods.PARAM_PROP_INFO, PropPods.PARAM_PROPS),
+                    List.of(SpaPod.OBJECT_PROP_INFO, SpaPod.OBJECT_PROPS, SpaPod.PARAM_PROP_INFO, SpaPod.PARAM_PROPS));
+        }
+
+        @Test
+        @DisplayName("labels or properties leaving their pod raise DeviceFailure, and random corruption raises nothing else")
+        void malformedPropInfo() {
+            var bytes = PropPods.menu(PropPods.CUSTOM + V4l2.CID_POWER_LINE_FREQUENCY, "Power Line Frequency", 2,
+                    Map.of(0, "Disabled", 1, "50 Hz"));
+            // the object's header (16 bytes), the id (24), the type (24) and the description (8 + 32) come first
+            var structAt = 16 + 24 + 24 + 40 + 8;
+            assertEquals(PropPods.STRUCT, ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).getInt(structAt + 4));
+            var label = bytes.clone();
+            ByteBuffer.wrap(label).order(ByteOrder.nativeOrder()).putInt(structAt + 8, 4096);
+            assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readPropInfo(label));
+            var property = bytes.clone();
+            ByteBuffer.wrap(property).order(ByteOrder.nativeOrder()).putInt(16 + 8, 4096);
+            assertThrows(CaptureException.DeviceFailure.class, () -> SpaPod.readPropInfo(property));
+            var random = new SplittableRandom(7);
+            for (var trial = 0; trial < 20_000; trial++) {
+                var copy = bytes.clone();
+                copy[random.nextInt(copy.length)] = (byte) random.nextInt(256);
+                try {
+                    SpaPod.readPropInfo(copy);
+                    SpaPod.readProps(copy);
+                } catch (CaptureException.DeviceFailure expected) {
+                    assertTrue(expected.getMessage() != null);
+                }
             }
         }
     }

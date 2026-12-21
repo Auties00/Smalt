@@ -66,7 +66,7 @@ catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/Alsa.java	21
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/AlsaStream.java	2
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/DBusConnection.java	1
-catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/PipeWire.java	29
+catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/PipeWire.java	27
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/PipeWireCameraSession.java	4
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/PipeWireGraph.java	5
 catch-throwable	capture/src/main/java/com/github/auties00/smalt/capture/internal/linux/PortalScreenSession.java	5

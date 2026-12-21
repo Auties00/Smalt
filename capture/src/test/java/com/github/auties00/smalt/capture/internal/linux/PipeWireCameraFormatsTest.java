@@ -262,7 +262,7 @@ class PipeWireCameraFormatsTest {
         assertFalse(PipeWireCameras.listed(null, Set.of("/dev/video0")));
         var screenCast = Map.of("media.class", "Video/Source", "node.name", "xdpw_stream");
         assertFalse(PipeWireCameraFormats.isCamera(screenCast), "a screen cast is no camera");
-        var camera = PipeWireCameras.camera(new PipeWireGraph.Node(57, libcamera), List.of(libcamera()));
+        var camera = PipeWireCameras.camera(new PipeWireGraph.Node(57, libcamera, 0700), List.of(libcamera()));
         assertEquals("pipewire:libcamera_input._base_soc_i2c0", camera.id());
         assertEquals(CameraPosition.BACK, camera.position());
         assertEquals(4, camera.modes().size());

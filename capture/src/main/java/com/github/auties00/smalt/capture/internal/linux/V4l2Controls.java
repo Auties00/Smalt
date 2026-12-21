@@ -27,6 +27,9 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * microseconds; pan and tilt are already in arc seconds. The iris is {@code V4L2_CID_IRIS_ABSOLUTE} and the
  * privacy shutter the boolean {@code V4L2_CID_PRIVACY}; V4L2 defines no roll control. Disabled controls are
  * left out, and so are read-only ones without an automatic mode.
+ *
+ * <p>The driver controls are reached through a {@link Driver}: the ioctls of a device node, or the parameters of a
+ * PipeWire node of the {@code v4l2} plugin ({@link PipeWireCameraControls}), which publishes the same controls.
  */
 final class V4l2Controls extends NativeCameraControls {
     /**
@@ -39,13 +42,13 @@ final class V4l2Controls extends NativeCameraControls {
      */
     private static final long[] FREQUENCIES = {0, 50, 60};
 
-    private final V4l2Device device;
+    private final Driver driver;
 
     private final Map<CameraControl, Binding> bindings;
 
-    private V4l2Controls(V4l2Device device, List<Capability> capabilities, Map<CameraControl, Binding> bindings) {
+    private V4l2Controls(Driver driver, List<Capability> capabilities, Map<CameraControl, Binding> bindings) {
         super(capabilities);
-        this.device = device;
+        this.driver = driver;
         this.bindings = bindings;
     }
 
@@ -56,18 +59,26 @@ final class V4l2Controls extends NativeCameraControls {
      * @return the controls; a camera whose driver answers no query offers none
      */
     static V4l2Controls query(V4l2Device device) {
+        return query(new IoctlDriver(device));
+    }
+
+    /**
+     * Queries the controls of a camera through a driver.
+     *
+     * @param driver the driver controls of the camera
+     * @return the controls; a camera whose driver describes no control offers none
+     */
+    static V4l2Controls query(Driver driver) {
         var capabilities = new ArrayList<Capability>();
         var bindings = new EnumMap<CameraControl, Binding>(CameraControl.class);
-        try (var arena = Arena.ofConfined()) {
-            for (var control : CameraControl.values()) {
-                var binding = bind(device, arena, control);
-                if (binding != null) {
-                    bindings.put(control, binding);
-                    capabilities.add(binding.capability());
-                }
+        for (var control : CameraControl.values()) {
+            var binding = bind(driver, control);
+            if (binding != null) {
+                bindings.put(control, binding);
+                capabilities.add(binding.capability());
             }
         }
-        return new V4l2Controls(device, capabilities, bindings);
+        return new V4l2Controls(driver, capabilities, bindings);
     }
 
     /**
@@ -98,25 +109,25 @@ final class V4l2Controls extends NativeCameraControls {
      *
      * @return the binding, or {@code null} when the driver offers neither a value nor an automatic mode
      */
-    private static Binding bind(V4l2Device device, Arena arena, CameraControl control) {
+    private static Binding bind(Driver driver, CameraControl control) {
         return switch (control) {
-            case BRIGHTNESS -> plain(device, arena, control, V4l2.CID_BRIGHTNESS, 0);
-            case CONTRAST -> plain(device, arena, control, V4l2.CID_CONTRAST, 0);
-            case HUE -> plain(device, arena, control, V4l2.CID_HUE, V4l2.CID_HUE_AUTO);
-            case SATURATION -> plain(device, arena, control, V4l2.CID_SATURATION, 0);
-            case SHARPNESS -> plain(device, arena, control, V4l2.CID_SHARPNESS, 0);
-            case GAMMA -> plain(device, arena, control, V4l2.CID_GAMMA, 0);
-            case GAIN -> plain(device, arena, control, V4l2.CID_GAIN, V4l2.CID_AUTOGAIN);
-            case BACKLIGHT_COMPENSATION -> plain(device, arena, control, V4l2.CID_BACKLIGHT_COMPENSATION, 0);
-            case WHITE_BALANCE -> plain(device, arena, control, V4l2.CID_WHITE_BALANCE_TEMPERATURE, V4l2.CID_AUTO_WHITE_BALANCE);
-            case POWER_LINE_FREQUENCY -> powerLine(device, arena);
-            case EXPOSURE -> exposure(device, arena);
-            case FOCUS -> plain(device, arena, control, V4l2.CID_FOCUS_ABSOLUTE, V4l2.CID_FOCUS_AUTO);
-            case ZOOM -> plain(device, arena, control, V4l2.CID_ZOOM_ABSOLUTE, 0);
-            case PAN -> plain(device, arena, control, V4l2.CID_PAN_ABSOLUTE, 0);
-            case TILT -> plain(device, arena, control, V4l2.CID_TILT_ABSOLUTE, 0);
-            case IRIS -> plain(device, arena, control, V4l2.CID_IRIS_ABSOLUTE, 0);
-            case PRIVACY -> plain(device, arena, control, V4l2.CID_PRIVACY, 0, V4l2.CTRL_TYPE_BOOLEAN);
+            case BRIGHTNESS -> plain(driver, control, V4l2.CID_BRIGHTNESS, 0);
+            case CONTRAST -> plain(driver, control, V4l2.CID_CONTRAST, 0);
+            case HUE -> plain(driver, control, V4l2.CID_HUE, V4l2.CID_HUE_AUTO);
+            case SATURATION -> plain(driver, control, V4l2.CID_SATURATION, 0);
+            case SHARPNESS -> plain(driver, control, V4l2.CID_SHARPNESS, 0);
+            case GAMMA -> plain(driver, control, V4l2.CID_GAMMA, 0);
+            case GAIN -> plain(driver, control, V4l2.CID_GAIN, V4l2.CID_AUTOGAIN);
+            case BACKLIGHT_COMPENSATION -> plain(driver, control, V4l2.CID_BACKLIGHT_COMPENSATION, 0);
+            case WHITE_BALANCE -> plain(driver, control, V4l2.CID_WHITE_BALANCE_TEMPERATURE, V4l2.CID_AUTO_WHITE_BALANCE);
+            case POWER_LINE_FREQUENCY -> powerLine(driver);
+            case EXPOSURE -> exposure(driver);
+            case FOCUS -> plain(driver, control, V4l2.CID_FOCUS_ABSOLUTE, V4l2.CID_FOCUS_AUTO);
+            case ZOOM -> plain(driver, control, V4l2.CID_ZOOM_ABSOLUTE, 0);
+            case PAN -> plain(driver, control, V4l2.CID_PAN_ABSOLUTE, 0);
+            case TILT -> plain(driver, control, V4l2.CID_TILT_ABSOLUTE, 0);
+            case IRIS -> plain(driver, control, V4l2.CID_IRIS_ABSOLUTE, 0);
+            case PRIVACY -> plain(driver, control, V4l2.CID_PRIVACY, 0, V4l2.CTRL_TYPE_BOOLEAN);
             case ROLL -> null;
         };
     }
@@ -127,8 +138,8 @@ final class V4l2Controls extends NativeCameraControls {
      * @param valueId the integer control
      * @param autoId the boolean control, or {@code 0} for none
      */
-    private static Binding plain(V4l2Device device, Arena arena, CameraControl control, int valueId, int autoId) {
-        return plain(device, arena, control, valueId, autoId, V4l2.CTRL_TYPE_INTEGER);
+    private static Binding plain(Driver driver, CameraControl control, int valueId, int autoId) {
+        return plain(driver, control, valueId, autoId, V4l2.CTRL_TYPE_INTEGER);
     }
 
     /**
@@ -138,10 +149,9 @@ final class V4l2Controls extends NativeCameraControls {
      * @param autoId the boolean control, or {@code 0} for none
      * @param valueType the {@code V4L2_CTRL_TYPE_*} the value control must have
      */
-    private static Binding plain(V4l2Device device, Arena arena, CameraControl control, int valueId, int autoId,
-                                 int valueType) {
-        var value = describe(device, arena, valueId);
-        var auto = autoId == 0 ? null : describe(device, arena, autoId);
+    private static Binding plain(Driver driver, CameraControl control, int valueId, int autoId, int valueType) {
+        var value = driver.describe(valueId);
+        var auto = autoId == 0 ? null : driver.describe(autoId);
         if (value != null && value.type() != valueType) {
             value = null;
         }
@@ -163,18 +173,18 @@ final class V4l2Controls extends NativeCameraControls {
     /**
      * Binds the power-line frequency menu, whose automatic entry is the automatic mode.
      */
-    private static Binding powerLine(V4l2Device device, Arena arena) {
-        var menu = describe(device, arena, V4l2.CID_POWER_LINE_FREQUENCY);
+    private static Binding powerLine(Driver driver) {
+        var menu = driver.describe(V4l2.CID_POWER_LINE_FREQUENCY);
         if (menu == null || menu.type() != V4l2.CTRL_TYPE_MENU || menu.readOnly()) {
             return null;
         }
         var values = new ArrayList<Long>();
         for (var index = 0; index < FREQUENCIES.length; index++) {
-            if (menuHas(device, arena, menu, index)) {
+            if (driver.menuHas(menu, index)) {
                 values.add(FREQUENCIES[index]);
             }
         }
-        var automatic = menuHas(device, arena, menu, V4l2.PLF_AUTO);
+        var automatic = driver.menuHas(menu, V4l2.PLF_AUTO);
         Optional<CameraControls.Range> range = Optional.empty();
         if (!values.isEmpty()) {
             var factory = menu.defaultValue() >= 0 && menu.defaultValue() < FREQUENCIES.length
@@ -194,16 +204,16 @@ final class V4l2Controls extends NativeCameraControls {
     /**
      * Binds the absolute exposure time and the {@code V4L2_CID_EXPOSURE_AUTO} menu.
      */
-    private static Binding exposure(V4l2Device device, Arena arena) {
-        var value = describe(device, arena, V4l2.CID_EXPOSURE_ABSOLUTE);
-        var mode = describe(device, arena, V4l2.CID_EXPOSURE_AUTO);
+    private static Binding exposure(Driver driver) {
+        var value = driver.describe(V4l2.CID_EXPOSURE_ABSOLUTE);
+        var mode = driver.describe(V4l2.CID_EXPOSURE_AUTO);
         if (value != null && (value.type() != V4l2.CTRL_TYPE_INTEGER || value.readOnly())) {
             value = null;
         }
         var automatic = false;
         if (mode != null && mode.type() == V4l2.CTRL_TYPE_MENU && !mode.readOnly()) {
-            automatic = menuHas(device, arena, mode, V4l2.EXPOSURE_AUTO)
-                    || menuHas(device, arena, mode, V4l2.EXPOSURE_APERTURE_PRIORITY);
+            automatic = driver.menuHas(mode, V4l2.EXPOSURE_AUTO)
+                    || driver.menuHas(mode, V4l2.EXPOSURE_APERTURE_PRIORITY);
         }
         Optional<CameraControls.Range> range = Optional.empty();
         if (value != null) {
@@ -214,49 +224,11 @@ final class V4l2Controls extends NativeCameraControls {
         if (range.isEmpty() && !automatic) {
             return null;
         }
-        var autoEntry = automatic && menuHas(device, arena, mode, V4l2.EXPOSURE_AUTO)
+        var autoEntry = automatic && driver.menuHas(mode, V4l2.EXPOSURE_AUTO)
                 ? V4l2.EXPOSURE_AUTO : V4l2.EXPOSURE_APERTURE_PRIORITY;
         return new Binding(new Capability(CameraControl.EXPOSURE, range, automatic),
                 value == null ? 0 : V4l2.CID_EXPOSURE_ABSOLUTE, automatic ? V4l2.CID_EXPOSURE_AUTO : 0, Kind.EXPOSURE,
                 autoEntry);
-    }
-
-    /**
-     * Queries one driver control.
-     *
-     * @return its description, or {@code null} when the driver lacks it or disabled it
-     */
-    private static Description describe(V4l2Device device, Arena arena, int id) {
-        var query = arena.allocate(V4l2.QUERYCTRL);
-        query.set(JAVA_INT, V4l2.QUERYCTRL_ID, id);
-        if (device.ioctl(V4l2.VIDIOC_QUERYCTRL, query) != 0 || query.get(JAVA_INT, V4l2.QUERYCTRL_ID) != id) {
-            return null;
-        }
-        var flags = query.get(JAVA_INT, V4l2.QUERYCTRL_FLAGS);
-        if ((flags & V4l2.CTRL_FLAG_DISABLED) != 0) {
-            return null;
-        }
-        var minimum = query.get(JAVA_INT, V4l2.QUERYCTRL_MINIMUM);
-        var maximum = query.get(JAVA_INT, V4l2.QUERYCTRL_MAXIMUM);
-        if (maximum < minimum) {
-            return null;
-        }
-        return new Description(id, query.get(JAVA_INT, V4l2.QUERYCTRL_TYPE), minimum, maximum,
-                query.get(JAVA_INT, V4l2.QUERYCTRL_STEP), query.get(JAVA_INT, V4l2.QUERYCTRL_DEFAULT),
-                (flags & V4l2.CTRL_FLAG_READ_ONLY) != 0);
-    }
-
-    /**
-     * Returns whether a menu control offers an entry.
-     */
-    private static boolean menuHas(V4l2Device device, Arena arena, Description menu, int index) {
-        if (menu == null || index < menu.minimum() || index > menu.maximum()) {
-            return false;
-        }
-        var query = arena.allocate(V4l2.QUERYMENU);
-        query.set(JAVA_INT, V4l2.QUERYMENU_ID, menu.id());
-        query.set(JAVA_INT, V4l2.QUERYMENU_INDEX, index);
-        return device.ioctl(V4l2.VIDIOC_QUERYMENU, query) == 0;
     }
 
     private static int clamp(int value, int minimum, int maximum) {
@@ -268,7 +240,7 @@ final class V4l2Controls extends NativeCameraControls {
         var binding = bindings.get(capability.control());
         var automatic = false;
         if (binding.autoId() != 0) {
-            var mode = getControl(binding.autoId());
+            var mode = driver.get(binding.autoId());
             automatic = switch (binding.kind()) {
                 case BOOLEAN_AUTO -> mode != 0;
                 case POWER_LINE -> mode == V4l2.PLF_AUTO;
@@ -278,7 +250,7 @@ final class V4l2Controls extends NativeCameraControls {
         if (binding.valueId() == 0) {
             return new State(OptionalLong.empty(), automatic);
         }
-        var raw = getControl(binding.valueId());
+        var raw = driver.get(binding.valueId());
         return switch (binding.kind()) {
             case BOOLEAN_AUTO -> new State(OptionalLong.of(raw), automatic);
             case EXPOSURE -> new State(OptionalLong.of(raw * EXPOSURE_UNIT_MICROS), automatic);
@@ -294,20 +266,20 @@ final class V4l2Controls extends NativeCameraControls {
         switch (binding.kind()) {
             case BOOLEAN_AUTO -> {
                 if (binding.autoId() != 0) {
-                    setControl(binding.autoId(), 0);
+                    driver.set(binding.autoId(), 0);
                 }
-                setControl(binding.valueId(), (int) value);
+                driver.set(binding.valueId(), (int) value);
             }
             case EXPOSURE -> {
                 if (binding.autoId() != 0) {
-                    setControl(binding.autoId(), V4l2.EXPOSURE_MANUAL);
+                    driver.set(binding.autoId(), V4l2.EXPOSURE_MANUAL);
                 }
-                setControl(binding.valueId(), (int) Math.round(value / (double) EXPOSURE_UNIT_MICROS));
+                driver.set(binding.valueId(), (int) Math.round(value / (double) EXPOSURE_UNIT_MICROS));
             }
             case POWER_LINE -> {
                 for (var index = 0; index < FREQUENCIES.length; index++) {
                     if (FREQUENCIES[index] == value) {
-                        setControl(binding.valueId(), index);
+                        driver.set(binding.valueId(), index);
                         return;
                     }
                 }
@@ -320,62 +292,17 @@ final class V4l2Controls extends NativeCameraControls {
     protected void writeAutomatic(Capability capability, boolean automatic) throws CaptureException {
         var binding = bindings.get(capability.control());
         switch (binding.kind()) {
-            case BOOLEAN_AUTO -> setControl(binding.autoId(), automatic ? 1 : 0);
-            case EXPOSURE -> setControl(binding.autoId(), automatic ? binding.autoEntry() : V4l2.EXPOSURE_MANUAL);
+            case BOOLEAN_AUTO -> driver.set(binding.autoId(), automatic ? 1 : 0);
+            case EXPOSURE -> driver.set(binding.autoId(), automatic ? binding.autoEntry() : V4l2.EXPOSURE_MANUAL);
             case POWER_LINE -> {
                 if (automatic) {
-                    setControl(binding.autoId(), V4l2.PLF_AUTO);
-                } else if (getControl(binding.autoId()) == V4l2.PLF_AUTO) {
+                    driver.set(binding.autoId(), V4l2.PLF_AUTO);
+                } else if (driver.get(binding.autoId()) == V4l2.PLF_AUTO) {
                     var fallback = capability.range().map(CameraControls.Range::defaultValue).orElse(0L);
                     write(capability, fallback);
                 }
             }
         }
-    }
-
-    /**
-     * Reads a driver control.
-     *
-     * @throws CaptureException if the driver refuses
-     */
-    private int getControl(int id) throws CaptureException {
-        try (var arena = Arena.ofConfined()) {
-            var control = arena.allocate(V4l2.CONTROL);
-            control.set(JAVA_INT, V4l2.CONTROL_ID, id);
-            var error = device.ioctl(V4l2.VIDIOC_G_CTRL, control);
-            if (error != 0) {
-                throw failure("VIDIOC_G_CTRL", id, error);
-            }
-            return control.get(JAVA_INT, V4l2.CONTROL_VALUE);
-        }
-    }
-
-    /**
-     * Writes a driver control.
-     *
-     * @throws CaptureException if the driver refuses
-     */
-    private void setControl(int id, int value) throws CaptureException {
-        try (var arena = Arena.ofConfined()) {
-            var control = arena.allocate(V4l2.CONTROL);
-            control.set(JAVA_INT, V4l2.CONTROL_ID, id);
-            control.set(JAVA_INT, V4l2.CONTROL_VALUE, value);
-            var error = device.ioctl(V4l2.VIDIOC_S_CTRL, control);
-            if (error != 0) {
-                throw failure("VIDIOC_S_CTRL", id, error);
-            }
-        }
-    }
-
-    /**
-     * Builds the failure of a control request, for which {@code EACCES} means a control that cannot be
-     * read or written.
-     */
-    private static CaptureException failure(String request, int id, int errno) {
-        var message = request + " failed for control 0x" + Integer.toHexString(id);
-        return errno == Posix.EACCES
-                ? new CaptureException.Unsupported("camera control", message + ": the driver does not allow it")
-                : Posix.failure(request, message, errno);
     }
 
     /**
@@ -411,12 +338,137 @@ final class V4l2Controls extends NativeCameraControls {
     }
 
     /**
-     * The answer of {@code VIDIOC_QUERYCTRL} for one control.
+     * What {@code VIDIOC_QUERYCTRL} answers for one control.
      *
-     * @param id the control
+     * @param id the {@code V4L2_CID_*} control
      * @param type the {@code V4L2_CTRL_TYPE_*}
+     * @param minimum the smallest value, or the first menu entry
+     * @param maximum the largest value, or the last menu entry, at least {@code minimum}
+     * @param step the distance between two values
+     * @param defaultValue the value of the driver's factory setting
      * @param readOnly whether the control is read-only
      */
-    private record Description(int id, int type, int minimum, int maximum, int step, int defaultValue, boolean readOnly) {
+    record Description(int id, int type, int minimum, int maximum, int step, int defaultValue, boolean readOnly) {
+    }
+
+    /**
+     * The driver controls of a camera, in the units and with the menus of the driver.
+     */
+    interface Driver {
+        /**
+         * Describes a driver control.
+         *
+         * @param id the {@code V4L2_CID_*} control
+         * @return its description, or {@code null} when the driver lacks it or disabled it
+         */
+        Description describe(int id);
+
+        /**
+         * Returns whether a menu control offers an entry.
+         *
+         * @param menu the menu control, as {@link #describe} described it
+         * @param index the entry
+         * @return whether the menu has the entry
+         */
+        boolean menuHas(Description menu, int index);
+
+        /**
+         * Reads a driver control.
+         *
+         * @param id the {@code V4L2_CID_*} control
+         * @return the value, or the index of the menu entry
+         * @throws CaptureException if the driver refuses
+         */
+        int get(int id) throws CaptureException;
+
+        /**
+         * Writes a driver control.
+         *
+         * @param id the {@code V4L2_CID_*} control
+         * @param value the value, or the index of the menu entry
+         * @throws CaptureException if the driver refuses
+         */
+        void set(int id, int value) throws CaptureException;
+    }
+
+    /**
+     * The driver controls of an open device node, reached through {@code VIDIOC_QUERYCTRL},
+     * {@code VIDIOC_QUERYMENU}, {@code VIDIOC_G_CTRL} and {@code VIDIOC_S_CTRL}.
+     *
+     * @param device the open camera
+     */
+    private record IoctlDriver(V4l2Device device) implements Driver {
+        @Override
+        public Description describe(int id) {
+            try (var arena = Arena.ofConfined()) {
+                var query = arena.allocate(V4l2.QUERYCTRL);
+                query.set(JAVA_INT, V4l2.QUERYCTRL_ID, id);
+                if (device.ioctl(V4l2.VIDIOC_QUERYCTRL, query) != 0 || query.get(JAVA_INT, V4l2.QUERYCTRL_ID) != id) {
+                    return null;
+                }
+                var flags = query.get(JAVA_INT, V4l2.QUERYCTRL_FLAGS);
+                if ((flags & V4l2.CTRL_FLAG_DISABLED) != 0) {
+                    return null;
+                }
+                var minimum = query.get(JAVA_INT, V4l2.QUERYCTRL_MINIMUM);
+                var maximum = query.get(JAVA_INT, V4l2.QUERYCTRL_MAXIMUM);
+                if (maximum < minimum) {
+                    return null;
+                }
+                return new Description(id, query.get(JAVA_INT, V4l2.QUERYCTRL_TYPE), minimum, maximum,
+                        query.get(JAVA_INT, V4l2.QUERYCTRL_STEP), query.get(JAVA_INT, V4l2.QUERYCTRL_DEFAULT),
+                        (flags & V4l2.CTRL_FLAG_READ_ONLY) != 0);
+            }
+        }
+
+        @Override
+        public boolean menuHas(Description menu, int index) {
+            if (index < menu.minimum() || index > menu.maximum()) {
+                return false;
+            }
+            try (var arena = Arena.ofConfined()) {
+                var query = arena.allocate(V4l2.QUERYMENU);
+                query.set(JAVA_INT, V4l2.QUERYMENU_ID, menu.id());
+                query.set(JAVA_INT, V4l2.QUERYMENU_INDEX, index);
+                return device.ioctl(V4l2.VIDIOC_QUERYMENU, query) == 0;
+            }
+        }
+
+        @Override
+        public int get(int id) throws CaptureException {
+            try (var arena = Arena.ofConfined()) {
+                var control = arena.allocate(V4l2.CONTROL);
+                control.set(JAVA_INT, V4l2.CONTROL_ID, id);
+                var error = device.ioctl(V4l2.VIDIOC_G_CTRL, control);
+                if (error != 0) {
+                    throw failure("VIDIOC_G_CTRL", id, error);
+                }
+                return control.get(JAVA_INT, V4l2.CONTROL_VALUE);
+            }
+        }
+
+        @Override
+        public void set(int id, int value) throws CaptureException {
+            try (var arena = Arena.ofConfined()) {
+                var control = arena.allocate(V4l2.CONTROL);
+                control.set(JAVA_INT, V4l2.CONTROL_ID, id);
+                control.set(JAVA_INT, V4l2.CONTROL_VALUE, value);
+                var error = device.ioctl(V4l2.VIDIOC_S_CTRL, control);
+                if (error != 0) {
+                    throw failure("VIDIOC_S_CTRL", id, error);
+                }
+            }
+        }
+
+        /**
+         * Builds the failure of a control request, for which {@code EACCES} means a control that cannot be
+         * read or written.
+         */
+        private static CaptureException failure(String request, int id, int errno) {
+            var message = request + " failed for control 0x" + Integer.toHexString(id);
+            return errno == Posix.EACCES
+                    ? new CaptureException.Unsupported("camera control", message + ": the driver does not allow it")
+                    : Posix.failure(request, message, errno);
+        }
     }
 }
