@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.exif.ExifData;
 import com.github.auties00.smalt.image.exif.ExifReader;
 import com.github.auties00.smalt.image.exif.ExifValue;
 import com.github.auties00.smalt.image.exif.ExifWriter;
+import com.github.auties00.smalt.internal.codec.XmpLocations;
 import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.edit.EditPlan;
 import com.github.auties00.smalt.internal.io.ByteArrays;
@@ -429,16 +430,87 @@ final class TiffFile<X extends Exception, Y extends Exception> implements ImageF
     }
 
     /**
-     * {@return whether a page after IFD0 has a GPS directory, which an edit that removes the location
-     * drops}
+     * Returns whether a page after IFD0 records a location that an edit that removes the location
+     * drops: a GPS directory, or location properties in its XMP packet or IPTC data.
+     *
+     * @return {@code true} when a page records a location
+     * @throws X if reading the input fails
+     * @throws MediaException.LimitExceeded if an XMP packet of a page exceeds the limits
+     * @throws Y if the thread is interrupted while it waits for the input
      */
-    private boolean pagesHaveLocation() {
+    private boolean pagesHaveLocation() throws X, MediaException.LimitExceeded, Y {
         for (var page : pages) {
-            if (first(page, ExifData.GPS_IFD_POINTER) >= 0) {
-                return true;
+            for (var index = 0; index < page.count(); index++) {
+                var tag = page.tag(index);
+                if (tag == ExifData.GPS_IFD_POINTER) {
+                    return true;
+                }
+                if (tag != XMP && tag != IPTC && tag != PHOTOSHOP) {
+                    continue;
+                }
+                byte[] value;
+                try {
+                    value = page.value(index, limits);
+                } catch (MediaException.Malformed exception) {
+                    continue;
+                }
+                if (withoutLocation(tag, value, limits) != null) {
+                    return true;
+                }
             }
         }
         return false;
+    }
+
+    /**
+     * Returns the value of an XMP, IPTC or Photoshop entry without the location it records: the
+     * location properties of an XMP packet ({@link XmpLocations#isLocation}), the place fields of
+     * IPTC-IIM data, and those of the IPTC resource of Photoshop image resources.
+     *
+     * @param tag the tag of the entry
+     * @param value the value bytes
+     * @param limits the bounds of an XMP packet
+     * @return the new value, empty when nothing else is left, or {@code null} when the value records
+     * no location, does not parse or belongs to another tag
+     * @throws MediaException.LimitExceeded if an XMP packet exceeds the limits
+     */
+    static byte[] withoutLocation(int tag, byte[] value, MediaLimits limits) throws MediaException.LimitExceeded {
+        switch (tag) {
+            case XMP -> {
+                XmpPacket packet;
+                try {
+                    packet = XmpPackets.parse(value, limits);
+                } catch (MediaException.Malformed exception) {
+                    return null;
+                }
+                var located = packet.withoutIf(XmpLocations::isLocation);
+                if (located.equals(packet)) {
+                    return null;
+                }
+                return located.isEmpty() ? new byte[0] : located.toBytes();
+            }
+            case IPTC -> {
+                var iptc = IptcData.parse(value);
+                if (!iptc.hasLocation()) {
+                    return null;
+                }
+                var located = iptc.withoutLocation();
+                return located.isEmpty() ? new byte[0] : located.toBytes();
+            }
+            case PHOTOSHOP -> {
+                var resources = PhotoshopResources.parse(value, 0, value.length);
+                var iptc = PhotoshopResources.iptc(resources);
+                if (iptc == null || !iptc.hasLocation()) {
+                    return null;
+                }
+                var located = iptc.withoutLocation();
+                var kept = PhotoshopResources.withIptc(resources, located.isEmpty() ? null : located);
+                return kept.isEmpty() ? new byte[0] : PhotoshopResources.encode(kept);
+            }
+            default -> {
+                return null;
+            }
+        }
     }
 
     @Override

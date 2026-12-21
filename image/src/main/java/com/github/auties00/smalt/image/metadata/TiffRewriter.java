@@ -337,7 +337,8 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
      * Rebuilds a page after IFD0 without the metadata the edit removes: the XMP and IPTC entries
      * when those kinds are removed, the IPTC resource of its Photoshop image resources when IPTC is
      * removed and the whole entry when other metadata is, its Exif and GPS directories and
-     * descriptive entries when the EXIF block is removed, and its GPS directory when the location is.
+     * descriptive entries when the EXIF block is removed, and, when the location is removed, its GPS
+     * directory and the location properties of its XMP packet and IPTC data.
      *
      * @param page the old directory of the page
      * @return the new directory, at the offset of the old one since it is no larger, or {@code null}
@@ -379,6 +380,16 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
                     }
                     continue;
                 }
+            } else if (!drop && target.removeLocation()
+                    && (tag == TiffFile.XMP || tag == TiffFile.IPTC || tag == TiffFile.PHOTOSHOP)) {
+                var located = withoutLocation(page, index);
+                if (located != null) {
+                    changed = true;
+                    if (located.length > 0) {
+                        table.entries.put(tag, replaced(tag, page.type(index), located));
+                    }
+                    continue;
+                }
             }
             if (drop) {
                 changed = true;
@@ -403,6 +414,43 @@ final class TiffRewriter<X extends Exception, Y extends Exception> {
         }
         pageKept.put(page.offset(), keptIndexes);
         return table;
+    }
+
+    /**
+     * Returns the value of an XMP, IPTC or Photoshop entry of a page without the location it records.
+     *
+     * @param page the directory
+     * @param index the index of the entry
+     * @return the new value, empty when nothing else is left, or {@code null} when the value records no location or
+     * cannot be read
+     */
+    private byte[] withoutLocation(Ifd<X, Y> page, int index) throws X, MediaException.LimitExceeded, Y {
+        byte[] value;
+        try {
+            value = page.value(index, file.limits);
+        } catch (MediaException.Malformed exception) {
+            return null;
+        }
+        return TiffFile.withoutLocation(page.tag(index), value, file.limits);
+    }
+
+    /**
+     * Returns an entry of a later page that stores new value bytes in the type of the old entry, the bytes padded
+     * with zeros to a whole number of values.
+     *
+     * @param tag the tag number of the entry
+     * @param type the type of the old entry
+     * @param bytes the value bytes
+     * @return the entry
+     */
+    private static Entry replaced(int tag, int type, byte[] bytes) {
+        var size = TiffTypes.size(type);
+        if (size == 0) {
+            type = TiffTypes.UNDEFINED;
+            size = 1;
+        }
+        var padded = bytes.length % size == 0 ? bytes : Arrays.copyOf(bytes, bytes.length + size - bytes.length % size);
+        return new Entry(tag, type, padded.length / size, -1, padded, null);
     }
 
     /**

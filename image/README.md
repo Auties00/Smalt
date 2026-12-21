@@ -168,7 +168,7 @@ A still image opened with `Images.openAnimation` reads as one frame.
 - **C2PA:** `ImageMetadata.c2pa()` reads the Content Credentials manifest store (JPEG `APP11` JUMBF segments, PNG `caBX`, WebP `C2PA`, GIF `C2PA_GIF`, HEIF/AVIF C2PA `uuid` box, TIFF tag 52545, JPEG XL `jumb` boxes) and decodes its manifests, claims and CBOR assertions; `ImageMetadataEdit.Builder.c2pa(store)` embeds a store where the C2PA reference implementation puts it, so a store signed for a file and removed from it can be put back with its hard binding intact. `ImageMetadata.jumbf()` returns every JUMBF superbox.
 - **Text and comments:** PNG text chunks; TIFF `ImageDescription` (comments) and the IFD0 ASCII tags `DocumentName`, `Make`, `Model`, `PageName`, `Software`, `DateTime`, `Artist`, `HostComputer` and `Copyright` (text).
 - **PNG IPTC** is the `Raw profile type iptc` `zTXt` chunk that exiftool and ImageMagick use.
-- A TIFF edit that removes XMP, IPTC, the location or the EXIF block removes them from every page, not only IFD0.
+- A TIFF edit that removes XMP, IPTC, the location or the EXIF block removes them from every page, not only IFD0: removing the location drops the GPS directory of every page and the location properties of every page's XMP packet and IPTC data.
 
 ### Per-format details
 
@@ -332,7 +332,7 @@ Open a block for the exact profiles and options of each codec.
 <details>
 <summary><b>Metadata</b></summary>
 
-- TIFF edits write new metadata to the first directory only (removals reach every page), take only the TIFF text keys listed above, and cannot add an EXIF thumbnail; the XMP packet of a later page keeps its location properties.
+- TIFF edits write new metadata to the first directory only (removals reach every page), take only the TIFF text keys listed above, and cannot add an EXIF thumbnail.
 - HEIC and AVIF edits change only the primary item's ICC profile, and refuse files without a primary item.
 - C2PA manifest stores are read and written as stored: their signatures, certificates and hash bindings are not validated, and no manifest is signed. Changing any other metadata of a signed file breaks its hard binding, as it does with every C2PA tool.
 - JPEG XL edits cannot change the ICC profile; with reconstruction data, EXIF and XMP keep their length.

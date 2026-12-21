@@ -52,7 +52,8 @@ import java.util.Objects;
  * GPS and interoperability directories. The directories of the other pages are rebuilt in place
  * when the edit removes metadata they hold: their XMP and IPTC entries when those kinds are
  * removed (the IPTC resource of their Photoshop image resources too, the whole entry when other
- * metadata is removed), their GPS directory when the location is removed, and their Exif and GPS
+ * metadata is removed), their GPS directory and the location properties of their XMP packet and IPTC
+ * data when the location is removed, and their Exif and GPS
  * directories and descriptive entries when the EXIF block is removed; the metadata an edit adds
  * goes to IFD0 only. The strips and tiles, the directories of the other pages and every value an
  * entry still references stay at their offsets, unchanged values included. The entries that lay

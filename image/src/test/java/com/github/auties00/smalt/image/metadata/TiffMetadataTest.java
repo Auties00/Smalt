@@ -820,6 +820,42 @@ class TiffMetadataTest {
 
         @ParameterizedTest(name = "little={0} big={1}")
         @MethodSource("orders")
+        @DisplayName("removes the location from the XMP and IPTC of every page, keeping their other properties")
+        void locationInLaterPages(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
+            var xmp = XmpPacket.empty().with(XmpPacket.XMP, "CreatorTool", "kept")
+                    .with(XmpPacket.EXIF, "GPSLatitude", "45,28.0N").with(XmpPacket.PHOTOSHOP, "City", "Milano")
+                    .toBytes();
+            var placeOnly = XmpPacket.empty().with(XmpPacket.EXIF, "GPSLongitude", "9,11.0E").toBytes();
+            var iim = IptcData.of(List.of(new IptcData.DataSet(2, 90, "Milano".getBytes(StandardCharsets.UTF_8)),
+                    new IptcData.DataSet(2, 5, "Title".getBytes(StandardCharsets.UTF_8)))).toBytes();
+            var resources = PhotoshopResources.encode(List.of(new PhotoshopResources.Resource("8BIM", 0x0404,
+                    new byte[0], IptcData.of(List.of(new IptcData.DataSet(2, 101, "Italia".getBytes(
+                            StandardCharsets.UTF_8)))).toBytes())));
+            var image = TiffStructure.build(little, big, List.of(List.of(),
+                    List.of(Field.of(0x02BC, 1, xmp), Field.of(33723, 7, iim)),
+                    List.of(Field.of(0x02BC, 7, placeOnly), Field.of(34377, 7, resources))));
+            var located = ImageMetadataEditor.stripLocation(image);
+            var text = new String(located, StandardCharsets.ISO_8859_1);
+            for (var place : List.of("Milano", "Italia", "GPSLatitude", "GPSLongitude", "45,28.0N", "9,11.0E")) {
+                assertFalse(text.contains(place), place + " is left in the file");
+            }
+            var parsed = TiffStructure.parse(located);
+            var second = parsed.pages().get(1);
+            var keptXmp = XmpPacket.parse(parsed.value(second.find(0x02BC)));
+            assertEquals(XmpPacket.parse(xmp).get(XmpPacket.XMP, "CreatorTool"), keptXmp.get(XmpPacket.XMP, "CreatorTool"));
+            assertTrue(keptXmp.get(XmpPacket.PHOTOSHOP, "City").isEmpty());
+            assertEquals(1, second.find(0x02BC).type());
+            assertEquals("Title", IptcData.parse(parsed.value(second.find(33723))).string(IptcData.Field.OBJECT_NAME)
+                    .orElseThrow());
+            var third = parsed.pages().get(2);
+            assertNull(third.find(0x02BC), "a packet holding only a location is removed");
+            assertNull(third.find(34377), "resources holding only a location are removed");
+            assertOnlyMetadataChanged(image, located);
+            assertArrayEquals(located, ImageMetadataEditor.stripLocation(located), "a second strip changes nothing");
+        }
+
+        @ParameterizedTest(name = "little={0} big={1}")
+        @MethodSource("orders")
         @DisplayName("writes IPTC as padded LONG values and XMP as BYTE values, as exiftool does")
         void entryTypes(boolean little, boolean big) throws IOException, MediaException, InterruptedException {
             var image = TiffStructure.build(little, big, List.of(List.of()));
