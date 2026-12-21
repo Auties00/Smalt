@@ -82,8 +82,12 @@ class MuxerPacketDataTest {
                     .addTrack(audio(Codec.AAC, 44_100, 2, new byte[]{0x12})));
             assertThrows(IllegalArgumentException.class, () -> new AdtsMuxer(MediaSink.memory())
                     .addTrack(audio(Codec.AAC, 44_100, 2, null)), "no configuration");
+            // channel configuration 0 without the program config element it announces
+            assertThrows(MediaException.Malformed.class, () -> new AdtsMuxer(MediaSink.memory())
+                    .addTrack(audio(Codec.AAC, 44_100, 2, new byte[]{0x12, 0x00})));
+            // 960-sample frames
             var newConfig = new Packet(1, new byte[16], 0, 0, 1024, Set.of(PacketFlag.KEY),
-                    PacketSideData.builder().newCodecConfig(new byte[]{0x12, 0x00}).build());
+                    PacketSideData.builder().newCodecConfig(new byte[]{0x12, 0x14}).build());
             assertThrows(MediaException.Unsupported.class, () -> writeAll(new AdtsMuxer(MediaSink.memory()),
                     audio(Codec.AAC, 44_100, 2, AAC_LC), newConfig));
         }
