@@ -8,6 +8,7 @@ import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.internal.Languages;
 import com.github.auties00.smalt.container.internal.SegmentSource;
 import com.github.auties00.smalt.container.internal.StreamMerge;
+import com.github.auties00.smalt.container.internal.Uris;
 import com.github.auties00.smalt.container.internal.WebVttSegmentReader;
 import com.github.auties00.smalt.container.mp4.Mp4Demuxer;
 import com.github.auties00.smalt.container.mp4.TrackEncryption;
@@ -244,6 +245,14 @@ public final class DashDemuxer implements Demuxer {
         var context = new DashManifest.Context(uri, resolver, options.limits(),
                 follow ? dashOptions.clock().instant() : null, new HashMap<>());
         var manifest = DashManifest.parse(text, context);
+        var offset = Duration.ZERO;
+        if (follow && manifest.dynamic()) {
+            offset = clockOffset(manifest, uri, resolver, options, dashOptions, true);
+            if (!offset.isZero()) {
+                context = context.at(context.now().plus(offset));
+                manifest = DashManifest.parse(text, context);
+            }
+        }
         this.representations = manifest.representations().stream().map(DashManifest.Representation::description)
                 .toList();
         var streams = new ArrayList<StreamMerge.Stream>();
@@ -255,7 +264,7 @@ public final class DashDemuxer implements Demuxer {
                         "following a dynamic manifest that changes, read from "
                         + "a source: open it by its location to reload it");
             }
-            this.live = new LiveState(text, context, manifest, options, dashOptions, inner);
+            this.live = new LiveState(text, context, manifest, options, dashOptions, inner, offset);
             try {
                 live.start(streams, descriptors, streamOffsets);
             } catch (Throwable exception) {
@@ -406,6 +415,44 @@ public final class DashDemuxer implements Demuxer {
         try (var source = new SegmentSource(List.of(SegmentSource.Part.of(uri)), resolver, options.limits())) {
             return text(SourceBytes.readAll(source, options.limits(), false));
         }
+    }
+
+    /**
+     * Returns how far the server's clock is ahead of the options' clock, as the first {@code UTCTiming} element of a
+     * manifest whose scheme the demuxer reads gives it (ISO/IEC 23009-1 clause 5.8.5.7): the time of a
+     * {@code direct} scheme, which the server wrote when it served the manifest, or that the first URL of an
+     * {@code http-xsdate} or {@code http-iso} scheme returns. An element whose URL cannot be read or whose time is
+     * malformed is passed over, and the other schemes are not read.
+     *
+     * @param manifest the manifest
+     * @param uri the location of the manifest, against which a URL resolves
+     * @param resolver opens a URL
+     * @param options the limits of a read
+     * @param dashOptions the clock
+     * @param remote whether the time may be fetched; otherwise only a {@code direct} scheme is read
+     * @return the offset, zero when no element gives one
+     * @throws InterruptedException if the thread is interrupted
+     */
+    private static Duration clockOffset(DashManifest.Manifest manifest, String uri, DataReferenceResolver resolver,
+                                        DemuxerOptions options, DashDemuxerOptions dashOptions, boolean remote)
+            throws InterruptedException {
+        for (var timing : manifest.timings()) {
+            try {
+                var scheme = timing.scheme();
+                if (scheme.equals("urn:mpeg:dash:utc:direct:2014") || scheme.equals("urn:mpeg:dash:utc:direct:2012")) {
+                    return Duration.between(dashOptions.clock().instant(), DashManifest.time(timing.value()));
+                }
+                if (remote && resolver != null && (scheme.startsWith("urn:mpeg:dash:utc:http-xsdate:")
+                        || scheme.startsWith("urn:mpeg:dash:utc:http-iso:"))) {
+                    var location = timing.value().split("\\s+")[0];
+                    var served = DashManifest.time(fetch(Uris.resolve(uri, location), resolver, options).strip());
+                    return Duration.between(dashOptions.clock().instant(), served);
+                }
+            } catch (IOException | MediaException ignored) {
+                // a time server that does not answer leaves the next element, or the options' clock
+            }
+        }
+        return Duration.ZERO;
     }
 
     /**
@@ -806,6 +853,11 @@ public final class DashDemuxer implements Demuxer {
         private boolean expired;
 
         /**
+         * How far the server's clock is ahead of the options' clock.
+         */
+        private Duration offset;
+
+        /**
          * Holds the manifest loaded when the demuxer opened.
          *
          * @param text its text
@@ -814,10 +866,12 @@ public final class DashDemuxer implements Demuxer {
          * @param options the demuxing options
          * @param dashOptions the DASH options
          * @param inner the options of the segment demuxers
+         * @param offset how far the server's clock is ahead of the options' clock
          */
         LiveState(String text, DashManifest.Context context, DashManifest.Manifest manifest, DemuxerOptions options,
-                  DashDemuxerOptions dashOptions, DemuxerOptions inner) {
+                  DashDemuxerOptions dashOptions, DemuxerOptions inner, Duration offset) {
             this.text = text;
+            this.offset = offset;
             this.context = context;
             this.manifest = manifest;
             this.options = options;
@@ -978,6 +1032,12 @@ public final class DashDemuxer implements Demuxer {
             var reloadedContext = new DashManifest.Context(target, options.dataReferences(), options.limits(), now,
                     new HashMap<>());
             manifest = DashManifest.parse(reloaded, reloadedContext);
+            // the time a direct scheme gives follows every version, for the next; a time server is asked once, when
+            // opening
+            var direct = clockOffset(manifest, target, options.dataReferences(), options, dashOptions, false);
+            if (!direct.isZero()) {
+                offset = direct;
+            }
             text = reloaded;
             context = reloadedContext;
             loadedAt = now;
@@ -1006,7 +1066,7 @@ public final class DashDemuxer implements Demuxer {
 
         @Override
         public Instant now() {
-            return dashOptions.clock().instant();
+            return dashOptions.clock().instant().plus(offset);
         }
 
         @Override

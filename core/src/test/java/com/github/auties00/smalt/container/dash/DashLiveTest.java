@@ -114,22 +114,36 @@ class DashLiveTest {
      */
     private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
                                              List<String> fetches, Clock clock) throws Exception {
-        return follow(edit, dashOptions, fetches, clock, new InterruptedFiles(), false);
+        return follow(edit, dashOptions, fetches, clock, new InterruptedFiles(), false, Duration.ZERO);
     }
 
     private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
                                              List<String> fetches, Clock clock, InterruptedFiles interrupts,
                                              boolean interrupted) throws Exception {
+        return follow(edit, dashOptions, fetches, clock, interrupts, interrupted, Duration.ZERO);
+    }
+
+    /**
+     * Follows the livesim2 stream, its server's clock {@code skew} ahead of the demuxer's, which a direct
+     * {@code UTCTiming} element of every version of the manifest then gives.
+     */
+    private static List<List<Packet>> follow(Function<String, String> edit, DashDemuxerOptions.Builder dashOptions,
+                                             List<String> fetches, Clock clock, InterruptedFiles interrupts,
+                                             boolean interrupted, Duration skew) throws Exception {
         var original = new String(bytes(Conformance.vector(PREFIX + "Manifest.mpd")), StandardCharsets.UTF_8);
         assertTrue(original.contains("minimumUpdatePeriod=\"PT2S\""), original);
         var requested = new ArrayList<String>();
         // the server ends the presentation after the last segment hosted, from the reload after seven seconds
-        var ending = Instant.parse("2026-11-25T19:30:07Z");
+        var ending = Instant.parse("2026-11-25T19:30:07Z").minus(skew);
         DataReferenceResolver resolver = reference -> {
             var location = reference.location();
             if (location.endsWith(".mpd")) {
                 fetches.add(location + "@" + clock.instant());
                 var text = edit.apply(original);
+                if (!skew.isZero()) {
+                    text = text.replaceFirst("<UTCTiming [^>]*?(/>|>[^<]*</UTCTiming>)", "<UTCTiming schemeIdUri="
+                            + "\"urn:mpeg:dash:utc:direct:2014\" value=\"" + clock.instant().plus(skew) + "\"/>");
+                }
                 if (!clock.instant().isBefore(ending)) {
                     text = text.replace("type=\"dynamic\"", "type=\"dynamic\" mediaPresentationDuration=\""
                             + "PT498787H30M8S\"");
@@ -208,6 +222,21 @@ class DashLiveTest {
         // the last segment became available at eight seconds, and the manifest was reloaded every two seconds
         assertTrue(!clock.instant().isBefore(Instant.parse("2026-11-25T19:30:08Z")), clock.instant().toString());
         assertTrue(fetches.size() >= 4, fetches.toString());
+    }
+
+    @Test
+    @DisplayName("corrects its clock by the direct UTCTiming of the manifest")
+    void utcTiming() throws Exception {
+        // the demuxer's clock is half a minute behind the server's, which serves the stream as in periods()
+        var skew = Duration.ofSeconds(30);
+        var clock = new Clock(Instant.parse("2026-11-25T19:30:00.500Z").minus(skew));
+        var fetches = new ArrayList<String>();
+        var tracks = follow(Function.identity(), DashDemuxerOptions.builder(), fetches, clock, new InterruptedFiles(),
+                false, skew);
+        assertSame(joined("A48"), tracks.get(0), "A48");
+        assertSame(joined("V300"), tracks.get(1), "V300");
+        assertTrue(!clock.instant().plus(skew).isBefore(Instant.parse("2026-11-25T19:30:08Z")),
+                clock.instant().toString());
     }
 
     @Test

@@ -155,6 +155,12 @@ public final class DashDemuxerOptions {
     /**
      * {@return the wall clock against which a followed dynamic manifest's segments become available;
      * {@link InstantSource#system()} by default}
+     *
+     * <p>A manifest's {@code UTCTiming} element (ISO/IEC 23009-1 clause 5.8.4.11) corrects this clock by how far the
+     * server's clock is ahead of it: the first element of the {@code urn:mpeg:dash:utc:direct} scheme, whose time
+     * every version of the manifest gives again, or of the {@code http-xsdate} or {@code http-iso} scheme, whose
+     * first URL is read once through the resolver of the demuxer options when the demuxer opens. The other schemes,
+     * and an element whose time cannot be read, leave the clock as it is.
      */
     public InstantSource clock() {
         return clock;

@@ -229,6 +229,15 @@ final class DashManifest {
     }
 
     /**
+     * A {@code UTCTiming} element of a manifest (ISO/IEC 23009-1 clause 5.8.4.11).
+     *
+     * @param scheme its {@code schemeIdUri}
+     * @param value its {@code value}
+     */
+    record UtcTiming(String scheme, String value) {
+    }
+
+    /**
      * A manifest.
      *
      * @param periods the periods, in document order
@@ -242,10 +251,11 @@ final class DashManifest {
      * @param availabilityStart its {@code availabilityStartTime}, or {@code null}
      * @param reachedMicros the time on the presentation timeline at which the segments of a dynamic manifest are
      * listed, or -1 when it has no availability start or is static
+     * @param timings its {@code UTCTiming} elements, in document order
      */
     record Manifest(List<Period> periods, long durationMicros, List<EventMessage> events, boolean dynamic,
                     String location, long minimumUpdateMicros, long suggestedDelayMicros, long maxSegmentMicros,
-                    Instant availabilityStart, long reachedMicros) {
+                    Instant availabilityStart, long reachedMicros, List<UtcTiming> timings) {
         /**
          * {@return the representations of every period, in document order}
          */
@@ -530,11 +540,19 @@ final class DashManifest {
         }
         var locations = children(mpd, "Location");
         var location = locations.isEmpty() ? null : Uris.resolve(context.uri(), locations.getFirst().text().strip());
+        var timings = new ArrayList<UtcTiming>();
+        for (var timing : children(mpd, "UTCTiming")) {
+            var scheme = timing.attribute("", "schemeIdUri");
+            var value = timing.attribute("", "value");
+            if (scheme != null && value != null) {
+                timings.add(new UtcTiming(scheme.strip(), value.strip()));
+            }
+        }
         return new Manifest(List.copyOf(periods), presentation, List.copyOf(events), dynamic, location,
                 dynamic ? duration(mpd.attribute("", "minimumUpdatePeriod")) : -1,
                 duration(mpd.attribute("", "suggestedPresentationDelay")),
                 duration(mpd.attribute("", "maxSegmentDuration")), availability,
-                window == null ? -1 : window.nowMicros());
+                window == null ? -1 : window.nowMicros(), List.copyOf(timings));
     }
 
     /**
@@ -1543,7 +1561,7 @@ final class DashManifest {
      * @return the time, UTC when it has no offset, or {@code null} when absent
      * @throws MediaException.Malformed if it is malformed
      */
-    private static Instant time(String text) throws MediaException.Malformed {
+    static Instant time(String text) throws MediaException.Malformed {
         if (text == null) {
             return null;
         }
