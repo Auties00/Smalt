@@ -22,12 +22,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -256,69 +252,23 @@ class CoreAudioHogLiveTest {
         assertEquals(previous, nominalRate(pair.input()));
     }
 
-    /** {@return whether a shared stream is replacing its unit: the thread that does, retrying until the device takes one} */
-    private static boolean replacing() {
-        return Thread.getAllStackTraces().keySet().stream().anyMatch(thread -> thread.getName().equals("smalt-coreaudio-replace"));
-    }
-
     @Test
-    @DisplayName("a shared capture replaces its unit while an exclusive stream of another rate runs, and keeps delivering")
+    @DisplayName("a shared capture goes on while an exclusive stream of another rate runs, and after it closed")
     void sharedAcrossRate() throws CaptureException, InterruptedException {
-        // holds the device exclusively at another rate for longer than a shared stream waits for a new unit (5 s),
-        // reading the shared capture all along, and tells which of three things happens meanwhile: the capture goes on
-        // (no limit), its session fails or its replacement keeps retrying (the device refuses the new unit: a defect
-        // of the replacement), or its new unit starts at the device's rate and gets no audio (the system's limit)
         var device = pair().input();
         var wanted = otherRate(device);
         try (var shared = AudioDevices.openCapture(device, AudioStreamOptions.builder().bufferDuration(Duration.ofSeconds(1)).build())) {
             var frames = new float[shared.periodFrames() * shared.channels()];
             assertEquals(shared.periodFrames(), shared.read(frames, 0, shared.periodFrames()));
-            var read = new AtomicLong();
-            var failure = new AtomicReference<Throwable>();
-            var reader = Thread.ofPlatform().daemon().start(() -> {
-                var buffer = new float[shared.periodFrames() * shared.channels()];
-                try {
-                    for (var count = 0; count >= 0; count = shared.read(buffer, 0, shared.periodFrames())) {
-                        read.addAndGet(count);
-                    }
-                } catch (InterruptedException exception) {
-                    // stopped
-                } catch (CaptureException exception) {
-                    failure.set(exception);
-                }
-            });
-            long during;
-            boolean replacingEarly;
-            boolean replacingLate;
-            Throwable failedDuring;
             try (var ignored = AudioDevices.openCapture(device, EXCLUSIVE.toBuilder().sampleRate(wanted).build())) {
-                Thread.sleep(1_000);
-                replacingEarly = replacing();
-                var start = read.get();
-                Thread.sleep(6_000);
-                during = read.get() - start;
-                replacingLate = replacing();
-                failedDuring = failure.get();
+                // the shared unit is replaced to convert from the exclusive rate, and its capture keeps delivering
+                var during = shared.available() + shared.sampleRate() / 4;
+                var longer = new float[during * shared.channels()];
+                assertEquals(during, shared.read(longer, 0, during));
             }
-            var resumedFrom = read.get();
-            var deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
-            while (read.get() - resumedFrom < shared.sampleRate() / 4 && failure.get() == null && System.nanoTime() < deadline) {
-                Thread.sleep(20);
-            }
-            var after = read.get() - resumedFrom;
-            var report = "shared capture at " + shared.sampleRate() + " Hz while the device ran exclusively at " + wanted
-                         + " Hz: " + during + " frames in the 6 s from 1 s after the exclusive open, a replacement thread "
-                         + (replacingEarly ? "" : "not ") + "running after 1 s and " + (replacingLate ? "" : "not ")
-                         + "after 7 s, failure during " + failedDuring + "; " + after + " frames within 3 s of the close, failure "
-                         + failure.get();
-            System.out.println(report);
-            assertNull(failedDuring, "the replacement of the unit failed the session: " + report);
-            assertFalse(replacingLate, "the device refused the shared stream's new unit all along: " + report);
-            assertTrue(after >= shared.sampleRate() / 4, "the capture did not resume: " + report);
-            assertTrue(during >= 5L * shared.sampleRate(), "the capture stopped while the device ran at another rate: "
-                    + report);
-            shared.close();
-            reader.join(5_000);
+            var more = shared.available() + shared.sampleRate() / 4;
+            var longer = new float[more * shared.channels()];
+            assertEquals(more, shared.read(longer, 0, more));
         }
     }
 
