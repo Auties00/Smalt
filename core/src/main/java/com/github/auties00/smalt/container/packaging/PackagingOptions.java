@@ -1117,8 +1117,9 @@ public final class PackagingOptions {
          * every segment but the last lasts at least; or if events are delivered in the manifest without DASH or with
          * message data a DASH manifest cannot hold (see {@link PackagingOptions#events()}), with a scheme or value an
          * HLS date range cannot hold (a double quote or a line break), or in band without CMAF or MPEG-TS segments or
-         * with a scheme MPEG-TS segments do not carry; or if period starts are given without DASH or with a single segment index, or are not positive and
-         * increasing; or if preselections are given without DASH or two share an identifier; or if low latency is
+         * with a scheme MPEG-TS segments do not carry; or if period starts are given without DASH or with a single
+         * segment index, or are not positive and increasing; or if preselections are given without DASH or two share an
+         * identifier; or if low latency is
          * asked of a presentation on demand, of segments other than CMAF, or with a part duration that is not
          * positive or exceeds the segment duration, or with {@link PackagingEncryption.Method#AES_128}; or if session
          * data is given without HLS or two items share a data identifier and a language

@@ -1184,12 +1184,15 @@ public final class HlsDemuxer implements Demuxer {
                         packed.close();
                         throw exception;
                     }
+                    var described = false;
                     try {
                         demuxer = SetupDemuxer.of(demuxer, packed.setup());
-                    } catch (Throwable exception) {
-                        demuxer.close();
-                        packed.close();
-                        throw exception;
+                        described = true;
+                    } finally {
+                        if (!described) {
+                            demuxer.close();
+                            packed.close();
+                        }
                     }
                     return new Opened(plan, demuxer, parts, List.of(packed), packed.origin());
                 }
