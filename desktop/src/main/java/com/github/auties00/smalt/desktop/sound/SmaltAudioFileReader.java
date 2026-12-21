@@ -16,7 +16,6 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import javax.sound.sampled.spi.AudioFileReader;
-import java.io.BufferedInputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
@@ -60,11 +59,14 @@ import java.util.Set;
  *
  * <p>This class is thread-safe.
  *
- * @implNote This implementation reads a {@link File} (and a {@code file:} {@link URL}) in place,
- * and reads any other {@link InputStream} or {@link URL} to its end into memory once its leading
- * bytes are recognized, because the demuxers need random access. An {@link InputStream} without
- * {@link InputStream#markSupported()} is declined as unsupported, so the other providers still see
- * it unread.
+ * <p>A {@link File} (and a {@code file:} {@link URL}) is read in place, an {@code http:} or {@code https:}
+ * {@link URL} with range requests where the server honors them, and any other {@link InputStream} or
+ * {@link URL} front to back as it is decoded, so a stream that never ends, such as an internet radio, plays. Such a
+ * stream cannot seek back, and its {@link AudioFileFormat} has the {@code "duration"} property only when the
+ * container declares it. Reading the encoded bytes of a stream from {@link #getAudioInputStream(InputStream)} after
+ * a decoding of it has passed them fails with an {@link IOException}. An {@link InputStream} without
+ * {@link InputStream#markSupported()} is declined as unsupported, so the other providers still see it unread; the
+ * returned stream reads the given one, which is not reset afterwards.
  */
 public final class SmaltAudioFileReader extends AudioFileReader {
     /**
@@ -95,8 +97,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
         Objects.requireNonNull(stream, "stream");
         recognize(stream);
         stream.mark(Integer.MAX_VALUE);
-        try {
-            return describe(MediaSource.of(stream.readAllBytes()));
+        try (var source = MediaSource.of(stream, -1)) {
+            return describe(source, false);
         } finally {
             stream.reset();
         }
@@ -109,9 +111,8 @@ public final class SmaltAudioFileReader extends AudioFileReader {
         if (file != null) {
             return getAudioFileFormat(file);
         }
-        try (var stream = new BufferedInputStream(url.openStream())) {
-            recognize(stream);
-            return describe(MediaSource.of(stream.readAllBytes()));
+        try (var source = open(url)) {
+            return describe(source, false);
         }
     }
 
@@ -119,7 +120,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     public AudioFileFormat getAudioFileFormat(File file) throws IOException, UnsupportedAudioFileException {
         Objects.requireNonNull(file, "file");
         try (var source = open(file.toPath())) {
-            return describe(source);
+            return describe(source, true);
         }
     }
 
@@ -134,12 +135,16 @@ public final class SmaltAudioFileReader extends AudioFileReader {
         Objects.requireNonNull(stream, "stream");
         recognize(stream);
         stream.mark(Integer.MAX_VALUE);
+        AudioInputStream audio;
         try {
-            return stream(MediaSource.of(stream.readAllBytes()));
+            audio = stream(MediaSource.of(stream, -1));
         } catch (UnsupportedAudioFileException exception) {
             stream.reset();
             throw exception;
         }
+        // the stream is never reset again: a new mark that keeps no bytes lets it drop what it buffered
+        stream.mark(0);
+        return audio;
     }
 
     @Override
@@ -149,10 +154,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
         if (file != null) {
             return getAudioInputStream(file);
         }
-        try (var stream = new BufferedInputStream(url.openStream())) {
-            recognize(stream);
-            return stream(MediaSource.of(stream.readAllBytes()));
-        }
+        return stream(open(url));
     }
 
     @Override
@@ -173,16 +175,41 @@ public final class SmaltAudioFileReader extends AudioFileReader {
     }
 
     /**
+     * Opens a URL other than a {@code file:} one as a source: an HTTP or HTTPS resource with range requests where
+     * the server honors them, any other read front to back.
+     *
+     * @param url the URL
+     * @return the source, which the caller closes
+     * @throws IOException if the first request fails
+     */
+    private static MediaSource open(URL url) throws IOException {
+        var protocol = url.getProtocol();
+        if (("http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol)) && !url.getHost().isEmpty()) {
+            try {
+                return MediaSource.of(url.toURI());
+            } catch (URISyntaxException exception) {
+                // not a URI the HTTP source takes: read it as the URL's own handler streams it
+            } catch (InterruptedException exception) {
+                throw Interruptions.restore(exception);
+            }
+        }
+        return MediaSource.of(url::openStream, -1);
+    }
+
+    /**
      * Describes a file.
      *
      * @param source the file; not closed
+     * @param scan whether to read the whole file for a duration the container does not declare, which a source read
+     * front to back must not do: it may never end
      * @return the file format
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is not one this reader handles
      */
-    private static AudioFileFormat describe(MediaSource source) throws IOException, UnsupportedAudioFileException {
+    private static AudioFileFormat describe(MediaSource source, boolean scan) throws IOException,
+            UnsupportedAudioFileException {
         try (var reader = openReader(source)) {
-            return fileFormat(source, reader);
+            return fileFormat(source, reader, scan);
         }
     }
 
@@ -198,7 +225,7 @@ public final class SmaltAudioFileReader extends AudioFileReader {
         AudioReader reader = null;
         try {
             reader = openReader(source);
-            var fileFormat = fileFormat(source, reader);
+            var fileFormat = fileFormat(source, reader, false);
             var format = fileFormat.getFormat();
             if (reader.track().codec().isPcm()) {
                 var frames = DecodingInputStream.frameLength(reader);
@@ -262,13 +289,14 @@ public final class SmaltAudioFileReader extends AudioFileReader {
      *
      * @param source the file
      * @param reader the open reader, positioned at the start
+     * @param scan whether to read the whole file for a duration the container does not declare
      * @return the file format, whose audio format is the codec's encoding at the decoded rate and
      * channel count, or the PCM format of a PCM track
      * @throws IOException if reading fails
      * @throws UnsupportedAudioFileException if the file is corrupt where the reader reads it to find the duration
      */
-    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader) throws IOException,
-            UnsupportedAudioFileException {
+    private static AudioFileFormat fileFormat(MediaSource source, AudioReader reader, boolean scan)
+            throws IOException, UnsupportedAudioFileException {
         try {
             var codec = reader.track().codec();
             var rate = reader.sampleRate();
@@ -291,7 +319,9 @@ public final class SmaltAudioFileReader extends AudioFileReader {
             }
             var type = reader.format() == ContainerFormat.AIFF ? JdkSampledFiles.aiffType(source)
                     : SmaltAudioFormats.fileTypeOf(reader.format(), codec).orElseThrow();
-            var duration = reader.durationMicros();
+            var track = reader.track();
+            var duration = scan ? reader.durationMicros()
+                    : track.duration() >= 0 ? track.timeBase().toMicros(track.duration()) : -1;
             var properties = duration > 0 ? Map.<String, Object>of("duration", duration) : Map.<String, Object>of();
             return new AudioFileFormat(type, format, AudioSystem.NOT_SPECIFIED, properties);
         } catch (MediaException exception) {

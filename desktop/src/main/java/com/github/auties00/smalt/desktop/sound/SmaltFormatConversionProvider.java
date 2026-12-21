@@ -12,6 +12,7 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.spi.FormatConversionProvider;
+import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -56,8 +57,7 @@ import java.util.Optional;
  * <p>This class is thread-safe.
  *
  * @implNote This implementation decodes a stream created by {@link SmaltAudioFileReader} straight
- * from the file it reads; any other stream with a Smalt encoding is read to its end into memory
- * first, because the demuxers need random access.
+ * from the source it reads, and any other stream with a Smalt encoding front to back as it decodes it.
  */
 public final class SmaltFormatConversionProvider extends FormatConversionProvider {
     /**
@@ -221,9 +221,16 @@ public final class SmaltFormatConversionProvider extends FormatConversionProvide
                     target, sourceStream), target, AudioSystem.NOT_SPECIFIED);
         }
         // the source is read by the first read of the returned stream, which can report a failure to read it
-        return new AudioInputStream(new DecodingInputStream(
-                () -> AudioReader.open(MediaSource.of(sourceStream.readAllBytes()), options), target, sourceStream),
-                target, AudioSystem.NOT_SPECIFIED);
+        var source = MediaSource.of(sourceStream, -1);
+        Closeable owner = () -> {
+            try {
+                source.close();
+            } finally {
+                sourceStream.close();
+            }
+        };
+        return new AudioInputStream(new DecodingInputStream(() -> AudioReader.open(source, options), target, owner)
+                .exactly(source, options), target, AudioSystem.NOT_SPECIFIED);
     }
 
     /**

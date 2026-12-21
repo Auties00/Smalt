@@ -340,7 +340,8 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 <summary><b>Java Sound limits</b></summary>
 
 - An `InputStream` without `markSupported()` is declined.
-- A non-file `InputStream` or URL is read fully into memory.
+- An `InputStream`, or a URL other than a file or an HTTP resource whose server honors ranges, is read front to back
+  as it decodes: it cannot seek back, and its file format has a duration only when the container declares one.
 - A stream with an ID3v2 tag larger than 64 MiB is declined.
 - Encoded streams, and decoded streams other than PCM and FLAC at their own rate, have length `NOT_SPECIFIED`; the
   JDK's WAVE and AIFF writers refuse those on an `OutputStream` (a `File` works).
