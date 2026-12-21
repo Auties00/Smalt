@@ -5,7 +5,9 @@ import com.github.auties00.smalt.image.AuxiliaryImage;
 import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.gainmap.GainMapComputeOptions;
 import com.github.auties00.smalt.image.ops.Region;
+import com.github.auties00.smalt.image.metadata.ImageMetadata;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.metadata.XmpProperty;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import org.junit.jupiter.api.DisplayName;
@@ -59,6 +61,12 @@ class JpegTransformSecondaryTest {
     private static final Pattern ITEM_LENGTH = Pattern.compile("(Item:Length=\")(\\d+)(\")");
 
     private static final String PIXEL = "jpeg-commons-pixel9-ultrahdr-heysong-1.jpg";
+
+    private static final String CONTAINER = "http://ns.google.com/photos/1.0/container/";
+
+    private static final String HDR_GAIN_MAP = "http://ns.adobe.com/hdr-gain-map/1.0/";
+
+    private static final String CAMERA = "http://ns.google.com/photos/1.0/camera/";
 
     private static final String APPLE_NEW = "libavif-apple_gainmap_new.jpg";
 
@@ -484,6 +492,8 @@ class JpegTransformSecondaryTest {
     class LeftOut {
         static void assertPrimaryOnly(byte[] output) throws IOException, MediaException, InterruptedException {
             assertFalse(hasIndex(output), "no index");
+            assertTrue(ImageMetadata.read(output).xmp().map(xmp -> xmp.properties().stream()
+                    .noneMatch(LeftOut::describesSecondaries)).orElse(true), "no XMP describes the images left out");
             assertFalse(new String(output, StandardCharsets.ISO_8859_1).contains("MPF\0"), "no index segment");
             assertTrue(JpegDecoder.auxiliaryImages(MediaSource.of(output)).isEmpty());
             assertTrue(JpegDecoder.decodeGainMap(MediaSource.of(output)).isEmpty());
@@ -526,6 +536,35 @@ class JpegTransformSecondaryTest {
         void wipe() throws IOException, MediaException, InterruptedException {
             assertPrimaryOnly(JpegTransforms.wipe(MediaSource.of(JpegGainMapTest.vector(PIXEL)), new Region(0, 0, 512,
                     512)));
+        }
+
+        @ParameterizedTest(name = "index {0}")
+        @ValueSource(booleans = {true, false})
+        @DisplayName("with the XMP that describes them, keeping the other XMP properties")
+        void staleXmp(boolean index) throws IOException, MediaException, InterruptedException {
+            var pixel = JpegGainMapTest.vector(PIXEL);
+            var video = new byte[4099];
+            System.arraycopy(new byte[]{0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'}, 0, video, 0, 12);
+            var motion = withXmp(motionPhoto(index ? pixel : withoutIndex(pixel), video, video.length),
+                    // the file declares the GCamera prefix
+                    text -> text.replace("GCamera:GFileMetadata=\"\"", "GCamera:GFileMetadata=\"\""
+                            + " GCamera:MotionPhoto=\"1\" GCamera:MotionPhotoVersion=\"1\""
+                            + " GCamera:MicroVideoOffset=\"" + video.length + "\""));
+            var before = ImageMetadata.read(motion).xmp().orElseThrow();
+            assertTrue(before.properties().stream().anyMatch(LeftOut::describesSecondaries), "the source describes them");
+            var output = JpegTransforms.wipe(MediaSource.of(motion), new Region(0, 0, 512, 512));
+            assertPrimaryOnly(output);
+            assertEquals(before.withoutIf(LeftOut::describesSecondaries), ImageMetadata.read(output).xmp().orElseThrow());
+            // a transform that carries the images keeps their description
+            var rotated = ImageMetadata.read(JpegTransforms.rotate(MediaSource.of(motion), 90)).xmp().orElseThrow();
+            assertTrue(rotated.properties().stream().anyMatch(LeftOut::describesSecondaries));
+        }
+
+        /** {@return whether a property of the primary image's XMP describes the images or the data after it} */
+        static boolean describesSecondaries(XmpProperty property) {
+            return property.namespace().equals(CONTAINER) || property.namespace().equals(HDR_GAIN_MAP)
+                    || property.namespace().equals(CAMERA) && (property.name().startsWith("MotionPhoto")
+                    || property.name().startsWith("MicroVideo"));
         }
 
         @ParameterizedTest(name = "{0}")

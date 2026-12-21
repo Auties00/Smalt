@@ -277,7 +277,7 @@ Open a block for the exact profiles and options of each codec.
 - The encoder uses the accurate integer DCT only.
 - Lossless transforms refuse lossless files.
 - Transforms trim partial edge MCUs by default; `JpegTransformOptions` `perfect(true)` refuses such images instead.
-- Wipe and drop transforms leave the gain map and the other secondary images out, with their index; so does a crop whose area does not fall on whole pixels and on the MCU grid of a secondary image, or that extends the image or comes with an imperfect rotation or flip.
+- Wipe and drop transforms leave the gain map, the other secondary images and a motion photo's video out, with their index and the XMP properties that describe them (the container directory, `hdrgm` and the motion photo properties); so does a crop whose area does not fall on whole pixels and on the MCU grid of a secondary image, or that extends the image or comes with an imperfect rotation or flip.
 - 12-bit Huffman transform output always gets optimized tables.
 
 </details>

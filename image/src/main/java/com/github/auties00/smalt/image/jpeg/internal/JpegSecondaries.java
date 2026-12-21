@@ -2,10 +2,14 @@ package com.github.auties00.smalt.image.jpeg.internal;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.gainmap.GainMapMetadata;
 import com.github.auties00.smalt.image.jpeg.JpegMarkerCopy;
 import com.github.auties00.smalt.image.jpeg.JpegTransformOptions;
+import com.github.auties00.smalt.internal.codec.XmpPackets;
 import com.github.auties00.smalt.internal.io.ByteArrays;
 import com.github.auties00.smalt.internal.limits.LimitChecks;
+import com.github.auties00.smalt.metadata.XmpPacket;
+import com.github.auties00.smalt.metadata.XmpProperty;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -44,6 +48,11 @@ final class JpegSecondaries {
      * The RDF namespace, whose {@code li} elements are the items of the container directory.
      */
     private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+    /**
+     * The namespace of the Google camera properties, which hold the motion photo ones.
+     */
+    private static final String CAMERA = "http://ns.google.com/photos/1.0/camera/";
 
     /**
      * The largest data length of a marker segment.
@@ -223,6 +232,72 @@ final class JpegSecondaries {
         result.append(text, at, text.length());
         var bytes = result.toString().getBytes(StandardCharsets.ISO_8859_1);
         return bytes.length > MAX_SEGMENT_DATA ? segment : new MarkerSegment(segment.marker(), bytes);
+    }
+
+    /**
+     * Returns whether a file holds images after its primary image, or data after it that its XMP describes: the
+     * images its Multi-Picture Format index or its XMP container directory lists, or a container directory or the
+     * motion photo properties of the Google camera namespace.
+     *
+     * @param data the file
+     * @param limits the bounds of the XMP packet
+     * @return {@code true} when the file holds such images or data
+     * @throws MediaException.Malformed if the file does not start with an SOI marker
+     * @throws MediaException.LimitExceeded if the XMP packet exceeds the limits
+     */
+    static boolean holdsSecondaries(byte[] data, MediaLimits limits) throws MediaException.Malformed,
+            MediaException.LimitExceeded {
+        var xmp = JpegContainer.xmp(data, JpegContainer.headers(data, 0, data.length), limits);
+        if (JpegContainer.images(data, xmp).size() > 1) {
+            return true;
+        }
+        return xmp != null && xmp.properties().stream().anyMatch(property -> describesSecondaries(property)
+                && !property.namespace().equals(GainMapMetadata.XMP_NAMESPACE));
+    }
+
+    /**
+     * Removes from the primary image's XMP segment the properties that describe the images and the data after it,
+     * for an output that leaves them out: the container directory, the {@code hdrgm} properties of an Ultra HDR
+     * file and the motion photo properties of the Google camera namespace.
+     *
+     * @param segment the primary image's main XMP segment
+     * @param limits the bounds of the packet
+     * @return the segment without those properties; the segment itself when it holds none, does not parse, exceeds
+     * the limits, or would not fit a marker segment once serialized again
+     */
+    static MarkerSegment withoutDescription(MarkerSegment segment, MediaLimits limits) {
+        var header = JpegXmp.XMP_ID.length;
+        var data = segment.data();
+        XmpPacket packet;
+        try {
+            packet = XmpPackets.parse(Arrays.copyOfRange(data, header, data.length), limits);
+        } catch (MediaException.Malformed | MediaException.LimitExceeded exception) {
+            return segment;
+        }
+        var described = packet.withoutIf(JpegSecondaries::describesSecondaries);
+        if (described.equals(packet)) {
+            return segment;
+        }
+        var xml = described.toBytes();
+        if (header + xml.length > MAX_SEGMENT_DATA) {
+            return segment;
+        }
+        var bytes = Arrays.copyOf(data, header + xml.length);
+        System.arraycopy(xml, 0, bytes, header, xml.length);
+        return new MarkerSegment(segment.marker(), bytes);
+    }
+
+    /**
+     * {@return whether a top-level property of the primary image's XMP describes the images or the data after it}
+     *
+     * @param property the property
+     */
+    private static boolean describesSecondaries(XmpProperty property) {
+        return switch (property.namespace()) {
+            case JpegContainer.CONTAINER, JpegContainer.ITEM, GainMapMetadata.XMP_NAMESPACE -> true;
+            case CAMERA -> property.name().startsWith("MotionPhoto") || property.name().startsWith("MicroVideo");
+            default -> false;
+        };
     }
 
     /**

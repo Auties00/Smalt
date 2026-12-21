@@ -107,7 +107,8 @@ public final class JpegTranscoder {
         var frame = coefficients.frame();
         var secondaries = JpegSecondaries.transform(data, options,
                 image -> secondary(image, secondaryOptions, plan, frame.width, frame.height));
-        var primary = write(data, reader, coefficients, options, plan, secondaries, false);
+        var leftOut = secondaries == null && JpegSecondaries.holdsSecondaries(data, options.limits());
+        var primary = write(data, reader, coefficients, options, plan, secondaries, false, leftOut);
         return secondaries == null ? primary : secondaries.assemble(primary);
     }
 
@@ -123,7 +124,8 @@ public final class JpegTranscoder {
             InterruptedException {
         var reader = new JpegReader(data, 0, data.length, options.limits());
         var coefficients = reader.decodeCoefficients();
-        return write(data, reader, coefficients, options, plan(reader, coefficients, options), null, keepIndex);
+        return write(data, reader, coefficients, options, plan(reader, coefficients, options), null, keepIndex,
+                false);
     }
 
     /**
@@ -173,7 +175,7 @@ public final class JpegTranscoder {
                 || plan.outputWidth() != region.width() || plan.outputHeight() != region.height()) {
             return null;
         }
-        return write(data, reader, coefficients, cropped, plan, null, true);
+        return write(data, reader, coefficients, cropped, plan, null, true, false);
     }
 
     /**
@@ -251,11 +253,13 @@ public final class JpegTranscoder {
      * {@code null} for none
      * @param keepIndex whether a copied {@code APP2 MPF} segment is kept as it is when {@code secondaries} is
      * {@code null}; otherwise it is dropped, as the images it locates are not written
+     * @param leftOut whether the source holds images or data after the primary image that the output leaves out,
+     * whose description a copied XMP segment then loses
      * @return the transformed primary image
      */
     private static byte[] write(byte[] data, JpegReader reader, JpegCoefficients coefficients,
                                 JpegTransformOptions options, LosslessTransform plan, JpegSecondaries secondaries,
-                                boolean keepIndex) throws MediaException, InterruptedException {
+                                boolean keepIndex, boolean leftOut) throws MediaException, InterruptedException {
         var frame = coefficients.frame();
         var colorSpace = reader.colorSpace();
         var frameComponents = frame.components;
@@ -383,10 +387,11 @@ public final class JpegTranscoder {
                 // JpegSecondaries locates again in the output, and dropped when they are not written
                 copied = copied && (secondaries != null ? !indexKept : keepIndex);
                 indexKept |= copied;
-            } else if (copied && secondaries != null && !xmpSeen && marker == 0xE1
+            } else if (copied && (secondaries != null || leftOut) && !xmpSeen && marker == 0xE1
                     && segment.startsWith("http://ns.adobe.com/xap/1.0/\0")) {
                 xmpSeen = true;
-                segment = secondaries.xmp(segment);
+                segment = secondaries != null ? secondaries.xmp(segment)
+                        : JpegSecondaries.withoutDescription(segment, options.limits());
             }
             if (copied) {
                 markers.add(segment);

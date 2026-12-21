@@ -61,7 +61,9 @@ import java.util.Objects;
  * marker segments do not include that index, or when an image the index lists is missing or cannot be
  * transformed; under
  * {@link JpegTransformOptions#perfect()} a secondary image the transform is not perfect for fails the
- * transformation instead.
+ * transformation instead. When they are left out, together with the data after them, a copied XMP packet of the
+ * primary image loses the properties that describe them: the container directory, the {@code hdrgm} properties
+ * and the motion photo properties ({@code GCamera:MotionPhoto*} and {@code GCamera:MicroVideo*}).
  *
  * <p>Under {@link JpegTransformOptions#jpegtran()} the output is byte-identical to libjpeg-turbo's
  * {@code jpegtran} given the same transformation, image by image: the primary image is its output with the
