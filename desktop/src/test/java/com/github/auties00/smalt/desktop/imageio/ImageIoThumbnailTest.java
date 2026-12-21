@@ -148,6 +148,33 @@ class ImageIoThumbnailTest {
         }
     }
 
+    @Test
+    @DisplayName("reading the metadata and thumbnails leaves a later subsampled read reduced, as without them")
+    void metadataBeforeReducedRead() throws Exception {
+        var thumbnail = jpeg(pattern(16, 12));
+        var exif = withDataAt(false, List.of(new Entry(0x0112, 3, new long[]{1})),
+                withResolution(List.of(new Entry(0x0103, 3, new long[]{6}), new Entry(0x0201, 4, new long[]{DATA}),
+                        new Entry(0x0202, 4, new long[]{thumbnail.length}))), thumbnail);
+        var file = Images.encode(BufferedImages.toPicture(pattern(256, 192)), ImageFormat.JPEG,
+                ImageEncoderOptions.builder().exif(exif).build());
+        var param = new javax.imageio.ImageReadParam();
+        param.setSourceSubsampling(8, 8, 0, 0);
+        var fresh = ImageIoBandsTest.with(file, reader -> reader.read(0, param));
+        var after = ImageIoBandsTest.with(file, reader -> {
+            assertTrue(((SmaltImageMetadata) reader.getImageMetadata(0)).exif().isPresent());
+            assertEquals(1, reader.getNumThumbnails(0));
+            assertEquals(256, reader.getWidth(0));
+            return reader.read(0, param);
+        });
+        assertEquals(fresh.getWidth(), after.getWidth());
+        assertEquals(fresh.getHeight(), after.getHeight());
+        for (var y = 0; y < fresh.getHeight(); y++) {
+            for (var x = 0; x < fresh.getWidth(); x++) {
+                assertEquals(fresh.getRGB(x, y), after.getRGB(x, y), x + "," + y);
+            }
+        }
+    }
+
     @ParameterizedTest(name = "big-endian {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("the JPEG thumbnail of an EXIF block is the image's thumbnail")

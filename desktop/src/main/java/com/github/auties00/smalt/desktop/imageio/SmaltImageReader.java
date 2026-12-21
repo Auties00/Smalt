@@ -116,6 +116,13 @@ public final class SmaltImageReader extends ImageReader {
             ImageFormat.TIFF, ImageFormat.AVIF, ImageFormat.HEIC, ImageFormat.ICO, ImageFormat.BMP);
 
     /**
+     * The formats whose smallest reduced decode carries the metadata of the full image (its EXIF block, ICC
+     * profile, XMP packet, orientation and size), so that the metadata and thumbnails are read from it.
+     */
+    private static final EnumSet<ImageFormat> DESCRIBED_REDUCED = EnumSet.of(ImageFormat.JPEG, ImageFormat.JXL,
+            ImageFormat.AVIF, ImageFormat.HEIC);
+
+    /**
      * The source over the input, created on first use.
      */
     private MediaSource source;
@@ -129,6 +136,12 @@ public final class SmaltImageReader extends ImageReader {
      * The full-size decode of a still image, kept for later reads of the same input.
      */
     private DecodedImage still;
+
+    /**
+     * The smallest reduced decode of a still image of {@link #DESCRIBED_REDUCED}, which its metadata and
+     * thumbnails are read from until a full decode is made, or {@code null}.
+     */
+    private DecodedImage described;
 
     /**
      * The open animation, or {@code null}.
@@ -309,8 +322,10 @@ public final class SmaltImageReader extends ImageReader {
     /**
      * {@inheritDoc}
      *
-     * <p>For a still image this decodes the image at full size, as the EXIF block and ICC profile
-     * come from the decoder; for a frame of an animation it decodes the animation up to that frame.
+     * <p>For a still image this decodes the image, as the EXIF block and ICC profile come from the decoder: a JPEG,
+     * JPEG XL, AVIF or HEIC image at the smallest size it decodes to (its reduced-size decode), any other at full
+     * size, which the next {@link #read(int, ImageReadParam)} reuses; for a frame of an animation it decodes the
+     * animation up to that frame.
      * @throws IOException if reading the source fails
      */
     @Override
@@ -326,9 +341,10 @@ public final class SmaltImageReader extends ImageReader {
                 return new SmaltImageMetadata(summary.format(), summary.width(), summary.height(), summary.hasAlpha(),
                         false, summary.orientation(), frame, Optional.empty(), Optional.empty(), Optional.empty());
             }
-            var decoded = paged() ? page(imageIndex) : still();
+            var decoded = paged() ? page(imageIndex) : described();
+            var whole = decoded == still || paged();
             return new SmaltImageMetadata(summary.format(), decoded.sourceWidth(), decoded.sourceHeight(),
-                    decoded.picture().hasAlpha(), isGray(decoded.picture()),
+                    whole ? decoded.picture().hasAlpha() : summary.hasAlpha(), isGray(decoded.picture()),
                     decoded.orientation(), null, decoded.exif(), decoded.iccProfile(), decoded.xmp(),
                     decoded.density());
         } catch (MediaException exception) {
@@ -578,8 +594,8 @@ public final class SmaltImageReader extends ImageReader {
     /**
      * {@inheritDoc}
      *
-     * <p>Listing the thumbnails of a still image or page decodes it, as the EXIF block comes from the
-     * decoder; a frame of an animation has none.
+     * <p>Listing the thumbnails of a still image or page decodes it as {@link #getImageMetadata(int)} does, as the
+     * EXIF block comes from the decoder; a frame of an animation has none.
      * @throws IOException if reading the source fails
      */
     @Override
@@ -736,6 +752,32 @@ public final class SmaltImageReader extends ImageReader {
                 still = decoded;
             }
             return decoded.picture();
+        } catch (InterruptedException exception) {
+            throw Interruptions.restore(exception);
+        }
+    }
+
+    /**
+     * Returns the decode of the still image that its metadata and thumbnails are read from: the full-size decode
+     * once one is made, and otherwise, for the formats of {@link #DESCRIBED_REDUCED}, their smallest reduced decode,
+     * kept apart so that a later subsampled read still decodes at a reduced size.
+     *
+     * @return the decoded image, whose picture may be reduced
+     * @throws IOException if the input cannot be read
+     */
+    private DecodedImage described() throws IOException {
+        if (still != null || !DESCRIBED_REDUCED.contains(info().format())) {
+            return still();
+        }
+        try {
+            if (described == null) {
+                try {
+                    described = Images.decode(source(), DEEP.toBuilder().minSize(1, 1).build());
+                } catch (MediaException exception) {
+                    throw failure(exception);
+                }
+            }
+            return described;
         } catch (InterruptedException exception) {
             throw Interruptions.restore(exception);
         }
@@ -933,7 +975,7 @@ public final class SmaltImageReader extends ImageReader {
                         }
                     }
                 }
-                var decoded = paged ? page(imageIndex) : still();
+                var decoded = paged ? page(imageIndex) : described();
                 var exif = decoded.exif().orElse(null);
                 var embedded = exif == null ? null : ExifThumbnails.find(exif).orElse(null);
                 if (embedded != null) {
@@ -1182,6 +1224,7 @@ public final class SmaltImageReader extends ImageReader {
         source = null;
         info = null;
         still = null;
+        described = null;
         timings.clear();
         frameCount = -1;
         thumbnails.clear();

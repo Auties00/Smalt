@@ -325,7 +325,9 @@ With [smalt-capture](../capture/README.md) on the path, `SmaltMixerProvider` add
 - Reading frame `i` after a later frame decodes again from the start.
 - `getNumImages(true)` on a forward-only input with an unknown frame count throws `IllegalStateException`.
 - Animation frames have no thumbnails; HEIF thumbnail items are listed only for single-image AVIF and HEIC.
-- `getImageTypes`, `getImageMetadata` and `getNumThumbnails` decode the still at full size.
+- `getImageTypes` decodes the still at full size. `getImageMetadata` and `getNumThumbnails` decode a JPEG, JPEG XL,
+  AVIF or HEIC still at the smallest size it decodes to, and any other still at full size: none reads the metadata
+  without decoding pixels.
 - Writers have no tiling and no progressive or interlaced mode: the codec registry's encoder options have neither.
 - Only TIFF images report a tile grid when read; every other image reads as one tile, and a TIFF page always decodes whole.
 - Thumbnails are written only into the EXIF block of single images; HEIF thumbnail items are never written.
