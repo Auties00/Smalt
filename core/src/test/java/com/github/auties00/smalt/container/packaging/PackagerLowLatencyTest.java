@@ -538,7 +538,8 @@ class PackagerLowLatencyTest {
         for (var uri : List.of("", "time.example.com/iso", "/iso", "ftp://time.example.com/iso", "https:///iso",
                 "https:time.example.com", "mailto:time@example.com", "https://time example.com/",
                 "https://time.example.com/\"x\"", "https://time.example.com/<iso>", "https://[bad/",
-                "https://time.example.com/a\uFFFFb", "https://time.example.com/a\uFEFFb", "https://time.example.com/\u00e9",
+                "https://time.example.com/a\uFFFFb", "https://time.example.com/a\uFEFFb",
+                "https://time.example.com/\u00e9",
                 "https://time.example.com/a\tb", "https://time.example.com:99999/", "https://time_server/iso")) {
             assertThrows(IllegalArgumentException.class, () -> new TimeSource(TimeSource.Scheme.HTTP_ISO, uri), uri);
         }

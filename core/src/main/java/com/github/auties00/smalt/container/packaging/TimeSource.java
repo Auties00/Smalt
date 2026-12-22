@@ -21,7 +21,7 @@ public record TimeSource(Scheme scheme, String uri) {
     /**
      * Enumerates the forms of the time a time server returns, each a {@code UTCTiming} scheme that the DASH-IF
      * low-latency profile allows; a {@code ProducerReferenceTime}'s {@code wallClockTime} is an {@code xs:dateTime}
-     * under either.
+     * under each.
      *
      * <p>This enum may gain constants in later releases; a {@code switch} over it needs a {@code default} branch.
      */
