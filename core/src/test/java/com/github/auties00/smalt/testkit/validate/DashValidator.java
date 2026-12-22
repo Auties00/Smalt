@@ -15,6 +15,7 @@ import javax.xml.validation.SchemaFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -988,6 +989,9 @@ public final class DashValidator {
                         .noneMatch(representation -> children(representation, "ProducerReferenceTime").isEmpty());
                 findings.require(!shared.isEmpty() || each, at, "an AdaptationSet without a ProducerReferenceTime in "
                         + "a low-latency MPD");
+                for (var reference : shared) {
+                    producerReferenceTime(reference, timings, ids, clocks, at);
+                }
                 for (var representation : representations) {
                     var references = new ArrayList<>(shared);
                     references.addAll(children(representation, "ProducerReferenceTime"));
@@ -1001,25 +1005,28 @@ public final class DashValidator {
                     var timescale = addressing == null ? 1 : number(addressing, "timescale", 1);
                     var offset = addressing == null ? 0 : number(addressing, "presentationTimeOffset", 0);
                     for (var reference : references) {
-                        // a reference of the set has its attributes checked once, its time for each representation
-                        if (reference.getParentNode() != set || representation == representations.getFirst()) {
+                        if (reference.getParentNode() != set) {
                             producerReferenceTime(reference, timings, ids, clocks, at);
                         }
                         var time = reference.getAttribute("presentationTime");
-                        var wallClock = reference.getAttribute("wallClockTime").isBlank() || !time.matches("\\d+")
-                                || child(reference, "UTCTiming") == null || !List.of("urn:mpeg:dash:utc:direct:2014",
-                                "urn:mpeg:dash:utc:http-xsdate:2014", "urn:mpeg:dash:utc:http-iso:2014").contains(
-                                child(reference, "UTCTiming").getAttribute("schemeIdUri")) ? null
+                        if (!time.matches("\\d+")) {
+                            continue;
+                        }
+                        // an xs:unsignedLong, which may pass a long
+                        var presentation = new BigInteger(time);
+                        findings.require(presentation.equals(BigInteger.valueOf(offset)), at + " Representation "
+                                + representation.getAttribute("id"), "ProducerReferenceTime@presentationTime "
+                                + presentation + " is not the presentationTimeOffset " + offset);
+                        var clock = child(reference, "UTCTiming");
+                        var wallClock = reference.getAttribute("wallClockTime").isBlank() || clock == null
+                                || !List.of("urn:mpeg:dash:utc:direct:2014", "urn:mpeg:dash:utc:http-xsdate:2014",
+                                "urn:mpeg:dash:utc:http-iso:2014").contains(clock.getAttribute("schemeIdUri")) ? null
                                 : dateTime(reference.getAttribute("wallClockTime"), at);
                         if (wallClock == null) {
                             continue;
                         }
-                        var presentation = Long.parseLong(time);
-                        findings.require(presentation == offset, at + " Representation "
-                                + representation.getAttribute("id"), "ProducerReferenceTime@presentationTime "
-                                + presentation + " is not the presentationTimeOffset " + offset);
-                        var anchor = wallClock.toEpochMilli() / 1000.0 - ((double) (presentation - offset) / timescale
-                                + periodStart);
+                        var anchor = wallClock.toEpochMilli() / 1000.0 - (presentation
+                                .subtract(BigInteger.valueOf(offset)).doubleValue() / timescale + periodStart);
                         var slack = 0.001 + 0.5 / timescale + 0.000001;
                         var type = reference.hasAttribute("type") ? reference.getAttribute("type") : "encoder";
                         earliest.merge(type, anchor - slack, Math::max);

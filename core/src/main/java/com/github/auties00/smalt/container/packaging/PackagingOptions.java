@@ -619,10 +619,11 @@ public final class PackagingOptions {
      *       grows, each {@code SegmentTemplate} or {@code SegmentList} has an {@code availabilityTimeOffset} of the
      *       segment duration less one part, with {@code availabilityTimeComplete="false"}, so that players request
      *       a segment while it is still being written; a {@code ServiceDescription} declares a target latency of
-     *       three parts, measured against the {@code ProducerReferenceTime} of the first video stream's adaptation
-     *       set (else the first audio stream's) in the first period listed. Every adaptation set, trick play and text
-     *       included, declares one with an identifier of its own (one per representation when they count time in
-     *       different timescales): media time zero is produced at the {@code availabilityStartTime}, so each gives the
+     *       three parts, measured against the {@code ProducerReferenceTime} of an adaptation set of the first period
+     *       listed, the first video stream's (else the first audio stream's) when it lists that stream and its
+     *       representations share a timescale. Every adaptation set, trick play and text included, declares one with
+     *       an identifier of its own (one per representation when they count time in different timescales): media
+     *       time zero is produced at the {@code availabilityStartTime}, so each gives the
      *       {@code presentationTimeOffset} of its period's start and the wall-clock time of that start, on the clock
      *       of the manifest's {@code UTCTiming}, the manifest's publish time ({@code urn:mpeg:dash:utc:direct:2014})
      *       rather than one of the HTTP time sources the DASH-IF low-latency profile asks for; the manifest's profiles

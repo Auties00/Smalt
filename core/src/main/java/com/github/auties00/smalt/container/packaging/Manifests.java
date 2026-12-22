@@ -1474,8 +1474,9 @@ final class Manifests {
     }
 
     /**
-     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} names:
-     * that of the cue reference's set in the first period listed, or else of the first set listed there.
+     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} names, one
+     * of an adaptation set in the first period listed: the cue reference's set, else the first set listed there whose
+     * representations share a timescale, else the cue reference's representation or the first listed.
      *
      * @param presentation the packaged presentation, its options and streams
      * @param sets the streams of each adaptation set, by key
@@ -1490,7 +1491,8 @@ final class Manifests {
         }
         var period = periods.getFirst();
         var next = periods.size() > 1 ? periods.get(1) : null;
-        var chosen = -1L;
+        var shared = -1L;
+        var own = -1L;
         for (var entry : sets.entrySet()) {
             var listed = new ArrayList<Presentation.Output>();
             for (var output : entry.getValue()) {
@@ -1502,17 +1504,22 @@ final class Manifests {
             if (listed.isEmpty()) {
                 continue;
             }
-            var named = listed.contains(presentation.cueReference) ? presentation.cueReference : listed.getFirst();
-            var id = referenceId(presentation, period, ids.size(), ids.get(entry.getKey()),
-                    oneTimescale(listed) ? null : named);
-            if (named == presentation.cueReference) {
-                return id;
-            }
-            if (chosen < 0) {
-                chosen = id;
+            var cue = listed.contains(presentation.cueReference);
+            var set = ids.get(entry.getKey());
+            if (oneTimescale(listed)) {
+                // a reference of a set applies in one timescale, which every player reads it in
+                if (cue) {
+                    return referenceId(presentation, period, ids.size(), set, null);
+                }
+                if (shared < 0) {
+                    shared = referenceId(presentation, period, ids.size(), set, null);
+                }
+            } else if (cue || own < 0) {
+                own = referenceId(presentation, period, ids.size(), set, cue ? presentation.cueReference
+                        : listed.getFirst());
             }
         }
-        return chosen;
+        return shared >= 0 ? shared : own;
     }
 
     /**

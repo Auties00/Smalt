@@ -870,9 +870,10 @@ class ValidatorsTest {
          * Writes the live DASH presentation with a target latency, naming the producer reference time 0, and in each
          * adaptation set, when asked, a producer reference time of media time zero at the availability start time on
          * the manifest's clock: the identifier of each its index, or 0 for all, and the second's wall clock late by
-         * the given milliseconds.
+         * the given milliseconds, of the type {@code captured} when asked.
          */
-        private Path lowLatency(String directory, boolean references, boolean repeated, long lateMillis)
+        private Path lowLatency(String directory, boolean references, boolean repeated, long lateMillis,
+                                boolean captured)
                 throws IOException, MediaException, InterruptedException {
             var manifest = presentation("dash-live", directory);
             var text = text(manifest);
@@ -887,7 +888,8 @@ class ValidatorsTest {
             while (references && sets.find()) {
                 var wallClock = Instant.parse(start.group(1)).plusMillis(index == 1 ? lateMillis : 0);
                 sets.appendReplacement(written, Matcher.quoteReplacement(sets.group()
-                        + "      <ProducerReferenceTime id=\"" + (repeated ? 0 : index) + "\" type=\"encoder\" "
+                        + "      <ProducerReferenceTime id=\"" + (repeated ? 0 : index) + "\" type=\""
+                        + (captured && index == 1 ? "captured" : "encoder") + "\" "
                         + "wallClockTime=\"" + wallClock + "\" presentationTime=\"0\">" + clock.group()
                         + "</ProducerReferenceTime>\n"));
                 index++;
@@ -903,17 +905,29 @@ class ValidatorsTest {
                 + "repeated or missing identifier, a reference off its period's start, or references to different "
                 + "wall clocks")
         void producerReferenceTimes() throws IOException, MediaException, InterruptedException {
-            Validators.assertValidDash(lowLatency("streaming-latency", true, false, 0));
-            assertRejected(lowLatency("streaming-latency-missing", false, false, 0),
+            Validators.assertValidDash(lowLatency("streaming-latency", true, false, 0, false));
+            assertRejected(lowLatency("streaming-latency-missing", false, false, 0, false),
                     "an AdaptationSet without a ProducerReferenceTime");
-            assertRejected(lowLatency("streaming-latency-repeated", true, true, 0), "is not unique");
-            assertRejected(lowLatency("streaming-latency-late", true, false, 1000), "different wall-clock times");
-            var unnamed = lowLatency("streaming-latency-unnamed", true, false, 0);
+            assertRejected(lowLatency("streaming-latency-repeated", true, true, 0, false), "is not unique");
+            assertRejected(lowLatency("streaming-latency-late", true, false, 1000, false), "different wall-clock times");
+            var unnamed = lowLatency("streaming-latency-unnamed", true, false, 0, false);
             replace(unnamed, "referenceId=\"0\"", "referenceId=\"9\"");
             assertRejected(unnamed, "names no ProducerReferenceTime");
-            var offset = lowLatency("streaming-latency-offset", true, false, 0);
+            var offset = lowLatency("streaming-latency-offset", true, false, 0, false);
             replace(offset, "presentationTime=\"0\"", "presentationTime=\"1\"");
             assertRejected(offset, "is not the presentationTimeOffset");
+            // a capture time differs from an encoding time by the encoding delay
+            Validators.assertValidDash(lowLatency("streaming-latency-captured", true, false, 1000, true));
+            var clocks = lowLatency("streaming-latency-clocks", true, false, 0, false);
+            writeText(clocks, text(clocks).replaceFirst("value=\"([^\"]+)\"/></ProducerReferenceTime>",
+                    "value=\"2030-01-01T00:00:00Z\"/></ProducerReferenceTime>"));
+            assertRejected(clocks, "on different clocks");
+            var id = lowLatency("streaming-latency-id", true, false, 0, false);
+            replace(id, "<ProducerReferenceTime id=\"1\"", "<ProducerReferenceTime id=\"x\"");
+            assertRejected(id, "ProducerReferenceTime@id \"x\"");
+            var wallClock = lowLatency("streaming-latency-wall-clock", true, false, 0, false);
+            writeText(wallClock, text(wallClock).replaceFirst(" wallClockTime=\"[^\"]+\"", ""));
+            assertRejected(wallClock, "without a wallClockTime");
         }
     }
 

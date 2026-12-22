@@ -273,7 +273,8 @@ class PackagerLowLatencyTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"one period", "two periods", "two timescales", "byte ranges", "live window"})
+    @ValueSource(strings = {"one period", "two periods", "two timescales", "byte ranges", "live window",
+            "two timescales in a live window"})
     @DisplayName("declare a producer reference time of the same wall clock in every adaptation set of a low-latency "
             + "DASH manifest, trick play and text included, one of which the latency names")
     void dashReferenceTimes(String layout) throws Exception {
@@ -287,12 +288,12 @@ class PackagerLowLatencyTest {
         }
         if (layout.equals("byte ranges")) {
             options.byteRanges(true);
-        } else if (layout.equals("live window")) {
+        } else if (layout.endsWith("live window")) {
             // the first period leaves the window, and with it the reference the latency named
             options.presentation(PackagingOptions.Presentation.LIVE).windowSegments(2);
         }
         // a second variant at 25 frames per second counts its time in 1/12800 s, the first in 1/15360 s
-        var second = layout.equals("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+        var second = layout.startsWith("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=160x120:rate=25:duration=6"), List.of("-c:v", "libx264", "-b:v", "150k", "-g", "25",
                 "-keyint_min", "25", "-sc_threshold", "0", "-bf", "0")) : null;
         try (var video = MediaSource.of(Presentations.video("320x240", "400k", 30));
@@ -319,6 +320,7 @@ class PackagerLowLatencyTest {
                     .getDocumentElement();
             var timing = elements(mpd, "UTCTiming").getFirst();
             var ids = new ArrayList<String>();
+            var ofSets = new HashSet<String>();
             var periodsListed = elements(mpd, "Period");
             for (var period : periodsListed) {
                 var start = Duration.parse(period.getAttribute("start"));
@@ -345,6 +347,9 @@ class PackagerLowLatencyTest {
                         var reference = shared.isEmpty() ? own.getFirst() : shared.getFirst();
                         if (shared.isEmpty() || representation == elements(set, "Representation").getFirst()) {
                             ids.add(reference.getAttribute("id"));
+                        }
+                        if (!shared.isEmpty()) {
+                            ofSets.add(reference.getAttribute("id"));
                         }
                         assertEquals("encoder", reference.getAttribute("type"), where);
                         // the wall clock is in the format of the manifest's clock (ISO/IEC 23009-1 clause 5.12)
@@ -374,14 +379,16 @@ class PackagerLowLatencyTest {
             assertEquals(ids.size(), ids.stream().distinct().count(), "unique identifiers " + ids + "\n" + version);
             var latency = elements(elements(mpd, "ServiceDescription").getFirst(), "Latency").getFirst();
             assertTrue(ids.contains(latency.getAttribute("referenceId")), version);
+            // a reference of a set, which applies in one timescale
+            assertTrue(ofSets.contains(latency.getAttribute("referenceId")), version);
             referenced.add(latency.getAttribute("referenceId"));
             periodCounts.add(periodsListed.size());
         }
         assertEquals(layout.equals("one period") ? Set.of(1) : Set.of(1, 2), periodCounts, versions.getLast());
         assertEquals(Set.of("video", "audio", "text", "trick"), listed);
-        assertEquals(layout.equals("two timescales"), mixed, timescales.toString());
+        assertEquals(layout.startsWith("two timescales"), mixed, timescales.toString());
         // the latency names a reference of a period the window still lists
-        assertEquals(layout.equals("live window"), referenced.size() > 1, referenced.toString());
+        assertEquals(layout.endsWith("live window"), referenced.size() > 1, referenced.toString());
     }
 
     /** Returns the child elements of a name in the DASH namespace. */
