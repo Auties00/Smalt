@@ -431,6 +431,10 @@ class PackagerLowLatencyTest {
                 .programDateTime(START).timeSources(List.of(primary, secondary));
         if (lowLatency) {
             builder.lowLatency(250_000);
+        } else {
+            // the clocks come before the content steering in the manifest (ISO/IEC 23009-1 schema)
+            builder.contentSteering(new ContentSteering("https://steering.example.com/manifest.json",
+                    List.of(new ContentSteering.Pathway("cdn-a", "cdn-a/")), false));
         }
         var options = builder.build();
         assertEquals(List.of(primary, secondary), options.timeSources());
@@ -447,7 +451,7 @@ class PackagerLowLatencyTest {
                 + "value=\"http://clock.example.org:8080/xsdate\"/>\n";
         for (var version : versions) {
             // the sources in order and no other clock, which the low-latency profile restricts to HTTP time sources
-            assertTrue(version.contains(clocks), version);
+            assertTrue(version.contains(clocks + (lowLatency ? "</MPD>" : "  <ContentSteering ")), version);
             assertEquals(2, count(version, "\n  <UTCTiming "), version);
             assertFalse(version.contains("urn:mpeg:dash:utc:direct"), version);
             // each reference carries the first source, its wallClockTime still an xs:dateTime (DASH-IF IOP low-latency
@@ -460,7 +464,7 @@ class PackagerLowLatencyTest {
         }
         // the reader, whose clock is an hour behind the time servers', sets it by the first server that answers:
         // every segment is then available, within the time-shift buffer of the live presentation, and none is waited
-        // for
+        // for; the servers stand in for UTC at the end of a presentation packaged as it was produced
         var down = layout.endsWith("server down");
         var served = START.plus(Duration.ofMillis(4_500));
         var asked = new ArrayList<String>();
@@ -477,7 +481,7 @@ class PackagerLowLatencyTest {
                 }
                 return Optional.empty();
             }
-            var file = directory.resolve(location);
+            var file = directory.resolve(location.replaceFirst("^cdn-a/", ""));
             return Files.exists(file) ? Optional.of(MediaSource.of(file)) : Optional.empty();
         };
         var slept = new AtomicReference<>(Duration.ZERO);
@@ -533,7 +537,9 @@ class PackagerLowLatencyTest {
     void rejectsTimeSources() {
         for (var uri : List.of("", "time.example.com/iso", "/iso", "ftp://time.example.com/iso", "https:///iso",
                 "https:time.example.com", "mailto:time@example.com", "https://time example.com/",
-                "https://time.example.com/\"x\"", "https://time.example.com/<iso>", "https://[bad/")) {
+                "https://time.example.com/\"x\"", "https://time.example.com/<iso>", "https://[bad/",
+                "https://time.example.com/a\uFFFFb", "https://time.example.com/a\uFEFFb", "https://time.example.com/\u00e9",
+                "https://time.example.com/a\tb", "https://time.example.com:99999/", "https://time_server/iso")) {
             assertThrows(IllegalArgumentException.class, () -> new TimeSource(TimeSource.Scheme.HTTP_ISO, uri), uri);
         }
         assertThrows(NullPointerException.class, () -> new TimeSource(null, "https://time.example.com/"));

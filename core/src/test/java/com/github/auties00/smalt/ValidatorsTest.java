@@ -956,6 +956,14 @@ class ValidatorsTest {
             writeText(direct, text(direct).replaceFirst("profiles=\"([^\"]+)\"",
                     "profiles=\"$1,http://www.dashif.org/guidelines/low-latency-live-v5\""));
             Validators.assertValidDash(direct);
+            // a direct clock other than the publish time is not the default
+            writeText(direct, text(direct).replaceAll("(<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" "
+                    + "value=\")[^\"]+\"", "$12030-01-01T00:00:00Z\""));
+            assertRejected(direct, "are not http-xsdate, http-iso and http-ntp");
+            // the profile allows http-ntp too, and a URL may be relative
+            Validators.assertValidDash(clocked("streaming-utc-ntp", http.replace("http-xsdate", "http-ntp")));
+            Validators.assertValidDash(clocked("streaming-utc-relative", http.replace(
+                    "https://time.example.com/?xsd&amp;ms", "time/xsdate")));
             var beside = clocked("streaming-utc-beside", http);
             replace(beside, http + "\n</MPD>", http + "\n  <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" "
                     + "value=\"2026-01-01T00:00:00Z\"/>\n</MPD>");

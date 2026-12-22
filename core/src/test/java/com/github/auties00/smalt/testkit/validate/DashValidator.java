@@ -898,11 +898,11 @@ public final class DashValidator {
     /**
      * Checks the {@code UTCTiming} elements of a dynamic manifest (ISO/IEC 23009-1 clauses 5.8.4.11 and 5.8.5.7): a
      * scheme of the standard, the date of a {@code direct} scheme, and the white-space separated URLs of an HTTP
-     * scheme, each an absolute {@code http} or {@code https} URI or a reference relative to the manifest. A manifest
-     * of the DASH-IF low-latency profile names at least one, and its schemes are {@code http-xsdate},
-     * {@code http-iso} and {@code http-ntp} (DASH-IF IOP low-latency modes clause 9.X.4.2); one rule is relaxed
-     * there: a manifest whose only clock is the {@code direct} scheme, Smalt's documented default without time
-     * sources, passes, while a {@code direct} element beside the HTTP ones does not.
+     * scheme, each an absolute {@code http} or {@code https} URI or a relative reference. A manifest of the DASH-IF
+     * low-latency profile names at least one, and its schemes are {@code http-xsdate}, {@code http-iso} and
+     * {@code http-ntp} (DASH-IF IOP low-latency modes clause 9.X.4.2); one rule is relaxed there: a manifest whose
+     * only clock is one {@code direct} element of its publish time, Smalt's documented default without time sources,
+     * passes, while a {@code direct} element beside the HTTP ones does not.
      */
     private void utcTimings(Element mpd, String where) {
         var timings = children(mpd, "UTCTiming");
@@ -934,7 +934,10 @@ public final class DashValidator {
             findings.require(!timings.isEmpty(), where, "a low-latency MPD without a UTCTiming");
             var allowed = Set.of("urn:mpeg:dash:utc:http-xsdate:2014", "urn:mpeg:dash:utc:http-iso:2014",
                     "urn:mpeg:dash:utc:http-ntp:2014");
-            findings.require(allowed.containsAll(schemes) || schemes.equals(Set.of("urn:mpeg:dash:utc:direct:2014")),
+            var publishedDirect = timings.size() == 1 && schemes.equals(Set.of("urn:mpeg:dash:utc:direct:2014"))
+                    && publishTime != null && publishTime.equals(dateTime(timings.getFirst().getAttribute("value"),
+                    where));
+            findings.require(allowed.containsAll(schemes) || publishedDirect,
                     where, "a low-latency MPD whose UTCTiming schemes " + schemes + " are not http-xsdate, http-iso "
                             + "and http-ntp");
         }

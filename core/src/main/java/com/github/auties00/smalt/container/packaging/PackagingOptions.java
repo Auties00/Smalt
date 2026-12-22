@@ -673,8 +673,11 @@ public final class PackagingOptions {
      *       {@code value} the URL, and no other; with {@link #partMicros() low latency}, every
      *       {@code ProducerReferenceTime} carries a {@code UTCTiming} identical to the first, the clock of its
      *       {@code wallClockTime} (DASH-IF IOP low-latency modes clauses 9.X.4.2 and 9.X.4.3). The servers at the
-     *       URLs give UTC, the clock the manifest's availability times count on from {@link #programDateTime()},
-     *       or from the time packaging started without one.</li>
+     *       URLs give UTC, so the availability times count on UTC from {@link #programDateTime()}, or from the time
+     *       packaging started without one: time sources suit a presentation packaged as it is produced, whose
+     *       program date and time is the wall-clock time of its media time zero, and its segments are available at
+     *       the times the manifest announces (DASH-IF IOP clause 4.7.2) only while packaging keeps pace with
+     *       them.</li>
      *   <li>Without, the manifest gives its own publish time in a {@code UTCTiming} of the
      *       {@code urn:mpeg:dash:utc:direct:2014} scheme, which a player reads as the time it loaded the manifest,
      *       and the {@code ProducerReferenceTime} elements carry it too. That scheme is not one of those the DASH-IF
