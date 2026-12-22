@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +41,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -861,6 +864,52 @@ class ValidatorsTest {
             var dependent = presentation("dash-template", "streaming-coding");
             replace(dependent, "codingDependency=\"false\"", "codingDependency=\"true\"");
             assertRejected(dependent, "codingDependency");
+        }
+
+        /**
+         * Writes the live DASH presentation with a target latency, naming the producer reference time 0, and in each
+         * adaptation set, when asked, a producer reference time of media time zero at the availability start time on
+         * the manifest's clock: the identifier of each its index, or 0 for all, and the second's wall clock late by
+         * the given milliseconds.
+         */
+        private Path lowLatency(String directory, boolean references, boolean repeated, long lateMillis)
+                throws IOException, MediaException, InterruptedException {
+            var manifest = presentation("dash-live", directory);
+            var text = text(manifest);
+            var clock = Pattern.compile("<UTCTiming [^>]*/>").matcher(text);
+            assertTrue(clock.find(), text);
+            var start = Pattern.compile("availabilityStartTime=\"([^\"]+)\"").matcher(text);
+            assertTrue(start.find(), text);
+            var sets = Pattern.compile("<AdaptationSet [^>]*>\n(?:\\s*<(?:EssentialProperty"
+                    + "|SupplementalProperty|Label)[^\n]*\n)*").matcher(text);
+            var written = new StringBuilder();
+            var index = 0;
+            while (references && sets.find()) {
+                var wallClock = Instant.parse(start.group(1)).plusMillis(index == 1 ? lateMillis : 0);
+                sets.appendReplacement(written, Matcher.quoteReplacement(sets.group()
+                        + "      <ProducerReferenceTime id=\"" + (repeated ? 0 : index) + "\" type=\"encoder\" "
+                        + "wallClockTime=\"" + wallClock + "\" presentationTime=\"0\">" + clock.group()
+                        + "</ProducerReferenceTime>\n"));
+                index++;
+            }
+            sets.appendTail(written);
+            assertTrue(!references || index >= 2, text);
+            return writeText(manifest, written.toString().replaceFirst("  <Period", "  <ServiceDescription id=\"0\">"
+                    + "<Latency target=\"750\" referenceId=\"0\"/></ServiceDescription>\n  <Period"));
+        }
+
+        @Test
+        @DisplayName("reject a low-latency manifest with an adaptation set without a producer reference time, a "
+                + "repeated or missing identifier, or references to different wall clocks")
+        void producerReferenceTimes() throws IOException, MediaException, InterruptedException {
+            Validators.assertValidDash(lowLatency("streaming-latency", true, false, 0));
+            assertRejected(lowLatency("streaming-latency-missing", false, false, 0),
+                    "an AdaptationSet without a ProducerReferenceTime");
+            assertRejected(lowLatency("streaming-latency-repeated", true, true, 0), "is not unique");
+            assertRejected(lowLatency("streaming-latency-late", true, false, 1000), "different wall-clock times");
+            var unnamed = lowLatency("streaming-latency-unnamed", true, false, 0);
+            replace(unnamed, "referenceId=\"0\"", "referenceId=\"9\"");
+            assertRejected(unnamed, "names no ProducerReferenceTime");
         }
     }
 

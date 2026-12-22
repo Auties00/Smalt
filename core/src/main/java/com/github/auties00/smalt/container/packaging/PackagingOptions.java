@@ -619,8 +619,10 @@ public final class PackagingOptions {
      *       grows, each {@code SegmentTemplate} or {@code SegmentList} has an {@code availabilityTimeOffset} of the
      *       segment duration less one part, with {@code availabilityTimeComplete="false"}, so that players request
      *       a segment while it is still being written; a {@code ServiceDescription} declares a target latency of
-     *       three parts, measured against the {@code ProducerReferenceTime} each adaptation set declares, which ties
-     *       media time zero to the {@code availabilityStartTime}; the manifest's profiles add the DASH-IF
+     *       three parts, measured against the {@code ProducerReferenceTime} of the first video adaptation set of the
+     *       first period listed. Every adaptation set, trick play and text included, declares one, with an identifier
+     *       of its own, that ties media time zero to the {@code availabilityStartTime} through the time of its
+     *       period's start, on the clock of the manifest's {@code UTCTiming}; the manifest's profiles add the DASH-IF
      *       low-latency profile. The {@code SegmentTimeline} lists the completed segments, and players address the
      *       next one by its number. No part files are written for DASH alone: the segment files are written part by
      *       part, so an HTTP server that sends a growing file with chunked transfer encoding serves them as they

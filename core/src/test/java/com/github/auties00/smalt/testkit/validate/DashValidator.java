@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -891,7 +892,8 @@ public final class DashValidator {
 
     /**
      * Checks the low-latency signalling (DASH-IF IOP low-latency modes) and the content steering of a manifest: a
-     * {@code ServiceDescription} latency referring to a {@code ProducerReferenceTime} of every adaptation set, an
+     * {@code ServiceDescription} latency referring to a {@code ProducerReferenceTime} of the manifest, which every
+     * adaptation set declares as {@link #producerReferenceTimes} checks, an
      * {@code availabilityTimeOffset} only on a dynamic manifest and below the longest segment, the
      * {@code ContentSteering} default naming the {@code serviceLocation} of a {@code BaseURL}, and the closed-caption
      * {@code Accessibility} values of ANSI/SCTE 214-1 clause 7.2.3.
@@ -926,11 +928,19 @@ public final class DashValidator {
                             "a CEA-708 Accessibility value " + value);
                 }
             }
-            if (element.getLocalName().equals("AdaptationSet") && !latencies.isEmpty()) {
-                var reference = latencies.getFirst().getAttribute("referenceId");
-                findings.require(children(element, "ProducerReferenceTime").stream().anyMatch(time -> time
-                        .getAttribute("id").equals(reference)), where, "an AdaptationSet without the "
-                        + "ProducerReferenceTime " + reference + " its Latency refers to");
+        }
+        if (!latencies.isEmpty()) {
+            var ids = producerReferenceTimes(mpd, where);
+            for (var latency : latencies) {
+                if (latency.hasAttribute("referenceId")) {
+                    var reference = latency.getAttribute("referenceId");
+                    findings.require(ids.contains(reference), where, "Latency@referenceId " + reference
+                            + " names no ProducerReferenceTime");
+                } else {
+                    // the only ProducerReferenceTime of the MPD (ETSI TS 103 285 clause 10.20.4)
+                    findings.require(ids.size() <= 1, where, "a Latency without a referenceId among "
+                            + ids.size() + " ProducerReferenceTime elements");
+                }
             }
         }
         for (var steering : children(mpd, "ContentSteering")) {
@@ -941,5 +951,77 @@ public final class DashValidator {
                             + " names no BaseURL@serviceLocation " + locations);
             findings.require(!steering.getTextContent().isBlank(), where, "ContentSteering without a server URL");
         }
+    }
+
+    /**
+     * Checks the producer reference times of a low-latency manifest (ISO/IEC 23009-1 clause 5.12, DASH-IF IOP
+     * low-latency modes clause 9.X.4.3): at least one in every adaptation set, each of type {@code encoder} or
+     * {@code captured}, with an identifier unique in the MPD and a {@code UTCTiming} identical to one of the MPD, whose
+     * scheme gives the {@code wallClockTime} its form, and all of them tying the media timeline to one wall-clock
+     * time, the {@code PRT0} of ETSI TS 103 285 clause 10.20.4 (the {@code wallClockTime} less the
+     * {@code presentationTime} past the {@code presentationTimeOffset} and the period start), within the millisecond
+     * of the {@code wallClockTime} and half a tick of each timescale.
+     *
+     * @return the identifiers of the references
+     */
+    private Set<String> producerReferenceTimes(Element mpd, String where) {
+        var timings = children(mpd, "UTCTiming");
+        var ids = new HashSet<String>();
+        var earliest = Double.NEGATIVE_INFINITY;
+        var latest = Double.POSITIVE_INFINITY;
+        for (var period : children(mpd, "Period")) {
+            var periodStart = Math.max(0, seconds(period.getAttribute("start"), where));
+            for (var set : children(period, "AdaptationSet")) {
+                var at = where + " Period " + period.getAttribute("id") + " AdaptationSet " + set.getAttribute("id");
+                var references = children(set, "ProducerReferenceTime");
+                findings.require(!references.isEmpty(), at, "an AdaptationSet without a ProducerReferenceTime in a "
+                        + "low-latency MPD");
+                for (var reference : references) {
+                    var id = reference.getAttribute("id");
+                    findings.require(ids.add(id), at, "ProducerReferenceTime@id " + id + " is not unique");
+                    var type = reference.hasAttribute("type") ? reference.getAttribute("type") : "encoder";
+                    findings.require(type.equals("encoder") || type.equals("captured"), at,
+                            "ProducerReferenceTime@type " + type);
+                    var clock = child(reference, "UTCTiming");
+                    if (clock == null) {
+                        findings.add(at, "a ProducerReferenceTime without a UTCTiming, whose wallClockTime is then an "
+                                + "NTP timestamp");
+                        continue;
+                    }
+                    var scheme = clock.getAttribute("schemeIdUri");
+                    findings.require(timings.stream().anyMatch(timing -> timing.getAttribute("schemeIdUri")
+                            .equals(scheme) && timing.getAttribute("value").equals(clock.getAttribute("value"))), at,
+                            "a ProducerReferenceTime whose UTCTiming is not one of the MPD");
+                    if (!List.of("urn:mpeg:dash:utc:direct:2014", "urn:mpeg:dash:utc:http-xsdate:2014",
+                            "urn:mpeg:dash:utc:http-iso:2014").contains(scheme)) {
+                        continue;
+                    }
+                    var wallClock = dateTime(reference.getAttribute("wallClockTime"), at);
+                    if (wallClock == null) {
+                        continue;
+                    }
+                    var time = Long.parseLong(reference.getAttribute("presentationTime"));
+                    for (var representation : children(set, "Representation")) {
+                        var addressing = inherited(representation, set, period, "SegmentTemplate");
+                        if (addressing == null) {
+                            addressing = inherited(representation, set, period, "SegmentList");
+                        }
+                        if (addressing == null) {
+                            addressing = inherited(representation, set, period, "SegmentBase");
+                        }
+                        var timescale = addressing == null ? 1 : number(addressing, "timescale", 1);
+                        var offset = addressing == null ? 0 : number(addressing, "presentationTimeOffset", 0);
+                        var anchor = wallClock.toEpochMilli() / 1000.0 - ((double) (time - offset) / timescale
+                                + periodStart);
+                        var slack = 0.001 + 0.5 / timescale + 0.000001;
+                        earliest = Math.max(earliest, anchor - slack);
+                        latest = Math.min(latest, anchor + slack);
+                    }
+                }
+            }
+        }
+        findings.require(earliest <= latest, where, "the ProducerReferenceTime elements tie the media timeline to "
+                + "different wall-clock times");
+        return ids;
     }
 }

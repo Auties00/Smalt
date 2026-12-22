@@ -403,11 +403,11 @@ class PackagerLiveTest {
             // could overrun; waiting for the next key frame would have ended one at 4 s only, and one fewer
             var input = keyFramesAt("160x120", "150k", "0,2.2,3,4,5,7,9", 0, false);
             var directory = Presentations.directory("target-low-latency-trick");
-            // the playlists only: the trick-play adaptation set of a low-latency manifest declares no
-            // ProducerReferenceTime, which its Latency names
             var output = new Presentations.Recording(directory, (name, bytes) -> {
                 if (name.endsWith(".m3u8")) {
                     Validators.assertValidHls(directory.resolve(name));
+                } else if (name.endsWith(".mpd")) {
+                    Validators.assertValidDash(directory.resolve(name));
                 }
             });
             pack(output, PackagingOptions.cmaf().toBuilder().segmentMicros(2_000_000)

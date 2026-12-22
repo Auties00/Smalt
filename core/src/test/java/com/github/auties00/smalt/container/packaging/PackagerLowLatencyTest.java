@@ -8,6 +8,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Fixtures;
 import com.github.auties00.smalt.testkit.validate.Validators;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.TrackKind;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
+import java.io.StringReader;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,11 +28,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -223,8 +230,10 @@ class PackagerLowLatencyTest {
             assertTrue(version.contains("http://www.dashif.org/guidelines/low-latency-live-v5"), version);
             assertTrue(version.contains("<ServiceDescription id=\"0\">\n    <Latency target=\"750\" referenceId=\"0\"/>"),
                     version);
-            assertEquals(2, count(version, "<ProducerReferenceTime id=\"0\" type=\"encoder\" "
-                    + "wallClockTime=\"2026-01-01T00:00:00.000Z\" presentationTime=\"0\"/>"), version);
+            // the video's set and the audio's, each with an identifier of its own
+            assertEquals(2, count(version, "<ProducerReferenceTime id=\"[01]\" type=\"encoder\" "
+                    + "wallClockTime=\"2026-01-01T00:00:00.000Z\" presentationTime=\"0\">\n        <UTCTiming "
+                    + "schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\""), version);
             assertEquals(last ? 0 : 2, count(version, "availabilityTimeOffset=\"0.750000\" "
                     + "availabilityTimeComplete=\"false\""), version);
         }
@@ -261,6 +270,121 @@ class PackagerLowLatencyTest {
             Files.write(file, joined.toByteArray());
             assertEquals(Presentations.source(input, kind).packets().size(), Presentations.packets(file), name);
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"one period", "two periods", "two timescales"})
+    @DisplayName("declare a producer reference time of the same wall clock in every adaptation set of a low-latency "
+            + "DASH manifest, trick play and text included, one of which the latency names")
+    void dashReferenceTimes(String layout) throws Exception {
+        var directory = Presentations.directory("ll-dash-reference-" + layout.replace(' ', '-'));
+        var output = recording(directory);
+        var options = PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
+                .presentation(PackagingOptions.Presentation.EVENT).programDateTime(START).lowLatency(250_000)
+                .trickPlay(true);
+        if (!layout.equals("one period")) {
+            options.periodStarts(List.of(3_000_000L));
+        }
+        // a second variant at 25 frames per second counts its time in 1/12800 s, the first in 1/15360 s
+        var second = layout.equals("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+                "testsrc2=size=160x120:rate=25:duration=6"), List.of("-c:v", "libx264", "-b:v", "150k", "-g", "25",
+                "-keyint_min", "25", "-sc_threshold", "0", "-bf", "0")) : null;
+        try (var video = MediaSource.of(Presentations.video("320x240", "400k", 30));
+             var text = MediaSource.of(Presentations.text("ll-dash-reference.srt", Presentations.SRT));
+             var other = second == null ? null : MediaSource.of(second)) {
+            var renditions = new ArrayList<>(List.of(Rendition.of("v", video), Rendition.builder(text)
+                    .kind(Rendition.Kind.SUBTITLES).name("s").language("en").build()));
+            if (other != null) {
+                renditions.add(Rendition.of("w", other));
+            }
+            Packager.pack(renditions, output, options.build());
+        }
+        var versions = output.texts("manifest.mpd");
+        assertTrue(versions.size() >= 4, versions.size() + " versions");
+        var listed = new HashSet<String>();
+        var timescales = new HashSet<Long>();
+        var periodCount = 0;
+        for (var version : versions) {
+            var factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            var mpd = factory.newDocumentBuilder().parse(new InputSource(new StringReader(version)))
+                    .getDocumentElement();
+            var timing = elements(mpd, "UTCTiming").getFirst();
+            var ids = new ArrayList<String>();
+            var periodsListed = elements(mpd, "Period");
+            for (var period : periodsListed) {
+                var start = Duration.parse(period.getAttribute("start"));
+                Instant videoClock = null;
+                for (var set : elements(period, "AdaptationSet")) {
+                    var references = elements(set, "ProducerReferenceTime");
+                    var trick = elements(set, "EssentialProperty").stream().anyMatch(property -> property
+                            .getAttribute("schemeIdUri").equals("http://dashif.org/guidelines/trickmode"));
+                    var kind = trick ? "trick" : set.getAttribute("contentType");
+                    var where = "period " + period.getAttribute("id") + " " + kind + "\n" + version;
+                    assertEquals(1, references.size(), where);
+                    var reference = references.getFirst();
+                    ids.add(reference.getAttribute("id"));
+                    assertEquals("encoder", reference.getAttribute("type"), where);
+                    // the wall clock is in the format of the clock the manifest names (ISO/IEC 23009-1 clause 5.12)
+                    var clock = elements(reference, "UTCTiming");
+                    assertEquals(1, clock.size(), where);
+                    assertEquals(timing.getAttribute("schemeIdUri"), clock.getFirst().getAttribute("schemeIdUri"),
+                            where);
+                    assertEquals(timing.getAttribute("value"), clock.getFirst().getAttribute("value"), where);
+                    var wallClock = Instant.parse(reference.getAttribute("wallClockTime"));
+                    var time = Long.parseLong(reference.getAttribute("presentationTime"));
+                    var setTimescales = new HashSet<Long>();
+                    for (var representation : elements(set, "Representation")) {
+                        var template = elements(representation, "SegmentTemplate").getFirst();
+                        var timescale = Long.parseLong(template.getAttribute("timescale"));
+                        setTimescales.add(timescale);
+                        var offset = template.hasAttribute("presentationTimeOffset")
+                                ? Long.parseLong(template.getAttribute("presentationTimeOffset")) : 0;
+                        // media time zero at the availability start time in every representation (the PRT0 of
+                        // ETSI TS 103 285 clause 10.20.4), within half a tick of the presentationTimeOffset
+                        var anchor = wallClock.toEpochMilli() * 1000 - (time - offset) * 1_000_000 / timescale
+                                - start.toNanos() / 1000;
+                        assertTrue(Math.abs(anchor - START.toEpochMilli() * 1000) <= 500_000 / timescale + 2, where);
+                    }
+                    timescales.addAll(setTimescales);
+                    if (setTimescales.size() == 1) {
+                        // DASH-IF IOP low-latency modes clause 9.X.4.3: the time of the period's start
+                        var offset = elements(elements(set, "Representation").getFirst(), "SegmentTemplate")
+                                .getFirst().getAttribute("presentationTimeOffset");
+                        assertEquals(offset.isEmpty() ? 0 : Long.parseLong(offset), time, where);
+                        assertEquals(START.plus(start), wallClock, where);
+                    } else {
+                        // no one presentationTimeOffset: media time zero, at the availability start time
+                        assertEquals(0, time, where);
+                        assertEquals(START, wallClock, where);
+                    }
+                    if (kind.equals("video")) {
+                        videoClock = wallClock;
+                    } else if (trick) {
+                        assertEquals(videoClock, wallClock, where);
+                    }
+                    listed.add(kind);
+                }
+            }
+            assertEquals(ids.size(), ids.stream().distinct().count(), "unique identifiers " + ids + "\n" + version);
+            var latency = elements(elements(mpd, "ServiceDescription").getFirst(), "Latency").getFirst();
+            assertTrue(ids.contains(latency.getAttribute("referenceId")), version);
+            periodCount = periodsListed.size();
+        }
+        assertEquals(layout.equals("one period") ? 1 : 2, periodCount, versions.getLast());
+        assertEquals(Set.of("video", "audio", "text", "trick"), listed);
+        assertEquals(layout.equals("two timescales"), timescales.contains(12_800L), timescales.toString());
+    }
+
+    /** Returns the child elements of a name in the DASH namespace. */
+    private static List<Element> elements(Element parent, String name) {
+        var found = new ArrayList<Element>();
+        for (var node = parent.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element element && name.equals(element.getLocalName())) {
+                found.add(element);
+            }
+        }
+        return found;
     }
 
     @Test

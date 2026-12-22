@@ -215,7 +215,7 @@ Every other audio and video codec comes from [smalt-audio](../audio/README.md#fo
 | DASH periods, preselections | ✅ | ✅ | `PackagingOptions.periodStarts`, `preselections` |
 | DASH representation selection | ✅ | — | `DashDemuxerOptions.representationSelector`, `preferredLanguages`; adaptation set switching |
 | DASH dynamic manifests | ✅ | ✅ | Read with `DashDemuxerOptions.followLive`, written with `PackagingOptions.Presentation.LIVE` |
-| Low-latency DASH | — | ✅ | Chunked CMAF segments, `availabilityTimeOffset`, `ServiceDescription` latency, `ProducerReferenceTime`; `PackagingOptions.Builder.lowLatency` |
+| Low-latency DASH | — | ✅ | Chunked CMAF segments, `availabilityTimeOffset`, `ServiceDescription` latency, a `ProducerReferenceTime` in every adaptation set; `PackagingOptions.Builder.lowLatency` |
 | DASH `$SubNumber$`, base URL failover, `xlink` | ✅ | ❌ | Segment sequences (`S@k`), alternative `BaseURL`s, remote elements |
 | Event messages (`emsg`, MPD `EventStream`) | ✅ | ✅ | SCTE-35, ID3, callbacks; in band or in the manifest |
 | AES-128, SAMPLE-AES, SAMPLE-AES-CTR | ✅ | ✅ | Clear keys only |

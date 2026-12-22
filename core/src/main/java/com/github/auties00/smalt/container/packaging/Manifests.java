@@ -1106,12 +1106,13 @@ final class Manifests {
                         .append(escape(pathway.baseUri())).append("</BaseURL>\n");
             }
         }
-        if (lowLatency && dynamic) {
-            text.append("  <ServiceDescription id=\"0\">\n    <Latency target=\"")
-                    .append(3 * options.partMicros().getAsLong() / 1000).append("\" referenceId=\"0\"/>\n")
-                    .append("  </ServiceDescription>\n");
-        }
         var periods = periods(presentation, streams);
+        var reference = lowLatency && dynamic ? latencyReference(presentation, sets, ids, periods) : -1;
+        if (reference >= 0) {
+            text.append("  <ServiceDescription id=\"0\">\n    <Latency target=\"")
+                    .append(3 * options.partMicros().getAsLong() / 1000).append("\" referenceId=\"").append(reference)
+                    .append("\"/>\n  </ServiceDescription>\n");
+        }
         Set<String> previousSets = Set.of();
         for (var index = 0; index < periods.size(); index++) {
             var period = periods.get(index);
@@ -1140,8 +1141,8 @@ final class Manifests {
             previousSets = listed.keySet();
         }
         if (publish != null) {
-            text.append("  <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" value=\"").append(publish)
-                    .append("\"/>\n");
+            text.append("  ");
+            utcTiming(text, publish);
         }
         if (steering != null) {
             text.append("  <ContentSteering defaultServiceLocation=\"").append(escape(steering.defaultPathway().id()))
@@ -1447,11 +1448,9 @@ final class Manifests {
         if (head.member.kind() != Rendition.Kind.VARIANT) {
             text.append("      <Label>").append(escape(head.member.label())).append("</Label>\n");
         }
-        if (head.stream.isLowLatency() && presentation.options.presentation()
-                != PackagingOptions.Presentation.ON_DEMAND) {
-            // media time zero is presented at the availability start time (DASH-IF IOP low-latency modes)
-            text.append("      <ProducerReferenceTime id=\"0\" type=\"encoder\" wallClockTime=\"")
-                    .append(TIME.format(presentation.start)).append("\" presentationTime=\"0\"/>\n");
+        if (presentation.options.partMicros().isPresent()
+                && presentation.options.presentation() != PackagingOptions.Presentation.ON_DEMAND) {
+            producerReferenceTime(text, presentation, members, referenceId(period, id, ids.size()), period);
         }
         if (head.role == Presentation.Role.VIDEO) {
             captions(text, head.member.rendition.closedCaptions());
@@ -1468,6 +1467,101 @@ final class Manifests {
             representation(text, presentation, output, period, ranges.get(output));
         }
         text.append("    </AdaptationSet>\n");
+    }
+
+    /**
+     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} refers to:
+     * that of the adaptation set of the cue reference, the first video stream, in the first period the manifest lists,
+     * or else that of the first adaptation set it lists there. Every reference ties media time zero to the
+     * {@code availabilityStartTime}, so the latency is the same whichever is named; the one named is listed in this
+     * version of the manifest.
+     *
+     * @param presentation the packaged presentation, its options and streams
+     * @param sets the streams of each adaptation set, by key
+     * @param ids the identifier of each adaptation set, by key
+     * @param periods the periods the manifest lists
+     * @return the identifier, or -1 when the manifest lists no period
+     */
+    private static long latencyReference(Presentation presentation, Map<String, List<Presentation.Output>> sets,
+                                         Map<String, Integer> ids, List<Period> periods) {
+        if (periods.isEmpty()) {
+            return -1;
+        }
+        var period = periods.getFirst();
+        var next = periods.size() > 1 ? periods.get(1) : null;
+        String first = null;
+        for (var entry : sets.entrySet()) {
+            for (var output : entry.getValue()) {
+                var range = range(presentation, output, period, next);
+                if (range[1] <= range[0]) {
+                    continue;
+                }
+                if (output == presentation.cueReference) {
+                    return referenceId(period, ids.get(entry.getKey()), ids.size());
+                }
+                if (first == null) {
+                    first = entry.getKey();
+                }
+            }
+        }
+        return first == null ? -1 : referenceId(period, ids.get(first), ids.size());
+    }
+
+    /**
+     * Returns the identifier of the {@code ProducerReferenceTime} of an adaptation set in a period: unique in the
+     * manifest (DASH-IF IOP low-latency modes clause 9.X.4.3), and the same in every version of it.
+     *
+     * @param period the period that lists the set
+     * @param set the identifier of the adaptation set
+     * @param sets the number of adaptation sets
+     * @return the identifier
+     */
+    private static long referenceId(Period period, int set, int sets) {
+        return (long) (period.boundary() + 1) * sets + set;
+    }
+
+    /**
+     * Writes the {@code ProducerReferenceTime} of an adaptation set of a low-latency manifest (ISO/IEC 23009-1 clause
+     * 5.12, DASH-IF IOP low-latency modes clause 9.X.4.3), every set's, trick play and text included, so that the
+     * timeline of each is tied to the wall clock the latency is measured on. Media time zero is produced at the
+     * {@code availabilityStartTime}, so the reference gives the {@code presentationTimeOffset} of the period's start
+     * and the wall-clock time of that start. Its {@code UTCTiming} is the manifest's, whose scheme gives the
+     * {@code wallClockTime} its {@code xs:dateTime} form.
+     *
+     * @param text the manifest being written
+     * @param presentation the packaged presentation, its options and streams
+     * @param members the streams of the set the period lists
+     * @param id the identifier of the reference
+     * @param period the period that lists the set
+     */
+    private static void producerReferenceTime(StringBuilder text, Presentation presentation,
+                                              List<Presentation.Output> members, long id, Period period) {
+        var timescale = timescale(members.getFirst().stream);
+        var start = period.startMicros();
+        for (var output : members) {
+            if (timescale(output.stream) != timescale) {
+                // no one presentationTimeOffset: time zero at the availability start time holds in every timescale
+                start = 0;
+                break;
+            }
+        }
+        text.append("      <ProducerReferenceTime id=\"").append(id).append("\" type=\"encoder\" wallClockTime=\"")
+                .append(TIME.format(at(presentation.start, start))).append("\" presentationTime=\"")
+                .append(ticks(start, timescale)).append("\">\n        ");
+        utcTiming(text, TIME.format(presentation.published));
+        text.append("      </ProducerReferenceTime>\n");
+    }
+
+    /**
+     * Writes the {@code UTCTiming} of a dynamic manifest: the time it was published at, in the manifest
+     * ({@code urn:mpeg:dash:utc:direct:2014}).
+     *
+     * @param text the manifest being written
+     * @param publish the publish time, as an {@code xs:dateTime}
+     */
+    private static void utcTiming(StringBuilder text, String publish) {
+        text.append("<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" value=\"").append(publish)
+                .append("\"/>\n");
     }
 
     /**
@@ -1597,7 +1691,7 @@ final class Manifests {
             text.append("        <AudioChannelConfiguration schemeIdUri=\"urn:mpeg:dash:23003:3:audio_channel_configuration:2011\"")
                     .append(" value=\"").append(audio.layout().get().channels()).append("\"/>\n");
         }
-        var timescale = isWebm(stream) ? WebmSegmentMuxer.TIMESCALE : timescaleOf(track.timeBase());
+        var timescale = timescale(stream);
         var ranged = stream.init != null && stream.init.ranged();
         var first = range[0];
         var end = range[1];
@@ -1768,6 +1862,15 @@ final class Manifests {
     private static long timescaleOf(Rational timeBase) {
         var reduced = timeBase.reduce();
         return reduced.numerator() == 1 && reduced.denominator() <= Integer.MAX_VALUE ? reduced.denominator() : 90_000;
+    }
+
+    /**
+     * {@return the timescale of a stream's representation: milliseconds for WebM, else its track's time base}
+     *
+     * @param stream the segmented stream
+     */
+    private static long timescale(SegmentedStream stream) {
+        return isWebm(stream) ? WebmSegmentMuxer.TIMESCALE : timescaleOf(stream.tracks.getFirst().timeBase());
     }
 
     /**
