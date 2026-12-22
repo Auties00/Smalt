@@ -900,7 +900,8 @@ class ValidatorsTest {
 
         @Test
         @DisplayName("reject a low-latency manifest with an adaptation set without a producer reference time, a "
-                + "repeated or missing identifier, or references to different wall clocks")
+                + "repeated or missing identifier, a reference off its period's start, or references to different "
+                + "wall clocks")
         void producerReferenceTimes() throws IOException, MediaException, InterruptedException {
             Validators.assertValidDash(lowLatency("streaming-latency", true, false, 0));
             assertRejected(lowLatency("streaming-latency-missing", false, false, 0),
@@ -910,6 +911,9 @@ class ValidatorsTest {
             var unnamed = lowLatency("streaming-latency-unnamed", true, false, 0);
             replace(unnamed, "referenceId=\"0\"", "referenceId=\"9\"");
             assertRejected(unnamed, "names no ProducerReferenceTime");
+            var offset = lowLatency("streaming-latency-offset", true, false, 0);
+            replace(offset, "presentationTime=\"0\"", "presentationTime=\"1\"");
+            assertRejected(offset, "is not the presentationTimeOffset");
         }
     }
 

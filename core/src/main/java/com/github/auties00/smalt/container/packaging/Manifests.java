@@ -1448,9 +1448,12 @@ final class Manifests {
         if (head.member.kind() != Rendition.Kind.VARIANT) {
             text.append("      <Label>").append(escape(head.member.label())).append("</Label>\n");
         }
-        if (presentation.options.partMicros().isPresent()
-                && presentation.options.presentation() != PackagingOptions.Presentation.ON_DEMAND) {
-            producerReferenceTime(text, presentation, members, referenceId(period, id, ids.size()), period);
+        var references = presentation.options.partMicros().isPresent()
+                && presentation.options.presentation() != PackagingOptions.Presentation.ON_DEMAND;
+        var shared = references && oneTimescale(members);
+        if (shared) {
+            producerReferenceTime(text, "      ", presentation, timescale(head.stream),
+                    referenceId(presentation, period, ids.size(), id, null), period);
         }
         if (head.role == Presentation.Role.VIDEO) {
             captions(text, head.member.rendition.closedCaptions());
@@ -1464,17 +1467,15 @@ final class Manifests {
             text.append("      <Role schemeIdUri=\"urn:mpeg:dash:role:2011\" value=\"").append(role).append("\"/>\n");
         }
         for (var output : members) {
-            representation(text, presentation, output, period, ranges.get(output));
+            representation(text, presentation, output, period, ranges.get(output), references && !shared
+                    ? referenceId(presentation, period, ids.size(), id, output) : -1);
         }
         text.append("    </AdaptationSet>\n");
     }
 
     /**
-     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} refers to:
-     * that of the adaptation set of the cue reference, the first video stream, in the first period the manifest lists,
-     * or else that of the first adaptation set it lists there. Every reference ties media time zero to the
-     * {@code availabilityStartTime}, so the latency is the same whichever is named; the one named is listed in this
-     * version of the manifest.
+     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} names:
+     * that of the cue reference's set in the first period listed, or else of the first set listed there.
      *
      * @param presentation the packaged presentation, its options and streams
      * @param sets the streams of each adaptation set, by key
@@ -1489,67 +1490,87 @@ final class Manifests {
         }
         var period = periods.getFirst();
         var next = periods.size() > 1 ? periods.get(1) : null;
-        String first = null;
+        var chosen = -1L;
         for (var entry : sets.entrySet()) {
+            var listed = new ArrayList<Presentation.Output>();
             for (var output : entry.getValue()) {
                 var range = range(presentation, output, period, next);
-                if (range[1] <= range[0]) {
-                    continue;
-                }
-                if (output == presentation.cueReference) {
-                    return referenceId(period, ids.get(entry.getKey()), ids.size());
-                }
-                if (first == null) {
-                    first = entry.getKey();
+                if (range[1] > range[0]) {
+                    listed.add(output);
                 }
             }
+            if (listed.isEmpty()) {
+                continue;
+            }
+            var named = listed.contains(presentation.cueReference) ? presentation.cueReference : listed.getFirst();
+            var id = referenceId(presentation, period, ids.size(), ids.get(entry.getKey()),
+                    oneTimescale(listed) ? null : named);
+            if (named == presentation.cueReference) {
+                return id;
+            }
+            if (chosen < 0) {
+                chosen = id;
+            }
         }
-        return first == null ? -1 : referenceId(period, ids.get(first), ids.size());
+        return chosen;
     }
 
     /**
-     * Returns the identifier of the {@code ProducerReferenceTime} of an adaptation set in a period: unique in the
-     * manifest (DASH-IF IOP low-latency modes clause 9.X.4.3), and the same in every version of it.
+     * Returns the identifier of a {@code ProducerReferenceTime} of a period, unique in the manifest and the same in
+     * every version of it: that of an adaptation set, or of one representation of a set whose representations count
+     * time in different timescales.
      *
+     * @param presentation the packaged presentation, its options and streams
      * @param period the period that lists the set
-     * @param set the identifier of the adaptation set
      * @param sets the number of adaptation sets
+     * @param set the identifier of the adaptation set
+     * @param output the stream of the representation, or {@code null} for the set
      * @return the identifier
      */
-    private static long referenceId(Period period, int set, int sets) {
-        return (long) (period.boundary() + 1) * sets + set;
+    private static long referenceId(Presentation presentation, Period period, int sets, int set,
+                                    Presentation.Output output) {
+        var each = sets + presentation.outputs.size();
+        return (long) (period.boundary() + 1) * each + (output == null ? set
+                : sets + presentation.outputs.indexOf(output));
     }
 
     /**
-     * Writes the {@code ProducerReferenceTime} of an adaptation set of a low-latency manifest (ISO/IEC 23009-1 clause
-     * 5.12, DASH-IF IOP low-latency modes clause 9.X.4.3), every set's, trick play and text included, so that the
-     * timeline of each is tied to the wall clock the latency is measured on. Media time zero is produced at the
-     * {@code availabilityStartTime}, so the reference gives the {@code presentationTimeOffset} of the period's start
-     * and the wall-clock time of that start. Its {@code UTCTiming} is the manifest's, whose scheme gives the
-     * {@code wallClockTime} its {@code xs:dateTime} form.
+     * {@return whether the representations of a set count time in one timescale, and so share one
+     * {@code presentationTimeOffset}}
      *
-     * @param text the manifest being written
-     * @param presentation the packaged presentation, its options and streams
      * @param members the streams of the set the period lists
-     * @param id the identifier of the reference
-     * @param period the period that lists the set
      */
-    private static void producerReferenceTime(StringBuilder text, Presentation presentation,
-                                              List<Presentation.Output> members, long id, Period period) {
+    private static boolean oneTimescale(List<Presentation.Output> members) {
         var timescale = timescale(members.getFirst().stream);
-        var start = period.startMicros();
         for (var output : members) {
             if (timescale(output.stream) != timescale) {
-                // no one presentationTimeOffset: time zero at the availability start time holds in every timescale
-                start = 0;
-                break;
+                return false;
             }
         }
-        text.append("      <ProducerReferenceTime id=\"").append(id).append("\" type=\"encoder\" wallClockTime=\"")
-                .append(TIME.format(at(presentation.start, start))).append("\" presentationTime=\"")
-                .append(ticks(start, timescale)).append("\">\n        ");
+        return true;
+    }
+
+    /**
+     * Writes a {@code ProducerReferenceTime} of a low-latency manifest (ISO/IEC 23009-1 clause 5.12, DASH-IF IOP
+     * low-latency modes clause 9.X.4.3): the {@code presentationTimeOffset} of the period's start, produced at the
+     * {@code availabilityStartTime} plus that start, on the manifest's {@code UTCTiming}.
+     *
+     * @param text the manifest being written
+     * @param indent the indentation of the element
+     * @param presentation the packaged presentation, its options and streams
+     * @param timescale the timescale of the representations it applies to
+     * @param id the identifier of the reference
+     * @param period the period that lists it
+     */
+    private static void producerReferenceTime(StringBuilder text, String indent, Presentation presentation,
+                                              long timescale, long id, Period period) {
+        var start = period.startMicros();
+        text.append(indent).append("<ProducerReferenceTime id=\"").append(id)
+                .append("\" type=\"encoder\" wallClockTime=\"").append(TIME.format(at(presentation.start, start)))
+                .append("\" presentationTime=\"").append(ticks(start, timescale)).append("\">\n").append(indent)
+                .append("  ");
         utcTiming(text, TIME.format(presentation.published));
-        text.append("      </ProducerReferenceTime>\n");
+        text.append(indent).append("</ProducerReferenceTime>\n");
     }
 
     /**
@@ -1652,9 +1673,10 @@ final class Manifests {
      * @param output the stream the representation describes
      * @param period the period that lists it
      * @param range the index of the first segment the period lists and the index past the last
+     * @param reference the identifier of the representation's {@code ProducerReferenceTime}, or -1 for none
      */
     private static void representation(StringBuilder text, Presentation presentation, Presentation.Output output,
-                                       Period period, int[] range) {
+                                       Period period, int[] range, long reference) {
         var stream = output.stream;
         var track = stream.tracks.getFirst();
         text.append("      <Representation id=\"").append(escape(stream.name)).append("\" bandwidth=\"")
@@ -1692,6 +1714,9 @@ final class Manifests {
                     .append(" value=\"").append(audio.layout().get().channels()).append("\"/>\n");
         }
         var timescale = timescale(stream);
+        if (reference >= 0) {
+            producerReferenceTime(text, "        ", presentation, timescale, reference, period);
+        }
         var ranged = stream.init != null && stream.init.ranged();
         var first = range[0];
         var end = range[1];

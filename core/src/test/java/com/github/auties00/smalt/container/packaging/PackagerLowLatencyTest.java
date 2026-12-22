@@ -273,7 +273,7 @@ class PackagerLowLatencyTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"one period", "two periods", "two timescales"})
+    @ValueSource(strings = {"one period", "two periods", "two timescales", "byte ranges", "live window"})
     @DisplayName("declare a producer reference time of the same wall clock in every adaptation set of a low-latency "
             + "DASH manifest, trick play and text included, one of which the latency names")
     void dashReferenceTimes(String layout) throws Exception {
@@ -284,6 +284,12 @@ class PackagerLowLatencyTest {
                 .trickPlay(true);
         if (!layout.equals("one period")) {
             options.periodStarts(List.of(3_000_000L));
+        }
+        if (layout.equals("byte ranges")) {
+            options.byteRanges(true);
+        } else if (layout.equals("live window")) {
+            // the first period leaves the window, and with it the reference the latency named
+            options.presentation(PackagingOptions.Presentation.LIVE).windowSegments(2);
         }
         // a second variant at 25 frames per second counts its time in 1/12800 s, the first in 1/15360 s
         var second = layout.equals("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
@@ -303,7 +309,9 @@ class PackagerLowLatencyTest {
         assertTrue(versions.size() >= 4, versions.size() + " versions");
         var listed = new HashSet<String>();
         var timescales = new HashSet<Long>();
-        var periodCount = 0;
+        var referenced = new HashSet<String>();
+        var periodCounts = new HashSet<Integer>();
+        var mixed = false;
         for (var version : versions) {
             var factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
@@ -316,64 +324,64 @@ class PackagerLowLatencyTest {
                 var start = Duration.parse(period.getAttribute("start"));
                 Instant videoClock = null;
                 for (var set : elements(period, "AdaptationSet")) {
-                    var references = elements(set, "ProducerReferenceTime");
                     var trick = elements(set, "EssentialProperty").stream().anyMatch(property -> property
                             .getAttribute("schemeIdUri").equals("http://dashif.org/guidelines/trickmode"));
                     var kind = trick ? "trick" : set.getAttribute("contentType");
                     var where = "period " + period.getAttribute("id") + " " + kind + "\n" + version;
-                    assertEquals(1, references.size(), where);
-                    var reference = references.getFirst();
-                    ids.add(reference.getAttribute("id"));
-                    assertEquals("encoder", reference.getAttribute("type"), where);
-                    // the wall clock is in the format of the clock the manifest names (ISO/IEC 23009-1 clause 5.12)
-                    var clock = elements(reference, "UTCTiming");
-                    assertEquals(1, clock.size(), where);
-                    assertEquals(timing.getAttribute("schemeIdUri"), clock.getFirst().getAttribute("schemeIdUri"),
-                            where);
-                    assertEquals(timing.getAttribute("value"), clock.getFirst().getAttribute("value"), where);
-                    var wallClock = Instant.parse(reference.getAttribute("wallClockTime"));
-                    var time = Long.parseLong(reference.getAttribute("presentationTime"));
+                    var shared = elements(set, "ProducerReferenceTime");
                     var setTimescales = new HashSet<Long>();
                     for (var representation : elements(set, "Representation")) {
-                        var template = elements(representation, "SegmentTemplate").getFirst();
-                        var timescale = Long.parseLong(template.getAttribute("timescale"));
+                        var addressing = elements(representation, "SegmentTemplate");
+                        if (addressing.isEmpty()) {
+                            addressing = elements(representation, "SegmentList");
+                        }
+                        var timescale = Long.parseLong(addressing.getFirst().getAttribute("timescale"));
                         setTimescales.add(timescale);
-                        var offset = template.hasAttribute("presentationTimeOffset")
-                                ? Long.parseLong(template.getAttribute("presentationTimeOffset")) : 0;
-                        // media time zero at the availability start time in every representation (the PRT0 of
-                        // ETSI TS 103 285 clause 10.20.4), within half a tick of the presentationTimeOffset
-                        var anchor = wallClock.toEpochMilli() * 1000 - (time - offset) * 1_000_000 / timescale
-                                - start.toNanos() / 1000;
-                        assertTrue(Math.abs(anchor - START.toEpochMilli() * 1000) <= 500_000 / timescale + 2, where);
+                        var offset = addressing.getFirst().hasAttribute("presentationTimeOffset")
+                                ? Long.parseLong(addressing.getFirst().getAttribute("presentationTimeOffset")) : 0;
+                        var own = elements(representation, "ProducerReferenceTime");
+                        // one reference, of the set or of each representation
+                        assertEquals(1, shared.size() + own.size(), where);
+                        var reference = shared.isEmpty() ? own.getFirst() : shared.getFirst();
+                        if (shared.isEmpty() || representation == elements(set, "Representation").getFirst()) {
+                            ids.add(reference.getAttribute("id"));
+                        }
+                        assertEquals("encoder", reference.getAttribute("type"), where);
+                        // the wall clock is in the format of the manifest's clock (ISO/IEC 23009-1 clause 5.12)
+                        var clock = elements(reference, "UTCTiming");
+                        assertEquals(1, clock.size(), where);
+                        assertEquals(timing.getAttribute("schemeIdUri"), clock.getFirst().getAttribute("schemeIdUri"),
+                                where);
+                        assertEquals(timing.getAttribute("value"), clock.getFirst().getAttribute("value"), where);
+                        var wallClock = Instant.parse(reference.getAttribute("wallClockTime"));
+                        // DASH-IF IOP low-latency modes clause 9.X.4.3: the time of the period's start, produced
+                        // at the availability start time plus that start, the wall clock written to the millisecond
+                        assertEquals(offset, Long.parseLong(reference.getAttribute("presentationTime")), where);
+                        var late = Duration.between(START.plus(start), wallClock).toNanos();
+                        assertTrue(late <= 0 && late > -1_000_000, where);
+                        if (kind.equals("video")) {
+                            videoClock = wallClock;
+                        } else if (trick) {
+                            assertEquals(videoClock, wallClock, where);
+                        }
                     }
+                    assertEquals(setTimescales.size() == 1, !shared.isEmpty(), where);
+                    mixed |= setTimescales.size() > 1;
                     timescales.addAll(setTimescales);
-                    if (setTimescales.size() == 1) {
-                        // DASH-IF IOP low-latency modes clause 9.X.4.3: the time of the period's start
-                        var offset = elements(elements(set, "Representation").getFirst(), "SegmentTemplate")
-                                .getFirst().getAttribute("presentationTimeOffset");
-                        assertEquals(offset.isEmpty() ? 0 : Long.parseLong(offset), time, where);
-                        assertEquals(START.plus(start), wallClock, where);
-                    } else {
-                        // no one presentationTimeOffset: media time zero, at the availability start time
-                        assertEquals(0, time, where);
-                        assertEquals(START, wallClock, where);
-                    }
-                    if (kind.equals("video")) {
-                        videoClock = wallClock;
-                    } else if (trick) {
-                        assertEquals(videoClock, wallClock, where);
-                    }
                     listed.add(kind);
                 }
             }
             assertEquals(ids.size(), ids.stream().distinct().count(), "unique identifiers " + ids + "\n" + version);
             var latency = elements(elements(mpd, "ServiceDescription").getFirst(), "Latency").getFirst();
             assertTrue(ids.contains(latency.getAttribute("referenceId")), version);
-            periodCount = periodsListed.size();
+            referenced.add(latency.getAttribute("referenceId"));
+            periodCounts.add(periodsListed.size());
         }
-        assertEquals(layout.equals("one period") ? 1 : 2, periodCount, versions.getLast());
+        assertEquals(layout.equals("one period") ? Set.of(1) : Set.of(1, 2), periodCounts, versions.getLast());
         assertEquals(Set.of("video", "audio", "text", "trick"), listed);
-        assertEquals(layout.equals("two timescales"), timescales.contains(12_800L), timescales.toString());
+        assertEquals(layout.equals("two timescales"), mixed, timescales.toString());
+        // the latency names a reference of a period the window still lists
+        assertEquals(layout.equals("live window"), referenced.size() > 1, referenced.toString());
     }
 
     /** Returns the child elements of a name in the DASH namespace. */
