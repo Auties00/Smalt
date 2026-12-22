@@ -1474,9 +1474,10 @@ final class Manifests {
     }
 
     /**
-     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} names, one
-     * of an adaptation set in the first period listed: the cue reference's set, else the first set listed there whose
-     * representations share a timescale, else the cue reference's representation or the first listed.
+     * Returns the identifier of the {@code ProducerReferenceTime} a low-latency manifest's {@code Latency} names, in
+     * the first period listed: that of the cue reference's set when its representations share a timescale, else of
+     * the first such set listed there, else of the representation of least bandwidth of the cue reference's set or of
+     * the first set listed, which a player reads a reference of the set in the timescale of.
      *
      * @param presentation the packaged presentation, its options and streams
      * @param sets the streams of each adaptation set, by key
@@ -1515,8 +1516,13 @@ final class Manifests {
                     shared = referenceId(presentation, period, ids.size(), set, null);
                 }
             } else if (cue || own < 0) {
-                own = referenceId(presentation, period, ids.size(), set, cue ? presentation.cueReference
-                        : listed.getFirst());
+                var least = listed.getFirst();
+                for (var output : listed) {
+                    if (Math.max(1, output.stream.peakBandwidth()) < Math.max(1, least.stream.peakBandwidth())) {
+                        least = output;
+                    }
+                }
+                own = referenceId(presentation, period, ids.size(), set, least);
             }
         }
         return shared >= 0 ? shared : own;

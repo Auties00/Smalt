@@ -274,7 +274,7 @@ class PackagerLowLatencyTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"one period", "two periods", "two timescales", "byte ranges", "live window",
-            "two timescales in a live window"})
+            "two timescales in a live window", "video only in two timescales in a live window"})
     @DisplayName("declare a producer reference time of the same wall clock in every adaptation set of a low-latency "
             + "DASH manifest, trick play and text included, one of which the latency names")
     void dashReferenceTimes(String layout) throws Exception {
@@ -293,14 +293,22 @@ class PackagerLowLatencyTest {
             options.presentation(PackagingOptions.Presentation.LIVE).windowSegments(2);
         }
         // a second variant at 25 frames per second counts its time in 1/12800 s, the first in 1/15360 s
-        var second = layout.startsWith("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+        var videoOnly = layout.startsWith("video only");
+        var second = layout.contains("two timescales") ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
                 "testsrc2=size=160x120:rate=25:duration=6"), List.of("-c:v", "libx264", "-b:v", "150k", "-g", "25",
                 "-keyint_min", "25", "-sc_threshold", "0", "-bf", "0")) : null;
-        try (var video = MediaSource.of(Presentations.video("320x240", "400k", 30));
+        // without audio and text, no set has representations of one timescale
+        var first = videoOnly ? Fixtures.ffmpeg("mp4", List.of("-f", "lavfi", "-i",
+                "testsrc2=size=320x240:rate=30:duration=6"), List.of("-c:v", "libx264", "-b:v", "400k", "-g", "30",
+                "-keyint_min", "30", "-sc_threshold", "0", "-bf", "0")) : Presentations.video("320x240", "400k", 30);
+        try (var video = MediaSource.of(first);
              var text = MediaSource.of(Presentations.text("ll-dash-reference.srt", Presentations.SRT));
              var other = second == null ? null : MediaSource.of(second)) {
-            var renditions = new ArrayList<>(List.of(Rendition.of("v", video), Rendition.builder(text)
-                    .kind(Rendition.Kind.SUBTITLES).name("s").language("en").build()));
+            var renditions = new ArrayList<>(List.of(Rendition.of("v", video)));
+            if (!videoOnly) {
+                renditions.add(Rendition.builder(text).kind(Rendition.Kind.SUBTITLES).name("s").language("en")
+                        .build());
+            }
             if (other != null) {
                 renditions.add(Rendition.of("w", other));
             }
@@ -313,6 +321,7 @@ class PackagerLowLatencyTest {
         var referenced = new HashSet<String>();
         var periodCounts = new HashSet<Integer>();
         var mixed = false;
+        var fellBack = false;
         for (var version : versions) {
             var factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
@@ -321,6 +330,7 @@ class PackagerLowLatencyTest {
             var timing = elements(mpd, "UTCTiming").getFirst();
             var ids = new ArrayList<String>();
             var ofSets = new HashSet<String>();
+            var leastBandwidth = new HashSet<String>();
             var periodsListed = elements(mpd, "Period");
             for (var period : periodsListed) {
                 var start = Duration.parse(period.getAttribute("start"));
@@ -350,6 +360,12 @@ class PackagerLowLatencyTest {
                         }
                         if (!shared.isEmpty()) {
                             ofSets.add(reference.getAttribute("id"));
+                        } else {
+                            var bandwidth = Long.parseLong(representation.getAttribute("bandwidth"));
+                            if (elements(set, "Representation").stream().allMatch(sibling -> Long.parseLong(sibling
+                                    .getAttribute("bandwidth")) >= bandwidth)) {
+                                leastBandwidth.add(reference.getAttribute("id"));
+                            }
                         }
                         assertEquals("encoder", reference.getAttribute("type"), where);
                         // the wall clock is in the format of the manifest's clock (ISO/IEC 23009-1 clause 5.12)
@@ -379,14 +395,18 @@ class PackagerLowLatencyTest {
             assertEquals(ids.size(), ids.stream().distinct().count(), "unique identifiers " + ids + "\n" + version);
             var latency = elements(elements(mpd, "ServiceDescription").getFirst(), "Latency").getFirst();
             assertTrue(ids.contains(latency.getAttribute("referenceId")), version);
-            // a reference of a set, which applies in one timescale
-            assertTrue(ofSets.contains(latency.getAttribute("referenceId")), version);
+            // a reference of a set, which applies in one timescale, else that of the representation a player reads
+            // the references of its set in the timescale of, the one of least bandwidth
+            var named = latency.getAttribute("referenceId");
+            assertTrue(ofSets.contains(named) || ofSets.isEmpty() && leastBandwidth.contains(named), version);
+            fellBack |= !ofSets.contains(named);
             referenced.add(latency.getAttribute("referenceId"));
             periodCounts.add(periodsListed.size());
         }
         assertEquals(layout.equals("one period") ? Set.of(1) : Set.of(1, 2), periodCounts, versions.getLast());
-        assertEquals(Set.of("video", "audio", "text", "trick"), listed);
-        assertEquals(layout.startsWith("two timescales"), mixed, timescales.toString());
+        assertEquals(videoOnly ? Set.of("video", "trick") : Set.of("video", "audio", "text", "trick"), listed);
+        assertEquals(layout.contains("two timescales"), mixed, timescales.toString());
+        assertEquals(videoOnly, fellBack, layout);
         // the latency names a reference of a period the window still lists
         assertEquals(layout.endsWith("live window"), referenced.size() > 1, referenced.toString());
     }

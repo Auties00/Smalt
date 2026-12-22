@@ -621,16 +621,17 @@ public final class PackagingOptions {
      *       a segment while it is still being written; a {@code ServiceDescription} declares a target latency of
      *       three parts, measured against the {@code ProducerReferenceTime} of an adaptation set of the first period
      *       listed, the first video stream's (else the first audio stream's) when it lists that stream and its
-     *       representations share a timescale. Every adaptation set, trick play and text included, declares one with
-     *       an identifier of its own (one per representation when they count time in different timescales): media
-     *       time zero is produced at the {@code availabilityStartTime}, so each gives the
-     *       {@code presentationTimeOffset} of its period's start and the wall-clock time of that start, on the clock
-     *       of the manifest's {@code UTCTiming}, the manifest's publish time ({@code urn:mpeg:dash:utc:direct:2014})
-     *       rather than one of the HTTP time sources the DASH-IF low-latency profile asks for; the manifest's profiles
-     *       add the DASH-IF low-latency profile. The {@code SegmentTimeline} lists the completed segments, and
-     *       players address the next one by its number. No part files are written for DASH alone: the segment files
-     *       are written part by part, so an HTTP server that sends a growing file with chunked transfer encoding
-     *       serves them as they grow.</li>
+     *       representations share a timescale, or of a representation when no set there has representations that
+     *       share one: that of least bandwidth, the one whose timescale players read it in. Every adaptation set,
+     *       trick play and text included, declares one with an identifier of its own (one per representation when
+     *       they count time in different timescales): media time zero is produced at the
+     *       {@code availabilityStartTime}, so each gives the {@code presentationTimeOffset} of its period's start
+     *       and the wall-clock time of that start, on the clock of the manifest's {@code UTCTiming}, the manifest's
+     *       publish time ({@code urn:mpeg:dash:utc:direct:2014}) rather than one of the HTTP time sources the DASH-IF
+     *       low-latency profile asks for; the manifest's profiles add the DASH-IF low-latency profile. The
+     *       {@code SegmentTimeline} lists the completed segments, and players address the next one by its number. No
+     *       part files are written for DASH alone: the segment files are written part by part, so an HTTP server
+     *       that sends a growing file with chunked transfer encoding serves them as they grow.</li>
      * </ul>
      * Subtitle renditions stay whole segments, and so do trick-play streams.
      */
