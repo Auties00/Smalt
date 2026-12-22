@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
+import java.util.Set;
 
 /**
  * Holds the settings of a {@link Packager}: the manifests written, the segment format, the segment
@@ -139,7 +140,7 @@ public final class PackagingOptions {
     private static final PackagingOptions HLS = new PackagingOptions(true, false, SegmentFormat.MPEG_TS,
             DEFAULT_SEGMENT_MICROS, false, false, "master.m3u8", "manifest.mpd", TagMode.COPY, null, null,
             Presentation.ON_DEMAND, DEFAULT_WINDOW_SEGMENTS, false, null, false, 0, List.of(), EventDelivery.MANIFEST,
-            List.of(), List.of(), 0, List.of(), null);
+            List.of(), List.of(), 0, List.of(), null, List.of());
 
     /**
      * The options of {@link #hlsCmaf()}.
@@ -223,6 +224,7 @@ public final class PackagingOptions {
      * The content steering, or {@code null} for none.
      */
     private final ContentSteering contentSteering;
+    private final List<TimeSource> timeSources;
 
     private PackagingOptions(boolean hls, boolean dash, SegmentFormat segmentFormat, long segmentMicros,
                              boolean byteRanges, boolean segmentIndex, String masterPlaylistName, String manifestName,
@@ -230,7 +232,8 @@ public final class PackagingOptions {
                              int windowSegments, boolean removeExpiredSegments, Instant programDateTime,
                              boolean trickPlay, int targetDuration, List<EventMessage> events,
                              EventDelivery eventDelivery, List<Long> periodStarts, List<Preselection> preselections,
-                             long partMicros, List<SessionData> sessionData, ContentSteering contentSteering) {
+                             long partMicros, List<SessionData> sessionData, ContentSteering contentSteering,
+                             List<TimeSource> timeSources) {
         this.hls = hls;
         this.dash = dash;
         this.segmentFormat = segmentFormat;
@@ -255,6 +258,7 @@ public final class PackagingOptions {
         this.partMicros = partMicros;
         this.sessionData = sessionData;
         this.contentSteering = contentSteering;
+        this.timeSources = timeSources;
     }
 
     /**
@@ -455,8 +459,9 @@ public final class PackagingOptions {
      * duration of a growing playlist never changes (RFC 8216 clause 4.3.3.1): it is {@link #targetDuration()}, or
      * the segment duration rounded to whole seconds. The dynamic DASH manifest declares its
      * {@code availabilityStartTime} at {@link #programDateTime()}, or at the time packaging started without one,
-     * and a {@code publishTime} and a {@code UTCTiming} of that time plus the media time reached, so it describes
-     * the presentation as a live source producing it in real time would.
+     * and a {@code publishTime} of that time plus the media time reached, so it describes the presentation as a live
+     * source producing it in real time would; its {@code UTCTiming} gives that publish time, or names the
+     * {@link #timeSources()}.
      */
     public Presentation presentation() {
         return presentation;
@@ -626,9 +631,9 @@ public final class PackagingOptions {
      *       trick play and text included, declares one with an identifier of its own (one per representation when
      *       they count time in different timescales): media time zero is produced at the
      *       {@code availabilityStartTime}, so each gives the {@code presentationTimeOffset} of its period's start
-     *       and the wall-clock time of that start, on the clock of the manifest's {@code UTCTiming}, the manifest's
-     *       publish time ({@code urn:mpeg:dash:utc:direct:2014}) rather than one of the HTTP time sources the DASH-IF
-     *       low-latency profile asks for; the manifest's profiles add the DASH-IF low-latency profile. The
+     *       and the wall-clock time of that start, on the clock of the manifest's first {@code UTCTiming}, which it
+     *       carries: the first of the {@link #timeSources()}, as the DASH-IF low-latency profile asks, or else the
+     *       publish time of the manifest; the manifest's profiles add the DASH-IF low-latency profile. The
      *       {@code SegmentTimeline} lists the completed segments, and players address the next one by its number. No
      *       part files are written for DASH alone: the segment files are written part by part, so an HTTP server
      *       that sends a growing file with chunked transfer encoding serves them as they grow.</li>
@@ -656,6 +661,31 @@ public final class PackagingOptions {
         return Optional.ofNullable(contentSteering);
     }
 
+    /**
+     * {@return the HTTP time sources an event or live DASH manifest names for players to set their clock by, most
+     * preferred first; empty by default}
+     *
+     * <p>The clock of a dynamic DASH manifest is the one its segments become available on, from its
+     * {@code availabilityStartTime}; a player sets its own clock by a {@code UTCTiming} element of the manifest
+     * (ISO/IEC 23009-1 clause 5.8.4.11), whose order is the order of preference.
+     * <ul>
+     *   <li>With time sources, the manifest lists one {@code UTCTiming} element per source, in this order, its
+     *       {@code value} the URL, and no other; with {@link #partMicros() low latency}, every
+     *       {@code ProducerReferenceTime} carries a {@code UTCTiming} identical to the first, the clock of its
+     *       {@code wallClockTime} (DASH-IF IOP low-latency modes clauses 9.X.4.2 and 9.X.4.3). The servers at the
+     *       URLs give UTC, the clock the manifest's availability times count on from {@link #programDateTime()},
+     *       or from the time packaging started without one.</li>
+     *   <li>Without, the manifest gives its own publish time in a {@code UTCTiming} of the
+     *       {@code urn:mpeg:dash:utc:direct:2014} scheme, which a player reads as the time it loaded the manifest,
+     *       and the {@code ProducerReferenceTime} elements carry it too. That scheme is not one of those the DASH-IF
+     *       low-latency profile allows, so a low-latency manifest conforms to that profile only with time
+     *       sources.</li>
+     * </ul>
+     */
+    public List<TimeSource> timeSources() {
+        return timeSources;
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof PackagingOptions that && hls == that.hls && dash == that.dash
@@ -672,7 +702,8 @@ public final class PackagingOptions {
                 && targetDuration == that.targetDuration && events.equals(that.events)
                 && eventDelivery == that.eventDelivery && periodStarts.equals(that.periodStarts)
                 && preselections.equals(that.preselections) && partMicros == that.partMicros
-                && sessionData.equals(that.sessionData) && Objects.equals(contentSteering, that.contentSteering);
+                && sessionData.equals(that.sessionData) && Objects.equals(contentSteering, that.contentSteering)
+                && timeSources.equals(that.timeSources);
     }
 
     @Override
@@ -680,7 +711,7 @@ public final class PackagingOptions {
         return Objects.hash(hls, dash, segmentFormat, segmentMicros, byteRanges, segmentIndex, masterPlaylistName,
                 manifestName, tagMode, tags, encryption, presentation, windowSegments, removeExpiredSegments,
                 programDateTime, trickPlay, targetDuration, events, eventDelivery, periodStarts, preselections,
-                partMicros, sessionData, contentSteering);
+                partMicros, sessionData, contentSteering, timeSources);
     }
 
     @Override
@@ -698,7 +729,8 @@ public final class PackagingOptions {
                 + (preselections.isEmpty() ? "" : ", preselections=" + preselections)
                 + (partMicros == 0 ? "" : ", partMicros=" + partMicros)
                 + (sessionData.isEmpty() ? "" : ", sessionData=" + sessionData)
-                + (contentSteering == null ? "" : ", contentSteering=" + contentSteering) + "]";
+                + (contentSteering == null ? "" : ", contentSteering=" + contentSteering)
+                + (timeSources.isEmpty() ? "" : ", timeSources=" + timeSources) + "]";
     }
 
     /**
@@ -741,6 +773,7 @@ public final class PackagingOptions {
         private Long partMicros;
         private List<SessionData> sessionData;
         private ContentSteering contentSteering;
+        private List<TimeSource> timeSources;
 
         private Builder(PackagingOptions options) {
             this.hls = options.hls;
@@ -767,6 +800,7 @@ public final class PackagingOptions {
             this.partMicros = options.partMicros == 0 ? null : options.partMicros;
             this.sessionData = options.sessionData;
             this.contentSteering = options.contentSteering;
+            this.timeSources = options.timeSources;
         }
 
         /**
@@ -1120,6 +1154,18 @@ public final class PackagingOptions {
         }
 
         /**
+         * Sets the HTTP time sources of an event or live DASH manifest, most preferred first; an empty list restores
+         * the default, the manifest's publish time; see {@link PackagingOptions#timeSources()}.
+         *
+         * @param sources the time sources, copied; {@link #build()} rejects two that are equal
+         * @return this builder
+         */
+        public Builder timeSources(List<TimeSource> sources) {
+            this.timeSources = List.copyOf(sources);
+            return this;
+        }
+
+        /**
          * Builds the options.
          *
          * @return the options
@@ -1144,7 +1190,8 @@ public final class PackagingOptions {
          * identifier; or if low latency is
          * asked of a presentation on demand, of segments other than CMAF, or with a part duration that is not
          * positive or exceeds the segment duration, or with {@link PackagingEncryption.Method#AES_128}; or if session
-         * data is given without HLS or two items share a data identifier and a language
+         * data is given without HLS or two items share a data identifier and a language; or if time sources are given
+         * without DASH or of a presentation on demand, or two are equal
          */
         public PackagingOptions build() {
             if (encryption != null) {
@@ -1282,12 +1329,21 @@ public final class PackagingOptions {
                     }
                 }
             }
+            if (!timeSources.isEmpty()) {
+                if (!dash || presentation == Presentation.ON_DEMAND) {
+                    throw new IllegalArgumentException("time sources need the DASH manifest of an event or live "
+                            + "presentation");
+                }
+                if (Set.copyOf(timeSources).size() != timeSources.size()) {
+                    throw new IllegalArgumentException("a time source is listed twice: " + timeSources);
+                }
+            }
             return new PackagingOptions(hls, dash, segmentFormat, Checks.positive("segment duration", segmentMicros),
                     byteRanges, segmentIndex, checkName("master playlist name", masterPlaylistName),
                     checkName("manifest name", manifestName), tagMode, tags, encryption, presentation,
                     windowSegments, removeExpiredSegments, programDateTime, trickPlay,
                     targetDuration == null ? 0 : targetDuration, events, eventDelivery, periodStarts, preselections,
-                    partMicros == null ? 0 : partMicros, sessionData, contentSteering);
+                    partMicros == null ? 0 : partMicros, sessionData, contentSteering, timeSources);
         }
 
         /**

@@ -1141,8 +1141,15 @@ final class Manifests {
             previousSets = listed.keySet();
         }
         if (publish != null) {
-            text.append("  ");
-            utcTiming(text, publish);
+            var sources = options.timeSources();
+            if (sources.isEmpty()) {
+                text.append("  ");
+                utcTiming(text, null, publish);
+            }
+            for (var source : sources) {
+                text.append("  ");
+                utcTiming(text, source, publish);
+            }
         }
         if (steering != null) {
             text.append("  <ContentSteering defaultServiceLocation=\"").append(escape(steering.defaultPathway().id()))
@@ -1566,7 +1573,7 @@ final class Manifests {
     /**
      * Writes a {@code ProducerReferenceTime} of a low-latency manifest (ISO/IEC 23009-1 clause 5.12, DASH-IF IOP
      * low-latency modes clause 9.X.4.3): the {@code presentationTimeOffset} of the period's start, produced at the
-     * {@code availabilityStartTime} plus that start, on the manifest's {@code UTCTiming}.
+     * {@code availabilityStartTime} plus that start, on the manifest's first {@code UTCTiming}, which it carries.
      *
      * @param text the manifest being written
      * @param indent the indentation of the element
@@ -1582,20 +1589,23 @@ final class Manifests {
                 .append("\" type=\"encoder\" wallClockTime=\"").append(TIME.format(at(presentation.start, start)))
                 .append("\" presentationTime=\"").append(ticks(start, timescale)).append("\">\n").append(indent)
                 .append("  ");
-        utcTiming(text, TIME.format(presentation.published));
+        var sources = presentation.options.timeSources();
+        utcTiming(text, sources.isEmpty() ? null : sources.getFirst(), TIME.format(presentation.published));
         text.append(indent).append("</ProducerReferenceTime>\n");
     }
 
     /**
-     * Writes the {@code UTCTiming} of a dynamic manifest: the time it was published at, in the manifest
-     * ({@code urn:mpeg:dash:utc:direct:2014}).
+     * Writes a {@code UTCTiming} of a dynamic manifest: a time source, or else the time the manifest was published
+     * at, in the manifest ({@code urn:mpeg:dash:utc:direct:2014}).
      *
      * @param text the manifest being written
+     * @param source the time source, or {@code null} for the publish time
      * @param publish the publish time, as an {@code xs:dateTime}
      */
-    private static void utcTiming(StringBuilder text, String publish) {
-        text.append("<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" value=\"").append(publish)
-                .append("\"/>\n");
+    private static void utcTiming(StringBuilder text, TimeSource source, String publish) {
+        text.append("<UTCTiming schemeIdUri=\"")
+                .append(source == null ? "urn:mpeg:dash:utc:direct:2014" : source.scheme().schemeIdUri())
+                .append("\" value=\"").append(source == null ? publish : escape(source.uri())).append("\"/>\n");
     }
 
     /**

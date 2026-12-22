@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.math.BigInteger;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -49,6 +52,9 @@ public final class DashValidator {
 
     /** The MPD namespace. */
     private static final String NAMESPACE = "urn:mpeg:dash:schema:mpd:2011";
+
+    /** The DASH-IF low-latency profile (DASH-IF IOP low-latency modes). */
+    private static final String LOW_LATENCY_PROFILE = "http://www.dashif.org/guidelines/low-latency-live-v5";
 
     /** A template identifier, with its optional width format tag. */
     private static final Pattern IDENTIFIER = Pattern.compile("\\$(RepresentationID|Number|Bandwidth|Time|SubNumber)"
@@ -164,14 +170,7 @@ public final class DashValidator {
             }
             findings.require(presentation >= 0 || mpd.hasAttribute("minimumUpdatePeriod"), where, "a dynamic MPD "
                     + "with neither mediaPresentationDuration nor minimumUpdatePeriod");
-            for (var timing : children(mpd, "UTCTiming")) {
-                var scheme = timing.getAttribute("schemeIdUri");
-                findings.require(scheme.startsWith("urn:mpeg:dash:utc:"), where, "UTCTiming scheme " + scheme);
-                if (scheme.equals("urn:mpeg:dash:utc:direct:2014")) {
-                    findings.require(dateTime(timing.getAttribute("value"), where) != null, where, "a direct UTCTiming "
-                            + "whose value is not a date");
-                }
-            }
+            utcTimings(mpd, where);
         }
         lowLatencyAndSteering(mpd, type, where);
         var minBuffer = Math.max(0, seconds(mpd.getAttribute("minBufferTime"), where));
@@ -897,6 +896,65 @@ public final class DashValidator {
     }
 
     /**
+     * Checks the {@code UTCTiming} elements of a dynamic manifest (ISO/IEC 23009-1 clauses 5.8.4.11 and 5.8.5.7): a
+     * scheme of the standard, the date of a {@code direct} scheme, and the white-space separated URLs of an HTTP
+     * scheme, each an absolute {@code http} or {@code https} URI or a reference relative to the manifest. A manifest
+     * of the DASH-IF low-latency profile names at least one, and its schemes are {@code http-xsdate},
+     * {@code http-iso} and {@code http-ntp} (DASH-IF IOP low-latency modes clause 9.X.4.2); one rule is relaxed
+     * there: a manifest whose only clock is the {@code direct} scheme, Smalt's documented default without time
+     * sources, passes, while a {@code direct} element beside the HTTP ones does not.
+     */
+    private void utcTimings(Element mpd, String where) {
+        var timings = children(mpd, "UTCTiming");
+        var schemes = new HashSet<String>();
+        for (var timing : timings) {
+            var scheme = timing.getAttribute("schemeIdUri");
+            schemes.add(scheme);
+            var value = timing.getAttribute("value");
+            switch (scheme) {
+                case "urn:mpeg:dash:utc:direct:2014" -> findings.require(dateTime(value, where) != null, where,
+                        "a direct UTCTiming whose value is not a date");
+                case "urn:mpeg:dash:utc:http-xsdate:2014", "urn:mpeg:dash:utc:http-iso:2014",
+                     "urn:mpeg:dash:utc:http-ntp:2014", "urn:mpeg:dash:utc:http-head:2014" -> {
+                    var urls = value.strip().isEmpty() ? new String[0] : value.strip().split("\\s+");
+                    findings.require(urls.length > 0, where, "a UTCTiming of " + scheme + " without a URL");
+                    for (var url : urls) {
+                        findings.require(httpUrl(url), where, "a UTCTiming URL \"" + url + "\" of " + scheme
+                                + " that is not an http or https URL");
+                    }
+                }
+                case "urn:mpeg:dash:utc:ntp:2014", "urn:mpeg:dash:utc:sntp:2014" -> findings.require(
+                        !value.isBlank(), where, "a UTCTiming of " + scheme + " without a server");
+                default -> findings.require(scheme.startsWith("urn:mpeg:dash:utc:"), where, "UTCTiming scheme "
+                        + scheme);
+            }
+        }
+        if (List.of(mpd.getAttribute("profiles").split(",")).stream().map(String::strip)
+                .anyMatch(LOW_LATENCY_PROFILE::equals)) {
+            findings.require(!timings.isEmpty(), where, "a low-latency MPD without a UTCTiming");
+            var allowed = Set.of("urn:mpeg:dash:utc:http-xsdate:2014", "urn:mpeg:dash:utc:http-iso:2014",
+                    "urn:mpeg:dash:utc:http-ntp:2014");
+            findings.require(allowed.containsAll(schemes) || schemes.equals(Set.of("urn:mpeg:dash:utc:direct:2014")),
+                    where, "a low-latency MPD whose UTCTiming schemes " + schemes + " are not http-xsdate, http-iso "
+                            + "and http-ntp");
+        }
+    }
+
+    /** Returns whether a URL of a {@code UTCTiming} is an absolute HTTP URL or a reference relative to the manifest. */
+    private static boolean httpUrl(String url) {
+        try {
+            var uri = new URI(url);
+            if (!uri.isAbsolute()) {
+                return !url.isEmpty();
+            }
+            return (uri.getScheme().equalsIgnoreCase("http") || uri.getScheme().equalsIgnoreCase("https"))
+                    && uri.getHost() != null;
+        } catch (URISyntaxException exception) {
+            return false;
+        }
+    }
+
+    /**
      * Checks the low-latency signalling (DASH-IF IOP low-latency modes) and the content steering of a manifest: a
      * {@code ServiceDescription} latency referring to a {@code ProducerReferenceTime} of the manifest, which every
      * adaptation set declares as {@link #producerReferenceTimes} checks, an
@@ -1043,6 +1101,19 @@ public final class DashValidator {
         return ids;
     }
 
+    /** Returns the attributes of an element, by name, without the namespace declarations. */
+    private static Map<String, String> attributes(Element element) {
+        var attributes = new TreeMap<String, String>();
+        var list = element.getAttributes();
+        for (var index = 0; index < list.getLength(); index++) {
+            var attribute = list.item(index);
+            if (!XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI())) {
+                attributes.put(attribute.getNodeName(), attribute.getNodeValue());
+            }
+        }
+        return attributes;
+    }
+
     /** Checks the attributes of one producer reference time and its clock, and records its identifier and clock. */
     private void producerReferenceTime(Element reference, List<Element> timings, Set<String> ids, Set<String> clocks,
                                        String at) {
@@ -1061,11 +1132,11 @@ public final class DashValidator {
                     + "timestamp");
             return;
         }
-        var scheme = clock.getAttribute("schemeIdUri");
-        var value = clock.getAttribute("value");
-        clocks.add(scheme + " " + value);
-        findings.require(timings.stream().anyMatch(timing -> timing.getAttribute("schemeIdUri").equals(scheme)
-                && timing.getAttribute("value").equals(value)), at, "a ProducerReferenceTime whose UTCTiming is not "
-                + "one of the MPD");
+        var attributes = attributes(clock);
+        clocks.add(attributes.toString());
+        // identical: the same attributes and the same content
+        findings.require(timings.stream().anyMatch(timing -> attributes(timing).equals(attributes)
+                && timing.getTextContent().strip().equals(clock.getTextContent().strip())), at,
+                "a ProducerReferenceTime whose UTCTiming " + attributes + " is not identical to one of the MPD");
     }
 }

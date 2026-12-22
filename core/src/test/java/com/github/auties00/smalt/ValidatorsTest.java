@@ -929,6 +929,55 @@ class ValidatorsTest {
             writeText(wallClock, text(wallClock).replaceFirst(" wallClockTime=\"[^\"]+\"", ""));
             assertRejected(wallClock, "without a wallClockTime");
         }
+
+        /**
+         * Writes the low-latency manifest of {@link #lowLatency} in the DASH-IF low-latency profile, its clock, in the
+         * MPD and in every producer reference time, the given {@code UTCTiming} element instead.
+         */
+        private Path clocked(String directory, String timing) throws IOException, MediaException, InterruptedException {
+            var manifest = lowLatency(directory, true, false, 0, false);
+            writeText(manifest, text(manifest).replaceFirst("profiles=\"([^\"]+)\"",
+                    "profiles=\"$1,http://www.dashif.org/guidelines/low-latency-live-v5\"").replaceAll(
+                    "<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" value=\"[^\"]+\"/>",
+                    Matcher.quoteReplacement(timing)));
+            return manifest;
+        }
+
+        @Test
+        @DisplayName("reject a low-latency manifest whose clock is not an HTTP time source only, an HTTP time source "
+                + "that is not an HTTP URL, and a producer reference time whose clock is not identical to one of the "
+                + "manifest")
+        void utcTimings() throws IOException, MediaException, InterruptedException {
+            var http = "<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:http-xsdate:2014\" "
+                    + "value=\"https://time.example.com/?xsd&amp;ms http://backup.example.com/xsdate\"/>";
+            Validators.assertValidDash(clocked("streaming-utc-http", http));
+            // the default clock of a low-latency manifest, the publish time alone, passes
+            var direct = lowLatency("streaming-utc-direct", true, false, 0, false);
+            writeText(direct, text(direct).replaceFirst("profiles=\"([^\"]+)\"",
+                    "profiles=\"$1,http://www.dashif.org/guidelines/low-latency-live-v5\""));
+            Validators.assertValidDash(direct);
+            var beside = clocked("streaming-utc-beside", http);
+            replace(beside, http + "\n</MPD>", http + "\n  <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" "
+                    + "value=\"2026-01-01T00:00:00Z\"/>\n</MPD>");
+            assertRejected(beside, "are not http-xsdate, http-iso and http-ntp");
+            assertRejected(clocked("streaming-utc-head", http.replace("http-xsdate", "http-head")),
+                    "are not http-xsdate, http-iso and http-ntp");
+            var none = clocked("streaming-utc-none", http);
+            replace(none, "  " + http + "\n</MPD>", "</MPD>");
+            assertRejected(none, "a low-latency MPD without a UTCTiming");
+            assertRejected(clocked("streaming-utc-ftp", http.replace("https://time.example.com/?xsd&amp;ms",
+                    "ftp://time.example.com/")), "\"ftp://time.example.com/\" of urn:mpeg:dash:utc:http-xsdate:2014");
+            assertRejected(clocked("streaming-utc-empty", http.replaceFirst("value=\"[^\"]+\"", "value=\" \"")),
+                    "without a URL");
+            // an attribute more in the reference's clock, so not identical to the manifest's
+            var identical = clocked("streaming-utc-identical", http);
+            var text = text(identical);
+            var reference = text.indexOf("<ProducerReferenceTime");
+            var clock = text.indexOf("<UTCTiming ", reference);
+            writeText(identical, text.substring(0, clock) + "<UTCTiming id=\"t\" "
+                    + text.substring(clock + "<UTCTiming ".length()));
+            assertRejected(identical, "is not identical to one of the MPD");
+        }
     }
 
     @Nested

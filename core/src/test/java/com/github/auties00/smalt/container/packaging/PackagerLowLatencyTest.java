@@ -2,6 +2,8 @@ package com.github.auties00.smalt.container.packaging;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.dash.DashDemuxer;
+import com.github.auties00.smalt.container.dash.DashDemuxerOptions;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
@@ -27,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -409,6 +412,144 @@ class PackagerLowLatencyTest {
         assertEquals(videoOnly, fellBack, layout);
         // the latency names a reference of a period the window still lists
         assertEquals(layout.endsWith("live window"), referenced.size() > 1, referenced.toString());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"low latency", "low latency, first server down", "live without low latency"})
+    @DisplayName("name the HTTP time sources in the UTCTiming elements of a dynamic DASH manifest and in every "
+            + "producer reference time, which Smalt's DASH reader sets its clock by")
+    void dashTimeSources(String layout) throws Exception {
+        var input = Presentations.video("320x240", "400k", 30, 4);
+        var directory = Presentations.directory("ll-dash-time-" + layout.replaceAll("[ ,]+", "-"));
+        var output = recording(directory);
+        var lowLatency = layout.startsWith("low latency");
+        // an ampersand, which the manifest escapes, as in a query of a public time server
+        var primary = new TimeSource(TimeSource.Scheme.HTTP_ISO, "https://time.example.com/?iso&ms");
+        var secondary = new TimeSource(TimeSource.Scheme.HTTP_XSDATE, "http://clock.example.org:8080/xsdate");
+        var builder = PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
+                .presentation(lowLatency ? PackagingOptions.Presentation.EVENT : PackagingOptions.Presentation.LIVE)
+                .programDateTime(START).timeSources(List.of(primary, secondary));
+        if (lowLatency) {
+            builder.lowLatency(250_000);
+        }
+        var options = builder.build();
+        assertEquals(List.of(primary, secondary), options.timeSources());
+        assertEquals(options, options.toBuilder().build());
+        assertEquals(options.hashCode(), options.toBuilder().build().hashCode());
+        assertFalse(options.equals(options.toBuilder().timeSources(List.of(secondary, primary)).build()));
+        assertTrue(options.toString().contains("timeSources=" + List.of(primary, secondary)), options.toString());
+        pack(output, options, input);
+        var versions = output.texts("manifest.mpd");
+        assertTrue(versions.size() >= 4, versions.size() + " versions");
+        var clocks = "  <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:http-iso:2014\" "
+                + "value=\"https://time.example.com/?iso&amp;ms\"/>\n"
+                + "  <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:http-xsdate:2014\" "
+                + "value=\"http://clock.example.org:8080/xsdate\"/>\n";
+        for (var version : versions) {
+            // the sources in order and no other clock, which the low-latency profile restricts to HTTP time sources
+            assertTrue(version.contains(clocks), version);
+            assertEquals(2, count(version, "\n  <UTCTiming "), version);
+            assertFalse(version.contains("urn:mpeg:dash:utc:direct"), version);
+            // each reference carries the first source, its wallClockTime still an xs:dateTime (DASH-IF IOP low-latency
+            // modes clause 9.X.4.3)
+            var references = count(version, "<ProducerReferenceTime ");
+            assertEquals(lowLatency ? 2 : 0, references, version);
+            assertEquals(references, count(version, Pattern.quote("wallClockTime=\"2026-01-01T00:00:00.000Z\" "
+                    + "presentationTime=\"0\">\n        <UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:http-iso:2014\" "
+                    + "value=\"https://time.example.com/?iso&amp;ms\"/>\n      </ProducerReferenceTime>")), version);
+        }
+        // the reader, whose clock is an hour behind the time servers', sets it by the first server that answers:
+        // every segment is then available, within the time-shift buffer of the live presentation, and none is waited
+        // for
+        var down = layout.endsWith("server down");
+        var served = START.plus(Duration.ofMillis(4_500));
+        var asked = new ArrayList<String>();
+        DataReferenceResolver resolver = reference -> {
+            var location = reference.location();
+            if (location.startsWith("http")) {
+                asked.add(location);
+                if (location.equals(primary.uri())) {
+                    return down ? Optional.empty() : Optional.of(MediaSource.of(
+                            served.toString().getBytes(StandardCharsets.US_ASCII)));
+                }
+                if (location.equals(secondary.uri())) {
+                    return Optional.of(MediaSource.of(("  " + served + "\n").getBytes(StandardCharsets.US_ASCII)));
+                }
+                return Optional.empty();
+            }
+            var file = directory.resolve(location);
+            return Files.exists(file) ? Optional.of(MediaSource.of(file)) : Optional.empty();
+        };
+        var slept = new AtomicReference<>(Duration.ZERO);
+        var behind = served.minus(Duration.ofHours(1));
+        var dashOptions = DashDemuxerOptions.builder().followLive(true).liveFromFirstSegment(true)
+                .liveStallTimeout(Duration.ofSeconds(5)).clock(() -> behind.plus(slept.get()))
+                .sleeper(duration -> slept.set(slept.get().plus(duration))).build();
+        try (var demuxer = DashDemuxer.open("manifest.mpd", DemuxerOptions.builder().dataReferences(resolver).build(),
+                dashOptions)) {
+            var streams = Presentations.streams(demuxer);
+            for (var kind : List.of(TrackKind.VIDEO, TrackKind.AUDIO)) {
+                var original = Presentations.source(input, kind);
+                var read = streams.stream().filter(stream -> stream.track().kind() == kind).findFirst().orElseThrow();
+                Presentations.assertSamePackets(kind.name(), original, read,
+                        read.startMicros() - original.startMicros(), true);
+            }
+        }
+        assertEquals(down ? List.of(primary.uri(), secondary.uri()) : List.of(primary.uri()), asked);
+        assertEquals(Duration.ZERO, slept.get());
+    }
+
+    @Test
+    @DisplayName("write the publish time as the clock of a dynamic DASH manifest without time sources")
+    void dashDefaultClock() throws Exception {
+        var input = Presentations.video("320x240", "400k", 30, 2);
+        var options = PackagingOptions.dash().toBuilder().segmentMicros(1_000_000)
+                .presentation(PackagingOptions.Presentation.EVENT).programDateTime(START).lowLatency(250_000).build();
+        assertEquals(List.of(), options.timeSources());
+        var cleared = options.toBuilder().timeSources(List.of(new TimeSource(TimeSource.Scheme.HTTP_XSDATE,
+                "https://time.example.com/"))).timeSources(List.of()).build();
+        assertEquals(options, cleared);
+        assertFalse(options.toString().contains("timeSources"), options.toString());
+        var plain = recording(Presentations.directory("ll-dash-clock"));
+        pack(plain, options, input);
+        var again = recording(Presentations.directory("ll-dash-clock-cleared"));
+        pack(again, cleared, input);
+        var versions = plain.texts("manifest.mpd");
+        assertEquals(versions, again.texts("manifest.mpd"));
+        for (var version : versions) {
+            var publish = Pattern.compile("publishTime=\"([^\"]+)\"").matcher(version);
+            assertTrue(publish.find(), version);
+            var direct = "<UTCTiming schemeIdUri=\"urn:mpeg:dash:utc:direct:2014\" value=\"" + publish.group(1)
+                    + "\"/>\n";
+            assertEquals(1, count(version, "\n  <UTCTiming "), version);
+            assertTrue(version.contains("\n  " + direct), version);
+            assertEquals(2, count(version, Pattern.quote("presentationTime=\"0\">\n        " + direct)), version);
+        }
+    }
+
+    @Test
+    @DisplayName("reject a time source that is not an absolute HTTP URL, and time sources outside a dynamic DASH "
+            + "manifest or listed twice")
+    void rejectsTimeSources() {
+        for (var uri : List.of("", "time.example.com/iso", "/iso", "ftp://time.example.com/iso", "https:///iso",
+                "https:time.example.com", "mailto:time@example.com", "https://time example.com/",
+                "https://time.example.com/\"x\"", "https://time.example.com/<iso>", "https://[bad/")) {
+            assertThrows(IllegalArgumentException.class, () -> new TimeSource(TimeSource.Scheme.HTTP_ISO, uri), uri);
+        }
+        assertThrows(NullPointerException.class, () -> new TimeSource(null, "https://time.example.com/"));
+        assertThrows(NullPointerException.class, () -> new TimeSource(TimeSource.Scheme.HTTP_ISO, null));
+        assertEquals("HTTPS://Time.Example.com:8443/iso?x=1&y=2#z", new TimeSource(TimeSource.Scheme.HTTP_XSDATE,
+                "HTTPS://Time.Example.com:8443/iso?x=1&y=2#z").uri());
+        var source = new TimeSource(TimeSource.Scheme.HTTP_XSDATE, "https://time.example.com/");
+        var event = PackagingOptions.dash().toBuilder().presentation(PackagingOptions.Presentation.EVENT);
+        assertEquals(List.of(source), event.timeSources(List.of(source)).build().timeSources());
+        assertThrows(IllegalArgumentException.class, () -> PackagingOptions.dash().toBuilder()
+                .timeSources(List.of(source)).build(), "on demand");
+        assertThrows(IllegalArgumentException.class, () -> PackagingOptions.hlsCmaf().toBuilder()
+                .presentation(PackagingOptions.Presentation.LIVE).timeSources(List.of(source)).build(), "HLS alone");
+        assertThrows(IllegalArgumentException.class, () -> event.timeSources(List.of(source,
+                new TimeSource(TimeSource.Scheme.HTTP_XSDATE, "https://time.example.com/"))).build(), "twice");
+        assertThrows(NullPointerException.class, () -> event.timeSources(Arrays.asList(source, null)));
     }
 
     /** Returns the child elements of a name in the DASH namespace. */
