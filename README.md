@@ -51,7 +51,7 @@ release is set.
         <dependency>
             <groupId>com.github.auties00</groupId>
             <artifactId>smalt-bom</artifactId>
-            <version>1.0.0</version>
+            <version>1.1.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -75,7 +75,7 @@ Kotlin DSL:
 repositories { mavenCentral() }
 
 dependencies {
-    implementation(platform("com.github.auties00:smalt-bom:1.0.0"))
+    implementation(platform("com.github.auties00:smalt-bom:1.1.0"))
     implementation("com.github.auties00:smalt-image")
 }
 ```
@@ -86,7 +86,7 @@ Groovy DSL:
 repositories { mavenCentral() }
 
 dependencies {
-    implementation platform('com.github.auties00:smalt-bom:1.0.0')
+    implementation platform('com.github.auties00:smalt-bom:1.1.0')
     implementation 'com.github.auties00:smalt-image'
 }
 ```
