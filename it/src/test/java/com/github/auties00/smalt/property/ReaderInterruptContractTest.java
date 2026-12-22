@@ -166,4 +166,31 @@ class ReaderInterruptContractTest {
             }
         }
     }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = Codec.class, names = {"OPUS", "FLAC", "VORBIS"})
+    @DisplayName("an audio reader of a stream read once goes on after an interrupted forward seek")
+    void audioReadOnce(Codec codec) throws Exception {
+        var file = mux(OutputContainer.OGG, codec);
+        var interrupter = InterruptedReaders.checks();
+        try (var plain = AudioReader.open(MediaSource.of(new ByteArrayInputStream(file), file.length));
+             var reader = AudioReader.open(MediaSource.of(new ByteArrayInputStream(file), file.length))) {
+            var expected = ReaderAsserts.stream(plain);
+            var actual = ReaderAsserts.stream(reader);
+            var span = plain.durationMicros();
+            assertEquals(expected.read(), actual.read(), "first block");
+            for (var index = 1; index <= 3; index++) {
+                var target = span * index / 4;
+                // the seek reads on from the decoder in use, as the stream no longer holds the bytes before it
+                expected.seek(target);
+                InterruptedReaders.insist("seek to " + target, interrupter, () -> {
+                    actual.seek(target);
+                    return target;
+                });
+                for (var block = 0; block < 4; block++) {
+                    assertEquals(expected.read(), actual.read(), "block " + block + " after a seek to " + target);
+                }
+            }
+        }
+    }
 }

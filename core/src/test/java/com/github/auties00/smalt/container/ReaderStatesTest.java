@@ -178,6 +178,10 @@ class ReaderStatesTest {
         audio.put("checked", KNOWN);
         audio.put("timestampsDistrusted", KNOWN);
         audio.put("settled", KNOWN);
+        audio.put("held", "apart keeps what a seek reads ahead into a queue that outlives it");
+        audio.put("heldBytes", "follows held");
+        audio.put("heldTaken", "set at the start of every seek and read only inside it");
+        audio.put("demuxerMoved", "set at the start of every seek and read only inside it");
         ReaderStates.assertComplete(AudioReader.class, audio, Map.of());
         var video = new HashMap<String, String>();
         for (var field : List.of("candidate", "config", "decoder", "decoding", "dropBefore", "ended", "failures",
