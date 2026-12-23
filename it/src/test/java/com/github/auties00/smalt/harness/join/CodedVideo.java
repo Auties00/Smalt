@@ -59,6 +59,9 @@ final class CodedVideo {
 
     private final int modulus;
 
+    /** What ffmpeg says of the whole stream, once it was asked. */
+    private String usual;
+
     private CodedVideo(Codec codec, int width, int height, List<Coded> packets, Map<Long, Shown> frames, Decoded uncut,
                        int modulus) {
         this.codec = codec;
@@ -73,6 +76,14 @@ final class CodedVideo {
     /** {@return the bytes of a 4:2:0 frame at the bit depth of the stream} */
     int frameBytes() {
         return width * height * 3 / 2 * (uncut.deep() ? 2 : 1);
+    }
+
+    /** Returns what ffmpeg complains about in packets of this stream but not in the whole of it. */
+    String complaints(List<Coded> coded) throws Exception {
+        if (usual == null) {
+            usual = VideoJudges.complaints(this, packets);
+        }
+        return VideoJudges.without(VideoJudges.complaints(this, coded), usual);
     }
 
     boolean nal() {

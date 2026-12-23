@@ -138,7 +138,14 @@ final class VideoJudges {
         if (result.exitCode() != 0 && lines.isEmpty()) {
             throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + ": " + result.stderr());
         }
-        return lines;
+        return lines.replaceAll(" @ [0-9a-f]+]", "]");
+    }
+
+    /** Returns the complaints that are not among those about the untouched stream, which some decoders have too. */
+    static String without(String complaints, String usual) {
+        var left = new ArrayList<>(complaints.lines().toList());
+        usual.lines().forEach(left::remove);
+        return String.join("\n", left);
     }
 
     /**

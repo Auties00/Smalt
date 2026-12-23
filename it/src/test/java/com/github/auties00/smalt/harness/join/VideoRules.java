@@ -79,6 +79,7 @@ final class VideoRules {
             }
             tally.expect("failures", decoded.error() == null, () -> fault.name() + " " + decoded.error());
             intact(tally, video, fault, decoded, picture);
+            silent(tally, video, fault, decoded, picture);
             recovered(tally, video, fault, decoded, picture);
             if (lists != null) {
                 times(run, tally, video, stream, fault, decoded, lists.get(i));
@@ -139,6 +140,23 @@ final class VideoRules {
         tally.expect("intact", unaware == null, () -> picture);
     }
 
+    /**
+     * A decoder that leaves out the frame of a packet it was given says so, by a failure or by the mark of another
+     * frame. A stream that starts late has nothing to report: decoding begins where the format allows it.
+     */
+    private static void silent(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture) {
+        if (fault.late()) {
+            return;
+        }
+        var shown = new HashSet<Long>();
+        decoded.frames().forEach(frame -> shown.add(frame.pts()));
+        var missing = fault.packets().stream().map(CodedVideo.Coded::pts)
+                .filter(pts -> video.frames.containsKey(pts) && !shown.contains(pts)).map(pts -> pts / 2).toList();
+        tally.expect("reported", missing.isEmpty() || decoded.failures() > 0 || decoded.error() != null
+                || decoded.frames().stream().anyMatch(Decoded.Frame::damaged), () -> picture + " without frames "
+                + missing + ", which arrived, and without a word");
+    }
+
     /** Returns what ffmpeg complains about in the packets up to the one a frame came from. */
     private static String complaints(CodedVideo video, Fault fault, Decoded.Frame frame) throws Exception {
         var packets = fault.packets();
@@ -148,7 +166,7 @@ final class VideoRules {
                 end = i + 1;
             }
         }
-        return VideoJudges.complaints(video, packets.subList(0, end));
+        return video.complaints(packets.subList(0, end));
     }
 
     /** From the first point the format promises, every frame is there, exact and not marked. */

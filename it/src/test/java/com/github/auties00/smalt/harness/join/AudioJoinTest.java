@@ -281,6 +281,14 @@ class AudioJoinTest {
         var window = (int) (WINDOW * stream.track.sampleRate());
         var whole = AudioFaults.tail(stream.whole, first);
         var error = error(AudioFaults.tail(output, first), 0, whole, 0, window);
+        if (output.concealed()[from - 1] > 0) {
+            // RFC 6716, 4.4, and its like leave the replacement to the decoder, and the packets after it build on it:
+            // ffmpeg conceals nothing here, so it is no measure, but the signal must still be recognized
+            var signal = error(whole, 0, new float[whole.length][whole[0].length], 0, window);
+            tally.expect("concealed.like", error <= signal / 4, () -> "%s: an RMS error of %.2e after the pre-roll in "
+                    .formatted(name, Math.sqrt(error)) + "a signal of %.2e".formatted(Math.sqrt(signal)));
+            return;
+        }
         // both outputs of the outside decoder end with the same packet
         var reference = stream.judge(run, stream.packets);
         var joined = stream.judge(run, heard);

@@ -74,6 +74,9 @@ final class AudioFaults {
      */
     double difference;
 
+    /** What ffmpeg says of the untouched packets, once it was asked. */
+    private String usual;
+
     private AudioFaults(AudioStreams.Sound sound, AudioTrack track, List<Packet> packets) throws Exception {
         this.sound = sound;
         this.track = track;
@@ -211,8 +214,15 @@ final class AudioFaults {
         }
     }
 
-    /** Returns what ffmpeg complains about in packets, empty when it sees nothing wrong. */
+    /** Returns what ffmpeg complains about in packets but not in the untouched ones; empty if it sees nothing wrong. */
     String complaints(List<Packet> list) throws Exception {
+        if (usual == null) {
+            usual = allComplaints(packets);
+        }
+        return VideoJudges.without(allComplaints(list), usual);
+    }
+
+    private String allComplaints(List<Packet> list) throws Exception {
         var file = write(list);
         try {
             var result = Oracle.execute(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), null, List.of("-v", "error",
