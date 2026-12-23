@@ -413,7 +413,10 @@ class SeekJoinTest {
                 List.of("alac", "alac", "m4a", "44100"))) {
             var exact = List.of("mp3", "vorbis", "flac", "alac").contains(codec.getFirst());
             var original = coded(codec.get(2), codec.get(3), "-ac", "2", "-c:a", codec.get(1));
-            rows.add(new Case<>(codec.get(2) + "/" + codec.getFirst(), "defaults", new Media(original, exact)));
+            // the raw frames of AC-3 are no container Smalt opens
+            if (!codec.getFirst().endsWith("ac3")) {
+                rows.add(new Case<>(codec.get(2) + "/" + codec.getFirst(), "defaults", new Media(original, exact)));
+            }
             rows.add(new Case<>("matroska/" + codec.getFirst(), "defaults", new Media(original.then("mka", "-c",
                     "copy"), exact)));
             if (List.of("aac", "mp3", "ac3", "eac3", "opus").contains(codec.getFirst())) {
