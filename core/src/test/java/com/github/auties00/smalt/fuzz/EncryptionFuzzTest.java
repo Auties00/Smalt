@@ -3,6 +3,7 @@ package com.github.auties00.smalt.fuzz;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
+import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
 import com.github.auties00.smalt.container.mp4.CommonEncryption;
@@ -34,6 +35,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -185,7 +187,7 @@ class EncryptionFuzzTest {
         var sink = MediaSink.memory();
         var muxed = run.step(options.sampleAesKey().isPresent() ? "mux encrypted" : "mux clear", () -> {
             try (var muxer = new TsMuxer(sink, options)) {
-                muxer.addTrack(track);
+                addTrack(run, muxer, track);
                 for (var packet : packets) {
                     muxer.writePacket(packet);
                 }
@@ -276,6 +278,10 @@ class EncryptionFuzzTest {
         }) || protections.isEmpty()) {
             return;
         }
+        if (!ordered(packets)) {
+            run.skip("a muxer takes the packets of a track in the order of their decoding timestamps");
+            return;
+        }
         for (var fragmented : new boolean[]{true, false}) {
             var out = new ByteArrayOutputStream();
             var copied = run.step(fragmented ? "copy fragmented" : "copy progressive", () -> {
@@ -283,7 +289,7 @@ class EncryptionFuzzTest {
                     if (fragmented) {
                         try (var muxer = new FragmentedMp4Muxer(sink)) {
                             for (var element : tracks) {
-                                muxer.addTrack(element);
+                                addTrack(run, muxer, element);
                             }
                             for (var element : protections.entrySet()) {
                                 muxer.setEncryption(element.getKey(), element.getValue());
@@ -299,7 +305,7 @@ class EncryptionFuzzTest {
                     } else {
                         try (var muxer = new Mp4Muxer(sink)) {
                             for (var element : tracks) {
-                                muxer.addTrack(element);
+                                addTrack(run, muxer, element);
                             }
                             for (var element : protections.entrySet()) {
                                 muxer.setEncryption(element.getKey(), element.getValue());
@@ -354,6 +360,32 @@ class EncryptionFuzzTest {
     }
 
     /**
+     * Declares a track. The muxers document an {@link IllegalArgumentException} for a track they cannot carry, of
+     * another codec or without a complete configuration; it is accepted here and from no other call.
+     */
+    private static void addTrack(FuzzRun run, Muxer muxer, Track track) throws IOException, MediaException,
+            InterruptedException {
+        try {
+            muxer.addTrack(track);
+        } catch (IllegalArgumentException refused) {
+            run.accept("muxer-refuses-track", refused);
+            throw new MediaException.Malformed("the muxer refuses the track", refused);
+        }
+    }
+
+    /** {@return whether the decoding timestamps of every track are present and never decrease} */
+    private static boolean ordered(List<Packet> packets) {
+        var last = new HashMap<Integer, Long>();
+        for (var packet : packets) {
+            var previous = last.put(packet.trackId(), packet.dts());
+            if (packet.dts() == Packet.NO_TIMESTAMP || previous != null && previous > packet.dts()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Muxes a track to a fragmented MP4 file, or returns {@code null} when the muxer rejects the input.
      */
     private static byte[] mux(FuzzRun run, VideoTrack track, List<Packet> packets, CommonEncryption encryption)
@@ -365,7 +397,7 @@ class EncryptionFuzzTest {
         var out = new ByteArrayOutputStream();
         var muxed = run.step(encryption == null ? "mux clear" : "mux encrypted", () -> {
             try (var sink = MediaSink.of(out); var muxer = new FragmentedMp4Muxer(sink, options.build())) {
-                muxer.addTrack(track);
+                addTrack(run, muxer, track);
                 for (var packet : packets) {
                     muxer.writePacket(packet);
                 }

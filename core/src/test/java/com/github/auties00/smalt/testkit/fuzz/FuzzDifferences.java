@@ -7,8 +7,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The unchecked exceptions a fuzz target accepts for some inputs, listed in the test resource
- * {@code fuzz-differences.tsv} with a reason and the owner's approval. Everything else unchecked is a finding.
+ * What the fuzz targets accept although it looks like a finding: unchecked exceptions that Smalt documents, and
+ * differences between two ways of reading a file. The test resource {@code fuzz-differences.tsv} lists them with a
+ * reason and the owner's approval; everything else is a finding.
  */
 final class FuzzDifferences {
     /** The resource, whose rows are an identifier, {@code yes} or {@code no} for the approval, and the reason. */

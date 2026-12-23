@@ -60,7 +60,7 @@ FINDING_PREFIXES = ('crash-', 'timeout-', 'oom-', 'leak-')
 DEFAULT_TIMEOUT = 25
 # The largest input of each target and its reason; also the bound of its seeds.
 TARGETS_FILE = Path(__file__).resolve().parent / 'targets.tsv'
-# The unchecked exceptions the targets accept (testkit FuzzDifferences).
+# The documented exceptions and the differences the targets accept (testkit FuzzDifferences).
 DIFFERENCES_FILE = ROOT / 'core' / 'src' / 'test' / 'resources' / 'fuzz-differences.tsv'
 # The extra seeds of a target, spread evenly over the sizes of the vectors that fit it: every run replays them all.
 MAX_EXTRA_SEEDS = 48
@@ -530,7 +530,7 @@ def write_report(results, file):
 
 
 def unapproved():
-    """Returns the accepted unchecked exceptions that the owner has not approved, each with its reason."""
+    """Returns what the targets accept and the owner has not approved, each entry with its reason."""
     rows = [line.split('\t') for line in DIFFERENCES_FILE.read_text(encoding='utf-8').splitlines()
             if line and not line.startswith('#')]
     return [(name, reason) for name, approved, reason in rows if approved != 'yes']

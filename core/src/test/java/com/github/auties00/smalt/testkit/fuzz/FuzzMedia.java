@@ -728,7 +728,8 @@ public final class FuzzMedia {
             run.step("read once with " + setting.memoryBudget() + " bytes", () -> {
                 try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, setting);
                      var demuxer = Containers.openDemuxer(source, options)) {
-                    linear.sameFrom("a stream read once", PacketTrace.read(run, demuxer));
+                    var opened = demuxer.tracks();
+                    linear.sameFrom("a stream read once", opened, PacketTrace.read(run, demuxer));
                 } catch (MediaException.Unsupported | MemoryBudgetExceededException refused) {
                     Fuzz.check("read once", refused);
                 } catch (MediaException | EOFException exception) {

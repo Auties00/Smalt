@@ -29,6 +29,12 @@ import java.util.Map;
  * @param complete whether the read reached the end of the file, not only the bound on the packets of a target
  */
 record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
+    static {
+        // what the checks leave out on purpose, each with its reason
+        List.of("seek-in-damaged-track", "seek-restarts-at-key-frame", "seek-repeats-codec-configuration",
+                "stream-lacks-late-track", "stream-numbers-late-tracks").forEach(FuzzDifferences::require);
+    }
+
     /** The packets compared after a seek. */
     private static final int SEEK_PACKETS = 64;
 
@@ -91,10 +97,15 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         for (var entry : tracksRead.entrySet()) {
             continues(what, entry.getKey(), entry.getValue(), ended, first);
         }
-        if (first && !(ended && tracksRead.keySet().containsAll(byTrack(packets).keySet()))) {
-            throw new AssertionError(what + ", before every packet, gives " + read.size() + " packets of the tracks "
-                    + tracksRead.keySet() + (ended ? "" : " and goes on") + "; the linear read gives " + packets.size()
-                    + " of the tracks " + byTrack(packets).keySet());
+        if (first) {
+            // a track without a key frame has no packet that decoding can start from
+            var expected = byTrack(packets);
+            expected.values().removeIf(sequence -> sequence.stream().noneMatch(PacketTrace::isKey));
+            if (!ended || !tracksRead.keySet().containsAll(expected.keySet())) {
+                throw new AssertionError(what + ", before every packet, gives " + read.size() + " packets of the tracks "
+                        + tracksRead.keySet() + (ended ? "" : " and goes on") + "; the linear read gives "
+                        + packets.size() + ", with key frames in the tracks " + expected.keySet());
+            }
         }
         inOrder(what, read);
     }
@@ -102,20 +113,26 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
     /**
      * Checks that the packets of a track read after a seek are a part of its sequence without a gap, which reaches the
      * end when the demuxer ended. After a seek before every packet they start with the first one or the first key
-     * frame: what precedes that, as in a clip cut from a longer video, does not decode.
+     * frame, or another key frame of the same time: what precedes a key frame, as in a clip cut from a longer video,
+     * does not decode.
+     *
+     * <p>A sequence with packets flagged as damaged is compared by its contents alone, without flags and
+     * timestamps: both come from what was read before (the continuity counters of a transport stream, the time of the
+     * last packet that had one), which a seek passes over.
      */
     private void continues(String what, int trackId, List<Packet> read, boolean ended, boolean first) {
         var sequence = byTrack(packets).getOrDefault(trackId, List.of());
         var found = false;
-        var last = first && !sequence.isEmpty() ? firstKeyFrame(sequence) : sequence.size() - 1;
+        var last = first && !sequence.isEmpty() ? lastStart(sequence) : sequence.size() - 1;
+        var damaged = sequence.stream().anyMatch(PacketTrace::isDamaged);
         for (var start = 0; start <= last; start++) {
-            if (!same(restarted(trackId, sequence, start, read.getFirst()), read.getFirst())) {
+            if (!same(restarted(trackId, sequence, start, read.getFirst()), read.getFirst(), damaged)) {
                 continue;
             }
             found = true;
             var length = Math.min(read.size(), sequence.size() - start);
             var equal = 1;
-            while (equal < length && same(sequence.get(start + equal), read.get(equal))) {
+            while (equal < length && same(sequence.get(start + equal), read.get(equal), damaged)) {
                 equal++;
             }
             if (equal == length && (read.size() == length || !complete)
@@ -137,13 +154,30 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
                 + " packets, complete " + complete + ", ended after the seek " + ended + ")");
     }
 
-    private static int firstKeyFrame(List<Packet> sequence) {
-        for (var index = 0; index < sequence.size(); index++) {
-            if (sequence.get(index).flags().contains(PacketFlag.KEY)) {
-                return index;
+    private static boolean isKey(Packet packet) {
+        return packet.flags().contains(PacketFlag.KEY);
+    }
+
+    private static boolean isDamaged(Packet packet) {
+        return packet.flags().contains(PacketFlag.CORRUPT);
+    }
+
+    /** Returns the last packet a sequence may restart from when it is read from its start: see {@link #continues}. */
+    private static int lastStart(List<Packet> sequence) {
+        var first = 0;
+        while (first < sequence.size() && !isKey(sequence.get(first))) {
+            first++;
+        }
+        if (first == sequence.size()) {
+            return 0;
+        }
+        var last = first;
+        for (var index = first; index < sequence.size(); index++) {
+            if (isKey(sequence.get(index)) && sequence.get(index).pts() == sequence.get(first).pts()) {
+                last = index;
             }
         }
-        return 0;
+        return last;
     }
 
     /**
@@ -211,6 +245,9 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
 
     /** Checks that packets the linear read also gives come in its order, whatever their tracks. */
     private void inOrder(String what, List<Packet> read) {
+        if (packets.stream().anyMatch(PacketTrace::isDamaged)) {
+            return;
+        }
         var position = 0;
         for (var packet : read) {
             var at = position;
@@ -228,29 +265,35 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
     /**
      * Checks that a file read through another source gave these packets.
      *
+     * <p>A stream read once may not know a track that a file does, such as one that a later program map adds, and
+     * leaves out its packets. It appends a track it finds while reading with an identifier of its own, so that such
+     * tracks are compared in the order they appear.
+     *
      * @param source the source, for the message
+     * @param opened the tracks the source listed before the first packet was read
      * @param other what it gave
      */
-    void sameFrom(String source, PacketTrace other) {
-        var own = byTrack(packets);
-        var others = byTrack(other.packets);
+    void sameFrom(String source, List<Track> opened, PacketTrace other) {
         if (!complete || !other.complete) {
             return;
         }
-        for (var entry : own.entrySet()) {
-            var listed = other.tracks.stream().anyMatch(track -> track.id() == entry.getKey());
-            if (others.containsKey(entry.getKey()) || listed) {
-                same("track " + entry.getKey() + " read from " + source, entry.getValue(),
-                        others.getOrDefault(entry.getKey(), List.of()), false);
-            }
+        var own = byTrack(packets);
+        var others = byTrack(other.packets);
+        for (var track : opened) {
+            same("track " + track.id() + " read from " + source, own.getOrDefault(track.id(), List.of()),
+                    others.getOrDefault(track.id(), List.of()));
+            own.remove(track.id());
+            others.remove(track.id());
         }
-        for (var trackId : others.keySet()) {
-            if (!own.containsKey(trackId)) {
-                throw new AssertionError(source + " gives packets of track " + trackId + ", which the file does not");
+        var rest = own.entrySet().iterator();
+        for (var found : others.entrySet()) {
+            if (!rest.hasNext()) {
+                throw new AssertionError(source + " gives packets of track " + found.getKey()
+                        + ", which the file does not");
             }
-        }
-        if (others.isEmpty() && !own.isEmpty()) {
-            throw new AssertionError(source + " gives no packet of " + packets.size());
+            var expected = rest.next();
+            same("track " + found.getKey() + " found in " + source, expected.getValue().stream()
+                    .map(packet -> packet.withTrackId(found.getKey())).toList(), found.getValue());
         }
     }
 
@@ -260,9 +303,8 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
      * @param what the second read, for the message
      * @param expected the packets of the first
      * @param actual the packets of the second
-     * @param longer whether one of the reads went on after the other ended
      */
-    static void same(String what, List<Packet> expected, List<Packet> actual, boolean longer) {
+    private static void same(String what, List<Packet> expected, List<Packet> actual) {
         var length = Math.min(expected.size(), actual.size());
         for (var index = 0; index < length; index++) {
             if (!same(expected.get(index), actual.get(index))) {
@@ -270,9 +312,13 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
                         + ", not " + DemuxDump.packet(expected.get(index)));
             }
         }
-        if (longer || expected.size() != actual.size()) {
+        if (expected.size() != actual.size()) {
             throw new AssertionError(what + " gives " + actual.size() + " packets, not " + expected.size());
         }
+    }
+
+    private static boolean same(Packet first, Packet second, boolean contentsOnly) {
+        return contentsOnly ? Arrays.equals(first.data(), second.data()) : same(first, second);
     }
 
     private static boolean same(Packet first, Packet second) {

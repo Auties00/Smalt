@@ -30,6 +30,7 @@ import com.github.auties00.smalt.video.av1.Av1DecoderOptions;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
 import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
 import com.github.auties00.smalt.video.av1.Av1EncoderSpeed;
+import com.github.auties00.smalt.video.av1.Av1FilmGrain;
 import com.github.auties00.smalt.video.av1.Av1FilmGrainTable;
 import com.github.auties00.smalt.video.av1.Av1FirstPassStatistics;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -216,8 +217,18 @@ class VideoFuzzTest {
         // the first two frames, at 0 and 1/30 s, signal the grain the table gives them
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(100_000).dropFrames(false).threads(1)
                 .timeBase(new Rational(1, 90_000)).filmGrain(table).build();
+        Av1Encoder encoder;
+        try {
+            encoder = new Av1Encoder(GRAIN_SIZE, GRAIN_SIZE, options);
+        } catch (IllegalArgumentException refused) {
+            if (table.entries().stream().flatMap(entry -> entry.grain().stream()).allMatch(VideoFuzzTest::codedIn420)) {
+                throw refused;
+            }
+            run.accept("av1-film-grain-in-420", refused);
+            return;
+        }
         var packets = new ArrayList<Packet>();
-        try (var encoder = new Av1Encoder(GRAIN_SIZE, GRAIN_SIZE, options)) {
+        try (encoder) {
             for (var i = 0; i < 2; i++) {
                 var picture = YuvPicture.allocate(GRAIN_SIZE, GRAIN_SIZE, ChromaFormat.YUV420, false,
                         options.color());
@@ -292,6 +303,14 @@ class VideoFuzzTest {
         if (run.outputs() != 1 + frames) {
             throw new AssertionError(frames + " frames coded, " + (run.outputs() - 1) + " decoded");
         }
+    }
+
+    /**
+     * Returns whether film grain can be coded in a 4:2:0 picture, by the two conditions Av1Encoder documents.
+     */
+    private static boolean codedIn420(Av1FilmGrain grain) {
+        return grain.chromaScalingFromLuma() || grain.cbPoints().isEmpty() == grain.crPoints().isEmpty()
+                && (grain.cbPoints().isEmpty() || !grain.lumaPoints().isEmpty());
     }
 
     private static final int GRAIN_SIZE = 16;

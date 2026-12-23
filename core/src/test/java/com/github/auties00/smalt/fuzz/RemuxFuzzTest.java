@@ -79,7 +79,8 @@ class RemuxFuzzTest {
                 if (!recut) {
                     for (var index = 0; index < demuxer.tracks().size(); index++) {
                         var copied = result.sourceTrackIds().get(index);
-                        sameContents(copied, source.getOrDefault(copied, List.of()),
+                        sameContents(copied, demuxer.tracks().get(index).kind() == TrackKind.VIDEO,
+                                source.getOrDefault(copied, List.of()),
                                 written.getOrDefault(demuxer.tracks().get(index).id(), List.of()));
                     }
                 }
@@ -90,8 +91,11 @@ class RemuxFuzzTest {
         });
     }
 
-    /** Checks that the packets of a track kept their bytes and key frames, which a copy never changes. */
-    private static void sameContents(int trackId, List<Packet> source, List<Packet> written) {
+    /**
+     * Checks that the packets of a track kept their bytes and, in a video track, their key frames, which a copy never
+     * changes. Every audio sample of an MP4 file is a sync sample, whatever the flag of the packet it comes from.
+     */
+    private static void sameContents(int trackId, boolean video, List<Packet> source, List<Packet> written) {
         if (source.size() != written.size()) {
             throw new AssertionError("track " + trackId + " has " + source.size() + " packets, its copy "
                     + written.size());
@@ -99,7 +103,7 @@ class RemuxFuzzTest {
         for (var index = 0; index < source.size(); index++) {
             var original = source.get(index);
             var copy = written.get(index);
-            if (!Arrays.equals(original.data(), copy.data()) || original.keyframe() != copy.keyframe()) {
+            if (!Arrays.equals(original.data(), copy.data()) || video && original.keyframe() != copy.keyframe()) {
                 throw new AssertionError("packet " + index + " of track " + trackId + " changed: "
                         + DemuxDump.packet(original) + " became " + DemuxDump.packet(copy));
             }

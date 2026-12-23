@@ -72,7 +72,7 @@ there are none.
 | Shared drivers | `core/src/test/java/.../testkit/fuzz`: `Fuzz`, `FuzzRun`, `FuzzMedia` (image, video, audio, demuxer and tag drivers), `FuzzPackets` (the input format of the packet decoder targets) |
 | Seeds | `<module>/src/test/resources/<package>/<Class>Inputs/<method>/`, where Jazzer looks for them |
 | Input limits | `tools/fuzz/targets.tsv` |
-| Accepted unchecked exceptions | `core/src/test/resources/fuzz-differences.tsv` |
+| Accepted exceptions and differences | `core/src/test/resources/fuzz-differences.tsv` |
 | Saved findings | `<module>/src/test/resources/fuzz-regressions/<Class>/<method>/` |
 | Replay tests | `<module>/src/test/java/.../fuzz/FuzzRegressionTest.java` |
 | Seed writers | `<module>/src/test/java/.../fuzz/FuzzSeedWriter.java` |
