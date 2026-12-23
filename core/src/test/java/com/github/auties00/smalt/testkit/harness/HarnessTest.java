@@ -70,6 +70,10 @@ class HarnessTest {
         assertEquals(2, Json.list(failed, "details", "broken").size(), "a broken rule does not end the case");
         assertEquals("5", Json.at(failed, "details", "measures", "cost").toString());
         assertEquals("skip", Json.at(run((input, run) -> Skip.now("input:none", "none")), "verdict"));
+        assertEquals("fail", Json.at(run((input, run) -> {
+            run.expect("rule", false, "one");
+            Skip.now("input:none", "none");
+        }), "verdict"), "a skip does not hide a broken rule");
         assertEquals("error", Json.at(run((input, run) -> {
             throw new java.io.IOException("broken");
         }), "verdict"));

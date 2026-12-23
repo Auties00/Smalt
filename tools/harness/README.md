@@ -15,7 +15,7 @@ python tools/harness/harness.py report                    # sum up the last run 
 ```
 
 `run` builds the modules, runs the checks and prints what did not pass; it exits with 1 on a failure, an error or when no
-case ran. Arguments after `--` go to Maven (`-- -Dsmalt.test.jvmArgs=-Xmx1g`). Maven alone does it too:
+case ran or every one was skipped. Arguments after `--` go to Maven (`-- -Dsmalt.test.jvmArgs=-Xmx1g`). Maven alone does it too:
 `mvn -Pharness -Dgroups=harness-cost -Dmaven.test.failure.ignore=true -pl it,desktop -am test`.
 
 The files the checks read are made once and kept in `target/harness-corpus` (`-Dsmalt.harness.corpus=<directory>` moves

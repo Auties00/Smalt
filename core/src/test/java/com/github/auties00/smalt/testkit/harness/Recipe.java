@@ -23,6 +23,9 @@ public abstract sealed class Recipe {
         void make(List<Path> inputs, Path output) throws Exception;
     }
 
+    /** Keeps the random serial numbers and identifiers, and the time, out of the files ffmpeg writes. */
+    private static final List<String> REPRODUCIBLE = List.of("-fflags", "+bitexact");
+
     private final String extension;
     private final List<Recipe> inputs;
 
@@ -55,6 +58,7 @@ public abstract sealed class Recipe {
     public static Recipe ffmpeg(String extension, String... arguments) {
         var all = new ArrayList<>(List.of("-v", "error", "-y"));
         all.addAll(List.of(arguments));
+        all.addAll(REPRODUCIBLE);
         all.add("{out}");
         return new Command(Oracle.Tool.FFMPEG, extension, List.of(), all);
     }
@@ -87,6 +91,7 @@ public abstract sealed class Recipe {
         }
         all.addAll(List.of("-i", "{0}"));
         all.addAll(List.of(arguments));
+        all.addAll(REPRODUCIBLE);
         all.add("{out}");
         return new Command(Oracle.Tool.FFMPEG, extension, List.of(this), all);
     }

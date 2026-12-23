@@ -3,7 +3,9 @@
 
 import argparse
 import json
+import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -22,8 +24,12 @@ def report_files():
     return sorted(path for module in MODULES for path in (ROOT / module / "target" / "harness").glob("*.jsonl"))
 
 
+def surefire_files():
+    return [path for module in MODULES for path in (ROOT / module / "target" / "surefire-reports").glob("TEST-*.xml")]
+
+
 def run(arguments):
-    for path in report_files():
+    for path in report_files() + surefire_files():
         path.unlink()
     maven = shutil.which("mvn")
     if maven is None:
@@ -34,23 +40,39 @@ def run(arguments):
                "-Dgroups=harness" + ("-" + arguments.check if arguments.check else "")]
     if arguments.offline:
         command.insert(1, "-o")
-    if arguments.shard:
-        command.append("-Dsmalt.harness.shard=" + arguments.shard)
-    if arguments.case:
-        command.append("-Dsmalt.harness.case=" + arguments.case)
+    # through the environment: the shell that runs mvn on Windows would take a | of the expression for a pipe
+    environment = dict(os.environ, SMALT_HARNESS_SHARD=arguments.shard or "", SMALT_HARNESS_CASE=arguments.case or "")
     command += arguments.maven
     print(" ".join(command), flush=True)
-    status = subprocess.run(command, cwd=ROOT).returncode
-    if status:
-        sys.exit(f"the build failed ({status}): no verdict")
+    died = []
+    with subprocess.Popen(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          encoding="utf-8", errors="replace") as maven:
+        for line in maven.stdout:
+            print(line, end="", flush=True)
+            # ignoring test failures, Maven goes on after a test JVM that crashed or never started, too
+            if "forked VM terminated" in line or "error in the forked process" in line:
+                died.append(line)
+    if maven.returncode:
+        sys.exit(f"the build failed ({maven.returncode}): no verdict")
+    return 1 if died else 0
 
 
 def report():
     """Merges the reports of the modules and prints what did not pass; returns the exit code."""
     rows = []
+    planned = []
     for path in report_files():
         with open(path, encoding="utf-8") as lines:
-            rows += [json.loads(line) for line in lines]
+            for line in map(json.loads, lines):
+                if "planned" in line:
+                    planned += [(line["check"], case, path.parents[2].name) for case in line["planned"]]
+                else:
+                    rows.append(line)
+    done = {(row["check"], row["input"]) for row in rows}
+    rows += [{"check": check, "input": case, "format": case.split(":", 1)[1].rsplit("/", 1)[0], "module": module,
+              "verdict": "error", "details": {"rules": 0, "broken": [], "judges": [], "measures": {},
+                                              "error": "the case never ended: its JVM died"}}
+             for check, case, module in planned if (check, case) not in done]
     rows.sort(key=lambda row: (row["check"], row["input"]))
     if not rows:
         print("no case ran: nothing was checked")
@@ -75,6 +97,17 @@ def report():
     if unapproved:
         print("differences the owner has not approved: "
               + ", ".join(f"{name} ({count})" for name, count in sorted(unapproved.items())))
+    # a failure outside a case, such as a test that could not list its cases
+    failed = 0
+    for path in surefire_files():
+        suite = re.search(r"<testsuite [^>]*>", path.read_text(encoding="utf-8", errors="replace")).group()
+        failed += sum(int(count) for count in re.findall(r' (?:errors|failures)="(\d+)"', suite))
+    if failed > counts["fail"] + counts["error"]:
+        print(f"{failed - counts['fail'] - counts['error']} tests failed outside the cases: see the surefire reports")
+        return 1
+    if counts["skip"] == len(rows):
+        print("every case was skipped: nothing was checked")
+        return 1
     return 1 if counts["fail"] or counts["error"] else 0
 
 
@@ -90,7 +123,11 @@ def main():
     commands.add_parser("report", help="sum up the reports of the last run")
     arguments = parser.parse_args()
     if arguments.command == "run":
-        run(arguments)
+        died = run(arguments)
+        verdict = report()
+        if died:
+            print("a test JVM died: the run is not complete")
+        sys.exit(verdict or died)
     sys.exit(report())
 
 

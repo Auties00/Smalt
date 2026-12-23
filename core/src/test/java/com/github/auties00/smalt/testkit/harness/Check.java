@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.CRC32;
@@ -31,7 +32,8 @@ import java.util.zip.CRC32;
  *       hold every case once;</li>
  *   <li>{@code smalt.harness.case}, a regular expression, runs the cases whose id it is found in.</li>
  * </ul>
- * The report is {@code target/harness/<check>-<process id>.jsonl} of the module, one object for each case that ran.
+ * The report is {@code target/harness/<check>-<process id>.jsonl} of the module, one object for each case that ran, after
+ * one with the ids of the {@code planned} cases of each test.
  */
 public final class Check {
     /** The tag of every check. */
@@ -87,8 +89,12 @@ public final class Check {
      */
     public <T> Stream<DynamicTest> cases(String operation, List<Case<T>> cases, Body<T> body) throws IOException {
         var differences = Differences.committed();
-        return select(operation, cases, Skip.setting("smalt.harness.shard", "SMALT_HARNESS_SHARD"),
-                Skip.setting("smalt.harness.case", "SMALT_HARNESS_CASE")).stream()
+        var selected = select(operation, cases, Skip.setting("smalt.harness.shard", "SMALT_HARNESS_SHARD"),
+                Skip.setting("smalt.harness.case", "SMALT_HARNESS_CASE"));
+        // written first, so that a case whose JVM dies before it ends is missed
+        write(report(), Json.write(Map.of("check", name, "planned", selected.stream().map(input -> id(operation, input))
+                .toList())) + "\n");
+        return selected.stream()
                 .map(input -> DynamicTest.dynamicTest(id(operation, input),
                         () -> run(id(operation, input), input, body, differences, report())));
     }
@@ -137,8 +143,11 @@ public final class Check {
             body.run(input.input(), run);
             run.requireRules();
         } catch (TestAbortedException skipped) {
-            failure = skipped;
-            run.end(Skip.reasonOf(skipped.getMessage()) != null ? Verdict.SKIP : Verdict.ERROR, skipped);
+            // a rule that was broken before the case gave up stays broken
+            if (run.verdict() != Verdict.FAIL) {
+                failure = skipped;
+                run.end(Skip.reasonOf(skipped.getMessage()) != null ? Verdict.SKIP : Verdict.ERROR, skipped);
+            }
         } catch (Throwable broken) {
             failure = broken;
             run.end(Verdict.ERROR, broken);
