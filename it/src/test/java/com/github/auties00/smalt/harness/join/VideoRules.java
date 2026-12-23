@@ -1,0 +1,233 @@
+package com.github.auties00.smalt.harness.join;
+
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.track.Codec;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+
+/**
+ * The rules every video decoder is held to when a stream starts late or loses something. The uncut decode says what a
+ * frame must look like, once ffmpeg (HM for HEVC) agreed with it; ffmpeg says which frames there are.
+ */
+final class VideoRules {
+    /** Every how many faults the decode is repeated with several threads. */
+    private static final int THREADED = 5;
+
+    private VideoRules() {
+        throw new AssertionError();
+    }
+
+    /** States that the uncut decode is that of the reference decoder, without which nothing below means anything. */
+    static void uncut(CaseRun run, CodedVideo video, VideoStreams.Stream stream) throws Exception {
+        var uncut = video.uncut;
+        run.measure("packets", video.packets.size());
+        run.measure("frames", uncut.frames().size());
+        run.expect("uncut.clean", uncut.error() == null && uncut.failures() == 0
+                && uncut.frames().stream().noneMatch(Decoded.Frame::damaged), "the whole stream decodes with "
+                + uncut.failures() + " failures, error " + uncut.error() + ", damaged frames "
+                + uncut.frames().stream().filter(Decoded.Frame::damaged).map(Decoded.Frame::pts).toList());
+        var ours = uncut.frames().stream().map(frame -> new VideoJudges.Frame(frame.pts(), frame.hash())).toList();
+        var theirs = VideoJudges.ffmpeg(run, video, List.of(video.packets)).getFirst();
+        if (video.codec == Codec.HEVC && !stream.fields()) {
+            // ffmpeg filters the edges of refreshed slices wrongly, so its samples do not decide here
+            run.measure("ffmpeg.differs", ours.equals(theirs) ? 0 : 1);
+            var hashes = VideoJudges.hm(run, video, video.packets, video.frameBytes());
+            run.expect("uncut.reference", hashes.equals(uncut.frames().stream().map(Decoded.Frame::hash).toList()),
+                    "HM shows " + hashes.size() + " frames, Smalt " + ours.size() + ", first difference at "
+                            + difference(hashes, uncut.frames().stream().map(Decoded.Frame::hash).toList()));
+            run.expect("uncut.times", ours.stream().map(VideoJudges.Frame::pts).toList().equals(theirs.stream()
+                    .map(VideoJudges.Frame::pts).toList()), "ffmpeg shows " + theirs.size() + " frames, Smalt "
+                    + ours.size());
+        } else {
+            run.expect("uncut.reference", ours.equals(theirs), "ffmpeg shows " + theirs.size() + " frames, Smalt "
+                    + ours.size() + ", first difference at " + difference(theirs, ours));
+        }
+    }
+
+    private static int difference(List<?> left, List<?> right) {
+        var index = 0;
+        while (index < Math.min(left.size(), right.size()) && left.get(index).equals(right.get(index))) {
+            index++;
+        }
+        return index;
+    }
+
+    /**
+     * Decodes a stream with each of some faults and states the rules.
+     *
+     * @param listed whether ffmpeg supports the stream with these faults, so that its list of frames counts
+     */
+    static void faults(CaseRun run, CodedVideo video, VideoStreams.Stream stream, List<Fault> faults, boolean listed)
+            throws Exception {
+        if (faults.isEmpty()) {
+            throw new IllegalStateException("no fault to try");
+        }
+        var tally = new Tally();
+        var lists = listed ? VideoJudges.ffmpeg(run, video, faults.stream().map(Fault::packets).toList()) : null;
+        for (var i = 0; i < faults.size(); i++) {
+            var fault = faults.get(i);
+            var packets = CodedVideo.packets(fault.packets());
+            var decoded = Decoded.of(video.codec, packets, 1);
+            var picture = fault.name() + " " + picture(video, decoded);
+            tally.expect("failures", decoded.error() == null, () -> fault.name() + " " + decoded.error());
+            intact(tally, video, fault, decoded, picture);
+            recovered(tally, video, fault, decoded, picture);
+            if (lists != null) {
+                times(run, tally, video, stream, fault, decoded, lists.get(i));
+            }
+            if (i % THREADED == 0) {
+                var threaded = Decoded.of(video.codec, packets, 4);
+                tally.expect("threads", threaded.failures() == decoded.failures()
+                        && samples(threaded).equals(samples(decoded)), () -> picture + " with one thread, "
+                        + picture(video, threaded) + " with four");
+            }
+            if (video.codec == Codec.H264) {
+                var tolerant = Decoded.tolerant(packets);
+                tally.expect("tolerant", tolerant.failures() == 0 && tolerant.error() == null
+                        && samples(tolerant).equals(samples(decoded)), () -> picture + " by default, tolerant "
+                        + picture(video, tolerant) + " with " + tolerant.failures() + " failures");
+                keyframe(tally, video, fault, tolerant);
+            }
+        }
+        run.measure("faults", faults.size());
+        tally.state(run);
+    }
+
+    private static List<String> samples(Decoded decoded) {
+        return decoded.frames().stream().map(frame -> frame.pts() + " " + frame.hash() + " " + frame.damaged())
+                .toList();
+    }
+
+    static boolean exact(CodedVideo video, Decoded.Frame frame) {
+        var shown = video.frames.get(frame.pts());
+        return shown != null && shown.hash().equals(frame.hash());
+    }
+
+    /** Whether the decoder told its caller that something was wrong with the data. */
+    static boolean noticed(CodedVideo video, Fault fault, Decoded decoded) {
+        return fault.late() || decoded.failures() > 0 || decoded.error() != null
+                || decoded.frames().stream().anyMatch(Decoded.Frame::damaged);
+    }
+
+    /** A frame that is not marked as damaged is the frame of the uncut decode. */
+    private static void intact(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
+            throws Exception {
+        var holds = decoded.frames().stream().allMatch(frame -> frame.damaged() || exact(video, frame));
+        if (!holds && !noticed(video, fault, decoded)
+                && VideoJudges.complaints(video, fault.packets()).isEmpty()) {
+            // the bits that arrived are a valid stream: neither Smalt nor ffmpeg can see that it is another one
+            tally.expect("intact.undetectable", false, () -> picture);
+            return;
+        }
+        tally.expect("intact", holds, () -> picture);
+    }
+
+    /** From the first point the format promises, every frame is there, exact and not marked. */
+    private static void recovered(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture) {
+        var recovery = video.recovery(fault.intactFrom());
+        var frames = new HashMap<Long, Decoded.Frame>();
+        decoded.frames().forEach(frame -> frames.put(frame.pts(), frame));
+        var missing = new ArrayList<Long>();
+        var wrong = new ArrayList<Long>();
+        var flagged = new ArrayList<Long>();
+        for (var pts : recovery.frames()) {
+            var frame = frames.get(pts);
+            if (frame == null) {
+                missing.add(pts / 2);
+            } else if (!exact(video, frame)) {
+                wrong.add(pts / 2);
+            } else if (frame.damaged()) {
+                flagged.add(pts / 2);
+            }
+        }
+        var where = " (" + recovery.start() + " at " + recovery.packet() + ") ";
+        tally.expect("recovered.present", missing.isEmpty(), () -> picture + where + "without frames " + missing);
+        tally.expect("recovered.exact", wrong.isEmpty(), () -> picture + where + "wrong frames " + wrong);
+        tally.expect("recovered.unmarked", flagged.isEmpty(), () -> picture + where + "exact but marked frames "
+                + flagged);
+    }
+
+    /** The frames are those ffmpeg shows by default, in the same order. */
+    private static void times(CaseRun run, Tally tally, CodedVideo video, VideoStreams.Stream stream, Fault fault,
+                              Decoded decoded, List<VideoJudges.Frame> list) throws Exception {
+        var ours = decoded.frames().stream().map(Decoded.Frame::pts).toList();
+        var theirs = list.stream().map(VideoJudges.Frame::pts).toList();
+        if (ours.equals(theirs)) {
+            tally.expect("times", true, () -> "");
+            return;
+        }
+        var more = new ArrayList<>(ours);
+        more.removeAll(theirs);
+        var fewer = new ArrayList<>(theirs);
+        fewer.removeAll(ours);
+        var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
+                + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
+        var recovery = video.recovery(fault.intactFrom());
+        if (video.codec == Codec.HEVC) {
+            if (fault.late() && recovery.start() == AccessUnits.Start.RECOVERY && fewer.isEmpty()
+                    && new HashSet<>(recovery.frames()).containsAll(more)) {
+                tally.expect("times.recovery-point", false, () -> message);
+                return;
+            }
+            if (!stream.fields() && hmAgrees(run, video, stream, fault, decoded)) {
+                tally.expect("times", true, () -> "");
+                return;
+            }
+        }
+        tally.expect("times", false, () -> message);
+    }
+
+    private static boolean hmAgrees(CaseRun run, CodedVideo video, VideoStreams.Stream stream, Fault fault,
+                                    Decoded decoded) throws Exception {
+        List<String> hashes;
+        try {
+            hashes = VideoJudges.hm(run, video, fault.packets(), video.frameBytes());
+        } catch (IllegalStateException refused) {
+            // HM ends at many errors, and then ffmpeg's answer stands
+            return false;
+        }
+        if (hashes.size() != decoded.frames().size()) {
+            return false;
+        }
+        for (var i = 0; i < hashes.size(); i++) {
+            var frame = decoded.frames().get(i);
+            if (exact(video, frame) && !frame.hash().equals(hashes.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<Long> places(List<Long> times) {
+        return times.stream().map(pts -> pts / 2).toList();
+    }
+
+    /** A decoder that asks for a key frame stops once it shows the frames after the point it can recover at. */
+    private static void keyframe(Tally tally, CodedVideo video, Fault fault, Decoded decoded) {
+        var recovered = new HashSet<>(video.recovery(fault.intactFrom()).frames());
+        var frames = decoded.frames();
+        var asking = frames.stream().filter(frame -> recovered.contains(frame.pts()) && frame.keyframeNeeded())
+                .map(frame -> frame.pts() / 2).toList();
+        tally.expect("keyframe", asking.isEmpty(), () -> fault.name() + ": still asks for a key frame at frames "
+                + asking);
+    }
+
+    /**
+     * Draws a decode, one character for each frame of the uncut one: {@code .} exact, {@code d} exact and marked,
+     * {@code X} wrong and marked, {@code !} wrong and not marked, {@code -} missing.
+     */
+    static String picture(CodedVideo video, Decoded decoded) {
+        var frames = new HashMap<Long, Decoded.Frame>();
+        decoded.frames().forEach(frame -> frames.put(frame.pts(), frame));
+        var out = new StringBuilder();
+        for (var pts : video.frames.keySet()) {
+            var frame = frames.get(pts);
+            out.append(frame == null ? '-' : exact(video, frame) ? frame.damaged() ? 'd' : '.'
+                    : frame.damaged() ? 'X' : '!');
+        }
+        return out + (decoded.failures() > 0 ? " " + decoded.failures() + " failures" : "");
+    }
+}
