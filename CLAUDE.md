@@ -76,6 +76,9 @@ Cobalt's `cobalt-media` module and is consumed by Cobalt (`../Cobalt1`), which b
   implementation declaring it while no constructor or factory of a codec does. CI runs the fuzz replays and these tests
   in a 256 MiB heap (`-Dsmalt.test.jvmArgs=-Xmx256m`). `-Pcoverage` (JaCoCo, `tools/coverage`), the weekly soak test and `-Pjcstress`
   (`it/src/jcstress`) complete it.
+- `tools/harness` (`testkit.harness`): the checks that hold every format to a rule from outside Smalt over a shared
+  corpus. They fail for the bugs they find, so the tag `harness` is left out of normal builds:
+  `python tools/harness/harness.py run`, and its README on how to write one.
 - Tests skip only through the test kit's `Skip`, with a stable reason id (`[family:name] detail`; core's `SkipTest`
   enforces it). CI installs the oracle tools pinned in `tools/testdata/oracles.tsv` (`oracles.py install`), makes a
   missing oracle fail (`SMALT_TEST_REQUIRE_ORACLES`, `-Dsmalt.test.requireOracles=true` locally) and gates the

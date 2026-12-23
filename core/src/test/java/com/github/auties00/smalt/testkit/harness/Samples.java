@@ -74,7 +74,8 @@ public final class Samples {
     /** {@return the rows with one audio track} */
     public static List<Sample> audio() {
         var rows = new ArrayList<Sample>();
-        // the two kinds of M4A: with every sample 1024 ticks long, and with the rounded times of a Matroska file
+        // the two kinds of M4A: with every sample 1024 ticks long, as ffmpeg codes it, and with the few irregular ones
+        // that the rounded times of a Matroska file leave behind
         rows.add(new Sample("mp4/aac", "defaults", seconds -> aac(seconds).then("m4a", "-c", "copy")));
         rows.add(new Sample("mp4/aac", "copied-from-matroska", seconds -> aac(seconds).then("mka", "-c", "copy")
                 .then("m4a", "-c", "copy")));
@@ -160,7 +161,9 @@ public final class Samples {
         arguments.addAll(List.of(options));
         arguments.addAll(List.of("-frames:a", Integer.toString(CLIP_PACKETS)));
         var clip = Recipe.ffmpeg("m4a", arguments.toArray(String[]::new));
-        return repeated(clip, "m4a", 1024, CLIP_PACKETS * 1024 / 44_100.0, seconds);
+        // the first packet is the priming of the encoder, before time zero, which an edit list takes off again
+        return clip.looped((int) Math.ceil(seconds / (CLIP_PACKETS * 1024 / 44_100.0)), "m4a", "-c", "copy", "-bsf:a",
+                "setts=ts=N*1024-1024:duration=1024");
     }
 
     /** Repeats a clip whose packets each last a number of ticks of its time base. */

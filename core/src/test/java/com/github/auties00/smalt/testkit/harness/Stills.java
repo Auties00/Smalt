@@ -1,13 +1,16 @@
 package com.github.auties00.smalt.testkit.harness;
 
+import com.github.auties00.smalt.image.ImageFormat;
+import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.testkit.Oracle;
 
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The table of generated still pictures the checks share, each in two sizes: detailed content that no format codes in a
- * few bytes, written by an outside encoder with its defaults.
+ * few bytes, written by an outside encoder with its defaults where there is one.
  */
 public final class Stills {
     /** The width of the small pictures. */
@@ -58,7 +61,11 @@ public final class Stills {
                 new Image("jxl", "defaults", width -> Recipe.tool(Oracle.Tool.CJXL, "jxl", List.of(picture("png",
                         width, "rgb24", "png")), "{0}", "{out}")),
                 new Image("avif", "defaults", width -> picture("avif", width, "yuv420p", "libaom-av1", "-still-picture",
-                        "1", "-cpu-used", "8")));
+                        "1", "-cpu-used", "8")),
+                // no outside encoder of the pinned tools writes HEIC
+                new Image("heic", "smalt-encoder", width -> Recipe.java("heic", "heic", List.of(picture("png", width,
+                        "rgb24", "png")), (inputs, output) -> Files.write(output, Images.encode(
+                        Images.decode(inputs.getFirst()).picture(), ImageFormat.HEIC)))));
     }
 
     private static Recipe picture(String extension, int width, String pixels, String encoder, String... options) {

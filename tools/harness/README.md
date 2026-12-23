@@ -60,7 +60,7 @@ class DurationTest {
             var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-show_format",
                     file.toString());
             var expected = Double.parseDouble(Json.at(answer, "format", "duration").toString());
-            var actual = Media.probe(file).durationMicros() / 1e6;
+            var actual = Media.probe(file).durationMicros().orElseThrow() / 1e6;
             run.measure("seconds", actual);
             // the coarsest clock of these containers is a millisecond
             run.expect("duration", Math.abs(actual - expected) <= 0.001, actual + " s, ffprobe " + expected);
