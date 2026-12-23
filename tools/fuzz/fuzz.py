@@ -31,6 +31,7 @@ target, starting at the Kth); a file name starting with @ reads the list from th
 come from PATH and JAVA_HOME (Java 26).
 """
 import argparse
+import concurrent.futures
 import hashlib
 import os
 import re
@@ -693,6 +694,7 @@ def main():
         p.add_argument('--no-seeds', action='store_true')
         p.add_argument('--keep-going', type=int, default=1, metavar='N',
                        help='go on after a finding until N with different stack traces are found')
+        p.add_argument('--jobs', type=int, default=1, help='targets fuzzed at the same time, each on a core of its own')
         p.add_argument('--report', metavar='FILE', help='write the measurements of each target as a table')
         p.add_argument('--online', action='store_true')
     p = commands.add_parser('reproduce')
@@ -738,12 +740,14 @@ def main():
         if not args.no_seeds:
             gather_seeds(chosen)
         results = []
-        for target in chosen:
-            result = fuzz(target, args.time, args.timeout, args.memory, args.keep_going)
-            report(result)
-            results.append(result)
-            if args.report:
-                write_report(results, args.report)
+        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+            running = [pool.submit(fuzz, target, args.time, args.timeout, args.memory, args.keep_going)
+                       for target in chosen]
+            for finished in concurrent.futures.as_completed(running):
+                report(finished.result())
+                results.append(finished.result())
+                if args.report:
+                    write_report(results, args.report)
         failed = [r for r in results if status(r)]
         print(f'{len(results) - len(failed)} of {len(results)} targets found nothing')
         for name, reason in unapproved():

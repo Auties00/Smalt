@@ -87,26 +87,29 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         var read = new ArrayList<Packet>();
         var ended = read(run, demuxer, read, first ? packets.size() + 1 : SEEK_PACKETS);
         var what = "the seek to " + micros;
-        if (first) {
-            // nothing is before the first packet, so that the whole sequence follows
-            same(what, packets, read, !ended);
-            return;
+        var tracksRead = byTrack(read);
+        for (var entry : tracksRead.entrySet()) {
+            continues(what, entry.getKey(), entry.getValue(), ended, first);
         }
-        for (var entry : byTrack(read).entrySet()) {
-            continues(what, entry.getKey(), entry.getValue(), ended);
+        if (first && !(ended && tracksRead.keySet().containsAll(byTrack(packets).keySet()))) {
+            throw new AssertionError(what + ", before every packet, gives " + read.size() + " packets of the tracks "
+                    + tracksRead.keySet() + (ended ? "" : " and goes on") + "; the linear read gives " + packets.size()
+                    + " of the tracks " + byTrack(packets).keySet());
         }
         inOrder(what, read);
     }
 
     /**
      * Checks that the packets of a track read after a seek are a part of its sequence without a gap, which reaches the
-     * end when the demuxer ended.
+     * end when the demuxer ended. After a seek before every packet they start with the first one or the first key
+     * frame: what precedes that, as in a clip cut from a longer video, does not decode.
      */
-    private void continues(String what, int trackId, List<Packet> read, boolean ended) {
+    private void continues(String what, int trackId, List<Packet> read, boolean ended, boolean first) {
         var sequence = byTrack(packets).getOrDefault(trackId, List.of());
         var found = false;
-        for (var start = 0; start < sequence.size(); start++) {
-            if (!same(sequence.get(start), read.getFirst())) {
+        var last = first && !sequence.isEmpty() ? firstKeyFrame(sequence) : sequence.size() - 1;
+        for (var start = 0; start <= last; start++) {
+            if (!same(restarted(trackId, sequence, start, read.getFirst()), read.getFirst())) {
                 continue;
             }
             found = true;
@@ -132,6 +135,33 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
                 + read.size() + " packets from " + DemuxDump.packet(read.getFirst()) + (found ? ", which the linear"
                 + " read continues otherwise" : ", which the linear read does not give") + " (" + sequence.size()
                 + " packets, complete " + complete + ", ended after the seek " + ended + ")");
+    }
+
+    private static int firstKeyFrame(List<Packet> sequence) {
+        for (var index = 0; index < sequence.size(); index++) {
+            if (sequence.get(index).flags().contains(PacketFlag.KEY)) {
+                return index;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Returns a packet of the sequence as it may come first after a seek: with the codec configuration in force there,
+     * which a decoder that starts anew needs, when the packet read carries one.
+     */
+    private Packet restarted(int trackId, List<Packet> sequence, int start, Packet read) {
+        var packet = sequence.get(start);
+        if (read.sideData().newCodecConfig().isEmpty() || packet.sideData().newCodecConfig().isPresent()) {
+            return packet;
+        }
+        var inForce = tracks.stream().filter(track -> track.id() == trackId).findFirst().flatMap(Track::codecConfig);
+        for (var index = 0; index < start; index++) {
+            var changed = sequence.get(index).sideData().newCodecConfig();
+            inForce = changed.isPresent() ? changed : inForce;
+        }
+        return inForce.isEmpty() ? packet
+                : packet.withSideData(packet.sideData().toBuilder().newCodecConfig(inForce.get()).build());
     }
 
     /**
@@ -249,6 +279,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         return first.trackId() == second.trackId() && first.pts() == second.pts() && first.dts() == second.dts()
                 && first.duration() == second.duration() && first.flags().equals(second.flags())
                 && Arrays.equals(first.data(), second.data())
+                && first.sideData().encryption().equals(second.sideData().encryption())
                 && (first.sideData().isEmpty() && second.sideData().isEmpty()
                 || DemuxDump.packet(first).equals(DemuxDump.packet(second)));
     }
