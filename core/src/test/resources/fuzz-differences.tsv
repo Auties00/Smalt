@@ -1,0 +1,7 @@
+# The unchecked exceptions the fuzz targets accept for some inputs. An unchecked exception that an input causes is a
+# finding otherwise. A run of tools/fuzz/fuzz.py names the entries the owner has not approved. Columns:
+# id	approved	reason
+transcode-without-audio	no	Transcoder documents an IllegalArgumentException for options that ask for a stream the input lacks; the target always asks for audio and has checked that no file has an audio track
+concat-of-different-tracks	no	Transcoder.concat documents an IllegalArgumentException for files with different tracks; the target has checked that the kinds of their tracks differ
+av1-film-grain-table-text	no	Av1FilmGrainTable.parse documents an IllegalArgumentException for a text that is not a table, which a caller types or loads as an encoder option
+av1-first-pass-statistics	no	Av1FirstPassStatistics.parse documents an IllegalArgumentException for bytes that are not its own serialized form; H264FirstPassStats, its sibling, throws MediaException.Malformed

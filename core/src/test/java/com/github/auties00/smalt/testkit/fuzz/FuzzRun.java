@@ -130,12 +130,27 @@ public final class FuzzRun {
     }
 
     /**
-     * Records a rejection that did not come from an exception, for example an output the target checks.
+     * Records a rejection that did not come from an exception of the family, because the target itself refuses the
+     * input before it reaches Smalt. An output that fails a check is never a rejection but an {@link AssertionError},
+     * and an unchecked exception of Smalt goes through {@link #accept}.
      *
      * @param reason what was rejected
      */
     public void reject(String reason) {
         rejections.add(reason);
+    }
+
+    /**
+     * Records an unchecked exception that Smalt documents for an input of this kind, as a rejection. An unchecked
+     * exception caused by an input is a finding; the few accepted ones are listed, each with its reason and whether the
+     * owner approved it, in {@link FuzzDifferences}, and {@code fuzz.py} names those not approved yet in every run.
+     *
+     * @param id the entry of the list
+     * @param exception the exception
+     */
+    public void accept(String id, RuntimeException exception) {
+        FuzzDifferences.require(id);
+        rejections.add(id + ": " + exception);
     }
 
     /**

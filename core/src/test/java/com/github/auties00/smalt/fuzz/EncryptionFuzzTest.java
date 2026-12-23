@@ -20,6 +20,7 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
+import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 import com.github.auties00.smalt.track.Codec;
@@ -98,7 +99,7 @@ class EncryptionFuzzTest {
             return;
         }
         run.step("decrypt", () -> {
-            var decrypted = demuxTs(run, encrypted, TsDemuxerOptions.builder().limits(Fuzz.LIMITS)
+            var decrypted = demuxTs(run, encrypted, TsDemuxerOptions.builder().limits(Fuzz.FILE_LIMITS)
                     .sampleAes(KEY, SAMPLE_AES_IV).build());
             if (!decrypted.equals(expected)) {
                 throw new IllegalStateException("the encrypted stream does not decrypt to the clear one: "
@@ -111,20 +112,9 @@ class EncryptionFuzzTest {
     void sampleAesDemux(byte[] data) throws Exception {
         var run = Fuzz.start("SAMPLE-AES transport stream demuxing");
         run.step("demux", () -> {
-            var options = TsDemuxerOptions.builder().limits(Fuzz.LIMITS).sampleAes(KEY, SAMPLE_AES_IV).build();
+            var options = TsDemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).sampleAes(KEY, SAMPLE_AES_IV).build();
             try (var source = MediaSource.of(data); var demuxer = new TsDemuxer(source, options)) {
-                var count = 0;
-                for (var packet = demuxer.read(); packet != null && count < Fuzz.MAX_PACKETS; packet = demuxer.read()) {
-                    packet.size();
-                    run.output();
-                    count++;
-                }
-                if (demuxer.isSeekable()) {
-                    demuxer.seek(0);
-                    for (var index = 0; index < 16 && demuxer.read() != null; index++) {
-                        run.output();
-                    }
-                }
+                FuzzMedia.linear(run, demuxer, data, Packet::size);
             }
         });
     }
@@ -140,7 +130,7 @@ class EncryptionFuzzTest {
                 case "s.aac" -> Optional.of(MediaSource.of(data));
                 default -> Optional.empty();
             };
-            var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).dataReferences(resolver).build();
+            var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).dataReferences(resolver).build();
             try (var source = MediaSource.of(playlist.getBytes(StandardCharsets.UTF_8));
                  var demuxer = new HlsDemuxer(source, options)) {
                 var count = 0;
@@ -193,29 +183,23 @@ class EncryptionFuzzTest {
     private static byte[] muxTs(FuzzRun run, VideoTrack track, List<Packet> packets, TsMuxerOptions options)
             throws Exception {
         var sink = MediaSink.memory();
-        try {
-            var muxed = run.step(options.sampleAesKey().isPresent() ? "mux encrypted" : "mux clear", () -> {
-                try (var muxer = new TsMuxer(sink, options)) {
-                    muxer.addTrack(track);
-                    for (var packet : packets) {
-                        muxer.writePacket(packet);
-                    }
-                    muxer.finish();
+        var muxed = run.step(options.sampleAesKey().isPresent() ? "mux encrypted" : "mux clear", () -> {
+            try (var muxer = new TsMuxer(sink, options)) {
+                muxer.addTrack(track);
+                for (var packet : packets) {
+                    muxer.writePacket(packet);
                 }
-            });
-            return muxed ? sink.toByteArray() : null;
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            // the muxer's documented rejection of a track or packet it cannot write
-            run.skip("the muxer rejects the input: " + rejected.getMessage());
-            return null;
-        }
+                muxer.finish();
+            }
+        });
+        return muxed ? sink.toByteArray() : null;
     }
 
     private static List<String> demuxTs(FuzzRun run, byte[] file, TsDemuxerOptions options) throws IOException,
             MediaException, InterruptedException {
         var result = new ArrayList<String>();
         try (var source = MediaSource.of(file); var demuxer = new TsDemuxer(source, options.toBuilder()
-                .limits(Fuzz.LIMITS).build())) {
+                .limits(Fuzz.FILE_LIMITS).build())) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 result.add(packet.pts() + " " + packet.flags() + " " + HexFormat.of().formatHex(packet.data()));
                 run.output();
@@ -271,7 +255,7 @@ class EncryptionFuzzTest {
     @FuzzTest
     void passthrough(byte[] data) throws Exception {
         var run = Fuzz.start("Common Encryption passthrough");
-        var keep = DemuxerOptions.builder().keepEncryption(true).limits(Fuzz.LIMITS).build();
+        var keep = DemuxerOptions.builder().keepEncryption(true).limits(Fuzz.FILE_LIMITS).build();
         var tracks = new ArrayList<Track>();
         var protections = new LinkedHashMap<Integer, TrackEncryption>();
         var systems = new ArrayList<ProtectionSystem>();
@@ -294,50 +278,44 @@ class EncryptionFuzzTest {
         }
         for (var fragmented : new boolean[]{true, false}) {
             var out = new ByteArrayOutputStream();
-            try {
-                var copied = run.step(fragmented ? "copy fragmented" : "copy progressive", () -> {
-                    try (var sink = MediaSink.of(out)) {
-                        if (fragmented) {
-                            try (var muxer = new FragmentedMp4Muxer(sink)) {
-                                for (var element : tracks) {
-                                    muxer.addTrack(element);
-                                }
-                                for (var element : protections.entrySet()) {
-                                    muxer.setEncryption(element.getKey(), element.getValue());
-                                }
-                                for (var element : systems) {
-                                    muxer.addProtectionSystem(element);
-                                }
-                                for (var element : packets) {
-                                    muxer.writePacket(element);
-                                }
-                                muxer.finish();
+            var copied = run.step(fragmented ? "copy fragmented" : "copy progressive", () -> {
+                try (var sink = MediaSink.of(out)) {
+                    if (fragmented) {
+                        try (var muxer = new FragmentedMp4Muxer(sink)) {
+                            for (var element : tracks) {
+                                muxer.addTrack(element);
                             }
-                        } else {
-                            try (var muxer = new Mp4Muxer(sink)) {
-                                for (var element : tracks) {
-                                    muxer.addTrack(element);
-                                }
-                                for (var element : protections.entrySet()) {
-                                    muxer.setEncryption(element.getKey(), element.getValue());
-                                }
-                                for (var element : systems) {
-                                    muxer.addProtectionSystem(element);
-                                }
-                                for (var element : packets) {
-                                    muxer.writePacket(element);
-                                }
-                                muxer.finish();
+                            for (var element : protections.entrySet()) {
+                                muxer.setEncryption(element.getKey(), element.getValue());
                             }
+                            for (var element : systems) {
+                                muxer.addProtectionSystem(element);
+                            }
+                            for (var element : packets) {
+                                muxer.writePacket(element);
+                            }
+                            muxer.finish();
+                        }
+                    } else {
+                        try (var muxer = new Mp4Muxer(sink)) {
+                            for (var element : tracks) {
+                                muxer.addTrack(element);
+                            }
+                            for (var element : protections.entrySet()) {
+                                muxer.setEncryption(element.getKey(), element.getValue());
+                            }
+                            for (var element : systems) {
+                                muxer.addProtectionSystem(element);
+                            }
+                            for (var element : packets) {
+                                muxer.writePacket(element);
+                            }
+                            muxer.finish();
                         }
                     }
-                });
-                if (!copied) {
-                    continue;
                 }
-            } catch (IllegalArgumentException | IllegalStateException rejected) {
-                // the muxer's documented rejection of a track or packet it cannot write
-                run.skip("the muxer rejects the input: " + rejected.getMessage());
+            });
+            if (!copied) {
                 continue;
             }
             run.step(fragmented ? "read fragmented copy" : "read progressive copy", () -> {
@@ -385,29 +363,23 @@ class EncryptionFuzzTest {
             options.encryption(encryption);
         }
         var out = new ByteArrayOutputStream();
-        try {
-            var muxed = run.step(encryption == null ? "mux clear" : "mux encrypted", () -> {
-                try (var sink = MediaSink.of(out); var muxer = new FragmentedMp4Muxer(sink, options.build())) {
-                    muxer.addTrack(track);
-                    for (var packet : packets) {
-                        muxer.writePacket(packet);
-                    }
-                    muxer.finish();
+        var muxed = run.step(encryption == null ? "mux clear" : "mux encrypted", () -> {
+            try (var sink = MediaSink.of(out); var muxer = new FragmentedMp4Muxer(sink, options.build())) {
+                muxer.addTrack(track);
+                for (var packet : packets) {
+                    muxer.writePacket(packet);
                 }
-            });
-            return muxed ? out.toByteArray() : null;
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            // the muxer's documented rejection of a track or packet it cannot write
-            run.skip("the muxer rejects the input: " + rejected.getMessage());
-            return null;
-        }
+                muxer.finish();
+            }
+        });
+        return muxed ? out.toByteArray() : null;
     }
 
     private static List<byte[]> demux(FuzzRun run, byte[] file) throws IOException, MediaException,
             InterruptedException {
         var result = new ArrayList<byte[]>();
         try (var source = MediaSource.of(file); var demuxer = new Mp4Demuxer(source, DemuxerOptions.builder()
-                .decryptionKeys(DecryptionKeys.of(KEY_ID, KEY)).limits(Fuzz.LIMITS).build())) {
+                .decryptionKeys(DecryptionKeys.of(KEY_ID, KEY)).limits(Fuzz.FILE_LIMITS).build())) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 result.add(packet.data());
                 run.output();

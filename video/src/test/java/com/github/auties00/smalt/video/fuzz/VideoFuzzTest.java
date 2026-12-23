@@ -85,7 +85,7 @@ class VideoFuzzTest {
             return;
         }
         var frames = new int[1];
-        Throwing.Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
+        Throwing.Consumer<VideoFrame> sink = frame -> FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
@@ -110,7 +110,7 @@ class VideoFuzzTest {
         try (var opened = decoder.get()) {
             var frames = new int[1];
             Throwing.Consumer<VideoFrame> sink = frame -> {
-                touch(run, frame.picture(), frames[0]++ == 0);
+                FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
                 var info = opened.frameInfo().orElseThrow();
                 info.itutT35().forEach(message -> message.payload());
                 info.timecode().ifPresent(timecode -> timecode.seconds());
@@ -148,7 +148,7 @@ class VideoFuzzTest {
                 var anchor = index < anchorCount;
                 var shown = new ArrayList<Picture>();
                 run.step("packet " + index, () -> Codecs.decode(opened, packet, frame -> {
-                    touch(run, frame.picture(), frames[0]++ == 0);
+                    FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
                     if (anchor) {
                         shown.add(copy(frame.picture()));
                     }
@@ -157,7 +157,7 @@ class VideoFuzzTest {
                     anchors.add(shown.getLast());
                 }
             }
-            run.step("flush", () -> Codecs.finish(opened, frame -> touch(run, frame.picture(), false)));
+            run.step("flush", () -> Codecs.finish(opened, frame -> FuzzMedia.touch(run, frame.picture(), false)));
         }
     }
 
@@ -202,7 +202,7 @@ class VideoFuzzTest {
         try {
             table = Av1FilmGrainTable.parse(new String(data, StandardCharsets.ISO_8859_1));
         } catch (IllegalArgumentException rejected) {
-            run.reject("parse: " + rejected.getMessage());
+            run.accept("av1-film-grain-table-text", rejected);
             return;
         }
         run.output();
@@ -216,15 +216,8 @@ class VideoFuzzTest {
         // the first two frames, at 0 and 1/30 s, signal the grain the table gives them
         var options = Av1EncoderOptions.forRealtime().toBuilder().bitrate(100_000).dropFrames(false).threads(1)
                 .timeBase(new Rational(1, 90_000)).filmGrain(table).build();
-        Av1Encoder encoder;
-        try {
-            encoder = new Av1Encoder(GRAIN_SIZE, GRAIN_SIZE, options);
-        } catch (IllegalArgumentException rejected) {
-            run.reject("encoder: " + rejected.getMessage());
-            return;
-        }
         var packets = new ArrayList<Packet>();
-        try (encoder) {
+        try (var encoder = new Av1Encoder(GRAIN_SIZE, GRAIN_SIZE, options)) {
             for (var i = 0; i < 2; i++) {
                 var picture = YuvPicture.allocate(GRAIN_SIZE, GRAIN_SIZE, ChromaFormat.YUV420, false,
                         options.color());
@@ -241,7 +234,7 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> FuzzMedia.touch(run, frame.picture(), false));
                 }
             }
         });
@@ -254,7 +247,7 @@ class VideoFuzzTest {
         try {
             statistics = Av1FirstPassStatistics.parse(data);
         } catch (IllegalArgumentException rejected) {
-            run.reject("parse: " + rejected.getMessage());
+            run.accept("av1-first-pass-statistics", rejected);
             return;
         }
         run.output();
@@ -292,7 +285,7 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> FuzzMedia.touch(run, frame.picture(), false));
                 }
             }
         });
@@ -322,19 +315,6 @@ class VideoFuzzTest {
     private static Packet packet(FuzzPackets.Part part, int index) {
         var pts = index * 3000L;
         return new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
-    }
-
-    private static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
-        if (picture.width() <= 0 || picture.height() <= 0) {
-            throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
-        }
-        picture.hasAlpha();
-        picture.bitDepth();
-        if (convert && (long) picture.width() * picture.height() <= Fuzz.MAX_CONVERTED_PIXELS) {
-            ImageOps.toRgba(picture);
-        }
-        run.output();
     }
 
     private static Picture copy(Picture picture) {

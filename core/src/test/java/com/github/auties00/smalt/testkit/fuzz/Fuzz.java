@@ -41,6 +41,13 @@ public final class Fuzz {
             .maxBytes(64L << 20)
             .build();
 
+    /**
+     * The limits the targets of containers read under: {@link #LIMITS}, but 16384 frames. The MP4 demuxer counts the
+     * samples of a file against the frame limit, so that 32 refuse all but the shortest files; 16384 are five minutes
+     * of AAC, or nine of video at 30 frames a second.
+     */
+    public static final MediaLimits FILE_LIMITS = LIMITS.toBuilder().maxFrames(1 << 14).build();
+
     /** The most packets a target reads from a demuxer or hands to a decoder. */
     public static final int MAX_PACKETS = 1024;
 

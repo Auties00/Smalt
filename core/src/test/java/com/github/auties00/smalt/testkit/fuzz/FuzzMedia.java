@@ -2,6 +2,7 @@ package com.github.auties00.smalt.testkit.fuzz;
 
 import com.github.auties00.smalt.Media;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.exception.MemoryBudgetExceededException;
 import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioDecoder;
 import com.github.auties00.smalt.audio.AudioDecoderOptions;
@@ -15,6 +16,8 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DecryptionKeys;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
+import com.github.auties00.smalt.container.ts.TsDemuxer;
+import com.github.auties00.smalt.container.ts.TsDemuxerOptions;
 import com.github.auties00.smalt.internal.tags.MatroskaSegmentProbe;
 import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.image.DecodedImage;
@@ -22,6 +25,7 @@ import com.github.auties00.smalt.image.ImageDecoderOptions;
 import com.github.auties00.smalt.image.ImageFormat;
 import com.github.auties00.smalt.image.Images;
 import com.github.auties00.smalt.image.Picture;
+import com.github.auties00.smalt.image.Yuv16Picture;
 import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.image.ops.Region;
 import com.github.auties00.smalt.testkit.Throwing;
@@ -48,6 +52,7 @@ import com.github.auties00.smalt.video.VideoDecoders;
 import com.github.auties00.smalt.video.VideoFrame;
 
 import java.io.ByteArrayInputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -410,7 +415,7 @@ public final class FuzzMedia {
                 if (last.supportsIntegerOutput()) {
                     run.step("flush integers", () -> Codecs.finishIntegers(last, block -> touch(block)));
                 } else {
-                    run.step("flush doubles", () -> Codecs.finishDoubles(last, DoubleAudioBuffer::copy));
+                    run.step("flush doubles", () -> Codecs.finishDoubles(last, block -> touch(block)));
                 }
             }
         } finally {
@@ -489,7 +494,7 @@ public final class FuzzMedia {
         if (exact.supportsIntegerOutput()) {
             accepted = run.step("integers " + index, () -> Codecs.decodeIntegers(exact, packet, block -> integers.add(touch(block))));
         } else {
-            accepted = run.step("doubles " + index, () -> Codecs.decodeDoubles(exact, packet, block -> doubles.add(block.copy())));
+            accepted = run.step("doubles " + index, () -> Codecs.decodeDoubles(exact, packet, block -> doubles.add(touch(block))));
         }
         if (!accepted || floats == null) {
             return;
@@ -574,8 +579,40 @@ public final class FuzzMedia {
     }
 
     /**
-     * Demuxes a container of one format: reads its tracks, metadata and every packet, seeks to the start
-     * and the middle, probes it and reads its tags, and writes the tags back when the format supports it.
+     * Checks that a double block is consistent and its samples are finite.
+     *
+     * @param block the block
+     * @return a copy of the block
+     */
+    private static DoubleAudioBuffer touch(DoubleAudioBuffer block) {
+        var frames = block.frames();
+        for (var channel = 0; channel < block.channels(); channel++) {
+            var plane = block.plane(channel);
+            for (var i = 0; i < frames; i++) {
+                if (!Double.isFinite(plane[i])) {
+                    throw new IllegalStateException("non-finite sample " + plane[i] + " at frame " + i + " of channel "
+                            + channel + " in the double output");
+                }
+            }
+        }
+        return block.copy();
+    }
+
+    /** The probe window of a transport stream with low thresholds, the smallest its options accept: 64 KiB. */
+    private static final int LOW_PROBE_BYTES = 1 << 16;
+
+    /** The bytes a stream read once keeps in memory with low thresholds. */
+    private static final int LOW_MEMORY_BUDGET = 1 << 16;
+
+    /**
+     * Demuxes a container of one format: reads its tracks, metadata and every packet, seeks before the first packet,
+     * to the middle and to a time the input chooses, where the packets must be those of the linear read
+     * ({@link PacketTrace#checkSeeks}), and reads the file again as a stream read once, which must give the same
+     * packets. It also probes the file and reads its tags, and writes the tags back when the format supports it.
+     *
+     * <p>A transport stream longer than the smallest probe window is demuxed again with that window, and a stream
+     * longer than 64 KiB is read with that much memory, so that inputs far below the default thresholds (8 MiB and
+     * 16 MiB) reach the code for files longer than them.
      *
      * <p>An input that {@link Containers#detect} does not recognize as {@code format} is skipped.
      *
@@ -603,8 +640,8 @@ public final class FuzzMedia {
             run.skip("detected " + detected.map(Enum::name).orElse("nothing"));
             return run;
         }
-        var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).decryptionKeys(keys).build();
-        run.step("demux", () -> {
+        var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).decryptionKeys(keys).build();
+        var trace = run.value("demux", () -> {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(data), options)) {
                 demuxer.format();
                 for (var track : demuxer.tracks()) {
@@ -613,24 +650,31 @@ public final class FuzzMedia {
                 demuxer.metadata();
                 demuxer.chapters();
                 demuxer.attachedPictures();
-                var duration = demuxer.durationMicros();
-                drain(run, demuxer, Fuzz.MAX_PACKETS);
-                if (demuxer.isSeekable()) {
-                    demuxer.seek(0);
-                    drain(run, demuxer, 16);
-                    if (duration > 0) {
-                        demuxer.seek(duration / 2);
-                        drain(run, demuxer, 16);
-                    }
-                }
+                var linear = PacketTrace.read(run, demuxer);
+                linear.checkSeeks(run, demuxer, data);
+                return linear;
             }
         });
+        if (format == ContainerFormat.MPEG_TS && data.length > LOW_PROBE_BYTES && run.sampled(data, 0, 2)) {
+            run.step("demux with a short probe", () -> {
+                try (var demuxer = new TsDemuxer(MediaSource.of(data), TsDemuxerOptions.builder()
+                        .limits(Fuzz.FILE_LIMITS).probeBytes(LOW_PROBE_BYTES).build())) {
+                    PacketTrace.read(run, demuxer).checkSeeks(run, demuxer, data);
+                }
+            });
+        }
+        if (run.sampled(data, 1, 2)) {
+            Throwing.ifPresent(trace, linear -> stream(run, data, options, linear));
+        }
         if (!keys.equals(DecryptionKeys.none())) {
             // probing and tag editing read protected files without keys; the clear targets run them
             return run;
         }
+        if (!run.sampled(data, 0, 2)) {
+            return run;
+        }
         run.step("probe", () -> Media.probe(MediaSource.of(data), ProbeOptions.builder()
-                .limits(Fuzz.LIMITS)
+                .limits(Fuzz.FILE_LIMITS)
                 .attachedPictures(true)
                 .readFirstFrames(true)
                 .build()));
@@ -638,6 +682,64 @@ public final class FuzzMedia {
             tags(run, data);
         }
         return run;
+    }
+
+    /**
+     * Reads every packet of a demuxer a target opened itself, then seeks with the checks of
+     * {@link #demuxer(ContainerFormat, byte[])}.
+     *
+     * @param run the run, which counts the packets
+     * @param demuxer the demuxer, at its start
+     * @param data the input
+     * @param check checks each packet of the linear read
+     */
+    public static void linear(FuzzRun run, Demuxer demuxer, byte[] data, Consumer<Packet> check) throws IOException,
+            MediaException, InterruptedException {
+        var linear = PacketTrace.read(run, demuxer);
+        linear.packets().forEach(check);
+        linear.checkSeeks(run, demuxer, data);
+    }
+
+    /**
+     * Reads a file that demuxes to its end again as a stream read once of unknown length, in one of three settings: in
+     * memory, in memory with a budget of {@link #LOW_MEMORY_BUDGET} bytes, and with that budget and a spill file. Each
+     * must give the packets of the file. The stream may only be refused because the format needs bytes that have
+     * passed ({@link MediaException.Unsupported}) or a budget without a spill file is used up.
+     *
+     * @param run the run to add the steps to
+     * @param data the input
+     * @param options the demuxer options
+     * @param linear the packets of the file
+     */
+    private static void stream(FuzzRun run, byte[] data, DemuxerOptions options, PacketTrace linear)
+            throws Exception {
+        var low = StreamSourceOptions.builder().memoryBudget(LOW_MEMORY_BUDGET);
+        var settings = List.of(StreamSourceOptions.memoryOnly(), low.memoryOnly(true).build(),
+                low.memoryOnly(false).build());
+        for (var index = 0; index < settings.size(); index++) {
+            if (index > 0 && data.length <= LOW_MEMORY_BUDGET) {
+                // nothing reaches the budget
+                return;
+            }
+            if (!run.sampled(data, index, data.length <= LOW_MEMORY_BUDGET ? 1 : settings.size())) {
+                continue;
+            }
+            var setting = settings.get(index);
+            run.step("read once with " + setting.memoryBudget() + " bytes", () -> {
+                try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, setting);
+                     var demuxer = Containers.openDemuxer(source, options)) {
+                    linear.sameFrom("a stream read once", PacketTrace.read(run, demuxer));
+                } catch (MediaException.Unsupported | MemoryBudgetExceededException refused) {
+                    Fuzz.check("read once", refused);
+                } catch (MediaException | EOFException exception) {
+                    if (linear.complete()) {
+                        throw new AssertionError("a file demuxes to its end and the same bytes read once do not",
+                                exception);
+                    }
+                    throw exception;
+                }
+            });
+        }
     }
 
     /**
@@ -658,7 +760,7 @@ public final class FuzzMedia {
             run.skip("detected " + detected.map(Enum::name).orElse("nothing"));
             return run;
         }
-        var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).build();
+        var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).build();
         // a target derived from the input, so that mutations reach seeks into every part of a stream
         var target = Integer.toUnsignedLong(Arrays.hashCode(data)) % 30_000_000L;
         run.step("stream demux", () -> {
@@ -713,7 +815,7 @@ public final class FuzzMedia {
      * Demuxes a set of linked Matroska files: the input is up to four files one after another, each starting at an
      * EBML header, and the first is demuxed with a resolver that supplies the others by the segment identifiers
      * their {@code Info} holds, so that ordered chapters and hard links reach them. The demuxer reads every packet,
-     * seeks to the start and the middle, and is closed.
+     * seeks as {@link #demuxer(ContainerFormat, byte[])} does, and is closed.
      *
      * @param data the input
      * @return the run
@@ -752,34 +854,28 @@ public final class FuzzMedia {
             }
             return Optional.empty();
         };
-        var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).dataReferences(resolver).build();
+        var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).dataReferences(resolver).build();
         run.step("demux", () -> {
             try (var demuxer = new MatroskaDemuxer(MediaSource.of(files.getFirst()), options)) {
                 demuxer.tracks();
                 demuxer.chapterEditions();
                 demuxer.isVirtualTimeline();
-                var duration = demuxer.durationMicros();
-                drain(run, demuxer, Fuzz.MAX_PACKETS);
-                demuxer.seek(0);
-                drain(run, demuxer, 16);
-                if (duration > 0) {
-                    demuxer.seek(duration / 2);
-                    drain(run, demuxer, 16);
-                }
+                PacketTrace.read(run, demuxer).checkSeeks(run, demuxer, data);
             }
         });
         return run;
     }
 
     /**
-     * Reads the tags of a file, writes them back with a changed title, and reads the result.
+     * Reads the tags of a file, writes them back with a changed title, and reads the result, which must hold the title
+     * and the name of the track.
      *
      * @param run the run to add the steps to
      * @param data the input
      */
     public static void tags(FuzzRun run, byte[] data) throws Exception {
         var read = run.value("read tags", () -> TagEditor.read(MediaSource.of(data),
-                TagReadOptions.builder().limits(Fuzz.LIMITS).build()));
+                TagReadOptions.builder().limits(Fuzz.FILE_LIMITS).build()));
         if (read.isEmpty()) {
             return;
         }
@@ -790,7 +886,7 @@ public final class FuzzMedia {
             builder.track(renamed);
         }
         var edited = builder.build();
-        var options = TagWriteOptions.builder().limits(Fuzz.LIMITS).build();
+        var options = TagWriteOptions.builder().limits(Fuzz.FILE_LIMITS).build();
         var written = run.optional("write tags", () -> TagEditor.write(data, edited, options));
         // a format that stores only track tags (MPEG-TS) rejects the title, so its tracks are edited alone
         var global = written.isPresent();
@@ -799,12 +895,14 @@ public final class FuzzMedia {
                     read.get().toBuilder().track(renamed).build(), options));
         }
         Throwing.ifPresent(written, bytes -> run.step("reread tags", () -> {
-            var reread = TagEditor.read(MediaSource.of(bytes), TagReadOptions.builder().limits(Fuzz.LIMITS).build());
+            var reread = TagEditor.read(MediaSource.of(bytes), TagReadOptions.builder()
+                    .limits(Fuzz.FILE_LIMITS).build());
             if (global && !"fuzz".equals(reread.get(StandardTag.TITLE).orElse(null))) {
-                run.reject("the written title is not read back: " + reread.get(StandardTag.TITLE));
+                throw new AssertionError("the written title is not read back: " + reread.get(StandardTag.TITLE));
             }
             if (renamed != null && !reread.track(renamed.trackId()).flatMap(TrackTags::name).equals(renamed.name())) {
-                run.reject("the written track name is not read back: " + reread.track(renamed.trackId()));
+                throw new AssertionError("the written track name is not read back: "
+                        + reread.track(renamed.trackId()));
             }
             run.output();
         }));
@@ -819,37 +917,64 @@ public final class FuzzMedia {
         return MediaTags.builder().set(StandardTag.TITLE, "fuzz").build();
     }
 
-    private static void drain(FuzzRun run, Demuxer demuxer, int limit) throws IOException, MediaException,
-            InterruptedException {
-        for (var count = 0; count < limit; count++) {
-            var packet = demuxer.read();
-            if (packet == null) {
-                return;
-            }
-            packet.size();
-            run.output();
-        }
-    }
-
     private static Packet packet(FuzzPackets.Part part, int index) {
         var pts = index * 3000L;
         return new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
     }
 
-    private static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
+    /**
+     * Checks a decoded picture: it has a size, and the samples of a picture of 9 to 15 bits are in the range of its
+     * depth, which {@link Yuv16Picture} asks of whoever makes one.
+     *
+     * @param run the run, which counts the picture
+     * @param picture the picture
+     * @param convert whether to convert the picture to RGBA too, when it is small enough
+     */
+    public static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
             MediaException.CapacityExceeded {
         if (picture.width() <= 0 || picture.height() <= 0) {
             throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
         }
         picture.hasAlpha();
         picture.bitDepth();
+        if (picture instanceof Yuv16Picture deep && deep.bitDepth() < 16) {
+            inRange(deep, "luma", deep.y(), deep.width(), deep.height(), deep.yStride());
+            if (deep.chromaFormat().hasChroma()) {
+                inRange(deep, "Cb", deep.u(), deep.chromaWidth(), deep.chromaHeight(), deep.uvStride());
+                inRange(deep, "Cr", deep.v(), deep.chromaWidth(), deep.chromaHeight(), deep.uvStride());
+            }
+            if (deep.hasAlpha()) {
+                inRange(deep, "alpha", deep.alpha(), deep.width(), deep.height(), deep.alphaStride());
+            }
+        }
         if (convert && (long) picture.width() * picture.height() <= Fuzz.MAX_CONVERTED_PIXELS) {
             ImageOps.toRgba(picture);
         }
         run.output();
     }
 
-    private static void touch(FuzzRun run, AudioBuffer buffer) {
+    private static void inRange(Yuv16Picture picture, String name, short[] plane, int width, int height, int stride) {
+        var above = -1 << picture.bitDepth();
+        for (var y = 0; y < height; y++) {
+            var bits = 0;
+            for (var at = y * stride; at < y * stride + width; at++) {
+                bits |= plane[at] & 0xFFFF;
+            }
+            if ((bits & above) != 0) {
+                throw new IllegalStateException("row " + y + " of the " + name + " plane holds a sample above "
+                        + picture.bitDepth() + " bits");
+            }
+        }
+    }
+
+    /**
+     * Checks a decoded audio buffer: its frames fit its planes, its planes its layout, and every sample is finite.
+     * The peak is not bounded, since a hostile spectrum may be loud and well formed.
+     *
+     * @param run the run, which counts the buffer
+     * @param buffer the buffer
+     */
+    public static void touch(FuzzRun run, AudioBuffer buffer) {
         var frames = buffer.frames();
         if (frames < 0 || frames > buffer.capacity()) {
             throw new IllegalStateException("audio buffer holds " + frames + " of " + buffer.capacity() + " frames");
@@ -861,6 +986,11 @@ public final class FuzzMedia {
         for (var plane : buffer.planes()) {
             if (plane.length < frames) {
                 throw new IllegalStateException("audio plane shorter than the frame count");
+            }
+            for (var i = 0; i < frames; i++) {
+                if (!Float.isFinite(plane[i])) {
+                    throw new IllegalStateException("decoded a non-finite sample, " + plane[i] + " at frame " + i);
+                }
             }
         }
         run.output();

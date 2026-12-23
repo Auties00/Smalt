@@ -62,8 +62,6 @@ class DesktopFuzzTest {
                 throw rejection(name, exception);
             } catch (IOException exception) {
                 throw rejection(name, exception);
-            } catch (IllegalArgumentException exception) {
-                throw new MediaException.Malformed(name + " rejected the input: " + exception.getMessage(), exception);
             }
         });
     }

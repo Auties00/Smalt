@@ -10,9 +10,12 @@ Commands:
   build [--online]                     compiles the fuzzed modules and records their test class paths
   seeds [--select SPEC]                gathers extra seeds from the vectors of the hosted test data
                                        (SMALT_TESTDATA, when pulled) into target/fuzz/<target>/seeds
+  vectors --out DIR [--select SPEC]    copies the hosted vectors the seeds are made from into DIR/vectors, so that a
+                                       build elsewhere can use DIR as its SMALT_TESTDATA without pulling everything
   run TARGET [--time S] [--no-build]   fuzzes one target; findings land in target/fuzz/<target>/findings
-  budget [--time S] [--select SPEC]    fuzzes every selected target for S seconds and prints a summary;
-                                       exits with 1 when a target found something
+  budget [--time S] [--select SPEC]    fuzzes every selected target and prints a summary; exits with 1 when a target
+                                       found something, tried no new input or did not finish. S counts from the end
+                                       of the replay of the corpus; --report FILE writes the measurements of a run
   reproduce TARGET FILE...             runs inputs once through a target and prints what they throw
   save TARGET FILE [--name NAME]       copies a (minimized) finding to the module's fuzz-regressions, where
                                        every build replays it
@@ -54,12 +57,22 @@ MARKER_DICTIONARY = '"FUZZ-TAG"\n"FUZZ-ALP"\n'
 FINDING_PREFIXES = ('crash-', 'timeout-', 'oom-', 'leak-')
 # The seconds one input may take before it is a finding, as on OSS-Fuzz and ClusterFuzzLite.
 DEFAULT_TIMEOUT = 25
-# A seed larger than this slows every mutation of its target; libFuzzer's -max_len follows the corpus.
-MAX_SEED_BYTES = 256 * 1024
-# The caps of a packet seed converted from a container track: a few packets reach most of a decoder, and a short
-# seed keeps each execution fast.
-CONVERTED_MAX_BYTES = 64 * 1024
+# The largest input of each target and its reason; also the bound of its seeds.
+TARGETS_FILE = Path(__file__).resolve().parent / 'targets.tsv'
+# The unchecked exceptions the targets accept (testkit FuzzDifferences).
+DIFFERENCES_FILE = ROOT / 'core' / 'src' / 'test' / 'resources' / 'fuzz-differences.tsv'
+# The extra seeds of a target, spread evenly over the sizes of the vectors that fit it: every run replays them all.
+MAX_EXTRA_SEEDS = 48
+# The largest container file that is converted to packet seeds, whose tracks are cut to the limits below.
+MAX_CONVERTED_FILE = 4 * 1024 * 1024
+# The caps of a packet seed converted from a container track. A few packets reach most of a decoder; the byte cap
+# leaves room under the limits of targets.tsv for the fuzzer to add to a seed.
+CONVERTED_MAX_BYTES = 192 * 1024
 CONVERTED_MAX_PACKETS = 32
+# The seconds the replay of a corpus may take before the run of a target is given up and fails, and the seconds a
+# process may go on after it was told to stop, beyond the timeout of the input it is running.
+MAX_REPLAY_SECONDS = 1800
+STOP_GRACE_SECONDS = 60
 # The hosted vectors each input target starts from, by file extension.
 SEED_EXTENSIONS = {
     'image:ImageFuzzTest.jpeg': ['.jpg', '.jpeg'],
@@ -97,13 +110,27 @@ SEED_EXTENSIONS = {
     'core:DemuxerFuzzTest.subRip': ['.srt'],
     'core:DemuxerFuzzTest.webVtt': ['.vtt'],
     'core:SubtitleFuzzTest.read': ['.srt', '.vtt', '.mkv'],
+    'core:DemuxerFuzzTest.oggStream': ['.ogg', '.opus', '.oga', '.ogv'],
+    'core:DemuxerFuzzTest.mpegTsAllPrograms': ['.ts', '.m2ts', '.mts'],
+    'core:FontFuzzTest.font': ['.otf', '.ttf'],
+    'image:ImageFuzzTest.jpegHdr': ['.jpg', '.jpeg'],
+    'image:ImageFuzzTest.jpegGainMap': ['.jpg', '.jpeg'],
+    'image:ImageFuzzTest.jxlFeatures': ['.jxl'],
+    'image:ImageFuzzTest.jxlRecompress': ['.jpg', '.jpeg'],
+    'image:ImageFuzzTest.tiffTags': ['.tif', '.tiff'],
+    'video:VideoFuzzTest.avifGainMap': ['.avif'],
+    'mpeg:MpegFuzzTest.heicGainMap': ['.heic', '.heif'],
+    'desktop:DesktopFuzzTest.imageio': ['.jpg', '.png', '.gif', '.webp', '.tif', '.bmp', '.ico', '.jxl'],
+    'desktop:DesktopFuzzTest.sound': ['.mp3', '.flac', '.ogg', '.opus', '.wav', '.aif', '.caf', '.m4a'],
 }
 # The packet decoder targets and the codec directories FuzzSeedConverter writes for them.
 SEED_CODECS = {
     'image:ImageVideoFuzzTest.mjpeg': ['mjpeg'], 'image:ImageVideoFuzzTest.vp8': ['vp8'],
     'audio:AudioFuzzTest.opus': ['opus'], 'audio:AudioFuzzTest.vorbis': ['vorbis'],
     'audio:AudioFuzzTest.flac': ['flac'], 'audio:AudioFuzzTest.alac': ['alac'], 'audio:AudioFuzzTest.mp3': ['mp3'],
-    'video:VideoFuzzTest.vp9': ['vp9'], 'video:VideoFuzzTest.av1': ['av1'], 'mpeg:MpegFuzzTest.h264': ['h264'],
+    'video:VideoFuzzTest.vp9': ['vp9'], 'video:VideoFuzzTest.av1': ['av1'],
+    'video:VideoFuzzTest.av1Metadata': ['av1'], 'mpeg:MpegFuzzTest.h264Layers': ['h264'],
+    'mpeg:MpegFuzzTest.aacMetadata': ['aac'], 'mpeg:MpegFuzzTest.h264': ['h264'],
     'mpeg:MpegFuzzTest.hevc': ['hevc'], 'mpeg:MpegFuzzTest.hevcLayers': ['hevc'], 'mpeg:MpegFuzzTest.aac': ['aac'],
     'mpeg:MpegFuzzTest.amrNb': ['amr_nb'], 'mpeg:MpegFuzzTest.amrWb': ['amr_wb'], 'mpeg:MpegFuzzTest.ac3': ['ac3'],
     'mpeg:MpegFuzzTest.eac3': ['eac3'], 'mpeg:MpegFuzzTest.eac3Holdback': ['eac3'],
@@ -113,9 +140,23 @@ CONTAINER_EXTENSIONS = ['.webm', '.mkv', '.mp4', '.mov', '.ogg', '.opus', '.flac
                         '.ts', '.3gp', '.ogv', '.mka']
 
 
+def limits():
+    """Returns the largest input of each target of targets.tsv, by name."""
+    if not limits.read:
+        for line in TARGETS_FILE.read_text(encoding='utf-8').splitlines():
+            if line and not line.startswith('#'):
+                name, size, _ = line.split('\t')
+                limits.read[name] = int(size)
+    return limits.read
+
+
+limits.read = {}
+
+
 class Target:
     def __init__(self, module, package, cls, method, framed):
         self.module, self.package, self.cls, self.method, self.framed = module, package, cls, method, framed
+        self.max_len = limits().get(self.name)
 
     @property
     def name(self):
@@ -154,6 +195,9 @@ def discover():
                 framed = ('FuzzMedia.video(' in body or 'FuzzMedia.videoAlpha(' in body or 'FuzzMedia.audio(' in body
                           or 'FuzzPackets' in body or 'FuzzPresentations' in body)
                 found.append(Target(module, package, source.stem, match.group(1), framed))
+    missing = [t.name for t in found if t.max_len is None]
+    if missing:
+        sys.exit(f'{TARGETS_FILE} gives no input limit for {", ".join(missing)}')
     return found
 
 
@@ -230,12 +274,23 @@ def hosted_vectors():
     return (Path(configured) if configured else Path.home() / '.smalt' / 'testdata') / 'vectors'
 
 
-def cached_files(extensions):
+def listing(directory):
+    """Returns the files of a directory with their sizes; read once, since the hosted data holds thousands."""
+    if directory not in listing.read:
+        with os.scandir(directory) as entries:
+            listing.read[directory] = [(Path(entry.path), entry.stat().st_size) for entry in entries if entry.is_file()]
+    return listing.read[directory]
+
+
+listing.read = {}
+
+
+def cached_files(extensions, largest):
+    """Returns the hosted vectors with one of the extensions and at most a size, in the order of their names."""
     cache = hosted_vectors()
     if not cache.is_dir():
         return []
-    files = [path for path in cache.iterdir() if path.is_file() and path.suffix.lower() in extensions
-             and path.stat().st_size <= MAX_SEED_BYTES * 16]
+    files = [path for path, size in listing(cache) if path.suffix.lower() in extensions and 0 < size <= largest]
     archive = cache / 'PngSuite-2017jul19.tgz'
     if '.png' in extensions and archive.is_file():
         extracted = WORK / 'pngsuite'
@@ -251,11 +306,67 @@ def cached_files(extensions):
     return sorted(files)
 
 
+def spread(files, count=MAX_EXTRA_SEEDS):
+    """Returns at most count of the files, evenly spread over their sizes, the smallest and the largest among them."""
+    ordered = sorted(files, key=lambda path: (path.stat().st_size, path.name))
+    if len(ordered) <= count:
+        return ordered
+    return [ordered[index * (len(ordered) - 1) // (count - 1)] for index in range(count)]
+
+
+def vector_seeds(target):
+    """Returns the hosted vectors that seed a target as they are."""
+    return spread(cached_files(set(SEED_EXTENSIONS.get(target.name, [])), target.max_len))
+
+
+def cue_time(milliseconds, separator):
+    seconds, rest = divmod(milliseconds, 1000)
+    return f'{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}{separator}{rest:03}'
+
+
+def long_seeds(target):
+    """Returns inputs of a realistic length for the formats whose hosted vectors are all short, by file name."""
+    if target.name in ('core:DemuxerFuzzTest.subRip', 'core:DemuxerFuzzTest.webVtt'):
+        subrip = target.method == 'subRip'
+        cues = [('' if subrip else 'WEBVTT\n\n')]
+        for number in range(1, 1501):
+            start = number * 4000 + number * 37 % 900
+            end = start + 1200 + number * 53 % 2500
+            times = ' --> '.join(cue_time(time, ',' if subrip else '.') for time in (start, end))
+            cues.append(f'{number}\n{times}\nThe {number}th line of a film,\nwith <i>another</i> below it.\n\n')
+        return {'film' + ('.srt' if subrip else '.vtt'): ''.join(cues).encode()}
+    if target.name == 'core:DemuxerFuzzTest.amr':
+        # every frame of the format stands alone, so that repeated frames are a valid longer recording
+        long = {}
+        for magic in (b'#!AMR\n', b'#!AMR-WB\n'):
+            source = next(path for path in sorted(target.inputs.glob('valid-*')) if path.read_bytes().startswith(magic))
+            frames = source.read_bytes()[len(magic):]
+            long['long-' + source.name] = magic + frames * (128 * 1024 // len(frames))
+        return long
+    return {}
+
+
+def export_vectors(targets, out):
+    vectors = Path(out) / 'vectors'
+    vectors.mkdir(parents=True, exist_ok=True)
+    chosen = {path for target in targets for path in vector_seeds(target)}
+    if any(target.name in SEED_CODECS for target in targets):
+        chosen.update(cached_files(set(CONTAINER_EXTENSIONS), MAX_CONVERTED_FILE))
+    if not chosen:
+        sys.exit(f'{hosted_vectors()} holds no vector: pull the hosted test data first')
+    for path in chosen:
+        shutil.copyfile(path, vectors / path.name)
+    print(f'copied {len(chosen)} vectors, {sum(path.stat().st_size for path in chosen) >> 20} MiB, to {vectors}')
+
+
 def gather_seeds(targets):
+    if not hosted_vectors().is_dir():
+        # without them a target starts from its committed seeds alone, which are a few kilobytes each
+        print(f'warning: {hosted_vectors()} does not exist: no hosted vector seeds a target')
     converted = WORK / 'converted'
     framed = [t for t in targets if t.name in SEED_CODECS]
     if framed and not converted.is_dir():
-        containers = [str(path) for path in cached_files(set(CONTAINER_EXTENSIONS))]
+        containers = [str(path) for path in cached_files(set(CONTAINER_EXTENSIONS), MAX_CONVERTED_FILE)]
         if containers:
             converted.mkdir(parents=True)
             cp = os.pathsep.join(str(entry) for entry in classpath('core'))
@@ -268,19 +379,18 @@ def gather_seeds(targets):
         seeds = target.work / 'seeds'
         shutil.rmtree(seeds, ignore_errors=True)
         seeds.mkdir(parents=True)
-        sources = []
-        if target.name in SEED_EXTENSIONS:
-            sources = cached_files(set(SEED_EXTENSIONS[target.name]))
+        sources = vector_seeds(target)
         for codec in SEED_CODECS.get(target.name, []):
             directory = converted / codec
             if directory.is_dir():
-                sources.extend(sorted(directory.iterdir()))
-        count = 0
+                sources.extend(spread([path for path in directory.iterdir() if path.stat().st_size <= target.max_len]))
         for source in sources:
-            if source.stat().st_size <= MAX_SEED_BYTES:
-                shutil.copyfile(source, seeds / source.name)
-                count += 1
-        print(f'{target.name}: {count} extra seeds')
+            shutil.copyfile(source, seeds / source.name)
+        for name, content in long_seeds(target).items():
+            (seeds / name).write_bytes(content)
+        sizes = [path.stat().st_size for path in seeds.iterdir()]
+        largest = max(sizes, default=0)
+        print(f'{target.name}: {len(sizes)} extra seeds, the largest of {largest} bytes, limit {target.max_len}')
 
 
 def corpus_dirs(target):
@@ -291,43 +401,138 @@ def corpus_dirs(target):
     return dirs
 
 
-def fuzz(target, seconds, timeout, memory):
+def fuzz(target, seconds, timeout, memory, keep_going=1):
+    """Fuzzes a target for some seconds, counted from the end of the replay of its corpus, and returns what it measured."""
     corpus = target.work / 'corpus'
     findings = target.work / 'findings'
     corpus.mkdir(parents=True, exist_ok=True)
     findings.mkdir(parents=True, exist_ok=True)
     before = set(findings.iterdir())
+    inputs = [path.stat().st_size for directory in corpus_dirs(target) for path in directory.iterdir()]
+    stop = target.work / 'stop'
+    stop.unlink(missing_ok=True)
+    # libFuzzer counts -max_total_time from its start, so a large corpus would use it up before the first new input;
+    # it is told to stop by a file instead
     arguments = [str(path) for path in corpus_dirs(target)] + [
-        f'-max_total_time={seconds}', f'-timeout={timeout}', f'-rss_limit_mb={memory + 1024}',
-        f'-artifact_prefix={findings}{os.sep}', '-print_final_stats=1']
+        f'-max_len={target.max_len}', f'-stop_file={stop}', f'-timeout={timeout}', f'-rss_limit_mb={memory + 1024}',
+        f'-artifact_prefix={findings}{os.sep}', '-print_final_stats=1', f'--keep_going={keep_going}']
     if target.framed:
         dictionary = target.work / 'marker.dict'
         dictionary.write_text(MARKER_DICTIONARY)
         arguments.append(f'-dict={dictionary}')
     log = target.work / 'fuzz.log'
     started = time.monotonic()
+    replaying = fuzzing = None
+    problem = ''
     with open(log, 'w', encoding='utf-8', errors='replace') as out:
-        result = subprocess.run(command(target, arguments, memory), stdout=out, stderr=subprocess.STDOUT)
-    elapsed = time.monotonic() - started
-    created = sorted(set(findings.iterdir()) - before)
-    new = [path for path in created if path.name.startswith(FINDING_PREFIXES)]
-    slow = [path for path in created if path.name.startswith('slow-unit-')]
+        process = subprocess.Popen(command(target, arguments, memory), stdout=out, stderr=subprocess.STDOUT)
+        progress = Progress(log)
+        while process.poll() is None:
+            time.sleep(0.2)
+            now = time.monotonic()
+            progress.read()
+            if replaying is None and progress.replaying:
+                replaying = now
+            if fuzzing is None and progress.fuzzing:
+                fuzzing = now
+            if fuzzing is None and now - started > MAX_REPLAY_SECONDS:
+                problem = f'the replay of the corpus did not finish in {MAX_REPLAY_SECONDS} s'
+            elif fuzzing is not None and now - fuzzing >= seconds:
+                if not stop.exists():
+                    # libFuzzer looks for bytes, not for the file
+                    stop.write_text('stop')
+                elif now - fuzzing > seconds + timeout + STOP_GRACE_SECONDS:
+                    problem = 'the fuzzer did not stop'
+            if problem:
+                process.kill()
+                process.wait()
+    ended = time.monotonic()
+    stop.unlink(missing_ok=True)
     text = log.read_text(encoding='utf-8', errors='replace')
-    runs = re.findall(r'stat::number_of_executed_units:\s*(\d+)', text)
-    coverage = re.findall(r'cov: (\d+)', text)
-    return {'target': target, 'code': result.returncode, 'findings': new, 'slow': slow, 'seconds': elapsed,
-            'runs': runs[-1] if runs else '?', 'cov': coverage[-1] if coverage else '?', 'log': log}
+    created = sorted(set(findings.iterdir()) - before)
+    return {'target': target, 'code': process.returncode, 'problem': problem, 'log': log,
+            'findings': [path for path in created if path.name.startswith(FINDING_PREFIXES)],
+            'slow': [path for path in created if path.name.startswith('slow-unit-')],
+            'corpus_files': len(inputs), 'corpus_bytes': sum(inputs), 'largest': max(inputs, default=0),
+            'startup': (replaying or ended) - started,
+            'replay': (fuzzing or ended) - replaying if replaying else 0.0,
+            'fuzzing': ended - fuzzing if fuzzing else 0.0, **measure(text)}
+
+
+class Progress:
+    """Follows the log of a running fuzzer: when it starts to replay its corpus and when it has replayed it."""
+
+    def __init__(self, log):
+        self.log, self.position, self.tail = log, 0, ''
+        self.replaying = self.fuzzing = False
+
+    def read(self):
+        with open(self.log, 'rb') as source:
+            source.seek(self.position)
+            data = source.read()
+        self.position += len(data)
+        text = self.tail + data.decode('utf-8', errors='replace')
+        self.replaying = self.replaying or 'INFO: seed corpus: ' in text or 'A corpus is not provided' in text
+        self.fuzzing = self.fuzzing or re.search(r'^#\d+\s+INITED', text, re.M) is not None
+        self.tail = text[text.rfind('\n') + 1:]
+
+
+def measure(text):
+    """Returns the inputs a log of libFuzzer counts: those of the corpus, the new ones, and the coverage around them."""
+    inited = re.search(r'^#(\d+)\s+INITED(?: cov: (\d+))?', text, re.M)
+    replayed = int(inited.group(1)) if inited else 0
+    counts = [int(count) for count in re.findall(r'^#(\d+)\s', text, re.M)]
+    counts += [int(count) for count in re.findall(r'stat::number_of_executed_units:\s*(\d+)', text)]
+    coverage = [int(value) for value in re.findall(r' cov: (\d+)', text)]
+    return {'replayed': replayed, 'new': max(counts, default=0) - replayed if inited else 0,
+            'added': len(re.findall(r'^#\d+\s+NEW ', text, re.M)),
+            'cov_start': int(inited.group(2) or 0) if inited else 0, 'cov': coverage[-1] if coverage else 0}
+
+
+def status(result):
+    """Returns why the run of a target fails, or an empty text when it passes."""
+    if result['problem']:
+        return result['problem']
+    if result['findings']:
+        return f'{len(result["findings"])} findings (exit {result["code"]})'
+    if result['code'] != 0:
+        return f'exit {result["code"]}'
+    if result['new'] <= 0:
+        # a run that only replays its corpus has not fuzzed: it must not look like one that found nothing
+        return 'no new input tried'
+    return ''
 
 
 def report(result):
-    status = 'ok' if result['code'] == 0 and not result['findings'] else f'FINDING (exit {result["code"]})'
+    failed = status(result)
     slow = f' slow={len(result["slow"])}' if result['slow'] else ''
-    print(f'{result["target"].name:48} {status:20} runs={result["runs"]:>9} cov={result["cov"]:>6} '
-          f'{result["seconds"]:6.0f}s{slow}', flush=True)
-    for finding in result['findings']:
-        print(f'    {finding}')
-    if result['findings'] or result['code'] != 0:
+    rate = result['new'] / result['fuzzing'] if result['fuzzing'] else 0
+    print(f'{result["target"].name:48} {"FAILED: " + failed if failed else "ok"} start={result["startup"]:.0f}s '
+          f'replay={result["replay"]:.0f}s/{result["replayed"]} fuzz={result["fuzzing"]:.0f}s new={result["new"]} '
+          f'({rate:.1f}/s) added={result["added"]} cov={result["cov_start"]}->{result["cov"]}{slow}', flush=True)
+    for path in result['findings']:
+        print(f'    {path}')
+    if failed:
         print(f'    log: {result["log"]}')
+
+
+MEASURES = ['startup', 'replay', 'fuzzing', 'corpus_files', 'corpus_bytes', 'largest', 'replayed', 'new', 'added',
+            'cov_start', 'cov']
+
+
+def write_report(results, file):
+    lines = ['\t'.join(['target', 'max_len', 'result'] + MEASURES)]
+    for result in results:
+        values = [f'{result[name]:.1f}' if isinstance(result[name], float) else str(result[name]) for name in MEASURES]
+        lines.append('\t'.join([result['target'].name, str(result['target'].max_len), status(result) or 'ok'] + values))
+    Path(file).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def unapproved():
+    """Returns the accepted unchecked exceptions that the owner has not approved, each with its reason."""
+    rows = [line.split('\t') for line in DIFFERENCES_FILE.read_text(encoding='utf-8').splitlines()
+            if line and not line.startswith('#')]
+    return [(name, reason) for name, approved, reason in rows if approved != 'yes']
 
 
 def plain(text, length=200):
@@ -448,7 +653,7 @@ def package(targets, out):
 this_dir=$(dirname "$0")
 if [[ "$@" =~ (^| )-runs=[0-9]+($| ) ]]; then memory=1536; else memory=2048; fi
 exec "$this_dir/jdk/bin/java" {flags} -Xmx${{memory}}m -cp "{paths[target.module]}" {DRIVER} \\
-  --target_class={target.qualified} --target_method={target.method} '{INSTRUMENT}' "$@"
+  --target_class={target.qualified} --target_method={target.method} '{INSTRUMENT}' -max_len={target.max_len} "$@"
 ''', newline='\n')
         launcher.chmod(0o755)
         seeds = [path for directory in corpus_dirs(target)[1:] for path in sorted(directory.iterdir())
@@ -471,17 +676,24 @@ def main():
     p.add_argument('--select')
     p = commands.add_parser('seeds')
     p.add_argument('--select')
+    p = commands.add_parser('vectors')
+    p.add_argument('--out', required=True)
+    p.add_argument('--select')
     for name in ('run', 'budget'):
         p = commands.add_parser(name)
         if name == 'run':
             p.add_argument('target')
         else:
             p.add_argument('--select')
-        p.add_argument('--time', type=int, default=60 if name == 'run' else 30)
+        p.add_argument('--time', type=int, default=60 if name == 'run' else 30,
+                       help='seconds of fuzzing, counted from the end of the replay of the corpus')
         p.add_argument('--timeout', type=int, default=DEFAULT_TIMEOUT, help='seconds one input may take')
         p.add_argument('--memory', type=int, default=1536, help='JVM heap in MiB')
         p.add_argument('--no-build', action='store_true')
         p.add_argument('--no-seeds', action='store_true')
+        p.add_argument('--keep-going', type=int, default=1, metavar='N',
+                       help='go on after a finding until N with different stack traces are found')
+        p.add_argument('--report', metavar='FILE', help='write the measurements of each target as a table')
         p.add_argument('--online', action='store_true')
     p = commands.add_parser('reproduce')
     p.add_argument('target')
@@ -517,6 +729,8 @@ def main():
         build(sorted({t.module for t in select(targets, args.select)}), args.online)
     elif args.command == 'seeds':
         gather_seeds(select(targets, args.select))
+    elif args.command == 'vectors':
+        export_vectors(select(targets, args.select), args.out)
     elif args.command in ('run', 'budget'):
         chosen = [by_name(targets, args.target)] if args.command == 'run' else select(targets, args.select)
         if not args.no_build:
@@ -525,11 +739,15 @@ def main():
             gather_seeds(chosen)
         results = []
         for target in chosen:
-            result = fuzz(target, args.time, args.timeout, args.memory)
+            result = fuzz(target, args.time, args.timeout, args.memory, args.keep_going)
             report(result)
             results.append(result)
-        failed = [r for r in results if r['findings'] or r['code'] != 0]
+            if args.report:
+                write_report(results, args.report)
+        failed = [r for r in results if status(r)]
         print(f'{len(results) - len(failed)} of {len(results)} targets found nothing')
+        for name, reason in unapproved():
+            print(f'accepted without the approval of the owner: {name}: {reason}')
         sys.exit(1 if failed else 0)
     elif args.command == 'reproduce':
         target = by_name(targets, args.target)

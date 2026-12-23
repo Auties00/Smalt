@@ -12,8 +12,7 @@ jar). Only two checked exceptions may escape a decoder, demuxer or parser: a `Me
 malformed, unsupported or over a limit (a `CaptureException` for the protocol parsers of `capture`), and an
 `IOException`, which over a target's in-memory input is the `EOFException` of a read that runs past its end. Both
 reject the input and the run goes on. Anything else escaping the target is a finding: an unchecked exception, an
-`AssertionError` from a check of the output (an empty picture, an audio buffer whose planes do not match its layout,
-a tag written and not read back), `OutOfMemoryError` or `StackOverflowError`. No target is interrupted, so an
+`AssertionError` from a check of the output ([below](#what-the-targets-check)), `OutOfMemoryError` or `StackOverflowError`. No target is interrupted, so an
 `InterruptedException` escaping one is a finding too.
 
 Nothing in Smalt catches a runtime exception or an `Error` to report it as a media failure: explicit validation
@@ -25,13 +24,45 @@ cause chain holds an `Error`, an `IndexOutOfBoundsException`, a `NegativeArraySi
 `NullPointerException`, a `ClassCastException`, an `ArrayStoreException`, a buffer underflow or overflow, a
 `NoSuchElementException`, a `ConcurrentModificationException`, an `UnsupportedOperationException` or a division by
 zero.
+An unchecked exception that Smalt documents for an input of that kind, such as the transcode of a file without audio
+into a WAV file, is accepted only through `FuzzRun.accept` and a row of core's test resource
+`fuzz-differences.tsv`, which gives the reason and whether the owner approved it; every run of `fuzz.py` names the rows
+not approved yet.
+
 Targets decode under `Fuzz.LIMITS` (8192 pixels per side, 1 megapixel, 32 frames, 16 channels, 64 MiB per
-allocation) and cap the packets, frames and pages they read, so every input finishes in bounded memory and time;
-an input slower than the per-input timeout (25 seconds) is a finding too.
+allocation), those of containers with 16384 frames instead of 32 (`Fuzz.FILE_LIMITS`), and cap the packets, frames
+and pages they read, so every input finishes in bounded memory and time; an input slower than the per-input timeout
+(25 seconds) is a finding too.
 
 While fuzzing, a target that would decode one input several ways (an image at full and reduced size, as an
 animation and as pages) runs one of those ways, chosen by a hash of the input
 (`FuzzRun.sampled`); the replay tests run all of them.
+
+## What the targets check
+
+The shared drivers check what every input that Smalt accepts must hold, valid or not:
+
+- every sample of an audio buffer is finite, in every audio target and in the output of a transcode;
+- the samples of a picture of 9 to 15 bits are in the range of its depth;
+- a demuxer that reads a file to its end gives the same packets after a seek, from the packet it restarts at on, in the
+  order of the file, and the whole sequence after a seek before the first packet;
+- the same file read once as a stream of unknown length gives the same packets, unless the demuxer refuses the stream
+  as `Unsupported`. Files above 64 KiB are also read with a memory budget of 64 KiB, with and without a spill file, and
+  transport streams above it with a probe of 64 KiB, so that the code for files past the default thresholds (16 MiB and
+  8 MiB) runs;
+- a remuxed file holds the packets of its input, with their bytes and key frames;
+- a tag written is read back.
+
+A failure of one of these is a finding, never a rejected input.
+
+## Input sizes and seeds
+
+`targets.tsv` gives the largest input of every target, with the reason: the size of a realistic input of its format.
+Without it libFuzzer stops at 4096 bytes or the largest seed. A new target needs a row.
+
+The seeds are the committed ones, a few kilobytes each, and up to 48 hosted vectors per target that fit its limit,
+spread evenly over their sizes. `fuzz.py seeds` takes them from `SMALT_TESTDATA` (or `~/.smalt/testdata`) and warns when
+there are none.
 
 ## Where things are
 
@@ -40,6 +71,8 @@ animation and as pages) runs one of those ways, chosen by a hash of the input
 | Targets | `<module>/src/test/java/.../fuzz/*FuzzTest.java`, in core, image, audio, video, mpeg, capture and desktop |
 | Shared drivers | `core/src/test/java/.../testkit/fuzz`: `Fuzz`, `FuzzRun`, `FuzzMedia` (image, video, audio, demuxer and tag drivers), `FuzzPackets` (the input format of the packet decoder targets) |
 | Seeds | `<module>/src/test/resources/<package>/<Class>Inputs/<method>/`, where Jazzer looks for them |
+| Input limits | `tools/fuzz/targets.tsv` |
+| Accepted unchecked exceptions | `core/src/test/resources/fuzz-differences.tsv` |
 | Saved findings | `<module>/src/test/resources/fuzz-regressions/<Class>/<method>/` |
 | Replay tests | `<module>/src/test/java/.../fuzz/FuzzRegressionTest.java` |
 | Seed writers | `<module>/src/test/java/.../fuzz/FuzzSeedWriter.java` |
@@ -75,8 +108,13 @@ committed seeds, the saved findings, and the matching vectors of the hosted test
 `tools/testdata/README.md` describes), with the packets of every container track
 converted to `FuzzPackets` seeds of at most 32 packets. Each target keeps its corpus, its log and its findings
 under `target/fuzz/smalt_<module>_<Class>_<method>/`; `budget` prints one line per target and exits with 1 when
-one found something. libFuzzer's `slow-unit-*` files record inputs slower than 10 seconds and are reported but are
-not findings.
+one found something, tried no new input, or did not finish. libFuzzer's `slow-unit-*` files record inputs slower than 10
+seconds and are reported but are not findings.
+
+`--time` counts from the end of the replay of the corpus, which `budget` reports apart (`replay=12s/883`): a slow decoder
+with a large corpus still gets its whole time for new inputs. `--keep-going N` goes on after a finding until N with
+different stack traces are found; a timeout or an exhausted heap always ends the run of its target. `--report FILE` writes
+the start-up, the replay, the new inputs and the size of the corpus of each target as a table.
 
 A target can also be fuzzed through JUnit, which Jazzer's JUnit integration does when `JAZZER_FUZZ` is set; turn
 the hooks on (the build turns them off so the other tests of the JVM run uninstrumented) and bound the run. Jazzer
@@ -90,7 +128,7 @@ JAZZER_FUZZ=1 mvn -pl core -am test -Dtest=DemuxerFuzzTest#mp4 -Djazzer.hooks=tr
 ## Reproducing and saving a finding
 
 A finding is an input file: `crash-*`, `timeout-*` or `oom-*` under `target/fuzz/<target>/findings/` locally, or
-in the artifacts of a ClusterFuzzLite run (the `crash-*` files of the failed job's artifact, named in its log).
+in the artifacts of a ClusterFuzzLite run (the `crash-*` and `timeout-*` files of the failed job's artifact, named in its log).
 
 1. Reproduce it: `python tools/fuzz/fuzz.py reproduce image:ImageFuzzTest.jpeg crash-1234` runs the input once and
    prints the exception and its stack trace.
@@ -104,8 +142,7 @@ in the artifacts of a ClusterFuzzLite run (the `crash-*` files of the failed job
 
 ## Seeds
 
-Seeds are small: committed ones are a few kilobytes where the format allows it, and at most a few hundred
-kilobytes. The `FuzzSeedWriter` test of each module writes them, from ffmpeg-made files,
+Committed seeds are small: a few kilobytes where the format allows it, and at most a few hundred kilobytes. The `FuzzSeedWriter` test of each module writes them, from ffmpeg-made files,
 committed test vectors, the hosted test data (vectors listed in `tools/testdata/vectors.tsv`) and Smalt's own
 writers; it runs only with `-Dsmalt.fuzz.writeSeeds=true`:
 
@@ -127,14 +164,17 @@ MCU too large for one interleaved scan, and `six-components.jpg`) are written by
 ## ClusterFuzzLite
 
 `.clusterfuzzlite/Dockerfile` builds on OSS-Fuzz's JVM image, adds the Java 26 JDK and Maven, and
-`.clusterfuzzlite/build.sh` runs `fuzz.py build`, fetches the smoke data tier for extra seeds and runs
-`fuzz.py package --out $OUT`, which lays out one launcher per target, the bundled JDK, the class paths, the seed
-corpus zips and the dictionaries. `cflite_pr.yml` fuzzes every pull request that touches code for 30 minutes
-shared by the targets; `cflite_batch.yml` fuzzes every night for three and a half hours, which grows the corpus the pull
-request runs start from, and then prunes it. Both hand the build container the Maven repository of the test jobs
-(`.github/actions/maven-cache`) and the runner's Maven, which filled it: an older Maven would ask Maven Central for
-every file of it again (`.github/scripts/cflite-maven.sh`). A crash fails the job; download the artifact and follow
-[Reproducing and saving a finding](#reproducing-and-saving-a-finding).
+`.clusterfuzzlite/build.sh` runs `fuzz.py build`, `fuzz.py seeds` and `fuzz.py package --out $OUT`, which lays out one
+launcher per target with its input limit, the bundled JDK, the class paths, the seed corpus zips and the dictionaries.
+The container has no hosted test data of its own: the workflows pull it on the runner and `fuzz.py vectors` copies the
+vectors the seeds are made from into the workspace, which the container shares. `cflite_pr.yml` fuzzes every pull
+request that touches code for 30 minutes shared by the targets; `cflite_batch.yml` fuzzes every night for three and a
+half hours, which grows the corpus the pull request runs start from, and then prunes it. Both hand the build container
+the Maven repository of the test jobs (`.github/actions/maven-cache`) and the runner's Maven, which filled it: an
+older Maven would ask Maven Central for every file of it again (`.github/scripts/cflite-maven.sh`). A crash or a
+timeout (`REPORT_TIMEOUTS`, which ClusterFuzzLite leaves off by default) fails the job. ClusterFuzzLite counts the
+replay of the corpus as fuzzing time, so a slow target may try no new input in its share; `fuzz.py budget` does not.
+Download the artifact and follow [Reproducing and saving a finding](#reproducing-and-saving-a-finding).
 
 `fuzz.py summary` names the findings of a fuzzing run (target, exception, where, input) on its page. The job "open
 fuzzing findings" of every CI run (`.github/scripts/fuzz-findings.sh`) repeats those of the newest batch run and of
