@@ -413,10 +413,12 @@ def fuzz(target, seconds, timeout, memory, keep_going=1):
     stop = target.work / 'stop'
     stop.unlink(missing_ok=True)
     # libFuzzer counts -max_total_time from its start, so a large corpus would use it up before the first new input;
-    # it is told to stop by a file instead
+    # it is told to stop by a file instead. The bound on the whole run is given all the same, since Jazzer ends a @FuzzTest
+    # after its maxDuration, five minutes by default, when none is given
+    longest = MAX_REPLAY_SECONDS + seconds + timeout + STOP_GRACE_SECONDS
     arguments = [str(path) for path in corpus_dirs(target)] + [
-        f'-max_len={target.max_len}', f'-stop_file={stop}', f'-timeout={timeout}', f'-rss_limit_mb={memory + 1024}',
-        f'-artifact_prefix={findings}{os.sep}', '-print_final_stats=1', f'--keep_going={keep_going}']
+        f'-max_len={target.max_len}', f'-max_total_time={longest}', f'-stop_file={stop}',
+        f'-timeout={timeout}', f'-rss_limit_mb={memory + 1024}', f'-artifact_prefix={findings}{os.sep}', '-print_final_stats=1', f'--keep_going={keep_going}']
     if target.framed:
         dictionary = target.work / 'marker.dict'
         dictionary.write_text(MARKER_DICTIONARY)

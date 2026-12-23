@@ -128,6 +128,8 @@ import pathlib, sys, time
 stop = pathlib.Path(next(a[len('-stop_file='):] for a in sys.argv if a.startswith('-stop_file=')))
 prefix = next(a[len('-artifact_prefix='):] for a in sys.argv if a.startswith('-artifact_prefix='))
 mode = sys.argv[1]
+# Jazzer stops after five minutes unless it is given a time
+assert any(a.startswith('-max_total_time=') for a in sys.argv)
 print('INFO: seed corpus: files: 3 min: 1b max: 9b total: 12b rss: 64Mb', flush=True)
 time.sleep(1.5)
 if mode == 'dead':
