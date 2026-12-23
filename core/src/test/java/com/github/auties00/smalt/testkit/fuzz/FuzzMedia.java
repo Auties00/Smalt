@@ -703,8 +703,8 @@ public final class FuzzMedia {
     /**
      * Reads a file that demuxes to its end again as a stream read once of unknown length, in one of three settings: in
      * memory, in memory with a budget of {@link #LOW_MEMORY_BUDGET} bytes, and with that budget and a spill file. Each
-     * must give the packets of the file. The stream may only be refused because the format needs bytes that have
-     * passed ({@link MediaException.Unsupported}) or a budget without a spill file is used up.
+     * must give the packets of the file. The stream may only be refused when it is opened, because the format needs
+     * bytes that have passed ({@link MediaException.Unsupported}), or when a budget without a spill file is used up.
      *
      * @param run the run to add the steps to
      * @param data the input
@@ -725,22 +725,45 @@ public final class FuzzMedia {
                 continue;
             }
             var setting = settings.get(index);
-            run.step("read once with " + setting.memoryBudget() + " bytes", () -> {
-                try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, setting);
-                     var demuxer = Containers.openDemuxer(source, options)) {
-                    var opened = demuxer.tracks();
-                    linear.sameFrom("a stream read once", opened, PacketTrace.read(run, demuxer));
-                } catch (MediaException.Unsupported | MemoryBudgetExceededException refused) {
-                    Fuzz.check("read once", refused);
-                } catch (MediaException | EOFException exception) {
-                    if (linear.complete()) {
-                        throw new AssertionError("a file demuxes to its end and the same bytes read once do not",
-                                exception);
-                    }
-                    throw exception;
-                }
-            });
+            run.step("read once with " + setting.memoryBudget() + " bytes", () -> readOnce(run, data, options, setting,
+                    linear));
         }
+    }
+
+    private static void readOnce(FuzzRun run, byte[] data, DemuxerOptions options, StreamSourceOptions setting,
+                                 PacketTrace linear) throws Exception {
+        try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, setting)) {
+            Demuxer opened;
+            try {
+                opened = Containers.openDemuxer(source, options);
+            } catch (MediaException.Unsupported refused) {
+                Fuzz.check("read once", refused);
+                return;
+            }
+            try (var demuxer = opened) {
+                var listed = demuxer.tracks();
+                linear.sameFrom("a stream read once", listed, PacketTrace.read(run, demuxer),
+                        demuxer.format() == ContainerFormat.MPEG_TS,
+                        demuxer.format() == ContainerFormat.AMR && holdsTag(data));
+            }
+        } catch (MemoryBudgetExceededException refused) {
+            Fuzz.check("read once", refused);
+        } catch (MediaException | EOFException exception) {
+            if (linear.complete()) {
+                throw new AssertionError("a file demuxes to its end and the same bytes read once do not", exception);
+            }
+            throw exception;
+        }
+    }
+
+    /** Returns whether an input holds the signature of a tag, where an AMR stream of unknown length ends. */
+    private static boolean holdsTag(byte[] data) {
+        for (var signature : List.of("TAG", "APETAGEX", "LYRICSBEGIN", "ID3")) {
+            if (indexOf(data, signature.getBytes(java.nio.charset.StandardCharsets.US_ASCII)) >= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -896,8 +919,13 @@ public final class FuzzMedia {
                     read.get().toBuilder().track(renamed).build(), options));
         }
         Throwing.ifPresent(written, bytes -> run.step("reread tags", () -> {
-            var reread = TagEditor.read(MediaSource.of(bytes), TagReadOptions.builder()
-                    .limits(Fuzz.FILE_LIMITS).build());
+            MediaTags reread;
+            try {
+                reread = TagEditor.read(MediaSource.of(bytes), TagReadOptions.builder().limits(Fuzz.FILE_LIMITS)
+                        .build());
+            } catch (MediaException | EOFException exception) {
+                throw new AssertionError("the tags of a file whose tags were written do not read back", exception);
+            }
             if (global && !"fuzz".equals(reread.get(StandardTag.TITLE).orElse(null))) {
                 throw new AssertionError("the written title is not read back: " + reread.get(StandardTag.TITLE));
             }

@@ -408,7 +408,8 @@ def fuzz(target, seconds, timeout, memory, keep_going=1):
     findings = target.work / 'findings'
     corpus.mkdir(parents=True, exist_ok=True)
     findings.mkdir(parents=True, exist_ok=True)
-    before = set(findings.iterdir())
+    # the name of a finding is the hash of its input, so that one found again replaces the file of an earlier run
+    before = {path: path.stat().st_mtime_ns for path in findings.iterdir()}
     inputs = [path.stat().st_size for directory in corpus_dirs(target) for path in directory.iterdir()]
     stop = target.work / 'stop'
     stop.unlink(missing_ok=True)
@@ -452,14 +453,21 @@ def fuzz(target, seconds, timeout, memory, keep_going=1):
     ended = time.monotonic()
     stop.unlink(missing_ok=True)
     text = log.read_text(encoding='utf-8', errors='replace')
-    created = sorted(set(findings.iterdir()) - before)
+    created = sorted(path for path in findings.iterdir() if before.get(path) != path.stat().st_mtime_ns)
+    fuzzed = ended - fuzzing if fuzzing else 0.0
+    thrown = len(re.findall(r'^== Java Exception: |ERROR: libFuzzer: ', text, re.M))
+    found = any(path.name.startswith(FINDING_PREFIXES) for path in created)
+    if not problem and thrown > 0 and not found:
+        problem = f'{thrown} failures in the log without an input'
+    elif not problem and process.returncode == 0 and not found and fuzzed < seconds:
+        problem = f'fuzzed for {fuzzed:.0f} of {seconds} s'
     return {'target': target, 'code': process.returncode, 'problem': problem, 'log': log,
             'findings': [path for path in created if path.name.startswith(FINDING_PREFIXES)],
             'slow': [path for path in created if path.name.startswith('slow-unit-')],
             'corpus_files': len(inputs), 'corpus_bytes': sum(inputs), 'largest': max(inputs, default=0),
             'startup': (replaying or ended) - started,
             'replay': (fuzzing or ended) - replaying if replaying else 0.0,
-            'fuzzing': ended - fuzzing if fuzzing else 0.0, **measure(text)}
+            'fuzzing': fuzzed, **measure(text)}
 
 
 class Progress:
@@ -494,10 +502,10 @@ def measure(text):
 
 def status(result):
     """Returns why the run of a target fails, or an empty text when it passes."""
-    if result['problem']:
-        return result['problem']
     if result['findings']:
         return f'{len(result["findings"])} findings (exit {result["code"]})'
+    if result['problem']:
+        return result['problem']
     if result['code'] != 0:
         return f'exit {result["code"]}'
     if result['new'] <= 0:

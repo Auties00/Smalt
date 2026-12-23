@@ -108,8 +108,8 @@ mpeg:MpegFuzzTest.hevc	262144	a key frame of 1280x720 (60 to 150 KB) and the fra
 mpeg:MpegFuzzTest.hevcLayers	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
 mpeg:MpegFuzzTest.aac	65536	four seconds at 128 kb/s, 190 access units
 mpeg:MpegFuzzTest.aacMetadata	65536	four seconds at 128 kb/s, 190 access units
-mpeg:MpegFuzzTest.amrNb	16384	ten seconds at the highest mode, 60 bytes a frame
-mpeg:MpegFuzzTest.amrWb	16384	ten seconds at the highest mode, 60 bytes a frame
+mpeg:MpegFuzzTest.amrNb	65536	ten seconds at the highest mode: 500 frames of up to 61 bytes, each with a marker of nine
+mpeg:MpegFuzzTest.amrWb	65536	ten seconds at the highest mode: 500 frames of up to 61 bytes, each with a marker of nine
 mpeg:MpegFuzzTest.ac3	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
 mpeg:MpegFuzzTest.eac3	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
 mpeg:MpegFuzzTest.eac3Holdback	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB

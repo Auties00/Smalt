@@ -45,9 +45,10 @@ The shared drivers check what every input that Smalt accepts must hold, valid or
 - every sample of an audio buffer is finite, in every audio target and in the output of a transcode;
 - the samples of a picture of 9 to 15 bits are in the range of its depth;
 - a demuxer that reads a file to its end gives the same packets after a seek, from the packet it restarts at on, in the
-  order of the file, and the whole sequence after a seek before the first packet;
-- the same file read once as a stream of unknown length gives the same packets, unless the demuxer refuses the stream
-  as `Unsupported`. Files above 64 KiB are also read with a memory budget of 64 KiB, with and without a spill file, and
+  order of the file, and the whole sequence after a seek before the first packet. Where its key frames are in order, a
+  track restarts at the last one at or before the time;
+- the same file read once as a stream of unknown length gives the same packets, unless the demuxer refuses to open the
+  stream as `Unsupported`. Files above 64 KiB are also read with a memory budget of 64 KiB, with and without a spill file, and
   transport streams above it with a probe of 64 KiB, so that the code for files past the default thresholds (16 MiB and
   8 MiB) runs;
 - a remuxed file holds the packets of its input, with their bytes and key frames;
@@ -61,7 +62,8 @@ A failure of one of these is a finding, never a rejected input.
 Without it libFuzzer stops at 4096 bytes or the largest seed. A new target needs a row.
 
 The seeds are the committed ones, a few kilobytes each, and up to 48 hosted vectors per target that fit its limit,
-spread evenly over their sizes. `fuzz.py seeds` takes them from `SMALT_TESTDATA` (or `~/.smalt/testdata`) and warns when
+spread evenly over their sizes. Half of the targets read a format no hosted vector has (captions, encrypted packets,
+presentations, capture messages) and start from the committed seeds alone. `fuzz.py seeds` takes the vectors from `SMALT_TESTDATA` (or `~/.smalt/testdata`) and warns when
 there are none.
 
 ## Where things are
@@ -113,7 +115,7 @@ seconds and are reported but are not findings.
 
 `--time` counts from the end of the replay of the corpus, which `budget` reports apart (`replay=12s/883`): a slow decoder
 with a large corpus still gets its whole time for new inputs. `--keep-going N` goes on after a finding until N with
-different stack traces are found; a timeout or an exhausted heap always ends the run of its target. `--report FILE` writes
+different stack traces are found; a timeout always ends the run of its target. `--report FILE` writes
 the start-up, the replay, the new inputs and the size of the corpus of each target as a table.
 
 A target can also be fuzzed through JUnit, which Jazzer's JUnit integration does when `JAZZER_FUZZ` is set; turn

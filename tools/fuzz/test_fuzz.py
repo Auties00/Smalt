@@ -142,6 +142,9 @@ while not (stop.exists() and stop.read_text()):
 if mode == 'timeout':
     pathlib.Path(prefix + 'timeout-1').write_text('slow')
     sys.exit(70)
+if mode == 'again':
+    print('== Java Exception: java.lang.AssertionError: known')
+    pathlib.Path(prefix + 'crash-1').write_text('known')
 if mode != 'idle':
     print('#9\\tNEW    cov: 12 ft: 22 corp: 4/20b lim: 9 exec/s: 5 rss: 65Mb L: 8/9 MS: 1 Custom-')
 print('stat::number_of_executed_units: ' + ('4' if mode == 'idle' else '104'))
@@ -154,6 +157,10 @@ class RunTest(unittest.TestCase):
             script = Path(directory) / 'fuzzer.py'
             script.write_text(FUZZER)
             target = next(target for target in fuzz.discover() if target.name == 'core:PcmFuzzTest.pcm')
+            old = Path(directory) / 'work' / target.slug / 'findings' / 'crash-1'
+            old.parent.mkdir(parents=True)
+            old.write_text('known')
+            os.utime(old, (1, 1))
             with mock.patch.object(fuzz, 'WORK', Path(directory) / 'work'), \
                     mock.patch.object(fuzz, 'command', lambda _, arguments, memory: [sys.executable, str(script), mode]
                                       + arguments):
@@ -169,7 +176,13 @@ class RunTest(unittest.TestCase):
 
     def test_a_run_without_a_new_input_fails(self):
         self.assertEqual('no new input tried', fuzz.status(self.fuzz('idle')))
-        self.assertEqual('no new input tried', fuzz.status(self.fuzz('dead')))
+
+    def test_a_run_that_ends_early_fails(self):
+        self.assertEqual('fuzzed for 0 of 1 s', fuzz.status(self.fuzz('dead')))
+
+    def test_a_finding_of_an_earlier_run_found_again_fails(self):
+        # Jazzer exits with 0 after a finding when it is told to go on
+        self.assertEqual('1 findings (exit 0)', fuzz.status(self.fuzz('again')))
 
     def test_a_timeout_fails(self):
         result = self.fuzz('timeout')
