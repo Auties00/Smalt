@@ -193,7 +193,7 @@ final class VideoRules {
         // does, which does not start at the recovery points of HEVC
         var others = new ArrayList<>(ours);
         for (var promised : video.recovery(fault.intactFrom()).frames()) {
-            if (more.remove(promised)) {
+            if (!theirs.contains(promised) && more.remove(promised)) {
                 others.remove(promised);
             }
         }
