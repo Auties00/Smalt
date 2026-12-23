@@ -1,0 +1,183 @@
+package com.github.auties00.smalt.testkit.harness;
+
+import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Skip;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.opentest4j.TestAbortedException;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@DisplayName("Harness base")
+class HarnessTest {
+    @Tag("harness")
+    @Tag("harness-example")
+    private static final class Example {
+    }
+
+    @Tag("harness-example")
+    private static final class Untagged {
+    }
+
+    private static final Check CHECK = Check.of(Example.class);
+
+    @TempDir
+    Path directory;
+
+    private Object run(Check.Body<Integer> body, Differences.Difference... differences) throws Exception {
+        var report = directory.resolve("report.jsonl");
+        Files.deleteIfExists(report);
+        var failure = (Throwable) null;
+        try {
+            CHECK.run("op:mp4/aac/a", new Case<>("mp4/aac", "a", 1), body, List.of(differences), report);
+        } catch (Exception | AssertionError thrown) {
+            failure = thrown;
+        }
+        var lines = Files.readAllLines(report);
+        assertEquals(1, lines.size());
+        var row = Json.parse(lines.getFirst());
+        var verdict = Json.at(row, "verdict");
+        switch (verdict.toString()) {
+            case "pass", "difference" -> assertEquals(null, failure);
+            case "skip" -> assertTrue(failure instanceof TestAbortedException, () -> "skipped");
+            default -> assertTrue(failure != null && !(failure instanceof TestAbortedException), "the test fails");
+        }
+        return row;
+    }
+
+    @Test
+    @DisplayName("a case passes, fails, skips or errs, and says so in the report and to JUnit")
+    void verdicts() throws Exception {
+        assertEquals("pass", Json.at(run((input, run) -> run.expect("rule", true, "")), "verdict"));
+        var failed = run((input, run) -> {
+            run.expect("rule", false, "one");
+            run.atMost("cost", 5, 4, "a reason");
+        });
+        assertEquals("fail", Json.at(failed, "verdict"));
+        assertEquals(2, Json.list(failed, "details", "broken").size(), "a broken rule does not end the case");
+        assertEquals("5", Json.at(failed, "details", "measures", "cost").toString());
+        assertEquals("skip", Json.at(run((input, run) -> Skip.now("input:none", "none")), "verdict"));
+        assertEquals("error", Json.at(run((input, run) -> {
+            throw new java.io.IOException("broken");
+        }), "verdict"));
+        assertEquals("error", Json.at(run((input, run) -> run.measure("nothing", 1)), "verdict"),
+                "a case that judges nothing is no pass");
+    }
+
+    @Test
+    @DisplayName("a listed difference covers its rule and case only, and keeps whether it is approved")
+    void differences() throws Exception {
+        var listed = new Differences.Difference("d1", "example", "rule", "op:mp4/*", "why", false);
+        var covered = run((input, run) -> run.expect("rule", false, "one"), listed);
+        assertEquals("difference", Json.at(covered, "verdict"));
+        assertEquals("d1", Json.at(covered, "details", "broken", 0, "difference"));
+        assertEquals(false, Json.at(covered, "details", "broken", 0, "approved"));
+        assertEquals("fail", Json.at(run((input, run) -> {
+            run.expect("rule", false, "one");
+            run.expect("other", false, "two");
+        }, listed), "verdict"));
+        for (var other : List.of(new Differences.Difference("d2", "other", "rule", "*", "why", true),
+                new Differences.Difference("d3", "example", "rule", "op:mp4", "why", true),
+                new Differences.Difference("d4", "example", "rule", "op:mp4.aac/a", "why", true))) {
+            assertEquals("fail", Json.at(run((input, run) -> run.expect("rule", false, "one"), other), "verdict"));
+        }
+    }
+
+    @Test
+    @DisplayName("the committed list of differences is well formed, and a row without a reason is refused")
+    void committedDifferences() throws Exception {
+        assertDoesNotThrow(Differences::committed);
+        var file = directory.resolve("differences.tsv");
+        for (var row : List.of("a\tcost\trule\t*\t\tno", "a\tcost\trule\t*\twhy\tmaybe", "a\tcost\trule\twhy\tno",
+                "a\tcost\tr\t*\twhy\tno\na\tcost\ts\t*\twhy\tno")) {
+            Files.writeString(file, row);
+            assertThrows(IllegalStateException.class, () -> Differences.read(file), row);
+        }
+    }
+
+    @Test
+    @DisplayName("the shards hold every case once, whatever the order of the table")
+    void shards() {
+        var cases = IntStream.range(0, 23).mapToObj(i -> new Case<>("f", "n" + i, i)).toList();
+        for (var parts : new int[]{1, 2, 5, 23, 30}) {
+            var seen = new ArrayList<Case<Integer>>();
+            for (var part = 1; part <= parts; part++) {
+                var shard = CHECK.select("op", cases, part + "/" + parts, "");
+                assertTrue(shard.size() <= 23 / parts + 1);
+                assertEquals(shard, CHECK.select("op", cases.reversed(), part + "/" + parts, ""));
+                seen.addAll(shard);
+            }
+            assertEquals(23, seen.size());
+            assertEquals(23, seen.stream().distinct().count());
+        }
+        assertEquals(1, CHECK.select("op", cases, "", "/n7$").size());
+        assertThrows(IllegalArgumentException.class, () -> CHECK.select("op", cases, "0/2", ""));
+        assertThrows(IllegalStateException.class, () -> CHECK.select("op", List.of(cases.get(0), cases.get(0)), "",
+                ""));
+        assertThrows(IllegalStateException.class, () -> Check.of(Untagged.class));
+    }
+
+    @Test
+    @DisplayName("JSON is read and written")
+    void json() {
+        var text = "{\"a\":[1.50,-2e3,true,null],\"b\":{\"c\":\"q\\\"\\\\\\u00e9\\n\"},\"d\":[],\"e\":{}}";
+        var value = Json.parse(text);
+        assertEquals("q\"\\\u00e9\n", Json.at(value, "b", "c"));
+        assertEquals(1.5, ((Json.Num) Json.at(value, "a", 0)).value());
+        assertEquals(null, Json.at(value, "a", 9, "x"));
+        assertEquals(value, Json.parse(Json.write(value)));
+        assertEquals("{\"x\":[1,\"NaN\"]}", Json.write(Map.of("x", List.of(1, Double.NaN))));
+        for (var broken : List.of("", "{", "[1", "{\"a\"}", "1 2", "\"a", "tru", "\"\\u12\"", "\"\\")) {
+            assertThrows(IllegalArgumentException.class, () -> Json.parse(broken), broken);
+        }
+    }
+
+    @Test
+    @DisplayName("a file of the corpus is made once, and again when its recipe or its input changes")
+    void corpus() throws Exception {
+        var made = new int[1];
+        var base = Recipe.java("test base " + System.nanoTime(), "bin", List.of(), (inputs, output) -> {
+            made[0]++;
+            Files.write(output, new byte[]{1, 2, 3});
+        });
+        var file = Corpus.file(base);
+        assertEquals(file, Corpus.file(base));
+        assertEquals(1, made[0]);
+        Recipe.Maker copy = (inputs, output) -> Files.write(output, Files.readAllBytes(inputs.getFirst()));
+        var first = Corpus.file(Recipe.java("copy", "bin", List.of(base), copy));
+        assertEquals(first, Corpus.file(Recipe.java("copy", "bin", List.of(base), copy)));
+        var other = Recipe.java("test other " + System.nanoTime(), "bin", List.of(), (inputs, output) ->
+                Files.write(output, new byte[]{4}));
+        assertNotEquals(first, Corpus.file(Recipe.java("copy", "bin", List.of(other), copy)));
+        assertThrows(IllegalStateException.class, () -> Corpus.file(Recipe.java("empty", "bin", List.of(),
+                (inputs, output) -> {
+                })));
+    }
+
+    @Test
+    @DisplayName("a tool that fails or answers nothing is an error, not a pass")
+    void judge() throws Exception {
+        Oracle.assume(Oracle.Tool.FFPROBE);
+        assertEquals("error", Json.at(run((input, run) -> {
+            run.expect("rule", true, "");
+            run.judge(Oracle.Tool.FFPROBE, "-v", "error", "no-such-file");
+        }), "verdict"));
+        assertEquals("error", Json.at(run((input, run) -> {
+            run.expect("rule", true, "");
+            run.judge(Oracle.Tool.FFPROBE, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=0.1");
+        }), "verdict"));
+    }
+}

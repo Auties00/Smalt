@@ -1,4 +1,4 @@
-package com.github.auties00.smalt.io;
+package com.github.auties00.smalt.testkit.io;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -22,35 +22,35 @@ import java.util.concurrent.atomic.AtomicLong;
  * A local HTTP/1.1 server of in-memory resources for the HTTP source tests, which counts every request and the body
  * bytes it sends, honors single byte ranges and {@code If-Range} unless told not to, and injects transient statuses,
  * truncated and stalled bodies, capped parts, redirects and header checks on demand. It counts the bytes before it sends
- * them: a client that has its body may go on to read or reset the counts before the handler runs again.
+ * them, those of a body without a range in pieces of 64 KiB: a client that has its body may go on to read or reset the counts before the handler runs again.
  */
-final class FixtureServer implements AutoCloseable {
+public final class FixtureServer implements AutoCloseable {
     /** One resource and how the server misbehaves when serving it. */
-    static final class Resource {
-        volatile byte[] data;
-        volatile String etag;
-        volatile String lastModified;
-        volatile boolean ranges = true;
-        volatile boolean chunked;
-        volatile String encoding;
-        volatile String redirect;
-        volatile String requiredHeader;
-        volatile String requiredValue;
-        volatile String retryAfter = "0";
-        volatile boolean unknownTotal;
-        volatile boolean encodeRanges;
-        volatile boolean overDeliver;
-        volatile long rangeShift;
-        volatile int maxPart = Integer.MAX_VALUE;
+    public static final class Resource {
+        public volatile byte[] data;
+        public volatile String etag;
+        public volatile String lastModified;
+        public volatile boolean ranges = true;
+        public volatile boolean chunked;
+        public volatile String encoding;
+        public volatile String redirect;
+        public volatile String requiredHeader;
+        public volatile String requiredValue;
+        public volatile String retryAfter = "0";
+        public volatile boolean unknownTotal;
+        public volatile boolean encodeRanges;
+        public volatile boolean overDeliver;
+        public volatile long rangeShift;
+        public volatile int maxPart = Integer.MAX_VALUE;
         final Deque<Integer> failures = new ArrayDeque<>();
-        final AtomicInteger truncations = new AtomicInteger();
-        final AtomicInteger stalls = new AtomicInteger();
+        public final AtomicInteger truncations = new AtomicInteger();
+        public final AtomicInteger stalls = new AtomicInteger();
 
         Resource(byte[] data) {
             this.data = data;
         }
 
-        synchronized Resource fail(int... statuses) {
+        public synchronized Resource fail(int... statuses) {
             for (var status : statuses) {
                 failures.add(status);
             }
@@ -62,6 +62,9 @@ final class FixtureServer implements AutoCloseable {
         }
     }
 
+    /** The bytes of a whole body sent, and counted, at a time. */
+    private static final int PIECE = 1 << 16;
+
     private final HttpServer server;
     private final ExecutorService executor;
     private final Map<String, Resource> resources = new ConcurrentHashMap<>();
@@ -71,7 +74,7 @@ final class FixtureServer implements AutoCloseable {
     private final List<String> ranges = new ArrayList<>();
     private final List<String> ifRanges = new ArrayList<>();
 
-    FixtureServer() throws IOException {
+    public FixtureServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 64);
         executor = Executors.newVirtualThreadPerTaskExecutor();
         server.setExecutor(executor);
@@ -79,46 +82,46 @@ final class FixtureServer implements AutoCloseable {
         server.start();
     }
 
-    Resource put(String path, byte[] data) {
+    public Resource put(String path, byte[] data) {
         var resource = new Resource(data);
         resources.put(path, resource);
         return resource;
     }
 
-    URI uri(String path) {
+    public URI uri(String path) {
         return URI.create("http://localhost:" + server.getAddress().getPort() + path);
     }
 
-    URI loopbackUri(String path) {
+    public URI loopbackUri(String path) {
         return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
     }
 
-    int requests() {
+    public int requests() {
         return requests.get();
     }
 
-    int hits(String path) {
+    public int hits(String path) {
         var count = hits.get(path);
         return count == null ? 0 : count.get();
     }
 
-    long bodyBytes() {
+    public long bodyBytes() {
         return bodyBytes.get();
     }
 
-    List<String> ranges() {
+    public List<String> ranges() {
         synchronized (ranges) {
             return List.copyOf(ranges);
         }
     }
 
-    List<String> ifRanges() {
+    public List<String> ifRanges() {
         synchronized (ranges) {
             return List.copyOf(ifRanges);
         }
     }
 
-    void reset() {
+    public void reset() {
         requests.set(0);
         bodyBytes.set(0);
         hits.clear();
@@ -229,8 +232,12 @@ final class FixtureServer implements AutoCloseable {
             if (stall(resource, exchange, data, 0, data.length)) {
                 return;
             }
-            bodyBytes.addAndGet(data.length);
-            exchange.getResponseBody().write(data);
+            // counted in pieces: a client may close the connection long before the end
+            for (var offset = 0; offset < data.length; offset += PIECE) {
+                var length = Math.min(PIECE, data.length - offset);
+                bodyBytes.addAndGet(length);
+                exchange.getResponseBody().write(data, offset, length);
+            }
         } catch (IOException exception) {
             // the client closed the connection before the body was sent: expected for dropped responses
         }

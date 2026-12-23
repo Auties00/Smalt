@@ -1,0 +1,3 @@
+# The legitimate differences of the harness: where a rule of a check does not hold for a reason that is not a bug.
+# A run reports every one it meets. A known bug never belongs here. The owner alone sets approved to yes.
+# Columns, separated by tabs: id, check, rule, case (a case id, * for any text), reason, approved (yes or no)
