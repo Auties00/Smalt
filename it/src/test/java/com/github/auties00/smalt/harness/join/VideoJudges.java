@@ -120,15 +120,25 @@ final class VideoJudges {
             arguments.addAll(input(decoder(video.codec), file));
             arguments.addAll(List.of("-max_error_rate", "1", "-fps_mode", "passthrough", "-f", "null", "-"));
             var result = Oracle.execute(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), null, arguments);
-            if (result.exitCode() != 0 && result.stderr().isBlank()) {
-                throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + " and no message");
-            }
-            // the muxer complains too, about times that do not increase, which is not the matter here
-            return result.stderr().lines().filter(line -> line.matches(
-                    "\\[(h264|hevc|vp8|vp9|libdav1d|vist#|dec:|\\w+/).*")).collect(Collectors.joining("\n"));
+            return complaints(result, "h264|hevc|vp8|vp9|libdav1d|vist#|\\w+/");
         } finally {
             delete(directory);
         }
+    }
+
+    /**
+     * Returns the lines of an ffmpeg run that decoders of some names wrote. The muxer complains too, about times that
+     * do not increase, which is not the matter here.
+     *
+     * @throws IllegalStateException if ffmpeg failed for another reason, which says nothing of the stream
+     */
+    static String complaints(Oracle.Result result, String decoders) {
+        var lines = result.stderr().lines().filter(line -> line.matches("\\[(" + decoders + "|dec:).*"))
+                .collect(Collectors.joining("\n"));
+        if (result.exitCode() != 0 && lines.isEmpty()) {
+            throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + ": " + result.stderr());
+        }
+        return lines;
     }
 
     /**

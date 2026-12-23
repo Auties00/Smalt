@@ -119,20 +119,24 @@ final class VideoRules {
     private static void intact(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
             throws Exception {
         var warned = fault.late() || fault.evident();
+        // the last wrong frame shown as good before the decoder reported anything
+        Decoded.Frame unaware = null;
         for (var frame : decoded.frames()) {
-            if (frame.damaged() || frame.failures() > 0) {
-                warned = true;
+            warned |= frame.damaged() || frame.failures() > 0;
+            if (frame.damaged() || exact(video, frame)) {
+                continue;
             }
-            if (!frame.damaged() && !exact(video, frame)) {
-                if (!warned && complaints(video, fault, frame).isEmpty()) {
-                    tally.expect("intact.undetectable", false, () -> picture);
-                    return;
-                }
+            if (warned) {
                 tally.expect("intact", false, () -> picture);
                 return;
             }
+            unaware = frame;
         }
-        tally.expect("intact", true, () -> picture);
+        if (unaware != null && complaints(video, fault, unaware).isEmpty()) {
+            tally.expect("intact.undetectable", false, () -> picture);
+            return;
+        }
+        tally.expect("intact", unaware == null, () -> picture);
     }
 
     /** Returns what ffmpeg complains about in the packets up to the one a frame came from. */
@@ -187,7 +191,13 @@ final class VideoRules {
         ours.forEach(fewer::remove);
         // frames the format promises after this fault are right to show: "recovered" asks for them, whatever ffmpeg
         // does, which does not start at the recovery points of HEVC
-        if (more.removeAll(video.recovery(fault.intactFrom()).frames()) && more.isEmpty() && fewer.isEmpty()) {
+        var others = new ArrayList<>(ours);
+        for (var promised : video.recovery(fault.intactFrom()).frames()) {
+            if (more.remove(promised)) {
+                others.remove(promised);
+            }
+        }
+        if (others.equals(theirs)) {
             run.measure("ffmpeg.withholds", fault.name());
             tally.expect("times", true, () -> "");
             return;
@@ -246,8 +256,8 @@ final class VideoRules {
     }
 
     /**
-     * A decoder that asks for a key frame stops once it shows a frame decoded after the last damaged one, from the point
-     * on that it can recover at.
+     * A decoder that asks for a key frame stops once it shows a frame decoded after the last damaged one, from the
+     * point on that it can recover at.
      */
     private static void keyframe(Tally tally, CodedVideo video, Fault fault, Decoded decoded) {
         var recovered = new HashSet<>(video.recovery(fault.intactFrom()).frames());

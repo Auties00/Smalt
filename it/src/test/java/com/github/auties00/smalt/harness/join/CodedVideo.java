@@ -301,9 +301,10 @@ final class CodedVideo {
                         // H.265 D.3.8: recovery_poc_cnt; these streams count one per picture
                         pts = packet.pts() + 2L * unit.recovery();
                     } else {
-                        // H.264 D.2.8: the picture whose frame_num is recovery_frame_cnt further
+                        // H.264 D.2.8: the reference picture whose frame_num is recovery_frame_cnt further
                         var target = (unit.frameNumber() + unit.recovery()) % modulus;
-                        while (first < packets.size() && packets.get(first).unit().frameNumber() != target
+                        while (first < packets.size() && (packets.get(first).unit().droppable()
+                                || packets.get(first).unit().frameNumber() != target)
                                 && (first == index || packets.get(first).unit().start()
                                 != AccessUnits.Start.CLOSED)) {
                             first++;
