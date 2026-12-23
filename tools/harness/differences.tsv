@@ -3,10 +3,6 @@
 # Columns, separated by tabs: id, check, rule, case (a case id, * for any text), reason, approved (yes or no)
 cost-mp3-scan	cost	first.bytes	audio-seek:mp3/mp3/*	An MP3 file has no index, and the table of a Xing header only approximates: the sample a time falls on is known once the frame headers up to it are read. ffmpeg -ss reads up to the target too (8.7 of 9.6 MB for 540 of 600 s). The rule once.bytes still holds the reader to one pass.	no
 cost-adts-scan	cost	first.bytes	audio-seek:adts/aac/*	An ADTS file has no index and no times: the sample a time falls on is known once the frame headers up to it are read. ffmpeg -ss does the same (8.9 of 9.8 MB for 540 of 600 s). The rule once.bytes still holds the reader to one pass.	no
-cost-rounded-aac	cost	first.bytes	audio-seek:matroska/aac/no-noise-substitution	Matroska rounds times to the millisecond, so the exact sample of a target needs the durations of the packets before it. The rules on packets decoded and on the second seek still apply.	no
-cost-rounded-flac	cost	first.bytes	audio-seek:matroska/flac/*	As cost-rounded-aac.	no
-cost-rounded-mp3	cost	first.bytes	audio-seek:matroska/mp3/*	As cost-rounded-aac.	no
-cost-rounded-vorbis	cost	first.bytes	audio-seek:webm/vorbis/*	As cost-rounded-aac.	no
 cost-gif-probe	cost	large.bytes	image-probe:gif/*	GIF89a stores a picture in sub-blocks of at most 255 bytes without a total length, so the number of frames is known only once every sub-block is walked.	no
 cost-gif-metadata	cost	large.bytes	image-metadata:gif/*	GIF89a lets comment and application extensions follow a picture, whose sub-blocks of at most 255 bytes have no total length, so finding them walks the file.	no
 cost-gif-edit	cost	large.bytes	image-edit:gif/*	The extensions of a GIF are found by walking the file (cost-gif-metadata), which is then copied: twice the file.	no
