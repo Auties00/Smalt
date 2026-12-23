@@ -234,14 +234,16 @@ final class VideoRules {
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
         var marked = decoded.frames().stream().filter(Decoded.Frame::damaged).map(Decoded.Frame::pts).toList();
-        if (!fault.late() && fewer.isEmpty() && !more.isEmpty() && marked.containsAll(more)) {
+        if (!fault.late() && fewer.isEmpty() && !more.isEmpty() && marked.containsAll(more)
+                && new HashSet<>(ours).size() == ours.size()) {
             // frames ffmpeg gives up and Smalt shows with the mark
             tally.expect("times.marked", false, () -> message);
             return;
         }
         var exact = list.stream().filter(frame -> video.frames.containsKey(frame.pts())
                 && video.frames.get(frame.pts()).hash().equals(frame.hash())).map(VideoJudges.Frame::pts).toList();
-        if (more.isEmpty() && !fewer.isEmpty() && decoded.failures() > 0 && fewer.stream().noneMatch(exact::contains)) {
+        if (!video.nal() && more.isEmpty() && !fewer.isEmpty() && decoded.failures() > 0
+                && fewer.stream().noneMatch(exact::contains)) {
             // wrong pictures that ffmpeg shows and Smalt reports as failures
             tally.expect("times.withheld", false, () -> message);
             return;
@@ -260,6 +262,14 @@ final class VideoRules {
         if (hashes.size() != decoded.frames().size() - 1) {
             return false;
         }
+        // HM gives no times: they are right when every frame is one of the stream and none comes twice or too early
+        var last = Long.MIN_VALUE;
+        for (var frame : decoded.frames()) {
+            if (frame.pts() <= last || !video.frames.containsKey(frame.pts())) {
+                return false;
+            }
+            last = frame.pts();
+        }
         for (var i = 0; i < hashes.size(); i++) {
             var frame = decoded.frames().get(i);
             if (exact(video, frame) && !frame.hash().equals(hashes.get(i))) {
@@ -275,17 +285,25 @@ final class VideoRules {
 
     /**
      * A decoder that asks for a key frame stops once it shows a frame decoded after the last damaged one, from the
-     * point on that it can recover at.
+     * point on that it can recover at; from a damaged frame to that one it asks.
      */
     private static void keyframe(Tally tally, CodedVideo video, Fault fault, Decoded decoded) {
         var recovered = new HashSet<>(video.recovery(fault.intactFrom()).frames());
         var frames = decoded.frames();
         var asking = new ArrayList<Long>();
+        var silent = new ArrayList<Long>();
         var last = -1;
+        // the last frame, in decoding order, that was shown unmarked
+        var good = -1;
         for (var frame : frames) {
             var shown = video.frames.get(frame.pts());
             if (shown == null) {
                 continue;
+            }
+            if (!frame.damaged()) {
+                good = Math.max(good, shown.packet());
+            } else if (!frame.keyframeNeeded() && good < shown.packet()) {
+                silent.add(frame.pts() / 2);
             }
             if (!exact(video, frame)) {
                 last = Math.max(last, shown.packet());
@@ -293,6 +311,8 @@ final class VideoRules {
                 asking.add(frame.pts() / 2);
             }
         }
+        tally.expect("keyframe.asks", silent.isEmpty(), () -> fault.name() + ": asks for no key frame at the marked "
+                + "frames " + silent);
         tally.expect("keyframe", asking.isEmpty(), () -> fault.name() + ": still asks for a key frame at frames "
                 + asking);
     }

@@ -25,29 +25,25 @@ import java.util.stream.Stream;
 @Tag("harness-join")
 @DisplayName("Start anywhere, lose anything: audio decoders")
 class AudioJoinTest {
-    /** How many packets a fault is tried on. */
+    // How many packets a fault is tried on.
     private static final int PLACES = 12;
 
-    /** The seed of the damaged bytes. */
+    // The seed of the damaged bytes.
     private static final int SEED = 20_261_223;
 
-    /** The length the errors of converging codecs are compared over, in seconds. */
+    // The length the errors of converging codecs are compared over, in seconds.
     private static final double WINDOW = 1;
 
-    /**
-     * How much more error Smalt may have than the outside decoder has after the same fault, or than the two have
-     * between their uncut decodes. Where both draw noise, each from a generator of its own, these errors are random:
-     * 3 dB is far outside of what two draws of thousands of samples differ by, and below what is heard.
-     */
+    // How much more error Smalt may have than the outside decoder has after the same fault, or than the two have
+    // between their uncut decodes. Where both draw noise, each from a generator of its own, these errors are random:
+    // 3 dB is far outside of what two draws of thousands of samples differ by, and below what is heard.
     private static final double MARGIN = 2;
 
-    /** The error of a sample below which none counts: half a step of 16 bits, the finest any of these codecs is fed. */
+    // The error of a sample below which none counts: half a step of 16 bits, the finest any of these codecs is fed.
     private static final double FLOOR = 0x1p-16;
 
-    /**
-     * The error of a decoder of limited accuracy, by ISO/IEC 11172-4 and 14496-4: an RMS of 2^-11 / sqrt(12) of full
-     * scale.
-     */
+    // The error of a decoder of limited accuracy, by ISO/IEC 11172-4 and 14496-4: an RMS of 2^-11 / sqrt(12) of full
+    // scale.
     private static final double ACCURACY = 0x1p-11 / Math.sqrt(12);
 
     @TestFactory
@@ -159,7 +155,7 @@ class AudioJoinTest {
         });
     }
 
-    /** Packets spread over the stream, far enough from its end for the pre-roll and something after it. */
+    // Packets spread over the stream, far enough from its end for the pre-roll and something after it.
     private static List<Integer> places(AudioFaults stream) {
         var last = stream.packets.size() * 2 / 3;
         var out = new ArrayList<Integer>();
@@ -172,7 +168,7 @@ class AudioJoinTest {
         return out;
     }
 
-    /** States that the decode from the start is that of the outside decoder, as far as the format defines it. */
+    // States that the decode from the start is that of the outside decoder, as far as the format defines it.
     private static void uncut(CaseRun run, AudioFaults stream) throws Exception {
         var rejected = 0;
         for (var packet : stream.whole.rejected()) {
@@ -198,7 +194,7 @@ class AudioJoinTest {
         }
     }
 
-    /** Finds how many samples more one output has at its start, from what the containers and decoders trim. */
+    // Finds how many samples more one output has at its start, from what the containers and decoders trim.
     private static int lag(float[][] ours, float[][] theirs) {
         var best = 0;
         var least = Double.MAX_VALUE;
@@ -217,7 +213,7 @@ class AudioJoinTest {
         return Math.sqrt(error(samples, 0, new float[samples.length][samples[0].length], 0, Integer.MAX_VALUE));
     }
 
-    /** Returns the mean square of the difference of two outputs from two positions on. */
+    // Returns the mean square of the difference of two outputs from two positions on.
     private static double error(float[][] left, int leftStart, float[][] right, int rightStart, int most) {
         var length = Math.min(most, Math.min(left[0].length - leftStart, right[0].length - rightStart));
         if (left.length != right.length || length <= 0) {
@@ -234,7 +230,7 @@ class AudioJoinTest {
         return sum / length / left.length;
     }
 
-    /** The packets after a concealed one whose float samples may be blended: those of the next 10 ms. */
+    // The packets after a concealed one whose float samples may be blended: those of the next 10 ms.
     private static int blended(AudioFaults stream, int from) {
         var count = 0;
         var samples = 0;
@@ -245,13 +241,7 @@ class AudioJoinTest {
         return count;
     }
 
-    /**
-     * States that the output is right again.
-     *
-     * @param from the first packet that arrived whole after the fault
-     * @param extra packets the decoder may take beyond the pre-roll
-     * @param heard the packets the outside decoder gets
-     */
+    // States that the output is right again.
     private static void recovered(CaseRun run, Tally tally, AudioFaults stream, String name, Output output, int from,
                                   int extra, List<Packet> heard) throws Exception {
         tally.expect("finite", output.finite(), () -> name + " gives samples that are not finite");

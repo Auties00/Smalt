@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 @Tag("harness-join")
 @DisplayName("Start anywhere, lose anything: video decoders")
 class VideoJoinTest {
-    /** How many packets a fault is tried on besides those around the key frames. */
+    // How many packets a fault is tried on besides those around the key frames.
     private static final int PLACES = 10;
 
     @TestFactory
@@ -121,7 +121,7 @@ class VideoJoinTest {
         });
     }
 
-    /** Codecs a caller handles with the same code, because their streams are damaged in the same ways. */
+    // Codecs a caller handles with the same code, because their streams are damaged in the same ways.
     private record Siblings(List<Codec> codecs, Fault.Maker maker) {
     }
 
@@ -155,7 +155,7 @@ class VideoJoinTest {
         });
     }
 
-    /** What a caller learns of a fault in the middle of a group of pictures, in words. */
+    // What a caller learns of a fault in the middle of a group of pictures, in words.
     private static Map<String, Boolean> answers(CodedVideo video, Fault fault, Decoded decoded) {
         var shown = new HashMap<Integer, Decoded.Frame>();
         decoded.frames().forEach(frame -> {
@@ -193,7 +193,7 @@ class VideoJoinTest {
         });
     }
 
-    /** Reads a stream and states that its decode from the start is that of the reference decoder. */
+    // Reads a stream and states that its decode from the start is that of the reference decoder.
     private static CodedVideo read(VideoStreams.Stream stream, CaseRun run) throws Exception {
         var video = CodedVideo.read(stream.codec(), Corpus.file(stream.recipe()));
         VideoRules.uncut(run, video, stream);

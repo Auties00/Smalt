@@ -36,10 +36,10 @@ import java.util.stream.Stream;
 @Tag("harness-join")
 @DisplayName("Start anywhere, lose anything: seeks in containers")
 class SeekJoinTest {
-    /** The frames compared after a seek: more than a group of pictures of these files. */
+    // The frames compared after a seek: more than a group of pictures of these files.
     private static final int FRAMES = 15;
 
-    /** See {@link AudioJoinTest}: the error Smalt may have beside that of ffmpeg where the codec only converges. */
+    // See AudioJoinTest: the error Smalt may have beside that of ffmpeg where the codec only converges.
     private static final double MARGIN = 2;
 
     private static final double FLOOR = 0x1p-16;
@@ -47,7 +47,7 @@ class SeekJoinTest {
     private static final String SIGNAL = "aevalsrc=0.25*sin(2*PI*440*t)+0.15*sin(2*PI*3100*t)*gt(mod(t\\,0.37)\\,0.3)"
             + "+0.05*random(1):s=%d:d=12";
 
-    /** Where the bytes come from. */
+    // Where the bytes come from.
     private enum Origin {
         FILE, SIZED, ONE_WAY;
 
@@ -68,20 +68,20 @@ class SeekJoinTest {
         }
     }
 
-    /** A file, and whether its samples are defined to the bit after a seek (audio) or judged by ffmpeg (video). */
+    // A file, and whether its samples are defined to the bit after a seek (audio) or judged by ffmpeg (video).
     private record Media(Recipe recipe, boolean exact) {
     }
 
-    /** One reader, whatever it reads: what a seek and the reads after it give, against playing through. */
+    // One reader, whatever it reads: what a seek and the reads after it give, against playing through.
     private interface Reader extends AutoCloseable {
         boolean isSeekable();
 
         void seek(long micros) throws Exception;
 
-        /** Reads on for a bounded stretch, or a unit only, and returns why that is wrong or {@code null}. */
+        // Reads on for a bounded stretch, or a unit only, and returns why that is wrong or null.
         String wrong(long micros) throws Exception;
 
-        /** Reads one unit. */
+        // Reads one unit.
         boolean read() throws Exception;
     }
 
@@ -110,9 +110,11 @@ class SeekJoinTest {
                     "playing through gives " + ours.size() + " frames, ffmpeg " + theirs.size()
                             + (ours.size() == theirs.size() ? " with other samples" : ""));
             var targets = new ArrayList<Long>();
-            for (var i = 1; i < linear.size(); i += 3) {
+            targets.add(0L);
+            for (var i = 1; i < linear.size() - 1; i += 3) {
                 targets.add(linear.get(i).micros() + 1);
             }
+            targets.add(linear.getLast().micros() + 1);
             seeks(run, file, targets, source -> new Reader() {
                 private final VideoReader reader = VideoReader.open(source, options());
 
@@ -192,10 +194,12 @@ class SeekJoinTest {
                     + linear[0].length + " samples, ffmpeg " + theirs[0].length);
             var seconds = (double) linear[0].length / rate;
             var targets = new ArrayList<Long>();
+            targets.add(0L);
             for (var part = 1; part <= 8; part++) {
                 // off the grid of every frame length
                 targets.add(Math.round(seconds * part / 9 * 1e6) + 137);
             }
+            targets.add(Math.round((seconds - 0.3) * 1e6));
             var allowed = new double[targets.size()];
             for (var i = 0; !media.exact() && i < allowed.length; i++) {
                 var sought = decode(run, file, channels, List.of("-ss", targets.get(i) + "us"));
@@ -253,7 +257,7 @@ class SeekJoinTest {
         });
     }
 
-    /** Seeks to targets in each kind of source and states what must hold. */
+    // Seeks to targets in each kind of source and states what must hold.
     private static void seeks(CaseRun run, Path file, List<Long> targets, Opener opener) throws Exception {
         var bytes = Files.readAllBytes(file);
         var tally = new Tally();
@@ -307,7 +311,7 @@ class SeekJoinTest {
         tally.state(run);
     }
 
-    /** Seeks, and states that the seek works and that what follows is right. */
+    // Seeks, and states that the seek works and that what follows is right.
     private static void seek(Tally tally, String rule, Reader reader, long target) {
         try {
             reader.seek(target);
