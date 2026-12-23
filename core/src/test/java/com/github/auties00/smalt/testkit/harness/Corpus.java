@@ -5,9 +5,11 @@ import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -90,6 +92,10 @@ public final class Corpus {
             }
             if (Files.size(temporary) == 0) {
                 throw new IllegalStateException("an empty file from " + recipe);
+            }
+            // on the disk before it gets its name: after a power failure a named file would otherwise lack its contents
+            try (var channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                channel.force(true);
             }
             return Scratch.place(temporary, target);
         } finally {
