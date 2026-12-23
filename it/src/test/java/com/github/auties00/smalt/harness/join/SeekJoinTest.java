@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.harness.join;
 
 import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StrictStreams;
 import com.github.auties00.smalt.testkit.Oracle;
@@ -279,14 +280,20 @@ class SeekJoinTest {
                     seek(tally, origin.id() + ".first", reader, target);
                 }
             }
-            // forward only, in one reader: each seek goes on from the last one
+            var chain = new ArrayList<Long>();
+            for (var i = 0; i < targets.size(); i += Math.max(1, targets.size() / 4)) {
+                chain.add(targets.get(i));
+            }
+            for (var target : chain) {
+                try (var reader = opener.open(origin.open(file, bytes))) {
+                    reader.read();
+                    seek(tally, origin.id() + ".forward", reader, target);
+                }
+            }
+            // in one reader: each seek goes on from the last one, also from one that failed
             try (var reader = opener.open(origin.open(file, bytes))) {
-                reader.read();
-                for (var i = 0; i < targets.size(); i += Math.max(1, targets.size() / 4)) {
-                    if (!seek(tally, origin.id() + ".forward", reader, targets.get(i))) {
-                        // what a failed seek leaves is not the subject here
-                        break;
-                    }
+                for (var target : chain) {
+                    seek(tally, origin.id() + ".chain", reader, target);
                 }
             }
             try (var reader = opener.open(origin.open(file, bytes))) {
@@ -301,15 +308,16 @@ class SeekJoinTest {
     }
 
     /** Seeks, and states that the seek works and that what follows is right. */
-    private static boolean seek(Tally tally, String rule, Reader reader, long target) {
+    private static void seek(Tally tally, String rule, Reader reader, long target) {
         try {
             reader.seek(target);
             var wrong = reader.wrong(target);
             tally.expect(rule, wrong == null, () -> "seek to " + target + " us: " + wrong);
-            return true;
         } catch (Exception failure) {
             tally.expect(rule, false, () -> "seek to " + target + " us: " + failure);
-            return false;
+            // Demuxer.seek: Unsupported when the target needs data that can no longer be read
+            tally.expect("refusal", failure instanceof MediaException.Unsupported, () -> "seek to " + target
+                    + " us: " + failure);
         }
     }
 

@@ -196,6 +196,13 @@ final class VideoRules {
             tally.expect("times", true, () -> "");
             return;
         }
+        var second = VideoJudges.second(video.codec);
+        if (second != null && VideoJudges.ffmpeg(run, video, List.of(fault.packets()), second).getFirst().stream()
+                .map(VideoJudges.Frame::pts).toList().equals(ours)) {
+            run.measure("only." + second + ".agrees", fault.name());
+            tally.expect("times", true, () -> "");
+            return;
+        }
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
         var marked = decoded.frames().stream().filter(Decoded.Frame::damaged).map(Decoded.Frame::pts).toList();

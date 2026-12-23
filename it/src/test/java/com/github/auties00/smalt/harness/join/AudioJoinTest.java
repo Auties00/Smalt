@@ -35,9 +35,9 @@ class AudioJoinTest {
     private static final double WINDOW = 1;
 
     /**
-     * How much more error than the outside decoder Smalt may have. Where both draw noise, each from a generator of its
-     * own, their errors are random too: 3 dB is far outside of what two draws of thousands of samples differ by, and
-     * below what is heard.
+     * How much more error Smalt may have than the outside decoder has after the same fault, or than the two have
+     * between their uncut decodes. Where both draw noise, each from a generator of its own, these errors are random:
+     * 3 dB is far outside of what two draws of thousands of samples differ by, and below what is heard.
      */
     private static final double MARGIN = 2;
 
@@ -184,6 +184,7 @@ class AudioJoinTest {
         var theirs = stream.judge(run, stream.packets);
         var lag = lag(ours, theirs);
         var error = Math.sqrt(error(ours, Math.max(0, lag), theirs, Math.max(0, -lag), Integer.MAX_VALUE));
+        stream.difference = error * error;
         run.measure("uncut.lag", lag);
         run.measure("uncut.rms", error);
         switch (stream.sound.recovery()) {
@@ -284,8 +285,9 @@ class AudioJoinTest {
         var reference = stream.judge(run, stream.packets);
         var joined = stream.judge(run, heard);
         var back = whole[0].length;
-        var allowed = MARGIN * error(joined, Math.max(0, joined[0].length - back), reference,
-                Math.max(0, reference[0].length - back), window) + FLOOR * FLOOR;
+        var theirs = error(joined, Math.max(0, joined[0].length - back), reference,
+                Math.max(0, reference[0].length - back), window);
+        var allowed = MARGIN * Math.max(theirs, stream.difference) + FLOOR * FLOOR;
         tally.expect("recovered.close", error <= allowed, () -> ("%s: an RMS error of %.2e after the pre-roll, "
                 + "%.2e allowed").formatted(name, Math.sqrt(error), Math.sqrt(allowed)));
     }

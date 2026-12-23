@@ -40,6 +40,16 @@ final class VideoJudges {
         };
     }
 
+    /** {@return the decoder of another project that settles a difference, or {@code null}; HM does it for HEVC} */
+    static String second(Codec codec) {
+        return switch (codec) {
+            case VP8 -> "libvpx";
+            case VP9 -> "libvpx-vp9";
+            case AV1 -> "libaom-av1";
+            default -> null;
+        };
+    }
+
     private static List<String> input(String decoder, Path file) {
         // one thread, so that the frames after an error do not depend on the machine; the rest is the default
         return List.of("-threads", "1", "-copyts", "-c:v", decoder, "-i", file.toString());
@@ -72,7 +82,8 @@ final class VideoJudges {
                     // the errors of a damaged stream are its subject, not a failure of the tool
                     var times = directory.resolve(i + ".pts").toString().replace('\\', '/');
                     arguments.addAll(List.of("-map", i + ":v", "-fps_mode", "passthrough", "-vf",
-                            "metadata=mode=add:key=k:value=1,metadata=mode=print:file=" + times, "-max_error_rate", "1", "-f", "framehash", "-hash", "md5",
+                            "metadata=mode=add:key=k:value=1,metadata=mode=print:file=" + times, "-max_error_rate", "1",
+                            "-f", "framehash", "-hash", "md5",
                             directory.resolve(i + ".txt").toString()));
                 }
                 run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new));

@@ -69,6 +69,12 @@ final class AudioFaults {
     final List<Packet> packets;
     final Output whole;
 
+    /**
+     * The mean square of the difference between the uncut decodes of Smalt and of the outside decoder: what two right
+     * decoders differ by where the format leaves them the noise.
+     */
+    double difference;
+
     private AudioFaults(AudioStreams.Sound sound, AudioTrack track, List<Packet> packets) throws Exception {
         this.sound = sound;
         this.track = track;
