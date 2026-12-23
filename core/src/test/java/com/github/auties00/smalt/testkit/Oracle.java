@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit;
  * Runs the reference media tools (ffmpeg, ffprobe, the libwebp, libjxl, libjpeg-turbo and libtiff
  * tools, exiftool, flac) that serve as independent oracles in differential tests.
  *
- * <p>Tools are looked up on {@code PATH} once. Tests call {@link #assume(Tool)} so they are
+ * <p>Tools are looked up once, on {@code PATH} and then where {@code tools/testdata/oracles.py} installs them, so
+ * that an installed tool is found without a change to {@code PATH}. Tests call {@link #assume(Tool)} so they are
  * skipped, not failed, on machines without the tool, with the reason id {@code oracle:<executable>}; a tool
  * without a {@link Tool} constant is found and run by its executable name. When
  * {@code smalt.test.requireOracles} (see {@link Skip}) names a tool, a missing tool fails the test instead,
@@ -206,20 +207,20 @@ public final class Oracle {
     }
 
     /**
-     * Returns the executable of a tool, searching {@code PATH}; fails the calling test when the tool is
-     * missing and {@code smalt.test.requireOracles} requires it.
+     * Returns the executable of a tool, on {@code PATH} or installed by {@code oracles.py}; fails the calling test when
+     * the tool is missing and {@code smalt.test.requireOracles} requires it.
      */
     public static Optional<Path> find(Tool tool) {
         var found = RESOLVED.computeIfAbsent(tool, key -> lookup(key.executable));
         if (found.isEmpty() && required(tool)) {
             Assertions.fail(Skip.message("oracle:" + tool.id(), tool.executable
-                    + " is not on PATH and smalt.test.requireOracles requires it"));
+                    + " is neither on PATH nor installed by oracles.py, and smalt.test.requireOracles requires it"));
         }
         return found;
     }
 
     /**
-     * Returns the executable of a tool by name, searching {@code PATH}; a name with a {@link Tool}
+     * Returns the executable of a tool by name, as {@link #find(Tool)} looks for it; a name with a {@link Tool}
      * constant behaves as {@link #find(Tool)}.
      */
     public static Optional<Path> find(String executable) {
@@ -241,16 +242,65 @@ public final class Oracle {
     }
 
     private static Optional<Path> lookup(String executable) {
+        var found = onPath(executable);
+        return found.isPresent() ? found : Optional.ofNullable(Installed.TOOLS.get(executable));
+    }
+
+    /**
+     * The tools under {@code <root>/<platform>}, where {@code tools/testdata/oracles.py} installs them: the root is the
+     * {@code SMALT_ORACLES} environment variable, else {@code ~/.smalt/oracles}.
+     */
+    private static final class Installed {
+        /** The depth of the deepest executable, {@code <package>-<version>/TSDuck/bin/tsp}. */
+        private static final int DEPTH = 4;
+
+        /** The executables by name without extension: of several, that of {@code bin}, else the last by path. */
+        static final Map<String, Path> TOOLS = list();
+
+        private static Map<String, Path> list() {
+            var root = Path.of(Skip.setting("smalt.oracles", "SMALT_ORACLES").isBlank()
+                    ? System.getProperty("user.home") + "/.smalt/oracles"
+                    : Skip.setting("smalt.oracles", "SMALT_ORACLES")).resolve(platform());
+            var tools = new java.util.HashMap<String, Path>();
+            if (!Files.isDirectory(root)) {
+                return tools;
+            }
+            var bin = root.resolve("bin");
+            try (var files = Files.find(root, DEPTH, (file, attributes) -> attributes.isRegularFile()
+                    && (!windows() || file.toString().endsWith(".exe")) && Files.isExecutable(file))) {
+                for (var file : files.sorted().toList()) {
+                    var name = file.getFileName().toString();
+                    tools.merge(windows() ? name.substring(0, name.length() - 4) : name, file,
+                            (first, second) -> first.startsWith(bin) ? first : second);
+                }
+                return tools;
+            } catch (IOException exception) {
+                throw new IllegalStateException("cannot list the tools installed in " + root, exception);
+            }
+        }
+
+        /** Returns the platform directory, named as {@code oracles.py} names it. */
+        private static String platform() {
+            var system = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+            var arch = System.getProperty("os.arch", "").matches("aarch64|arm64") ? "arm64" : "x64";
+            return (windows() ? "windows-" : system.contains("mac") ? "macos-" : "linux-") + arch;
+        }
+    }
+
+    private static boolean windows() {
+        return System.getProperty("os.name", "").startsWith("Windows");
+    }
+
+    private static Optional<Path> onPath(String executable) {
         var path = System.getenv("PATH");
         if (path == null) {
             return Optional.empty();
         }
-        var windows = System.getProperty("os.name", "").toLowerCase().contains("win");
         for (var directory : path.split(java.io.File.pathSeparator)) {
             if (directory.isBlank()) {
                 continue;
             }
-            for (var candidate : windows ? List.of(executable + ".exe", executable) : List.of(executable)) {
+            for (var candidate : windows() ? List.of(executable + ".exe", executable) : List.of(executable)) {
                 try {
                     var file = Path.of(directory.trim(), candidate);
                     if (Files.isRegularFile(file) && Files.isExecutable(file)) {
@@ -269,7 +319,8 @@ public final class Oracle {
      * {@code smalt.test.requireOracles} requires the tool.
      */
     public static void assume(Tool tool) {
-        Skip.unless(find(tool).isPresent(), "oracle:" + tool.id(), tool.executable + " is not on PATH");
+        Skip.unless(find(tool).isPresent(), "oracle:" + tool.id(), tool.executable
+                + " is neither on PATH nor installed by oracles.py");
     }
 
     /**
@@ -278,7 +329,7 @@ public final class Oracle {
      */
     public static void assume(String executable) {
         Skip.unless(find(executable).isPresent(), "oracle:" + executable.toLowerCase(java.util.Locale.ROOT),
-                executable + " is not on PATH");
+                executable + " is neither on PATH nor installed by oracles.py");
     }
 
     /**

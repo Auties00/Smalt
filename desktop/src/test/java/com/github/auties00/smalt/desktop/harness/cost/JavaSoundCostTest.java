@@ -46,10 +46,13 @@ class JavaSoundCostTest {
     private static final int STARTED = 44_100 * 4;
 
     /**
-     * What a server may have sent on a connection the client has left: the buffers of both sockets, and the piece the
-     * test server counts before it writes it.
+     * What a server may have sent on a connection the client has left, which differs from run to run: the send buffer and
+     * the receive window, which the system grows to some megabytes on a fast connection. The file is much larger.
      */
-    private static final long IN_FLIGHT = 1L << 20;
+    private static final long IN_FLIGHT = 8L << 20;
+
+    /** The bytes read around the index and the media: a window at the head and at the tail of the file. */
+    private static final long WINDOWS = 2L << 20;
 
     /**
      * The heap of the child JVM: 16 MiB, the memory a source over a stream keeps before it spills to a file
@@ -111,7 +114,7 @@ class JavaSoundCostTest {
         run.measure(name + ".requests", server.requests());
         // the sample table of ALAC takes at most 20 bytes a packet: a size, a time run and a chunk offset
         var index = Math.min(table.overhead(), 20L * table.packets().size());
-        run.atMost(name, server.bodyBytes(), index + table.mostBytes(2) + 2 * IN_FLIGHT
+        run.atMost(name, server.bodyBytes(), index + table.mostBytes(2) + WINDOWS
                 + server.requests() * IN_FLIGHT, "the index, two seconds of media, the windows read around them and"
                 + " what is in flight on each connection");
     }
