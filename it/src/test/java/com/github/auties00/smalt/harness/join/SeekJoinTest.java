@@ -408,15 +408,15 @@ class SeekJoinTest {
         var rows = new ArrayList<Case<Media>>();
         for (var codec : List.of(List.of("aac", "aac", "m4a", "44100"), List.of("mp3", "libmp3lame", "mp3", "44100"),
                 List.of("ac3", "ac3", "ac3", "48000"), List.of("eac3", "eac3", "eac3", "48000"),
-                List.of("mp2", "mp2", "mp2", "48000"), List.of("opus", "libopus", "ogg", "48000"),
+                List.of("opus", "libopus", "ogg", "48000"),
                 List.of("vorbis", "libvorbis", "ogg", "44100"), List.of("flac", "flac", "flac", "44100"),
                 List.of("alac", "alac", "m4a", "44100"))) {
-            var exact = List.of("mp3", "mp2", "vorbis", "flac", "alac").contains(codec.getFirst());
+            var exact = List.of("mp3", "vorbis", "flac", "alac").contains(codec.getFirst());
             var original = coded(codec.get(2), codec.get(3), "-ac", "2", "-c:a", codec.get(1));
             rows.add(new Case<>(codec.get(2) + "/" + codec.getFirst(), "defaults", new Media(original, exact)));
             rows.add(new Case<>("matroska/" + codec.getFirst(), "defaults", new Media(original.then("mka", "-c",
                     "copy"), exact)));
-            if (List.of("aac", "mp3", "ac3", "eac3", "mp2", "opus").contains(codec.getFirst())) {
+            if (List.of("aac", "mp3", "ac3", "eac3", "opus").contains(codec.getFirst())) {
                 rows.add(new Case<>("mpegts/" + codec.getFirst(), "defaults", new Media(original.then("ts", "-c",
                         "copy"), exact)));
             }

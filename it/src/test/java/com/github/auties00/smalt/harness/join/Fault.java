@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
 /**
@@ -14,8 +15,9 @@ import java.util.stream.IntStream;
  * @param packet the index of the packet it was done to
  * @param intactFrom the index from which on every packet arrives whole and in order
  * @param late whether the stream only starts late, so that nothing is missing in it
+ * @param evident whether every decoder can see that something is missing: it runs out of data early in a picture
  */
-record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intactFrom, boolean late) {
+record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intactFrom, boolean late, boolean evident) {
     /** The seed of the damaged bytes. */
     private static final int SEED = 20_261_223;
 
@@ -27,25 +29,25 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
 
     /** Starts at a packet. */
     static Fault cut(CodedVideo video, int index) {
-        return new Fault("start at " + index, video.from(index), index, index, true);
+        return new Fault("start at " + index, video.from(index), index, index, true, false);
     }
 
     /** Loses a packet. */
     static Fault drop(CodedVideo video, int index) {
         var packets = new ArrayList<>(video.packets);
         packets.remove(index);
-        return new Fault("lost " + index, packets, index, index + 1, false);
+        return new Fault("lost " + index, packets, index, index + 1, false, false);
     }
 
     /** Loses the last two thirds of the last slice of a packet, or of the packet for a codec without slices. */
     static Fault truncate(CodedVideo video, int index) {
-        return change(video, index, "cut short ", data -> Arrays.copyOf(data, Math.max(4, data.length / 3)));
+        return change(video, index, "cut short ", true, data -> Arrays.copyOf(data, Math.max(4, data.length / 3)));
     }
 
     /** Changes 16 bytes in the middle of the last slice of a packet. */
     static Fault damage(CodedVideo video, int index) {
         var random = new Random(SEED + index);
-        return change(video, index, "damaged ", data -> {
+        return change(video, index, "damaged ", false, data -> {
             var copy = data.clone();
             for (var i = data.length / 2; i < Math.min(data.length, data.length / 2 + 16); i++) {
                 copy[i] ^= (byte) (1 + random.nextInt(255));
@@ -59,17 +61,17 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
         var packets = new ArrayList<>(video.packets);
         packets.set(index, video.packets.get(index + 1));
         packets.set(index + 1, video.packets.get(index));
-        return new Fault("swapped " + index, packets, index, index + 2, false);
+        return new Fault("swapped " + index, packets, index, index + 2, false, false);
     }
 
-    private static Fault change(CodedVideo video, int index, String name,
-                                java.util.function.UnaryOperator<byte[]> change) {
+    private static Fault change(CodedVideo video, int index, String name, boolean evident,
+                                UnaryOperator<byte[]> change) {
         var packets = new ArrayList<>(video.packets);
         var packet = packets.get(index);
         var units = new ArrayList<>(packet.unit().units());
         units.set(units.size() - 1, change.apply(units.getLast()));
         packets.set(index, video.with(packet, units));
-        return new Fault(name + index, packets, index, index + 1, false);
+        return new Fault(name + index, packets, index, index + 1, false, evident);
     }
 
     /**

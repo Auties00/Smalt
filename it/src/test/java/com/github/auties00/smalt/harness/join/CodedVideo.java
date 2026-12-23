@@ -23,8 +23,8 @@ import java.util.Map;
  * same bytes.
  *
  * <p>Every timestamp is twice the place of the frame in the output, which names a frame without doubt. The packet the
- * stream starts with is repeated at its end: whatever happened before, decoding has a key frame to recover at, and every
- * the cut has at least one frame to show.
+ * stream starts with is repeated at its end: whatever happened before, decoding has a key frame to recover at, and
+ * every cut has at least one frame to show.
  */
 final class CodedVideo {
     /** The most packets of a stream a case reads: three groups of pictures of the generated streams. */
@@ -101,7 +101,7 @@ final class CodedVideo {
             throw new IllegalStateException(file + " does not start with a key frame");
         }
         var sentinel = new ArrayList<>(first.units());
-        if (codec == Codec.HEVC) {
+        if (codec == Codec.HEVC && first.start() == AccessUnits.Start.OPEN) {
             // the end of the sequence, after which any picture that starts one is decoded as the first one was
             sentinel.addFirst(new byte[]{0x48, 0x01});
         }

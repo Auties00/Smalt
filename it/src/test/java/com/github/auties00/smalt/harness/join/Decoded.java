@@ -37,8 +37,9 @@ record Decoded(List<Frame> frames, int failures, Exception error, int width, int
      * @param hash the MD5 of its samples, planes and rows packed, as ffmpeg's framehash computes it
      * @param damaged whether the decoder says that it may be wrong
      * @param keyframeNeeded whether the decoder asked for a key frame once it had output this one
+     * @param failures the calls that had reported a corrupt packet before it
      */
-    record Frame(long pts, String hash, boolean damaged, boolean keyframeNeeded) {
+    record Frame(long pts, String hash, boolean damaged, boolean keyframeNeeded, int failures) {
     }
 
     /** Decodes packets with the decoder a caller gets from the registry. */
@@ -73,7 +74,7 @@ record Decoded(List<Frame> frames, int failures, Exception error, int width, int
                             deep = frame.picture() instanceof Yuv16Picture;
                         }
                         frames.add(new Frame(frame.pts(), hash(frame.picture()), frame.damaged(),
-                                decoder instanceof H264Decoder h264 && h264.keyframeNeeded()));
+                                decoder instanceof H264Decoder h264 && h264.keyframeNeeded(), failures));
                     }
                 } catch (MediaException.Malformed corrupt) {
                     // the output of the packet ends here, and the next one may be decoded

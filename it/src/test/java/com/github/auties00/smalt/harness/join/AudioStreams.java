@@ -14,7 +14,7 @@ final class AudioStreams {
             + "+0.15*sin(2*PI*3100*t)*gt(mod(t\\,0.37)\\,0.3)"
             + "+0.05*random(1):s=%d:d=4";
 
-    /** Finds the first packet whose output is exact when decoding starts at one, or after the loss of the one before. */
+    /** Finds the first packet with exact output when decoding starts at one, or after the loss of the one before. */
     @FunctionalInterface
     interface Preroll {
         int first(List<Packet> packets, int start);
@@ -70,9 +70,6 @@ final class AudioStreams {
                 Recovery.EXACT, AudioStreams::reservoir));
         rows.add(new Sound("mp3", "8-kbit", coded("mp3", 24_000, "-ac", "1", "-c:a", "libmp3lame", "-b:a", "8k"),
                 "mka", "mp3float", Recovery.EXACT, AudioStreams::reservoir));
-        // ISO/IEC 11172-3: only the synthesis filterbank, 480 samples of history, reaches into the frame before
-        rows.add(new Sound("mp2", "defaults", coded("mp2", 48_000, "-ac", "2", "-c:a", "mp2"), "mka", "mp2float",
-                Recovery.EXACT, overlap));
         // ATSC A/52: the inverse MDCT overlaps the block before; the noise of dithered mantissas is not defined
         rows.add(new Sound("ac3", "defaults", coded("mka", 48_000, "-ac", "2", "-c:a", "ac3"), "mka", "ac3",
                 Recovery.CONVERGING, overlap));

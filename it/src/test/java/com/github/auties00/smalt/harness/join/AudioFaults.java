@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** One audio stream: its packets, its decode from the start, and decodes that start late or lose something. */
 final class AudioFaults {
@@ -83,7 +84,7 @@ final class AudioFaults {
             var clock = Rational.timeBaseOf((int) RATE_UNIT);
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 if (packet.trackId() == track.id()) {
-                    var pts = clock.rescale(packet.pts(), track.timeBase());
+                    var pts = track.timeBase().rescale(packet.pts(), clock);
                     packets.add(new Packet(1, packet.data(), pts, pts, Packet.UNKNOWN_DURATION, true));
                 }
             }
@@ -211,7 +212,8 @@ final class AudioFaults {
         try {
             return Oracle.execute(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), null, List.of("-v", "error", "-err_detect",
                     "+crccheck+bitstream+buffer", "-c:a", sound.decoder(), "-i", file.toString(), "-max_error_rate",
-                    "1", "-f", "null", "-")).stderr().strip();
+                    "1", "-f", "null", "-")).stderr().lines().filter(line -> line.startsWith("[" + sound.decoder())
+                    || line.matches("\\[(aist#|dec:).*")).collect(Collectors.joining("\n"));
         } finally {
             Files.deleteIfExists(file);
         }

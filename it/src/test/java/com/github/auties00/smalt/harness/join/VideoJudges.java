@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Asks ffmpeg and, for HEVC, the reference decoder HM what they make of a stream. */
 final class VideoJudges {
@@ -28,22 +29,34 @@ final class VideoJudges {
         throw new AssertionError();
     }
 
-    private static List<String> input(CodedVideo video, Path file) {
-        var decoder = switch (video.codec) {
+    private static String decoder(Codec codec) {
+        return switch (codec) {
             case H264 -> "h264";
             case HEVC -> "hevc";
             case VP8 -> "vp8";
             case VP9 -> "vp9";
             case AV1 -> "libdav1d";
-            default -> throw new IllegalStateException(video.codec.toString());
+            default -> throw new IllegalStateException(codec.toString());
         };
+    }
+
+    private static List<String> input(String decoder, Path file) {
         // one thread, so that the frames after an error do not depend on the machine; the rest is the default
         return List.of("-threads", "1", "-copyts", "-c:v", decoder, "-i", file.toString());
     }
 
-    /** Returns the frames ffmpeg shows by default of each of some streams. */
+    /**
+     * Returns the frames ffmpeg shows by default of each of some streams. The times are taken before the muxer, which
+     * changes those that do not increase.
+     */
     static List<List<Frame>> ffmpeg(CaseRun run, CodedVideo video, List<List<CodedVideo.Coded>> streams)
             throws IOException {
+        return ffmpeg(run, video, streams, decoder(video.codec));
+    }
+
+    /** Returns the frames ffmpeg shows with a decoder of a name. */
+    static List<List<Frame>> ffmpeg(CaseRun run, CodedVideo video, List<List<CodedVideo.Coded>> streams,
+                                    String decoder) throws IOException {
         var directory = Files.createTempDirectory(Scratch.directory("harness-join"), "ffmpeg-");
         try {
             var out = new ArrayList<List<Frame>>();
@@ -53,21 +66,29 @@ final class VideoJudges {
                 for (var i = 0; i < batch.size(); i++) {
                     var file = directory.resolve(i + ".ivf");
                     Files.write(file, video.ivf(batch.get(i)));
-                    arguments.addAll(input(video, file));
+                    arguments.addAll(input(decoder, file));
                 }
                 for (var i = 0; i < batch.size(); i++) {
                     // the errors of a damaged stream are its subject, not a failure of the tool
-                    arguments.addAll(List.of("-map", i + ":v", "-fps_mode", "passthrough", "-enc_time_base", "demux",
-                            "-max_error_rate", "1", "-f", "framehash", "-hash", "md5",
+                    var times = directory.resolve(i + ".pts").toString().replace('\\', '/');
+                    arguments.addAll(List.of("-map", i + ":v", "-fps_mode", "passthrough", "-vf",
+                            "metadata=mode=add:key=k:value=1,metadata=mode=print:file=" + times, "-max_error_rate", "1", "-f", "framehash", "-hash", "md5",
                             directory.resolve(i + ".txt").toString()));
                 }
                 run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new));
                 for (var i = 0; i < batch.size(); i++) {
-                    var frames = Files.readAllLines(directory.resolve(i + ".txt")).stream()
-                            .filter(line -> !line.startsWith("#")).map(line -> line.split(","))
-                            .map(fields -> new Frame(Long.parseLong(fields[2].strip()), fields[5].strip())).toList();
-                    if (frames.isEmpty()) {
-                        throw new IllegalStateException("ffmpeg shows no frame, not even the last key frame");
+                    var hashes = Files.readAllLines(directory.resolve(i + ".txt")).stream()
+                            .filter(line -> !line.startsWith("#")).map(line -> line.split(",")[5].strip()).toList();
+                    var times = Files.readAllLines(directory.resolve(i + ".pts")).stream()
+                            .filter(line -> line.startsWith("frame:"))
+                            .map(line -> Long.parseLong(line.replaceFirst(".*\\bpts:(-?\\d+).*", "$1"))).toList();
+                    if (hashes.isEmpty() || hashes.size() != times.size()) {
+                        throw new IllegalStateException("ffmpeg shows " + hashes.size() + " frames at " + times.size()
+                                + " times; the last key frame is one at least");
+                    }
+                    var frames = new ArrayList<Frame>();
+                    for (var frame = 0; frame < hashes.size(); frame++) {
+                        frames.add(new Frame(times.get(frame), hashes.get(frame)));
                     }
                     out.add(frames);
                 }
@@ -85,20 +106,23 @@ final class VideoJudges {
             var file = directory.resolve("stream.ivf");
             Files.write(file, video.ivf(stream));
             var arguments = new ArrayList<>(List.of("-v", "error", "-err_detect", "+crccheck+bitstream+buffer"));
-            arguments.addAll(input(video, file));
+            arguments.addAll(input(decoder(video.codec), file));
             arguments.addAll(List.of("-max_error_rate", "1", "-fps_mode", "passthrough", "-f", "null", "-"));
             var result = Oracle.execute(Oracle.Tool.FFMPEG, Duration.ofMinutes(2), null, arguments);
             if (result.exitCode() != 0 && result.stderr().isBlank()) {
                 throw new IllegalStateException("ffmpeg exited with " + result.exitCode() + " and no message");
             }
-            return result.stderr().strip();
+            // the muxer complains too, about times that do not increase, which is not the matter here
+            return result.stderr().lines().filter(line -> line.matches(
+                    "\\[(h264|hevc|vp8|vp9|libdav1d|vist#|dec:|\\w+/).*")).collect(Collectors.joining("\n"));
         } finally {
             delete(directory);
         }
     }
 
     /**
-     * Returns the hashes of the frames HM shows of an HEVC stream, in output order.
+     * Returns the hashes of the frames HM shows of an HEVC stream without its last packet, in output order: HM leaves
+     * out the picture after an end of sequence, which the last packet may start with.
      *
      * @throws IOException if it does not run
      * @throws IllegalStateException if it refuses the stream
@@ -112,7 +136,7 @@ final class VideoJudges {
         try {
             var file = directory.resolve("stream.hevc");
             try (var out = Files.newOutputStream(file)) {
-                for (var packet : stream) {
+                for (var packet : stream.subList(0, stream.size() - 1)) {
                     out.write(packet.data());
                 }
             }

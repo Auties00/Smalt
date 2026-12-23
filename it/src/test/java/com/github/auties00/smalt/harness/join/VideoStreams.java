@@ -1,8 +1,22 @@
 package com.github.auties00.smalt.harness.join;
 
+import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.Recipe;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Rational;
+import com.github.auties00.smalt.video.VideoEncoder;
+import com.github.auties00.smalt.video.VideoFrame;
+import com.github.auties00.smalt.video.h264.encoder.H264Encoder;
+import com.github.auties00.smalt.video.h264.encoder.H264EncoderOptions;
+import com.github.auties00.smalt.video.h264.encoder.H264PacketFormat;
+import com.github.auties00.smalt.video.hevc.encoder.HevcEncoder;
+import com.github.auties00.smalt.video.hevc.encoder.HevcEncoderOptions;
+import com.github.auties00.smalt.video.hevc.encoder.HevcPacketFormat;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -77,6 +91,14 @@ final class VideoStreams {
         x265(rows, "10-bit", "yuv420p10le", "keyint=12:min-keyint=12:scenecut=0:bframes=3:open-gop=1");
         x265(rows, "10-bit-intra-refresh", "yuv420p10le", "keyint=12:intra-refresh=1:scenecut=0:bframes=0");
 
+        // x265 does not promise exact pictures at its recovery points; Smalt's encoders do, for a decoder to keep
+        rows.add(new Stream(Codec.H264, "smalt-intra-refresh", smalt("h264", "h264 intra refresh 10", () ->
+                new H264Encoder(176, 320, H264EncoderOptions.builder().frameRate(new Rational(25, 1)).intraRefresh(10)
+                        .packetFormat(H264PacketFormat.ANNEX_B).build())), List.of()));
+        rows.add(new Stream(Codec.HEVC, "smalt-intra-refresh", smalt("hevc", "hevc intra refresh 5", () ->
+                new HevcEncoder(176, 320, HevcEncoderOptions.builder().frameRate(new Rational(25, 1)).intraRefresh(5)
+                        .packetFormat(HevcPacketFormat.ANNEX_B).build())), List.of()));
+
         ivf(rows, Codec.VP8, "plain", "yuv420p", List.of(Trait.PLAIN), "-c:v", "libvpx", "-g", "12", "-keyint_min",
                 "12", "-auto-alt-ref", "0", "-lag-in-frames", "0");
         ivf(rows, Codec.VP8, "alternate-references", "yuv420p", List.of(), "-c:v", "libvpx", "-g", "12",
@@ -144,6 +166,38 @@ final class VideoStreams {
                 "-pix_fmt", format));
         arguments.addAll(List.of(options));
         return Recipe.ffmpeg(extension, arguments.toArray(String[]::new));
+    }
+
+    /** Codes 1.6 s of the same content, 176x320, with an encoder of Smalt into Annex B. */
+    private static Recipe smalt(String extension, String name, Throwing.Supplier<VideoEncoder> encoders) {
+        var width = 176;
+        var height = 320;
+        var raw = Recipe.ffmpeg("yuv", "-f", "lavfi", "-i", "testsrc2=size=" + width + "x" + height
+                + ":rate=25:duration=1.6", "-pix_fmt", "yuv420p", "-f", "rawvideo");
+        return Recipe.java(name, extension, List.of(raw), (inputs, output) -> {
+            try (var in = Files.newInputStream(inputs.getFirst()); var out = Files.newOutputStream(output);
+                 var encoder = encoders.get()) {
+                for (var i = 0; ; i++) {
+                    var y = in.readNBytes(width * height);
+                    if (y.length == 0) {
+                        break;
+                    }
+                    var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false,
+                            ColorInfo.BT601_LIMITED);
+                    copy(y, picture.y(), width, picture.yStride());
+                    copy(in.readNBytes(width * height / 4), picture.u(), width / 2, picture.uvStride());
+                    copy(in.readNBytes(width * height / 4), picture.v(), width / 2, picture.uvStride());
+                    Codecs.encode(encoder, new VideoFrame(picture, i, 1, false), packet -> out.write(packet.data()));
+                }
+                Codecs.finish(encoder, packet -> out.write(packet.data()));
+            }
+        });
+    }
+
+    private static void copy(byte[] samples, byte[] plane, int width, int stride) {
+        for (var row = 0; row * width < samples.length; row++) {
+            System.arraycopy(samples, row * width, plane, row * stride, width);
+        }
     }
 
     /** Takes the bitstream out of the archive of a vector. */

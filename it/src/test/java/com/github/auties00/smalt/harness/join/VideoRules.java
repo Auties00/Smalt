@@ -35,9 +35,10 @@ final class VideoRules {
             // ffmpeg filters the edges of refreshed slices wrongly, so its samples do not decide here
             run.measure("ffmpeg.differs", ours.equals(theirs) ? 0 : 1);
             var hashes = VideoJudges.hm(run, video, video.packets, video.frameBytes());
-            run.expect("uncut.reference", hashes.equals(uncut.frames().stream().map(Decoded.Frame::hash).toList()),
-                    "HM shows " + hashes.size() + " frames, Smalt " + ours.size() + ", first difference at "
-                            + difference(hashes, uncut.frames().stream().map(Decoded.Frame::hash).toList()));
+            // all but the repeated first packet
+            var expected = uncut.frames().subList(0, ours.size() - 1).stream().map(Decoded.Frame::hash).toList();
+            run.expect("uncut.reference", hashes.equals(expected), "HM shows " + hashes.size() + " frames, Smalt "
+                    + expected.size() + ", first difference at " + difference(hashes, expected));
             run.expect("uncut.times", ours.stream().map(VideoJudges.Frame::pts).toList().equals(theirs.stream()
                     .map(VideoJudges.Frame::pts).toList()), "ffmpeg shows " + theirs.size() + " frames, Smalt "
                     + ours.size());
@@ -66,12 +67,16 @@ final class VideoRules {
             throw new IllegalStateException("no fault to try");
         }
         var tally = new Tally();
+        var pictures = new ArrayList<String>();
         var lists = listed ? VideoJudges.ffmpeg(run, video, faults.stream().map(Fault::packets).toList()) : null;
         for (var i = 0; i < faults.size(); i++) {
             var fault = faults.get(i);
             var packets = CodedVideo.packets(fault.packets());
             var decoded = Decoded.of(video.codec, packets, 1);
             var picture = fault.name() + " " + picture(video, decoded);
+            if (i % THREADED == 0) {
+                pictures.add(picture);
+            }
             tally.expect("failures", decoded.error() == null, () -> fault.name() + " " + decoded.error());
             intact(tally, video, fault, decoded, picture);
             recovered(tally, video, fault, decoded, picture);
@@ -93,6 +98,7 @@ final class VideoRules {
             }
         }
         run.measure("faults", faults.size());
+        run.measure("pictures", pictures);
         tally.state(run);
     }
 
@@ -106,23 +112,39 @@ final class VideoRules {
         return shown != null && shown.hash().equals(frame.hash());
     }
 
-    /** Whether the decoder told its caller that something was wrong with the data. */
-    static boolean noticed(CodedVideo video, Fault fault, Decoded decoded) {
-        return fault.late() || decoded.failures() > 0 || decoded.error() != null
-                || decoded.frames().stream().anyMatch(Decoded.Frame::damaged);
-    }
-
-    /** A frame that is not marked as damaged is the frame of the uncut decode. */
+    /**
+     * A frame that is not marked as damaged is the frame of the uncut decode. Only a decoder that cannot know better is
+     * excused: nothing was reported before the frame, and ffmpeg sees nothing wrong in the packets up to it either.
+     */
     private static void intact(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
             throws Exception {
-        var holds = decoded.frames().stream().allMatch(frame -> frame.damaged() || exact(video, frame));
-        if (!holds && !noticed(video, fault, decoded)
-                && VideoJudges.complaints(video, fault.packets()).isEmpty()) {
-            // the bits that arrived are a valid stream: neither Smalt nor ffmpeg can see that it is another one
-            tally.expect("intact.undetectable", false, () -> picture);
-            return;
+        var warned = fault.late() || fault.evident();
+        for (var frame : decoded.frames()) {
+            if (frame.damaged() || frame.failures() > 0) {
+                warned = true;
+            }
+            if (!frame.damaged() && !exact(video, frame)) {
+                if (!warned && complaints(video, fault, frame).isEmpty()) {
+                    tally.expect("intact.undetectable", false, () -> picture);
+                    return;
+                }
+                tally.expect("intact", false, () -> picture);
+                return;
+            }
         }
-        tally.expect("intact", holds, () -> picture);
+        tally.expect("intact", true, () -> picture);
+    }
+
+    /** Returns what ffmpeg complains about in the packets up to the one a frame came from. */
+    private static String complaints(CodedVideo video, Fault fault, Decoded.Frame frame) throws Exception {
+        var packets = fault.packets();
+        var end = packets.size();
+        for (var i = 0; i < packets.size(); i++) {
+            if (packets.get(i).pts() == frame.pts()) {
+                end = i + 1;
+            }
+        }
+        return VideoJudges.complaints(video, packets.subList(0, end));
     }
 
     /** From the first point the format promises, every frame is there, exact and not marked. */
@@ -160,28 +182,39 @@ final class VideoRules {
             return;
         }
         var more = new ArrayList<>(ours);
-        more.removeAll(theirs);
+        theirs.forEach(more::remove);
         var fewer = new ArrayList<>(theirs);
-        fewer.removeAll(ours);
+        ours.forEach(fewer::remove);
+        // frames the format promises after this fault are right to show: "recovered" asks for them, whatever ffmpeg
+        // does, which does not start at the recovery points of HEVC
+        if (more.removeAll(video.recovery(fault.intactFrom()).frames()) && more.isEmpty() && fewer.isEmpty()) {
+            run.measure("ffmpeg.withholds", fault.name());
+            tally.expect("times", true, () -> "");
+            return;
+        }
+        if (video.codec == Codec.HEVC && !stream.fields() && hmAgrees(run, video, fault, decoded)) {
+            tally.expect("times", true, () -> "");
+            return;
+        }
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
-        var recovery = video.recovery(fault.intactFrom());
-        if (video.codec == Codec.HEVC) {
-            if (fault.late() && recovery.start() == AccessUnits.Start.RECOVERY && fewer.isEmpty()
-                    && new HashSet<>(recovery.frames()).containsAll(more)) {
-                tally.expect("times.recovery-point", false, () -> message);
-                return;
-            }
-            if (!stream.fields() && hmAgrees(run, video, stream, fault, decoded)) {
-                tally.expect("times", true, () -> "");
-                return;
-            }
+        var marked = decoded.frames().stream().filter(Decoded.Frame::damaged).map(Decoded.Frame::pts).toList();
+        if (!fault.late() && fewer.isEmpty() && !more.isEmpty() && marked.containsAll(more)) {
+            // frames ffmpeg gives up and Smalt shows with the mark
+            tally.expect("times.marked", false, () -> message);
+            return;
+        }
+        var exact = list.stream().filter(frame -> video.frames.containsKey(frame.pts())
+                && video.frames.get(frame.pts()).hash().equals(frame.hash())).map(VideoJudges.Frame::pts).toList();
+        if (more.isEmpty() && !fewer.isEmpty() && decoded.failures() > 0 && fewer.stream().noneMatch(exact::contains)) {
+            // wrong pictures that ffmpeg shows and Smalt reports as failures
+            tally.expect("times.withheld", false, () -> message);
+            return;
         }
         tally.expect("times", false, () -> message);
     }
 
-    private static boolean hmAgrees(CaseRun run, CodedVideo video, VideoStreams.Stream stream, Fault fault,
-                                    Decoded decoded) throws Exception {
+    private static boolean hmAgrees(CaseRun run, CodedVideo video, Fault fault, Decoded decoded) throws Exception {
         List<String> hashes;
         try {
             hashes = VideoJudges.hm(run, video, fault.packets(), video.frameBytes());
@@ -189,7 +222,7 @@ final class VideoRules {
             // HM ends at many errors, and then ffmpeg's answer stands
             return false;
         }
-        if (hashes.size() != decoded.frames().size()) {
+        if (hashes.size() != decoded.frames().size() - 1) {
             return false;
         }
         for (var i = 0; i < hashes.size(); i++) {
@@ -205,12 +238,26 @@ final class VideoRules {
         return times.stream().map(pts -> pts / 2).toList();
     }
 
-    /** A decoder that asks for a key frame stops once it shows the frames after the point it can recover at. */
+    /**
+     * A decoder that asks for a key frame stops once it shows a frame decoded after the last damaged one, from the point
+     * on that it can recover at.
+     */
     private static void keyframe(Tally tally, CodedVideo video, Fault fault, Decoded decoded) {
         var recovered = new HashSet<>(video.recovery(fault.intactFrom()).frames());
         var frames = decoded.frames();
-        var asking = frames.stream().filter(frame -> recovered.contains(frame.pts()) && frame.keyframeNeeded())
-                .map(frame -> frame.pts() / 2).toList();
+        var asking = new ArrayList<Long>();
+        var last = -1;
+        for (var frame : frames) {
+            var shown = video.frames.get(frame.pts());
+            if (shown == null) {
+                continue;
+            }
+            if (!exact(video, frame)) {
+                last = Math.max(last, shown.packet());
+            } else if (frame.keyframeNeeded() && recovered.contains(frame.pts()) && shown.packet() > last) {
+                asking.add(frame.pts() / 2);
+            }
+        }
         tally.expect("keyframe", asking.isEmpty(), () -> fault.name() + ": still asks for a key frame at frames "
                 + asking);
     }
