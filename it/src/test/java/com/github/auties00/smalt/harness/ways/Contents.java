@@ -6,11 +6,14 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.AnimationReader;
 import com.github.auties00.smalt.image.DecodedImage;
 import com.github.auties00.smalt.image.Images;
+import com.github.auties00.smalt.image.Picture;
 import com.github.auties00.smalt.image.metadata.ImageMetadata;
+import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.probe.MediaInfo;
 import com.github.auties00.smalt.testkit.Dumps;
 import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.harness.PlainPictures;
 import com.github.auties00.smalt.testkit.image.PictureDump;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Track;
@@ -19,6 +22,7 @@ import com.github.auties00.smalt.video.VideoReader;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -161,6 +165,34 @@ final class Contents {
     static String image(DecodedImage image) {
         return PictureDump.image(image) + " " + image.density() + " " + image.xmp().map(Dumps::crc32) + " "
                 + image.exif().map(Dumps::crc32) + " " + image.iccProfile().map(Dumps::crc32);
+    }
+
+    /** Returns the pictures of a file as an application shows them: its frames, or its only one or first page. */
+    static List<PlainPictures.Shown> shown(Path file) throws Exception {
+        var shown = new ArrayList<PlainPictures.Shown>();
+        if (Images.probe(file).animated()) {
+            try (var reader = Images.openAnimation(MediaSource.of(file))) {
+                for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                    shown.add(shown(frame.picture()));
+                }
+            }
+        } else {
+            shown.add(shown(Images.decode(file).picture()));
+        }
+        return shown;
+    }
+
+    private static PlainPictures.Shown shown(Picture picture) throws Exception {
+        var rgba = ImageOps.toRgba(picture);
+        var pixels = new int[rgba.width() * rgba.height()];
+        for (var y = 0; y < rgba.height(); y++) {
+            for (var x = 0; x < rgba.width(); x++) {
+                var at = y * rgba.stride() + x * 4;
+                pixels[y * rgba.width() + x] = (rgba.pixels()[at + 3] & 0xFF) << 24 | (rgba.pixels()[at] & 0xFF) << 16
+                        | (rgba.pixels()[at + 1] & 0xFF) << 8 | rgba.pixels()[at + 2] & 0xFF;
+            }
+        }
+        return new PlainPictures.Shown(rgba.width(), rgba.height(), pixels);
     }
 
     /** Describes the metadata of an image. */

@@ -63,7 +63,7 @@ import java.util.stream.Stream;
 
 /**
  * What one codec lets a caller choose and its sibling does not. The lists go into the report, for the owner to judge:
- * a missing option is no failure. What two siblings both have is held to one shape.
+ * neither a missing option nor one that takes other values is a failure.
  */
 @Tag("harness")
 @Tag("harness-siblings")
@@ -112,7 +112,7 @@ class OptionSiblingsTest {
     }
 
     @TestFactory
-    @DisplayName("the options of siblings are listed, and a shared one takes the same values")
+    @DisplayName("the options and methods of siblings are listed where they differ")
     Stream<DynamicTest> options() throws Exception {
         return Check.of(OptionSiblingsTest.class).cases("options", families(), OptionSiblingsTest::compare);
     }

@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
+import com.github.auties00.smalt.testkit.harness.PlainPictures;
 import com.github.auties00.smalt.testkit.harness.Programs;
 import com.github.auties00.smalt.testkit.harness.Stills;
 import com.github.auties00.smalt.testkit.harness.Ways;
@@ -24,6 +25,7 @@ import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
@@ -110,10 +112,9 @@ class ImageWaysTest {
                 edges += outer ? 1 : 0;
             }
         }
-        run.measure("edge.pixels", edges);
         run.expect("inside", inside == 0, inside + " pixels away from the edge differ from the whole picture, by"
                 + " up to " + largest + " of 255");
-        run.atMost("edge", edge, 0, "a region is a part of the picture");
+        run.expect("edge", edge == 0, edge + " of " + edges + " pixels at the edge differ from the whole picture");
     }
 
     private static void agree(Stills.Image image, CaseRun run) throws Exception {
@@ -122,6 +123,7 @@ class ImageWaysTest {
         try (var ways = new Ways(path)) {
             var plain = whole(() -> ImageIO.createImageInputStream(file));
             var simple = describe(ImageIO.read(file));
+            PlainPictures.judge(run, path, image, shown(file));
             run.measure("plain", plain.toString());
             if (image.options().startsWith("six-")) {
                 run.expect("file.count", plain.get("format").endsWith(" of " + Albums.PICTURES), plain.get("format")
@@ -204,6 +206,24 @@ class ImageWaysTest {
             throw new IIOException("no reader takes the input");
         }
         return first;
+    }
+
+    private static List<PlainPictures.Shown> shown(File file) throws IOException {
+        var shown = new ArrayList<PlainPictures.Shown>();
+        try (var input = ImageIO.createImageInputStream(file)) {
+            var reader = reader(input);
+            try {
+                reader.setInput(input);
+                for (var index = 0; index < reader.getNumImages(true); index++) {
+                    var picture = reader.read(index);
+                    shown.add(new PlainPictures.Shown(picture.getWidth(), picture.getHeight(), picture.getRGB(0, 0,
+                            picture.getWidth(), picture.getHeight(), null, 0, picture.getWidth())));
+                }
+            } finally {
+                reader.dispose();
+            }
+        }
+        return shown;
     }
 
     private static String metadata(ImageReader reader, int index) throws IOException {
@@ -335,11 +355,7 @@ class ImageWaysTest {
                     var param = new ImageReadParam();
                     param.setSourceRegion(new Rectangle(width / (operation.first() + 1), height / (operation.second()
                             + 1), 1 + width / 8, 1 + height / 8));
-                    var part = reader.read(index, param);
-                    // imageio-region judges the edge
-                    yield part.getWidth() + "x" + part.getHeight() + (Math.min(part.getWidth(), part.getHeight())
-                            <= 2 * EDGE ? "" : " " + describe(part.getSubimage(EDGE, EDGE, part.getWidth() - 2 * EDGE,
-                            part.getHeight() - 2 * EDGE)));
+                    yield describe(reader.read(index, param));
                 }
                 case "thumbnail" -> {
                     var count = reader.readerSupportsThumbnails() ? reader.getNumThumbnails(index) : 0;

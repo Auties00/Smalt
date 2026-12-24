@@ -48,6 +48,10 @@ class DemuxExtremesTest {
                     continue;
                 }
                 for (var timing : Timing.all()) {
+                    if (timing.place() != Timing.MIDDLE) {
+                        // the filter that sets the times does not know which packet is the last
+                        continue;
+                    }
                     if (timing.start() < 0 && (format == ContainerFormat.MATROSKA || format == ContainerFormat.OGG)) {
                         // these have no time before zero: ffmpeg writes a file that says something else
                         continue;

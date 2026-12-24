@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.harness.extremes;
 
+import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 
@@ -14,11 +15,15 @@ import java.util.List;
  *
  * @param name what is extreme: the place, {@code start} or {@code frame}, and the value
  * @param start when the first frame is presented
- * @param longest how long the frame in the middle lasts, or 0 for as long as the others
+ * @param longest how long the frame at the place lasts, or 0 for as long as the others
+ * @param place the rank of that frame: the last one is stored in another way than one with a successor
  */
-record Timing(String name, long start, long longest) {
+record Timing(String name, long start, long longest, int place) {
     /** The frames before the long one. */
     static final int MIDDLE = 5;
+
+    /** The frames of a stream. */
+    static final int FRAMES = 10;
 
     /** The ticks of 71 minutes and 35 seconds of microseconds, just above what 32 bits hold. */
     private static final long MINUTES_71 = 71 * 60 * 1_000_000L;
@@ -26,37 +31,39 @@ record Timing(String name, long start, long longest) {
     /** {@return the values around which fields overflow, as starts and as lengths of a frame} */
     static List<Timing> all() {
         var timings = new ArrayList<Timing>();
-        timings.add(new Timing("plain", 0, 0));
-        timings.add(new Timing("frame-1", 0, 1));
+        timings.add(new Timing("plain", 0, 0, MIDDLE));
+        timings.add(new Timing("frame-1", 0, 1, MIDDLE));
         // the signed and the unsigned fields of 32 bits, the 33 bits of a transport stream, the integers of a double
         for (var bits : new int[]{31, 32, 33, 53}) {
             for (var delta = -1; delta <= 1; delta++) {
                 var value = (1L << bits) + delta;
                 var suffix = "2^" + bits + (delta < 0 ? "-1" : delta > 0 ? "+1" : "");
-                timings.add(new Timing("frame-" + suffix, 0, value));
+                timings.add(new Timing("frame-" + suffix, 0, value, MIDDLE));
                 if (delta == 0) {
-                    timings.add(new Timing("start-" + suffix, value, 0));
+                    timings.add(new Timing("start-" + suffix, value, 0, MIDDLE));
                 }
             }
         }
         // a few frames before the clock of a stream begins again, or its fields need more bits
-        timings.add(new Timing("across-2^32", (1L << 32) - 20_000, 0));
-        timings.add(new Timing("across-2^33", (1L << 33) - 20_000, 0));
-        timings.add(new Timing("frame-10-min", 0, 600_000_000));
-        timings.add(new Timing("frame-71-min", 0, MINUTES_71));
-        timings.add(new Timing("start-minus-2^33", -(1L << 33), 0));
-        timings.add(new Timing("start-minus-1", -1, 0));
+        timings.add(new Timing("across-2^32", (1L << 32) - 20_000, 0, MIDDLE));
+        timings.add(new Timing("across-2^33", (1L << 33) - 20_000, 0, MIDDLE));
+        timings.add(new Timing("frame-10-min", 0, 600_000_000, MIDDLE));
+        timings.add(new Timing("last-10-min", 0, 600_000_000, FRAMES - 1));
+        timings.add(new Timing("last-2^33", 0, 1L << 33, FRAMES - 1));
+        timings.add(new Timing("frame-71-min", 0, MINUTES_71, MIDDLE));
+        timings.add(new Timing("start-minus-2^33", -(1L << 33), 0, MIDDLE));
+        timings.add(new Timing("start-minus-1", -1, 0, MIDDLE));
         return List.copyOf(timings);
     }
 
     /** Returns when the frame of a rank in presentation order is presented, the others lasting a number of ticks. */
     long at(int rank, long ticks) {
-        return start + rank * ticks + (longest > 0 && rank > MIDDLE ? longest - ticks : 0);
+        return start + rank * ticks + (longest > 0 && rank > place ? longest - ticks : 0);
     }
 
     /** Returns how long the frame of a rank lasts. */
     long lasts(int rank, long ticks) {
-        return longest > 0 && rank == MIDDLE ? longest : ticks;
+        return longest > 0 && rank == place ? longest : ticks;
     }
 
     /**
@@ -80,6 +87,26 @@ record Timing(String name, long start, long longest) {
             timed.add(packets.get(index).withTiming(at(rank, ticks), dts, gaps ? ticks : lasts(rank, ticks)));
         }
         return timed;
+    }
+
+    /**
+     * Returns whether the fields of a container hold these times.
+     *
+     * @param format the container
+     * @param base the time base
+     * @param ticks how long a usual frame lasts
+     * @param reordered whether frames are decoded in another order than they are shown in
+     */
+    boolean storable(ContainerFormat format, Rational base, long ticks, boolean reordered) {
+        return switch (format) {
+            // 32 bits for the distance of two samples, 31 for that of decoding and presenting one, which is some frames
+            // at most, and 64 for a start (ISO/IEC 14496-12, 8.6.1 and 8.6.6)
+            case MP4 -> start >= 0 && longest < (reordered ? (1L << 31) - FRAMES * ticks : 1L << 32);
+            // half of the 33 bits of the clock tell before from after (ISO/IEC 13818-1 section 2.4.3.7)
+            case MPEG_TS -> base.rescale(longest, new Rational(1, 90_000)) < 1L << 32;
+            // 64 bits of milliseconds
+            default -> true;
+        };
     }
 
     /** Returns the index of the first packet that carries a value the plain stream does not have. */

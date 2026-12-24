@@ -124,7 +124,7 @@ class SoundWaysTest {
                 plain = describe(opener);
                 var sound = new PlainSound[1];
                 plain.putAll(play(opener, Long.MAX_VALUE, sound));
-                sound[0].judge(run, path);
+                sound[0].judge(run, path, sample.format());
             } catch (UnsupportedAudioFileException | IOException refused) {
                 // ffmpeg made and plays every one of these files
                 run.expect("file.opens", false, "the file itself is refused: " + refused);
@@ -193,7 +193,7 @@ class SoundWaysTest {
                 }
                 checksum.update(block);
                 if (sound != null) {
-                    gather(format, block, bytes / format.getFrameSize(), played);
+                    gather(format, block, played);
                 }
                 bytes += block.length;
             }
@@ -205,13 +205,13 @@ class SoundWaysTest {
         return parts;
     }
 
-    /** Hands the samples of a block of PCM on, whose first frame has a place in the file. */
-    private static void gather(AudioFormat format, byte[] block, long first, PlainSound played) {
+    /** Hands the samples of a block of PCM on. */
+    private static void gather(AudioFormat format, byte[] block, PlainSound played) {
         var width = format.getFrameSize() / format.getChannels();
         var buffer = ByteBuffer.wrap(block).order(format.isBigEndian() ? ByteOrder.BIG_ENDIAN
                 : ByteOrder.LITTLE_ENDIAN);
         for (var index = 0; index < block.length / width; index++) {
-            played.add(first + index / format.getChannels(), index % format.getChannels(), switch (width) {
+            played.add(switch (width) {
                 case 2 -> buffer.getShort(index * width) / 32_768f;
                 case 4 -> buffer.getInt(index * width) / 0x1p31f;
                 default -> throw new IllegalStateException("samples of " + width + " bytes");

@@ -21,6 +21,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.transcode.OutputContainer;
+import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -269,10 +270,13 @@ class LengthExtremesTest {
         // the header ffmpeg writes to a pipe is 44 bytes, and 78 with the LIST chunk that names the encoder
         var header = new String(pcm, StandardCharsets.ISO_8859_1).indexOf("data") + 8;
         var played = (pcm.length - header) / (2L * layout.channels());
-        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in
+        // ffmpeg plays the padding of the last packet but for Opus outside MP4, and an MP4 file says where to cut in
         // milliseconds. Of an Ogg file of Vorbis it leaves out the first 128 samples, also of one that libvorbis made
-        var missing = input.container() == OutputContainer.OGG && input.codec() == Codec.VORBIS ? 128 : rate / 1000;
-        run.expect("ffmpeg.length", lossless ? played == input.frames() : played >= input.frames() - missing
+        var ogg = input.container() == OutputContainer.OGG;
+        var mp4 = input.container().format() == ContainerFormat.MP4;
+        var trims = lossless || input.codec() == Codec.OPUS && !mp4 && !padded;
+        var missing = ogg && input.codec() == Codec.VORBIS ? 128 : mp4 ? rate / 1000 : 0;
+        run.expect("ffmpeg.length", trims ? played == input.frames() : played >= input.frames() - missing
                 && played <= input.frames() + packet, played + " samples, written " + input.frames());
         Files.delete(file);
     }

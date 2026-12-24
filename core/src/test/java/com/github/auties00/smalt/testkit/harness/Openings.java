@@ -55,10 +55,10 @@ public final class Openings {
         }
         for (var row : List.of(List.of("wav/pcm", "wav", "pcm_s16le"), List.of("flac/flac", "flac", "flac"),
                 List.of("mp4/aac", "m4a", "aac"), List.of("ogg/opus", "ogg", "libopus"))) {
-            // the other rows have the same sound in every channel
+            // the other rows have the same sound in every channel; the noise makes every moment different
             rows.add(new Samples.Sample(row.get(0), "channels-differ", seconds -> Recipe.ffmpeg(row.get(1), "-f",
-                    "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*500*t)|0.2*sin(2*PI*700*t):s=48000:d=" + seconds, "-c:a",
-                    row.get(2))));
+                    "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*500*t)+0.1*random(1)|0.2*sin(2*PI*700*t)+0.1*random(2)"
+                    + ":s=48000:d="                    + seconds, "-c:a", row.get(2))));
         }
         rows.add(new Samples.Sample("mp3/mp3", "large-tag", seconds -> edited("ID3v2 tag of 65 MiB", "mp3",
                 sample("mp3/mp3", "defaults").seconds(seconds), Openings::withLargeTag)));

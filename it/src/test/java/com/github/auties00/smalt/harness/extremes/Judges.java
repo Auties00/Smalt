@@ -32,6 +32,12 @@ final class Judges {
     /** The same for a sound, whose priming every format places in its own way: up to 5 packets of 1024 at 48 kHz. */
     private static final BigDecimal PRIMING = BigDecimal.valueOf(107_000_000);
 
+    /**
+     * The jump that is a splice for TsDemuxer, and the most it leaves of one: 40 ms and a packet of sound or picture.
+     */
+    private static final BigDecimal SPLICE = BigDecimal.valueOf(10_000_000_000L);
+    private static final BigDecimal CLOSED = BigDecimal.valueOf(120_000_000);
+
     /** What the digits of {@link Timing#nanos} leave out. */
     private static final BigDecimal ROUNDED = new BigDecimal("0.002");
 
@@ -84,6 +90,9 @@ final class Judges {
         }
         var tick = Timing.nanos(1, base);
         var smalt = order(Reader.smalt(file, kind), sort);
+        if (container == ContainerFormat.MPEG_TS) {
+            splice(run, written, smalt.times(), tick);
+        }
         for (var wrong : wrong(container, kind, written, smalt, tick)) {
             run.expect("smalt." + wrong.rule(), false, wrong.message());
         }
@@ -132,6 +141,9 @@ final class Judges {
                     + refused);
             return;
         }
+        if (container == ContainerFormat.MPEG_TS) {
+            splice(run, theirs, smalt.times(), ffprobe.tick());
+        }
         var disputes = new ArrayList<>(wrong(container, kind, theirs, smalt, ffprobe.tick()));
         run.expect("smalt.count", smalt.times().size() == ffprobe.times().size(), smalt.times().size()
                 + " packets, not " + ffprobe.times().size());
@@ -157,6 +169,48 @@ final class Judges {
         }
         return new Reader.Times(read.tick(), read.times().stream().sorted(Comparator.comparing(Reader.Time::at))
                 .toList());
+    }
+
+    /**
+     * States what is left of the times around a jump that TsDemuxer takes for a splice, as it documents: the packets
+     * after it follow 40 ms after the latest time before it, and keep their distances.
+     */
+    private static void splice(CaseRun run, List<Reader.Time> written, List<Reader.Time> read, BigDecimal tick) {
+        var ordered = written.stream().map(Reader.Time::at).sorted().toList();
+        BigDecimal jump = null;
+        for (var index = 1; index < ordered.size(); index++) {
+            if (ordered.get(index).subtract(ordered.get(index - 1)).compareTo(SPLICE) > 0) {
+                jump = ordered.get(index);
+            }
+        }
+        if (jump == null || read.size() != written.size()) {
+            return;
+        }
+        BigDecimal before = null;
+        BigDecimal after = null;
+        for (var index = 0; index < read.size(); index++) {
+            var at = read.get(index).at();
+            if (written.get(index).at().compareTo(jump) < 0) {
+                before = before == null ? at : before.max(at);
+            } else {
+                after = after == null ? at : after.min(at);
+            }
+        }
+        // a sound counts from the end of its last packet, which is not longer than 40 ms either
+        var gap = after.subtract(before);
+        run.expect("smalt.splice", gap.signum() > 0 && gap.compareTo(CLOSED) <= 0 || gap.compareTo(SPLICE) > 0,
+                "the first packet after the jump comes " + gap + " ns after the last one before it");
+        for (var index = 0; index < read.size(); index++) {
+            if (written.get(index).at().compareTo(jump) >= 0) {
+                var distance = read.get(index).at().subtract(after);
+                var expected = written.get(index).at().subtract(jump);
+                if (distance.subtract(expected).abs().compareTo(tick.multiply(BigDecimal.valueOf(3))) > 0) {
+                    run.expect("smalt.after-splice", false, "packet " + index + " is " + distance + " ns after the"
+                            + " first one behind the jump, written " + expected);
+                    return;
+                }
+            }
+        }
     }
 
     /** A rule that does not hold, and why. */

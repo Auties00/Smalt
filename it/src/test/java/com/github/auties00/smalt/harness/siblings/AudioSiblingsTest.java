@@ -193,7 +193,7 @@ class AudioSiblingsTest {
 
     private static void decoder(Family family, CaseRun run) throws Exception {
         var members = new Members<>(run, family.formats());
-        members.require("whole", List.of("nothing wrong"), format -> decode(format, packets -> {
+        members.require("repeatable", List.of("nothing wrong"), format -> decode(format, packets -> {
         }));
         var damages = new LinkedHashMap<String, UnaryOperator<byte[]>>();
         damages.put("empty-packet", data -> new byte[0]);

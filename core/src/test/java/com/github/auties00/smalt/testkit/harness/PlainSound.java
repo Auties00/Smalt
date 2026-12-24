@@ -7,35 +7,35 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
+import java.util.Arrays;
 
-/**
- * What was played of a file, in enough detail to tell whether ffmpeg plays the same track from the same place: its
- * length, and every channel for a moment near the start, in the middle and near the end.
- */
+/** What was played of a file, to be held to what ffmpeg plays of it: every channel, from the start to the end. */
 public final class PlainSound {
-    /** Where the moments begin, in milliseconds; the files last a minute. */
-    private static final int[] AT = {500, 20_000, 55_000};
-
-    /** The length of a moment, in samples: several frames of any codec. */
-    private static final int LENGTH = 8192;
-
-    /** The priming an application may see or not see: two frames of the longest codec, HE-AAC. */
+    /** The priming an application may see or not see, in samples: two frames of the longest codec, HE-AAC. */
     private static final int SHIFT = 4096;
 
-    /**
-     * How well a moment agrees with ffmpeg's, in decibels. Another track, channel or place gives a few decibels at
-     * most, and a wrong gain of a tenth 20. Two decoders of one standard differ by rounding alone, but for the dither
-     * that an AC-3 decoder draws for the coefficients that were not coded (ATSC A/52 section 7.3.4).
-     */
-    private static final double AGREES = 25;
+    /** The stretch the shift is found by, in samples: several frames of any codec. */
+    private static final int STRETCH = 8192;
 
-    /** Containers and decoders trim the ends in their own ways, by a few frames of the longest codec. */
+    /** Containers and decoders trim the ends in their own ways, by a few frames of the longest codec, in seconds. */
     private static final double TRIMMED = 0.2;
+
+    /**
+     * The noise two decoders of one standard may differ by, as a share of the energy of a second: 50 dB below it. Each
+     * rounds alone, to 24 bits, or to the 16 bits Java Sound converts to; a gain wrong by one in a hundred is at 40 dB.
+     */
+    private static final double ROUNDING = 1e-5;
+
+    /**
+     * The same for AC-3 and E-AC-3, 25 dB: each decoder draws its own dither for the coefficients that were not coded
+     * (ATSC A/52 section 7.3.4).
+     */
+    private static final double DITHER = 3.2e-3;
 
     private final int rate;
     private final int channels;
-    private final float[][][] moments;
-    private long frames;
+    private float[] samples;
+    private int length;
 
     /**
      * Starts with nothing played.
@@ -46,24 +46,19 @@ public final class PlainSound {
     public PlainSound(int rate, int channels) {
         this.rate = rate;
         this.channels = channels;
-        this.moments = new float[AT.length][channels][LENGTH];
+        this.samples = new float[60 * rate * channels];
     }
 
     /**
-     * Takes one sample that was played.
+     * Takes the next sample that was played, the channels of a frame one after the other.
      *
-     * @param frame its place, counted from the start
-     * @param channel its channel
      * @param sample its value, from -1 to 1
      */
-    public void add(long frame, int channel, float sample) {
-        frames = Math.max(frames, frame + 1);
-        for (var moment = 0; moment < AT.length; moment++) {
-            var index = frame - (long) AT[moment] * rate / 1000;
-            if (index >= 0 && index < LENGTH) {
-                moments[moment][channel][(int) index] = sample;
-            }
+    public void add(float sample) {
+        if (length == samples.length) {
+            samples = Arrays.copyOf(samples, samples.length * 2);
         }
+        samples[length++] = sample;
     }
 
     /**
@@ -74,14 +69,12 @@ public final class PlainSound {
      */
     public static PlainSound of(AudioReader reader) throws Exception {
         var sound = new PlainSound(reader.sampleRate(), reader.layout().channels());
-        var frames = 0L;
         for (var block = reader.read(); block != null; block = reader.read()) {
-            for (var channel = 0; channel < block.channels(); channel++) {
-                for (var frame = 0; frame < block.frames(); frame++) {
-                    sound.add(frames + frame, channel, block.plane(channel)[frame]);
+            for (var frame = 0; frame < block.frames(); frame++) {
+                for (var channel = 0; channel < block.channels(); channel++) {
+                    sound.add(block.plane(channel)[frame]);
                 }
             }
-            frames += block.frames();
         }
         return sound;
     }
@@ -91,8 +84,9 @@ public final class PlainSound {
      *
      * @param run the run
      * @param file the file
+     * @param codec the codec, as the rows of {@link Samples} name it
      */
-    public void judge(CaseRun run, Path file) throws IOException {
+    public void judge(CaseRun run, Path file, String codec) throws IOException {
         var wav = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", file.toString(), "-vn", "-sn",
                 "-c:a", "pcm_f32le", "-f", "wav", "-")).order(ByteOrder.LITTLE_ENDIAN);
         var position = 12;
@@ -106,56 +100,59 @@ public final class PlainSound {
             position += 8 + wav.getInt(position + 4);
         }
         var start = position + 8;
-        var theirFrames = (wav.capacity() - start) / (4L * theirChannels);
-        var same = rate == theirRate && channels == theirChannels;
-        run.expect("plain.track", same, "Smalt plays " + channels + " channels at " + rate + " Hz, ffmpeg "
-                + theirChannels + " at " + theirRate);
-        run.expect("plain.length", Math.abs((double) frames / rate - (double) theirFrames / theirRate) < TRIMMED,
-                "Smalt plays " + frames + " samples, ffmpeg " + theirFrames);
-        run.expect("plain.input", frames > (long) AT[1] * rate / 1000 + LENGTH, "too short to compare");
-        for (var moment = 0; same && moment < AT.length; moment++) {
-            if ((long) AT[moment] * rate / 1000 + LENGTH > Math.max(frames, theirFrames)) {
-                // the rule of the length holds both to the same end
-                continue;
-            }
-            var theirs = new float[channels][LENGTH + 2 * SHIFT];
-            for (var channel = 0; channel < channels; channel++) {
-                for (var index = 0; index < theirs[channel].length; index++) {
-                    var frame = (long) AT[moment] * rate / 1000 - SHIFT + index;
-                    theirs[channel][index] = frame >= 0 && frame < theirFrames
-                            ? wav.getFloat((int) (start + (frame * channels + channel) * 4)) : 0;
-                }
-            }
-            compare(run, moment, theirs);
+        var frames = length / channels;
+        var theirFrames = (wav.capacity() - start) / (4 * theirChannels);
+        run.expect("plain.track", rate == theirRate && channels == theirChannels, "Smalt plays " + channels
+                + " channels at " + rate + " Hz, ffmpeg " + theirChannels + " at " + theirRate);
+        if (rate != theirRate || channels != theirChannels) {
+            return;
         }
+        run.expect("plain.length", Math.abs(frames - theirFrames) < TRIMMED * rate, "Smalt plays " + frames
+                + " samples, ffmpeg " + theirFrames);
+        var theirs = new float[theirFrames * channels];
+        wav.position(start).slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(theirs);
+        var shift = shift(theirs);
+        run.measure("plain.shift", shift);
+        // one shift for all of it: a sample left out or put in anywhere makes everything after it differ
+        var limit = codec.endsWith("ac3") ? DITHER : ROUNDING;
+        var most = 0.0;
+        var ends = (int) (Math.min(frames, theirFrames - shift) - TRIMMED * rate);
+        for (var second = 0; second * rate < ends; second++) {
+            var signal = 1e-9;
+            var noise = 0.0;
+            for (var index = Math.max(second * rate, -shift) * channels; index < Math.min((second + 1) * rate, ends)
+                    * channels; index++) {
+                var difference = samples[index] - theirs[index + shift * channels];
+                signal += samples[index] * samples[index];
+                noise += difference * difference;
+            }
+            most = Math.max(most, noise / signal);
+            if (noise > limit * signal) {
+                run.expect("plain.samples", false, "second " + second + " differs from ffmpeg's by "
+                        + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift + " samples");
+                break;
+            }
+        }
+        run.measure("plain.decibels", most == 0 ? 999 : -10 * Math.log10(most));
     }
 
-    private void compare(CaseRun run, int moment, float[][] theirs) {
-        var signal = 0.0;
-        for (var channel : moments[moment]) {
-            for (var sample : channel) {
-                signal += sample * sample;
-            }
-        }
+    /** Returns how many samples later ffmpeg plays what Smalt plays, by the best match near the start. */
+    private int shift(float[] theirs) {
         var least = Double.POSITIVE_INFINITY;
         var shift = 0;
-        for (var offset = 0; offset <= 2 * SHIFT; offset++) {
-            var noise = 1e-12;
-            for (var channel = 0; channel < channels && noise < least; channel++) {
-                for (var index = 0; index < LENGTH; index++) {
-                    var difference = moments[moment][channel][index] - theirs[channel][offset + index];
-                    noise += difference * difference;
-                }
+        // no shift first, so that it wins where the sound repeats
+        for (var step = 0; step <= 2 * SHIFT; step++) {
+            var offset = step % 2 == 0 ? step / 2 : -(step + 1) / 2;
+            var noise = 0.0;
+            for (var index = SHIFT * channels; index < (SHIFT + STRETCH) * channels && noise < least; index++) {
+                var difference = samples[index] - theirs[index + offset * channels];
+                noise += difference * difference;
             }
             if (noise < least) {
                 least = noise;
-                shift = offset - SHIFT;
+                shift = offset;
             }
         }
-        var ratio = 10 * Math.log10(signal / least);
-        run.measure("plain.decibels." + AT[moment], ratio);
-        run.measure("plain.shift." + AT[moment], shift);
-        run.expect("plain.samples", ratio >= AGREES, "after " + AT[moment] + " ms Smalt agrees with ffmpeg by " + ratio
-                + " dB at best, shifted by " + shift + " samples");
+        return shift;
     }
 }

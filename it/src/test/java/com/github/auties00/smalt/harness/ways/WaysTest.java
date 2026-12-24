@@ -12,6 +12,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.Openings;
+import com.github.auties00.smalt.testkit.harness.PlainPictures;
 import com.github.auties00.smalt.testkit.harness.PlainSound;
 import com.github.auties00.smalt.testkit.harness.Samples;
 import com.github.auties00.smalt.testkit.harness.Stills;
@@ -26,6 +27,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +66,7 @@ class WaysTest {
         return Check.of(WaysTest.class).cases("audio", audio(), (sample, run) -> {
             var file = Corpus.file(sample.seconds(Samples.SHORT));
             try (var reader = AudioReader.open(MediaSource.of(file))) {
-                PlainSound.of(reader).judge(run, file);
+                PlainSound.of(reader).judge(run, file, sample.format());
             } catch (MediaException refused) {
                 // stated below
                 run.measure("refused", refused.toString());
@@ -77,7 +79,7 @@ class WaysTest {
     @DisplayName("video shows the same pictures however it is opened")
     Stream<DynamicTest> pictures() throws Exception {
         return Check.of(WaysTest.class).cases("video", video(), (sample, run) -> {
-            PlainPictures.judge(run, Corpus.file(sample.seconds(Samples.SHORT)), FRAMES);
+            PlainVideo.judge(run, Corpus.file(sample.seconds(Samples.SHORT)));
             agree(run, sample, source -> Contents.video(source, FRAMES));
         });
     }
@@ -113,6 +115,8 @@ class WaysTest {
                     run.expect("file." + part.getKey(), !needed || !part.getValue().toString().startsWith("refused"),
                             "the file itself: " + part.getValue());
                 }
+                var file = Corpus.file(image.width(Stills.SMALL));
+                PlainPictures.judge(run, file, image, Contents.shown(file));
                 for (var way : others()) {
                     compare(run, way, false, plain, () -> Contents.picture(() -> ways.open(way)));
                 }
@@ -213,10 +217,11 @@ class WaysTest {
             var tail = endless.tail().apply(ways.data());
             var uri = ways.endless(tail, TAIL);
             // ffmpeg plays the same address, so the stream is a fair one
-            var seconds = Long.toString(limit / rate);
-            var played = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", uri.toString(), "-t", seconds, "-f",
-                    "framecrc", "-").length;
-            run.expect("ffmpeg", played > 0, "ffmpeg plays nothing");
+            var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", uri.toString(), "-t",
+                    Long.toString(limit / rate), "-c:a", "pcm_s16le", "-f", "framecrc", "-"), StandardCharsets.UTF_8)
+                    .lines().filter(line -> !line.startsWith("#")).map(line -> line.split(",")).toList();
+            var played = lines.stream().mapToLong(fields -> Long.parseLong(fields[3].strip())).sum();
+            run.expect("ffmpeg", played >= limit - rate, "ffmpeg plays " + played + " samples of the stream");
             var before = ways.exhausted();
             play(run, "http", plain, limit, () -> MediaSource.of(uri));
             run.expect("http.leaves", ways.exhausted() == before, "the client read " + (TAIL >> 20)

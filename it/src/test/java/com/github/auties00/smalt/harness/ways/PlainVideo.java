@@ -12,36 +12,32 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 
-/** The first pictures of a file as ffmpeg decodes and times them. */
-final class PlainPictures {
+/** The pictures of a video as ffmpeg decodes and times them. */
+final class PlainVideo {
     /** The unit of the times in Matroska, and of what ffmpeg makes of a frame rate that is no whole number of them. */
     private static final double MATROSKA = 1000;
 
     private record Shown(double micros, String hash) {
     }
 
-    private PlainPictures() {
+    private PlainVideo() {
         throw new AssertionError();
     }
 
     /** States that Smalt shows the pictures ffmpeg shows, at the same distances. */
-    static void judge(CaseRun run, Path file, int count) throws Exception {
+    static void judge(CaseRun run, Path file) throws Exception {
         var ours = new ArrayList<Shown>();
         String format;
         try (var reader = VideoReader.open(MediaSource.of(file))) {
             var base = reader.track().timeBase();
             format = reader.format().name();
-            while (ours.size() < count) {
-                var frame = reader.read();
-                if (frame == null) {
-                    break;
-                }
+            for (var frame = reader.read(); frame != null; frame = reader.read()) {
                 ours.add(new Shown(1e6 * frame.pts() * base.numerator() / base.denominator(), hash((YuvPicture)
                         frame.picture())));
             }
         }
         var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", file.toString(), "-map", "0:v:0",
-                "-frames:v", Integer.toString(count), "-fps_mode", "passthrough", "-enc_time_base", "demux", "-pix_fmt",
+                "-fps_mode", "passthrough", "-enc_time_base", "demux", "-pix_fmt",
                 "yuv420p", "-f", "framemd5", "-"), StandardCharsets.UTF_8).lines().toList();
         var unit = lines.stream().filter(line -> line.startsWith("#tb 0:")).findFirst().orElseThrow().substring(6)
                 .strip().split("/");

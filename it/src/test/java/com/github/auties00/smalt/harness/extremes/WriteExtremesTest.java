@@ -38,9 +38,6 @@ import java.util.stream.Stream;
 class WriteExtremesTest {
     private static final int SIZE = 64;
 
-    /** Two groups of the shortest pyramid and one frame on its own. */
-    private static final int FRAMES = 10;
-
     private static final Rational MICROS = new Rational(1, 1_000_000);
 
     private record Encoded(Codec codec, boolean realtime, Timing timing) {
@@ -99,15 +96,16 @@ class WriteExtremesTest {
         try (var encoder = VideoEncoders.create(input.codec(), options)) {
             var base = encoder.timeBase();
             var ticks = Math.max(1, new Rational(1, 25).rescale(1, base));
-            for (var rank = 0; rank < FRAMES; rank++) {
+            for (var rank = 0; rank < Timing.FRAMES; rank++) {
                 var at = input.timing().at(rank, ticks);
                 var lasts = input.timing().lasts(rank, ticks);
                 try {
                     Codecs.encode(encoder, new VideoFrame(Streams.picture(SIZE, SIZE, rank, 7), at, lasts, false),
                             packets::add);
                 } catch (IllegalArgumentException | MediaException refused) {
-                    var extreme = at < 0 || at > FRAMES * 2L * ticks || lasts != ticks;
-                    run.expect("refused.call", extreme, "picture " + rank + " of a usual time is refused: " + refused);
+                    // an encoder hands the times on, in 64 bits
+                    run.expect("refused.value", false, "picture " + rank + " at " + at + " for " + lasts
+                            + " is refused: " + refused);
                     break;
                 }
                 accepted.add(new long[]{at, lasts});
@@ -146,18 +144,21 @@ class WriteExtremesTest {
         var options = VideoWriterOptions.builder().codec(input.codec()).size(SIZE, SIZE).frameRate(new Rational(25, 1))
                 .threads(1).timeBase(MICROS).build();
         var ticks = 40_000L;
+        var reordered = input.codec() == Codec.H264 || input.codec() == Codec.HEVC;
         var accepted = new ArrayList<Packet>();
         var refusal = false;
         try (var sink = new BoundedSink(file); var writer = VideoWriter.open(sink, input.container(), options)) {
-            for (var rank = 0; rank < FRAMES; rank++) {
+            for (var rank = 0; rank < Timing.FRAMES; rank++) {
                 var at = input.timing().at(rank, ticks);
                 var lasts = input.timing().lasts(rank, ticks);
                 try {
                     writer.write(Streams.picture(SIZE, SIZE, rank, 7), at, lasts);
                 } catch (IllegalArgumentException | MediaException refused) {
-                    var extreme = at < 0 || at > FRAMES * 2L * ticks || lasts != ticks;
+                    var extreme = at < 0 || at > Timing.FRAMES * 2L * ticks || lasts != ticks;
                     run.measure("refused", rank + ": " + refused);
                     run.expect("refused.call", extreme, "picture " + rank + " of a usual time is refused: " + refused);
+                    run.expect("refused.value", !input.timing().storable(input.container().format(), MICROS, ticks,
+                            reordered), "the container stores every one of these times: " + refused);
                     refusal = true;
                     break;
                 }
@@ -181,7 +182,7 @@ class WriteExtremesTest {
             return;
         }
         Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS,
-                input.codec() != Codec.H264 && input.codec() != Codec.HEVC), MICROS);
+                !reordered), MICROS);
         Files.delete(file);
     }
 }

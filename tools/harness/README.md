@@ -43,9 +43,10 @@ modules:
 
 | Cases | What is judged | By |
 |---|---|---|
-| `audio:`, `video:`, `packets:`, `probe:`, `image:` | memory, channels, short reads, one-way streams and HTTP servers with ranges, short parts, a redirect, no ranges and no length (`Ways`) | the path; for sound ffmpeg judges the path itself |
+| `audio:`, `video:`, `packets:`, `probe:`, `image:` | memory, channels, short reads, one-way streams and HTTP servers with ranges, short parts, a redirect, no ranges and no length (`Ways`) | the path; ffmpeg judges the path itself: every sample, every picture of a video, the pictures of an image |
 | `endless:` | a stream that goes on after the file plays as the file | the file, ffmpeg on the same address |
-| `sound:`, `sound-endless:`, `imageio:` | the same through `AudioSystem` and `ImageIO`, from files, URLs and streams | the `File`, ffmpeg |
+| `sound:`, `sound-endless:`, `imageio:` | the same through `AudioSystem` and `ImageIO`, from files, URLs and streams | the `File`, which ffmpeg judges |
+| `imageio-region:` | a region is that part of the picture | the whole picture |
 | `audio-sequence:`, `video-sequence:`, `packet-sequence:`, `image-sequence:`, `sound-sequence:`, `imageio-sequence:` | random programs of reads, seeks, skips, marks, regions, thumbnails and metadata on one source and one reader | a fresh reader that did only the last seek |
 
 The programs come from fixed seeds (`Programs`); `-Dsmalt.harness.seed=<n>` or `SMALT_HARNESS_SEED` tries others. A
@@ -63,7 +64,8 @@ finishes a file.
 | `encode:` | every video encoder gives a packet the times of its picture | the times given |
 | `animate:` | every animation writer | ffprobe, webpmux |
 | `demux:` | files ffmpeg wrote with such times | ffprobe, MP4Box |
-| `length:`, `nothing:` | sounds of extreme lengths; writers finished before anything was written | ffmpeg |
+| `length:` | sounds of extreme lengths | the samples written, ffmpeg |
+| `nothing:` | writers finished before anything was written: a file that opens, or a refusal | |
 
 ## Siblings
 
