@@ -193,7 +193,7 @@ public final class SimWindows {
 
     /** Returns the sample at a frame: each channel of each endpoint has a sound of its own. */
     private static float sample(Endpoint endpoint, long frame, int channel) {
-        var hash = (frame * 0x9E3779B97F4A7C15L + (channel + 2L * ENDPOINTS.indexOf(endpoint)) * 0xD1B54A32D192ED03L) >>> 40;
+        var hash = VirtualTime.hash(frame, channel + 2 * ENDPOINTS.indexOf(endpoint));
         return (float) (0.8 * ((hash & 0xFFFF) / 32768.0 - 1));
     }
 

@@ -62,7 +62,12 @@ class ContinuityLiveTest {
                 throws CaptureException, InterruptedException;
     }
 
-    private record Path(Opening opening, int rate, int channels) {
+    /**
+     * A path of recorded sound.
+     *
+     * @param seed the seed of its sounds, less the number of the run: a device may still hold the end of the last case's
+     */
+    private record Path(int seed, Opening opening, int rate, int channels) {
     }
 
     private static AudioStreamOptions.Builder options() {
@@ -71,17 +76,17 @@ class ContinuityLiveTest {
 
     private static List<Case<Path>> paths() {
         return List.of(
-                new Case<>("input", "shared", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
+                new Case<>("input", "shared", new Path(100, (cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
                         LiveAudio.RATE, 2)),
-                new Case<>("input", "voice-format", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(),
+                new Case<>("input", "voice-format", new Path(110, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         AudioStreamOptions.builder().sampleRate(16_000).channels(1).build()), 16_000, 1)),
-                new Case<>("input", "exclusive", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(),
+                new Case<>("input", "exclusive", new Path(120, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2)),
-                new Case<>("loopback", "device", new Path((cable, _, _) -> AudioDevices.openLoopback(cable.output(),
+                new Case<>("loopback", "device", new Path(130, (cable, _, _) -> AudioDevices.openLoopback(cable.output(),
                         options().build()), LiveAudio.RATE, 2)),
-                new Case<>("process-loopback", "include", new Path((_, player, _) -> AudioDevices.openProcessLoopback(player,
+                new Case<>("process-loopback", "include", new Path(140, (_, player, _) -> AudioDevices.openProcessLoopback(player,
                         ProcessLoopbackMode.INCLUDE_TREE, options().build()), LiveAudio.RATE, 2)),
-                new Case<>("process-loopback", "exclude", new Path((_, _, other) -> AudioDevices.openProcessLoopback(
+                new Case<>("process-loopback", "exclude", new Path(150, (_, _, other) -> AudioDevices.openProcessLoopback(
                         other, ProcessLoopbackMode.EXCLUDE_TREE, options().build()), LiveAudio.RATE, 2)));
     }
 
@@ -120,7 +125,7 @@ class ContinuityLiveTest {
     }
 
     private static Runnable record(LiveAudio cable, Path path, CaseRun run, int attempt) throws Exception {
-        var seed = 100 + attempt;
+        var seed = path.seed + attempt;
         var sound = LiveAudio.sound(seed, SECONDS + 5);
         try (var player = cable.player(sound); var second = cable.recorder(); var starvation = new Starvation();
              var recording = new Recording(path.opening.open(cable, player.handle(), second.handle()))) {
@@ -272,7 +277,7 @@ class ContinuityLiveTest {
 
     /** Plays with Smalt and records with two recorders: a break only one of them has is that recorder's. */
     private static Runnable play(LiveAudio cable, AudioStreamOptions options, CaseRun run, int attempt) throws Exception {
-        var sound = LiveAudio.sound(300 + attempt, SECONDS);
+        var sound = LiveAudio.sound((options.shareMode() == AudioShareMode.SHARED ? 300 : 310) + attempt, SECONDS);
         var samples = new float[2 * sound[0].length];
         for (var frame = 0; frame < sound[0].length; frame++) {
             samples[2 * frame] = sound[0][frame];

@@ -82,6 +82,20 @@ public final class VirtualTime {
         throw new AssertionError();
     }
 
+    /**
+     * Returns random bits for a frame of a sound, always the same ones, so that no stretch of a sound is like another;
+     * SplitMix64's mixing, since a plain product repeats itself nearly at some distances.
+     *
+     * @param frame the frame
+     * @param sound the number of the sound
+     */
+    static long hash(long frame, int sound) {
+        var mixed = frame * 0x9E3779B97F4A7C15L + sound * 0xD1B54A32D192ED03L;
+        mixed = (mixed ^ mixed >>> 30) * 0xBF58476D1CE4E5B9L;
+        mixed = (mixed ^ mixed >>> 27) * 0x94D049BB133111EBL;
+        return mixed ^ mixed >>> 31;
+    }
+
     /** {@return the time since the world began, in nanoseconds} */
     public static long elapsed() {
         synchronized (LOCK) {

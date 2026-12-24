@@ -55,8 +55,7 @@ public final class SimMac {
 
         /** Returns the sample at a frame: never zero while the gate is open. */
         public float sample(long frame) {
-            // the bits of the frame number make every stretch of the sound unlike any other
-            var hash = (frame * 0x9E3779B97F4A7C15L + object) >>> 40;
+            var hash = VirtualTime.hash(frame, object);
             return gate.test(frame) ? (float) (amplitude * (0.25 + 0.75 * (hash & 0xFFFF) / 65535.0)) : 0f;
         }
     }
@@ -82,7 +81,7 @@ public final class SimMac {
 
         /** Returns the sample of the input's sound at a frame. */
         public float input(long frame) {
-            return voice.test(frame) ? (float) (0.1 + 0.3 * ((frame * 0x9E3779B97F4A7C15L >>> 40 & 0xFFFF) / 65535.0)) : 0f;
+            return voice.test(frame) ? (float) (0.1 + 0.3 * ((VirtualTime.hash(frame, object) & 0xFFFF) / 65535.0)) : 0f;
         }
     }
 
