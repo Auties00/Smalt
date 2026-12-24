@@ -27,6 +27,9 @@ final class Clips {
     static final int HEIGHT = 240;
     static final int RATE = 30;
 
+    /** What a plane without an error counts, in dB of PSNR: about one sample in 15 off by one level. */
+    static final double LOSSLESS = 60;
+
     static final int PICTURE_WIDTH = 768;
     static final int PICTURE_HEIGHT = 512;
 
@@ -197,6 +200,11 @@ final class Clips {
     private static Recipe still(String source, String filters) {
         return Recipe.tool(Oracle.Tool.FFMPEG, "png", List.of(), "-v", "error", "-y", "-f", "lavfi", "-i", source,
                 "-vf", filters + "format=rgb24", "-frames:v", "1", "-fflags", "+bitexact", "{out}");
+    }
+
+    /** Returns the PSNR of a plane from what ffmpeg prints, at most {@link #LOSSLESS}. */
+    static double plane(String value) {
+        return value.equals("inf") ? LOSSLESS : Math.min(LOSSLESS, Double.parseDouble(value));
     }
 
     /**

@@ -13,6 +13,9 @@ RESULTS = ROOT / "target" / "harness" / "results.jsonl"
 
 RECORDED = ROOT / "tools" / "harness" / "quality.tsv"
 
+# What the comparison of a curve with its recorded, rounded points may differ by
+ROUNDING = 0.02
+
 # The measures the table shows: larger is worse, zero is as good as the reference
 COLUMNS = {
     "video": ["gap.psnr", "gap.ssim"],
@@ -66,8 +69,10 @@ def record(rows, accept):
     header = [line for line in RECORDED.read_text(encoding="utf-8").splitlines() if line.startswith("#")]
     recorded = dict(line.split("\t", 1) for line in RECORDED.read_text(encoding="utf-8").splitlines()
                     if line and not line.startswith("#"))
-    lost = [row["input"] for row in rows if any(broken["rule"].startswith("loss.")
-                                                for broken in row["details"]["broken"])]
+    # any loss, also one the rules allow: many small ones would add up
+    lost = [row["input"] for row in rows if any(name.startswith("loss.") and not name.endswith((".limit", ".approved"))
+                                                and value > ROUNDING
+                                                for name, value in row["details"]["measures"].items())]
     if lost and not accept:
         sys.exit("worse than recorded: " + ", ".join(lost) + "\n--accept-loss records them all the same")
     changed = 0

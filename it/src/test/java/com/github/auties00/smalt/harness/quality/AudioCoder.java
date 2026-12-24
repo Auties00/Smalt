@@ -128,14 +128,19 @@ record AudioCoder(String format, Codec codec, String decoder, List<Integer> sett
                     .sampleRate(encoder.sampleRate()).layout(encoder.layout())
                     .bitsPerSample(encoder.bitsPerSample());
             encoder.codecConfig().ifPresent(track::codecConfig);
-            try (var sink = MediaSink.of(output); var muxer = Containers.openMuxer(OutputContainer.MATROSKA, sink)) {
-                muxer.addTrack(track.build());
-                for (var packet : packets) {
-                    muxer.writePacket(packet.withTrackId(1));
-                }
-                muxer.finish();
-                sink.finish();
+            write(track.build(), packets, output);
+        }
+    }
+
+    /** Writes the packets of a track of id 1 to a Matroska file. */
+    static void write(AudioTrack track, List<Packet> packets, Path output) throws Exception {
+        try (var sink = MediaSink.of(output); var muxer = Containers.openMuxer(OutputContainer.MATROSKA, sink)) {
+            muxer.addTrack(track);
+            for (var packet : packets) {
+                muxer.writePacket(packet.withTrackId(1));
             }
+            muxer.finish();
+            sink.finish();
         }
     }
 

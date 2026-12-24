@@ -9,7 +9,12 @@ audio:*	gap.nmr	6	1	dB	Provisional: four times the audible noise energy. Propose
 audio:*	gap.spectrum	6	1	dB	Provisional: the levels of the bands off by a factor of two in amplitude. Proposed: 1 dB, about the smallest change of the level of a band that is heard.	no
 audio:*	gap.disturbed	25	2	percent of the frames	Provisional: audible noise in a quarter of the frames where the reference has none. Proposed: 2% (map/audio-desktop.md P8), one frame in a second, taken at the same size.	no
 audio:*	bandwidth.less	37	21	percent of the bandwidth	The bandwidth is measured in third octaves, each 21% lower than the next. Provisional: two of them, from 16 to 10 kHz. Proposed: one, the finest step measured.	no
-audio:*	level	0.75	0.75	dB	Half of 1.5 dB, the finest step of an envelope of spectral band replication (ISO/IEC 14496-3, bs_amp_res 0): correct rounding stays within it, and the mean of many envelopes far within.	no
+audio:aac/he/*	level	0.75	0.75	dB	Half of 1.5 dB, the finest step of an envelope of spectral band replication (ISO/IEC 14496-3, bs_amp_res 0), at every rate: correct rounding stays within it, and the mean of many envelopes far within.	no
+audio:aac/he-v2/*	level	2	2	dB	The 0.75 dB of the envelopes and half of 2 dB, the finest step of an intensity difference of parametric stereo (ISO/IEC 14496-3, default quantization), rounded up: the reference codes both channels, version 2 rebuilds one of them.	no
+video:*	dip	10	6	dB	How much farther below the mean of the clip the worst frame is than that of the reference. Provisional: ten times the noise energy, a ruined frame. Proposed: 6 dB, a frame that is seen to flicker.	no
+bitrate:*	dip	10	6	dB	The same within each part of the clip.	no
+video:*	order	0.5	0.5	dB	A larger file of a finer setting must not look worse. Half a decibel, or half a point of SSIMULACRA 2, is not seen; near the finest settings the rounding of the samples moves the quality by as much.	no
+still:*	order	0.5	0.5	dB or points	A larger file of a finer setting must not look worse. Half a decibel, or half a point of SSIMULACRA 2, is not seen; near the finest settings the rounding of the samples moves the quality by as much.	no
 lossless:*	larger	0.1	0.1	percent of size	A lossless encoder with the tools of the same level finds the same model; 0.1% is what the choice between two almost equal ones may differ (map/audio-desktop.md P9).	no
 bitrate:*	part	6	3	dB	Provisional: four times the noise energy. Proposed: 3 dB, twice the noise energy, which is seen in direct comparison (map/image-video.md P3).	no
 bitrate:*	unspent	0.15	0.15	share of the bits	Bits left over are no fault by themselves; 15% is one second of buffer in a clip of six seconds. Counts only together with the rule starved.	no
@@ -18,6 +23,8 @@ video:*	loss.psnr	1	1	percent of size	The encoders are deterministic, so an unch
 video:*	loss.ssim	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
 still:*	loss.psnr	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
 still:*	loss.ssimulacra2	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
+bitrate:*	loss.size	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. A rate control that aims elsewhere needs a decision.	no
+bitrate:*	loss.part	0.1	0.1	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.1 dB is less than any difference seen; a loss of one part for the gain of another needs a decision.	no
 audio:*	loss.nmr	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest difference heard.	no
 audio:*	loss.disturbed	2	2	percent of the frames	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is the gap that is proposed.	no
 audio:*	loss.spectrum	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest change of level heard.	no

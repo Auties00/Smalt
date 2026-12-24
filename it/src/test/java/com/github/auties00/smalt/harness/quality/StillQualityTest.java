@@ -153,14 +153,17 @@ class StillQualityTest {
                 source.toString(), "-filter_complex", "[0:v]" + (coder.planar ? Clips.SAMPLES : "null") + "[a];[1:v]"
                         + (coder.planar ? Clips.SAMPLES : "null") + "[b];[a][b]psnr=stats_file=-", "-f", "null", "-"),
                 StandardCharsets.UTF_8);
-        var psnr = Pattern.compile((coder.planar ? "psnr_y" : "psnr_avg") + ":(\\S+)").matcher(line);
+        // both weigh the chroma: 6:1:1 for the planes of a planar picture, all samples alike for RGB
+        var psnr = Pattern.compile(coder.planar ? "psnr_y:(\\S+) psnr_u:(\\S+) psnr_v:(\\S+)" : "psnr_avg:(\\S+)")
+                .matcher(line);
         if (!psnr.find()) {
             throw new IllegalStateException("ffmpeg compared nothing: " + line);
         }
         var score = new String(run.judge(Oracle.Tool.SSIMULACRA2, original.toString(), png(decoded,
                 directory.resolve(name + "-rgb.png"), run).toString()), StandardCharsets.UTF_8).strip();
-        return new Curve.Point(Files.size(file), List.of(psnr.group(1).equals("inf") ? 100
-                : Double.parseDouble(psnr.group(1)), Double.parseDouble(score)));
+        return new Curve.Point(Files.size(file), List.of(coder.planar ? (6 * Clips.plane(psnr.group(1))
+                + Clips.plane(psnr.group(2)) + Clips.plane(psnr.group(3))) / 8 : Clips.plane(psnr.group(1)),
+                Double.parseDouble(score)));
     }
 
     /**

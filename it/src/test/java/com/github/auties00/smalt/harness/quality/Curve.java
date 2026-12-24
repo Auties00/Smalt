@@ -54,6 +54,22 @@ record Curve(List<Point> points) {
         return pieces(metric, true).meanDifference(reference.pieces(metric, true));
     }
 
+    /** {@return the most the quality falls from one point to a larger one, 0 if it never does} */
+    double fall(int metric) {
+        var best = Double.NEGATIVE_INFINITY;
+        var fall = 0.0;
+        for (var point : points) {
+            best = Math.max(best, point.quality.get(metric));
+            fall = Math.max(fall, best - point.quality.get(metric));
+        }
+        return fall;
+    }
+
+    /** {@return the share of the smaller range of qualities that two curves have in common} */
+    double common(Curve reference, int metric) {
+        return pieces(metric, false).common(reference.pieces(metric, false));
+    }
+
     /**
      * Returns the quality at a size between those of the points.
      *
@@ -137,11 +153,15 @@ record Curve(List<Point> points) {
                     + width * t * u * (slope[i] * u - slope[i + 1] * t);
         }
 
+        double common(Pieces other) {
+            var smaller = Math.min(x[x.length - 1] - x[0], other.x[other.x.length - 1] - other.x[0]);
+            return (Math.min(x[x.length - 1], other.x[other.x.length - 1]) - Math.max(x[0], other.x[0])) / smaller;
+        }
+
         double meanDifference(Pieces other) {
             var low = Math.max(x[0], other.x[0]);
             var high = Math.min(x[x.length - 1], other.x[other.x.length - 1]);
-            var smaller = Math.min(x[x.length - 1] - x[0], other.x[other.x.length - 1] - other.x[0]);
-            if (high - low < COMMON * smaller) {
+            if (common(other) < COMMON) {
                 throw new IllegalStateException("the curves have too little in common: " + List.of(x[0],
                         x[x.length - 1], other.x[0], other.x[other.x.length - 1]));
             }

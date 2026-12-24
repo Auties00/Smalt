@@ -30,8 +30,9 @@ final class Rules {
      * @param pattern the case ids it applies to, with {@code *} for any text
      * @param rule the rule
      * @param limit the limit in force
+     * @param approved whether the owner approved it
      */
-    private record Limit(String pattern, String rule, double limit) {
+    private record Limit(String pattern, String rule, double limit, boolean approved) {
     }
 
     private static List<Limit> limits;
@@ -42,22 +43,20 @@ final class Rules {
         throw new AssertionError();
     }
 
-    /**
-     * Returns the limit in force for a rule of a case.
-     *
-     * @param id the id of the case
-     * @param rule the rule
-     * @return the limit, of the first row that applies
-     * @throws IllegalStateException if no row applies
-     */
-    static synchronized double limit(String id, String rule) throws IOException {
+    /** Returns the first row that applies to a rule of a case; a rule without one is a mistake in the table. */
+    private static synchronized Limit row(String id, String rule) throws IOException {
         if (limits == null) {
             limits = rows("quality-limits.tsv", 7).stream().map(row -> new Limit(row[0], row[1], Double.parseDouble(
-                    approved(row) ? row[3] : row[2]))).toList();
+                    approved(row) ? row[3] : row[2]), approved(row))).toList();
         }
         return limits.stream().filter(limit -> limit.rule.equals(rule) && Pattern.matches(
                 Pattern.quote(limit.pattern).replace("*", "\\E.*\\Q"), id)).findFirst().orElseThrow(() ->
-                new IllegalStateException("quality-limits.tsv has no row for " + rule + " of " + id)).limit;
+                new IllegalStateException("quality-limits.tsv has no row for " + rule + " of " + id));
+    }
+
+    /** {@return the limit in force for a rule of a case} */
+    static double limit(String id, String rule) throws IOException {
+        return row(id, rule).limit;
     }
 
     private static boolean approved(String[] row) {
@@ -77,9 +76,13 @@ final class Rules {
      * @param what what the value is, with its unit
      */
     static void within(CaseRun run, String id, String rule, double value, String what) throws IOException {
-        var limit = limit(id, rule);
+        var row = row(id, rule);
+        var limit = row.limit;
         run.measure(rule, rounded(value));
         run.measure(rule + ".limit", limit);
+        if (!row.approved) {
+            run.measure(rule + ".approved", false);
+        }
         // a comparison that is false for NaN too
         run.expect(rule, value <= limit, String.format(Locale.ROOT, "%.2f %s, more than %.2f", value, what, limit));
     }
@@ -96,6 +99,13 @@ final class Rules {
      */
     static void rates(CaseRun run, String id, Curve ours, Curve reference, String... metrics) throws IOException {
         measure(run, ours, reference, List.of(metrics));
+        // the comparison leaves out a point that is worse than a smaller one, so it has to be stated here
+        var fall = 0.0;
+        for (var metric = 0; metric < metrics.length; metric++) {
+            fall = Math.max(fall, ours.fall(metric));
+            run.measure("common." + metrics[metric], rounded(ours.common(reference, metric)));
+        }
+        within(run, id, "order", fall, "lower is the quality of a larger file, in the unit of the metric");
         for (var metric = 0; metric < metrics.length; metric++) {
             within(run, id, "gap." + metrics[metric], ours.bdRate(reference, metric),
                     "% larger than the reference at equal " + metrics[metric]);
@@ -130,6 +140,35 @@ final class Rules {
             within(run, id, "loss." + metrics.get(metric), -ours.bdQuality(before, metric),
                     "worse than recorded in " + metrics.get(metric) + " at equal size");
         }
+    }
+
+    /**
+     * States that the outcome of a rate control is no worse than recorded: neither the size nor the quality of a part.
+     *
+     * @param run the run
+     * @param id the id of the case
+     * @param ours the size and the quality of each part
+     * @param parts the names of the parts
+     * @param gaps the gap of each part to the reference encoder, for the record
+     */
+    static void unchanged(CaseRun run, String id, Curve.Point ours, List<String> parts, List<Double> gaps)
+            throws IOException {
+        run.measure("metrics", parts);
+        run.measure("points", table(new Curve(List.of(ours))));
+        for (var part = 0; part < parts.size(); part++) {
+            run.measure("gap." + parts.get(part), gaps.get(part));
+        }
+        var before = recorded(run, id, parts);
+        if (before == null) {
+            return;
+        }
+        var point = before.points().getFirst();
+        within(run, id, "loss.size", 100 * Math.abs(ours.size() / point.size() - 1), "% off the recorded size");
+        var worst = 0.0;
+        for (var part = 0; part < parts.size(); part++) {
+            worst = Math.max(worst, point.quality().get(part) - ours.quality().get(part));
+        }
+        within(run, id, "loss.part", worst, "dB worse than recorded in one part");
     }
 
     private static void measure(CaseRun run, Curve ours, Curve reference, List<String> metrics) {

@@ -24,7 +24,7 @@ record Spectra(double distance, double[] levels, double[] loudness) {
     private static final double CODED = 10;
 
     /** How far below the loudest band a band counts as part of the sound, in dB: farther, the loud ones mask it. */
-    private static final double PRESENT = 50;
+    private static final double PRESENT = 40;
 
     /** Returns the center of a band in hertz. */
     static double center(int band) {

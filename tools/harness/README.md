@@ -91,12 +91,14 @@ ratio and the band levels of sounds are computed by the test kit from ffmpeg's d
 
 | Operation | What is compared | Rules |
 |---|---|---|
-| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate) |
-| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size, which is the reference at a constant quality, and at most what its own rate control reaches; `unspent`: no bits left over while a part is behind |
+| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate), luma and chroma together; `dip`: no single frame is ruined |
+| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind what the reference reaches at a constant quality and the same total size, or with its own rate control where that is less; `unspent`: no bits left over while a part is behind; `dip` |
 | `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
 | `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
-| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`); `bandwidth.less`; `level`: a band rebuilt from parameters is as loud as the reference rebuilds it |
-| `lossless` | FLAC and ALAC | `larger`: the size against flac and Apple's encoder |
+| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`); `bandwidth.less`; `complete`: no samples lost; `level` for HE-AAC: the band rebuilt from parameters is as loud as the reference rebuilds it |
+| `lossless` | FLAC and ALAC | `exact`: ffmpeg decodes every sample; `larger`: the size against flac and Apple's encoder |
+
+In `video` and `still`, `order` fails where a finer setting gives a larger file that looks worse.
 
 Two tables hold what the rules compare with:
 
@@ -104,14 +106,15 @@ Two tables hold what the rules compare with:
   in force, which is wide and fails on clear defects only.
 - **`quality.tsv`: what every case measured at the last accepted change.** The encoders are deterministic, so the rules
   `loss.*` find a small loss that the wide limits let through. They say nothing about whether the quality is good enough.
-  A case without a row breaks the rule `recorded`.
+  A case without a row breaks the rule `recorded`. JPEG, WebP, FLAC and ALAC need no row.
 
 ```
 python tools/harness/quality.py table     # the gaps of the last run, for reading
 python tools/harness/quality.py record    # record the last run, after a change of an encoder that was measured
 ```
 
-`record` refuses curves that got worse; `--accept-loss` is for a loss that was decided.
+`record` refuses any case that got worse, however little, so that small losses do not add up unseen; `--accept-loss` is
+for a loss that was decided.
 
 On a quiet PC three shards take about ten minutes each with AVX2 vectors, which a Windows run turns on with
 `-- -Dsmalt.test.cpuArgs=-XX:UseAVX=2`; the output of an encoder does not depend on them. The first run also makes the
