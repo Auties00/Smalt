@@ -26,8 +26,8 @@ final class SimRecorder {
         long nanos(long frame);
     }
 
-    /** How far ahead of the last frame a frame is looked for, in frames: longer than the longest pause, a minute. */
-    private static final int SEARCH = 70 * 48_000;
+    /** How far a frame is looked for beyond the time that passed since the last right one, in frames: two seconds. */
+    private static final int SEARCH = 2 * 48_000;
 
     /** The frames in a row that must fit before a place in the sound counts as found. */
     private static final int ANCHOR = 24;
@@ -51,6 +51,9 @@ final class SimRecorder {
     private long frames;
 
     private long right;
+
+    /** When the last right frame came. */
+    private long rightNanos = VirtualTime.nanoTime();
 
     /** The frames that are not the sound's: zeros, and others. */
     private long silent;
@@ -156,6 +159,7 @@ final class SimRecorder {
                 pending.removeFirst();
                 next++;
                 right++;
+                rightNanos = VirtualTime.nanoTime();
                 continue;
             }
             if (pending.size() < ANCHOR) {
@@ -216,7 +220,8 @@ final class SimRecorder {
             return -1;
         }
         var from = Math.max(0, next);
-        for (var position = from; position < from + SEARCH; position++) {
+        var end = from + (VirtualTime.nanoTime() - rightNanos) * session.sampleRate() / 1_000_000_000L + SEARCH;
+        for (var position = from; position < end; position++) {
             var all = true;
             for (var index = 0; index < ANCHOR && all; index++) {
                 all = fits(pending.get(index), position + index);
