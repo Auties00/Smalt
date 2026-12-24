@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
  * The packets one read of a container gave from its start, which every other way of reading it must give again.
@@ -81,7 +82,10 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
             return;
         }
         var start = beforeFirst();
-        var end = demuxer.durationMicros();
+        // of a file longer than the bound of a target, the times in the part it read
+        var end = complete || packets.isEmpty() ? demuxer.durationMicros()
+                : packets.getLast().pts() == Packet.NO_TIMESTAMP ? 0
+                : time(packets.getLast(), packets.getLast().pts());
         seek(run, demuxer, start == null ? 0 : start, start != null);
         if (end > 0) {
             seek(run, demuxer, end / 2, false);
@@ -108,10 +112,9 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         for (var entry : tracksRead.entrySet()) {
             continues(what, entry.getKey(), entry.getValue(), ended, first, micros);
         }
-        if (!first && ended && complete) {
+        if (!first && ended) {
             for (var entry : byTrack(packets).entrySet()) {
-                var keys = keyTimes(entry.getValue());
-                if (keys != null && !tracksRead.containsKey(entry.getKey())
+                if (keyTimes(entry.getValue()) != null && !tracksRead.containsKey(entry.getKey())
                         && !endsBy(entry.getValue(), Math.max(0, keyAt(entry.getValue(), micros)),
                         entry.getValue().size(), micros)) {
                     throw new AssertionError(what + " gives no packet of track " + entry.getKey()
@@ -159,7 +162,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
                 equal++;
             }
             if (equal == length && (read.size() == length || !complete)
-                    && (!ended || !complete || start + length == sequence.size())) {
+                    && (!ended || start + read.size() >= sequence.size())) {
                 landed = first ? "" : misplaced(trackId, sequence, start, micros);
                 if (landed.isEmpty()) {
                     return;
@@ -176,7 +179,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         var rate = bytesPerTick(sequence);
         if (rate > 0 && recut(sequence, read, rate, ended)) {
             var start = read.getFirst();
-            if (!first && start.pts() > sequence.getFirst().pts() && time(start, start.pts() - 1) > micros) {
+            if (!first && start.pts() > sequence.getFirst().pts() && after(start, micros)) {
                 throw new AssertionError(what + " starts track " + trackId + " later, at " + DemuxDump.packet(start));
             }
             return;
@@ -190,23 +193,25 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
     /**
      * Tells how the place a track restarts at after a seek differs from the last key frame at or before the time, or
      * returns an empty text. It may be a later one when all packets in between end by the time, and one of a track of
-     * cues an earlier one, whose text is still shown. A tick of rounding is allowed.
+     * cues an earlier one, whose text is still shown. A tick and a microsecond of rounding are allowed.
      */
     private String misplaced(int trackId, List<Packet> sequence, int start, long micros) {
-        if (!complete || keyTimes(sequence) == null) {
+        if (keyTimes(sequence) == null || !complete && sequence.stream().noneMatch(packet -> after(packet, micros))) {
             return "";
         }
         var expected = keyAt(sequence, micros);
         var packet = sequence.get(start);
+        if (start > 0 && !isKey(packet)) {
+            return " at a packet that is no key frame, " + DemuxDump.packet(packet);
+        }
         if (start > Math.max(expected, 0) && !(expected < 0 && start <= lastStart(sequence))
-                && time(packet, packet.pts() - 1) > micros
-                && !endsBy(sequence, Math.max(expected, 0), start, micros)) {
+                && after(packet, micros) && !endsBy(sequence, Math.max(expected, 0), start, micros)) {
             return " too late, at " + DemuxDump.packet(packet) + ", not at "
                     + DemuxDump.packet(sequence.get(Math.max(expected, 0)));
         }
         var cues = tracks.stream().anyMatch(track -> track.id() == trackId && track.kind() == TrackKind.DATA);
         if (!cues && start < expected && packet.pts() < sequence.get(expected).pts()
-                && time(packet, sequence.get(expected).pts() + 1) <= micros) {
+                && time(packet, sequence.get(expected).pts() + 1) < micros) {
             return " too early, at " + DemuxDump.packet(packet) + ", not at "
                     + DemuxDump.packet(sequence.get(expected));
         }
@@ -225,10 +230,21 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         return last;
     }
 
-    /** Returns whether some packets of a sequence end at or before a time. */
+    /** Returns whether a packet starts after a time by more than the rounding of a tick and a microsecond. */
+    private boolean after(Packet packet, long micros) {
+        return packet.pts() != Packet.NO_TIMESTAMP && time(packet, packet.pts() - 1) - 1 > micros;
+    }
+
+    /**
+     * Returns whether some packets of a sequence end at or before a time. One of unknown duration lasts until the next
+     * one of the track; the last one is taken to end at once.
+     */
     private boolean endsBy(List<Packet> sequence, int from, int to, long micros) {
-        for (var packet : sequence.subList(from, to)) {
-            if (time(packet, packet.pts() + Math.max(0, packet.duration())) > micros) {
+        for (var index = from; index < to; index++) {
+            var packet = sequence.get(index);
+            var end = packet.duration() != Packet.UNKNOWN_DURATION ? packet.pts() + packet.duration()
+                    : index + 1 < sequence.size() ? Math.max(packet.pts(), sequence.get(index + 1).pts()) : packet.pts();
+            if (time(packet, end) > micros) {
                 return false;
             }
         }
@@ -310,16 +326,22 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
 
     /**
      * Returns the bytes of one tick of a track whose packets all are independent and as long as their duration, such
-     * as PCM, or -1: a demuxer cuts such samples into packets from the time a seek asks for.
+     * as PCM, or -1: a demuxer cuts such samples into packets from the time a seek asks for. The last packet may end
+     * inside a sample.
      */
     private static long bytesPerTick(List<Packet> sequence) {
         var rate = -1L;
         for (var packet : sequence) {
-            if (!packet.flags().contains(PacketFlag.KEY) || packet.duration() <= 0 || packet.pts() == Packet.NO_TIMESTAMP
-                    || packet.size() % packet.duration() != 0 || rate >= 0 && packet.size() / packet.duration() != rate) {
+            if (!isKey(packet) || packet.duration() <= 0 || packet.pts() == Packet.NO_TIMESTAMP) {
                 return -1;
             }
-            rate = packet.size() / packet.duration();
+            var own = packet.size() / packet.duration();
+            var partial = packet == sequence.getLast() && Math.abs(packet.size() - packet.duration() * rate) < rate;
+            if (rate < 0 ? own == 0 || packet.size() % packet.duration() >= own : !partial
+                    && packet.size() != packet.duration() * rate) {
+                return -1;
+            }
+            rate = rate < 0 ? own : rate;
         }
         return rate;
     }
@@ -376,39 +398,39 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
      * Checks that a file read through another source gave these packets.
      *
      * <p>The source appends a track it finds while reading with an identifier of its own, so that such tracks are
-     * compared in the order they appear. When a read stopped at the bound of a target, the packets both gave are
-     * compared.
+     * compared in the order they appear. When a read stopped at the bound of a target, the other must give at least the
+     * packets it gave.
      *
      * @param source the source, for the message
      * @param opened the tracks the source listed before the first packet was read
      * @param other what it gave
-     * @param lateTracks whether the source may leave out the packets of tracks it does not list, as a transport
-     * stream does that a later program map adds
-     * @param endsEarly whether the source may end before the file
+     * @param late the tracks whose packets the source may leave out when it does not list them
      */
-    void sameFrom(String source, List<Track> opened, PacketTrace other, boolean lateTracks, boolean endsEarly) {
-        var whole = complete && other.complete;
+    void sameFrom(String source, List<Track> opened, PacketTrace other, IntPredicate late) {
         var own = byTrack(packets);
         var others = byTrack(other.packets);
         for (var track : opened) {
             same("track " + track.id() + " read from " + source, own.getOrDefault(track.id(), List.of()),
-                    others.getOrDefault(track.id(), List.of()), whole, endsEarly);
+                    others.getOrDefault(track.id(), List.of()), other.complete);
             own.remove(track.id());
             others.remove(track.id());
+        }
+        if (others.size() < own.size()) {
+            own.keySet().removeIf(late::test);
         }
         var rest = own.entrySet().iterator();
         for (var found : others.entrySet()) {
             if (!rest.hasNext()) {
-                if (whole) {
+                if (complete) {
                     throw new AssertionError(source + " gives packets of track " + found.getKey()
                             + ", which the file does not");
                 }
                 return;
             }
             same("track " + found.getKey() + " found in " + source, rest.next().getValue().stream()
-                    .map(packet -> packet.withTrackId(found.getKey())).toList(), found.getValue(), whole, endsEarly);
+                    .map(packet -> packet.withTrackId(found.getKey())).toList(), found.getValue(), other.complete);
         }
-        if (whole && rest.hasNext() && !lateTracks && !endsEarly) {
+        if (other.complete && rest.hasNext()) {
             throw new AssertionError(source + " leaves out track " + rest.next().getKey());
         }
     }
@@ -419,11 +441,9 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
      * @param what the second read, for the message
      * @param expected the packets of the first
      * @param actual the packets of the second
-     * @param whole whether both reads reached the end
-     * @param endsEarly whether the second may end before the first
+     * @param actualComplete whether the second read reached the end
      */
-    private static void same(String what, List<Packet> expected, List<Packet> actual, boolean whole,
-                             boolean endsEarly) {
+    private void same(String what, List<Packet> expected, List<Packet> actual, boolean actualComplete) {
         var length = Math.min(expected.size(), actual.size());
         for (var index = 0; index < length; index++) {
             if (!same(expected.get(index), actual.get(index))) {
@@ -431,7 +451,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
                         + ", not " + DemuxDump.packet(expected.get(index)));
             }
         }
-        if (whole && (endsEarly ? expected.size() < actual.size() : expected.size() != actual.size())) {
+        if (complete && expected.size() < actual.size() || actualComplete && actual.size() < expected.size()) {
             throw new AssertionError(what + " gives " + actual.size() + " packets, not " + expected.size());
         }
     }

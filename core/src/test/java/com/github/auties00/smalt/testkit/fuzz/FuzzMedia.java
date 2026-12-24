@@ -110,6 +110,9 @@ public final class FuzzMedia {
         Throwing.ifPresent(whole, image -> touch(run, image.picture(), true));
         if (run.sampled(data, 0, 3)) {
             run.step("decode reduced", () -> touch(run, Images.decode(MediaSource.of(data), deep).picture(), true));
+            // without the conversion to sRGB, which gives 16-bit samples, the planes keep the depth of the image
+            var planes = plain.toBuilder().highBitDepth(true).build();
+            run.step("decode deep", () -> touch(run, Images.decode(MediaSource.of(data), planes).picture(), false));
             Throwing.ifPresent(whole, image -> region(run, data, plain, image));
         }
         if (run.sampled(data, 1, 3)) {
@@ -742,9 +745,12 @@ public final class FuzzMedia {
             }
             try (var demuxer = opened) {
                 var listed = demuxer.tracks();
-                linear.sameFrom("a stream read once", listed, PacketTrace.read(run, demuxer),
-                        demuxer.format() == ContainerFormat.MPEG_TS,
-                        demuxer.format() == ContainerFormat.AMR && holdsTag(data));
+                var streamed = PacketTrace.read(run, demuxer);
+                if (demuxer.format() == ContainerFormat.AMR && partAtTag(data, linear, streamed)) {
+                    return;
+                }
+                linear.sameFrom("a stream read once", listed, streamed, demuxer.format() == ContainerFormat.MPEG_TS
+                        ? track -> !FuzzTransportStreams.inFirstMap(data, track) : track -> false);
             }
         } catch (MemoryBudgetExceededException refused) {
             Fuzz.check("read once", refused);
@@ -756,10 +762,60 @@ public final class FuzzMedia {
         }
     }
 
-    /** Returns whether an input holds the signature of a tag, where an AMR stream of unknown length ends. */
-    private static boolean holdsTag(byte[] data) {
+    /**
+     * Returns whether an AMR file and the same bytes read once differ only at a tag: a stream of unknown length ends at
+     * the signature of a tag where a frame would start, and reads through a tag at the end that does not start there.
+     *
+     * @param data the input
+     * @param file the packets of the file
+     * @param stream the packets of the stream
+     */
+    private static boolean partAtTag(byte[] data, PacketTrace file, PacketTrace stream) {
+        var fromFile = file.packets();
+        var fromStream = stream.packets();
+        var common = Math.min(fromFile.size(), fromStream.size());
+        if (fromFile.size() == fromStream.size() || !file.complete() && !stream.complete()) {
+            return false;
+        }
+        var bytes = new java.io.ByteArrayOutputStream();
+        for (var index = 0; index < common; index++) {
+            if (!Arrays.equals(fromFile.get(index).data(), fromStream.get(index).data())
+                    || fromFile.get(index).pts() != fromStream.get(index).pts()) {
+                return false;
+            }
+            bytes.writeBytes(fromFile.get(index).data());
+        }
+        var magic = indexOf(data, "#!AMR".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        var end = magic;
+        while (end >= 0 && end < data.length && data[end] != '\n') {
+            end++;
+        }
+        var frames = bytes.size() == 0 ? 0 : indexOf(Arrays.copyOfRange(data, Math.min(end + 1, data.length),
+                data.length), bytes.toByteArray());
+        if (magic < 0 || frames < 0) {
+            return false;
+        }
+        var next = end + 1 + frames + bytes.size();
+        if (fromStream.size() < fromFile.size()) {
+            // a file of several channels has four bytes of header after the line
+            return startsTag(data, next) || bytes.size() == 0 && startsTag(data, next + 4);
+        }
+        for (var at = next; at < Math.min(data.length, next + MAX_AMR_FRAME); at++) {
+            if (startsTag(data, at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The bytes of the longest AMR frame, of AMR-WB at 23.85 kb/s, in each of the six channels a file may have. */
+    private static final int MAX_AMR_FRAME = 6 * 61;
+
+    private static boolean startsTag(byte[] data, int at) {
         for (var signature : List.of("TAG", "APETAGEX", "LYRICSBEGIN", "ID3")) {
-            if (indexOf(data, signature.getBytes(java.nio.charset.StandardCharsets.US_ASCII)) >= 0) {
+            var bytes = signature.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            if (at >= 0 && at + bytes.length <= data.length
+                    && Arrays.equals(data, at, at + bytes.length, bytes, 0, bytes.length)) {
                 return true;
             }
         }

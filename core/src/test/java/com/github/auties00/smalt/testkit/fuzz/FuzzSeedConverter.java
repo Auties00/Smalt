@@ -87,7 +87,9 @@ public final class FuzzSeedConverter {
                 var directory = output.resolve(track.codec().name().toLowerCase(Locale.ROOT));
                 Files.createDirectories(directory);
                 var name = file.getFileName() + "-" + track.id() + ".bin";
-                Files.write(directory.resolve(name), FuzzSeeds.packets(track, 0, parts.get(track.id())));
+                // options bit 0 asks a video target for deep output, which half of the seeds do
+                var options = track.kind() == TrackKind.VIDEO ? name.hashCode() & 1 : 0;
+                Files.write(directory.resolve(name), FuzzSeeds.packets(track, options, parts.get(track.id())));
                 written++;
             }
             return written;

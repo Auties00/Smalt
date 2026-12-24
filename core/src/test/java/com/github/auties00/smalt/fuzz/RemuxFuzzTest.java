@@ -17,7 +17,7 @@ import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.container.DemuxDump;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.track.Packet;
-
+import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,7 +29,7 @@ import java.util.Map;
 /**
  * Fuzz target of the MP4 remuxer ({@link Mp4Remuxer}), which reads any container Smalt demuxes and writes its
  * tracks to a fast-start MP4 file. A remuxed file must be read back by Smalt's demuxer with the tracks and the
- * packet count the remuxer reports and with the bytes and key frames of the input's packets; with the input's tags
+ * packet count the remuxer reports and with the bytes, key frames and distances of the input's packets; with the input's tags
  * carried over, its tags must read back and its chapters add their chapter track and its timecode its timecode track.
  */
 class RemuxFuzzTest {
@@ -59,29 +59,35 @@ class RemuxFuzzTest {
                     throw new AssertionError("the remuxed file holds " + demuxer.tracks() + ", reported "
                             + result.tracks());
                 }
+                // the muxer cuts PCM audio and timed text into samples of its own
+                var recut = result.tracks().stream()
+                        .anyMatch(track -> track.codec().isPcm() || track.kind() == TrackKind.DATA);
                 var written = new HashMap<Integer, List<Packet>>();
                 var packets = 0L;
-                for (Packet packet; packets <= result.packets() && (packet = demuxer.read()) != null; packets++) {
+                for (Packet packet; (recut || packets <= result.packets()) && (packet = demuxer.read()) != null;
+                        packets++) {
                     written.computeIfAbsent(packet.trackId(), ignored -> new ArrayList<>()).add(packet);
                 }
                 // an MP4 input's samples are copied with their edit list, which trims the packets a demuxer
                 // presents, so the output must present the input's packets of the copied tracks
-                var source = presented(data, limits, result.sourceTrackIds());
+                var timeBases = new HashMap<Integer, Rational>();
+                var source = presented(data, limits, result.sourceTrackIds(), timeBases);
                 var expected = result.inputFormat() == ContainerFormat.MP4 && packets < result.packets()
                         ? source.values().stream().mapToLong(List::size).sum() : result.packets();
-                // the muxer cuts PCM audio and timed text into samples of its own
-                var recut = result.tracks().stream()
-                        .anyMatch(track -> track.codec().isPcm() || track.kind() == TrackKind.DATA);
                 if (packets != expected && !recut) {
                     throw new AssertionError("the remuxed file holds " + packets + " packets, expected " + expected
                             + " (reported " + result.packets() + ")");
                 }
-                if (!recut) {
-                    for (var index = 0; index < demuxer.tracks().size(); index++) {
+                for (var index = 0; index < demuxer.tracks().size(); index++) {
+                    var track = demuxer.tracks().get(index);
+                    if (!track.codec().isPcm() && track.kind() != TrackKind.DATA) {
                         var copied = result.sourceTrackIds().get(index);
-                        sameContents(copied, demuxer.tracks().get(index).kind() == TrackKind.VIDEO,
-                                source.getOrDefault(copied, List.of()),
-                                written.getOrDefault(demuxer.tracks().get(index).id(), List.of()));
+                        var original = source.getOrDefault(copied, List.of());
+                        var copy = written.getOrDefault(track.id(), List.of());
+                        sameContents(copied, track.kind() == TrackKind.VIDEO, original, copy);
+                        if (track.kind() == TrackKind.VIDEO && !original.isEmpty()) {
+                            sameTimes(copied, original, timeBases.get(copied), copy, track.timeBase());
+                        }
                     }
                 }
             } catch (MediaException exception) {
@@ -110,9 +116,44 @@ class RemuxFuzzTest {
         }
     }
 
-    /** {@return the packets a demuxer presents for the given tracks of an input, by track} */
-    private static Map<Integer, List<Packet>> presented(byte[] data, MediaLimits limits, List<Integer> trackIds)
-            throws IOException, InterruptedException {
+    /**
+     * Checks that the pictures of a video track keep their distance from its first one, within a tick of both time
+     * bases. Files whose decoding timestamps step backwards or are missing are left out, since the remuxer repairs them.
+     */
+    private static void sameTimes(int trackId, List<Packet> source, Rational sourceBase, List<Packet> written,
+                                  Rational writtenBase) {
+        for (var index = 0; index < source.size(); index++) {
+            var packet = source.get(index);
+            if (packet.pts() == Packet.NO_TIMESTAMP || packet.dts() == Packet.NO_TIMESTAMP
+                    || Math.abs(packet.pts()) > 1L << 40 || packet.dts() > packet.pts()
+                    || index > 0 && packet.dts() < source.get(index - 1).dts()) {
+                return;
+            }
+        }
+        var tolerance = seconds(1, sourceBase) + seconds(1, writtenBase) + 1e-9;
+        for (var index = 1; index < source.size(); index++) {
+            var before = seconds(source.get(index).pts() - source.getFirst().pts(), sourceBase);
+            var after = seconds(written.get(index).pts() - written.getFirst().pts(), writtenBase);
+            if (!(Math.abs(before - after) <= tolerance)) {
+                throw new AssertionError("packet " + index + " of track " + trackId + " moved from " + before + " s to "
+                        + after + " s after the first: " + DemuxDump.packet(source.get(index)) + " became "
+                        + DemuxDump.packet(written.get(index)));
+            }
+        }
+    }
+
+    private static double seconds(long ticks, Rational timeBase) {
+        return (double) ticks * timeBase.numerator() / timeBase.denominator();
+    }
+
+    /**
+     * {@return the packets a demuxer presents for the given tracks of an input, by track}
+     *
+     * @param timeBases receives the time base of every track
+     */
+    private static Map<Integer, List<Packet>> presented(byte[] data, MediaLimits limits, List<Integer> trackIds,
+                                                        Map<Integer, Rational> timeBases) throws IOException,
+            InterruptedException {
         try (var demuxer = Containers.openDemuxer(MediaSource.of(data), DemuxerOptions.builder()
                 .limits(limits)
                 .build())) {
@@ -123,6 +164,7 @@ class RemuxFuzzTest {
                     packets.computeIfAbsent(packet.trackId(), ignored -> new ArrayList<>()).add(packet);
                 }
             }
+            demuxer.tracks().forEach(track -> timeBases.put(track.id(), track.timeBase()));
             return packets;
         } catch (MediaException exception) {
             throw new AssertionError("the remuxed input no longer demuxes", exception);

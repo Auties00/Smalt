@@ -62,8 +62,8 @@ A failure of one of these is a finding, never a rejected input.
 Without it libFuzzer stops at 4096 bytes or the largest seed. A new target needs a row.
 
 The seeds are the committed ones, a few kilobytes each, and up to 48 hosted vectors per target that fit its limit,
-spread evenly over their sizes. Half of the targets read a format no hosted vector has (captions, encrypted packets,
-presentations, capture messages) and start from the committed seeds alone. `fuzz.py seeds` takes the vectors from `SMALT_TESTDATA` (or `~/.smalt/testdata`) and warns when
+spread evenly over their sizes. Targets without a list of vectors in `fuzz.py` (`SEED_EXTENSIONS`, `SEED_CODECS`), such as those of captions, encrypted
+packets, presentations and capture messages, start from the committed seeds alone; `fuzz.py seeds` prints the count. `fuzz.py seeds` takes the vectors from `SMALT_TESTDATA` (or `~/.smalt/testdata`) and warns when
 there are none.
 
 ## Where things are
