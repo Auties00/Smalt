@@ -65,7 +65,7 @@ final class ClockWindow extends Child {
                     var painter = new Thread(() -> {
                         while (!closed) {
                             try {
-                                if (!stopped && (frame.getExtendedState() & Frame.ICONIFIED) == 0) {
+                                if (!stopped && (frame.getExtendedState() & Frame.ICONIFIED) == 0) synchronized (SmaltHarnessClock.class) {
                                     int w = frame.getWidth(), h = frame.getHeight();
                                     var strategy = frame.getBufferStrategy();
                                     var g = strategy.getDrawGraphics();
@@ -96,7 +96,9 @@ final class ClockWindow extends Child {
                         var part = line.split(" ", 2);
                         switch (part[0]) {
                             case "MOVE", "SIZE" -> { var n = part[1].split(" "); int p = Integer.parseInt(n[0]), q = Integer.parseInt(n[1]);
-                                EventQueue.invokeAndWait(() -> { if (part[0].equals("MOVE")) frame.setLocation(p, q); else frame.setSize(p, q); }); }
+                                if (part[0].equals("MOVE")) EventQueue.invokeAndWait(() -> frame.setLocation(p, q));
+                                // the painter and the window agree on the size again before it paints on
+                                else synchronized (SmaltHarnessClock.class) { frame.setSize(p, q); frame.createBufferStrategy(2); } }
                             case "MINIMIZE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.ICONIFIED));
                             case "RESTORE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.NORMAL));
                             case "FREEZE" -> stopped = true;
@@ -107,7 +109,7 @@ final class ClockWindow extends Child {
                     }
                     System.exit(0);
                 }
-                /** Plays a tenth of a second of noise every second, and flashes while the line says it is played. */
+                /** Plays a tenth of a second of noise every 1.01 seconds, so that the bursts fall between the pictures everywhere, and flashes while the line says it is played. */
                 static void beep(String device) throws Exception {
                     var format = new AudioFormat(48000, 16, 2, true, false);
                     var info = new DataLine.Info(SourceDataLine.class, format);
@@ -115,13 +117,13 @@ final class ClockWindow extends Child {
                     for (var mixer : AudioSystem.getMixerInfo()) if (line == null && mixer.getName().startsWith(device) && AudioSystem.getMixer(mixer).isLineSupported(info)) line = (SourceDataLine) AudioSystem.getMixer(mixer).getLine(info);
                     if (line == null) throw new IllegalStateException("no output " + device);
                     line.open(format, 48000 / 5 * 4);
-                    var second = new byte[48000 * 4];
+                    var second = new byte[48480 * 4];
                     var random = new SplittableRandom(5);
                     for (var i = 0; i < 4800 * 2; i++) { var s = (short) ((random.nextDouble() * 2 - 1) * 1000); second[2 * i] = (byte) s; second[2 * i + 1] = (byte) (s >> 8); }
                     var target = line;
                     var player = new Thread(() -> { target.start(); while (!closed) for (var at = 0; at < second.length && !closed; at += 1920) target.write(second, at, 1920); });
                     player.setPriority(Thread.MAX_PRIORITY); player.setDaemon(true); player.start();
-                    var watcher = new Thread(() -> { while (!closed) { var at = target.getLongFramePosition(); flash = at > 0 && at % 48000 < 4800; try { Thread.sleep(2); } catch (InterruptedException e) { return; } } });
+                    var watcher = new Thread(() -> { while (!closed) { var at = target.getLongFramePosition(); flash = at > 0 && at % 48480 < 4800; try { Thread.sleep(2); } catch (InterruptedException e) { return; } } });
                     watcher.setPriority(Thread.MAX_PRIORITY); watcher.setDaemon(true); watcher.start();
                 }
             }
