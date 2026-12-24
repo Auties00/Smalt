@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.harness.join;
 
 import com.github.auties00.smalt.audio.AudioDecoders;
+import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.harness.join.AudioFaults.Kind;
 import com.github.auties00.smalt.harness.join.AudioFaults.Output;
 import com.github.auties00.smalt.harness.join.AudioStreams.Recovery;
@@ -58,7 +59,7 @@ class AudioJoinTest {
             for (var index : places(stream)) {
                 var output = stream.decode(stream.packets, AudioFaults.all(stream.packets.size()), index);
                 recovered(run, tally, stream, "start at " + index, output, index, 0,
-                        stream.packets.subList(index, stream.packets.size()));
+                        stream.packets.subList(index, stream.packets.size()), true);
             }
             tally.state(run);
         });
@@ -82,7 +83,7 @@ class AudioJoinTest {
                 var kinds = AudioFaults.all(stream.packets.size());
                 kinds[index] = Kind.MISSING;
                 recovered(run, tally, stream, "lost " + index, stream.decode(stream.packets, kinds, 0), index + 1, 0,
-                        left);
+                        left, true);
                 if (!conceals || stream.whole.frames(index) == 0) {
                     continue;
                 }
@@ -96,7 +97,7 @@ class AudioJoinTest {
                 // less than one packet, which their documentation says; the integers are checked where there are any
                 recovered(run, tally, stream, "concealed " + index, output, index + 1,
                         stream.sound.recovery() == Recovery.INDEPENDENT ? blended(stream, index + 1) : 0,
-                        stream.lost(index));
+                        stream.lost(index), stream.sound.loss() != null);
                 if (integers) {
                     tally.expect("concealed.integers", integers(stream, index), () -> "the integer samples after a "
                             + "concealed packet " + index + " are not those of the stream");
@@ -144,7 +145,7 @@ class AudioJoinTest {
                 // where the outside decoder gives nothing for the packet and Smalt conceals it, both must conceal
                 var heard = stream.sound.loss() != null && output.frames(index) > 0
                         && !stream.complaints(packets).isEmpty() ? stream.lost(index) : packets;
-                recovered(run, tally, stream, "changed " + index, output, index + 1, 0, heard);
+                recovered(run, tally, stream, "changed " + index, output, index + 1, 0, heard, false);
             }
             tally.state(run);
         });
@@ -251,7 +252,7 @@ class AudioJoinTest {
 
     // States that the output is right again.
     private static void recovered(CaseRun run, Tally tally, AudioFaults stream, String name, Output output, int from,
-                                  int extra, List<Packet> heard) throws Exception {
+                                  int extra, List<Packet> heard, boolean same) throws Exception {
         tally.expect("finite", output.finite(), () -> name + " gives samples that are not finite");
         var first = stream.sound.preroll().first(stream.packets, from) + extra;
         var last = stream.packets.size();
@@ -290,8 +291,16 @@ class AudioJoinTest {
         var length = Math.min(back, joined[0].length);
         var apart = error(AudioFaults.tail(output, first), back - length, joined, joined[0].length - length,
                 Math.min(window, length));
-        run.measure(name + " apart", "%.2e own %.2e theirs %.2e".formatted(Math.sqrt(apart), Math.sqrt(error),
-                Math.sqrt(theirs)));
+        // which packets were heard, or that one was lost, is all the same for both decoders unless one of them concealed
+        // a packet the other never got, or each made its own of a damaged one
+        if (same && (stream.sound.settled() + 1) * window <= length) {
+            var skipped = stream.sound.settled() * window;
+            var apart = error(AudioFaults.tail(output, first), back - length + skipped, joined,
+                    joined[0].length - length + skipped, window);
+            var most = MARGIN * stream.difference + FLOOR * FLOOR;
+            tally.expect("recovered.alike", apart <= most, () -> ("%s: an RMS difference of %.2e from an outside "
+                    + "decoder after the same fault, %.2e allowed").formatted(name, Math.sqrt(apart), Math.sqrt(most)));
+        }
         var measure = Math.max(theirs, stream.difference);
         var sums = tally.sums(name.substring(0, name.indexOf(' ')));
         sums[0] += error;
@@ -302,6 +311,14 @@ class AudioJoinTest {
     }
 
     private static boolean integers(AudioFaults stream, int lost) throws Exception {
+        try {
+            return sameIntegers(stream, lost);
+        } catch (MediaException.Malformed corrupt) {
+            return false;
+        }
+    }
+
+    private static boolean sameIntegers(AudioFaults stream, int lost) throws Exception {
         try (var decoder = AudioDecoders.create(stream.track); var clean = AudioDecoders.create(stream.track)) {
             for (var i = 0; i < stream.packets.size(); i++) {
                 clean.decode(stream.packets.get(i));

@@ -43,12 +43,13 @@ final class AudioStreams {
      * @param preroll the pre-roll
      * @param loss makes of a packet the one that has the outside decoder conceal it, or {@code null} when nothing of a
      *        packet is remembered longer than the pre-roll, so that a decoder without the packet is a fair measure
+     * @param settled the seconds after the pre-roll from which on two decoders that got the same packets agree
      */
     record Sound(String codec, String name, Recipe recipe, String extension, String decoder, Recovery recovery,
-                 Preroll preroll, UnaryOperator<byte[]> loss) {
+                 Preroll preroll, UnaryOperator<byte[]> loss, int settled) {
         Sound(String codec, String name, Recipe recipe, String extension, String decoder, Recovery recovery,
               Preroll preroll) {
-            this(codec, name, recipe, extension, decoder, recovery, preroll, null);
+            this(codec, name, recipe, extension, decoder, recovery, preroll, null, 0);
         }
     }
 
@@ -69,8 +70,10 @@ final class AudioStreams {
                 "0"), "m4a", "aac", Recovery.EXACT, overlap));
         rows.add(new Sound("aac", "defaults", coded("m4a", 44_100, "-ac", "2", "-c:a", "aac"), "m4a", "aac",
                 Recovery.CONVERGING, time(0.08)));
+        // ISO/IEC 14496-3, 4.5.2.8: the band replication starts with its header, which comes twice a second or so, and
+        // what a decoder gives of the high band until then is its own choice
         rows.add(new Sound("aac", "he-v2", Recipe.hosted("aac-CT_DecoderCheck-sbr_i-ps_i.mp4"), "m4a", "aac",
-                Recovery.CONVERGING, time(0.08)));
+                Recovery.CONVERGING, time(0.08), null, 1));
         // ffmpeg decodes neither the speech coder, the enhanced band replication nor the surround of USAC, and no other
         // decoder of them is at hand: only the frequency domain coder is held to these rules
         rows.add(new Sound("usac", "frequency-domain", Recipe.hosted("iso-23003-3-usac-smoke",
@@ -89,16 +92,17 @@ final class AudioStreams {
         // of nothing but the table of contents with one frame (code 0), is a lost one, which libopus conceals
         UnaryOperator<byte[]> empty = data -> new byte[]{(byte) (data[0] & 0xFC)};
         rows.add(new Sound("opus", "music", coded("mka", 48_000, "-ac", "2", "-c:a", "libopus"), "mka", "libopus",
-                Recovery.CONVERGING, time(0.08), empty));
+                Recovery.CONVERGING, time(0.08), empty, 0));
         rows.add(new Sound("opus", "speech", coded("mka", 48_000, "-ac", "1", "-c:a", "libopus", "-application",
-                "voip", "-b:a", "16k"), "mka", "libopus", Recovery.CONVERGING, time(0.08), empty));
+                "voip", "-b:a", "16k"), "mka", "libopus", Recovery.CONVERGING, time(0.08), empty, 0));
         // Vorbis I, 4.3.8: the output of a packet is the overlap of its window with that of the one before
         rows.add(new Sound("vorbis", "defaults", coded("mka", 44_100, "-ac", "2", "-c:a", "libvorbis"), "mka",
                 "libvorbis", Recovery.EXACT, overlap));
         // no specification names a pre-roll: that of Opus, whose speech coder predicts in the same way. RFC 4867, 5.3:
         // a frame of type 15 without data has the reference decoder conceal it
         rows.add(new Sound("amr", "narrow-band", coded("3gp", 8_000, "-ac", "1", "-c:a", "libopencore_amrnb", "-b:a",
-                "12.2k"), "3gp", "libopencore_amrnb", Recovery.CONVERGING, time(0.08), data -> new byte[]{0x7C}));
+                "12.2k"), "3gp", "libopencore_amrnb", Recovery.CONVERGING, time(0.08), data -> new byte[]{0x7C},
+                0));
         rows.add(new Sound("flac", "defaults", coded("mka", 44_100, "-ac", "2", "-c:a", "flac"), "mka", "flac",
                 Recovery.INDEPENDENT, none));
         rows.add(new Sound("alac", "defaults", coded("m4a", 44_100, "-ac", "2", "-c:a", "alac"), "m4a", "alac",
