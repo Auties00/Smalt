@@ -40,7 +40,7 @@ public final class PacketTable {
      * @param run the run, which records the tool as its judge
      * @param file the file
      * @return the table
-     * @throws IllegalStateException if ffprobe lists no packet, or one without a time
+     * @throws IllegalStateException if ffprobe lists no packet, one without a time, or more bytes than the file has
      */
     public static PacketTable of(CaseRun run, Path file) throws IOException {
         var output = new String(run.judge(Oracle.Tool.FFPROBE, "-v", "error", "-show_entries",
@@ -81,7 +81,14 @@ public final class PacketTable {
         if (packets.isEmpty()) {
             throw new IllegalStateException("ffprobe lists no packet of " + file);
         }
-        return new PacketTable(Files.size(file), packets);
+        var size = Files.size(file);
+        var listed = packets.stream().mapToLong(Packet::size).sum();
+        if (listed > size) {
+            // budgets grow with the sizes, so sizes that cannot be true would let anything pass
+            throw new IllegalStateException("ffprobe lists " + listed + " bytes of packets in the " + size + " of "
+                    + file);
+        }
+        return new PacketTable(size, packets);
     }
 
     /** {@return the size of the file in bytes} */
@@ -99,6 +106,28 @@ public final class PacketTable {
         return packets.stream().filter(packet -> packet.stream() == stream).count();
     }
 
+    /**
+     * Returns the packets of a stream a decoder has to take for the picture shown at a time: from the last key frame at
+     * or before it, in file order, to the last packet shown no later.
+     *
+     * @param stream the stream
+     * @param seconds the time, from the earliest packet of the file
+     * @return the number of packets
+     */
+    public long packetsTo(int stream, double seconds) {
+        var time = seconds + packets.stream().mapToDouble(Packet::seconds).min().orElseThrow();
+        var own = packets.stream().filter(packet -> packet.stream() == stream).toList();
+        var first = 0;
+        var last = 0;
+        for (var i = 0; i < own.size(); i++) {
+            if (own.get(i).seconds() <= time) {
+                last = i;
+                first = own.get(i).key() ? i : first;
+            }
+        }
+        return last - first + 1;
+    }
+
     /** {@return the end of the presentation, the latest time of a packet, in seconds} */
     public double seconds() {
         return packets.stream().mapToDouble(Packet::seconds).max().orElseThrow();
@@ -106,7 +135,7 @@ public final class PacketTable {
 
     /** {@return the bytes of the file that are not packets of ffprobe's list: headers, indexes and framing} */
     public long overhead() {
-        return Math.max(0, fileSize - packets.stream().mapToLong(Packet::size).sum());
+        return fileSize - packets.stream().mapToLong(Packet::size).sum();
     }
 
     /**

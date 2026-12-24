@@ -710,7 +710,8 @@ public final class Oracle {
      * validators of {@link #assertDecodesCleanly(Path)}.
      */
     public static void assertFfmpegDecodes(Path input) throws IOException {
-        run(Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror", "-i", input.toString(), "-f", "null", "-"));
+        run(Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror", "-i", input.toString(),
+                "-f", "null", "-"));
     }
 
     private static Drain drain(InputStream stream, java.io.OutputStream target) {

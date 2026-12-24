@@ -22,13 +22,16 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import java.io.BufferedInputStream;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,10 +49,13 @@ class JavaSoundCostTest {
     private static final int STARTED = 44_100 * 4;
 
     /**
-     * What a server may have sent on a connection the client has left, which differs from run to run: the send buffer and
-     * the receive window, which the system grows to some megabytes on a fast connection. The file is much larger.
+     * What a server may have sent on a connection the client has left, which differs from run to run: the send buffer
+     * and the receive window, which the system grows to some megabytes on a fast connection. The file is much larger.
      */
     private static final long IN_FLIGHT = 8L << 20;
+
+    /** The connections a reader that asks for ranges needs: for the head, the index and the media. */
+    private static final int CONNECTIONS = 3;
 
     /** The bytes read around the index and the media: a window at the head and at the tail of the file. */
     private static final long WINDOWS = 2L << 20;
@@ -86,20 +92,25 @@ class JavaSoundCostTest {
         var file = Corpus.file(recipe);
         var table = PacketTable.of(run, file);
         run.measure("file", table.fileSize());
-        try (var server = new FixtureServer()) {
-            server.put("/file.m4a", Files.readAllBytes(file)).etag = "\"1\"";
-            var url = server.uri("/file.m4a").toURL();
+        try (var server = new FixtureServer(); var behind = new FixtureServer()) {
+            var data = Files.readAllBytes(file);
+            server.put("/file.m4a", data).etag = "\"1\"";
+            behind.put("/file.m4a", data).etag = "\"1\"";
+            var uri = server.uri("/file.m4a");
+            var taken = new AtomicLong();
+            // connections opened through the URL are counted where their bytes are read; others by the server
+            var url = URL.of(uri, new CountingHandler(behind.uri("/file.m4a").toURL(), taken));
             // what the same library needs when it is given the address itself
-            download(run, server, table, "core", () -> {
-                try (var source = MediaSource.of(URI.create(url.toString())); var reader = AudioReader.open(source)) {
+            download(run, server, taken, table, "core", () -> {
+                try (var source = MediaSource.of(uri); var reader = AudioReader.open(source)) {
                     assertTrue(reader.read().frames() > 0);
                 }
             });
             // Smalt's reader alone: AudioSystem asks the readers of the JDK first, each over a connection of its own
             var reader = new SmaltAudioFileReader();
-            download(run, server, table, "describe", () -> assertEquals(44_100, reader.getAudioFileFormat(url)
+            download(run, server, taken, table, "describe", () -> assertEquals(44_100, reader.getAudioFileFormat(url)
                     .getFormat().getSampleRate()));
-            download(run, server, table, "start", () -> {
+            download(run, server, taken, table, "start", () -> {
                 try (var encoded = reader.getAudioInputStream(url)) {
                     start(encoded);
                 }
@@ -107,16 +118,75 @@ class JavaSoundCostTest {
         }
     }
 
-    private static void download(CaseRun run, FixtureServer server, PacketTable table, String name,
+    private static void download(CaseRun run, FixtureServer server, AtomicLong taken, PacketTable table, String name,
                                  Throwing.Runnable operation) throws Exception {
         server.reset();
+        taken.set(0);
         operation.run();
-        run.measure(name + ".requests", server.requests());
         // the sample table of ALAC takes at most 20 bytes a packet: a size, a time run and a chunk offset
-        var index = Math.min(table.overhead(), 20L * table.packets().size());
-        run.atMost(name, server.bodyBytes(), index + table.mostBytes(2) + WINDOWS
-                + server.requests() * IN_FLIGHT, "the index, two seconds of media, the windows read around them and"
-                + " what is in flight on each connection");
+        var needed = Math.min(table.overhead(), 20L * table.packets().size()) + table.mostBytes(2) + WINDOWS;
+        run.atMost(name, taken.get(), needed, "the index, two seconds of media and the windows read around them");
+        run.measure(name + ".requests", server.requests());
+        run.atMost(name + ".sent", server.bodyBytes(), needed + CONNECTIONS * IN_FLIGHT, "the same, and what is in"
+                + " flight on the connections for the head, the index and the media");
+    }
+
+    /** Opens connections to another address in place of the one asked for, and counts the bytes read from them. */
+    private static final class CountingHandler extends URLStreamHandler {
+        private final URL target;
+        private final AtomicLong taken;
+
+        CountingHandler(URL target, AtomicLong taken) {
+            this.target = target;
+            this.taken = taken;
+        }
+
+        @Override
+        protected URLConnection openConnection(URL url) throws IOException {
+            var connection = target.openConnection();
+            return new URLConnection(url) {
+                @Override
+                public void connect() throws IOException {
+                    connection.connect();
+                }
+
+                @Override
+                public void setRequestProperty(String key, String value) {
+                    connection.setRequestProperty(key, value);
+                }
+
+                @Override
+                public String getHeaderField(String name) {
+                    return connection.getHeaderField(name);
+                }
+
+                @Override
+                public InputStream getInputStream() throws IOException {
+                    return new FilterInputStream(connection.getInputStream()) {
+                        @Override
+                        public int read() throws IOException {
+                            var value = super.read();
+                            taken.addAndGet(value < 0 ? 0 : 1);
+                            return value;
+                        }
+
+                        @Override
+                        public int read(byte[] buffer, int offset, int length) throws IOException {
+                            var count = super.read(buffer, offset, length);
+                            taken.addAndGet(Math.max(0, count));
+                            return count;
+                        }
+
+                        @Override
+                        public long skip(long count) throws IOException {
+                            var skipped = super.skip(count);
+                            taken.addAndGet(skipped);
+                            return skipped;
+                        }
+                    };
+                }
+            };
+        }
     }
 
     private static void start(AudioInputStream encoded) throws Exception {
@@ -136,21 +206,7 @@ class JavaSoundCostTest {
     }
 
     private static String child(String kind, Path file) throws Exception {
-        var command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Xmx" + HEAP_MEGABYTES + "m", "--add-modules", "jdk.incubator.vector"));
-        command.addAll(ChildJvm.cpuArgs());
-        command.addAll(List.of("-cp", System.getProperty("java.class.path"), Player.class.getName(), kind,
-                file.toString()));
-        var process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        try {
-            var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            if (!process.waitFor(5, TimeUnit.MINUTES) || process.exitValue() != 0 || output.isEmpty()) {
-                throw new IllegalStateException("the child JVM ended without a verdict: " + output);
-            }
-            return output;
-        } finally {
-            process.destroyForcibly();
-        }
+        return ChildJvm.output(List.of("-Xmx" + HEAP_MEGABYTES + "m"), Player.class, kind, file.toString());
     }
 
     /** Plays a second of a file in a JVM of its own, and prints whether its heap sufficed. */

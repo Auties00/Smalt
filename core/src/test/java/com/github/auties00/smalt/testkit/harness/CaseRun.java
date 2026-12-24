@@ -9,11 +9,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
 
 /**
- * One run of a case: the rules its check states, what it measured and the outside tools it asked. A broken rule does not
- * end the case, so that one run reports every rule that does not hold.
+ * One run of a case: the rules its check states, what it measured and the outside tools it asked. A broken rule does
+ * not end the case, so that one run reports every rule that does not hold.
  */
 public final class CaseRun {
     /** The time an outside tool has for one answer. */
@@ -44,6 +45,10 @@ public final class CaseRun {
      * @param message what was expected and what was found
      */
     public void expect(String rule, boolean holds, String message) {
+        judge(rule, holds, message, null);
+    }
+
+    private void judge(String rule, boolean holds, String message, Long measured) {
         rules++;
         if (holds) {
             return;
@@ -52,6 +57,14 @@ public final class CaseRun {
         entry.put("rule", rule);
         entry.put("message", message);
         var difference = Differences.find(differences, check, rule, id);
+        if (difference.isPresent() && measured != null) {
+            var ceiling = difference.get().ceiling();
+            entry.put("ceiling", ceiling == null ? null : ceiling.value(measures));
+            if (ceiling != null && measured > ceiling.value(measures)) {
+                entry.put("message", message + "; beyond the ceiling of " + difference.get().id());
+                difference = Optional.empty();
+            }
+        }
         if (difference.isPresent()) {
             entry.put("difference", difference.get().id());
             entry.put("approved", difference.get().approved());
@@ -60,7 +73,7 @@ public final class CaseRun {
             }
         } else {
             verdict = Verdict.FAIL;
-            failures.append(rule).append(": ").append(message).append('\n');
+            failures.append(rule).append(": ").append(entry.get("message")).append('\n');
         }
         broken.add(entry);
     }
@@ -76,7 +89,8 @@ public final class CaseRun {
     public void atMost(String rule, long measured, long budget, String reason) {
         measure(rule, measured);
         measure(rule + ".budget", budget);
-        expect(rule, measured <= budget, measured + ", more than the budget of " + budget + " (" + reason + ")");
+        judge(rule, measured <= budget, measured + ", more than the budget of " + budget + " (" + reason + ")",
+                measured);
     }
 
     /**

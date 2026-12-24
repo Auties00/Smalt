@@ -21,8 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * A local HTTP/1.1 server of in-memory resources for the HTTP source tests, which counts every request and the body
  * bytes it sends, honors single byte ranges and {@code If-Range} unless told not to, and injects transient statuses,
- * truncated and stalled bodies, capped parts, redirects and header checks on demand. It counts the bytes before it sends
- * them, those of a body without a range in pieces of 64 KiB: a client that has its body may go on to read or reset the counts before the handler runs again.
+ * truncated and stalled bodies, capped parts, redirects and header checks on demand. It counts the bytes before it
+ * sends them, those of a body without a range in pieces of 64 KiB: a client that has its body may go on to read or
+ * reset the counts before the handler runs again.
  */
 public final class FixtureServer implements AutoCloseable {
     /** One resource and how the server misbehaves when serving it. */

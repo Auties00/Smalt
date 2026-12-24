@@ -30,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Tag("harness-cost")
 @DisplayName("Cost: describing pictures through ImageIO")
 class ImageIoCostTest {
+    /** The bytes that hold the headers and the metadata of these files, with the buffers around them. */
+    private static final long HEADERS = 1L << 20;
+
     private static final String REASON = "a twentieth of a full read: every format keeps its size, metadata and"
             + " thumbnails outside the coded pixels";
 
@@ -38,7 +41,8 @@ class ImageIoCostTest {
     Stream<DynamicTest> describe() throws Exception {
         return Check.of(ImageIoCostTest.class).cases("imageio-describe", Stills.cases().stream()
                 // the JDK reads these, and Smalt offers no reader of its own
-                .filter(image -> !image.format().equals("png") && !image.format().equals("gif")).toList(), ImageIoCostTest::describe);
+                .filter(image -> !image.format().equals("png") && !image.format().equals("gif")).toList(),
+                ImageIoCostTest::describe);
     }
 
     private static void describe(Stills.Image image, CaseRun run) throws Exception {
@@ -48,19 +52,22 @@ class ImageIoCostTest {
         var width = Integer.parseInt(Json.at(probed, "streams", 0, "width").toString());
         try (var meter = Meter.of(List.of())) {
             // the classes load, and their tables are built, before anything is measured
-            allocated(meter, image, file, reader -> reader.read(0));
-            var whole = allocated(meter, image, file, reader -> assertEquals(width, reader.read(0).getWidth()));
+            cost(meter, image, file, reader -> reader.read(0));
+            var whole = cost(meter, image, file, reader -> assertEquals(width, reader.read(0).getWidth())).allocated();
             run.measure("read", whole);
-            run.atMost("size", allocated(meter, image, file, reader -> assertEquals(width, reader.getWidth(0))),
-                    whole / 20, REASON);
-            run.atMost("metadata", allocated(meter, image, file, reader ->
-                    assertNotNull(reader.getImageMetadata(0))), whole / 20, REASON);
-            run.atMost("thumbnails", allocated(meter, image, file, reader -> reader.getNumThumbnails(0)), whole / 20,
-                    REASON);
+            judge(run, "size", cost(meter, image, file, reader -> assertEquals(width, reader.getWidth(0))), whole);
+            judge(run, "metadata", cost(meter, image, file, reader -> assertNotNull(reader.getImageMetadata(0))),
+                    whole);
+            judge(run, "thumbnails", cost(meter, image, file, reader -> reader.getNumThumbnails(0)), whole);
         }
     }
 
-    private static long allocated(Meter meter, Stills.Image image, Path file, Throwing.Consumer<ImageReader> operation)
+    private static void judge(CaseRun run, String name, Meter.Cost cost, long whole) {
+        run.atMost(name, cost.allocated(), whole / 20, REASON);
+        run.atMost(name + ".bytes", cost.fileRead(), HEADERS, "headers and metadata, without the pixels");
+    }
+
+    private static Meter.Cost cost(Meter meter, Stills.Image image, Path file, Throwing.Consumer<ImageReader> operation)
             throws Exception {
         return meter.measure(() -> {
             try (var input = ImageIO.createImageInputStream(file.toFile())) {
@@ -72,7 +79,7 @@ class ImageIoCostTest {
                     reader.dispose();
                 }
             }
-        }).allocated();
+        });
     }
 
     /** Returns Smalt's reader of a format, which the JDK's own reader shadows for some. */

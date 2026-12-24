@@ -11,6 +11,7 @@ import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.Meter;
 import com.github.auties00.smalt.testkit.harness.PacketTable;
 import com.github.auties00.smalt.testkit.harness.Samples;
+import com.github.auties00.smalt.track.Codec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
@@ -42,7 +43,8 @@ class AudioSeekCostTest {
         var briefTable = PacketTable.of(run, brief);
         var table = PacketTable.of(run, extended);
         var codec = Media.probe(brief).audio().orElseThrow().codec();
-        Skip.unless(AudioDecoders.isSupported(codec), "input:no-decoder", "Smalt has no decoder of " + codec);
+        // any other codec that lost its decoder is an error
+        Skip.when(codec == Codec.MP2 && !AudioDecoders.isSupported(codec), "input:no-decoder", "Smalt decodes no MP2");
         Class<?> decoder;
         try (var reader = AudioReader.open(new CountingSource(Files.readAllBytes(brief)));
              var created = AudioDecoders.create(reader.track())) {
@@ -63,6 +65,8 @@ class AudioSeekCostTest {
                     : Budgets.seekPackets(table, 0, Budgets.SEEK_SECONDS);
             var container = Budgets.container(sample.format());
             var bytes = Budgets.seekBytes(container, table, Budgets.SEEK_SECONDS);
+            // the classes load, and build their tables, before anything is measured
+            seek(meter, Files.readAllBytes(brief), briefTable.seconds());
             var shortCosts = seek(meter, Files.readAllBytes(brief), briefTable.seconds());
             var longCosts = seek(meter, Files.readAllBytes(extended), table.seconds());
             run.measure("file.bytes", table.fileSize());
@@ -71,6 +75,11 @@ class AudioSeekCostTest {
             run.measure("open.allocated", longCosts.open.allocated());
             run.measure("first.allocated", longCosts.first.allocated());
             run.measure("repeat.allocated", longCosts.repeat.allocated());
+            var growth = Budgets.growth(briefTable, table);
+            run.atMost("first.growth.allocated", longCosts.first.allocated() - shortCosts.first.allocated(), growth,
+                    Budgets.GROWTH_REASON);
+            run.atMost("repeat.growth.allocated", longCosts.repeat.allocated() - shortCosts.repeat.allocated(), growth,
+                    Budgets.GROWTH_REASON);
             run.atMost("open.bytes", longCosts.openBytes, Budgets.openBytes(container, table)
                     + table.mostBytes(Budgets.SEEK_SECONDS), "the headers, the index and the first block");
             run.atMost("first.bytes", longCosts.firstBytes, bytes, Budgets.SEEK_REASON);

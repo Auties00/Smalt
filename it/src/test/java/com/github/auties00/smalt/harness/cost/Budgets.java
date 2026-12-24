@@ -8,9 +8,9 @@ import com.github.auties00.smalt.testkit.harness.PacketTable;
 final class Budgets {
     /**
      * The media around a target that a seek may touch, in seconds: up to 5 s back to an index point (the longest a
-     * Matroska cluster is meant to last, RFC 9559 section 25.1, and what ffmpeg writes for audio), and as much again for
-     * the pre-roll of the codec (80 ms for Opus, RFC 7845 section 4.6; a second of frames at most for the others), the
-     * packets that show how the timestamps map to samples, and the block returned.
+     * Matroska cluster is meant to last, RFC 9559 section 25.1, and what ffmpeg writes for audio), and as much again
+     * for the pre-roll of the codec (80 ms for Opus, RFC 7845 section 4.6; a second of frames at most for the others),
+     * the packets that show how the timestamps map to samples, and the block returned.
      */
     static final double SEEK_SECONDS = 10;
 
@@ -44,6 +44,15 @@ final class Budgets {
      */
     private static final long TS_PROBE = 5_000_000;
 
+    /**
+     * What a parser may allocate for each packet: the index entry read (up to 40 bytes) and three columns of 8 bytes,
+     * the offset, the time and the size, grown by doubling, which allocates each up to three times.
+     */
+    private static final long ALLOCATED_PER_PACKET = INDEX_ENTRY + 3 * 8 * 3;
+
+    /** Where {@link #growth} comes from, for a message. */
+    static final String GROWTH_REASON = "more than the short file needs: the longer index, and a tenth of the file";
+
     private Budgets() {
         throw new AssertionError();
     }
@@ -56,6 +65,23 @@ final class Budgets {
     /** {@return the most bytes the index and the headers of a file take, never more than its bytes outside packets} */
     static long index(PacketTable table) {
         return Math.min(table.overhead(), INDEX_ENTRY * table.packets().size());
+    }
+
+    /** {@return the bytes a parser may allocate for the index of a file} */
+    static long indexAllocation(PacketTable table) {
+        return ALLOCATED_PER_PACKET * table.packets().size();
+    }
+
+    /**
+     * Returns how much more an operation may allocate on a long file than on a short one of the same content. An
+     * operation that holds the file goes beyond it by the bytes of the file.
+     *
+     * @param brief the packets of the short file
+     * @param extended the packets of the long file
+     * @return the bytes
+     */
+    static long growth(PacketTable brief, PacketTable extended) {
+        return indexAllocation(extended) - indexAllocation(brief) + extended.fileSize() / 10;
     }
 
     /** {@return the packets of a stream a seek may decode, for a stretch of media} */

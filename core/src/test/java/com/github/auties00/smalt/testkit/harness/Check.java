@@ -32,8 +32,8 @@ import java.util.zip.CRC32;
  *       hold every case once;</li>
  *   <li>{@code smalt.harness.case}, a regular expression, runs the cases whose id it is found in.</li>
  * </ul>
- * The report is {@code target/harness/<check>-<process id>.jsonl} of the module, one object for each case that ran, after
- * one with the ids of the {@code planned} cases of each test.
+ * The report is {@code target/harness/<check>-<process id>.jsonl} of the module, one object for each case that ran,
+ * after one with the ids of the {@code planned} cases of each test.
  */
 public final class Check {
     /** The tag of every check. */
@@ -103,7 +103,7 @@ public final class Check {
         return operation + ":" + input.format() + "/" + input.name();
     }
 
-    /** Returns the cases of a shard, spread by their rank among the sorted ids, whatever order the check lists them in. */
+    /** Returns the cases of a shard, spread by their rank among the sorted ids, in whatever order they are listed. */
     <T> List<Case<T>> select(String operation, List<Case<T>> cases, String shard, String filter) {
         var part = 0;
         var parts = 1;
