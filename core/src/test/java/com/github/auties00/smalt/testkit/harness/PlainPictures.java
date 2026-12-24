@@ -20,9 +20,10 @@ public final class PlainPictures {
     }
 
     /**
-     * How well a picture coded with loss has to agree, in decibels. Two decoders give the same samples or nearly so, and
-     * then turn half as many of color as of brightness into pixels, each with its own filter, which the noise in these
-     * pictures makes the most of. A picture turned, moved by a pixel or taken for the one beside it is below 20 dB.
+     * How well a picture coded with loss has to agree, in decibels. Two decoders give the same samples or nearly so,
+     * and then turn half as many of color as of brightness into pixels, each with its own filter, which the noise in
+     * these pictures makes the most of. A picture turned, moved by a pixel or taken for the one beside it is below 20
+     * dB.
      */
     private static final double AGREES = 24;
 
@@ -41,11 +42,14 @@ public final class PlainPictures {
     public static void judge(CaseRun run, Path file, Stills.Image image, List<Shown> shown) throws Exception {
         var input = file;
         var count = switch (image.format()) {
-            // ffmpeg reads the first page, and of HEIC the picture beside the animation
-            case "tiff", "ico", "heic" -> 1;
-            default -> shown.size();
+            // ffmpeg reads the first page
+            case "tiff", "ico" -> 1;
+            default -> image.options().startsWith("six-") ? Albums.PICTURES : 1;
         };
-        if (image.format().equals("webp") && shown.size() > 1) {
+        // the first stream of these is the picture a reader of stills shows
+        var stream = image.options().startsWith("six-") && List.of("avif", "heic").contains(image.format()) ? "0:v:1"
+                : "0:v:0";
+        if (image.format().equals("webp") && count > 1) {
             // it reads no animated WebP: the first frame, which covers the canvas, is taken out
             input = Scratch.directory("ways").resolve(file.getFileName() + ".first.webp");
             run.judge(Oracle.Tool.WEBPMUX, "-info", file.toString());
@@ -55,15 +59,16 @@ public final class PlainPictures {
         }
         var first = shown.getFirst();
         var size = first.width() * first.height() * 4;
-        var theirs = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", input.toString(), "-map", "0:v:0",
+        var theirs = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", input.toString(), "-map", stream,
                 "-frames:v", Integer.toString(count), "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba",
                 "-");
         run.expect("plain.count", theirs.length == (long) size * count, theirs.length / (double) size + " pictures of "
-                + first.width() + "x" + first.height() + ", Smalt shows " + count);
+                + first.width() + "x" + first.height());
+        run.expect("plain.shown", shown.size() >= count, "Smalt shows " + shown.size() + " pictures of " + count);
         var exact = List.of("png", "apng", "gif", "bmp", "tiff").contains(image.format()) || image.options()
                 .equals("lossless");
         var worst = Double.POSITIVE_INFINITY;
-        for (var index = 0; index < Math.min(count, theirs.length / size); index++) {
+        for (var index = 0; index < Math.min(Math.min(count, shown.size()), theirs.length / size); index++) {
             var ratio = ratio(shown.get(index).pixels(), theirs, index * size);
             worst = Math.min(worst, ratio);
             run.expect("plain.pictures", exact ? ratio == Double.POSITIVE_INFINITY : ratio >= AGREES, "picture " + index

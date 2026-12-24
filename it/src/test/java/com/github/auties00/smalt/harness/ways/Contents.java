@@ -168,9 +168,9 @@ final class Contents {
     }
 
     /** Returns the pictures of a file as an application shows them: its frames, or its only one or first page. */
-    static List<PlainPictures.Shown> shown(Path file) throws Exception {
+    static List<PlainPictures.Shown> shown(Path file, boolean animated) throws Exception {
         var shown = new ArrayList<PlainPictures.Shown>();
-        if (Images.probe(file).animated()) {
+        if (animated) {
             try (var reader = Images.openAnimation(MediaSource.of(file))) {
                 for (var frame = reader.read(); frame != null; frame = reader.read()) {
                     shown.add(shown(frame.picture()));

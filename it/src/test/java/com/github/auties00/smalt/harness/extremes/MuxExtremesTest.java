@@ -121,10 +121,9 @@ class MuxExtremesTest {
                     run.expect("refused.call", written.size() == extreme, "packet " + written.size() + " is refused, "
                             + (extreme > packets.size() ? "and none is extreme" : "packet " + extreme
                             + " is the first with an extreme value") + ": " + refused);
-                    run.expect("refused.value", !input.timing().storable(input.container().format(),
-                            input.base(), ticks, packets.stream().anyMatch(other -> other.pts() != other.dts())), "the container"
-                            + " stores every one of these"
-                            + " times: " + refused);
+                    var reordered = packets.stream().anyMatch(other -> other.pts() != other.dts());
+                    run.expect("refused.value", !input.timing().storable(input.container().format(), input.base(),
+                            ticks, reordered), "the container stores every one of these times: " + refused);
                     refusal = true;
                     break;
                 }

@@ -116,7 +116,8 @@ class WaysTest {
                             "the file itself: " + part.getValue());
                 }
                 var file = Corpus.file(image.width(Stills.SMALL));
-                PlainPictures.judge(run, file, image, Contents.shown(file));
+                PlainPictures.judge(run, file, image, Contents.shown(file, image.options()
+                        .startsWith("six-frames")));
                 for (var way : others()) {
                     compare(run, way, false, plain, () -> Contents.picture(() -> ways.open(way)));
                 }

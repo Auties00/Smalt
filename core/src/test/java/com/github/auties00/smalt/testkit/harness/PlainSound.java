@@ -128,9 +128,11 @@ public final class PlainSound {
             }
             most = Math.max(most, noise / signal);
             if (noise > limit * signal) {
-                run.expect("plain.samples", false, "second " + second + " differs from ffmpeg's by "
-                        + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift + " samples");
-                break;
+                run.expect(second == 0 ? "plain.start" : "plain.samples", false, "second " + second
+                        + " differs from ffmpeg's by " + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift + " samples");
+                if (second > 0) {
+                    break;
+                }
             }
         }
         run.measure("plain.decibels", most == 0 ? 999 : -10 * Math.log10(most));

@@ -19,3 +19,4 @@ extremes-nothing-mp3	extremes	empty-file	length:mp3/mp3/0	An MP3 file is only fr
 extremes-nothing-adts-muxer	extremes	empty-file	nothing:adts/no-packet	An ADTS file is only frames, so a sound of no samples is a file of no bytes. ffmpeg writes the same.	no
 extremes-nothing-mp3-muxer	extremes	empty-file	nothing:mp3/no-packet	An MP3 file is only frames, so a sound of no samples is a file of no bytes. ffmpeg writes an ID3 tag of its own and nothing else.	no
 extremes-nothing-srt	extremes	empty-file	nothing:srt/no-packet	A SubRip file is only cues, so one without a cue is a file of no bytes.	no
+ways-usac-start	ways	plain.start	*:mp4/usac/*	Only the first access unit differs, by half of its level: Smalt decodes the AudioPreRoll of the stream (ISO/IEC 23003-3), so that the unit has what it overlaps with, and ffmpeg plays it as if nothing came before. Every later unit agrees by 60 dB. ffmpeg is the only judge here.	no
