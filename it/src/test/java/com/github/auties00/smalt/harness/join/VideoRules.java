@@ -152,11 +152,12 @@ final class VideoRules {
 
     /**
      * A decoder that leaves out the frame of a packet it was given says so, by a failure or by the mark of another
-     * frame. A stream that starts late has nothing to report: decoding begins where the format allows it.
+     * frame. An H.264 or HEVC stream that starts late has nothing to report: decoding begins where the format allows
+     * it. The decoders that mark nothing reject the packets before that point instead.
      */
     private static void silent(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
             throws Exception {
-        if (fault.late()) {
+        if (fault.late() && video.nal()) {
             return;
         }
         var shown = new HashSet<Long>();
@@ -265,9 +266,7 @@ final class VideoRules {
                 && new HashSet<>(ours).size() == ours.size()
                 // the times are those of packets that arrived, and in order unless the packets were not
                 && fault.packets().stream().map(CodedVideo.Coded::pts).toList().containsAll(more)
-                // nor the one that starts the picture order counts anew was lost
-                && (fault.swapped() || !fault.evident() && !fault.late()
-                || ours.stream().sorted().toList().equals(ours));
+                && (fault.swapped() || ordered(video, fault, ours));
         if (!fault.late() && honest) {
             // frames ffmpeg gives up
             tally.expect("times.marked", false, () -> message);
@@ -293,6 +292,27 @@ final class VideoRules {
             return;
         }
         tally.expect("times", false, () -> message);
+    }
+
+    /**
+     * Whether frames come in the order of their times. Where the picture that starts the picture order counts anew was
+     * lost, those before it and those after it have no common order, but each has its own.
+     */
+    private static boolean ordered(CodedVideo video, Fault fault, List<Long> frames) {
+        var restart = fault.packets().stream().noneMatch(packet -> packet.pts()
+                == video.packets.get(fault.packet()).pts()) && video.packets.get(fault.packet()).unit().start()
+                == AccessUnits.Start.CLOSED;
+        if (!restart) {
+            return frames.stream().sorted().toList().equals(frames);
+        }
+        for (var before : List.of(true, false)) {
+            var part = frames.stream().filter(pts -> video.frames.containsKey(pts)
+                    && video.frames.get(pts).packet() < fault.packet() == before).toList();
+            if (!part.stream().sorted().toList().equals(part)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether two lists hold the same frames in another order. */

@@ -287,6 +287,11 @@ class AudioJoinTest {
         var back = whole[0].length;
         var theirs = error(joined, Math.max(0, joined[0].length - back), reference,
                 Math.max(0, reference[0].length - back), window);
+        var length = Math.min(back, joined[0].length);
+        var apart = error(AudioFaults.tail(output, first), back - length, joined, joined[0].length - length,
+                Math.min(window, length));
+        run.measure(name + " apart", "%.2e own %.2e theirs %.2e".formatted(Math.sqrt(apart), Math.sqrt(error),
+                Math.sqrt(theirs)));
         var measure = Math.max(theirs, stream.difference);
         var sums = tally.sums(name.substring(0, name.indexOf(' ')));
         sums[0] += error;
