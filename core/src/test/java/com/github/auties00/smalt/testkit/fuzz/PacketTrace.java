@@ -128,8 +128,8 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
             expected.values().removeIf(sequence -> sequence.stream().noneMatch(PacketTrace::isKey));
             if (!ended || !tracksRead.keySet().containsAll(expected.keySet())) {
                 throw new AssertionError(what + ", before every packet, gives " + read.size()
-                        + " packets of the tracks " + tracksRead.keySet() + (ended ? "" : " and goes on") + "; the linear read gives "
-                        + packets.size() + ", with key frames in the tracks " + expected.keySet());
+                        + " packets of the tracks " + tracksRead.keySet() + (ended ? "" : " and goes on")
+                        + "; the linear read gives " + packets.size() + ", with key frames in the tracks " + expected.keySet());
             }
         }
         inOrder(what, read);
@@ -237,13 +237,16 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
 
     /**
      * Returns whether some packets of a sequence end at or before a time. One of unknown duration lasts until the next
-     * one of the track; the last one is taken to end at once.
+     * one of the track, but not longer than the usual distance of its packets, since a gap may follow it where a
+     * presentation joins parts; the last one is taken to end at once.
      */
     private boolean endsBy(List<Packet> sequence, int from, int to, long micros) {
+        var usual = usualDistance(sequence);
         for (var index = from; index < to; index++) {
             var packet = sequence.get(index);
+            var next = index + 1 < sequence.size() ? sequence.get(index + 1).pts() : packet.pts();
             var end = packet.duration() != Packet.UNKNOWN_DURATION ? packet.pts() + packet.duration()
-                    : index + 1 < sequence.size() ? Math.max(packet.pts(), sequence.get(index + 1).pts()) : packet.pts();
+                    : Math.clamp(next, packet.pts(), packet.pts() + usual);
             if (time(packet, end) > micros) {
                 return false;
             }
@@ -251,11 +254,23 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         return true;
     }
 
+    /** Returns the median distance of the timestamps of successive packets, or 0. */
+    private static long usualDistance(List<Packet> sequence) {
+        var distances = new ArrayList<Long>();
+        for (var index = 1; index < sequence.size(); index++) {
+            distances.add(Math.clamp(sequence.get(index).pts() - sequence.get(index - 1).pts(), 0, 1L << 40));
+        }
+        distances.sort(null);
+        return distances.isEmpty() ? 0 : distances.get(distances.size() / 2);
+    }
+
     /** Returns the times of the key frames, or {@code null} where the place of a seek is ambiguous or there is none. */
     private List<Long> keyTimes(List<Packet> sequence) {
         var times = new ArrayList<Long>();
         for (var packet : sequence) {
-            if (packet.pts() == Packet.NO_TIMESTAMP || isDamaged(packet)) {
+            if (packet.pts() < -(1L << 61) || packet.pts() > 1L << 61 || packet.duration() > 1L << 61
+                    || isDamaged(packet)) {
+                // no timestamp, or one whose sums do not fit a long
                 return null;
             }
             if (isKey(packet)) {
