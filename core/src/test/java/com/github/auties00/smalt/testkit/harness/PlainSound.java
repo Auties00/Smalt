@@ -129,7 +129,8 @@ public final class PlainSound {
             most = Math.max(most, noise / signal);
             if (noise > limit * signal) {
                 run.expect(second == 0 ? "plain.start" : "plain.samples", false, "second " + second
-                        + " differs from ffmpeg's by " + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift + " samples");
+                        + " differs from ffmpeg's by " + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift
+                        + " samples");
                 if (second > 0) {
                     break;
                 }
