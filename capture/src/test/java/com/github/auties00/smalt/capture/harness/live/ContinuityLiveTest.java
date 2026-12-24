@@ -7,6 +7,7 @@ import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
 import com.github.auties00.smalt.capture.audio.ProcessLoopbackMode;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter;
+import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Break;
 import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Report;
 import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Verdict;
 import com.github.auties00.smalt.capture.harness.meter.Noise;
@@ -124,19 +125,22 @@ class ContinuityLiveTest {
             var delay = starvation.millis();
             var own = path.rate == LiveAudio.RATE ? meter(sound).judge(heard) : resampled(sound, path.rate, heard);
             var other = meter(sound).judge(reference);
-            var unreported = unreported(own, other, recording, path.rate);
+            var losses = own.breaks().stream().filter(gap -> !shared(gap, other, path.rate)).toList();
             run.measure("seed", seed);
             run.measure("smalt" + suffix(attempt), own.toString());
             run.measure("java-sound" + suffix(attempt), other.toString());
             run.measure("longest-wait-ms" + suffix(attempt), delay);
             run.measure("overruns" + suffix(attempt), recording.session().overruns());
             if (delay > STARVED_MILLIS && !own.breaks().isEmpty()) {
+                // a busy machine may lose sound, but the session has to tell
+                var untold = losses.stream().filter(gap -> !told(gap, recording, path.rate)).toList();
+                run.expect("loss-told", untold.isEmpty(), "lost or repeated without a word: " + untold);
                 return null;
             }
             return () -> {
                 run.expect("no-failure", recording.failures().isEmpty(), recording.failures().toString());
                 whole(run, own, path.rate);
-                run.expect("loss-reported", unreported.isEmpty(), unreported);
+                run.expect("no-loss", losses.isEmpty(), "lost or repeated by the session alone, on a machine that kept up: " + losses);
             };
         }
     }
@@ -172,26 +176,18 @@ class ContinuityLiveTest {
         run.expect("clean", report.count(Verdict.DAMAGED) == 0, "other sound in the recording, or a wrong channel: " + report);
     }
 
-    /**
-     * Returns the breaks that neither the second recorder has at the same place, whose cause is then the player or
-     * the cable, nor the session reports.
-     */
-    private static String unreported(Report own, Report other, Recording recording, int rate) {
-        var text = new StringBuilder();
-        for (var gap : own.breaks()) {
-            var position = gap.position() * LiveAudio.RATE / rate;
-            // the start of a device's stream may lag, so a place is the same within two blocks
-            if (other.breaks().stream().anyMatch(found -> Math.abs(found.position() - position) <= LiveAudio.RATE / 50)) {
-                continue;
-            }
-            var reported = recording.reported(gap.at());
-            // stamps are good to a millisecond
-            if (gap.lost() > 0 && (reported[0] >= gap.lost() || Math.abs(reported[1] - gap.lost()) <= rate / 1_000)) {
-                continue;
-            }
-            text.append(gap).append(" (overruns ").append(reported[0]).append(", stamps ").append(reported[1]).append(" frames); ");
-        }
-        return text.toString();
+    /** Returns whether the second recorder has a break at the same place: then the player or the cable made it. */
+    private static boolean shared(Break gap, Report other, int rate) {
+        var position = gap.position() * LiveAudio.RATE / rate;
+        // the start of a device's stream may lag, so a place is the same within two blocks
+        return other.breaks().stream().anyMatch(found -> Math.abs(found.position() - position) <= LiveAudio.RATE / 50);
+    }
+
+    /** Returns whether the session tells of a loss: by its overruns, or by stamps that leave the time out. */
+    private static boolean told(Break gap, Recording recording, int rate) {
+        var reported = recording.reported(gap.at());
+        // the stamps of two reads were seen to jitter by a millisecond against each other
+        return gap.lost() > 0 && (reported[0] >= gap.lost() || Math.abs(reported[1] - gap.lost()) <= rate / 500);
     }
 
     @TestFactory
@@ -275,6 +271,7 @@ class ContinuityLiveTest {
             var common = reports.getFirst().breaks().stream().filter(gap -> reports.getLast().breaks().stream()
                     .anyMatch(found -> Math.abs(found.position() - gap.position()) <= LiveAudio.RATE / 50)).toList();
             if (starvation.millis() > STARVED_MILLIS && !common.isEmpty()) {
+                run.expect("loss-told", underruns > 0, "a pause without an underrun: " + common);
                 return null;
             }
             return () -> {
@@ -284,8 +281,7 @@ class ContinuityLiveTest {
                 run.expect("heard", report.first() >= 0 && report.last() - report.first() >= sound[0].length - LiveAudio.RATE / 50,
                         "not all that was written came out: " + report);
                 whole(run, report, LiveAudio.RATE);
-                run.expect("loss-reported", common.stream().allMatch(gap -> gap.lost() <= 0 && underruns > 0),
-                        "breaks in both recordings, with " + underruns + " underruns: " + common);
+                run.expect("no-loss", common.isEmpty(), "breaks in both recordings, on a machine that kept up: " + common);
             };
         }
     }

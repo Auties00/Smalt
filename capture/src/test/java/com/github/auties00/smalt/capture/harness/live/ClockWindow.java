@@ -24,6 +24,9 @@ final class ClockWindow extends Child {
 
     static final int HEIGHT = 240;
 
+    /** The width the window is given to change its size. */
+    static final int LARGE_WIDTH = 480;
+
     /** The place and size of the field in the window. */
     static final int FIELD_Y = 120;
 

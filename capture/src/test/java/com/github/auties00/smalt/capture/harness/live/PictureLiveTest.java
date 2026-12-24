@@ -98,9 +98,9 @@ class PictureLiveTest {
     private static ClockWindow window() throws Exception {
         LiveAudio.requireLive();
         Skip.unlessDevice(!VideoDevices.screens().isEmpty(), "window", "no display to show a window on");
-        // a corner of the primary screen, off the middle where somebody works
+        // a corner of the primary screen, off the middle where somebody works, with room for the larger size
         var screen = VideoDevices.primaryScreen().orElseThrow();
-        return ClockWindow.show(screen.x() + screen.width() - ClockWindow.WIDTH - 40, screen.y() + 60);
+        return ClockWindow.show(screen.x() + screen.width() - ClockWindow.LARGE_WIDTH - 40, screen.y() + 60);
     }
 
     /** What the pictures of a session showed for a while. */
@@ -110,7 +110,8 @@ class PictureLiveTest {
         private int backwards;
         private long oldest;
         private long latest = -1;
-        private long firstReadable = -1;
+        /** When the first picture came that was painted after the watch began, in milliseconds from then. */
+        private long firstNew = -1;
         private long stampDrift;
         private long offset = Long.MIN_VALUE;
         private boolean ended;
@@ -123,7 +124,7 @@ class PictureLiveTest {
         }
     }
 
-    /** Reads a session for a while; ages count from a time on. */
+    /** Reads a session for a while. */
     private static Watch watch(VideoCaptureSession session, long millis) throws InterruptedException {
         var watch = new Watch();
         var start = System.nanoTime();
@@ -147,8 +148,8 @@ class PictureLiveTest {
                 continue;
             }
             var age = ClockWindow.age(time, now);
-            if (watch.firstReadable < 0 && age <= AGE_MILLIS) {
-                watch.firstReadable = (now - start) / 1_000_000;
+            if (watch.firstNew < 0 && age <= (now - start) / 1_000_000) {
+                watch.firstNew = (now - start) / 1_000_000;
             }
             // the painted time counts modulo four hours: a step of more than half of that is one back
             if (watch.latest >= 0 && (time - watch.latest & 0xFFFFFF) > 0x7FFFFF) {
@@ -303,7 +304,7 @@ class PictureLiveTest {
                     switch (change.command) {
                         case "MOVE" -> fixture.ask("MOVE " + (window.x() - 150) + " " + (window.y() + 90));
                         // larger and of another shape: later sizes are rescaled to the size at the opening
-                        case "SIZE" -> fixture.ask("SIZE 480 260");
+                        case "SIZE" -> fixture.ask("SIZE " + ClockWindow.LARGE_WIDTH + " 260");
                         case "KILL" -> fixture.kill();
                         default -> fixture.ask(change.command);
                     }
@@ -327,7 +328,7 @@ class PictureLiveTest {
                     }
                     var back = watch(session, CHANGE_MILLIS);
                     run.measure("back", back.toString());
-                    run.expect("follows", back.firstReadable >= 0, "nothing of the window within " + CHANGE_MILLIS + " ms: " + back);
+                    run.expect("follows", back.firstNew >= 0, "nothing the window painted since within " + CHANGE_MILLIS + " ms: " + back);
                     long wait;
                     Watch seen;
                     try (var starvation = new Starvation()) {
@@ -338,8 +339,8 @@ class PictureLiveTest {
                     run.measure("longest-wait-ms", wait);
                     run.expect("goes-on", seen.failure == null && !seen.ended && seen.unreadable == 0 && seen.backwards == 0,
                             seen.toString());
-                    // here the change is judged, not the pace: a thread held by the machine is allowed for
-                    run.expect("fresh", seen.oldest <= AGE_MILLIS + wait, "old pictures: " + seen);
+                    // here only the change is judged; the moving cases hold the age of the pictures to its limit
+                    run.expect("fresh", seen.oldest <= CHANGE_MILLIS + wait, "old pictures: " + seen);
                     run.expect("size", session.width() == window.width() && session.height() == window.height(),
                             "the size changed: " + session.width() + "x" + session.height());
                 }
