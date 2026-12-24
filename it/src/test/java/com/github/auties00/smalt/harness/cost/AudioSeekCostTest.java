@@ -65,21 +65,12 @@ class AudioSeekCostTest {
                     : Budgets.seekPackets(table, 0, Budgets.SEEK_SECONDS);
             var container = Budgets.container(sample.format());
             var bytes = Budgets.seekBytes(container, table, Budgets.SEEK_SECONDS);
-            // the classes load, and build their tables, before anything is measured
-            seek(meter, Files.readAllBytes(brief), briefTable.seconds());
             var shortCosts = seek(meter, Files.readAllBytes(brief), briefTable.seconds());
             var longCosts = seek(meter, Files.readAllBytes(extended), table.seconds());
             run.measure("file.bytes", table.fileSize());
             run.measure("short.first.bytes", shortCosts.firstBytes);
             run.measure("short.first.packets", shortCosts.first.packets());
-            run.measure("open.allocated", longCosts.open.allocated());
-            run.measure("first.allocated", longCosts.first.allocated());
-            run.measure("repeat.allocated", longCosts.repeat.allocated());
-            var growth = Budgets.growth(briefTable, table);
-            run.atMost("first.growth.allocated", longCosts.first.allocated() - shortCosts.first.allocated(), growth,
-                    Budgets.GROWTH_REASON);
-            run.atMost("repeat.growth.allocated", longCosts.repeat.allocated() - shortCosts.repeat.allocated(), growth,
-                    Budgets.GROWTH_REASON);
+            Allocation.judge(sample, run, "audio-seek", List.of("first", "repeat"));
             run.atMost("open.bytes", longCosts.openBytes, Budgets.openBytes(container, table)
                     + table.mostBytes(Budgets.SEEK_SECONDS), "the headers, the index and the first block");
             run.atMost("first.bytes", longCosts.firstBytes, bytes, Budgets.SEEK_REASON);

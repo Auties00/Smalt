@@ -139,8 +139,8 @@ class DescribeCostTest {
                     held = copy.allocated();
                 } else {
                     // the index is read once and written once
-                    run.atMost("growth.copy.allocated", copy.allocated() - held, Budgets.growth(brief, table)
-                            + Budgets.indexAllocation(table), Budgets.GROWTH_REASON);
+                    run.atMost("growth.copy.allocated", copy.allocated() - held, Budgets.growth(brief, table, 2),
+                            Budgets.GROWTH_REASON);
                 }
 
                 var edited = Scratch.directory("harness-cost").resolve("edit-" + path.getFileName());
