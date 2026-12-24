@@ -62,8 +62,12 @@ class ImageFuzzTest {
                 });
         run.step("16-bit animation", () -> {
             try (var animation = PngDecoder.openAnimation(MediaSource.of(data), options)) {
-                for (var index = 0; index < Fuzz.LIMITS.maxFrames() && animation.read() != null; index++) {
-                    run.output();
+                for (var index = 0; index < Fuzz.LIMITS.maxFrames(); index++) {
+                    var frame = animation.read();
+                    if (frame == null) {
+                        break;
+                    }
+                    FuzzMedia.touch(run, frame.picture(), false);
                 }
             }
         });

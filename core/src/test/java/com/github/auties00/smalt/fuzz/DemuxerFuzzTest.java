@@ -14,7 +14,8 @@ import java.util.HexFormat;
 
 /**
  * Fuzz targets of the demuxers, one per container format that Smalt reads. Each input is detected, demuxed to
- * the last packet, seeked, probed and, where the format carries tags, tag-edited (see {@link FuzzMedia#demuxer}).
+ * the last packet, seeked, read once as a stream, probed and, where the format carries tags, tag-edited; every way of
+ * reading it must give the same packets (see {@link FuzzMedia#demuxer}).
  */
 class DemuxerFuzzTest {
     // the key of the encrypted seeds, for every key identifier
@@ -102,12 +103,12 @@ class DemuxerFuzzTest {
 
     /**
      * Demuxes a transport stream with every program exposed: each track must belong to one exposed program and each
-     * packet to a track, before and after a seek to the start.
+     * packet to a track, and the packets after a seek must be those of the linear read.
      */
     @FuzzTest
     void mpegTsAllPrograms(byte[] data) throws Exception {
         var run = Fuzz.start("mpeg-ts-all-programs");
-        var options = TsDemuxerOptions.builder().limits(Fuzz.LIMITS).allPrograms().build();
+        var options = TsDemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).allPrograms().build();
         run.step("demux", () -> {
             try (var demuxer = new TsDemuxer(MediaSource.of(data), options)) {
                 var ids = new java.util.HashSet<Integer>();
@@ -122,22 +123,11 @@ class DemuxerFuzzTest {
                     }
                     demuxer.trackDisposition(track.id());
                 }
-                for (var pass = 0; pass < 2; pass++) {
-                    for (var count = 0; count < Fuzz.MAX_PACKETS; count++) {
-                        var packet = demuxer.read();
-                        if (packet == null) {
-                            break;
-                        }
-                        if (!ids.contains(packet.trackId())) {
-                            throw new AssertionError("a packet of unknown track " + packet.trackId());
-                        }
-                        run.output();
+                FuzzMedia.linear(run, demuxer, data, packet -> {
+                    if (!ids.contains(packet.trackId())) {
+                        throw new AssertionError("a packet of unknown track " + packet.trackId());
                     }
-                    if (!demuxer.isSeekable()) {
-                        break;
-                    }
-                    demuxer.seek(0);
-                }
+                });
             }
         });
     }

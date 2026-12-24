@@ -4,14 +4,19 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.audio.AudioReaderOptions;
 import com.github.auties00.smalt.audio.process.Biquad;
+import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
+import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 import com.github.auties00.smalt.testkit.fuzz.FuzzPackets;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRun;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.Track;
+import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.transcode.AudioTranscodeOptions;
 import com.github.auties00.smalt.transcode.Fade;
 import com.github.auties00.smalt.transcode.OutputContainer;
@@ -45,14 +50,15 @@ class TranscodeFuzzTest {
     void concat(byte[] data) throws Exception {
         var run = Fuzz.start("transcode concat");
         var sources = new ArrayList<MediaSource>();
-        for (var part : split(data, FuzzPackets.MARKER)) {
+        var files = split(data, FuzzPackets.MARKER);
+        for (var part : files) {
             sources.add(MediaSource.of(part));
         }
-        var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.LIMITS)
+        var options = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.FILE_LIMITS)
                 .audio(AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE).build()).build();
         var sink = MediaSink.memory();
-        Throwing.ifPresent(transcode(run, () -> Transcoder.concat(sources, sink, options)), result -> {
-            check(sink.toByteArray(), result);
+        Throwing.ifPresent(transcode(run, true, files, () -> Transcoder.concat(sources, sink, options)), result -> {
+            check(run, sink.toByteArray(), result);
             run.output();
         });
     }
@@ -61,23 +67,24 @@ class TranscodeFuzzTest {
     void combine(byte[] data) throws Exception {
         var run = Fuzz.start("transcode combine");
         var inputs = new ArrayList<TranscodeInput>();
-        for (var part : split(data, FuzzPackets.MARKER)) {
+        var files = split(data, FuzzPackets.MARKER);
+        for (var part : files) {
             inputs.add(TranscodeInput.of(MediaSource.of(part)));
         }
         var first = MediaSink.memory();
         var second = MediaSink.memory();
-        var options = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder().limits(Fuzz.LIMITS).noVideo()
+        var options = TranscodeOptions.of(OutputContainer.MATROSKA).toBuilder().limits(Fuzz.FILE_LIMITS).noVideo()
                 .audio(AudioTranscodeOptions.builder().allTracks().codec(Codec.PCM_S16LE).build()).build();
         var outputs = List.of(new TranscodeOutput(first, options), new TranscodeOutput(second, options.toBuilder()
                 .audio(AudioTranscodeOptions.builder().codec(Codec.PCM_S16LE).sampleRate(8_000).build()).build()));
-        Throwing.ifPresent(transcode(run, () -> Transcoder.transcode(inputs, outputs)), results -> {
+        Throwing.ifPresent(transcode(run, false, files, () -> Transcoder.transcode(inputs, outputs)), results -> {
             if (results.size() != 2) {
                 throw new AssertionError("two outputs gave " + results.size() + " results");
             }
             // the reader decodes the first track only, while the result reports the longest of all tracks
             if (results.getFirst().streams().size() == 1 && results.getFirst().streams().getFirst().track().codec()
                     == Codec.PCM_S16LE) {
-                check(first.toByteArray(), results.getFirst());
+                check(run, first.toByteArray(), results.getFirst());
             }
             run.output();
         });
@@ -87,7 +94,7 @@ class TranscodeFuzzTest {
     void effects(byte[] data) throws Exception {
         var run = Fuzz.start("transcode effects");
         var audio = AudioTranscodeOptions.builder().codec(Codec.PCM_F32LE);
-        var job = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.LIMITS);
+        var job = TranscodeOptions.of(OutputContainer.WAV).toBuilder().limits(Fuzz.FILE_LIMITS);
         if (run.sampled(data, 0, 3)) {
             job.speed(1.5);
             audio.pitch(0.8);
@@ -101,37 +108,68 @@ class TranscodeFuzzTest {
         }
         var options = job.audio(audio.build()).build();
         var sink = MediaSink.memory();
-        Throwing.ifPresent(transcode(run, () -> Transcoder.transcode(MediaSource.of(data), sink, options)), result -> {
-            check(sink.toByteArray(), result);
+        Throwing.ifPresent(transcode(run, false, List.of(data),
+                () -> Transcoder.transcode(MediaSource.of(data), sink, options)), result -> {
+            check(run, sink.toByteArray(), result);
             run.output();
         });
     }
 
     /**
-     * Runs a transcode as a step, an {@link IllegalArgumentException} (options the input cannot satisfy, files of a
-     * concatenation whose tracks differ) being a rejection.
+     * Runs a transcode as a step. An {@link IllegalArgumentException} is a finding, unless the target can see for
+     * itself that it asked for what {@link Transcoder} documents as an argument error: audio of files without an
+     * audio track, or a concatenation of files with different tracks.
+     *
+     * @param run the run
+     * @param concatenated whether the files are concatenated
+     * @param files the files
+     * @param action the transcode
      */
-    private static <T> Optional<T> transcode(FuzzRun run,
-                                                       Throwing.Supplier<T> action) throws Exception {
+    private static <T> Optional<T> transcode(FuzzRun run, boolean concatenated, List<byte[]> files,
+                                             Throwing.Supplier<T> action) throws Exception {
         try {
             return run.value("transcode", action);
         } catch (IllegalArgumentException exception) {
-            run.reject("transcode: " + exception.getMessage());
+            var kinds = new ArrayList<List<TrackKind>>();
+            for (var file : files) {
+                kinds.add(kinds(file));
+            }
+            if (kinds.stream().noneMatch(tracks -> tracks.contains(TrackKind.AUDIO))) {
+                run.accept("transcode-without-audio", exception);
+            } else if (concatenated && kinds.stream().distinct().count() > 1) {
+                run.accept("concat-of-different-tracks", exception);
+            } else {
+                throw exception;
+            }
             return Optional.empty();
         }
     }
 
     /**
-     * Checks that an output decodes to the duration its transcode reports.
+     * {@return the kinds of the tracks of a file, in order; none for a file no demuxer opens, such as a picture}
      */
-    private static void check(byte[] output, TranscodeResult result) throws IOException, InterruptedException {
+    private static List<TrackKind> kinds(byte[] file) throws IOException, InterruptedException {
+        try (var demuxer = Containers.openDemuxer(MediaSource.of(file), DemuxerOptions.builder()
+                .limits(Fuzz.FILE_LIMITS).build())) {
+            return demuxer.tracks().stream().map(Track::kind).toList();
+        } catch (MediaException exception) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Checks that an output decodes to finite samples and to the duration its transcode reports.
+     */
+    private static void check(FuzzRun run, byte[] output, TranscodeResult result) throws IOException,
+            InterruptedException {
         var frames = 0L;
         int rate;
         try (var reader = AudioReader.open(MediaSource.of(output), AudioReaderOptions.builder()
-                .limits(Fuzz.LIMITS.toBuilder().maxFrames(Integer.MAX_VALUE).build()).build())) {
+                .limits(Fuzz.FILE_LIMITS.toBuilder().maxFrames(Integer.MAX_VALUE).build()).build())) {
             rate = reader.sampleRate();
             for (var block = reader.read(); block != null; block = reader.read()) {
                 frames += block.frames();
+                FuzzMedia.touch(run, block);
             }
         } catch (MediaException exception) {
             throw new AssertionError("the output does not decode", exception);

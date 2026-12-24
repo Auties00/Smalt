@@ -91,13 +91,8 @@ class MpegFuzzTest {
             return;
         }
         Throwing.Consumer<VideoFrame> sink = frame -> {
-            var picture = frame.picture();
-            if (picture.width() <= 0 || picture.height() <= 0) {
-                throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
-            }
             frame.sideData().layer();
-            picture.hasAlpha();
-            run.output();
+            FuzzMedia.touch(run, frame.picture(), false);
         };
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
@@ -169,17 +164,7 @@ class MpegFuzzTest {
         if (decoder.isEmpty()) {
             return;
         }
-        Throwing.Consumer<AudioBuffer> sink = buffer -> {
-            for (var channel = 0; channel < buffer.channels(); channel++) {
-                var plane = buffer.plane(channel);
-                for (var i = 0; i < buffer.frames(); i++) {
-                    if (!Float.isFinite(plane[i])) {
-                        throw new IllegalStateException("decoded a non-finite sample");
-                    }
-                }
-            }
-            run.output();
-        };
+        Throwing.Consumer<AudioBuffer> sink = buffer -> FuzzMedia.touch(run, buffer);
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = new Packet(1, input.packets().get(index).data(), index * 1024L, index * 1024L, 1024,
@@ -323,12 +308,8 @@ class MpegFuzzTest {
      * @return the samples per channel
      */
     private static int checked(FuzzRun run, AudioBuffer buffer) {
-        var frames = buffer.frames();
-        if (frames < 0 || frames > buffer.capacity() || buffer.channels() != buffer.layout().channels()) {
-            throw new IllegalStateException("audio buffer of " + frames + " frames, " + buffer.channels() + " planes");
-        }
-        run.output();
-        return frames;
+        FuzzMedia.touch(run, buffer);
+        return buffer.frames();
     }
 
     @FuzzTest

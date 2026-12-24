@@ -1,0 +1,130 @@
+# The largest input of every fuzz target, in bytes, and why: the size of a realistic input of its format. The fuzzer
+# mutates inputs up to it (-max_len) and a hosted vector seeds a target when it fits. Columns:
+# target	max_len	reason
+core:ColorFuzzTest.icc	1048576	a CMYK press profile with its lookup tables takes 500 KB and more
+core:CompressionFuzzTest.bzip2	262144	a compressed Matroska frame: a key frame or a subtitle picture
+core:CompressionFuzzTest.lzo1x	262144	a compressed Matroska frame: a key frame or a subtitle picture
+core:DemuxerFuzzTest.mp4	1048576	a few seconds of phone video, or the moov box of an hour: nine in ten hosted MP4 files are below 1 MiB
+core:DemuxerFuzzTest.matroska	1048576	several clusters with cues behind them; 19 in 20 hosted Matroska files are below 1 MiB
+core:DemuxerFuzzTest.matroskaLinked	1048576	several clusters with cues behind them; 19 in 20 hosted Matroska files are below 1 MiB
+core:DemuxerFuzzTest.mp4Encrypted	1048576	a few seconds of phone video, or the moov box of an hour: nine in ten hosted MP4 files are below 1 MiB
+core:DemuxerFuzzTest.matroskaEncrypted	1048576	several clusters with cues behind them; 19 in 20 hosted Matroska files are below 1 MiB
+core:DemuxerFuzzTest.ogg	1048576	a minute of Vorbis at 128 kb/s, so that a page bisection takes several steps
+core:DemuxerFuzzTest.oggStream	1048576	a minute of Vorbis at 128 kb/s, so that a page bisection takes several steps
+core:DemuxerFuzzTest.mpegAudio	1048576	a minute at 128 kb/s, 2500 frames, more than the packets one read of a target covers
+core:DemuxerFuzzTest.adts	1048576	a minute at 128 kb/s, 2800 frames, more than the packets one read of a target covers
+core:DemuxerFuzzTest.wav	1048576	six seconds of 16-bit stereo at 44.1 kHz, or a minute of an ADPCM or telephone codec
+core:DemuxerFuzzTest.flac	1048576	ten seconds of CD audio with a seek table and a cover
+core:DemuxerFuzzTest.amr	262144	a voice message of nearly three minutes: the 12.2 kb/s mode takes 92 KB a minute
+core:DemuxerFuzzTest.aiff	1048576	six seconds of 16-bit stereo at 44.1 kHz, or a minute of an ADPCM or telephone codec
+core:DemuxerFuzzTest.caf	1048576	six seconds of 16-bit stereo at 44.1 kHz, or a minute of an ADPCM or telephone codec
+core:DemuxerFuzzTest.mpegTs	1048576	5500 transport packets, past the smallest probe window (64 KiB) with program tables repeated many times
+core:DemuxerFuzzTest.mpegTsAllPrograms	1048576	5500 transport packets, past the smallest probe window (64 KiB) with program tables repeated many times
+core:DemuxerFuzzTest.subRip	262144	the subtitles of a film of three hours: 2000 cues of 100 bytes
+core:DemuxerFuzzTest.webVtt	262144	the subtitles of a film of three hours: 2000 cues of 100 bytes
+core:DemuxerFuzzTest.hls	1048576	a manifest and a few segments of a low rendition, 100 to 300 KB each
+core:DemuxerFuzzTest.dash	1048576	a manifest and a few segments of a low rendition, 100 to 300 KB each
+core:DemuxerFuzzTest.hlsLive	1048576	a manifest and a few segments of a low rendition, 100 to 300 KB each
+core:DemuxerFuzzTest.dashLive	1048576	a manifest and a few segments of a low rendition, 100 to 300 KB each
+core:DolbyVisionFuzzTest.reconstruct	4096	one RPU: profile 7 and 8 units with every extension block stay below 1 KB
+core:DolbyVisionFuzzTest.rpu	4096	one RPU: profile 7 and 8 units with every extension block stay below 1 KB
+core:ElementaryFuzzTest.rawVideo	262144	a packet is one picture: 352x288 in 4:2:0 takes 152 KB
+core:EncryptionFuzzTest.sampleAesMux	262144	a key frame of 100 KB and the frames after it, long enough for many encrypted blocks and patterns
+core:EncryptionFuzzTest.sampleAesDemux	1048576	the files of the transport stream targets
+core:EncryptionFuzzTest.sampleAesPackedAudio	262144	one HLS audio segment: ten seconds at 192 kb/s
+core:EncryptionFuzzTest.encryptedMux	262144	a key frame of 100 KB and the frames after it, long enough for many encrypted blocks and patterns
+core:EncryptionFuzzTest.passthrough	1048576	the files of the MP4 demuxer targets
+core:FontFuzzTest.font	1048576	a Latin, Greek and Cyrillic font with layout tables: Source Sans takes 335 KB
+core:GainMapFuzzTest.iso	4096	the binary form of ISO 21496-1 has a fixed size, 141 bytes for three channels
+core:GainMapFuzzTest.xmp	65536	an XMP packet in one JPEG APP1 segment, at most 65533 bytes
+core:HttpSourceFuzzTest.responses	65536	scripted responses with their bodies: heads of a few KB, ranges of a few tens of KB
+core:PcmFuzzTest.pcm	65536	packets of 1024 frames of eight channels of 64 bits take 64 KB; the decoder keeps no state between packets
+core:ProbeFuzzTest.probe	1048576	the files of the demuxer targets, with covers and chapters
+core:RemuxFuzzTest.mp4	1048576	the files of the demuxer targets, with covers and chapters
+core:RemuxFuzzTest.tags	1048576	the files of the demuxer targets, with covers and chapters
+core:StreamingFuzzTest.lowLatencyPlaylists	262144	a playlist of a DVR window of three hours with partial segments: 2000 entries of 100 bytes
+core:SubtitleFuzzTest.read	524288	the ASS script of an episode with typeset signs, or a TTML document with a few embedded pictures
+core:SubtitleFuzzTest.cues	131072	packets of a segmented TTML track: a document of ten seconds with its pictures
+core:SubtitleFuzzTest.mp4Ttml	131072	packets of a segmented TTML track: a document of ten seconds with its pictures
+core:SubtitleFuzzTest.bitmaps	131072	packets of a segmented TTML track: a document of ten seconds with its pictures
+core:SubtitleFuzzTest.readBitmaps	524288	the ASS script of an episode with typeset signs, or a TTML document with a few embedded pictures
+core:SubtitleFuzzTest.captions	65536	a minute of caption data at 1200 bytes a second, the maximum of CEA-708 (9600 b/s)
+core:SubtitleFuzzTest.captionEncoding	4097	the target reads an options byte and 4096 bytes of text
+core:SubtitleFuzzTest.closedCaptions	65536	a minute of caption data at 1200 bytes a second, the maximum of CEA-708 (9600 b/s)
+core:SubtitleFuzzTest.markup	16384	the text of one cue; an ASS cue with a vector drawing takes several KB
+core:TagFuzzTest.tags	1048576	the files of the demuxer targets, with covers and chapters
+core:TagFuzzTest.xmp	262144	an XMP packet with an edit history; the main packet of a JPEG holds 64 KB, that of a PSD or TIFF is not bounded
+core:TagFuzzTest.timedId3	65536	an ID3 tag of an HLS stream with a small cover
+core:TagFuzzTest.replayGain	4096	the target reads at most 64 short key=value lines
+core:TranscodeFuzzTest.concat	1048576	four files of a second of 16-bit stereo at 48 kHz, 192 KB each
+core:TranscodeFuzzTest.combine	1048576	four files of a second of 16-bit stereo at 48 kHz, 192 KB each
+core:TranscodeFuzzTest.effects	524288	a file of two seconds of 16-bit stereo at 48 kHz, longer than every window of the effects
+image:ImageFuzzTest.jpeg	1048576	a picture of one megapixel, the limit the targets decode under, at a high quality
+image:ImageFuzzTest.png	1048576	a screenshot of one megapixel
+image:ImageFuzzTest.gif	1048576	an animation of 32 frames, the limit the targets decode under, of 200x200
+image:ImageFuzzTest.webp	1048576	a lossless picture of half a megapixel
+image:ImageFuzzTest.bmp	1048576	an uncompressed 24-bit picture of 512x512 takes 786 KB
+image:ImageFuzzTest.tiff	1048576	an uncompressed 24-bit picture of 512x512, or a tiled GeoTIFF with its tags
+image:ImageFuzzTest.tiffTags	1048576	an uncompressed 24-bit picture of 512x512, or a tiled GeoTIFF with its tags
+image:ImageFuzzTest.ico	524288	the usual sizes 16 to 256 at 32 bits, uncompressed: 370 KB
+image:ImageFuzzTest.jxl	1048576	every hosted JPEG XL file, 774 KB at most
+image:ImageFuzzTest.jxlFloat	1048576	every hosted JPEG XL file, 774 KB at most
+image:ImageFuzzTest.jxlFeatures	1048576	every hosted JPEG XL file, 774 KB at most
+image:ImageFuzzTest.jxlJpeg	1048576	every hosted JPEG XL file, 774 KB at most
+image:ImageFuzzTest.jxlRecompress	1048576	a picture of one megapixel, the limit the targets decode under, at a high quality
+image:ImageFuzzTest.jpegHdr	1048576	a picture of one megapixel, the limit the targets decode under, at a high quality
+image:ImageFuzzTest.jpegGainMap	1048576	a picture of one megapixel, the limit the targets decode under, at a high quality
+image:ImageMetadataFuzzTest.exif	65536	one JPEG APP1 or APP13 segment, at most 65533 bytes
+image:ImageMetadataFuzzTest.iptc	65536	one JPEG APP1 or APP13 segment, at most 65533 bytes
+image:ImageMetadataFuzzTest.metadata	1048576	the files of the image targets, with embedded profiles, previews and trailers
+image:ImageMetadataFuzzTest.webpContainer	1048576	the files of the image targets, with embedded profiles, previews and trailers
+image:ImageMetadataFuzzTest.jpegTransform	1048576	the files of the image targets, with embedded profiles, previews and trailers
+image:ImageVideoFuzzTest.mjpeg	262144	a key frame of 640x480 (30 to 100 KB) and the frames after it
+image:ImageVideoFuzzTest.vp8	262144	a key frame of 640x480 (30 to 100 KB) and the frames after it
+image:ImageVideoFuzzTest.vp8Alpha	262144	a key frame of 640x480 (30 to 100 KB) and the frames after it
+audio:AudioFuzzTest.opus	65536	four seconds at 128 kb/s, 200 packets, more than the longest overlap, reservoir or predictor history
+audio:AudioFuzzTest.vorbis	65536	four seconds at 128 kb/s, 200 packets, more than the longest overlap, reservoir or predictor history
+audio:AudioFuzzTest.flac	262144	ten frames of 4096 samples of 24-bit stereo, incompressible
+audio:AudioFuzzTest.alac	262144	ten frames of 4096 samples of 24-bit stereo, incompressible
+audio:AudioFuzzTest.alacEncoder	98307	three bytes of format and three frames of 4096 samples of stereo in 32-bit words, the most the target encodes
+audio:AudioFuzzTest.mp3	65536	four seconds at 128 kb/s, 200 packets, more than the longest overlap, reservoir or predictor history
+audio:AudioFuzzTest.opusPackets	65536	one packet: 48 frames of 1275 bytes, the longest RFC 6716 allows, take 61200
+audio:AudioFuzzTest.opusQext	65536	one packet: 48 frames of 1275 bytes, the longest RFC 6716 allows, take 61200
+audio:AudioFuzzTest.opusDred	65536	one packet: 48 frames of 1275 bytes, the longest RFC 6716 allows, take 61200
+audio:AudioFuzzTest.opusBwe	65536	four seconds at 128 kb/s, 200 packets, more than the longest overlap, reservoir or predictor history
+video:VideoFuzzTest.vp9	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.vp9Alpha	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.av1	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.av1AnnexB	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.av1Metadata	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.av1TileList	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+video:VideoFuzzTest.avif	1048576	a picture of one megapixel at a high quality; seven in eight hosted AVIF files are below 1 MiB
+video:VideoFuzzTest.avifGainMap	1048576	a picture of one megapixel at a high quality; seven in eight hosted AVIF files are below 1 MiB
+video:VideoFuzzTest.av1FilmGrainTable	65536	the text form: 200 entries of 300 bytes, a scene each
+video:VideoFuzzTest.av1FirstPassStatistics	16384	the records of 32 frames; the target encodes ten
+mpeg:MpegFuzzTest.h264	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+mpeg:MpegFuzzTest.h264Layers	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+mpeg:MpegFuzzTest.hevc	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+mpeg:MpegFuzzTest.hevcLayers	262144	a key frame of 1280x720 (60 to 150 KB) and the frames after it
+mpeg:MpegFuzzTest.aac	65536	four seconds at 128 kb/s, 190 access units
+mpeg:MpegFuzzTest.aacMetadata	65536	four seconds at 128 kb/s, 190 access units
+mpeg:MpegFuzzTest.amrNb	65536	ten seconds at the highest mode: 500 frames of up to 61 bytes, each with a marker of nine
+mpeg:MpegFuzzTest.amrWb	65536	ten seconds at the highest mode: 500 frames of up to 61 bytes, each with a marker of nine
+mpeg:MpegFuzzTest.ac3	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
+mpeg:MpegFuzzTest.eac3	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
+mpeg:MpegFuzzTest.eac3Holdback	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
+mpeg:MpegFuzzTest.eac3Objects	131072	two seconds at 448 kb/s; a syncframe takes up to 4 KB
+mpeg:MpegFuzzTest.heic	1048576	a grid of tiles up to one megapixel; 19 in 20 hosted HEIF files are below 1 MiB
+mpeg:MpegFuzzTest.h264Info	1048576	an elementary stream of a second or two; the parser reads up to the first parameter sets
+mpeg:MpegFuzzTest.heicGainMap	1048576	a grid of tiles up to one megapixel; 19 in 20 hosted HEIF files are below 1 MiB
+mpeg:MpegFuzzTest.h264FirstPassStats	16384	the records of a few hundred frames; the target encodes eight
+capture:CaptureFuzzTest.dbus	16384	one reply of the desktop portal; its longest list a session handle and a few streams
+capture:CaptureFuzzTest.spa	16384	the format list of a camera: 200 modes of 80 bytes
+capture:CaptureFuzzTest.cameraFormats	16384	the format list of a camera: 200 modes of 80 bytes
+capture:CaptureFuzzTest.cursor	266240	a cursor picture of 256x256 pixels of four bytes, the largest a compositor sends
+capture:CaptureFuzzTest.compressed	262144	a key frame of a camera at 1280x720
+capture:CaptureFuzzTest.wayland	16384	the globals and output events of a desktop: 200 messages of at most 4096 bytes, most below 40
+desktop:DesktopFuzzTest.imageio	1048576	the files of the image targets
+desktop:DesktopFuzzTest.exifThumbnail	65536	one EXIF block, at most 65533 bytes in a JPEG
+desktop:DesktopFuzzTest.sound	1048576	the files of the audio demuxer targets
+desktop:DesktopFuzzTest.sampled	16384	a buffer of a sound line; the conversion keeps no state
