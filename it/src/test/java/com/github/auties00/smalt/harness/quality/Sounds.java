@@ -57,6 +57,10 @@ final class Sounds {
                 Integer.toString(start), "-i", "{0}"), "aresample=" + RATE + filters));
     }
 
+    /**
+     * Voices to the left. In the middle they would leave the difference of the channels silent, and ffmpeg 8.0.1
+     * refuses a part of the USAC packets of such a sound, which the decoder of Windows decodes as Smalt's does.
+     */
     private static Recipe speech() {
         var files = List.of("p232_003", "p257_003", "p232_005", "p257_006", "p232_006");
         var arguments = new ArrayList<>(List.of("-v", "error", "-y"));
@@ -64,7 +68,7 @@ final class Sounds {
             arguments.addAll(List.of("-i", "{" + i + "}"));
         }
         arguments.addAll(List.of("-filter_complex", "concat=n=" + files.size()
-                + ":v=0:a=1,aresample=" + RATE + ",pan=stereo|c0=c0|c1=c0" + length(), "-c:a", "pcm_f32le", "-f",
+                + ":v=0:a=1,aresample=" + RATE + ",pan=stereo|c0=c0|c1=0.5*c0" + length(), "-c:a", "pcm_f32le", "-f",
                 "f32le", "{out}"));
         return Recipe.tool(Oracle.Tool.FFMPEG, "f32", files.stream().map(name -> Recipe.hosted(SPEECH,
                 "clean_testset_wav/" + name + ".wav")).toList(), arguments.toArray(String[]::new));

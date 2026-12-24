@@ -65,8 +65,7 @@ class AudioQualityTest {
     /** What ffmpeg's decode of one file sounds like next to the original. */
     private record Heard(double size, int samples, PerceptualDistortion distortion, Spectra spectra) {
         Curve.Point point(AudioCoder coder) {
-            // the noise-to-mask ratio of a rebuilt stereo image says nothing
-            return new Curve.Point(size, coder.rebuilt() == AudioCoder.Rebuilt.BAND_AND_STEREO
+            return new Curve.Point(size, coder.judged() == AudioCoder.Judged.LEVELS
                     ? List.of(-spectra.distance())
                     : List.of(-spectra.distance(), -distortion.nmr(), -100 * distortion.disturbedFrames()));
         }
@@ -87,8 +86,8 @@ class AudioQualityTest {
 
     private static void lossy(Input input, CaseRun run) throws Exception {
         var coder = input.coder;
-        Skip.unless(coder.rebuilt() == AudioCoder.Rebuilt.NOTHING || System.getProperty("os.name", "")
-                .startsWith("Windows"), "platform:windows", "aac_mf, the HE-AAC reference, is the encoder of Windows");
+        Skip.unless(!coder.needsWindows() || System.getProperty("os.name", "").startsWith("Windows"),
+                "platform:windows", "aac_mf, the HE-AAC reference, is the encoder of Windows");
         var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
         var ours = SideBySide.map(coder.settings(), setting -> {
             var file = Scratch.directory("quality").resolve("sound-" + setting + ".mka");
@@ -103,11 +102,11 @@ class AudioQualityTest {
         run.expect("complete", ours.stream().allMatch(heard -> heard.samples >= Sounds.SAMPLES), "ffmpeg decodes "
                 + ours.stream().map(heard -> heard.samples).toList() + " samples after the delay, fewer than "
                 + Sounds.SAMPLES);
-        var waveform = coder.rebuilt() != AudioCoder.Rebuilt.BAND_AND_STEREO;
+        var noise = coder.judged() != AudioCoder.Judged.LEVELS;
         Rules.qualities(run, input.id, new Curve(ours.stream().map(heard -> heard.point(coder)).toList()),
                 new Curve(theirs.stream().map(heard -> heard.point(coder)).toList()),
                 // a mean ratio hides a few bad moments: the share of the frames with audible noise shows them
-                waveform ? List.of("spectrum", "nmr", "disturbed") : List.of("spectrum"),
+                noise ? List.of("spectrum", "nmr", "disturbed") : List.of("spectrum"),
                 Double.POSITIVE_INFINITY, INAUDIBLE, Double.POSITIVE_INFINITY);
 
         // and it rewards leaving out the band that is hard to code
@@ -118,7 +117,7 @@ class AudioQualityTest {
             narrower = Math.max(narrower, 1 - ours.get(i).spectra.bandwidth() / theirs.get(i).spectra.bandwidth());
         }
         Rules.within(run, input.id, "bandwidth.less", 100 * narrower, "% narrower than the reference");
-        if (coder.rebuilt() == AudioCoder.Rebuilt.BAND) {
+        if (coder.judged() == AudioCoder.Judged.NOISE_AND_REBUILT_BAND) {
             level(input, ours, theirs, run);
         }
     }
