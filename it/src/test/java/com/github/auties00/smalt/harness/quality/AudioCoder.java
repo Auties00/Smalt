@@ -71,7 +71,7 @@ record AudioCoder(String format, Codec codec, String decoder, List<Integer> sett
                         OpusEncoderOptions.builder().format(RATE, 2).bitrate(rate * 1000).build()),
                         rate -> List.of("-c:a", "libopus", "-b:a", rate + "k"), Rebuilt.NOTHING),
                 new AudioCoder("vorbis/quality", Codec.VORBIS, "vorbis", List.of(0, 2, 4, 7), quality ->
-                        new VorbisEncoder(VorbisEncoderOptions.ofQuality(quality / 10f).toBuilder().format(RATE, STEREO)
+                        new VorbisEncoder(VorbisEncoderOptions.ofQuality(quality).toBuilder().format(RATE, STEREO)
                                 .build()),
                         quality -> List.of("-c:a", "libvorbis", "-q:a", Integer.toString(quality)), Rebuilt.NOTHING),
                 new AudioCoder("aac/lc", Codec.AAC, "aac", List.of(64, 96, 128, 192), rate -> aac(AacProfile.LC, rate),

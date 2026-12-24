@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -99,7 +100,7 @@ final class Rules {
             within(run, id, "gap." + metrics[metric], ours.bdRate(reference, metric),
                     "% larger than the reference at equal " + metrics[metric]);
         }
-        var before = recorded(run, id);
+        var before = recorded(run, id, List.of(metrics));
         for (var metric = 0; before != null && metric < metrics.length; metric++) {
             within(run, id, "loss." + metrics[metric], ours.bdRate(before, metric),
                     "% larger than recorded at equal " + metrics[metric]);
@@ -107,7 +108,7 @@ final class Rules {
     }
 
     /**
-     * States the same rules by the quality reached at the same size, for metrics in decibels whose curves are too flat
+     * States the same rules by the quality reached at the same size, for metrics whose curves are too flat
      * to be read the other way.
      *
      * @param run the run
@@ -122,12 +123,12 @@ final class Rules {
         measure(run, ours, reference, metrics);
         for (var metric = 0; metric < metrics.size(); metric++) {
             within(run, id, "gap." + metrics.get(metric), -ours.capped(caps).bdQuality(reference.capped(caps), metric),
-                    "dB worse than the reference in " + metrics.get(metric) + " at equal size");
+                    "worse than the reference in " + metrics.get(metric) + " at equal size");
         }
-        var before = recorded(run, id);
+        var before = recorded(run, id, metrics);
         for (var metric = 0; before != null && metric < metrics.size(); metric++) {
             within(run, id, "loss." + metrics.get(metric), -ours.bdQuality(before, metric),
-                    "dB worse than recorded in " + metrics.get(metric) + " at equal size");
+                    "worse than recorded in " + metrics.get(metric) + " at equal size");
         }
     }
 
@@ -151,24 +152,25 @@ final class Rules {
         return Double.isFinite(value) ? Math.round(value * 1e4) / 1e4 : Math.copySign(1e9, value);
     }
 
-    /** Returns the recorded curve of a case; a case without one breaks the rule {@code recorded}. */
-    private static synchronized Curve recorded(CaseRun run, String id) throws IOException {
+    /** Returns the recorded curve of a case; a case without one, of the same metrics, breaks the rule {@code recorded}. */
+    private static synchronized Curve recorded(CaseRun run, String id, List<String> metrics) throws IOException {
         if (recorded == null) {
             var curves = new LinkedHashMap<String, Curve>();
             for (var row : rows("quality.tsv", 4)) {
                 var points = new ArrayList<Curve.Point>();
                 for (var point : row[3].split(" ")) {
-                    var values = java.util.Arrays.stream(point.split(":")).map(Double::valueOf).toList();
+                    var values = Arrays.stream(point.split(":")).map(Double::valueOf).toList();
                     points.add(new Curve.Point(values.getFirst(), values.subList(1, values.size())));
                 }
-                if (curves.put(row[0], new Curve(points)) != null) {
+                if (curves.put(row[0] + " " + row[1], new Curve(points)) != null) {
                     throw new IllegalStateException("quality.tsv has two rows for " + row[0]);
                 }
             }
             recorded = curves;
         }
-        run.expect("recorded", recorded.containsKey(id), "quality.tsv has no row for the case: see README.md");
-        return recorded.get(id);
+        var curve = recorded.get(id + " " + String.join(",", metrics));
+        run.expect("recorded", curve != null, "quality.tsv has no row for the case and these metrics: see README.md");
+        return curve;
     }
 
     private static List<String[]> rows(String name, int columns) throws IOException {

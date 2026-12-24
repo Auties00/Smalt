@@ -78,7 +78,7 @@ record Curve(List<Point> points) {
      * @return the curve
      */
     Curve capped(double... caps) {
-        return new Curve(points.stream().map(point -> new Point(point.size, IntStream.range(0, caps.length)
+        return new Curve(points.stream().map(point -> new Point(point.size, IntStream.range(0, point.quality.size())
                 .mapToObj(metric -> Math.min(point.quality.get(metric), caps[metric])).toList())).toList());
     }
 

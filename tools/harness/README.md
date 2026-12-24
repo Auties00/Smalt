@@ -92,10 +92,10 @@ ratio and the band levels of sounds are computed by the test kit from ffmpeg's d
 | Operation | What is compared | Rules |
 |---|---|---|
 | `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate) |
-| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size; `unspent`: no bits left over while a part is behind |
+| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size, which is the reference at a constant quality, and for one pass at most what its own rate control reaches; `unspent`: no bits left over while a part is behind |
 | `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
 | `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
-| `audio` | sounds at three or four rates | `gap.*`: noise-to-mask ratio and band levels at the same size; `disturbed.more`, `bandwidth.less`; `level` for spectral band replication |
+| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`); `bandwidth.less`; `level`: a band rebuilt from parameters is as loud as the reference rebuilds it |
 | `lossless` | FLAC and ALAC | `larger`: the size against flac and Apple's encoder |
 
 Two tables hold what the rules compare with:
@@ -112,6 +112,10 @@ python tools/harness/quality.py record    # record the last run, after a change 
 ```
 
 `record` refuses curves that got worse; `--accept-loss` is for a loss that was decided.
+
+Three shards of about ten minutes hold the check on a PC with AVX2 vectors, which `-- -Dsmalt.test.cpuArgs=-XX:UseAVX=2`
+turns on for Windows; the output of an encoder does not depend on them. The first run also makes the streams of the
+reference encoders, which the corpus keeps.
 
 The tools it needs beside ffmpeg are avifenc, heif-enc, cjxl, djxl, ssimulacra2, avifdec, heif-dec, cjpeg, cwebp, flac and
 smalt-alacenc. The reference of HE-AAC is the encoder of Windows, through ffmpeg's `aac_mf`.

@@ -27,6 +27,9 @@ final class Clips {
     static final int HEIGHT = 240;
     static final int RATE = 30;
 
+    static final int PICTURE_WIDTH = 768;
+    static final int PICTURE_HEIGHT = 512;
+
     /** The frames of the clips coded at a constant quality: two of the longest frame groups, of 16, and the first. */
     static final int FRAMES = 33;
 
@@ -187,7 +190,7 @@ final class Clips {
 
     private static Recipe photo(String vector) {
         return Recipe.tool(Oracle.Tool.FFMPEG, "png", List.of(Recipe.hosted(vector)), "-v", "error", "-y", "-i", "{0}",
-                "-vf", "crop=768:512,format=rgb24", "-frames:v", "1", "-fflags", "+bitexact", "{out}");
+                "-vf", "crop=" + PICTURE_WIDTH + ":" + PICTURE_HEIGHT + ",format=rgb24", "-frames:v", "1", "-fflags", "+bitexact", "{out}");
     }
 
     private static Recipe still(String source, String filters) {

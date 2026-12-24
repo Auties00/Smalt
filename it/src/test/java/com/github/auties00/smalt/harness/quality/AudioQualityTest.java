@@ -66,7 +66,8 @@ class AudioQualityTest {
         Curve.Point point(AudioCoder coder) {
             // the noise-to-mask ratio of a rebuilt stereo image says nothing
             return new Curve.Point(size, coder.rebuilt() == AudioCoder.Rebuilt.BAND_AND_STEREO
-                    ? List.of(-spectra.distance()) : List.of(-spectra.distance(), -distortion.nmr()));
+                    ? List.of(-spectra.distance())
+                    : List.of(-spectra.distance(), -distortion.nmr(), -100 * distortion.disturbedFrames()));
         }
     }
 
@@ -99,26 +100,19 @@ class AudioQualityTest {
         var waveform = coder.rebuilt() != AudioCoder.Rebuilt.BAND_AND_STEREO;
         Rules.qualities(run, input.id, new Curve(ours.stream().map(heard -> heard.point(coder)).toList()),
                 new Curve(theirs.stream().map(heard -> heard.point(coder)).toList()),
-                waveform ? List.of("spectrum", "nmr") : List.of("spectrum"),
-                waveform ? new double[]{Double.POSITIVE_INFINITY, INAUDIBLE} : new double[]{Double.POSITIVE_INFINITY});
+                // a mean ratio hides a few bad moments: the share of the frames with audible noise shows them
+                waveform ? List.of("spectrum", "nmr", "disturbed") : List.of("spectrum"),
+                Double.POSITIVE_INFINITY, INAUDIBLE, Double.POSITIVE_INFINITY);
 
-        // a mean hides a few bad moments, and rewards leaving out the band that is hard to code
-        run.measure("disturbed", ours.stream().map(heard -> heard.distortion.disturbedFrames()).toList());
-        run.measure("disturbed.reference", theirs.stream().map(heard -> heard.distortion.disturbedFrames()).toList());
+        // and it rewards leaving out the band that is hard to code
         run.measure("bandwidth", ours.stream().map(heard -> heard.spectra.bandwidth()).toList());
         run.measure("bandwidth.reference", theirs.stream().map(heard -> heard.spectra.bandwidth()).toList());
-        var disturbed = 0.0;
         var narrower = 0.0;
         for (var i = 0; i < ours.size(); i++) {
-            disturbed = Math.max(disturbed, ours.get(i).distortion.disturbedFrames()
-                    - theirs.get(i).distortion.disturbedFrames());
             narrower = Math.max(narrower, 1 - ours.get(i).spectra.bandwidth() / theirs.get(i).spectra.bandwidth());
         }
-        if (waveform) {
-            Rules.within(run, input.id, "disturbed.more", 100 * disturbed, "% more frames with audible noise");
-        }
         Rules.within(run, input.id, "bandwidth.less", 100 * narrower, "% narrower than the reference");
-        if (coder.rebuilt() != AudioCoder.Rebuilt.NOTHING) {
+        if (coder.rebuilt() == AudioCoder.Rebuilt.BAND) {
             level(input, ours, theirs, run);
         }
     }

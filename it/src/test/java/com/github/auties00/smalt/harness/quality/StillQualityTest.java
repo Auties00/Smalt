@@ -144,10 +144,7 @@ class StillQualityTest {
         Files.deleteIfExists(decoded);
         switch (coder.extension()) {
             case "avif" -> run.judge(Oracle.Tool.AVIFDEC, file.toString(), decoded.toString());
-            // heif-dec would scale the samples of a limited range to the full one, and heif-enc names no range right
-            case "heic" -> Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-i",
-                    file.toString(), "-vf", "setparams=range=tv", "-pix_fmt", "yuv420p", "-color_range", "tv",
-                    decoded.toString()));
+            case "heic" -> samples(file, directory.resolve(name + "-samples.yuv"), decoded, run);
             // djxl prints nothing on its standard output
             default -> Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(1), List.of(file.toString(),
                     decoded.toString()));
@@ -164,6 +161,21 @@ class StillQualityTest {
                 directory.resolve(name + "-rgb.png"), run).toString()), StandardCharsets.UTF_8).strip();
         return new Curve.Point(Files.size(file), List.of(psnr.group(1).equals("inf") ? 100
                 : Double.parseDouble(psnr.group(1)), Double.parseDouble(score)));
+    }
+
+    /**
+     * Decodes a HEIC file to the samples that were coded, whatever range the file names: heif-enc names the full one for
+     * samples of the limited one, and a decoder that writes Y4M would scale them.
+     */
+    private static void samples(Path file, Path samples, Path decoded, CaseRun run) throws Exception {
+        Files.write(samples, run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-i", file.toString(), "-f",
+                "rawvideo", "-"));
+        if (Files.size(samples) != Clips.PICTURE_WIDTH * Clips.PICTURE_HEIGHT * 3 / 2) {
+            throw new IllegalStateException("not one 4:2:0 picture of 8 bits: " + Files.size(samples) + " bytes");
+        }
+        Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-f", "rawvideo", "-pix_fmt",
+                "yuv420p", "-s", Clips.PICTURE_WIDTH + "x" + Clips.PICTURE_HEIGHT, "-i", samples.toString(),
+                "-color_range", "tv", decoded.toString()));
     }
 
     /** Converts a picture to RGB, the original and the decoded ones alike. */

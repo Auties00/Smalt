@@ -18,7 +18,7 @@ COLUMNS = {
     "video": ["gap.psnr", "gap.ssim"],
     "still": ["gap.psnr", "gap.ssimulacra2"],
     "bitrate": ["part", "unspent"],
-    "audio": ["gap.nmr", "gap.spectrum", "disturbed.more", "bandwidth.less"],
+    "audio": ["gap.nmr", "gap.spectrum", "gap.disturbed", "level", "bandwidth.less"],
     "lossless": ["larger"],
 }
 

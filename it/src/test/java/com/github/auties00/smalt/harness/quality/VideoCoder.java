@@ -186,7 +186,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
     }
 
     private static VideoCoder vp9(Vp9EncoderSpeed speed) {
-        // both after a first pass: with one pass libvpx is a weak reference, 15 to 25% behind itself with two
+        // both after a first pass: with one pass libvpx is a weak reference, up to 40% behind itself with two
         return new VideoCoder("vp9", name(speed), "ivf", "libvpx-vp9", List.of(15, 25, 35, 45),
                 List.of(15, 25, 35, 45), (clip, aim) -> {
             var options = (switch (aim) {
