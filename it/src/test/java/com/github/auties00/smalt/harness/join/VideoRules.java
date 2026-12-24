@@ -286,10 +286,9 @@ final class VideoRules {
         }
         var exact = list.stream().filter(frame -> video.frames.containsKey(frame.pts())
                 && video.frames.get(frame.pts()).hash().equals(frame.hash())).map(VideoJudges.Frame::pts).toList();
-        if ((!video.nal() && decoded.failures() > 0 || video.codec == Codec.HEVC && fault.late())
-                && more.isEmpty() && !fewer.isEmpty()
+        if (!video.nal() && more.isEmpty() && !fewer.isEmpty() && decoded.failures() > 0
                 && fewer.stream().noneMatch(exact::contains)) {
-            // wrong pictures that ffmpeg shows and Smalt reports as failures, or, in HEVC, before decoding can start
+            // wrong pictures that ffmpeg shows and Smalt reports as failures
             tally.expect("times.withheld", false, () -> message);
             return;
         }

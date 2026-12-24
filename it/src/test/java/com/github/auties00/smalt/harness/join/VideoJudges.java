@@ -171,6 +171,10 @@ final class VideoJudges {
             var output = directory.resolve("frames.yuv");
             var log = new String(run.judge(Oracle.Tool.HMDEC, "-b", file.toString(), "-o", output.toString(), "-d",
                     "0"), StandardCharsets.UTF_8);
+            if (!Files.exists(output) && log.contains("Total Time") && !log.contains("POC ")) {
+                // it decoded to the end and found no picture to start at
+                return List.of();
+            }
             if (!Files.exists(output) || Files.size(output) % frameBytes != 0) {
                 throw new IllegalStateException("HM wrote no whole frames of " + frameBytes + " bytes: " + log);
             }
