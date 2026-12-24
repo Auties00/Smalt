@@ -92,7 +92,7 @@ ratio and the band levels of sounds are computed by the test kit from ffmpeg's d
 | Operation | What is compared | Rules |
 |---|---|---|
 | `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate) |
-| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size, which is the reference at a constant quality, and for one pass at most what its own rate control reaches; `unspent`: no bits left over while a part is behind |
+| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size, which is the reference at a constant quality, and at most what its own rate control reaches; `unspent`: no bits left over while a part is behind |
 | `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
 | `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
 | `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`); `bandwidth.less`; `level`: a band rebuilt from parameters is as loud as the reference rebuilds it |

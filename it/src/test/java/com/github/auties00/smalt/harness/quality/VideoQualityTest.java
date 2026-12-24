@@ -144,15 +144,15 @@ class VideoQualityTest {
         run.expect("bitrate", size <= target * (1 + allowed), String.format(Locale.ROOT,
                 "%d bytes, more than %.0f and the %.0f%% a buffer of %.0f s allows", size, target, 100 * allowed,
                 BUFFER));
-        // one pass cannot know what comes: where the reference's own rate control starves a part, too, that is the measure
-        var single = input.aim.twoPass() ? null : parts(measure(coder, Corpus.file(coder.reference(Clips.mix(),
-                input.aim)), source, clip.size(), run), parts);
+        // no rate control reaches that everywhere: where the reference's own falls behind it, too, that is the measure
+        var own = parts(measure(coder, Corpus.file(coder.reference(Clips.mix(), input.aim)), source, clip.size(), run),
+                parts);
         var unspent = 1 - size / target;
         var worst = Double.NEGATIVE_INFINITY;
         var starved = Double.NEGATIVE_INFINITY;
         var gaps = new ArrayList<Double>();
         for (var part = 0; part < parts; part++) {
-            var most = single == null ? VISIBLE : Math.min(VISIBLE, single.get(part));
+            var most = Math.min(VISIBLE, own.get(part));
             var quality = Math.min(VISIBLE, parts(ours, parts).get(part));
             var gap = Math.min(most, reference.quality(part, size)) - quality;
             gaps.add(rounded(gap));
@@ -161,9 +161,7 @@ class VideoQualityTest {
         }
         run.measure("parts", Clips.MIX);
         run.measure("parts.psnr", parts(ours, parts).stream().map(VideoQualityTest::rounded).toList());
-        if (single != null) {
-            run.measure("parts.reference", single.stream().map(VideoQualityTest::rounded).toList());
-        }
+        run.measure("parts.reference", own.stream().map(VideoQualityTest::rounded).toList());
         run.measure("parts.gap", gaps);
         Rules.within(run, input.id, "part", worst, "dB behind the reference at the same total size in one part of "
                 + Clips.MIX + ": " + gaps);

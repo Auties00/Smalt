@@ -70,6 +70,9 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
     /** Longer than any clip: the key frames are those the encoders choose. */
     private static final int NO_KEYFRAMES = 600;
 
+    /** What makes x265 deterministic, quiet and silent about itself in the stream. */
+    private static final String X265 = "keyint=" + NO_KEYFRAMES + ":info=0:pools=none:frame-threads=1:log-level=error";
+
     /** The duration of a frame in the encoders' time base of 90 kHz. */
     private static final int TICKS = 90_000 / Clips.RATE;
 
@@ -162,7 +165,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
             }
             return new HevcEncoder(Clips.WIDTH, Clips.HEIGHT, options.build());
         }, aim -> options(aim, "libx265", quality -> List.of("-crf", quality), "-preset", preset, "-tune", "ssim",
-                "-x265-params", "keyint=" + NO_KEYFRAMES + ":info=0:pools=none:frame-threads=1:log-level=error"));
+                "-x265-params", X265));
     }
 
     private static VideoCoder av1(Av1EncoderSpeed speed) {
@@ -275,18 +278,24 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
         Files.write(output, stream.toByteArray());
     }
 
-    /** Returns the stream of the reference encoder; a bitrate it codes in one pass. */
+    /** Returns the stream of the reference encoder. */
     Recipe reference(Recipe clip, Aim aim) {
         var options = reference.apply(aim);
-        if (codec.equals("vp9") && aim instanceof Aim.Quality) {
+        if (aim instanceof Aim.Bitrate bitrate ? bitrate.twoPass() : codec.equals("vp9")) {
             // two runs with a file between them, which a recipe of one command cannot name
             return Recipe.java("two passes " + options, extension, List.of(clip), (inputs, output) -> {
                 var log = Scratch.directory("quality").resolve("first-pass").toString();
                 for (var pass = 1; pass <= 2; pass++) {
                     var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-i", inputs.getFirst().toString()));
                     arguments.addAll(options);
-                    arguments.addAll(List.of("-pass", Integer.toString(pass), "-passlogfile", log, "-fflags",
-                            "+bitexact", "-f", "ivf", output.toString()));
+                    if (codec.equals("hevc")) {
+                        // ffmpeg hands -pass to every encoder but this one, whose own option it takes last
+                        arguments.set(arguments.indexOf("-x265-params") + 1, X265 + ":pass=" + pass + ":stats="
+                                + log.replace('\\', '/'));
+                    } else {
+                        arguments.addAll(List.of("-pass", Integer.toString(pass), "-passlogfile", log));
+                    }
+                    arguments.addAll(List.of("-fflags", "+bitexact", "-f", extension, output.toString()));
                     Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), arguments);
                 }
             });

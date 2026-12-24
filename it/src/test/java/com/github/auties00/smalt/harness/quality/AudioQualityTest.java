@@ -10,6 +10,7 @@ import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.PerceptualDistortion;
 import com.github.auties00.smalt.testkit.harness.Case;
@@ -62,7 +63,7 @@ class AudioQualityTest {
     }
 
     /** What ffmpeg's decode of one file sounds like next to the original. */
-    private record Heard(double size, PerceptualDistortion distortion, Spectra spectra) {
+    private record Heard(double size, int samples, PerceptualDistortion distortion, Spectra spectra) {
         Curve.Point point(AudioCoder coder) {
             // the noise-to-mask ratio of a rebuilt stereo image says nothing
             return new Curve.Point(size, coder.rebuilt() == AudioCoder.Rebuilt.BAND_AND_STEREO
@@ -85,8 +86,10 @@ class AudioQualityTest {
     }
 
     private static void lossy(Input input, CaseRun run) throws Exception {
-        var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
         var coder = input.coder;
+        Skip.unless(coder.rebuilt() == AudioCoder.Rebuilt.NOTHING || System.getProperty("os.name", "")
+                .startsWith("Windows"), "platform:windows", "aac_mf, the HE-AAC reference, is the encoder of Windows");
+        var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
         var ours = SideBySide.map(coder.settings(), setting -> {
             var file = Scratch.directory("quality").resolve("sound-" + setting + ".mka");
             coder.encode(original, setting, file);
@@ -97,6 +100,9 @@ class AudioQualityTest {
             references.add(Corpus.file(coder.reference(input.sound, setting)));
         }
         var theirs = SideBySide.map(references, file -> heard(coder, file, original, run));
+        run.expect("complete", ours.stream().allMatch(heard -> heard.samples >= Sounds.SAMPLES), "ffmpeg decodes "
+                + ours.stream().map(heard -> heard.samples).toList() + " samples after the delay, fewer than "
+                + Sounds.SAMPLES);
         var waveform = coder.rebuilt() != AudioCoder.Rebuilt.BAND_AND_STEREO;
         Rules.qualities(run, input.id, new Curve(ours.stream().map(heard -> heard.point(coder)).toList()),
                 new Curve(theirs.stream().map(heard -> heard.point(coder)).toList()),
@@ -142,7 +148,7 @@ class AudioQualityTest {
         var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-c:a", coder.decoder(), "-i",
                 file.toString(), "-ac", "2", "-ar", Integer.toString(Sounds.RATE), "-f", "f32le", "-"));
         var lag = lag(original, decoded);
-        return new Heard(packets(file, run), PerceptualDistortion.measureInterleaved(original, decoded, 2, lag,
+        return new Heard(packets(file, run), decoded.length / 2 - lag, PerceptualDistortion.measureInterleaved(original, decoded, 2, lag,
                 Sounds.RATE), Spectra.compare(original, decoded, lag));
     }
 
