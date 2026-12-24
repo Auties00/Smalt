@@ -40,7 +40,7 @@ class VideoQualityTest {
 
     /** A line of ffmpeg's statistics: the PSNR of the planes of a frame, or its SSIM. */
     private static final Pattern FRAME = Pattern.compile(
-            "psnr_y:(\\S+) psnr_u:(\\S+) psnr_v:(\\S+)| All:(\\S+)");
+            "psnr_y:(\\S+) psnr_u:(\\S+) psnr_v:(\\S+)| Y:(\\S+)");
 
     /** The rate control's buffer of every encoder here at its defaults, in seconds. */
     private static final double BUFFER = 1;
@@ -58,8 +58,8 @@ class VideoQualityTest {
     private record Rate(VideoCoder coder, String id, VideoCoder.Aim.Bitrate aim) {
     }
 
-    /** The PSNR in dB and the SSIM of each frame, both of luma and chroma together. */
-    private record Frames(List<Double> psnr, List<Double> ssim) {
+    /** For each frame the PSNR in dB of the luma and of luma and chroma together, and the SSIM of the luma. */
+    private record Frames(List<Double> luma, List<Double> psnr, List<Double> ssim) {
         /** Returns the mean PSNR of some frames, none of which counts for more than a cap. */
         double psnr(int from, int to, double cap) {
             // capped one by one: a frame without an error must not make up for a ruined one
@@ -73,7 +73,9 @@ class VideoQualityTest {
         }
 
         Curve.Point point(long size) {
-            return new Curve.Point(size, List.of(psnr(0, psnr.size(), Clips.LOSSLESS), structure()));
+            // the luma alone, whose losses the chroma could make up for, and both, so that the chroma counts
+            return new Curve.Point(size, List.of(luma.stream().mapToDouble(value -> value).average().orElseThrow(),
+                    structure(), psnr(0, psnr.size(), Clips.LOSSLESS)));
         }
 
         /** {@return the mean SSIM on a scale of decibels, {@code -10 log10(1 - ssim)}} */
@@ -114,7 +116,7 @@ class VideoQualityTest {
                 reference.add(theirs.get(i).point(coder.size(references.get(i))));
             }
             Rules.rates(run, input.id, new Curve(IntStream.range(0, ours.size()).mapToObj(i -> ours.get(i).point(
-                    sizes.get(i))).toList()), new Curve(reference), "psnr", "ssim");
+                    sizes.get(i))).toList()), new Curve(reference), "psnr", "ssim", "yuv");
             dips(run, input.id, ours.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max().orElseThrow(),
                     theirs.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max().orElseThrow());
         });
@@ -254,9 +256,10 @@ class VideoQualityTest {
                         + "[a][c]psnr=stats_file=-:shortest=1[x];[b][d]ssim=stats_file=-[y]",
                 "-map", "[x]", "-map", "[y]", "-fps_mode", "passthrough", "-f", "null", "-"),
                 StandardCharsets.UTF_8);
-        var measured = new Frames(new ArrayList<>(), new ArrayList<>());
+        var measured = new Frames(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (var line : FRAME.matcher(lines).results().toList()) {
             if (line.group(1) != null) {
+                measured.luma.add(Clips.plane(line.group(1)));
                 // six parts luma and one of each chroma plane, as the video coding groups weigh them
                 measured.psnr.add((6 * Clips.plane(line.group(1)) + Clips.plane(line.group(2))
                         + Clips.plane(line.group(3))) / 8);

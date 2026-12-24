@@ -91,7 +91,7 @@ ratio and the band levels of sounds are computed by the test kit from ffmpeg's d
 
 | Operation | What is compared | Rules |
 |---|---|---|
-| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate), luma and chroma together; `dip`: no single frame is ruined |
+| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same quality (BD-rate), by the PSNR and SSIM of the luma and the PSNR of luma and chroma together (`yuv`, 6:1:1); `dip`: no single frame is ruined |
 | `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind what the reference reaches at a constant quality and the same total size, or with its own rate control where that is less; `unspent`: no bits left over while a part is behind; `dip` |
 | `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
 | `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |

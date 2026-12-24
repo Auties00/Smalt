@@ -18,7 +18,7 @@ ROUNDING = 0.02
 
 # The measures the table shows: larger is worse, zero is as good as the reference
 COLUMNS = {
-    "video": ["gap.psnr", "gap.ssim"],
+    "video": ["gap.psnr", "gap.ssim", "gap.yuv"],
     "still": ["gap.psnr", "gap.ssimulacra2"],
     "bitrate": ["part", "unspent"],
     "audio": ["gap.nmr", "gap.spectrum", "gap.disturbed", "level", "level.rate", "bandwidth.less"],
