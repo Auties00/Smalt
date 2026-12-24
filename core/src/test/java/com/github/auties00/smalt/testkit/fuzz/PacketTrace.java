@@ -176,7 +176,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
             // the seek passed the packets the target read
             return;
         }
-        var rate = bytesPerTick(sequence);
+        var rate = sequence.size() == 1 && ended ? bytesPerTick(sequence.getFirst(), read) : bytesPerTick(sequence);
         if (rate > 0 && recut(sequence, read, rate, ended)) {
             var start = read.getFirst();
             if (!first && start.pts() > sequence.getFirst().pts() && after(start, micros)) {
@@ -359,6 +359,21 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
             rate = rate < 0 ? own : rate;
         }
         return rate;
+    }
+
+    /**
+     * Returns the bytes of one tick of a track of a single packet, which may end inside a sample, from the bytes and the
+     * ticks a seek left out, or -1 when they do not fit the length of the packet.
+     */
+    private static long bytesPerTick(Packet whole, List<Packet> read) {
+        var ticks = read.getFirst().pts() - whole.pts();
+        var skipped = whole.size() - read.stream().mapToLong(Packet::size).sum();
+        if (!isKey(whole) || whole.pts() == Packet.NO_TIMESTAMP || ticks <= 0 || skipped <= 0 || skipped % ticks != 0) {
+            return bytesPerTick(List.of(whole));
+        }
+        var rate = skipped / ticks;
+        return whole.duration() > 0 && whole.duration() <= whole.size()
+                && Math.abs(whole.size() - whole.duration() * rate) < rate ? rate : -1;
     }
 
     /** Returns whether packets cut otherwise hold the samples of a sequence from the time of the first on. */

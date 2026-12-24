@@ -18,6 +18,7 @@ import com.github.auties00.smalt.testkit.container.DemuxDump;
 import com.github.auties00.smalt.testkit.fuzz.Fuzz;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
+import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.TrackKind;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -90,11 +91,55 @@ class RemuxFuzzTest {
                         }
                     }
                 }
+                sameDistance(result.sourceTrackIds(), source, timeBases, demuxer.tracks(), written);
             } catch (MediaException exception) {
                 throw new AssertionError("the remuxed file does not demux", exception);
             }
             run.output();
         });
+    }
+
+    /**
+     * Checks that the first picture and the first sound of a file keep their distance, within a tick of every time base
+     * and a millisecond, so that they do not drift apart. Files whose timestamps step backwards are left out.
+     */
+    private static void sameDistance(List<Integer> sourceIds, Map<Integer, List<Packet>> source,
+                                     Map<Integer, Rational> sourceBases, List<Track> tracks,
+                                     Map<Integer, List<Packet>> written) {
+        var before = new double[]{Double.NaN, Double.NaN};
+        var after = new double[]{Double.NaN, Double.NaN};
+        var tolerance = 1e-3;
+        for (var index = 0; index < tracks.size(); index++) {
+            var track = tracks.get(index);
+            var original = source.getOrDefault(sourceIds.get(index), List.of());
+            var copy = written.getOrDefault(track.id(), List.of());
+            var kind = track.kind() == TrackKind.VIDEO ? 0 : 1;
+            if (track.kind() == TrackKind.DATA || original.isEmpty() || copy.isEmpty() || !Double.isNaN(before[kind])
+                    || !ordered(original)) {
+                continue;
+            }
+            var base = sourceBases.get(sourceIds.get(index));
+            before[kind] = seconds(original.getFirst().pts(), base);
+            after[kind] = seconds(copy.getFirst().pts(), track.timeBase());
+            tolerance += seconds(1, base) + seconds(1, track.timeBase());
+        }
+        if (Math.abs(before[0] - before[1] - (after[0] - after[1])) > tolerance) {
+            throw new AssertionError("the first picture was " + (before[0] - before[1]) + " s after the first sound and is "
+                    + (after[0] - after[1]) + " s after it in the remuxed file");
+        }
+    }
+
+    /** {@return whether the timestamps of a track are present and its decoding timestamps never step backwards} */
+    private static boolean ordered(List<Packet> packets) {
+        for (var index = 0; index < packets.size(); index++) {
+            var packet = packets.get(index);
+            if (packet.pts() == Packet.NO_TIMESTAMP || packet.dts() == Packet.NO_TIMESTAMP
+                    || Math.abs(packet.pts()) > 1L << 40 || packet.dts() > packet.pts()
+                    || index > 0 && packet.dts() < packets.get(index - 1).dts()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -122,13 +167,8 @@ class RemuxFuzzTest {
      */
     private static void sameTimes(int trackId, List<Packet> source, Rational sourceBase, List<Packet> written,
                                   Rational writtenBase) {
-        for (var index = 0; index < source.size(); index++) {
-            var packet = source.get(index);
-            if (packet.pts() == Packet.NO_TIMESTAMP || packet.dts() == Packet.NO_TIMESTAMP
-                    || Math.abs(packet.pts()) > 1L << 40 || packet.dts() > packet.pts()
-                    || index > 0 && packet.dts() < source.get(index - 1).dts()) {
-                return;
-            }
+        if (!ordered(source)) {
+            return;
         }
         var tolerance = seconds(1, sourceBase) + seconds(1, writtenBase) + 1e-9;
         for (var index = 1; index < source.size(); index++) {
