@@ -33,13 +33,30 @@ public final class FastWriter {
     /** Writes the next picture, all of one luma: its number plus 16, on a circle of 200. */
     public void write() {
         var picture = YuvPicture.allocate(WIDTH, HEIGHT, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
-        Arrays.fill(picture.y(), (byte) (16 + written % 200));
+        Arrays.fill(picture.y(), luma(written));
+        Arrays.fill(picture.u(), (byte) 128);
+        Arrays.fill(picture.v(), (byte) 128);
         written++;
         try {
             session.write(picture);
         } catch (CaptureException refusal) {
             refused++;
         }
+    }
+
+    /** Returns the luma of a picture by its number. */
+    public static byte luma(int number) {
+        return (byte) (16 + number % 200);
+    }
+
+    /** Returns whether a frame, luma first and both chromas after it, is the picture of a number. */
+    public static boolean isPicture(byte[] frame, int number) {
+        for (var index = 0; index < frame.length; index++) {
+            if (frame[index] != (index < WIDTH * HEIGHT ? luma(number) : (byte) 128)) {
+                return false;
+            }
+        }
+        return frame.length == WIDTH * HEIGHT * 3 / 2;
     }
 
     /** {@return the pictures written} */

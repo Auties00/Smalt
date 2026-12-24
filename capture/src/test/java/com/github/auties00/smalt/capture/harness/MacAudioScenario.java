@@ -162,14 +162,14 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
     private void loopback(Runnable change) throws CaptureException, InterruptedException {
         player.playing = true;
         try (var session = backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)) {
-            changed(new SimRecorder(session, this::tapped, frame -> SimMac.timeOf(speakers, frame)), change);
+            changed(new SimRecorder(session, this::tapped, frame -> SimMac.recordedAt(speakers, frame)), change);
         }
     }
 
     private void capture(Runnable change) throws CaptureException, InterruptedException {
         try (var session = backend.openCapture(backend.defaultInput().orElseThrow(), STEREO)) {
             changed(new SimRecorder(session, (frame, channel) -> recorded(microphone, frame, channel),
-                    frame -> SimMac.timeOf(microphone, frame)), change);
+                    frame -> SimMac.recordedAt(microphone, frame)), change);
         }
     }
 
@@ -188,6 +188,20 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         result.put("backMillis", back ? (VirtualTime.nanoTime() - from) / 1_000_000 : -1L);
         VirtualTime.advance(Duration.ofSeconds(30));
         recorder.report(result);
+        if (name.endsWith("-rate")) {
+            // what came at the end, and what the device played or recorded at its new rate
+            result.put("tail", recorder.tail());
+            var device = name.startsWith("capture") ? microphone : speakers;
+            var first = SimMac.frame(device) - 3L * device.rate;
+            var played = new float[2][3 * device.rate];
+            for (var frame = 0; frame < played[0].length; frame++) {
+                for (var channel = 0; channel < 2; channel++) {
+                    played[channel][frame] = name.startsWith("capture") ? recorded(device, first + frame, channel)
+                            : tapped(first + frame, channel);
+                }
+            }
+            result.put("played", played);
+        }
         result.put("failedMillis", recorder.failedMillis(from));
         result.put("rebuilds", SimMac.tapsCreated - taps);
     }

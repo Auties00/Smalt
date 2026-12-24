@@ -9,12 +9,13 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Plays and records the test sound through the JDK's own Java Sound in a process of its own: the player and the second
- * recorder that owe nothing to Smalt. The sound passes in a file of 16-bit samples, which is deleted with the tool.
+ * recorder that owe nothing to Smalt. The sound passes in a file of 16-bit samples, which the player deletes at once.
  */
 final class SoundTool extends Child {
     private static final String NAME = "SmaltHarnessSound";
@@ -81,7 +82,7 @@ final class SoundTool extends Child {
                     line.stop();
                     line.close();
                     work.join(2000);
-                    if (!play) { Files.write(Path.of(a[2]), out.toByteArray()); System.out.println("WRITTEN"); System.out.flush(); }
+                    if (!play) { System.out.println("RECORDED " + java.util.Base64.getEncoder().encodeToString(out.toByteArray())); System.out.flush(); }
                     System.exit(0);
                 }
             }
@@ -157,8 +158,10 @@ final class SoundTool extends Child {
     void move(AudioDevice.Output device) throws IOException, InterruptedException {
         if (Platform.current() == Platform.LINUX) {
             // the server moves the stream, as a mixer has it do
-            for (var line : SystemState.run("pactl", "list", "short", "sink-inputs").lines().toList()) {
-                SystemState.run("pactl", "move-sink-input", line.split("\t")[0], device.id().substring("pulse:".length()));
+            for (var stream : SystemState.streams().entrySet()) {
+                if (stream.getValue() == handle().pid()) {
+                    SystemState.run("pactl", "move-sink-input", stream.getKey(), device.id().substring("pulse:".length()));
+                }
             }
             return;
         }
@@ -169,8 +172,8 @@ final class SoundTool extends Child {
     /** Stops a recorder and returns what it recorded, two channels. */
     float[][] recorded() throws IOException, InterruptedException {
         say("STOP");
-        await("WRITTEN", 10);
-        var bytes = ByteBuffer.wrap(Files.readAllBytes(file)).order(ByteOrder.LITTLE_ENDIAN);
+        // through the pipe: what was recorded never reaches the disk
+        var bytes = ByteBuffer.wrap(Base64.getDecoder().decode(await("RECORDED", 10))).order(ByteOrder.LITTLE_ENDIAN);
         var sound = new float[2][bytes.remaining() / 4];
         for (var frame = 0; frame < sound[0].length; frame++) {
             sound[0][frame] = bytes.getShort() / 32768f;

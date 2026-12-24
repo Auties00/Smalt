@@ -83,6 +83,16 @@ final class SimRecorder {
 
     private long firstFrame = -1;
 
+    /** The largest difference between a stamp and the true time since the session opened, in microseconds. */
+    private long timeError;
+
+    private final long openedNanos = VirtualTime.nanoTime();
+
+    /** The last second, for a sound that is not compared frame by frame. */
+    private final float[][] tail;
+
+    private long tailed;
+
     private long overruns;
 
     /**
@@ -95,6 +105,7 @@ final class SimRecorder {
     SimRecorder(AudioCaptureSession session, Sound sound, Clock clock) {
         this.clock = clock;
         this.session = session;
+        tail = new float[session.channels()][session.sampleRate()];
         this.sound = sound;
         Thread.ofPlatform().daemon().name("recorder").start(this::read);
     }
@@ -131,6 +142,10 @@ final class SimRecorder {
             var sample = new float[channels];
             System.arraycopy(part, frame * channels, sample, 0, channels);
             pending.add(sample);
+            for (var channel = 0; channel < channels; channel++) {
+                tail[channel][(int) (tailed % tail[channel].length)] = sample[channel];
+            }
+            tailed++;
             if (Math.abs(sample[0]) > 0.01) {
                 heard++;
                 heardNanos = VirtualTime.nanoTime();
@@ -172,6 +187,9 @@ final class SimRecorder {
             if (clock != null) {
                 var age = (VirtualTime.nanoTime() - clock.nanos(next - count)) / 1_000;
                 delayError = Math.max(delayError, Math.abs(delay - age));
+                // the clock of a session starts when it opens, or with the first frame when that was recorded before
+                var origin = Math.min(openedNanos, clock.nanos(firstFrame));
+                timeError = Math.max(timeError, Math.abs(stamp - (clock.nanos(next - count) - origin) / 1_000));
             }
             // the time of the first frame read, against its place in the sound
             var expected = (next - count) * 1_000_000.0 / session.sampleRate();
@@ -220,6 +238,17 @@ final class SimRecorder {
         return heard;
     }
 
+    /** {@return the last second, in order} */
+    float[][] tail() {
+        var ordered = new float[tail.length][tail[0].length];
+        for (var channel = 0; channel < tail.length; channel++) {
+            for (var frame = 0; frame < tail[channel].length; frame++) {
+                ordered[channel][frame] = tail[channel][(int) ((tailed + frame) % tail[channel].length)];
+            }
+        }
+        return ordered;
+    }
+
     /** Has the reader take nothing for a while. */
     void pause(long millis) {
         pausedNanos = VirtualTime.nanoTime() + millis * 1_000_000;
@@ -247,6 +276,11 @@ final class SimRecorder {
         result.put("overruns", overruns);
         result.put("stampErrorMicros", (long) stampError);
         result.put("delayErrorMicros", delayError);
+        result.put("timeErrorMicros", timeError);
+        if (clock != null && firstFrame >= 0) {
+            result.put("startMillis", (clock.nanos(firstFrame) - openedNanos) / 1_000_000);
+            result.put("endMillis", (VirtualTime.nanoTime() - clock.nanos(next)) / 1_000_000);
+        }
         result.put("quietMillis", heardNanos < 0 ? -1L : (VirtualTime.nanoTime() - heardNanos) / 1_000_000);
         result.put("failures", List.copyOf(failures));
         result.put("ended", ended);

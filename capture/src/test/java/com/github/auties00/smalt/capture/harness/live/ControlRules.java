@@ -10,6 +10,11 @@ public final class ControlRules {
         throw new AssertionError();
     }
 
+    /** Skips the case unless it runs on a CI machine that lets its cameras be changed. */
+    public static void requireChangeable() {
+        LiveAudio.requireChangeable();
+    }
+
     /**
      * Sets every control that has a range to another value, states the rule for each, and puts the old value back.
      *

@@ -16,7 +16,7 @@ class ContinuityMeterTest {
 
     private static final float[][] SOUND = Noise.of(7, 10 * RATE, 0.25);
 
-    private static final ContinuityMeter METER = new ContinuityMeter(SOUND, RATE, 0.99, 0.5);
+    private static final ContinuityMeter METER = new ContinuityMeter(SOUND, RATE, 0.9999, 0.5);
 
     /** Returns three seconds of the sound from a frame, no multiple of a block. */
     private static float[][] recording() {

@@ -22,8 +22,7 @@ class PipeWireControlLiveTest {
     Stream<DynamicTest> controls() throws Exception {
         return Check.of(PipeWireControlLiveTest.class).cases("pipewire-control", List.of(new Case<>("linux/pipewire-v4l2", "every-control", 0)),
                 (_, run) -> {
-                    Skip.unless(Boolean.parseBoolean(Skip.setting("smalt.harness.live", "SMALT_HARNESS_LIVE")), "opt-in:capture-live",
-                            "set -Dsmalt.harness.live=true to change the controls of cameras");
+                    ControlRules.requireChangeable();
                     Skip.unlessDevice(PipeWire.graphAvailable(), "pipewire-camera", "libpipewire-0.3.so.0 is not installed");
                     try (var graph = PipeWireGraph.open(-1)) {
                         Skip.unlessDevice(graph != null && !graph.cameras().isEmpty(), "pipewire-camera", "no PipeWire camera");

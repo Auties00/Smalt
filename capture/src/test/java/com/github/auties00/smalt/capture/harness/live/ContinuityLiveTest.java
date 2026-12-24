@@ -35,8 +35,14 @@ class ContinuityLiveTest {
     /** The seconds judged. */
     private static final int SECONDS = 6;
 
-    /** The sound of ten milliseconds matches the one played: the paths are digital and round to 16 bits at worst. */
-    private static final double MATCH = 0.99;
+    /**
+     * How well ten milliseconds match the ones played: the paths are digital and round to 16 bits at worst, which leaves
+     * the noise 60 dB below the sound; this allows it at 37.
+     */
+    private static final double MATCH = 0.9999;
+
+    /** The same for a path that converts the rate, whose filters need not be the reference's: noise at 17 dB. */
+    private static final double CONVERTED_MATCH = 0.99;
 
     /** The level of a digital path does not change; half a decibel is the least a listener notices. */
     private static final double DECIBELS = 0.5;
@@ -137,9 +143,19 @@ class ContinuityLiveTest {
                 run.expect("loss-told", untold.isEmpty(), "lost or repeated without a word: " + untold);
                 return null;
             }
+            if (own.count(Verdict.DAMAGED) > 0) {
+                // somebody may have begun to play meanwhile
+                LiveAudio.requireQuiet(SystemState.read());
+            }
             return () -> {
                 run.expect("no-failure", recording.failures().isEmpty(), recording.failures().toString());
                 whole(run, own, path.rate);
+                // the session ran before the player, so it has the sound from its first block on, as the cable had it
+                var late = Math.max(0, other.first() < 0 ? 0 : (other.first() + other.lag()) * path.rate / LiveAudio.RATE);
+                run.expect("from-start", own.first() >= 0 && own.first() + own.lag() <= late + 2 * path.rate / 100,
+                        "the start of the sound is missing: frame " + (own.first() + own.lag()) + " came first");
+                run.expect("to-end", own.last() >= heard[0].length - 3 * path.rate / 100,
+                        "the sound ends at frame " + own.last() + " of " + heard[0].length);
                 run.expect("no-loss", losses.isEmpty(), "lost or repeated by the session alone, on a machine that kept up: " + losses);
             };
         }
@@ -164,7 +180,7 @@ class ContinuityLiveTest {
         // both are cut well below half of the lower rate, near which the filters of two resamplers differ
         var reference = Noise.lowPass(Noise.resample(Noise.lowPass(mixed, 0.45 * rate / LiveAudio.RATE), LiveAudio.RATE, rate), 0.3);
         var filtered = Noise.lowPass(recording, 0.3);
-        return new ContinuityMeter(reference, rate, MATCH, DECIBELS).aligned(filtered).judge(filtered);
+        return new ContinuityMeter(reference, rate, CONVERTED_MATCH, DECIBELS).aligned(filtered).judge(filtered);
     }
 
     private static void whole(CaseRun run, Report report, int rate) {
@@ -191,10 +207,11 @@ class ContinuityLiveTest {
     }
 
     @TestFactory
-    @DisplayName("a process left out is not heard while another one is, whole")
+    @DisplayName("of two processes that play, the one asked for is heard, whole, and the other is not")
     Stream<DynamicTest> leftOut() throws Exception {
-        return Check.of(ContinuityLiveTest.class).cases("leave-out", List.of(new Case<>("process-loopback", "exclude-other", 0)),
-                (_, run) -> {
+        return Check.of(ContinuityLiveTest.class).cases("leave-out", List.of(
+                new Case<>("process-loopback", "exclude-other", ProcessLoopbackMode.EXCLUDE_TREE),
+                new Case<>("process-loopback", "include-one", ProcessLoopbackMode.INCLUDE_TREE)), (mode, run) -> {
                     var cable = LiveAudio.cable();
                     var before = SystemState.read();
                     LiveAudio.requireQuiet(before);
@@ -203,7 +220,8 @@ class ContinuityLiveTest {
                     try (var player = cable.player(heard); var other = cable.player(hidden)) {
                         repeated(run, attempt -> {
                             try (var starvation = new Starvation(); var recording = new Recording(AudioDevices
-                                    .openProcessLoopback(other.handle(), ProcessLoopbackMode.EXCLUDE_TREE, options().build()))) {
+                                    .openProcessLoopback((mode == ProcessLoopbackMode.EXCLUDE_TREE ? other : player).handle(), mode,
+                                            options().build()))) {
                                 if (attempt == 1) {
                                     player.go();
                                     other.go();
@@ -259,11 +277,13 @@ class ContinuityLiveTest {
             first.go();
             second.go();
             Thread.sleep(300);
+            var idle = session.underruns();
             session.write(samples, 0, sound[0].length);
+            // silence before the first write and after the last one is no loss
+            var underruns = session.underruns() - idle;
             session.drain();
             Thread.sleep(300);
             var reports = List.of(meter(sound).judge(first.recorded()), meter(sound).judge(second.recorded()));
-            var underruns = session.underruns();
             run.measure("java-sound" + suffix(attempt), reports.getFirst().toString());
             run.measure("java-sound-2" + suffix(attempt), reports.getLast().toString());
             run.measure("longest-wait-ms" + suffix(attempt), starvation.millis());

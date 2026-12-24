@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.capture.harness;
 
+import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter;
+import com.github.auties00.smalt.capture.harness.meter.Noise;
 import com.github.auties00.smalt.capture.harness.sim.SimLoader;
 import com.github.auties00.smalt.capture.harness.sim.SimWindows;
 import com.github.auties00.smalt.testkit.harness.Case;
@@ -113,13 +115,22 @@ class AudioReplayTest {
                 .map(input -> new Case<>(input.format(), input.name(), input)).toList(), (input, run) -> {
             var cell = input.input();
             var result = run(input, cell.change, cell.code);
+            var tail = (float[][]) result.remove("tail");
+            var played = (float[][]) result.remove("played");
             result.forEach(run::measure);
             var failures = (List<?>) result.get("failures");
             var once = failures.equals(List.of(String.valueOf(cell.failure))) && ended(result)
                        && number(result, "failedMillis") <= (cell.change.contains("stalled") ? FAILS_MILLIS : GOES_ON_MILLIS);
             switch (cell.outcome) {
                 case UNTOUCHED -> untouched(run, result);
-                case GOES_ON -> run.expect("goes-on", goesOn(result), "no sound within " + GOES_ON_MILLIS + " ms: " + result);
+                case GOES_ON -> {
+                    run.expect("goes-on", goesOn(result), "no sound within " + GOES_ON_MILLIS + " ms: " + result);
+                    if (tail != null) {
+                        converted(run, tail, played);
+                    } else {
+                        run.expect("exact", number(result, "wrong") == 0, "frames that are not the sound's: " + result);
+                    }
+                }
                 case FAILS -> run.expect("fails-once", once, "not one " + cell.failure + " and then the end: " + result);
                 case GOES_ON_OR_FAILS -> run.expect("goes-on-or-fails", once || goesOn(result),
                         "neither goes on nor fails once with " + cell.failure + ": " + result);
@@ -141,6 +152,34 @@ class AudioReplayTest {
                && back <= GOES_ON_MILLIS && number(result, "quietMillis") < 1_000;
     }
 
+    /** Judges what a session converts from the new rate of its device, 44.1 kHz, to its own. */
+    private static void converted(CaseRun run, float[][] tail, float[][] played) {
+        var reference = Noise.lowPass(Noise.resample(Noise.lowPass(centered(played), 0.45), 44_100, 48_000), 0.3);
+        var recording = Noise.lowPass(centered(tail), 0.3);
+        // the filters of two converters differ, which 0.99 allows for: noise 17 dB below the sound
+        var report = new ContinuityMeter(reference, 48_000, 0.99, 0.5).aligned(recording).judge(recording);
+        run.measure("converted", report.toString());
+        // a second, less the blocks at its ends, where the filters run out of sound
+        run.expect("converted", report.count(ContinuityMeter.Verdict.RIGHT) >= 96 && report.breaks().isEmpty(),
+                "not the sound at the new rate: " + report);
+    }
+
+    /** Returns channels without their mean, which would hide a difference between two sounds. */
+    private static float[][] centered(float[][] channels) {
+        var result = new float[channels.length][];
+        for (var channel = 0; channel < channels.length; channel++) {
+            var mean = 0.0;
+            for (var sample : channels[channel]) {
+                mean += sample / (double) channels[channel].length;
+            }
+            result[channel] = channels[channel].clone();
+            for (var frame = 0; frame < result[channel].length; frame++) {
+                result[channel][frame] -= (float) mean;
+            }
+        }
+        return result;
+    }
+
     private static void untouched(CaseRun run, Map<String, Object> result) {
         run.expect("no-failure", ((List<?>) result.get("failures")).isEmpty() && result.get("ended").equals(false),
                 "a read failed or ended: " + result);
@@ -150,6 +189,10 @@ class AudioReplayTest {
         run.expect("no-loss", number(result, "breaks") == 0 && number(result, "overruns") == 0, "frames lost: " + result);
         // a frame lasts 21 microseconds, and a stamp counts microseconds
         run.expect("stamps", number(result, "stampErrorMicros") <= 50, "the stamps drift from the sound: " + result);
+        run.expect("time", number(result, "timeErrorMicros") <= 50, "a stamp is not the time since the opening: " + result);
+        // a device starts and hands over a block of ten milliseconds, or a little more
+        run.expect("from-start", number(result, "startMillis") <= 30, "the start is missing: " + result);
+        run.expect("to-end", number(result, "endMillis") <= 30, "the end is missing: " + result);
         run.expect("delay", number(result, "delayErrorMicros") <= 50, "the delay is not the age of the sound: " + result);
     }
 

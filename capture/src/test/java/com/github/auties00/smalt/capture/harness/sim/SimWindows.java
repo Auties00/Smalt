@@ -36,6 +36,12 @@ public final class SimWindows {
     /** The audio engine lost its resources. */
     public static final int RESOURCES_INVALIDATED = 0x88890026;
 
+    /** AUDCLNT_E_WRONG_ENDPOINT_TYPE. */
+    private static final int WRONG_ENDPOINT = 0x88890003;
+
+    /** AUDCLNT_STREAMFLAGS_LOOPBACK. */
+    private static final int LOOPBACK = 0x00020000;
+
     private static final int NOT_FOUND = 0x80070490;
 
     private static final int NO_INTERFACE = 0x80004002;
@@ -68,6 +74,11 @@ public final class SimWindows {
             return clients.stream().flatMap(client -> client.played.stream()).toList();
         }
 
+        /** Returns the sample it records, or as an output plays, at a frame of a channel. */
+        public float sample(long frame, int channel) {
+            return SimWindows.sample(this, frame, channel);
+        }
+
         /** Returns when its first running stream records a frame. */
         public long timeOf(long frame) {
             return clients.stream().filter(client -> client.starts > 0).findFirst().orElseThrow().startedNanos
@@ -95,6 +106,7 @@ public final class SimWindows {
         private int failure;
         private int lost;
         private boolean glitch;
+        private boolean loopback;
         private long position;
         private long startedNanos;
         private final ArrayDeque<Packet> packets = new ArrayDeque<>();
@@ -179,9 +191,9 @@ public final class SimWindows {
         }
     }
 
-    /** Returns the sample an endpoint records at a frame of a channel: each channel has a sound of its own. */
-    public static float sample(long frame, int channel) {
-        var hash = (frame * 0x9E3779B97F4A7C15L + channel * 0xD1B54A32D192ED03L) >>> 40;
+    /** Returns the sample at a frame: each channel of each endpoint has a sound of its own. */
+    private static float sample(Endpoint endpoint, long frame, int channel) {
+        var hash = (frame * 0x9E3779B97F4A7C15L + (channel + 2L * ENDPOINTS.indexOf(endpoint)) * 0xD1B54A32D192ED03L) >>> 40;
         return (float) (0.8 * ((hash & 0xFFFF) / 32768.0 - 1));
     }
 
@@ -348,6 +360,10 @@ public final class SimWindows {
         return object("IAudioClient", Map.ofEntries(
                 Map.entry(0, _ -> NO_INTERFACE),
                 Map.entry(3, arguments -> {
+                    client.loopback = ((int) arguments[2] & LOOPBACK) != 0;
+                    if (client.loopback && !client.endpoint.render) {
+                        return WRONG_ENDPOINT;
+                    }
                     client.channels = view(arguments[5], 16).get(JAVA_SHORT, 2);
                     client.bufferFrames = (int) ((long) arguments[3] * RATE / 10_000_000);
                     if (view(arguments[5], 16).get(JAVA_INT, 4) != RATE) {
@@ -381,8 +397,9 @@ public final class SimWindows {
                     return client.failure;
                 }),
                 Map.entry(14, arguments -> switch (data1(arguments[1])) {
-                    case 0xC8ADBD64 -> give(arguments[2], recorder(client));
-                    case 0xF294ACFC -> give(arguments[2], player(client));
+                    // an output records only its loopback, and nothing plays to an input
+                    case 0xC8ADBD64 -> client.endpoint.render && !client.loopback ? WRONG_ENDPOINT : give(arguments[2], recorder(client));
+                    case 0xF294ACFC -> !client.endpoint.render || client.loopback ? WRONG_ENDPOINT : give(arguments[2], player(client));
                     case 0xCD63314F -> give(arguments[2], clock(client));
                     default -> NO_INTERFACE;
                 })));
@@ -422,7 +439,7 @@ public final class SimWindows {
             var samples = MEMORY.allocate(JAVA_FLOAT, (long) PACKET * client.channels);
             for (var i = 0; i < PACKET; i++) {
                 for (var channel = 0; channel < client.channels; channel++) {
-                    samples.setAtIndex(JAVA_FLOAT, (long) i * client.channels + channel, sample(client.position + i, channel));
+                    samples.setAtIndex(JAVA_FLOAT, (long) i * client.channels + channel, sample(client.endpoint, client.position + i, channel));
                 }
             }
             synchronized (client) {

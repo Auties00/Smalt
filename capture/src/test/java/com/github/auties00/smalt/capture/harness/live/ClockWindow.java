@@ -7,6 +7,7 @@ import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Skip;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
@@ -105,6 +106,7 @@ final class ClockWindow extends Child {
                             case "MINIMIZE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.ICONIFIED));
                             case "RESTORE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.NORMAL));
                             case "FREEZE" -> stopped = true;
+                            case "WHERE" -> { var at = frame.getLocationOnScreen(); System.out.println("AT " + at.x + " " + at.y + " " + frame.getWidth() + " " + frame.getHeight()); }
                             case "DISPOSE" -> { closed = true; painter.join(); EventQueue.invokeAndWait(frame::dispose); }
                             case "BEEP" -> beep(part[1]);
                         }
@@ -112,7 +114,7 @@ final class ClockWindow extends Child {
                     }
                     System.exit(0);
                 }
-                /** Plays a tenth of a second of noise every 1.01 seconds, so that the bursts fall between the pictures everywhere, and flashes while the line says it is played. */
+                /** Plays a tenth of a second of noise after pauses of 0.6 to 1.4 seconds, no two alike, and flashes while the line says it is played. */
                 static void beep(String device) throws Exception {
                     var format = new AudioFormat(48000, 16, 2, true, false);
                     var info = new DataLine.Info(SourceDataLine.class, format);
@@ -120,13 +122,18 @@ final class ClockWindow extends Child {
                     for (var mixer : AudioSystem.getMixerInfo()) if (line == null && mixer.getName().startsWith(device) && AudioSystem.getMixer(mixer).isLineSupported(info)) line = (SourceDataLine) AudioSystem.getMixer(mixer).getLine(info);
                     if (line == null) throw new IllegalStateException("no output " + device);
                     line.open(format, 48000 / 5 * 4);
-                    var second = new byte[48480 * 4];
+                    // twenty bursts, by the frames they begin at
+                    var gaps = new SplittableRandom(6);
+                    var starts = new int[20];
+                    for (var i = 0; i < starts.length; i++) starts[i] = (i == 0 ? 0 : starts[i - 1]) + 28800 + gaps.nextInt(38400);
+                    var length = (starts[19] / 480 + 60) * 480;
+                    var sound = new byte[length * 4];
                     var random = new SplittableRandom(5);
-                    for (var i = 0; i < 4800 * 2; i++) { var s = (short) ((random.nextDouble() * 2 - 1) * 1000); second[2 * i] = (byte) s; second[2 * i + 1] = (byte) (s >> 8); }
+                    for (var start : starts) for (var i = 0; i < 4800 * 2; i++) { var s = (short) ((random.nextDouble() * 2 - 1) * 1000); sound[start * 4 + 2 * i] = (byte) s; sound[start * 4 + 2 * i + 1] = (byte) (s >> 8); }
                     var target = line;
-                    var player = new Thread(() -> { target.start(); while (!closed) for (var at = 0; at < second.length && !closed; at += 1920) target.write(second, at, 1920); });
+                    var player = new Thread(() -> { target.start(); while (!closed) for (var at = 0; at < sound.length && !closed; at += 1920) target.write(sound, at, 1920); });
                     player.setPriority(Thread.MAX_PRIORITY); player.setDaemon(true); player.start();
-                    var watcher = new Thread(() -> { while (!closed) { var at = target.getLongFramePosition(); flash = at > 0 && at % 48480 < 4800; try { Thread.sleep(2); } catch (InterruptedException e) { return; } } });
+                    var watcher = new Thread(() -> { while (!closed) { var at = target.getLongFramePosition(); var on = false; for (var start : starts) on |= at % length >= start && at % length < start + 4800; flash = on; try { Thread.sleep(2); } catch (InterruptedException e) { return; } } });
                     watcher.setPriority(Thread.MAX_PRIORITY); watcher.setDaemon(true); watcher.start();
                 }
             }
@@ -157,6 +164,14 @@ final class ClockWindow extends Child {
     void ask(String command) throws IOException, InterruptedException {
         say(command);
         await("DONE " + command.split(" ")[0], 20);
+    }
+
+    /** Returns the window's own word of its place and size: x, y, width and height. */
+    int[] where() throws IOException, InterruptedException {
+        say("WHERE");
+        var place = Arrays.stream(await("AT", 20).split(" ")).mapToInt(Integer::parseInt).toArray();
+        await("DONE WHERE", 20);
+        return place;
     }
 
     /** Returns the window as the library lists it. */

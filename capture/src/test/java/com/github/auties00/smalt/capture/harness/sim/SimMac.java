@@ -172,6 +172,11 @@ public final class SimMac {
 
     private static final Arena MEMORY = Arena.ofAuto();
 
+    /** The latency and the safety offset of every device, in frames. */
+    private static final int LATENCY = 96;
+
+    private static final int SAFETY = 32;
+
     private static final int NOT_FOUND = code("who?");
 
     private static final int BAD_OBJECT = code("!obj");
@@ -294,8 +299,13 @@ public final class SimMac {
         return VirtualTime.elapsed() / 1_000 * device.rate / 1_000_000;
     }
 
+    /** Returns when the sound of a frame was in the air, before it went through the device. */
+    public static long recordedAt(Device device, long frame) {
+        return timeOf(device, frame - LATENCY - SAFETY);
+    }
+
     /** Returns when a device reaches a frame, never before it. */
-    public static long timeOf(Device device, long frame) {
+    private static long timeOf(Device device, long frame) {
         return VirtualTime.nanoTime() - VirtualTime.elapsed() + (frame * 1_000_000_000L + device.rate - 1) / device.rate;
     }
 
@@ -390,7 +400,8 @@ public final class SimMac {
                 case "uid ", "lnam" -> string(aggregate.uid);
                 case "nsrt" -> real(tapped == null ? aggregate.tap.rate : tapped.rate);
                 case "fsiz" -> ints(aggregate.bufferFrames);
-                case "ltnc", "saft" -> ints(0);
+                case "ltnc" -> ints(LATENCY);
+                case "saft" -> ints(SAFETY);
                 case "slay" -> streams(scope == code("inpt") ? 2 : 0);
                 case "livn" -> ints(1);
                 default -> null;
@@ -406,7 +417,9 @@ public final class SimMac {
             case "nsrt" -> real(device.rate);
             case "nsr#" -> MEMORY.allocateFrom(JAVA_DOUBLE, 44_100, 44_100, 48_000, 48_000);
             case "fsiz" -> ints(device.bufferFrames);
-            case "ltnc", "saft", "tran" -> ints(0);
+            case "ltnc" -> ints(LATENCY);
+            case "saft" -> ints(SAFETY);
+            case "tran" -> ints(0);
             case "livn" -> ints(1);
             case "gone" -> ints(running(device) ? 1 : 0);
             case "oink" -> ints(-1);

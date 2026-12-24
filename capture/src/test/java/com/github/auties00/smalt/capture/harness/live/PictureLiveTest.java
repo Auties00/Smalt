@@ -263,6 +263,7 @@ class PictureLiveTest {
             try (var fixture = window()) {
                 var window = fixture.find();
                 // a screen is asked for a part of itself, at the place of the part of the window
+                listed(run, fixture, window);
                 var part = new CaptureDevice.Window(window.id(), window.name(), window.application(), window.x() + region.x,
                         window.y() + ClockWindow.FIELD_Y + region.y, region.width, region.height);
                 var options = ScreenCaptureOptions.builder().frameRate(RATE).cursor(false)
@@ -272,7 +273,7 @@ class PictureLiveTest {
                     var frame = session.read();
                     var place = ClockWindow.place(ClockWindow.luma(frame.picture()), region.width, region.x, region.y);
                     run.measure("place", List.of(place[0], place[1], place[2]));
-                    outside(run, part, region);
+                    outside(run, fixture.where(), region);
                     run.expect("size", session.width() == region.width && session.height() == region.height,
                             session.width() + "x" + session.height());
                     run.expect("place", place[0] == 0 && place[1] == 0 && place[2] >= 990, "off by " + place[0] + ", " + place[1]
@@ -282,18 +283,30 @@ class PictureLiveTest {
         });
     }
 
+    /** Holds the listed place and size of the window to its own word. */
+    private static void listed(CaseRun run, ClockWindow fixture, CaptureDevice.Window window) throws Exception {
+        if (Platform.current() != Platform.MACOS) {
+            // macOS lists the sizes in pixels and the places in points
+            var own = List.of(fixture.where()[0], fixture.where()[1], fixture.where()[2], fixture.where()[3]);
+            var place = List.of(window.x(), window.y(), window.width(), window.height());
+            run.expect("listed", place.equals(own), "listed at " + place + ", the window says " + own);
+        }
+    }
+
     /** Asks ffmpeg for the same part of the desktop, which tells whether the window is where it should be, uncovered. */
-    private static void outside(CaseRun run, CaptureDevice.Window part, Region region) throws Exception {
+    private static void outside(CaseRun run, int[] window, Region region) throws Exception {
         if (Platform.current() == Platform.MACOS) {
             // ffmpeg would capture the whole screen there, and needs a permission of its own
             return;
         }
+        var x = window[0] + region.x;
+        var y = window[1] + ClockWindow.FIELD_Y + region.y;
         var size = region.width + "x" + region.height;
         var source = Platform.current() == Platform.WINDOWS
-                ? List.of("-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + part.x(), "-offset_y", "" + part.y(),
+                ? List.of("-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + x, "-offset_y", "" + y,
                 "-video_size", size, "-i", "desktop")
                 : List.of("-f", "x11grab", "-draw_mouse", "0", "-video_size", size, "-i",
-                System.getenv("DISPLAY") + "+" + part.x() + "," + part.y());
+                System.getenv("DISPLAY") + "+" + x + "," + y);
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(source);
         arguments.addAll(List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"));
@@ -345,8 +358,9 @@ class PictureLiveTest {
                         fixture.ask("RESTORE");
                     }
                     if (Platform.current() == Platform.WINDOWS) {
-                        painted(run, fixture.find());
+                        painted(run, fixture.where());
                     }
+                    listed(run, fixture, fixture.find());
                     var back = watch(session, CHANGE_MILLIS);
                     run.measure("back", back.toString());
                     run.expect("follows", back.firstNew >= 0, "nothing the window painted since within " + CHANGE_MILLIS + " ms: " + back);
@@ -370,11 +384,11 @@ class PictureLiveTest {
     }
 
     /** Has ffmpeg look at the window itself: a window that is not painted, or covered, says nothing of the library. */
-    private static void painted(CaseRun run, CaptureDevice.Window window) throws Exception {
-        var width = window.width() & ~1;
-        var height = window.height() & ~1;
-        var luma = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + window.x(),
-                "-offset_y", "" + window.y(), "-video_size", width + "x" + height, "-i", "desktop", "-frames:v", "1",
+    private static void painted(CaseRun run, int[] window) throws Exception {
+        var width = window[2] & ~1;
+        var height = window[3] & ~1;
+        var luma = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + window[0],
+                "-offset_y", "" + window[1], "-video_size", width + "x" + height, "-i", "desktop", "-frames:v", "1",
                 "-f", "rawvideo", "-pix_fmt", "gray", "-");
         var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
         for (var row = 0; row < height; row++) {

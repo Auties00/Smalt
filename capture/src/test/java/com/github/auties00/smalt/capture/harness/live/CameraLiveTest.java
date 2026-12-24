@@ -27,7 +27,7 @@ class CameraLiveTest {
     Stream<DynamicTest> drops() throws Exception {
         return Check.of(CameraLiveTest.class).cases("virtual-camera", List.of(new Case<>("linux/v4l2loopback", "fast-writer", 0)),
                 (_, run) -> {
-                    LiveAudio.requireLive();
+                    LiveAudio.requireChangeable();
                     var path = Skip.setting("smalt.test.virtualCamera", "SMALT_TEST_VIRTUAL_CAMERA");
                     Skip.unlessDevice(!path.isEmpty(), "virtual-camera", "set SMALT_TEST_VIRTUAL_CAMERA to an unfed v4l2loopback node");
                     var camera = VideoDevices.virtualCameras().stream().filter(found -> found.id().equals(path)).findFirst();
@@ -78,7 +78,7 @@ class CameraLiveTest {
     Stream<DynamicTest> controls() throws Exception {
         return Check.of(CameraLiveTest.class).cases("control", List.of(new Case<>("linux/v4l2", "every-control",
                 "SMALT_TEST_CAMERA_CONTROLS")), (variable, run) -> {
-            LiveAudio.requireLive();
+            LiveAudio.requireChangeable();
             var id = Skip.setting(variable, variable);
             Skip.unlessDevice(!id.isEmpty(), "camera-controls", variable + " names no camera");
             var before = SystemState.read();

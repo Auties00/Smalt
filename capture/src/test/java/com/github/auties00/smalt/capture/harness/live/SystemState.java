@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * tools: volumes, mutes, defaults, formats and camera controls.
  *
  * @param values each value by its name
- * @param players the processes whose sound is audible now, where the system tells
+ * @param players the processes whose sound is audible now, without this one and those it started; macOS does not tell
  */
 record SystemState(Map<String, String> values, List<Long> players) {
     /** Reads the state. */
@@ -90,8 +90,8 @@ record SystemState(Map<String, String> values, List<Long> players) {
                 values.put(device.get("name") + " " + device.get("direction") + " " + key, String.valueOf(device.get(key)));
             }
         }
-        return new SystemState(values, ((List<Object>) state.get("streams")).stream()
-                .map(stream -> ((Number) ((Map<String, Object>) stream).get("pid")).longValue()).toList());
+        return new SystemState(values, foreign(((List<Object>) state.get("streams")).stream()
+                .map(stream -> ((Number) ((Map<String, Object>) stream).get("pid")).longValue()).toList()));
     }
 
     @SuppressWarnings("unchecked")
@@ -129,6 +129,26 @@ record SystemState(Map<String, String> values, List<Long> players) {
                                 line.replaceAll(".*(value=\\S+).*", "$1")));
             }
         }
-        return new SystemState(values, List.of());
+        return new SystemState(values, foreign(streams().values().stream().toList()));
+    }
+
+    /** Returns the streams that play on the sound server of Linux: their numbers and their processes. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Long> streams() throws IOException, InterruptedException {
+        var streams = new TreeMap<String, Long>();
+        for (var item : (List<Object>) Json.parse(run("pactl", "-f", "json", "list", "sink-inputs"))) {
+            var stream = (Map<String, Object>) item;
+            var process = ((Map<String, Object>) stream.get("properties")).get("application.process.id");
+            if (!Boolean.TRUE.equals(stream.get("corked"))) {
+                streams.put(String.valueOf(((Number) stream.get("index")).longValue()), process == null ? -1 : Long.parseLong(process.toString()));
+            }
+        }
+        return streams;
+    }
+
+    /** Leaves out this process and those it started. */
+    private static List<Long> foreign(List<Long> processes) {
+        return processes.stream().filter(process -> process != ProcessHandle.current().pid()
+                && ProcessHandle.current().descendants().noneMatch(child -> child.pid() == process)).toList();
     }
 }

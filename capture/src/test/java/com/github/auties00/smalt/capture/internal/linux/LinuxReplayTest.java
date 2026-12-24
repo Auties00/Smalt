@@ -103,6 +103,7 @@ class LinuxReplayTest {
                     var read = ((Number) result.get("read")).longValue();
                     var reported = ((Number) result.get("reported")).longValue();
                     run.expect("some-read", read > 0, "the simulated reader read nothing");
+                    run.expect("pictures", result.get("wrong").equals(0), result.get("wrong") + " pictures are not the ones written");
                     run.expect("accounted", written == read + reported, written + " pictures written, " + read
                             + " read and " + reported + " reported as dropped");
                 });
