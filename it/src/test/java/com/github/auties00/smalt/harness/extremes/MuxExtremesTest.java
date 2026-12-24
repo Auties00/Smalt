@@ -96,9 +96,10 @@ class MuxExtremesTest {
         var stream = Catalog.stream(input.container(), input.codec());
         var track = timed(stream.track(), input.base());
         var audio = track instanceof AudioTrack;
-        // the usual frame: what the codec says of a sound, 40 ms of a picture
+        // the usual frame: what the codec says of a sound; of a picture a thirtieth of a second, since 40 ms is what
+        // TsDemuxer puts between two parts of a stream
         var ticks = audio ? stream.track().timeBase().rescale(stream.packets().get(1).duration(), input.base())
-                : input.base().denominator() / 25;
+                : input.base().denominator() / 30;
         var count = Math.min(stream.packets().size(), 12);
         var packets = input.timing().apply(stream.packets().subList(0, count).stream().map(packet -> packet
                 .withTrackId(track.id())).toList(), ticks, audio);

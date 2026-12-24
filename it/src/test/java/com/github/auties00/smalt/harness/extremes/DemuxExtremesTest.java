@@ -68,7 +68,7 @@ class DemuxExtremesTest {
     private static Recipe recipe(String container, TrackKind kind, Timing timing) {
         var video = kind == TrackKind.VIDEO;
         var webm = container.equals("webm");
-        var arguments = new ArrayList<String>(List.of("-f", "lavfi", "-i", video ? "testsrc2=size=64x64:rate=25"
+        var arguments = new ArrayList<String>(List.of("-f", "lavfi", "-i", video ? "testsrc2=size=64x64:rate=30"
                 : "sine=r=48000", video ? "-frames:v" : "-frames:a", "12"));
         arguments.addAll(video ? List.of("-c:v", webm ? "libvpx-vp9" : "libx264", "-pix_fmt", "yuv420p")
                 : List.of("-c:a", webm || container.equals("ogg") ? "libopus" : "aac"));
