@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Files whose layout decides how they can be opened, beside those of {@link Samples}: an index in front, none at all, a
+ * The files opened in every way: those of {@link Samples}, and some whose layout decides how they can be opened: an index in front, none at all, a
  * lot of metadata before the media, two tracks to choose from, sizes nobody filled in; and streams that never end.
  */
 public final class Openings {
@@ -34,9 +34,12 @@ public final class Openings {
         throw new AssertionError();
     }
 
-    /** {@return the rows with audio to play} */
+    /**
+     * {@return the rows with audio to play, those of {@link Samples} included, but for MP2, which Smalt carries and does
+     * not decode}
+     */
     public static List<Samples.Sample> audio() {
-        var rows = new ArrayList<Samples.Sample>();
+        var rows = new ArrayList<>(Samples.audio().stream().filter(row -> !row.format().endsWith("/mp2")).toList());
         rows.add(row("mp4/aac", "index-first", sample("mp4/aac", "defaults"), "m4a", "-c", "copy", "-movflags",
                 "faststart"));
         rows.add(row("mp4/aac", "fragmented", sample("mp4/aac", "defaults"), "m4a", "-c", "copy", "-movflags",
@@ -61,9 +64,9 @@ public final class Openings {
         return List.copyOf(rows);
     }
 
-    /** {@return the rows with pictures to play} */
+    /** {@return the rows with pictures to play, those of {@link Samples} included} */
     public static List<Samples.Sample> video() {
-        var rows = new ArrayList<Samples.Sample>();
+        var rows = new ArrayList<>(Samples.video());
         for (var codec : List.of("h264", "hevc")) {
             var sample = Samples.video().stream().filter(row -> row.format().equals("mp4/" + codec)).findFirst()
                     .orElseThrow();
@@ -79,8 +82,7 @@ public final class Openings {
     public static List<Case<Endless>> endless() {
         var rows = new ArrayList<Case<Endless>>();
         // these formats are streams: the file again is the next song
-        for (var name : List.of("adts/aac", "mp3/mp3", "ogg/opus", "ogg/vorbis", "mpegts/aac", "mpegts/ac3",
-                "mpegts/mp2")) {
+        for (var name : List.of("adts/aac", "mp3/mp3", "ogg/opus", "ogg/vorbis", "mpegts/aac", "mpegts/ac3")) {
             endless(rows, sample(name, "defaults"), file -> file);
         }
         // a box or an element that means nothing may follow the media any number of times

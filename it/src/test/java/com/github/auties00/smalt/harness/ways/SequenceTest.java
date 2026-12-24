@@ -87,8 +87,7 @@ class SequenceTest {
     @TestFactory
     @DisplayName("audio: reads, seeks, probes and tags")
     Stream<DynamicTest> audio() throws Exception {
-        return Check.of(SequenceTest.class).cases("audio-sequence", Samples.cases(Stream.concat(Samples.audio()
-                .stream(), Openings.audio().stream()).toList()), (sample, run) -> {
+        return Check.of(SequenceTest.class).cases("audio-sequence", Samples.cases(Openings.audio()), (sample, run) -> {
             var file = Corpus.file(sample.seconds(Samples.SHORT));
             timed(run, new Timed(file, source -> {
                 var reader = AudioReader.open(source);
@@ -150,8 +149,7 @@ class SequenceTest {
     @TestFactory
     @DisplayName("packets: reads and seeks of every container")
     Stream<DynamicTest> packets() throws Exception {
-        return Check.of(SequenceTest.class).cases("packet-sequence", Stream.concat(Samples.cases(Stream.concat(
-                Samples.audio().stream(), Openings.audio().stream()).toList()).stream(), movies().stream()).toList(),
+        return Check.of(SequenceTest.class).cases("packet-sequence", Stream.concat(Samples.cases(Openings.audio()).stream(), movies().stream()).toList(),
                 (sample, run) -> {
                     var file = Corpus.file(sample.seconds(Samples.SHORT));
                     timed(run, new Timed(file, source -> packets(Containers.openDemuxer(source))));
@@ -184,7 +182,7 @@ class SequenceTest {
     }
 
     private static List<Case<Samples.Sample>> movies() {
-        return Samples.cases(Stream.concat(Samples.video().stream(), Openings.video().stream()).toList());
+        return Samples.cases(Openings.video());
     }
 
     /** A file with time in it, and what opens a reader of it. */

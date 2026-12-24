@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -49,6 +51,14 @@ class AnimationExtremesTest {
 
     private static final long MINUTE = 60_000_000;
 
+    private static final long UNSIGNED = 4_294_967_295L;
+
+    /** The shortest duration ffmpeg's APNG reader takes as it is: it plays none at 15 frames a second. */
+    private static final long MILLISECOND = 1000;
+
+    /** The duration from which ffmpeg's APNG reader, which counts in 10 us, overflows 32 bits. */
+    private static final long OVERFLOW = 21_474_000_000L;
+
     /** A line of webpmux -info: number, width, height, alpha, x, y, duration. */
     private static final Pattern WEBP_FRAME = Pattern.compile("^\\s*\\d+:\\s+\\d+\\s+\\d+\\s+\\w+\\s+\\d+\\s+\\d+\\s+"
             + "(\\d+)", Pattern.MULTILINE);
@@ -60,9 +70,10 @@ class AnimationExtremesTest {
      * @param format the format
      * @param codec the codec of HEIC, or {@code null}
      * @param tick the unit of its durations in microseconds
+     * @param shortest the shortest frame it stores, in microseconds
      * @param longest the longest frame it stores, in microseconds: Smalt has to take what the format takes
      */
-    private record Format(String name, ImageFormat format, HeicCodec codec, long tick, long longest) {
+    private record Format(String name, ImageFormat format, HeicCodec codec, long tick, long shortest, long longest) {
         AnimationWriter open(MediaSink sink) throws Exception {
             return codec == null ? Images.openAnimationWriter(format, SIZE, SIZE, sink) : HeicEncoder
                     .openAnimationWriter(SIZE, SIZE, HeicEncoderOptions.builder().codec(codec).build(), sink);
@@ -84,17 +95,18 @@ class AnimationExtremesTest {
     private static List<Format> formats() {
         return List.of(
                 // 16 bits of hundredths of a second (GIF89a, 23.c.vi)
-                new Format("gif", ImageFormat.GIF, null, 10_000, 65_535 * 10_000L),
+                new Format("gif", ImageFormat.GIF, null, 10_000, 0, 65_535 * 10_000L),
                 // a fraction of 16-bit terms (PNG 3, 11.3.6.2 fcTL): its unit is worked out for each duration
-                new Format("apng", ImageFormat.PNG, null, 1, 65_535 * 1_000_000L),
+                new Format("apng", ImageFormat.PNG, null, 1, 0, 65_535 * 1_000_000L),
                 // 24 bits of milliseconds (RFC 9649 section 2.7.1.1)
-                new Format("webp", ImageFormat.WEBP, null, 1000, 16_777_215 * 1000L),
+                new Format("webp", ImageFormat.WEBP, null, 1000, 0, 16_777_215 * 1000L),
                 // 32 bits of ticks, which Smalt makes milliseconds (ISO/IEC 18181-1, frame header)
-                new Format("jxl", ImageFormat.JXL, null, 1000, 4_294_967_295L * 1000),
-                // 32 bits of the time scale (ISO/IEC 14496-12, 8.6.1.2), which Smalt makes microseconds
-                new Format("avif", ImageFormat.AVIF, null, 1, 4_294_967_295L),
-                new Format("heic-hevc", ImageFormat.HEIC, HeicCodec.HEVC, 1, 4_294_967_295L),
-                new Format("heic-avc", ImageFormat.HEIC, HeicCodec.AVC, 1, 4_294_967_295L));
+                new Format("jxl", ImageFormat.JXL, null, 1000, 0, 4_294_967_295L * 1000),
+                // 32 bits of the time scale (ISO/IEC 14496-12, 8.6.1.2), which Smalt makes microseconds; the times of its
+                // samples increase strictly
+                new Format("avif", ImageFormat.AVIF, null, 1, 1, UNSIGNED),
+                new Format("heic-hevc", ImageFormat.HEIC, HeicCodec.HEVC, 1, 1, UNSIGNED),
+                new Format("heic-avc", ImageFormat.HEIC, HeicCodec.AVC, 1, 1, UNSIGNED));
     }
 
     private static List<Case<Input>> inputs() {
@@ -135,8 +147,9 @@ class AnimationExtremesTest {
                     writer.write(ImageOps.toRgba(Streams.picture(SIZE, SIZE, frame, 7)), lasts);
                 } catch (IllegalArgumentException | MediaException refused) {
                     run.measure("refused", frame + ": " + refused);
-                    run.expect("refused.value", lasts > format.longest(), "the format stores " + lasts + " us, up to "
-                            + format.longest() + ", and frame " + frame + " is refused: " + refused);
+                    run.expect("refused.value", lasts > format.longest() || lasts < format.shortest(), "the format"
+                            + " stores " + lasts + " us, up to " + format.longest() + ", and frame " + frame
+                            + " is refused: " + refused);
                     refusal = true;
                     break;
                 }
@@ -155,7 +168,12 @@ class AnimationExtremesTest {
         }
         run.expect("empty-file", Files.size(file) > 0, "finish() leaves an empty file");
         compare(run, "smalt", format, accepted, smalt(file));
-        compare(run, "judge", format, accepted, judge(run, format, file));
+        if (format.format() != ImageFormat.PNG || (Collections.max(accepted) < OVERFLOW
+                && Collections.min(accepted) >= MILLISECOND)) {
+            compare(run, "judge", format, accepted, judge(run, format, Collections.max(accepted), file));
+        } else {
+            run.measure("judge", "ffmpeg makes up a duration for this value");
+        }
         Files.delete(file);
     }
 
@@ -170,37 +188,49 @@ class AnimationExtremesTest {
     }
 
     /** Returns the durations, in microseconds, that a reader other than Smalt finds. */
-    private static List<Long> judge(CaseRun run, Format format, Path file) throws Exception {
+    private static List<Long> judge(CaseRun run, Format format, long longest, Path file) throws Exception {
         if (format.format() == ImageFormat.WEBP) {
             // ffmpeg reads no animated WebP
             var text = new String(run.judge(Oracle.Tool.WEBPMUX, "-info", file.toString()), StandardCharsets.UTF_8);
             return WEBP_FRAME.matcher(text).results().map(line -> Long.parseLong(line.group(1)) * 1000).toList();
         }
-        // the packets of JPEG XL are not its frames
-        var times = Reader.ffprobe(run, file, "v", format.format() == ImageFormat.JXL ? "frame" : "packet");
+        // the packets of JPEG XL are not its frames, and the GIF reader otherwise plays short delays slower, as browsers do
+        var gif = format.format() == ImageFormat.GIF ? List.of("-min_delay", "0") : List.<String>of();
+        var durations = micros(Reader.ffprobe(run, file, "v", format.format() == ImageFormat.JXL ? "frame" : "packet",
+                gif));
+        if (format.longest() == UNSIGNED && longest > Integer.MAX_VALUE) {
+            // ffprobe takes a duration above 2^31 for a negative one and makes it 1; MP4Box does not
+            durations = micros(Reader.mp4box(run, file));
+        }
+        return durations;
+    }
+
+    private static List<Long> micros(Reader.Times times) {
         if (times == null) {
             return List.of();
         }
-        var durations = new ArrayList<Long>();
-        for (var index = 0; index < times.times().size(); index++) {
-            var time = times.times().get(index);
-            durations.add(time.lasts() == null ? -1 : time.lasts().divide(BigDecimal.valueOf(1000),
-                    RoundingMode.HALF_UP).longValue());
-        }
-        return durations;
+        return times.times().stream().sorted(Comparator.comparing(Reader.Time::at)).map(time -> time.lasts() == null
+                ? -1 : time.lasts().divide(BigDecimal.valueOf(1000), RoundingMode.HALF_UP).longValue()).toList();
     }
 
     private static void compare(CaseRun run, String reader, Format format, List<Long> written, List<Long> read) {
         run.expect(reader + ".count", read.size() == written.size(), read.size() + " frames, written "
                 + written.size());
-        for (var index = 0; index < Math.min(read.size(), written.size()); index++) {
-            var lasts = written.get(index);
+        if (read.size() != written.size()) {
+            return;
+        }
+        // the writers round the times at which frames end, so that nothing accumulates: the ends are compared
+        var expected = 0L;
+        var found = 0L;
+        for (var index = 0; index < written.size(); index++) {
+            expected += written.get(index);
+            found += read.get(index);
             // APNG: the closest fraction whose terms fit 16 bits is off by less than a unit of the larger term
-            var unit = format.format() == ImageFormat.PNG ? Math.max(16, lasts / 65_535 + 1)
+            var unit = format.format() == ImageFormat.PNG ? Math.max(16, Collections.max(written) / 65_535 + 1)
                     : format.tick() == 1 ? 0 : format.tick();
-            if (Math.abs(read.get(index) - lasts) > unit) {
-                run.expect(reader + ".duration", false, "frame " + index + " lasts " + read.get(index) + " us, written "
-                        + lasts);
+            if (Math.abs(found - expected) > unit) {
+                run.expect(reader + ".duration", false, "frame " + index + " ends after " + found + " us, written "
+                        + expected);
                 break;
             }
         }

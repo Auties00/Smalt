@@ -179,11 +179,14 @@ class LengthExtremesTest {
             packet = 2 * packet + encoder.delay();
         }
         if (input.frames() == 0) {
-            // whether such a file opens is a question to ffmpeg too: what it cannot open need not be opened
-            var plays = Oracle.execute(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), null, List.of("-v",
-                    "error", "-show_streams", file.toString()));
-            run.measure("ffprobe.exit", plays.exitCode());
-            run.expect("smalt.opens", plays.exitCode() != 0 || opens(file), "ffprobe opens the file, Smalt does not");
+            // whether such a file opens is a question to ffmpeg too: where it knows the rate of a sound, Smalt can
+            var answer = Oracle.execute(Oracle.Tool.FFPROBE, Duration.ofMinutes(1), null, List.of("-v", "error",
+                    "-show_entries", "stream=sample_rate", "-of", "csv=p=0", file.toString()));
+            var found = new String(answer.stdout(), StandardCharsets.UTF_8).strip();
+            run.measure("ffprobe.rate", found);
+            run.expect("smalt.opens", !found.equals(Integer.toString(rate)) || opens(file), "ffprobe opens the file,"
+                    + " Smalt does not");
+            Files.delete(file);
             return;
         }
         long read;
@@ -196,17 +199,28 @@ class LengthExtremesTest {
             run.expect("smalt.opens", false, "Smalt does not read its own file: " + refused);
             return;
         }
-        var pcm = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", file.toString(), "-c:a", "pcm_s16le", "-ar",
-                Integer.toString(rate), "-ac", Integer.toString(layout.channels()), "-f", "wav", "-");
+        var arguments = new ArrayList<>(List.of("-v", "error"));
+        // a few packets are too few for ffmpeg to guess these formats by
+        switch (input.container()) {
+            case ADTS -> arguments.addAll(List.of("-f", "aac"));
+            case MP3 -> arguments.addAll(List.of("-f", "mp3"));
+            case MPEG_TS -> arguments.addAll(List.of("-f", "mpegts"));
+            default -> {
+            }
+        }
+        arguments.addAll(List.of("-i", file.toString(), "-c:a", "pcm_s16le", "-ar", Integer.toString(rate), "-ac",
+                Integer.toString(layout.channels()), "-f", "wav", "-"));
+        var pcm = run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new));
         // the header ffmpeg writes to a pipe is 44 bytes, and 78 with the LIST chunk that names the encoder
         var header = new String(pcm, StandardCharsets.ISO_8859_1).indexOf("data") + 8;
         var played = (pcm.length - header) / (2L * layout.channels());
-        for (var reading : List.of(new Object[]{"smalt", read}, new Object[]{"ffmpeg", played})) {
-            var samples = (long) reading[1];
-            var holds = PADDED.contains(input.container()) ? samples >= input.frames() && samples <= input.frames()
-                    + packet : samples == input.frames();
-            run.expect(reading[0] + ".length", holds, samples + " samples, written " + input.frames());
-        }
+        var padded = PADDED.contains(input.container());
+        run.expect("smalt.length", padded ? read >= input.frames() && read <= input.frames() + packet
+                : read == input.frames(), read + " samples, written " + input.frames());
+        var lossless = input.codec().isPcm() || input.codec() == Codec.FLAC || input.codec() == Codec.ALAC;
+        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in milliseconds
+        run.expect("ffmpeg.length", lossless ? played == input.frames() : played >= input.frames() - rate / 1000
+                && played <= input.frames() + packet, played + " samples, written " + input.frames());
         Files.delete(file);
     }
 

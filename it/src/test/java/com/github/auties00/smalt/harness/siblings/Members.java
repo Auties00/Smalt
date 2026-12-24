@@ -43,7 +43,8 @@ final class Members<T> {
     }
 
     /**
-     * States that every sibling gives the answer the shared interface documents.
+     * States that every sibling gives an answer the shared interface documents; where they give different ones, the
+     * answers go into the report too.
      *
      * @param rule the name of the rule
      * @param expected the documented answers
@@ -51,7 +52,7 @@ final class Members<T> {
      */
     void require(String rule, List<String> expected, Throwing.Function<T, String> question) throws Exception {
         var answers = ask(question);
-        run.measure(rule, answers);
+        measure(rule, answers);
         var wrong = answers.entrySet().stream().filter(answer -> !expected.contains(answer.getValue())).toList();
         run.expect(rule, wrong.isEmpty(), wrong + ", documented: " + expected);
     }
@@ -65,7 +66,10 @@ final class Members<T> {
 
     /** Puts an answer into the report where the siblings differ: whether that is right is for the owner to say. */
     void report(String name, Throwing.Function<T, String> question) throws Exception {
-        var answers = ask(question);
+        measure(name, ask(question));
+    }
+
+    private void measure(String name, Map<String, String> answers) {
         run.measure((new TreeSet<>(answers.values()).size() == 1 ? "" : "report.") + name, answers);
     }
 }

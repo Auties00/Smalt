@@ -19,13 +19,9 @@ final class Judges {
     /** The scale of the timestamps of a Matroska file, 1 ms unless a file says otherwise (RFC 9559 section 5.1.2.9). */
     private static final BigDecimal MATROSKA = BigDecimal.valueOf(1_000_000);
 
-    /** The timestamps of a transport stream begin again after 2^33 ticks of 90 kHz (ISO/IEC 13818-1 section 2.4.3.7). */
-    private static final BigDecimal WRAP = Timing.nanos(1L << 33, new Rational(1, 90_000));
-
     /**
-     * How far the whole track may lie from where it was written: the priming of a sound is placed in its own way by each
-     * format, MP4 counts the start in the time scale of the movie, and a transport stream starts up to a second late
-     * so that its clock runs ahead of its pictures (ISO/IEC 13818-1 section 2.4.2.7). The second reader check holds the
+     * How far the whole track may lie from where it was written, in nanoseconds: the priming of a sound is placed in its
+     * own way by each format, and MP4 counts the start in the time scale of the movie. The second reader check holds the
      * start to the sample; here a start is wrong by far more, or right.
      */
     private static final BigDecimal PLACED = BigDecimal.valueOf(1_000_000_000);
@@ -37,11 +33,18 @@ final class Judges {
         throw new AssertionError();
     }
 
-    /** Returns the times of packets that were written. */
-    static List<Reader.Time> written(List<Packet> packets, Rational base, TrackKind kind) {
-        // a coded sound lasts what it lasts: MP4 makes the sample before a gap longer, a transport stream says nothing
+    /**
+     * Returns the times of packets that were written.
+     *
+     * @param packets the packets
+     * @param base their time base
+     * @param lasting whether a file can say how long each lasts. A coded sound lasts what it lasts, whatever gap follows.
+     *        Of pictures out of order, MP4 stores the distances between their decoding times, which are others than
+     *        those between the times they are shown at
+     */
+    static List<Reader.Time> written(List<Packet> packets, Rational base, boolean lasting) {
         return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base),
-                kind == TrackKind.AUDIO ? null : Timing.nanos(packet.duration(), base))).toList();
+                lasting ? Timing.nanos(packet.duration(), base) : null)).toList();
     }
 
     /** As {@link #state}, for times in the order the pictures are shown in, whatever order the file has them in. */
@@ -90,9 +93,9 @@ final class Judges {
         }
         if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
             // a value of 32 bits that ffprobe takes for a signed one is not wrong if another reader finds it
-            var third = wrong(container, written, order(Reader.mp4box(run, file), sort), tick).stream().map(Wrong::rule)
-                    .toList();
-            run.measure("mp4box.wrong", third);
+            var box = wrong(container, written, order(Reader.mp4box(run, file), sort), tick);
+            run.measure("mp4box.wrong", box.stream().map(Wrong::toString).toList());
+            var third = box.stream().map(Wrong::rule).toList();
             for (var dispute : List.copyOf(disputes)) {
                 if (!dispute.rule().equals("start") && !third.contains(dispute.rule())) {
                     run.measure("ffprobe-alone." + dispute.rule(), dispute.message());
@@ -156,7 +159,8 @@ final class Judges {
                                      BigDecimal writtenTick) {
         // half a tick each way at both ends where the file counts in larger ticks than the caller
         var tick = container == ContainerFormat.MATROSKA ? MATROSKA.max(read.tick()) : read.tick();
-        var tolerance = tick.compareTo(writtenTick) > 0 ? tick.add(ROUNDED) : ROUNDED;
+        // the frames of a sound that share the time stamp of a transport stream are counted from it
+        var tolerance = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS ? tick.add(ROUNDED) : ROUNDED;
         var wrongs = new ArrayList<Wrong>();
         var count = Math.min(written.size(), read.times().size());
         if (count == 0) {
@@ -168,13 +172,10 @@ final class Judges {
             return wrongs;
         }
         var shift = first.subtract(written.getFirst().at());
-        if (container == ContainerFormat.MPEG_TS) {
-            shift = shift.remainder(WRAP);
-            shift = shift.abs().min(WRAP.subtract(shift.abs()));
-        }
         // neither Matroska nor MP4 has a time before zero, so such a track is moved to zero as a whole
         var moved = written.getFirst().at().signum() < 0 && first.abs().compareTo(PLACED) <= 0;
-        if (!moved && shift.abs().compareTo(PLACED) > 0) {
+        // the clock of a transport stream has no zero, and TsMuxer documents that it starts it itself
+        if (container != ContainerFormat.MPEG_TS && !moved && shift.abs().compareTo(PLACED) > 0) {
             wrongs.add(new Wrong("start", "the first packet is at " + first + " ns, written at " + written.getFirst()
                     .at()));
         }

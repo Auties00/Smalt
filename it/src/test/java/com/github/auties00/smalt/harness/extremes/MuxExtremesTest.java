@@ -59,6 +59,11 @@ class MuxExtremesTest {
                             // the packets of a sound would overlap
                             continue;
                         }
+                        if (container == OutputContainer.MPEG_TS && base.denominator() == 90_000 && timing.longest() > 1L
+                                << 30 && (codec != Codec.H264 || timing.name().matches(".*[+-]1|.*min"))) {
+                            // hours of clock packets, a file of up to 450 MB each: once is enough
+                            continue;
+                        }
                         cases.add(new Case<>(id(container) + "/" + id(codec), timing.name() + "-of-"
                                 + base.denominator(), new Input(container, codec, timing, base)));
                     }
@@ -127,7 +132,8 @@ class MuxExtremesTest {
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }
-        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base(), track.kind()),
+        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base(), !audio && packets.stream()
+                        .allMatch(packet -> packet.pts() == packet.dts())),
                 input.base());
         Files.delete(file);
     }

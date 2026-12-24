@@ -10,10 +10,10 @@ import java.nio.file.Path;
 final class BoundedSink implements MediaSink {
     /**
      * The most bytes of a file. The streams here are some kilobytes, and what a format repeats while nothing is shown
-     * comes on top: the clock of a transport stream at least every 100 ms (ISO/IEC 13818-1 section 2.7.2) in a packet
-     * of 188 bytes makes 16 MB in 2^33 microseconds.
+     * comes on top: the clock of a transport stream every 40 ms (ETSI TR 101 290 section 5.2.2) in a packet of 188
+     * bytes makes 450 MB in the 26.5 hours of its 33 bits, the longest time it can tell.
      */
-    private static final long MOST = 64L << 20;
+    private static final long MOST = 512L << 20;
 
     /** The failure of a write past {@link #MOST}. */
     static final class Overflow extends IOException {

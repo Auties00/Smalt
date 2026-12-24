@@ -47,6 +47,9 @@ class ImageWaysTest {
     private static final int PROGRAMS = 6;
     private static final int OPERATIONS = 10;
 
+    /** The pixels at the edge of a region whose chroma may be interpolated: those of one chroma sample. */
+    private static final int EDGE = 2;
+
     private static List<Case<Stills.Image>> images() {
         return Stream.concat(Stills.cases().stream(), Albums.cases().stream()).toList();
     }
@@ -61,6 +64,50 @@ class ImageWaysTest {
     @DisplayName("a reader that was used answers as a fresh one")
     Stream<DynamicTest> sequences() throws Exception {
         return Check.of(ImageWaysTest.class).cases("imageio-sequence", images(), ImageWaysTest::sequence);
+    }
+
+    @TestFactory
+    @DisplayName("a region is that part of the picture")
+    Stream<DynamicTest> regions() throws Exception {
+        return Check.of(ImageWaysTest.class).cases("imageio-region", images(), ImageWaysTest::region);
+    }
+
+    /** Compares a region a fresh reader reads with the same pixels of the whole picture, its edge apart. */
+    private static void region(Stills.Image image, CaseRun run) throws Exception {
+        var file = Corpus.file(image.width(Stills.SMALL)).toFile();
+        var whole = ImageIO.read(file);
+        // off the grid of the blocks and of the chroma
+        var region = new Rectangle(whole.getWidth() / 3 | 1, whole.getHeight() / 5 | 1, whole.getWidth() / 2 | 1,
+                whole.getHeight() / 2 | 1);
+        BufferedImage part;
+        try (var input = ImageIO.createImageInputStream(file)) {
+            var reader = reader(input);
+            try {
+                reader.setInput(input);
+                var param = new ImageReadParam();
+                param.setSourceRegion(region);
+                part = reader.read(0, param);
+            } finally {
+                reader.dispose();
+            }
+        }
+        run.expect("size", part.getWidth() == region.width && part.getHeight() == region.height, part.getWidth() + "x"
+                + part.getHeight() + ", asked for " + region);
+        var inside = 0L;
+        var edge = 0L;
+        var edges = 0L;
+        for (var y = 0; y < part.getHeight(); y++) {
+            for (var x = 0; x < part.getWidth(); x++) {
+                var outer = Math.min(Math.min(x, y), Math.min(part.getWidth() - 1 - x, part.getHeight() - 1 - y)) < EDGE;
+                var differs = part.getRGB(x, y) != whole.getRGB(region.x + x, region.y + y) ? 1 : 0;
+                inside += outer ? 0 : differs;
+                edge += outer ? differs : 0;
+                edges += outer ? 1 : 0;
+            }
+        }
+        run.measure("edge.pixels", edges);
+        run.expect("inside", inside == 0, inside + " pixels away from the edge differ from the whole picture");
+        run.atMost("edge", edge, 0, "a region is a part of the picture");
     }
 
     private static void agree(Stills.Image image, CaseRun run) throws Exception {
@@ -189,56 +236,72 @@ class ImageWaysTest {
     private record Operation(String name, int index, int first, int second) {
         static Operation draw(Random random) {
             var names = List.of("read", "read", "subsample", "region", "thumbnail", "metadata", "size", "tile",
-                    "rewind");
+                    "other-file");
             return new Operation(names.get(random.nextInt(names.size())), random.nextInt(Albums.PICTURES),
                     1 + random.nextInt(7), 1 + random.nextInt(7));
         }
     }
 
+    private static final Operation READ = new Operation("read", 0, 1, 1);
+
     private static void sequence(Stills.Image image, CaseRun run) throws Exception {
         var path = Corpus.file(image.width(Stills.SMALL));
+        var other = Corpus.file(image.width(Stills.SMALL / 2));
         try (var ways = new Ways(path)) {
             for (var opener : List.<Map.Entry<String, Throwing.Supplier<ImageInputStream>>>of(
                     Map.entry("file", () -> ImageIO.createImageInputStream(path.toFile())),
                     Map.entry("stream", () -> new MemoryCacheImageInputStream(ways.reluctant())))) {
                 Programs.check(run, opener.getKey(), PROGRAMS, OPERATIONS, Operation::draw,
-                        program -> execute(opener.getValue(), path, program));
+                        program -> execute(opener.getValue(), path, other, program));
             }
         }
     }
 
-    private static String execute(Throwing.Supplier<ImageInputStream> open, Path path, List<Operation> program)
-            throws Exception {
+    private static String execute(Throwing.Supplier<ImageInputStream> open, Path path, Path other,
+                                  List<Operation> program) throws Exception {
         var input = open.get();
         var reader = reader(input);
         try {
             reader.setInput(input);
             for (var operation : program) {
-                if (operation.name().equals("rewind")) {
-                    reader.reset();
+                if (operation.name().equals("other-file")) {
+                    // the reader goes on to a smaller picture and comes back
+                    var there = "";
+                    try (var second = ImageIO.createImageInputStream(other.toFile())) {
+                        reader.setInput(second);
+                        there = apply(reader, READ);
+                    }
                     input.close();
                     input = open.get();
                     reader.setInput(input);
+                    var expected = fresh(other, READ);
+                    if (!expected.equals(there)) {
+                        return operation + " gives " + brief(there) + ", a fresh reader " + brief(expected);
+                    }
                     continue;
                 }
                 var actual = apply(reader, operation);
-                try (var other = ImageIO.createImageInputStream(path.toFile())) {
-                    var fresh = reader(other);
-                    try {
-                        fresh.setInput(other);
-                        var expected = apply(fresh, operation);
-                        if (!expected.equals(actual)) {
-                            return operation + " gives " + brief(actual) + ", a fresh reader " + brief(expected);
-                        }
-                    } finally {
-                        fresh.dispose();
-                    }
+                var expected = fresh(path, operation);
+                if (!expected.equals(actual)) {
+                    return operation + " gives " + brief(actual) + ", a fresh reader " + brief(expected);
                 }
             }
             return null;
         } finally {
             reader.dispose();
             input.close();
+        }
+    }
+
+    private static String fresh(Path path, Operation operation) throws IOException {
+        try (var input = ImageIO.createImageInputStream(path.toFile())) {
+            var reader = reader(input);
+            try {
+                reader.setInput(input);
+                return apply(reader, operation);
+            } finally {
+                reader.dispose();
+            }
         }
     }
 
@@ -258,7 +321,11 @@ class ImageWaysTest {
                     var param = new ImageReadParam();
                     param.setSourceRegion(new Rectangle(width / (operation.first() + 1), height / (operation.second()
                             + 1), 1 + width / 8, 1 + height / 8));
-                    yield describe(reader.read(index, param));
+                    var part = reader.read(index, param);
+                    // imageio-region judges the edge
+                    yield part.getWidth() + "x" + part.getHeight() + (Math.min(part.getWidth(), part.getHeight())
+                            <= 2 * EDGE ? "" : " " + describe(part.getSubimage(EDGE, EDGE, part.getWidth() - 2 * EDGE,
+                            part.getHeight() - 2 * EDGE)));
                 }
                 case "thumbnail" -> {
                     var count = reader.readerSupportsThumbnails() ? reader.getNumThumbnails(index) : 0;

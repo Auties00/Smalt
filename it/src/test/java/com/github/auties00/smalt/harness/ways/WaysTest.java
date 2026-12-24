@@ -49,11 +49,11 @@ class WaysTest {
     private static final long TAIL = 64L << 20;
 
     private static List<Case<Samples.Sample>> audio() {
-        return Samples.cases(Stream.concat(Samples.audio().stream(), Openings.audio().stream()).toList());
+        return Samples.cases(Openings.audio());
     }
 
     private static List<Case<Samples.Sample>> video() {
-        return Samples.cases(Stream.concat(Samples.video().stream(), Openings.video().stream()).toList());
+        return Samples.cases(Openings.video());
     }
 
     @TestFactory

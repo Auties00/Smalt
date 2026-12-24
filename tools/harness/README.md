@@ -37,6 +37,41 @@ modules:
 
 `error` is a case that judged nothing: an outside tool failed, or an exception ended it. It fails the run, as `fail` does.
 
+## Every way to open a file
+
+`--check ways` holds every way to hand a file to Smalt to what the path gives, and a reader that was used to a fresh one:
+
+| Cases | What is judged | By |
+|---|---|---|
+| `audio:`, `video:`, `packets:`, `probe:`, `image:` | memory, channels, short reads, one-way streams and HTTP servers with ranges, short parts, a redirect, no ranges and no length (`Ways`) | the path; for sound ffmpeg judges the path itself |
+| `endless:` | a stream that goes on after the file plays as the file | the file, ffmpeg on the same address |
+| `sound:`, `sound-endless:`, `imageio:` | the same through `AudioSystem` and `ImageIO`, from files, URLs and streams | the `File`, ffmpeg |
+| `audio-sequence:`, `video-sequence:`, `packet-sequence:`, `image-sequence:`, `sound-sequence:`, `imageio-sequence:` | random programs of reads, seeks, skips, marks, regions, thumbnails and metadata on one source and one reader | a fresh reader that did only the last seek |
+
+The programs come from fixed seeds (`Programs`); `-Dsmalt.harness.seed=<n>` or `SMALT_HARNESS_SEED` tries others. A
+failure names its seed and the shortest program that still fails.
+
+## Extreme values
+
+`--check extremes` passes times around one tick, 71 minutes, 2^31, 2^32, 2^33 and 2^53 and lengths of 0, 1 and a frame
+give or take one. A value is in the file as it was given, or the call that passes it refuses it and the writer still
+finishes a file.
+
+| Cases | What is judged | By |
+|---|---|---|
+| `mux:`, `write:` | every muxer that stores times, and `VideoWriter` over it | ffprobe, MP4Box where they differ |
+| `encode:` | every video encoder gives a packet the times of its picture | the times given |
+| `animate:` | every animation writer | ffprobe, webpmux |
+| `demux:` | files ffmpeg wrote with such times | ffprobe, MP4Box |
+| `length:`, `nothing:` | sounds of extreme lengths; writers finished before anything was written | ffmpeg |
+
+## Siblings
+
+`--check siblings` puts the same questions to codecs with the same contract. A documented answer, or damage that one of
+them marks and its sibling does not, is a rule and fails. An option, a side datum or a refusal that one has and its
+sibling lacks is listed under `REPORT` in the output (`report.*` in the measures) and fails nothing: it is for the owner
+to judge.
+
 ## Legitimate differences
 
 `differences.tsv` lists where a rule does not hold for a reason that is not a bug. Such a case gets the verdict

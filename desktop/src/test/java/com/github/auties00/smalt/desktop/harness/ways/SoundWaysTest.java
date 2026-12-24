@@ -59,7 +59,7 @@ class SoundWaysTest {
     }
 
     private static List<Case<Samples.Sample>> samples() {
-        return Samples.cases(Stream.concat(Samples.audio().stream(), Openings.audio().stream()).toList());
+        return Samples.cases(Openings.audio());
     }
 
     @TestFactory

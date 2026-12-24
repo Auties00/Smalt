@@ -178,7 +178,8 @@ class WriteExtremesTest {
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }
-        Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS, TrackKind.VIDEO), MICROS);
+        Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS,
+                input.codec() != Codec.H264 && input.codec() != Codec.HEVC), MICROS);
         Files.delete(file);
     }
 }

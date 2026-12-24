@@ -180,18 +180,16 @@ class VideoSiblingsTest {
             // two bits for a pixel at the second rate, which the noise in the pictures can use
             members.require("bitrate-change" + suffix, List.of("follows"), codec -> use(codec, builder -> builder
                     .size(2 * SIZE, 2 * SIZE).bitrate(100_000).realtime(realtime), (encoder, packets) -> {
-                var before = 0;
-                for (var index = 0; index < 60; index++) {
-                    if (index == 30) {
-                        before = packets.stream().mapToInt(Packet::size).sum();
+                for (var index = 0; index < 125; index++) {
+                    if (index == 25) {
                         encoder.setTargetBitrate(800_000);
                     }
                     Codecs.encode(encoder, frame(encoder, index), packets::add);
                 }
                 Codecs.finish(encoder, packets::add);
-                var after = packets.stream().mapToInt(Packet::size).sum() - before;
-                // eight times the rate: anything short of twice is no answer to the call
-                return after > 2 * before ? "follows" : before + " bytes before, " + after + " after";
+                // the interface leaves open how fast: after three seconds the fourth has to have half of the new rate
+                var bits = 8L * packets.subList(100, 125).stream().mapToInt(Packet::size).sum();
+                return bits > 400_000 ? "follows" : bits + " bits in the fourth second";
             }));
         }
         for (var depth : List.of(10, 12)) {
@@ -245,7 +243,14 @@ class VideoSiblingsTest {
             members.report("empty-packet", empty);
         }
         for (var kind : List.of("lost", "cut", "changed")) {
-            members.same("damage." + kind, codec -> decode(codec, packets -> damage(packets, kind)).marks());
+            Throwing.Function<Codec, String> marks = codec -> decode(codec, packets -> damage(packets, kind)).marks();
+            if (codecs.equals(NUMBERED) || kind.equals("cut")) {
+                members.same("damage." + kind, marks);
+            } else {
+                // nothing in these streams says that a frame is missing or that its bits were others; the join check
+                // judges each codec for itself. That a packet ends too early their sizes and markers do tell
+                members.report("damage." + kind, marks);
+            }
         }
     }
 
@@ -270,16 +275,18 @@ class VideoSiblingsTest {
         return data;
     }
 
-    /** What a decoder made of a damaged stream: its exceptions, the pictures it shows, and those that differ. */
-    private record Damage(TreeSet<String> exceptions, int shown, int wrong, int marked) {
+    /** What a decoder made of a damaged stream: its exceptions, the pictures it was sent and
+     * shows, and those that differ. */
+    private record Damage(TreeSet<String> exceptions, int sent, int shown, int wrong, int marked) {
         String refused() {
             return exceptions.isEmpty() ? "nothing" : String.join(" and ", exceptions);
         }
 
         String marks() {
-            return wrong == 0 ? "no wrong picture among " + (shown < 10 ? "the few it shows" : "those it shows") : marked == wrong ? "every wrong picture marked"
-                    : exceptions.isEmpty() ? "wrong pictures shown as good, nothing reported"
-                    : "wrong pictures shown as good after an exception";
+            var pictures = wrong == 0 ? "no wrong picture" : marked == wrong ? "every wrong picture marked"
+                    : "wrong pictures shown as good";
+            return pictures + (shown < sent ? ", some left out" : "") + (exceptions.isEmpty() ? ", nothing reported"
+                    : ", an exception");
         }
     }
 
@@ -303,7 +310,7 @@ class VideoSiblingsTest {
                 counts[1] += frame.damaged() ? 1 : 0;
             }
         });
-        return new Damage(exceptions, counts[2], counts[0], counts[1]);
+        return new Damage(exceptions, packets.size(), counts[2], counts[0], counts[1]);
     }
 
     private static TreeSet<String> decode(VideoTrack track, List<Packet> packets, Consumer<VideoFrame> output)

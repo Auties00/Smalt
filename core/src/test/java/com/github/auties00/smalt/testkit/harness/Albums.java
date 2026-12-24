@@ -8,6 +8,8 @@ import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 
+import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,8 +41,13 @@ public final class Albums {
                         "-filter_complex", "split=3[a][b][c];[a]scale=128:128[x];[b]scale=48:48[y];[c]scale=16:16[z]",
                         "-map", "[x]", "-map", "[y]", "-map", "[z]", "-frames:v", "1", "-c:v", "bmp", "-pix_fmt",
                         "bgra")),
-                row("jpeg", "thumbnail", width -> Recipe.tool(Oracle.Tool.EXIFTOOL, "jpg", List.of(jpeg(width),
-                        jpeg(120)), "-overwrite_original", "-ThumbnailImage<={1}", "-o", "{out}", "{0}")));
+                row("jpeg", "thumbnail", width -> Recipe.java("a thumbnail in EXIF", "jpg", List.of(jpeg(width),
+                        jpeg(120)), (inputs, output) -> {
+                    // exiftool writes no file that is there already
+                    Files.delete(output);
+                    Oracle.run(Oracle.Tool.EXIFTOOL, Duration.ofMinutes(1), List.of("-ThumbnailImage<=" + inputs.get(1),
+                            "-o", output.toString(), inputs.getFirst().toString()));
+                })));
     }
 
     private static Case<Stills.Image> row(String format, String name, Samples.Length size) {
