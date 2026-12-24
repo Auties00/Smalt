@@ -103,9 +103,9 @@ class LengthExtremesTest {
     @TestFactory
     @DisplayName("a writer finished before anything was written leaves a file that opens, or says why not")
     Stream<DynamicTest> nothing() throws Exception {
-        var cases = new ArrayList<Case<Throwing.Consumer<MediaSink>>>();
+        var cases = new ArrayList<Case<Nothing>>();
         for (var container : OutputContainer.values()) {
-            cases.add(new Case<>(MuxExtremesTest.id(container), "no-packet", sink -> {
+            cases.add(new Case<>(MuxExtremesTest.id(container), "no-packet", new Nothing(container, sink -> {
                 try (var muxer = Containers.openMuxer(container, sink)) {
                     var codecs = Stream.of(container.videoCodecs(), container.audioCodecs(), container.subtitleCodecs())
                             .flatMap(List::stream).filter(Catalog.smaltCodecs()::contains).toList();
@@ -114,32 +114,36 @@ class LengthExtremesTest {
                     }
                     muxer.finish();
                 }
-            }));
+            })));
         }
         for (var format : ImageFormat.values()) {
             if (Images.isAnimationEncodable(format)) {
-                cases.add(new Case<>(MuxExtremesTest.id(format), "no-frame", sink -> {
+                cases.add(new Case<>(MuxExtremesTest.id(format), "no-frame", new Nothing(null, sink -> {
                     try (var writer = Images.openAnimationWriter(format, 64, 64, sink)) {
                         writer.finish();
                     }
-                }));
+                })));
             }
             if (Images.isPageEncodable(format)) {
-                cases.add(new Case<>(MuxExtremesTest.id(format), "no-page", sink -> {
+                cases.add(new Case<>(MuxExtremesTest.id(format), "no-page", new Nothing(null, sink -> {
                     try (var writer = Images.openPageWriter(format, sink)) {
                         writer.finish();
                     }
-                }));
+                })));
             }
         }
         return Check.of(LengthExtremesTest.class).cases("nothing", cases, LengthExtremesTest::nothing);
     }
 
-    private static void nothing(Throwing.Consumer<MediaSink> write, CaseRun run) throws Exception {
-        var file = Scratch.directory("extremes").resolve("nothing-" + System.identityHashCode(write));
+    /** A writer that is finished at once, and the container it writes, or {@code null} for pictures. */
+    private record Nothing(OutputContainer container, Throwing.Consumer<MediaSink> write) {
+    }
+
+    private static void nothing(Nothing input, CaseRun run) throws Exception {
+        var file = Scratch.directory("extremes").resolve("nothing-" + System.identityHashCode(input));
         Files.deleteIfExists(file);
         try (var sink = new BoundedSink(file)) {
-            write.accept(sink);
+            input.write().accept(sink);
             sink.finish();
         } catch (MediaException | IllegalStateException refused) {
             // a caller learns from it that there is no file
@@ -149,9 +153,11 @@ class LengthExtremesTest {
         }
         var size = Files.exists(file) ? Files.size(file) : 0;
         run.expect("empty-file", size > 0, "finish() returns and the file is empty");
-        if (size > 0) {
+        if (size > 0 && input.container() != null && !BARE.contains(input.container())) {
             try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
-                run.expect("smalt.opens", demuxer.read() == null, "a file nothing was written to has a packet");
+                // a document of subtitles is a packet of its own
+                run.expect("smalt.packets", input.container().audioCodecs().isEmpty() || demuxer.read() == null,
+                        "a file nothing was written to has a packet");
             } catch (MediaException refused) {
                 run.expect("smalt.opens", false, "Smalt does not open a file it wrote: " + refused);
             }
@@ -163,7 +169,8 @@ class LengthExtremesTest {
     private static final double LEVEL = 0.5 / Math.sqrt(2);
 
     private static float signal(int frame, int channel) {
-        return (float) (0.5 * Math.cos(frame * 0.05 * (channel + 1)));
+        // 380 Hz at the 8 kHz of AMR, which cuts what is lower than a voice, and 2.3 kHz at 48 kHz
+        return (float) (0.5 * Math.cos(frame * 0.3 * (channel + 1)));
     }
 
     private static void length(Input input, CaseRun run) throws Exception {

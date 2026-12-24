@@ -86,7 +86,8 @@ class MuxExtremesTest {
 
     private static Track timed(Track track, Rational base) {
         return switch (track) {
-            case VideoTrack video -> video.toBuilder().timeBase(base).duration(-1).build();
+            case VideoTrack video -> video.toBuilder().timeBase(base).duration(-1).frameRate(new Rational(30, 1))
+                    .build();
             case AudioTrack audio -> audio.toBuilder().timeBase(base).duration(-1).build();
             default -> throw new IllegalStateException("no times for " + track);
         };

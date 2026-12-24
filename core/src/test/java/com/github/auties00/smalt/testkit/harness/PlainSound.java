@@ -112,7 +112,12 @@ public final class PlainSound {
                 + theirChannels + " at " + theirRate);
         run.expect("plain.length", Math.abs((double) frames / rate - (double) theirFrames / theirRate) < TRIMMED,
                 "Smalt plays " + frames + " samples, ffmpeg " + theirFrames);
+        run.expect("plain.input", frames > (long) AT[1] * rate / 1000 + LENGTH, "too short to compare");
         for (var moment = 0; same && moment < AT.length; moment++) {
+            if ((long) AT[moment] * rate / 1000 + LENGTH > Math.max(frames, theirFrames)) {
+                // the rule of the length holds both to the same end
+                continue;
+            }
             var theirs = new float[channels][LENGTH + 2 * SHIFT];
             for (var channel = 0; channel < channels; channel++) {
                 for (var index = 0; index < theirs[channel].length; index++) {
