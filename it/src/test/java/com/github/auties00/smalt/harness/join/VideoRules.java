@@ -80,11 +80,11 @@ final class VideoRules {
                 pictures.add(picture);
             }
             tally.expect("failures", decoded.error() == null, () -> fault.name() + " " + decoded.error());
-            intact(tally, video, fault, decoded, picture);
+            var excused = intact(tally, video, fault, decoded, picture);
             silent(tally, video, fault, decoded, picture);
             recovered(tally, video, fault, decoded, picture);
             if (lists != null) {
-                times(run, tally, video, stream, fault, decoded, lists.get(i));
+                times(run, tally, video, stream, fault, decoded, lists.get(i), excused);
             }
             if (i % THREADED == 0) {
                 var threaded = Decoded.of(video.codec, packets, 4);
@@ -118,8 +118,10 @@ final class VideoRules {
     /**
      * A frame that is not marked as damaged is the frame of the uncut decode. Only a decoder that cannot know better is
      * excused: nothing was reported before the frame, and ffmpeg sees nothing wrong in the packets up to it either.
+     *
+     * @return whether it is excused
      */
-    private static void intact(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
+    private static boolean intact(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
             throws Exception {
         var warned = fault.late() || fault.evident();
         // the last wrong frame shown as good before the decoder reported anything
@@ -131,15 +133,16 @@ final class VideoRules {
             }
             if (warned) {
                 tally.expect("intact", false, () -> picture);
-                return;
+                return false;
             }
             unaware = frame;
         }
         if (unaware != null && complaints(video, fault, unaware).isEmpty()) {
             tally.expect("intact.undetectable", false, () -> picture);
-            return;
+            return true;
         }
         tally.expect("intact", unaware == null, () -> picture);
+        return false;
     }
 
     /**
@@ -205,7 +208,8 @@ final class VideoRules {
 
     /** The frames are those ffmpeg shows by default, in the same order. */
     private static void times(CaseRun run, Tally tally, CodedVideo video, VideoStreams.Stream stream, Fault fault,
-                              Decoded decoded, List<VideoJudges.Frame> list) throws Exception {
+                              Decoded decoded, List<VideoJudges.Frame> list, boolean excused)
+            throws Exception {
         var ours = decoded.frames().stream().map(Decoded.Frame::pts).toList();
         var theirs = list.stream().map(VideoJudges.Frame::pts).toList();
         if (ours.equals(theirs)) {
@@ -243,8 +247,9 @@ final class VideoRules {
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
         // what Smalt shows more is right or marked, and it leaves out none of ffmpeg's frames
-        var honest = decoded.frames().stream().allMatch(frame -> frame.damaged() || exact(video, frame))
-                && !more.isEmpty() && ours.containsAll(theirs) && new HashSet<>(ours).size() == ours.size();
+        var honest = decoded.frames().stream().allMatch(frame -> excused || frame.damaged()
+                || exact(video, frame)) && !more.isEmpty() && ours.containsAll(theirs)
+                && new HashSet<>(ours).size() == ours.size();
         if (!fault.late() && honest) {
             // frames ffmpeg gives up
             tally.expect("times.marked", false, () -> message);
@@ -316,23 +321,27 @@ final class VideoRules {
     private static void keyframe(Tally tally, CodedVideo video, Fault fault, Decoded decoded) {
         var recovered = new HashSet<>(video.recovery(fault.intactFrom()).frames());
         var frames = decoded.frames();
+        // the order the packets came in, which is not that of the stream when two were swapped
+        var arrival = new HashMap<Long, Integer>();
+        for (var i = 0; i < fault.packets().size(); i++) {
+            arrival.put(fault.packets().get(i).pts(), i);
+        }
         var asking = new ArrayList<Long>();
         var silent = new ArrayList<Long>();
         var last = -1;
         for (var frame : frames) {
-            var shown = video.frames.get(frame.pts());
-            if (shown == null) {
+            var packet = arrival.get(frame.pts());
+            if (packet == null) {
                 continue;
             }
             // the decoder may know of good frames decoded later that are due with the same call
             if (frame.damaged() && !frame.keyframeNeeded() && frames.stream().noneMatch(other -> !other.damaged()
-                    && other.call() <= frame.call() && video.frames.containsKey(other.pts())
-                    && video.frames.get(other.pts()).packet() > shown.packet())) {
+                    && other.call() <= frame.call() && arrival.getOrDefault(other.pts(), -1) > packet)) {
                 silent.add(frame.pts() / 2);
             }
             if (!exact(video, frame)) {
-                last = Math.max(last, shown.packet());
-            } else if (frame.keyframeNeeded() && recovered.contains(frame.pts()) && shown.packet() > last) {
+                last = Math.max(last, packet);
+            } else if (frame.keyframeNeeded() && recovered.contains(frame.pts()) && packet > last) {
                 asking.add(frame.pts() / 2);
             }
         }

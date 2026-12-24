@@ -39,6 +39,10 @@ class AudioJoinTest {
     // 3 dB is far outside of what two draws of thousands of samples differ by, and below what is heard.
     private static final double MARGIN = 2;
 
+    // The same for a single place: how far one replacement is from what was lost is a matter of luck for both decoders,
+    // so that only the errors of all places together are held to the margin above.
+    private static final double SINGLE = 10;
+
     // The error of a sample below which none counts: half a step of 16 bits, the finest any of these codecs is fed.
     private static final double FLOOR = 0x1p-16;
 
@@ -283,7 +287,11 @@ class AudioJoinTest {
         var back = whole[0].length;
         var theirs = error(joined, Math.max(0, joined[0].length - back), reference,
                 Math.max(0, reference[0].length - back), window);
-        var allowed = MARGIN * Math.max(theirs, stream.difference) + FLOOR * FLOOR;
+        var measure = Math.max(theirs, stream.difference);
+        var sums = tally.sums(name.substring(0, name.indexOf(' ')));
+        sums[0] += error;
+        sums[1] += MARGIN * measure + FLOOR * FLOOR;
+        var allowed = SINGLE * measure + FLOOR * FLOOR;
         tally.expect("recovered.close", error <= allowed, () -> ("%s: an RMS error of %.2e after the pre-roll, "
                 + "%.2e allowed").formatted(name, Math.sqrt(error), Math.sqrt(allowed)));
     }

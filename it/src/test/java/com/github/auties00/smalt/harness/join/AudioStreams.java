@@ -71,10 +71,11 @@ final class AudioStreams {
                 Recovery.CONVERGING, time(0.08)));
         rows.add(new Sound("aac", "he-v2", Recipe.hosted("aac-CT_DecoderCheck-sbr_i-ps_i.mp4"), "m4a", "aac",
                 Recovery.CONVERGING, time(0.08)));
-        for (var name : List.of("Fd_2_c1_WinTnsMs_0x0c", "Lpd_1_c1_Lpd_0x1a", "eSbr_1_c3_Est_0x03")) {
-            rows.add(new Sound("usac", name, Recipe.hosted("iso-23003-3-usac-smoke", "compressedMp4/" + name + ".mp4"),
-                    "m4a", "aac", Recovery.CONVERGING, AudioStreams::independent));
-        }
+        // ffmpeg decodes neither the speech coder, the enhanced band replication nor the surround of USAC, and no other
+        // decoder of them is at hand: only the frequency domain coder is held to these rules
+        rows.add(new Sound("usac", "frequency-domain", Recipe.hosted("iso-23003-3-usac-smoke",
+                "compressedMp4/Fd_2_c1_WinTnsMs_0x0c.mp4"), "m4a", "aac", Recovery.CONVERGING,
+                AudioStreams::independent));
         rows.add(new Sound("mp3", "defaults", coded("mp3", 44_100, "-ac", "2", "-c:a", "libmp3lame"), "mka", "mp3float",
                 Recovery.EXACT, AudioStreams::reservoir));
         rows.add(new Sound("mp3", "8-kbit", coded("mp3", 24_000, "-ac", "1", "-c:a", "libmp3lame", "-b:a", "8k"),
