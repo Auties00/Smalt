@@ -10,7 +10,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListSet;
 
 /**
  * One run of a case: the rules its check states, what it measured and the outside tools it asked. A broken rule does
@@ -24,7 +25,8 @@ public final class CaseRun {
     private final String id;
     private final List<Differences.Difference> differences;
     private final Map<String, Object> measures = new LinkedHashMap<>();
-    private final TreeSet<String> judges = new TreeSet<>();
+    // a check may ask several tools side by side
+    private final Set<String> judges = new ConcurrentSkipListSet<>();
     private final List<Map<String, Object>> broken = new ArrayList<>();
     private final StringBuilder failures = new StringBuilder();
     private int rules;

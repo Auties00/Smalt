@@ -60,6 +60,9 @@ public final class Oracle {
         /** libjxl's JPEG XL decoder CLI. */
         DJXL("djxl"),
 
+        /** libjxl's SSIMULACRA 2 CLI, which scores a picture against its original. */
+        SSIMULACRA2("ssimulacra2"),
+
         /** libwebp's container muxing CLI. */
         WEBPMUX("webpmux"),
 
@@ -144,11 +147,17 @@ public final class Oracle {
         /** libavif's AVIF decoder CLI. */
         AVIFDEC("avifdec"),
 
+        /** libavif's AVIF encoder CLI. */
+        AVIFENC("avifenc"),
+
         /** libheif's HEIF decoder CLI. */
         HEIF_DEC("heif-dec"),
 
         /** libheif's HEIF decoder CLI under the name of libheif 1.17 and earlier. */
         HEIF_CONVERT("heif-convert"),
+
+        /** libheif's HEIF encoder CLI, which codes HEIC with x265. */
+        HEIF_ENC("heif-enc"),
 
         /** libheif's HEIF structure dump CLI. */
         HEIF_INFO("heif-info");

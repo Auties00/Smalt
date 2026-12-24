@@ -120,6 +120,47 @@ class DurationTest {
 - **Count, do not time**: `Meter` (packets decoded, bytes allocated, file I/O), `CountingSource` (bytes read),
   `testkit.io.FixtureServer` (bytes sent over HTTP).
 
+## The quality check
+
+`--check quality` compares every encoder with the reference encoder of its format, on the same material, at the speed of
+the same class. The same outside decoder decodes both, and outside tools measure video and pictures; the noise-to-mask
+ratio and the band levels of sounds are computed by the test kit from ffmpeg's decodes.
+
+| Operation | What is compared | Rules |
+|---|---|---|
+| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same quality (BD-rate), by the PSNR and SSIM of the luma and the PSNR of luma and chroma together (`yuv`, 6:1:1); `dip`: no single frame is ruined |
+| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind what the reference reaches at a constant quality and the same total size, or with its own rate control where that is less; `unspent`: no bits left over while a part is behind; `dip` |
+| `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
+| `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
+| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`), and for clicks the noise just before them (`echo`), but only the levels for HE-AAC v2 and for E-AC-3 with spectral extension, which rebuild what the reference codes; `bandwidth.less`; `complete`: no samples lost; `level`: a band the decoder rebuilds from parameters is as loud as in the sound of the reference |
+| `lossless` | FLAC and ALAC | `exact`: ffmpeg decodes every sample; `larger`: the size against flac and Apple's encoder |
+
+In `video` and `still`, `order` fails where a finer setting gives a larger file that looks worse.
+
+Two tables hold what the rules compare with:
+
+- **`quality-limits.tsv`: the gap that is allowed.** The owner decides it. Until a row says `yes` its provisional limit is
+  in force, which is wide and fails on clear defects only.
+- **`quality.tsv`: what every case measured at the last accepted change.** The encoders are deterministic, so the rules
+  `loss.*` find a small loss that the wide limits let through. They say nothing about whether the quality is good enough.
+  A case without a row breaks the rule `recorded`. JPEG, WebP, FLAC and ALAC need no row.
+
+```
+python tools/harness/quality.py table     # the gaps of the last run, for reading
+python tools/harness/quality.py record    # record the last run, after a change of an encoder that was measured
+```
+
+`record` refuses any case that got worse, however little, so that small losses do not add up unseen; `--accept-loss` is
+for a loss that was decided.
+
+Run it in shards: on an 8-core PC busy with other jobs each of three took 19 to 26 minutes, two fifths of that in the
+21 `bitrate` cases. That is with AVX2 vectors, two to three times as fast, which a Windows run turns on with
+`-- -Dsmalt.test.cpuArgs=-XX:UseAVX=2`; the output of an encoder does not depend on them. The first run also makes the
+streams of the reference encoders, which the corpus keeps.
+
+The tools it needs beside ffmpeg are avifenc, heif-enc, cjxl, djxl, ssimulacra2, avifdec, heif-dec, cjpeg, cwebp, flac and
+smalt-alacenc. The reference of HE-AAC is the encoder of Windows, through ffmpeg's `aac_mf`.
+
 ## What is stable
 
 Other checks build on the package `testkit.harness` in core's tests.

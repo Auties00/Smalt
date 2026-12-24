@@ -88,6 +88,8 @@ def report():
     with open(RESULTS, "w", encoding="utf-8", newline="\n") as out:
         out.writelines(json.dumps(row) + "\n" for row in rows)
     unapproved = {}
+    limits = sorted({name.removesuffix(".approved") for row in rows for name, value in
+                     row["details"]["measures"].items() if name.endswith(".approved") and not value})
     for row in rows:
         # what a check found and leaves to the owner to judge, whatever the verdict
         for name, value in row["details"]["measures"].items():
@@ -113,6 +115,8 @@ def report():
     if unapproved:
         print("differences the owner has not approved: "
               + ", ".join(f"{name} ({count})" for name, count in sorted(unapproved.items())))
+    if limits:
+        print("limits the owner has not approved, so provisional ones are in force: " + ", ".join(limits))
     # a failure outside a case, such as a test that could not list its cases
     failed = 0
     for path in surefire_files():
