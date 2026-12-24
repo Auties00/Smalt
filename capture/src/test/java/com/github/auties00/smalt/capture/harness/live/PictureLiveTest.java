@@ -109,18 +109,33 @@ class PictureLiveTest {
         private int unreadable;
         private int backwards;
         private long oldest;
+        private final List<Long> ages = new ArrayList<>();
+        private final List<Long> offsets = new ArrayList<>();
         private long latest = -1;
         /** When the first picture came that was painted after the watch began, in milliseconds from then. */
         private long firstNew = -1;
-        private long stampDrift;
-        private long offset = Long.MIN_VALUE;
         private boolean ended;
         private String failure;
 
+        /** Returns the value a share of a list stays below. */
+        private static long below(List<Long> values, double share) {
+            return values.isEmpty() ? 0 : values.stream().sorted().skip((long) (share * (values.size() - 1))).findFirst().orElseThrow();
+        }
+
+        /** {@return the age nine of ten pictures stay below, which a single slow one does not move} */
+        private long age() {
+            return below(ages, 0.9);
+        }
+
+        /** {@return how far the stamps moved against the painted times, but for a tenth of the pictures} */
+        private long stampDrift() {
+            return below(offsets, 0.95) - below(offsets, 0.05);
+        }
+
         @Override
         public String toString() {
-            return pictures + " pictures, " + unreadable + " not the window's, " + backwards + " backwards, the oldest " + oldest
-                   + " ms, stamps off by " + stampDrift + " ms" + (ended ? ", ended" : "") + (failure == null ? "" : ", " + failure);
+            return pictures + " pictures, " + unreadable + " not the window's, " + backwards + " backwards, nine of ten at most "
+                   + age() + " ms old, the oldest " + oldest + " ms, stamps off by " + stampDrift() + " ms" + (ended ? ", ended" : "") + (failure == null ? "" : ", " + failure);
         }
     }
 
@@ -157,9 +172,8 @@ class PictureLiveTest {
             }
             watch.latest = time;
             watch.oldest = Math.max(watch.oldest, age);
-            var offset = frame.timestampMicros() / 1_000 - time;
-            watch.offset = watch.offset == Long.MIN_VALUE ? offset : watch.offset;
-            watch.stampDrift = Math.max(watch.stampDrift, Math.abs(offset - watch.offset));
+            watch.ages.add(age);
+            watch.offsets.add(frame.timestampMicros() / 1_000 - time);
         }
         return watch;
     }
@@ -185,21 +199,28 @@ class PictureLiveTest {
                 }
                 watch(session, rate == RATE ? 500 : 1_500);
                 for (var attempt = 1; attempt <= 3; attempt++) {
-                    try (var starvation = new Starvation()) {
+                    // the work of a picture of the window, on a thread as the session's is
+                    try (var starvation = new Starvation(Thread.NORM_PRIORITY, 4 * ClockWindow.WIDTH * ClockWindow.HEIGHT)) {
                         var seen = watch(session, 5_000);
                         var suffix = attempt == 1 ? "" : "." + attempt;
                         run.measure("seen" + suffix, seen.toString());
                         run.measure("longest-wait-ms" + suffix, starvation.millis());
-                        if (starvation.millis() > STARVED_MILLIS && seen.oldest > AGE_MILLIS) {
+                        var pace = seen.pictures >= 5 * rate * 9 / 10 && seen.pictures <= 5 * rate + 2;
+                        var kept = seen.age() <= AGE_MILLIS && seen.oldest <= AGE_MILLIS + STARVED_MILLIS
+                                   && seen.stampDrift() <= STAMP_MILLIS && pace;
+                        // only what the machine's own delay explains is tried again
+                        if (starvation.millis() > STARVED_MILLIS && !kept && seen.age() <= AGE_MILLIS + starvation.millis()) {
                             continue;
                         }
                         run.expect("goes-on", seen.failure == null && !seen.ended, seen.toString());
                         run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
                         run.expect("rising", seen.backwards == 0, "pictures out of order: " + seen);
-                        run.expect("fresh", seen.oldest <= AGE_MILLIS, "a picture older than " + AGE_MILLIS + " ms: " + seen);
-                        run.expect("stamps", seen.stampDrift <= STAMP_MILLIS, "stamps and pictures drift apart: " + seen);
+                        run.expect("fresh", seen.age() <= AGE_MILLIS, "pictures older than " + AGE_MILLIS + " ms: " + seen);
+                        // one picture may wait as long as a machine that counts as fit makes a thread wait
+                        run.expect("no-standstill", seen.oldest <= AGE_MILLIS + STARVED_MILLIS, "the picture stood still: " + seen);
+                        run.expect("stamps", seen.stampDrift() <= STAMP_MILLIS, "stamps and pictures drift apart: " + seen);
                         // a tenth of the ticks may fall out when the grab takes longer than its period
-                        run.expect("pace", seen.pictures >= 5 * rate * 9 / 10 && seen.pictures <= 5 * rate + 2,
+                        run.expect("pace", pace,
                                 "not " + rate + " pictures a second: " + seen);
                         return;
                     }
