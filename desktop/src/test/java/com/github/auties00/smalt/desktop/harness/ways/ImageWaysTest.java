@@ -123,6 +123,10 @@ class ImageWaysTest {
             var plain = whole(() -> ImageIO.createImageInputStream(file));
             var simple = describe(ImageIO.read(file));
             run.measure("plain", plain.toString());
+            if (image.options().startsWith("six-")) {
+                run.expect("file.count", plain.get("format").endsWith(" of " + Albums.PICTURES), plain.get("format")
+                        + ", written " + Albums.PICTURES);
+            }
             var streams = new LinkedHashMap<String, Throwing.Supplier<ImageInputStream>>();
             streams.put("buffered-stream", () -> ImageIO.createImageInputStream(ways.buffered()));
             streams.put("reluctant-stream", () -> ImageIO.createImageInputStream(ways.reluctant()));
@@ -167,7 +171,8 @@ class ImageWaysTest {
                 reader.setInput(input);
                 var parts = new LinkedHashMap<String, String>();
                 var count = reader.getNumImages(true);
-                parts.put("format", reader.getFormatName() + " of " + count);
+                // the JDK's own readers stay in charge of the formats they read
+                parts.put("format", reader.getClass().getSimpleName() + " " + reader.getFormatName() + " of " + count);
                 var pictures = new ArrayList<String>();
                 for (var index = 0; index < count; index++) {
                     pictures.add(describe(reader.read(index)));

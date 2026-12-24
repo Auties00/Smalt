@@ -16,6 +16,8 @@ import com.github.auties00.smalt.image.color.ColorProfile;
 import com.github.auties00.smalt.image.heic.HeicCodec;
 import com.github.auties00.smalt.image.heic.HeicEncoder;
 import com.github.auties00.smalt.image.heic.HeicEncoderOptions;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.harness.Case;
@@ -60,12 +62,71 @@ class StillSiblingsTest {
                 List.of(HeicCodec.HEVC, HeicCodec.AVC))), StillSiblingsTest::heic);
     }
 
+    @TestFactory
+    @DisplayName("animation writers and readers answer the same calls alike")
+    Stream<DynamicTest> animations() throws Exception {
+        var formats = Arrays.stream(ImageFormat.values()).filter(Images::isAnimationEncodable).toList();
+        return Check.of(StillSiblingsTest.class).cases("contract", List.of(new Case<>("animation", "all", formats)),
+                StillSiblingsTest::animation);
+    }
+
+    private static byte[] animate(ImageFormat format, int frames, long micros) throws Exception {
+        var out = new ByteArrayOutputStream();
+        try (var sink = MediaSink.of(out); var writer = Images.openAnimationWriter(format, 32, 32, sink)) {
+            for (var frame = 0; frame < frames; frame++) {
+                writer.write(picture(32, 32 - 2 * frame, false, 32), micros);
+            }
+            writer.finish();
+        }
+        return out.toByteArray();
+    }
+
+    private static void animation(List<ImageFormat> formats, CaseRun run) throws Exception {
+        var members = new Members<>(run, formats);
+        members.require("frames", List.of("3"), format -> {
+            var frames = 0;
+            try (var reader = Images.openAnimation(MediaSource.of(animate(format, 3, 40_000)))) {
+                while (reader.read() != null) {
+                    frames++;
+                }
+            }
+            return Integer.toString(frames);
+        });
+        members.require("probed", List.of("animated, 3 frames"), format -> {
+            var info = Images.probe(animate(format, 3, 40_000));
+            return (info.animated() ? "animated, " : "still, ") + info.frameCount() + " frames";
+        });
+        members.require("negative-duration", List.of("IllegalArgumentException"), format -> {
+            animate(format, 1, -1);
+            return "taken";
+        });
+        members.report("one-frame", format -> {
+            try (var reader = Images.openAnimation(MediaSource.of(animate(format, 1, 40_000)))) {
+                return reader.frameCount() + " frame of " + reader.read().durationMicros() + " us";
+            }
+        });
+        members.report("seekable", format -> {
+            try (var reader = Images.openAnimation(MediaSource.of(animate(format, 3, 40_000)))) {
+                return Boolean.toString(reader.isSeekable());
+            }
+        });
+        members.report("zero-duration", format -> {
+            animate(format, 2, 0);
+            return "taken";
+        });
+    }
+
     /** A picture whose upper half is flat and whose lower half is noise: what adaptive quantization treats apart. */
     private static RgbaPicture picture(int width, int height, boolean alpha) {
+        return picture(width, height / 2, alpha, height);
+    }
+
+    /** As above, flat down to a row. */
+    private static RgbaPicture picture(int width, int flat, boolean alpha, int height) {
         var pixels = new byte[width * height * 4];
         var random = new Random(9);
         for (var index = 0; index < width * height; index++) {
-            var busy = index >= width * (height / 2);
+            var busy = index >= width * flat;
             for (var channel = 0; channel < 3; channel++) {
                 pixels[index * 4 + channel] = (byte) (busy ? random.nextInt(256) : 100 + index % width * 20 / width);
             }

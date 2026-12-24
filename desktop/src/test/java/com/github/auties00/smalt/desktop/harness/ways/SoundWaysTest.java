@@ -89,9 +89,17 @@ class SoundWaysTest {
         return new Opener(name, () -> AudioSystem.getAudioFileFormat(url), () -> AudioSystem.getAudioInputStream(url));
     }
 
+    /** Describes and then plays one and the same stream: describing gives it back as it was. */
     private static Opener stream(String name, Throwing.Supplier<InputStream> stream) {
-        return new Opener(name, () -> AudioSystem.getAudioFileFormat(stream.get()),
-                () -> AudioSystem.getAudioInputStream(stream.get()));
+        var described = new InputStream[1];
+        return new Opener(name, () -> {
+            described[0] = stream.get();
+            return AudioSystem.getAudioFileFormat(described[0]);
+        }, () -> {
+            var input = described[0] != null ? described[0] : stream.get();
+            described[0] = null;
+            return AudioSystem.getAudioInputStream(input);
+        });
     }
 
     private static List<Opener> others(Ways ways, java.io.File file) throws Exception {
