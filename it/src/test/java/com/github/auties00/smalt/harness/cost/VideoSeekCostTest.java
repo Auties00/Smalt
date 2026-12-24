@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.harness.cost;
 
 import com.github.auties00.smalt.preview.Thumbnails;
-import com.github.auties00.smalt.testkit.ChildJvm;
 import com.github.auties00.smalt.testkit.container.CountingSource;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
@@ -18,9 +17,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -57,10 +53,10 @@ class VideoSeekCostTest {
      * and the long file hold the same pictures, late in the longest group of pictures of each encoder (at least 128
      * pictures).
      */
-    private static final double FIRST = 5.2;
+    static final double FIRST = 5.2;
 
     /** The time of the second seek of a reader, back from the first, likewise. */
-    private static final double SECOND = 25.2;
+    static final double SECOND = 25.2;
 
     private static void seek(Samples.Sample sample, CaseRun run) throws Exception {
         for (var seconds : new int[]{Samples.SHORT, Samples.LONG}) {
@@ -83,7 +79,7 @@ class VideoSeekCostTest {
                 }
             }
         }
-        judgeAllocation(sample, run, "seek", List.of("first", "repeat"));
+        Allocation.judge(sample, run, "video-seek", List.of("first", "repeat"));
     }
 
     private static void thumbnail(Samples.Sample sample, CaseRun run) throws Exception {
@@ -99,7 +95,7 @@ class VideoSeekCostTest {
                         cost.packets());
             }
         }
-        judgeAllocation(sample, run, "thumbnail", List.of("thumbnail"));
+        Allocation.judge(sample, run, "thumbnail", List.of("thumbnail"));
     }
 
     private static void judge(Samples.Sample sample, CaseRun run, String name, PacketTable table, double seconds,
@@ -111,63 +107,6 @@ class VideoSeekCostTest {
                 REASON);
         run.atMost(name + ".packets", packets, table.packetsTo(0, seconds) + REORDERED,
                 "the pictures from the key frame to the target, and those held back for reordering");
-    }
-
-    /**
-     * Compares what an operation allocates on the long file with the short one, whose pictures around the target are
-     * the same. A JVM of its own runs the scalar kernels: until they are compiled, vector kernels allocate hundreds of
-     * megabytes that depend on the moment, not on the file.
-     */
-    private static void judgeAllocation(Samples.Sample sample, CaseRun run, String operation, List<String> names)
-            throws Exception {
-        var brief = Corpus.file(sample.seconds(Samples.SHORT));
-        var extended = Corpus.file(sample.seconds(Samples.LONG));
-        var counts = Arrays.stream(ChildJvm.output(List.of("-Xmx512m", "-Dsmalt.simd=false", "-Dsmalt.threads=1"),
-                Allocation.class, operation, brief.toString(), extended.toString()).split(" "))
-                .mapToLong(Long::parseLong).toArray();
-        var growth = Budgets.growth(PacketTable.of(run, brief), PacketTable.of(run, extended));
-        for (var i = 0; i < names.size(); i++) {
-            run.measure(names.get(i) + ".allocated", counts[names.size() + i]);
-            run.atMost(names.get(i) + ".growth.allocated", counts[names.size() + i] - counts[i], growth,
-                    Budgets.GROWTH_REASON);
-        }
-    }
-
-    /** Prints the bytes an operation allocates on the short file, then on the long one. */
-    static final class Allocation {
-        public static void main(String[] arguments) throws Exception {
-            var counts = new ArrayList<String>();
-            // the first round loads the classes and is not printed
-            for (var file : List.of(arguments[1], arguments[1], arguments[2])) {
-                var seconds = file.equals(arguments[2]) ? Samples.LONG : Samples.SHORT;
-                var source = new CountingSource(Files.readAllBytes(Path.of(file)));
-                var round = arguments[0].equals("seek") ? seeks(source, seconds) : thumbnails(source, seconds);
-                if (file.equals(arguments[1])) {
-                    counts.clear();
-                }
-                counts.addAll(round);
-            }
-            System.out.println(String.join(" ", counts));
-        }
-
-        private static List<String> seeks(CountingSource source, int seconds) throws Exception {
-            var counts = new ArrayList<String>();
-            try (var reader = VideoReader.open(source)) {
-                for (var before : new double[]{FIRST, SECOND}) {
-                    var start = Meter.allocatedBytes();
-                    reader.seek(Math.round((seconds - before) * 1e6));
-                    assertNotNull(reader.read());
-                    counts.add(Long.toString(Meter.allocatedBytes() - start));
-                }
-            }
-            return counts;
-        }
-
-        private static List<String> thumbnails(CountingSource source, int seconds) throws Exception {
-            var start = Meter.allocatedBytes();
-            assertNotNull(Thumbnails.at(source, Math.round((seconds - FIRST) * 1e6)));
-            return List.of(Long.toString(Meter.allocatedBytes() - start));
-        }
     }
 
     private static Class<?> decoder(byte[] file) throws Exception {

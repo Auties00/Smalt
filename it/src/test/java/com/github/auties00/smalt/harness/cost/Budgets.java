@@ -78,10 +78,12 @@ final class Budgets {
      *
      * @param brief the packets of the short file
      * @param extended the packets of the long file
-     * @return the bytes
+     * @param indexes how often the operation reads or writes the index
+     * @return the bytes, at most half of the file: an index larger than the media around it must not hide a held file
      */
-    static long growth(PacketTable brief, PacketTable extended) {
-        return indexAllocation(extended) - indexAllocation(brief) + extended.fileSize() / 10;
+    static long growth(PacketTable brief, PacketTable extended, int indexes) {
+        return Math.min(indexes * (indexAllocation(extended) - indexAllocation(brief)) + extended.fileSize() / 10,
+                extended.fileSize() / 2);
     }
 
     /** {@return the packets of a stream a seek may decode, for a stretch of media} */

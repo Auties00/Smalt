@@ -126,9 +126,11 @@ class JavaSoundCostTest {
         // the sample table of ALAC takes at most 20 bytes a packet: a size, a time run and a chunk offset
         var needed = Math.min(table.overhead(), 20L * table.packets().size()) + table.mostBytes(2) + WINDOWS;
         run.atMost(name, taken.get(), needed, "the index, two seconds of media and the windows read around them");
-        run.measure(name + ".requests", server.requests());
-        run.atMost(name + ".sent", server.bodyBytes(), needed + CONNECTIONS * IN_FLIGHT, "the same, and what is in"
-                + " flight on the connections for the head, the index and the media");
+        run.atMost(name + ".requests", server.requests(), CONNECTIONS, "one for the head, the index and the media each");
+        // the body of a range is counted exactly; one asked for whole is left in the middle
+        var whole = server.ranges().stream().anyMatch(request -> request.endsWith(" null"));
+        run.atMost(name + ".sent", server.bodyBytes(), needed + (whole ? IN_FLIGHT : 0),
+                "the same, and what is in flight on one connection without a range");
     }
 
     /** Opens connections to another address in place of the one asked for, and counts the bytes read from them. */
