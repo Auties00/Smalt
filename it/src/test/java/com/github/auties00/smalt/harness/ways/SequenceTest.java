@@ -294,8 +294,8 @@ class SequenceTest {
             var file = Corpus.file(image.width(Stills.SMALL));
             try (var ways = new Ways(file)) {
                 Programs.check(run, "fresh", PROGRAMS, OPERATIONS, random -> draw(random, List.of("decode", "small",
-                                "region", "probe", image.format().equals("ico") ? "small" : "metadata", "frame", "frame", "frame", "frame-seek", "page",
-                                "page")),
+                                "region", "probe", image.format().equals("ico") ? "small" : "metadata", "frame",
+                                "frame", "frame", "frame-seek", "page", "page")),
                         program -> execute(ways, file, program));
             }
         });

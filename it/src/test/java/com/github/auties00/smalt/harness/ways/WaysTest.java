@@ -105,8 +105,11 @@ class WaysTest {
                 var plain = Contents.picture(() -> ways.open(Ways.Way.FILE));
                 for (var part : plain.entrySet()) {
                     // a format without frames, pages or metadata, as an icon is, has none in any way
-                    var needed = !(image.format().equals("ico") && part.getKey().equals("metadata")) && (!List.of("frames", "pages").contains(part.getKey()) || image.options().startsWith(
-                            "six-" + part.getKey()));
+                    var needed = switch (part.getKey()) {
+                        case "frames", "pages" -> image.options().startsWith("six-" + part.getKey());
+                        case "metadata" -> !image.format().equals("ico");
+                        default -> true;
+                    };
                     run.expect("file." + part.getKey(), !needed || !part.getValue().toString().startsWith("refused"),
                             "the file itself: " + part.getValue());
                 }
